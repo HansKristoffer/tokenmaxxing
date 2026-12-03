@@ -126,4 +126,5 @@ test("an admin schedules a keynote: the Tavern hears at once, and whoever is in 
   const log = await admin().adminLog();
   expect(log.slice(0, 2).map((e) => e.action)).toEqual(["remove keynote", "schedule keynote"]);
   await c.conn.dispose();
-}, 30_000);
+  // As long as CI's default (`--timeout 60000`): on the runner an engine can stall an actor call for 30 s.
+}, 60_000);
