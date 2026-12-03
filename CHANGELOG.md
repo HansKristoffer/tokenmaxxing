@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.24.0](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.23.2...v1.24.0) (2026-12-03)
+
+
+### Features
+
+* **houses:** average the top five over the people a company has ([bd24741](https://github.com/HansKristoffer/tokenmaxxing/commit/bd24741c9412ab38696d6af9f5eaa5457aa38a7c))
+* **houses:** top five by headcount, and softer snow ([87a3ca2](https://github.com/HansKristoffer/tokenmaxxing/commit/87a3ca22b251f1c8e95e3db756689d9ba4ffb5b0))
+
+
+### Bug Fixes
+
+* **server:** prevent envoy startup timeout on tombstone scans and upgrade rivetkit to 3.1.2 ([#211](https://github.com/HansKristoffer/tokenmaxxing/issues/211)) ([828e9e1](https://github.com/HansKristoffer/tokenmaxxing/commit/828e9e12688885869130345f3f47585be0ad69c3))
+* **town:** tone down the snow and let the ground show through it ([b63c69d](https://github.com/HansKristoffer/tokenmaxxing/commit/b63c69d6119afd0f71d5e90d64509294e935bdd8))
+
 ## [1.23.2](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.23.1...v1.23.2) (2026-11-26)
 
 
