@@ -2,15 +2,17 @@
  * The production entry point (Dockerfile): starts the Rivet engine itself, then `main.ts`, and
  * starts `main.ts` again when it exits while the engine is still up.
  *
- * Why: RivetKit 3.1.1 gives its envoy 30 s to be answered by the engine (`ENVOY_START_TIMEOUT`, not
- * configurable), and on Railway a cold engine took longer than that on 2026-11-25: every start
- * failed with "serverful envoy startup timed out". When RivetKit spawns the engine, it stops it on
- * that failure (and the engine dies with its parent), so each retry started cold again and the
- * container crash-looped for hours. An engine RivetKit finds already listening on its port is reused
- * and never stopped, so here the engine outlives a failed start of `main.ts` and the next attempt
- * meets a warm one.
+ * Why: RivetKit gives its envoy 30 s to be answered by the engine (`ENVOY_START_TIMEOUT`, not
+ * configurable), and when the engine opens `ActiveEnvoyIndexVolume` after a restart its first
+ * `IndexUpsertActiveEnvoy` runs full-prefix scans (`prepare_active_envoy_index`) over accumulated
+ * heartbeat tombstones. With the default 5 s generic command deadline, a scan that takes longer
+ * than 5 s is cancelled before advancing its cursor, so every connect hits
+ * `request_deadline_exceeded` and `main.ts` times out after 30 s. Raising `command_timeout_ms`
+ * and `filesystem.request_timeout_ms` lets the scan finish, and keeping the engine alive across
+ * `main.ts` restarts lets a follow-up attempt meet a warm, reconciled engine instead of starting
+ * cold again.
  *
- * The engine's environment and config mirror what RivetKit 3.1.1 passes when it spawns it
+ * The engine's environment and config mirror what RivetKit 3.1.2 passes when it spawns it
  * (`engine_env` and `write_engine_config` in rivetkit-rust/packages/engine-process): check them on
  * every RivetKit upgrade. The engine's output goes to this process's, so it shows in Railway's logs.
  */
@@ -21,7 +23,7 @@ import { dirname, join } from "node:path";
 const ENGINE_PORT = Number(process.env.RIVET_RUN_ENGINE_PORT ?? 6420);
 const ENGINE_TOKEN = "default";
 /** Failed starts in a row before giving up and letting Railway restart the container. */
-const MAX_ATTEMPTS = 10;
+const MAX_ATTEMPTS = 30;
 
 const storage = process.env.RIVETKIT_STORAGE_PATH;
 if (!storage) throw new Error("set RIVETKIT_STORAGE_PATH to the data volume");
@@ -77,6 +79,11 @@ function startEngine(binary: string) {
       RIVET__STORAGE__WRITE_TO_COLD_AFTER_MS: "5000",
       RIVET__STORAGE__STOP_TIMEOUT_MS: "6000",
       RIVET__STORAGE__STOP_TEARDOWN_MS: "2000",
+      // Give startup ActiveEnvoyIndexVolume reconciliation room to finish scanning tombstones
+      // instead of being cancelled at the 5 s generic command deadline.
+      RIVET__STORAGE__COMMAND_TIMEOUT_MS: process.env.RIVET__STORAGE__COMMAND_TIMEOUT_MS ?? "60000",
+      RIVET__STORAGE__FILESYSTEM__REQUEST_TIMEOUT_MS:
+        process.env.RIVET__STORAGE__FILESYSTEM__REQUEST_TIMEOUT_MS ?? "60000",
       RIVET__PEGBOARD__NODE_LOST_THRESHOLD: "7000",
       RIVET__RUNTIME__WORKER_SHUTDOWN_DURATION: "1",
       RIVET__RUNTIME__GUARD_SHUTDOWN_DURATION: "1",
