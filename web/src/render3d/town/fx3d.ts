@@ -10,9 +10,9 @@ import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { CALM, fogOf, iceOver, type Light, moonPhase, type Weather } from "@tokenmaxxing/core/sky.ts";
 import * as THREE from "three";
 import { festiveGrade, SKY } from "../../game/festive-palette.ts";
-import { addPatch } from "../kit/patches.ts";
 import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
+import { snowOn } from "./snow3d.ts";
 
 export { FX_ASSETS } from "./fx3d-town.ts";
 
@@ -678,30 +678,15 @@ export class Fx {
     this.whiten(this.host.town.scene);
   }
 
-  /** Teach every toon material in `root` to go white on surfaces that face up, scaled by `snowAmt`. */
+  /** Teach every toon material in `root` to take snow (`snow3d.ts`), as deep as `snowAmt`. */
   private whiten(root: THREE.Object3D): void {
-    const uSnow = this.snowAmt;
     root.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         if (!(mat instanceof THREE.MeshToonMaterial) || mat.userData.snowy) continue;
         mat.userData.snowy = true;
-        addPatch(mat, "snowy", (sh) => {
-          sh.uniforms.uSnow = uSnow;
-          sh.vertexShader = sh.vertexShader
-            .replace("#include <common>", "#include <common>\nvarying float vSnowUp;")
-            .replace(
-              "#include <beginnormal_vertex>",
-              "#include <beginnormal_vertex>\n  vSnowUp = normalize(mat3(modelMatrix) * objectNormal).y;",
-            );
-          sh.fragmentShader = sh.fragmentShader
-            .replace("#include <common>", "#include <common>\nvarying float vSnowUp;\nuniform float uSnow;")
-            .replace(
-              "#include <dithering_fragment>",
-              "#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.94, 0.97, 1.0),\n    smoothstep(0.5, 0.8, vSnowUp) * uSnow * 0.95);",
-            );
-        });
+        snowOn(mat, this.snowAmt);
       }
     });
   }

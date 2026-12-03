@@ -42,34 +42,34 @@ export const iceAmount = (now: number): number => iceEase(iceOver(weatherNow()),
 const key = (r: number, g: number, b: number) => (r << 16) | (g << 8) | b;
 
 const WATER = new Set([C.water, C.waterDark, C.waterLight, C.foam].map((h) => key(...rgbOf(h))));
-/** Palette colour to its snowy replacement: grass white, paths trodden grey, the pond iced over. */
+/** Palette colour to its snowy replacement: blue-white lawns, paths trodden to brown slush, stone dusted. */
 const GROUND = new Map<number, [number, number, number]>(
   (
     [
-      [C.grass, [244, 248, 255]],
-      [C.grassDark, [224, 233, 246]],
-      [C.grassLight, [255, 255, 255]],
-      [C.path, [204, 208, 216]],
-      [C.pathDark, [180, 186, 198]],
-      [C.pathLight, [218, 222, 230]],
-      [C.plaza, [232, 234, 240]],
-      [C.plazaDark, [206, 210, 220]],
-      [C.plazaLight, [246, 248, 252]],
-      [C.water, [178, 216, 238]],
-      [C.waterDark, [150, 198, 226]],
-      [C.waterLight, [214, 237, 249]],
-      [C.foam, [242, 249, 255]],
-      [C.flowerRed, [244, 248, 255]],
-      [C.flowerYellow, [244, 248, 255]],
-      [C.flowerWhite, [244, 248, 255]],
+      [C.grass, [199, 214, 232]],
+      [C.grassDark, [174, 192, 215]],
+      [C.grassLight, [222, 233, 245]],
+      [C.path, [166, 161, 160]],
+      [C.pathDark, [140, 134, 135]],
+      [C.pathLight, [188, 186, 190]],
+      [C.plaza, [181, 182, 190]],
+      [C.plazaDark, [146, 147, 157]],
+      [C.plazaLight, [207, 212, 224]],
+      [C.water, [152, 194, 222]],
+      [C.waterDark, [126, 172, 207]],
+      [C.waterLight, [188, 220, 238]],
+      [C.foam, [218, 235, 247]],
+      [C.flowerRed, [199, 214, 232]],
+      [C.flowerYellow, [199, 214, 232]],
+      [C.flowerWhite, [199, 214, 232]],
     ] as const
   ).map(([hex, to]) => [key(...rgbOf(hex)), [...to] as [number, number, number]]),
 );
 const SNOW_TOP: [number, number, number][] = [
-  [252, 253, 255],
-  [228, 236, 248],
-  [208, 220, 238],
-  [196, 210, 232],
+  [226, 235, 246],
+  [204, 218, 236],
+  [182, 198, 222],
+  [166, 183, 210],
 ];
 /** Outline ink: a pixel this dark (by luma) is the outline of a cap or a tree. */
 const dark = (r: number, g: number, b: number) => r * 0.3 + g * 0.59 + b * 0.11 < 62;
@@ -169,15 +169,15 @@ function bake(src: HTMLCanvasElement, ground: boolean, plain: HTMLCanvasElement)
         const rim =
           WATER.has(k) && !(waterAt(x - 1, y) && waterAt(x + 1, y) && waterAt(x, y - 1) && waterAt(x, y + 1));
         const speckled = hash(x, y, 41) < 0.05 && !WATER.has(k);
-        if (rim) put(x, y, [240, 247, 253]);
-        else if (speckled) put(x, y, [226, 234, 246]);
+        if (rim) put(x, y, [214, 230, 243]);
+        else if (speckled) put(x, y, [184, 199, 220]);
         else put(x, y, to);
       } else if (
         !ground &&
         leafy(was[i]!, was[i + 1]!, was[i + 2]!) &&
         hash(x, y, 43) < (h > 60 ? 0.88 : 0.3)
       ) {
-        put(x, y, [228, 238, 248]); // dusted canopy
+        put(x, y, [196, 213, 232]); // dusted canopy
       }
     }
   }
