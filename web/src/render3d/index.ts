@@ -52,6 +52,7 @@ import { signature as trophySignature, watchShelf } from "./furniture/trophies3d
 import { easeWalls } from "./rooms/walls.ts";
 import { warmNearShops } from "./rooms/warm.ts";
 import { Signs } from "./town/signs.ts";
+import { liftSnow } from "./town/snow3d.ts";
 import { burstCap } from "./town/world-logic.ts";
 
 /**
@@ -333,7 +334,7 @@ class Renderer3D implements Renderer {
         key: `town:${[...world.companies.values()]
           .map(
             (c) =>
-              `${c.plot}.${houseTier(c.topTokens30d ?? c.tokens30d)}.${c.brand?.roof ?? ""}${c.brand?.logo ?? ""}.${c.deskFleet ?? 0}`,
+              `${c.plot}.${houseTier(c.topTokens30d ?? c.tokens30d, c.members)}.${c.brand?.roof ?? ""}${c.brand?.logo ?? ""}.${c.deskFleet ?? 0}`,
           )
           .sort()
           .join()}`,
@@ -779,6 +780,7 @@ class Renderer3D implements Renderer {
     this.entities.maxBursts = burstCap(s.weather);
     this.entities.maxTags = tagCap(s.tier);
     applyGraphics(this.pipe, s);
+    liftSnow(this.pipe.style !== "voxel");
     // Medium builds lean rooms (plain boxes, fewer segments); a change of tier rebuilds what is built.
     const detail = s.tier === "medium" ? 0 : 1;
     if (detail !== this.detail) {

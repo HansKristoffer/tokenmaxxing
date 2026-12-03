@@ -153,9 +153,9 @@ export interface Company {
 export const HOUSE_TIER_NAMES = ["Basement", "Shack", "Cottage", "House", "Villa", "Mansion"] as const;
 const TIER_MIN = [0, 100e6, 1e9, 5e9, 15e9, 40e9];
 export const HOUSE_TIERS = TIER_MIN.length;
-/** The 30-day tokens of a company's five heaviest users, averaged over five seats, decide the house. */
-export const houseTier = (topTokens30d: number): number =>
-  TIER_MIN.findLastIndex((m) => topTokens30d / 5 >= m);
+/** The 30-day tokens of a company's five heaviest users, averaged over as many of them as it has, decide the house. */
+export const houseTier = (topTokens30d: number, members: number): number =>
+  TIER_MIN.findLastIndex((m) => topTokens30d / Math.min(5, Math.max(1, members)) >= m);
 
 /** The floor of a company building: the game's own `MAPS.hq` rows (row 1 is the wall face where posters hang). */
 export const HQ_ROWS: readonly string[] = MAPS.hq.rows;
