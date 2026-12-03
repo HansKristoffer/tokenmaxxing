@@ -9,6 +9,7 @@ import {
   houseTier,
   type MerchDesign,
   parseMerchDesign,
+  topEach,
 } from "@tokenmaxxing/core/world.ts";
 import { must, sortBy } from "hanzio";
 import { UserError } from "rivetkit";
@@ -146,7 +147,7 @@ export async function myCompany(sql: Sql, companyId: number, viewer: number): Pr
     name: company.name,
     isOwner,
     plot: company.plot,
-    tier: houseTier(info?.topTokens30d ?? 0),
+    tier: houseTier(info?.topTokens30d ?? 0, members.length),
     tokens30d: info?.tokens30d ?? 0,
     topTokens30d: info?.topTokens30d ?? 0,
     website: company.website,
@@ -311,7 +312,7 @@ export async function dropCompany(sql: Sql, companyId: number): Promise<void> {
 
 // MARK: Applying to join
 
-/** Every company, busiest first (30-day tokens per member), for choosing one to apply to. */
+/** Every company, busiest first (what its top users average, as for the house), for choosing one to apply to. */
 export async function listings(sql: Sql): Promise<Listing[]> {
   return sortBy(
     (await companyInfos(sql, "all")).map((c) => ({
@@ -319,12 +320,12 @@ export async function listings(sql: Sql): Promise<Listing[]> {
       name: c.name,
       website: c.website,
       members: c.members,
-      tier: houseTier(c.topTokens30d ?? 0),
+      tier: houseTier(c.topTokens30d ?? 0, c.members),
       tokens30d: c.tokens30d,
       topTokens30d: c.topTokens30d ?? 0,
       full: c.members >= COMPANY_CAP,
     })),
-    { by: (c) => c.topTokens30d, order: "desc" },
+    { by: (c) => topEach(c.topTokens30d, c.members), order: "desc" },
   );
 }
 

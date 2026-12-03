@@ -648,16 +648,19 @@ export const HOUSE_TIERS = TIERS.length;
 /** Only a company's heaviest users build its house, so people who rarely use AI don't drag it down. */
 export const HOUSE_TOP = 5;
 
+/** How many people the top tokens are averaged over: everyone in a company under `HOUSE_TOP`, else `HOUSE_TOP`. */
+export const houseSeats = (members: number): number => Math.min(HOUSE_TOP, Math.max(1, members));
+
 /** What each of the top `HOUSE_TOP` users averages over 30 days: what a company's house is built from. */
-export const topEach = (topTokens30d: number): number => topTokens30d / HOUSE_TOP;
+export const topEach = (topTokens30d: number, members: number): number => topTokens30d / houseSeats(members);
 
 /**
  * A company's house reflects how hard its heaviest users push, not how many people it has: the tokens of
- * its top `HOUSE_TOP` over 30 days, averaged over five seats. A company with fewer than five people has
- * empty seats, so a lone heavy user can't build a mansion by themselves.
+ * its top `HOUSE_TOP` over 30 days, averaged over how many of them there are. A solo user's house is
+ * their own average, three people's the average of the three.
  */
-export const houseTier = (topTokens30d: number): number =>
-  TIERS.findLastIndex((t) => topEach(topTokens30d) >= t.min);
+export const houseTier = (topTokens30d: number, members: number): number =>
+  TIERS.findLastIndex((t) => topEach(topTokens30d, members) >= t.min);
 export const houseTierName = (tier: number): string => TIERS[tier]?.name ?? TIERS[0].name;
 export const nextTierAt = (tier: number): number | null => TIERS[tier + 1]?.min ?? null;
 

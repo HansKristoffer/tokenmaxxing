@@ -36,7 +36,7 @@ describe("a company's house", () => {
     for (const [id, tokens] of [1e9, 1e9, 1e9, 1e9, 1e9].entries()) await member(id + 1, tokens);
     const [five] = await companyInfos(sql, [1]);
     expect(five?.topTokens30d).toBe(5e9);
-    expect(houseTier(five?.topTokens30d ?? 0)).toBe(2);
+    expect(houseTier(five?.topTokens30d ?? 0, five?.members ?? 0)).toBe(2);
 
     for (let id = 6; id <= 25; id++) await member(id, 1);
     const [crowd] = await companyInfos(sql, [1]);
@@ -45,13 +45,17 @@ describe("a company's house", () => {
     expect(crowd?.tokens30d).toBeGreaterThan(5e9); // the plain total still counts them
   });
 
-  test("a sixth heavy user doesn't count, and a solo user fills one seat of five", async () => {
+  test("a sixth heavy user doesn't count, and a smaller company averages over the people it has", async () => {
     await member(1, 1e9);
     const [solo] = await companyInfos(sql, [1]);
-    expect(houseTier(solo?.topTokens30d ?? 0)).toBe(1); // 200M a seat: a shack
-    for (let id = 2; id <= 6; id++) await member(id, 1e9);
+    expect(houseTier(solo?.topTokens30d ?? 0, solo?.members ?? 0)).toBe(2); // their own 1B: a cottage
+    await member(2, 1e9);
+    await member(3, 13e9);
+    const [three] = await companyInfos(sql, [1]);
+    expect(houseTier(three?.topTokens30d ?? 0, three?.members ?? 0)).toBe(3); // 15B over three: 5B each, a house
+    for (let id = 4; id <= 6; id++) await member(id, 1e9);
     const [six] = await companyInfos(sql, [1]);
-    expect(six?.topTokens30d).toBe(5e9);
-    expect(six?.tokens30d).toBe(6e9);
+    expect(six?.topTokens30d).toBe(17e9); // the top five: 13B and four of the 1B
+    expect(six?.tokens30d).toBe(18e9);
   });
 });

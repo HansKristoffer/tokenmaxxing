@@ -2,7 +2,7 @@ import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, plural } from "@tokenmaxxing/core/format.ts";
 import { CORE_BLOCKS, frontier, plotBlock } from "@tokenmaxxing/core/maps.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
-import { HOUSE_TOP, houseTierName, nextTierAt, topEach } from "@tokenmaxxing/core/world.ts";
+import { HOUSE_TOP, houseSeats, houseTierName, nextTierAt, topEach } from "@tokenmaxxing/core/world.ts";
 import type { WalletLine } from "@tokenmaxxing/server/registry";
 import { isTruthy, sumBy, typedSwitch } from "hanzio";
 import { useEffect, useState } from "react";
@@ -65,7 +65,7 @@ export function CompanyPanel() {
   }
 
   const next = nextTierAt(co.tier);
-  const each = topEach(co.topTokens30d);
+  const each = topEach(co.topTokens30d, co.members.length);
   const tabs = [
     ["home", "Overview"],
     ["members", co.applicants.length > 0 ? `Members · ${co.applicants.length} asking` : "Members"],
@@ -84,7 +84,7 @@ export function CompanyPanel() {
               <strong>{houseTierName(co.tier)}</strong>
               <span className="muted small">
                 {" "}
-                · top {HOUSE_TOP} average {compact(each)} tokens, 30 days
+                · top {houseSeats(co.members.length)} average {compact(each)} tokens, 30 days
               </span>
             </p>
             {next !== null && (
@@ -374,8 +374,9 @@ function Listings({ applied, onApply }: { applied: number | null; onApply: (id: 
             {c.website && <span className="muted"> · {c.website}</span>}
             <br />
             <small className="muted">
-              {houseTierName(c.tier)} · {plural(c.members, "member")} · {compact(topEach(c.topTokens30d))}{" "}
-              each for its top {HOUSE_TOP} in 30 days
+              {houseTierName(c.tier)} · {plural(c.members, "member")} ·{" "}
+              {compact(topEach(c.topTokens30d, c.members))} each for its top {houseSeats(c.members)} in 30
+              days
             </small>
           </span>
           {applied === c.id ? (
