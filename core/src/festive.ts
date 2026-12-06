@@ -1,5 +1,5 @@
 /**
- * The town's festive themes (Halloween, Christmas): a tint, a mist, a HUD accent and a toast over a few days,
+ * The town's festive themes (one `FESTIVE` entry each): a tint, a mist, a HUD accent and a toast over a few days,
  * worked out from the world's clock (Copenhagen) and nothing else, like the calendar they stand on
  * (`holidays.ts`). A theme is a layer: it never changes what the sprites or the 3D town are baked from.
  * Props, music and shop stock hang off the same `Festive`.

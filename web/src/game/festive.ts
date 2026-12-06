@@ -11,7 +11,7 @@ import { skyNow } from "./sky.ts";
 import { world } from "./world.ts";
 
 /**
- * The festive theme in play (`core/src/festive.ts`): Halloween, Christmas, or none. Every renderer, music and HUD
+ * The festive theme in play (`core/src/festive.ts`), or none. Every renderer, music and HUD
  * hook asks this, never `near()`, so the pins and the player's setting reach them all:
  *
  *   URL pin (`?theme=christmas&day=12-22`, `?theme=halloween&day=10-31T21:00`, `?theme=off`)

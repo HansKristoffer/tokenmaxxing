@@ -238,9 +238,10 @@ describe("every festive theme", () => {
     }
   });
 
-  test("has a named NPC with 6 to 12 lines, on a tile of its own", () => {
+  test("an NPC, where a theme has one, is named, has 6 to 12 lines and a tile of its own", () => {
     const tiles = new Set<string>();
-    for (const id of IDS) {
+    const withNpc = IDS.filter((id) => FESTIVE[id].npc);
+    for (const id of withNpc) {
       const npc = FESTIVE[id].npc!;
       expect(npc.name.length).toBeGreaterThan(0);
       expect(npc.lines.length).toBeGreaterThanOrEqual(6);
@@ -250,7 +251,7 @@ describe("every festive theme", () => {
       expect(festiveNpcOf({ id, intensity: 1, days: 0 })).toBe(npc);
       tiles.add(`${npc.x},${npc.y}`);
     }
-    expect(tiles.size).toBe(IDS.length);
+    expect(tiles.size).toBe(withNpc.length);
     expect(festiveNpcOf(null)).toBeNull();
   });
 

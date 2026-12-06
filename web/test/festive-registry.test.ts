@@ -35,9 +35,10 @@ const DAYS: Record<FestiveId | "jdag" | "fastelavn" | "pumpkins", string> = {
 
 afterEach(() => setSystemTime());
 
-test("every festive theme's NPC has a 2D sprite and a 3D model that stands on the floor", () => {
+test("every festive NPC has a 2D sprite and a 3D model that stands on the floor", () => {
   for (const id of Object.keys(FESTIVE) as FestiveId[]) {
-    const npc = FESTIVE[id].npc!;
+    const npc = FESTIVE[id].npc;
+    if (!npc) continue;
     expect(NPC_SPRITES[id], id).toBeFunction();
     const model = NPC_MODELS[id]!(npc);
     model.userData.tick?.(1.2);

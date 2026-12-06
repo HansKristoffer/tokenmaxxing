@@ -10,12 +10,13 @@
 //   off@2026-10-31T21:00         ?theme=off, expects none (the control)
 //   clock@2026-11-15T21:00       no pin, the clock alone (?sky=), expects none; add `=halloween` to expect a theme
 //   setting-off@2026-10-31T21:00 no pin, in the window, with the "Seasonal effects" setting off: expects none
-// Default cases: every theme at its evening peak, and the off control.
+// Default cases: every theme on the evening of its holiday, and the off control.
 //
 //   bun scripts/qa/festive.mjs high halloween@2026-10-31T21:00 off@2026-10-31T21:00
 //   OUT=/tmp/seasonal-shots/framework bun scripts/qa/festive.mjs
 import { mkdirSync } from "node:fs";
 import { FESTIVE } from "../../core/src/festive.ts";
+import { HOLIDAYS } from "../../core/src/holidays.ts";
 import { launch, openGame, ready, signUp, TIERS, toTown, walkTile } from "./lib.mjs";
 
 const args = process.argv.slice(2);
@@ -26,13 +27,10 @@ else if (args[0] === "both") args.shift();
 const cases = args.length
   ? args
   : [
-      "halloween@2026-10-31T21:00",
-      "christmas@2026-12-23T17:00",
-      "sanktHans@2026-06-23T21:00",
-      "nytar@2026-12-31T23:30",
-      "paaske@2026-04-05T18:30",
-      "befrielsen@2026-05-04T21:30",
-      "agustusan@2026-08-17T17:30",
+      ...Object.values(FESTIVE).map((def) => {
+        const [m, d] = HOLIDAYS[def.holiday].date(2026);
+        return `${def.id}@2026-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T21:00`;
+      }),
       "off@2026-10-31T21:00",
     ];
 const out = process.env.OUT ?? "/tmp/festive";
