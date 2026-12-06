@@ -14,15 +14,14 @@ import { petFrame } from "../art/pets.ts";
 import type { Frame } from "./frame.ts";
 import { FONT, pill } from "./labels.ts";
 import { deskOf, TARGET } from "./raid.ts";
+import { LOOT_DELAY_S, LOOT_FLY_S, LOOT_LAND_S, LOOT_POP_S, LOOT_STAGGER_S } from "./raidfx.ts";
 import { world } from "./world.ts";
 
-/** After the news, while the boss slumps: then the loot comes out. */
-const DELAY_MS = 1300;
-/** One after another, not all at once. */
-const STAGGER_MS = 350;
-const POP_MS = 700;
-const FLY_MS = 1100;
-const LAND_MS = 1400;
+const DELAY_MS = LOOT_DELAY_S * 1000;
+const STAGGER_MS = LOOT_STAGGER_S * 1000;
+const POP_MS = LOOT_POP_S * 1000;
+const FLY_MS = LOOT_FLY_S * 1000;
+const LAND_MS = LOOT_LAND_S * 1000;
 const FLASH_MS = 1500;
 const BANNER_MS = 6000;
 const MAX_FLYING = 16;

@@ -8,20 +8,6 @@ import type { Raid } from "@tokenmaxxing/server/registry";
 import * as THREE from "three";
 import { onLoot } from "../../game/loot.ts";
 import { raidersNow, seatTile } from "../../game/raid.ts";
-import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
-import { world } from "../../game/world.ts";
-import { hud } from "../../store.ts";
-import { DESKS } from "../data/town.ts";
-import { disposeObject } from "../engine/dispose.ts";
-import { Figures, Swarm } from "../engine/swarm.ts";
-import type { Model } from "../kit/kit.ts";
-import { Avatar } from "../people/avatar.ts";
-import { lookFrom2D } from "../people/gear3d.ts";
-import { fleetDesk } from "../rooms/hq3d.ts";
-import type { Sign } from "../rooms/rooms.ts";
-import { withTicks } from "../rooms/rooms.ts";
-import { BossActor, bossIndexOf, DUNGEON_ASSETS, lootModel, plaque, type Terminal } from "./dungeon3d.ts";
-import { Minions } from "./minions.ts";
 import {
   arc,
   beamWidth,
@@ -42,7 +28,21 @@ import {
   raiderRate,
   resting,
   weekOverText,
-} from "./raidfx.ts";
+} from "../../game/raidfx.ts";
+import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
+import { world } from "../../game/world.ts";
+import { hud } from "../../store.ts";
+import { DESKS } from "../data/town.ts";
+import { disposeObject } from "../engine/dispose.ts";
+import { Figures, Swarm } from "../engine/swarm.ts";
+import type { Model } from "../kit/kit.ts";
+import { Avatar } from "../people/avatar.ts";
+import { lookFrom2D } from "../people/gear3d.ts";
+import { fleetDesk } from "../rooms/hq3d.ts";
+import type { Sign } from "../rooms/rooms.ts";
+import { withTicks } from "../rooms/rooms.ts";
+import { BossActor, bossIndexOf, DUNGEON_ASSETS, lootModel, plaque, type Terminal } from "./dungeon3d.ts";
+import { Minions } from "./minions.ts";
 
 /**
  * The raid dungeon's cast, driven by the real raid (`hud.raid`) and the raiders the server says have agents running

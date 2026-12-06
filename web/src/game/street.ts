@@ -45,6 +45,7 @@ import { camera } from "./camera.ts";
 import type { Frame } from "./frame.ts";
 import { burst, FONT, nearPill, pill } from "./labels.ts";
 import { world } from "./world.ts";
+import { polseSign, snailSign } from "./world-logic.ts";
 
 const forced = parseClock(new URLSearchParams(location.search).get("clock") ?? "");
 /** How far the dev clock (`?clock=`) is from the real one. */
@@ -134,7 +135,7 @@ export function drawStreet({ g, items, labels, toScreen, now, dpr }: Frame): voi
       g,
       sx,
       sy - 2 * dpr,
-      open ? "🌭 Gratis pølser" : "🌭 Lukket · 11-14",
+      polseSign(open),
       dpr,
       open ? "rgba(216, 52, 60, 0.95)" : "rgba(43, 36, 51, 0.7)",
       "#fbf7ef",
@@ -160,11 +161,7 @@ export function drawStreet({ g, items, labels, toScreen, now, dpr }: Frame): voi
     },
   });
   const [nx, ny] = toScreen(px + 6.5, rowY - SNAIL_H - 8);
-  const text = typedSwitch(snail.phase, {
-    queued: () => "queued",
-    deploying: () => "deploying...",
-    deployed: () => "✓ deployed",
-  });
+  const text = snailSign(snail.phase);
   labels.push(() => woodSign(g, nx, ny, text, dpr, snail.phase === "deployed"));
   // The build finishing while you watch: a toast, and confetti over the snail.
   const finishedNow = lastMinute !== null && lastMinute < SNAIL.arrives && m >= SNAIL.arrives;

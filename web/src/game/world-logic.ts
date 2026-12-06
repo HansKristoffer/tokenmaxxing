@@ -6,11 +6,12 @@ import { onBlanket, PICNIC_SEATS } from "@tokenmaxxing/core/picnic.ts";
 import type { Rarity } from "@tokenmaxxing/core/rarity.ts";
 
 /**
- * The pure parts of the 3D world's events: what the server's state says about the cop, the merchant, the
- * name tags' chips and so on, with no three.js and no DOM so it can be tested (`web/test/render3d-world.test.ts`).
+ * The pure parts of the world's events, for both renderers: what the server's state says about the cop, the
+ * merchant, the name tags' chips and so on, with no three.js and no DOM so it can be tested
+ * (`web/test/render3d-world.test.ts`).
  */
 
-/** A chase lasts about this long on screen once his pull-over line has been heard (as the 2D game's `cop.ts`). */
+/** A chase lasts about this long on screen once his pull-over line has been heard. */
 export const CHASE_MS = 60_000;
 
 export interface CopState {
@@ -21,8 +22,8 @@ export interface CopState {
 }
 
 /**
- * Reads the cop's lines like the 2D game does: the client is only told what he says, so a pull-over line
- * (`SIREN` first) means a chase, until he writes the ticket (`TICKET_MARK`) or a minute passes.
+ * Reads the cop's lines: the client is only told what he says, so a pull-over line (`SIREN` first) means a
+ * chase, until he writes the ticket (`TICKET_MARK`) or a minute passes.
  */
 export class CopWatch {
   /** When the last pull-over line was heard, or 0 when there is none or the ticket is written. */
@@ -182,7 +183,7 @@ export function jukeboxSign(
   return `${track} · on by ${now.byName} · ⏭ ${now.votes}/${now.need}`;
 }
 
-/** How much the room dims: blue at night, brown at dusk (`lightTavern` in the 2D game's `tavern.ts`). */
+/** How much the Tavern dims: blue at night, brown at dusk. */
 export const tavernDim = (dark: number, dusk: number): number => Math.min(0.7, dark * 0.66 + dusk * 0.45);
 
 /** Emoji bursts alive at once, from the tier's particle density (0 to 1): each is ten DOM nodes. */

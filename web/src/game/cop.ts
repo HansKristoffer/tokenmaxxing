@@ -1,16 +1,11 @@
-import { COP_ID, SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
+import { COP_ID } from "@tokenmaxxing/core/cop.ts";
 import type { Pose } from "../art/characters.ts";
 import { copFrame, drawSiren, drawSirenGlow } from "../art/cop.ts";
 import type { Avatar } from "./world.ts";
+import { CopWatch } from "./world-logic.ts";
 
-/**
- * The 429 Cop on screen (`core/src/cop.ts`). The client only hears his lines, so it reads them: a
- * pull-over line (`SIREN` first) means he's chasing, until he writes the ticket (`TICKET_MARK`) or a
- * minute passes; while the ticket is over his head he stands writing it.
- */
-
-const CHASE_MS = 60_000;
-let chasingSince = 0;
+/** The 429 Cop on screen (`core/src/cop.ts`), his siren read from his lines by `CopWatch`. */
+const watch = new CopWatch();
 
 export const isCop = (a: Avatar): boolean => a.info.id === COP_ID;
 
@@ -25,11 +20,8 @@ export function drawCop(
   now: number,
 ): void {
   const line = a.bubble && a.bubble.until > now ? a.bubble.text : "";
-  const writing = line.startsWith(SIREN) && line.includes(TICKET_MARK);
-  if (line.startsWith(SIREN) && !writing) chasingSince = now;
-  if (writing) chasingSince = 0;
+  const { writing, siren } = watch.read(line, now);
   const scribble = writing && pose === "stand" ? ((Math.floor(now / 200) % 2) as 0 | 1) : null;
-  const siren = writing || (chasingSince > 0 && now - chasingSince < CHASE_MS);
   if (siren) drawSirenGlow(g, px, py, now);
   g.drawImage(copFrame(a.facing, pose, scribble), px, top);
   if (siren) drawSiren(g, px, top, now);

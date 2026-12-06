@@ -13,9 +13,11 @@ import { petwearRank } from "../../art/prestige-petwear.ts";
 import { type Chill, chillOf, SNEEZE_TEXT, sneezeJolt, sneezeOf, wearsScarf } from "../../game/cold.ts";
 import { battlers, danceOf } from "../../game/dance.ts";
 import { BURST_MS } from "../../game/emoji.ts";
+import { STOOL_Y, seatPose } from "../../game/gamefx.ts";
 import { LABEL_FAR } from "../../game/near.ts";
 import { followPet, prunePets, reactionOf } from "../../game/pets.ts";
 import { type Lap, racing } from "../../game/race.ts";
+import { RAID_SEAT_Y } from "../../game/raidfx.ts";
 import { raidPet, seatedAt } from "../../game/raidseat.ts";
 import { weatherNow } from "../../game/sky.ts";
 import { jitter, tremorPhase } from "../../game/tremor.ts";
@@ -28,10 +30,10 @@ import {
   WARP_MS,
   world,
 } from "../../game/world.ts";
+import { CopWatch, ShowcaseCache } from "../../game/world-logic.ts";
 import { prestigeOf } from "../../hud/prestige-badge.ts";
 import { town } from "../../net.ts";
 import { hud } from "../../store.ts";
-import { RAID_SEAT_Y } from "../dungeon/raidfx.ts";
 import { declutterTags } from "../engine/declutter.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { Burst, type Overlay } from "../engine/overlay.ts";
@@ -39,8 +41,6 @@ import { Model } from "../kit/kit.ts";
 import { type Pet3D, petFrom2D } from "../pets/pets3d.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 import { BreathPool, neckOf, scarf } from "../town/cold3d.ts";
-import { STOOL_Y, seatPose } from "../town/gamefx.ts";
-import { CopWatch, ShowcaseCache } from "../town/world-logic.ts";
 import { Aura } from "./aura3d.ts";
 import { Avatar as Avatar3D } from "./avatar.ts";
 import { CopGear } from "./cop3d.ts";

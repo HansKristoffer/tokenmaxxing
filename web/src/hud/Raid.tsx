@@ -4,7 +4,7 @@ import type { Raid } from "@tokenmaxxing/server/registry";
 import { useEffect, useRef, useState } from "react";
 import { bossSilhouette } from "../art/bosses.ts";
 import { send } from "../game/input.ts";
-import { left, opensAt } from "../game/raid.ts";
+import { hpLeft, opensAt } from "../game/raidfx.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
 import { hud, useHud } from "../store.ts";
@@ -22,7 +22,7 @@ function timeLeft(ms: number): string {
   return `${m}m`;
 }
 
-const share = (r: Raid) => (r.hp > 0 ? left(r) / r.hp : 0);
+const share = (r: Raid) => (r.hp > 0 ? hpLeft(r) / r.hp : 0);
 
 /** Green above half the HP, amber above a fifth, red below that. */
 function hpTone(s: number): "ok" | "low" | "dire" {
@@ -129,7 +129,7 @@ function Ladder({ raid }: { raid: Raid }) {
             {raid.boss.emoji} {raid.boss.name}
           </span>
           <span className="muted small">
-            {compact(left(raid))} / {compact(raid.hp)} · 🪙 {reward(raid.boss.rung)}
+            {compact(hpLeft(raid))} / {compact(raid.hp)} · 🪙 {reward(raid.boss.rung)}
           </span>
         </li>
       )}
@@ -250,7 +250,7 @@ export function RaidPanel() {
             </>
           ) : (
             <>
-              <strong>{compact(left(raid))}</strong> of {compact(raid.hp)} HP left ·{" "}
+              <strong>{compact(hpLeft(raid))}</strong> of {compact(raid.hp)} HP left ·{" "}
               {timeLeft(raid.endsAt - Date.now())} to go
             </>
           )}

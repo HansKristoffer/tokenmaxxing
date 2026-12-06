@@ -30,6 +30,16 @@ import { lane, live as raceLive } from "../../game/race.ts";
 import { lightsNow, skyNow } from "../../game/sky.ts";
 import { animalMotion, catPetted, townAnimals } from "../../game/town-life.ts";
 import { self, serverNow, world } from "../../game/world.ts";
+import {
+  burstCap,
+  CART_SIGN_AWAY,
+  CART_SIGN_HERE,
+  crossed,
+  goodsColors,
+  isGrassNotice,
+  polseSign,
+  snailSign,
+} from "../../game/world-logic.ts";
 import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
@@ -49,16 +59,6 @@ import {
   pamphletModel,
   signpost,
 } from "./fx3d-town.ts";
-import {
-  burstCap,
-  CART_SIGN_AWAY,
-  CART_SIGN_HERE,
-  crossed,
-  goodsColors,
-  isGrassNotice,
-  polseSign,
-  snailSign,
-} from "./world-logic.ts";
 
 /** The merchant's calls to anyone close (`CALLS` in `game/merchant.ts`). */
 const CALLS = [

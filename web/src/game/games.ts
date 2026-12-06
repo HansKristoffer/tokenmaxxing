@@ -13,6 +13,7 @@ import { arenaDesk, gameTable } from "../art/tables.ts";
 import { openMatch } from "../net.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
+import { arenaGlow, rankOf, scoreLines } from "./gamefx.ts";
 import { bubble, FONT, pill } from "./labels.ts";
 import { startLine } from "./race.ts";
 import { drawPos, serverNow, world } from "./world.ts";
@@ -69,20 +70,8 @@ function drawTable(f: Frame, game: WorldGame, at: number): void {
 /** Tokenmaxxing's arena: a desk per player and a live scoreboard above them. */
 function drawArena(f: Frame, game: WorldGame, at: number): void {
   const { g, dpr, now } = f;
-  const rows = game.board ?? [];
-  const rank = new Map(rows.map((r, i) => [r.player, i]));
   for (const [i, seat] of game.seats.entries()) {
-    const player = game.players[i]!;
-    // The leader's screen blazes; the rest flicker, faster the higher they rank.
-    const place = rank.get(player) ?? rows.length;
-    const speed = 120 + place * 90;
-
-    // The leader stays at full glow; the others flicker on a beat set by their place.
-    const isLeader = place === 0;
-    const beatOn = Math.floor(now / speed) % 2 === 0;
-    let glow = 1;
-    if (isLeader) glow = 3;
-    else if (beatOn) glow = 2;
+    const glow = arenaGlow(rankOf(game.board, game.players[i]!), now);
     f.items.push({
       y: (seat.y - 1) * TILE + TILE - 1,
       draw: () => g.drawImage(arenaDesk(glow), seat.x * TILE, (seat.y - 1) * TILE),
@@ -100,7 +89,10 @@ function scoreboard(
   at: number,
   dpr: number,
 ): void {
-  const rows = game.board ?? [];
+  const names = new Map(
+    (hud.get().lobby?.matches.find((m) => m.id === game.id)?.players ?? []).map((p) => [p.userId, p.name]),
+  );
+  const rows = scoreLines(game.board, names, compact);
   const title = banner(game, at);
   const lh = 15 * dpr;
   const w = 250 * dpr;
@@ -119,21 +111,17 @@ function scoreboard(
   g.font = `700 ${11 * dpr}px ${FONT}`;
   g.fillStyle = "#ffd35c";
   g.fillText(title, cx, y + 12 * dpr, w - 12 * dpr);
-  const top = rows[0]?.value || 1;
-  const names = new Map(
-    (hud.get().lobby?.matches.find((m) => m.id === game.id)?.players ?? []).map((p) => [p.userId, p.name]),
-  );
   for (const [i, r] of rows.entries()) {
     const ry = y + 26 * dpr + i * lh;
-    const barW = (w - 20 * dpr) * Math.max(0.02, r.value / top);
-    g.fillStyle = i === 0 ? "rgba(255, 211, 92, 0.35)" : "rgba(143, 227, 255, 0.22)";
+    const barW = (w - 20 * dpr) * r.share;
+    g.fillStyle = r.leader ? "rgba(255, 211, 92, 0.35)" : "rgba(143, 227, 255, 0.22)";
     g.fillRect(x + 10 * dpr, ry + 1 * dpr, barW, lh - 3 * dpr);
     g.font = `600 ${10 * dpr}px ${FONT}`;
     g.textAlign = "left";
     g.fillStyle = C.white;
-    g.fillText(`${i === 0 ? "👑" : `${i + 1}.`} ${names.get(r.player) ?? "?"}`, x + 14 * dpr, ry + lh / 2);
+    g.fillText(`${r.leader ? "👑" : `${i + 1}.`} ${r.name}`, x + 14 * dpr, ry + lh / 2);
     g.textAlign = "right";
-    g.fillText(r.label || compact(r.value), x + w - 14 * dpr, ry + lh / 2);
+    g.fillText(r.label, x + w - 14 * dpr, ry + lh / 2);
   }
   gameHits.push({ x, y, w, h, open: () => openMatch(game.id) });
 }

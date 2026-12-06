@@ -21,7 +21,7 @@ Object.assign(globalThis, {
 });
 
 type Live = typeof import("../src/render3d/dungeon/dungeon-live.ts");
-type Fx = typeof import("../src/render3d/dungeon/raidfx.ts");
+type Fx = typeof import("../src/game/raidfx.ts");
 type Raid = typeof import("../src/game/raid.ts");
 type Store = typeof import("../src/store.ts");
 let live: Live;
@@ -32,7 +32,7 @@ let THREE: typeof import("three");
 beforeAll(async () => {
   THREE = await import("three");
   live = await import("../src/render3d/dungeon/dungeon-live.ts");
-  fx = await import("../src/render3d/dungeon/raidfx.ts");
+  fx = await import("../src/game/raidfx.ts");
   raidState = await import("../src/game/raid.ts");
   store = await import("../src/store.ts");
   await (await import("../src/render3d/kit/registry.ts")).loadSlices();

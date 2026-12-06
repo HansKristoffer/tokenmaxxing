@@ -29,7 +29,6 @@ import {
   WALK_STEP_MS,
 } from "@tokenmaxxing/core/world.ts";
 import { conn } from "../net.ts";
-import { tossLanded } from "../render3d/town/world-logic.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
 import { agustusanInteract, blocksAgustusan } from "./agustusan.ts";
 import { basementInteract } from "./basement.ts";
@@ -66,6 +65,7 @@ import { openTrophies } from "./trophies.ts";
 import { type Turning, turnStep } from "./turn.ts";
 import { windmillInteract } from "./windmill.ts";
 import { avatarAt, beginStep, dropAt, self, showMyDance, stepping, world } from "./world.ts";
+import { tossLanded } from "./world-logic.ts";
 
 const KEYS: Record<string, Facing> = {
   ArrowUp: "up",

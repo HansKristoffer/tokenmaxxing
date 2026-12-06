@@ -1,6 +1,6 @@
 import * as THREE from "three";
+import type { CopState } from "../../game/world-logic.ts";
 import { dressCop } from "../town/fx3d-town.ts";
-import type { CopState } from "../town/world-logic.ts";
 import type { Avatar } from "./avatar.ts";
 
 const SIREN_MS = 170;
