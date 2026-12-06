@@ -1,4 +1,4 @@
-import { BADGES, frameOf, progressOf } from "@tokenmaxxing/core/badges.ts";
+import { BADGES, type Frame, frameOf, progressOf } from "@tokenmaxxing/core/badges.ts";
 import {
   CATALOG,
   type CatalogEntry,
@@ -53,33 +53,51 @@ function standing(state: CollectionState, e: CatalogEntry) {
   };
 }
 
-function Icon({ e, tier }: { e: CatalogEntry; tier: number }) {
-  const key = e.id.slice(e.id.indexOf(":") + 1);
-  if (e.kind === "trophy")
+/** A trophy (lit once earned), or a badge: its emoji in its tier's frame. */
+export function AwardIcon({
+  trophy,
+  name,
+  earned = true,
+  frame,
+  emoji,
+}: {
+  trophy?: string;
+  name: string;
+  earned?: boolean;
+  frame?: Frame | null;
+  emoji?: string | null;
+}) {
+  if (trophy) {
     return (
-      <ItemIcon spec={{ kind: "trophy", id: key, earned: tier > 0 }} size={TROPHY_H * SCALE} label={e.name}>
+      <ItemIcon spec={{ kind: "trophy", id: trophy, earned }} size={TROPHY_H * SCALE} label={name}>
         <Pixels
-          sprite={trophySprite(key, tier > 0)}
+          sprite={trophySprite(trophy, earned)}
           width={TROPHY_W * SCALE}
           height={TROPHY_H * SCALE}
-          label={e.name}
+          label={name}
         />
       </ItemIcon>
     );
-  if (e.kind === "title") return <span className="entry-emoji">🏅</span>;
-  const def = BADGES.find((x) => x.id === key)!;
-  const frame = frameOf(Math.max(tier, 1), def.tiers.length);
+  }
   return (
     <span className="entry-icon">
-      <Pixels sprite={badgeFrame(frame)} width={SIZE} height={SIZE} />
-      <span className="entry-emoji">{def.emoji}</span>
+      {frame && <Pixels sprite={badgeFrame(frame)} width={SIZE} height={SIZE} />}
+      <span className="entry-emoji">{emoji}</span>
     </span>
   );
 }
 
+function Icon({ e, tier }: { e: CatalogEntry; tier: number }) {
+  const key = e.id.slice(e.id.indexOf(":") + 1);
+  if (e.kind === "trophy") return <AwardIcon trophy={key} name={e.name} earned={tier > 0} />;
+  if (e.kind === "title") return <span className="entry-emoji">🏅</span>;
+  const def = BADGES.find((x) => x.id === key)!;
+  return <AwardIcon name={e.name} frame={frameOf(Math.max(tier, 1), def.tiers.length)} emoji={def.emoji} />;
+}
+
 /** Everything there is to earn, with what you have in colour and the rest greyed out, and how to get it. */
-export function Collection({ userId }: { userId?: number }) {
-  const id = userId ?? world.selfId;
+export function Collection() {
+  const id = world.selfId;
   const { data, error } = useLoad(() => town.collection(id), [id]);
   const [tab, setTab] = useState<Tab>("All");
   const title = "📖 Collection";

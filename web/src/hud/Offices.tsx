@@ -3,7 +3,7 @@ import { send, walkTo } from "../game/input.ts";
 import { world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
 import { hud } from "../store.ts";
-import { DecorGoods } from "./RoomGoods.tsx";
+import { DecorGoods, SIZE_NAMES } from "./RoomGoods.tsx";
 import { Modal, useLoad } from "./ui.tsx";
 
 /**
@@ -17,8 +17,6 @@ export function DecorPanel() {
     </Modal>
   );
 }
-
-const SIZE_NAMES = ["Starter", "Roomy", "Spacious", "Grand"] as const;
 
 /** The board of open offices: who's welcome, and how busy they've been this week. */
 export function OpenOfficesPanel() {

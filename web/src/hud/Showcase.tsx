@@ -1,39 +1,21 @@
 import { PIN_MAX, type PinView } from "@tokenmaxxing/core/collection.ts";
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { useState } from "react";
-import { badgeFrame, FRAME_SIZE, TROPHY_H, TROPHY_W, trophySprite } from "../art/trophies.ts";
 import { town } from "../net.ts";
+import { AwardIcon } from "./Collection.tsx";
 import { dayText } from "./format.ts";
-import { ItemIcon } from "./ItemIcon.tsx";
 import { rarityStripe } from "./ItemTag.tsx";
-import { Pixels, useLoad, useRun } from "./ui.tsx";
+import { useLoad, useRun } from "./ui.tsx";
 
-const SCALE = 3;
-const SIZE = FRAME_SIZE * SCALE;
 const DATE = { day: "numeric", month: "short", year: "numeric" } as const;
 
 /** A pin's picture: a badge's tier frame with its emoji in it, or the trophy. */
-function PinIcon({ pin }: { pin: PinView }) {
-  if (pin.kind === "trophy") {
-    const id = pin.id.slice(pin.id.indexOf(":") + 1);
-    return (
-      <ItemIcon spec={{ kind: "trophy", id }} size={TROPHY_H * SCALE} label={pin.name}>
-        <Pixels
-          sprite={trophySprite(id, true)}
-          width={TROPHY_W * SCALE}
-          height={TROPHY_H * SCALE}
-          label={pin.name}
-        />
-      </ItemIcon>
-    );
-  }
-  return (
-    <span className="entry-icon">
-      {pin.frame && <Pixels sprite={badgeFrame(pin.frame)} width={SIZE} height={SIZE} />}
-      <span className="entry-emoji">{pin.emoji}</span>
-    </span>
+const PinIcon = ({ pin }: { pin: PinView }) =>
+  pin.kind === "trophy" ? (
+    <AwardIcon trophy={pin.id.slice(pin.id.indexOf(":") + 1)} name={pin.name} />
+  ) : (
+    <AwardIcon name={pin.name} frame={pin.frame} emoji={pin.emoji} />
   );
-}
 
 const earned = (pin: PinView) => (pin.at ? dayText(new Date(pin.at).toISOString().slice(0, 10), DATE) : null);
 

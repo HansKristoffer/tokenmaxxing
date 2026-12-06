@@ -19,8 +19,8 @@ export interface Signals {
 }
 
 /** Benchmark frames faster than this are a good GPU; slower than the other, a poor one. */
-export const BENCH_FAST_MS = 2.5;
-export const BENCH_SLOW_MS = 10;
+const BENCH_FAST_MS = 2.5;
+const BENCH_SLOW_MS = 10;
 
 export function classifyGpu(gpu: string | null, mobile: boolean, desktopApp = false): GpuClass {
   // The desktop app's webview hides the GPU's name; it runs on Macs, and the benchmark catches a weak one.

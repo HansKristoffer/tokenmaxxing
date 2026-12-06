@@ -70,7 +70,7 @@ export function useTicker(ms: number, on = true): void {
  * `value`, counted to from the last one over `ms` when it changes, not jumped to: coins landing or being spent.
  * A change mid-count carries on from the number showing.
  */
-export function useCounted(value: number, ms = 450): number {
+function useCounted(value: number, ms = 450): number {
   const [shown, setShown] = useState(value);
   const at = useRef(value);
   useEffect(() => {

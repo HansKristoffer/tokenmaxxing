@@ -9,16 +9,16 @@ export const COOLDOWN_MS = 10_000;
 /** In Auto, this long without a single slow spell earns a step back up. */
 export const STABLE_MS = 3 * 60_000;
 /** A downgrade this soon after stepping up means the higher tier is not for this machine. */
-export const FLAP_MS = 2 * 60_000;
+const FLAP_MS = 2 * 60_000;
 /** The render scale moves in eighths, and never drops below five eighths. */
-export const SCALE_STEP = 0.125;
+const SCALE_STEP = 0.125;
 export const MIN_SCALE = 0.625;
 /** A frame this long is a hidden tab or a pause, not slowness. */
 const GAP_MS = 500;
 /** Slow is the p75 frame taking more than this share over the target. */
 const SLOW_RATIO = 1.35;
 /** So slow (under a third of the target rate) that lowering the scale a notch won't do: go straight to the tier below. */
-export const SEVERE_RATIO = 3;
+const SEVERE_RATIO = 3;
 
 export function percentile(sorted: readonly number[], p: number): number {
   if (sorted.length === 0) return 0;

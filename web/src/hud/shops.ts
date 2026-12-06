@@ -1,40 +1,5 @@
-/** The shop directory and what each shop's page carries, as pure data (no React). */
-import {
-  SHOP_IDS,
-  SHOP_SELLS,
-  SHOP_TABS,
-  SHOPS,
-  type ShopId,
-  type ShopTab,
-  shopForSlot,
-} from "@tokenmaxxing/core/shoprooms.ts";
-
-export interface ShopEntry {
-  id: ShopId;
-  name: string;
-  sign: string;
-  keeper: string;
-  sells: string;
-}
-
-/** The four shops, as the directory lists them. */
-export const SHOP_DIRECTORY: readonly ShopEntry[] = SHOP_IDS.map((id) => ({
-  id,
-  name: SHOPS[id].name,
-  sign: SHOPS[id].sign,
-  keeper: SHOPS[id].keeperName,
-  sells: SHOP_SELLS[id],
-}));
-
-/**
- * Tabs that are not item slots: the barber's looks, Møbelhuset's wallpaper, monitors and company supplies,
- * Natmarked's cases and Torvehallen's display slots.
- */
-const NOT_SLOTS = ["look", "decor", "desk", "company", "case", "market"] as const;
-
-/** The Shop page's tabs (item slots) in a shop: only its own goods. */
-export const shopSlots = (shop: ShopId): readonly ShopTab[] =>
-  SHOP_TABS[shop].filter((t) => !NOT_SLOTS.some((notSlot) => notSlot === t));
+/** Where things are sold, and the menu, as pure data (no React). */
+import { SHOPS, shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
 
 /** "Buy hats at Thread & Token": where an item slot is sold, or null if it isn't sold in a shop. */
 export function buyHint(slot: string, noun: string): string | null {

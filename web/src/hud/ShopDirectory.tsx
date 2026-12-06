@@ -1,8 +1,7 @@
-import { SHOPS, type ShopId, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
+import { SHOP_IDS, SHOP_SELLS, SHOPS, type ShopId, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
 import { useState } from "react";
 import { goToShopDoor } from "../game/input.ts";
 import { hud, useHud } from "../store.ts";
-import { SHOP_DIRECTORY } from "./shops.ts";
 import { Modal } from "./ui.tsx";
 
 /** "Take me there": starts the auto-walk to a shop's door, or says why it can't. */
@@ -62,14 +61,14 @@ export function ShopDirectory() {
     <Modal title="🧭 Shops">
       <p className="muted small">Everything is bought in person: pick a shop and walk in.</p>
       <ul className="members shops">
-        {SHOP_DIRECTORY.map((s) => (
-          <li key={s.id}>
+        {SHOP_IDS.map((id) => (
+          <li key={id}>
             <span>
-              <strong>{s.name}</strong>
+              <strong>{SHOPS[id].name}</strong>
               <br />
-              <span className="muted small">{s.sells}</span>
+              <span className="muted small">{SHOP_SELLS[id]}</span>
             </span>
-            <TakeMeThere shop={s.id} label="Go there" />
+            <TakeMeThere shop={id} label="Go there" />
           </li>
         ))}
       </ul>

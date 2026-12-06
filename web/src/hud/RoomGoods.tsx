@@ -32,18 +32,19 @@ const wearing = (kind: DecorKind): string | null | undefined => {
 };
 
 /** A wallpaper or floor sample: the way a room draws it. */
-export const DecorSample = ({ kind, id }: { kind: DecorKind; id: string }) => (
+const DecorSample = ({ kind, id }: { kind: DecorKind; id: string }) => (
   <Pixels sprite={decorSwatch(kind, id)} width={96} height={64} className="avatar" label={`${kind} sample`} />
 );
 
 /** A setup's desk with its screens on, 4× in a box. */
-export const DeskPreview = ({ tier, mode = "lit" }: { tier: number; mode?: "lit" | "off" }) => (
+const DeskPreview = ({ tier, mode = "lit" }: { tier: number; mode?: "lit" | "off" }) => (
   <ItemIcon spec={{ kind: "desk", tier }} size={88} className="avatar">
     <Pixels sprite={deskFrame(tier, mode)} width={64} height={88} scale={4} stand className="avatar" />
   </ItemIcon>
 );
 
-const SIZE_NAMES = ["Starter", "Roomy", "Spacious", "Grand"] as const;
+/** The office sizes' names, by tier. */
+export const SIZE_NAMES = ["Starter", "Roomy", "Spacious", "Grand"] as const;
 
 /** The office page's line about the size after this one: the shop's offer, or the note that there is none. */
 function nextSizeText(buy: boolean, tier: number, next: { w: number; h: number; price: number } | undefined) {

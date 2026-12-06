@@ -8,19 +8,10 @@ import { left, opensAt } from "../game/raid.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
 import { hud, toast, useHud } from "../store.ts";
-import { dayText } from "./format.ts";
+import { dayText, durationText } from "./format.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
 import { LootSection } from "./Loot.tsx";
 import { HowItWorks, Modal, Pills, Pixels, RankList, useTicker } from "./ui.tsx";
-
-/** "3d 4h", "5h 12m", "40m", "12s". */
-function timeLeft(ms: number): string {
-  const m = Math.max(0, Math.floor(ms / 60_000));
-  if (m >= 24 * 60) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
-  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
-  if (m === 0 && ms > 0) return `${Math.ceil(ms / 1000)}s`;
-  return `${m}m`;
-}
 
 const share = (r: Raid) => (r.hp > 0 ? left(r) / r.hp : 0);
 
@@ -69,7 +60,9 @@ export function RaidBox() {
     <section className="panel raid-box" aria-label="Raid">
       <button type="button" className="plaque" onClick={() => hud.set({ panel: { kind: "raid" } })}>
         Raid ›
-        <small>{raid.closed ? `opens ${opensAt(raid)}` : `${timeLeft(raid.endsAt - Date.now())} left`}</small>
+        <small>
+          {raid.closed ? `opens ${opensAt(raid)}` : `${durationText(raid.endsAt - Date.now())} left`}
+        </small>
       </button>
       <div className="raid-line">
         <span className="who">
@@ -246,12 +239,12 @@ export function RaidPanel() {
             <>
               🏁 The week is over: the town cleared <strong>{raid.kills.length}</strong>{" "}
               {raid.kills.length === 1 ? "rung" : "rungs"}. The gate opens at {opensAt(raid)} (
-              {timeLeft(raid.endsAt - Date.now())}).
+              {durationText(raid.endsAt - Date.now())}).
             </>
           ) : (
             <>
               <strong>{compact(left(raid))}</strong> of {compact(raid.hp)} HP left ·{" "}
-              {timeLeft(raid.endsAt - Date.now())} to go
+              {durationText(raid.endsAt - Date.now())} to go
             </>
           )}
         </p>
