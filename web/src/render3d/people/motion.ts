@@ -58,11 +58,6 @@ export function hopHeight(t: number): number {
   return t >= 0 && t < 1 ? Math.sin(t * Math.PI) * 0.44 : 0;
 }
 
-/** Whether a position changed enough in a frame to count as walking (tiles a second). */
-export function isMoving(dx: number, dz: number, dtMs: number, minTilesPerSec = 0.6): boolean {
-  return dtMs > 0 && Math.hypot(dx, dz) / (dtMs / 1000) > minTilesPerSec;
-}
-
 /** Each grid direction as [x, z] on the map. */
 const VECTOR: Record<Facing, [number, number]> = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] };
 /** Each key's place on screen at quarter 0: [right, up]. */

@@ -17,7 +17,7 @@ import { LOOT_OUTFITS } from "../../art/loot.ts";
 import { goneCompany, knownColours, merchColours } from "../../art/merch.ts";
 import { HAIRS, OUTFITS, PANTS, SKINS } from "../../art/palette.ts";
 import { wardrobePalette } from "../../art/wardrobe.ts";
-import { Model, tint } from "../kit/kit.ts";
+import { type Model, tint } from "../kit/kit.ts";
 import { Avatar, type Gear, type Look } from "./avatar.ts";
 import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
 import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
@@ -438,18 +438,6 @@ export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
 
 /** A 3D avatar for a saved 2D look. */
 export const avatarFor = (look: Look2D, opts?: LookOptions): Avatar => new Avatar(lookFrom2D(look, opts));
-
-/** The crown the legendary level puts on a pet, to add to a `Pet`'s `root` at its head. */
-export function petCrown(): Model {
-  const m = new Model();
-  m.cyl(0.06, 0.03, "#ffe066", [0, 0, 0], 0.065, 8);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    m.cyl(0.015, 0.035, "#ffe066", [Math.sin(a) * 0.055, 0.03, Math.cos(a) * 0.055], 0.002, 4);
-  }
-  m.ball(0.012, "#e0405a", [0, 0.015, 0.063]);
-  return m;
-}
 
 /** A seated or sleeping figure is shorter, so its tag floats lower. */
 const SEATED_TAG_LIFT: Record<string, number> = { sleep: 0.55, sit: 0.97, type: 0.97 };
