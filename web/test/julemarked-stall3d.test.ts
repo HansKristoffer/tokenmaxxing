@@ -26,19 +26,16 @@ test("every Julemarked stall hat, outfit and held item has its 3D builder and co
   }
 });
 
-test("a character wearing each stall item is dressed in more than a bare one, in both body styles, and animates", async () => {
+test("a character wearing each stall item is dressed in more than a bare one, with and without smooth bands, and animates", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   const { setSmoothBands } = await import("../src/render3d/kit/kit.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
   for (const voxel of [false, true]) {
     setSmoothBands(voxel);
-    const style = voxel ? "voxel" : "grown";
-    const base = countMeshes(avatarFor(bare, undefined, style).root);
+    const base = countMeshes(avatarFor(bare).root);
     for (const item of worn) {
-      // Outfits are built on the blocky body only (as for the other cases).
-      if (!voxel && (item.slot === "outfit" || item.slot === "back")) continue;
-      const a = avatarFor({ ...bare, [item.slot]: item.index }, undefined, style);
-      expect(countMeshes(a.root), `${style} ${item.slot}: ${item.name}`).toBeGreaterThan(base);
+      const a = avatarFor({ ...bare, [item.slot]: item.index });
+      expect(countMeshes(a.root), `${item.slot}: ${item.name}`).toBeGreaterThan(base);
       expect(countMeshes(a.root), `${item.name} stays modest`).toBeLessThan(base + 300);
       for (const t of [0, 0.7, 1.9]) a.update(1 / 30, t);
       a.pose = "walk";

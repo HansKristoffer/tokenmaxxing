@@ -36,7 +36,6 @@ function fault(v: Vx, z: number, dir: 1 | -1, pts: readonly (readonly [number, n
 // breastplate (front and back), a gorget, pauldrons rimmed in light, vambraces, a belt with a glowing clasp, and faulds
 // hanging front and back that swing as they walk.
 OUTFIT_BUILDERS[PRESTIGE_BASE + 2] = (c: BodyCtx) => {
-  c.sleeves(PLATE_DARK);
   const v = new Vx(c.body);
   // Black under the plates, whatever the torso is dressed in.
   v.b(-3.6, 0, -2.1, 7.2, 8, 4.2, PLATE_DARK);

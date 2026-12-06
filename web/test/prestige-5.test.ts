@@ -79,40 +79,34 @@ test("every wearable has its 3D builder, under its name or look index", async ()
   }
 });
 
-test("a character wearing each piece, blocky or smooth, is dressed in more than a bare one, and animates", async () => {
+test("a character wearing each piece is dressed in more than a bare one, and animates", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
-  for (const style of ["voxel", "grown"] as const) {
-    const base = countMeshes(avatarFor(bare, undefined, style).root);
-    for (const item of mine) {
-      // The outfit and the cape dress the blocky torso only.
-      if ((item.slot === "outfit" || item.slot === "back") && style !== "voxel") continue;
-      const a = avatarFor({ ...bare, [item.slot]: item.index }, undefined, style);
-      expect(countMeshes(a.root), `${style} ${item.slot}: ${item.name}`).toBeGreaterThan(base);
-      for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-      a.pose = "walk";
-      a.update(1 / 30, 4.5);
-      a.update(1 / 30, 5.2);
-      a.dispose();
-    }
+  const base = countMeshes(avatarFor(bare).root);
+  for (const item of mine) {
+    const a = avatarFor({ ...bare, [item.slot]: item.index });
+    expect(countMeshes(a.root), `${item.slot}: ${item.name}`).toBeGreaterThan(base);
+    for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+    a.pose = "walk";
+    a.update(1 / 30, 4.5);
+    a.update(1 / 30, 5.2);
+    a.dispose();
   }
 });
 
-test("the whole set at once stays light: under 12000 triangles in either style", async () => {
+test("the whole set at once stays light: under 12000 triangles", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
   const all = Object.fromEntries(mine.map((i) => [i.slot, i.index]));
-  for (const style of ["voxel", "grown"] as const) {
-    const a = avatarFor({ ...bare, ...all }, undefined, style);
-    let tris = 0;
-    a.root.traverse((c) => {
-      const g = (c as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-      const n = g?.index?.count ?? g?.getAttribute?.("position")?.count ?? 0;
-      tris += n / 3;
-    });
-    expect(tris, style).toBeLessThan(12000);
-    a.dispose();
-  }
+  const a = avatarFor({ ...bare, ...all });
+  let tris = 0;
+  a.root.traverse((c) => {
+    const g = (c as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    const n = g?.index?.count ?? g?.getAttribute?.("position")?.count ?? 0;
+    tris += n / 3;
+  });
+  expect(tris).toBeLessThan(12000);
+  a.dispose();
 });
 
 test("the crown, the wings and the regalia are Prismatic's: their colours are defined and the regalia is pearl", () => {

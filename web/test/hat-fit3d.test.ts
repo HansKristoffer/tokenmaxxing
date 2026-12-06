@@ -11,8 +11,8 @@ const hatIndex = (name: string) => {
   if (!item) throw new Error(`Missing hat: ${name}`);
   return item.index;
 };
-const frameY = (name: string, style: "voxel" | "grown" = "voxel") => {
-  const a = avatarFor({ ...bare, hat: hatIndex(name) }, undefined, style);
+const frameY = (name: string) => {
+  const a = avatarFor({ ...bare, hat: hatIndex(name) });
   const frame = a.head.getObjectByName("hat-gear");
   if (!frame) throw new Error(`Missing hat frame: ${name}`);
   return frame.position.y;
@@ -41,9 +41,8 @@ test("voxel brims and narrow crowns sit above the hair", () => {
   }
 });
 
-test("head-wrapping hats and smooth avatars keep their original fit", () => {
+test("head-wrapping hats keep their original fit", () => {
   expect(frameY("Viking helmet")).toBeCloseTo(0.1825);
-  expect(frameY("Prompt wizard hat", "grown")).toBeCloseTo(frameY("Viking helmet", "grown"));
 });
 
 test("reported hats clear the full height of voxel hair", () => {

@@ -65,17 +65,15 @@ test("the 3D builders are registered under the right keys", async () => {
   expect(OUTFIT_BUILDERS[index]).toBeTypeOf("function");
 });
 
-test("dressed in the set, smooth or blocky, a character has more parts than a bare one and animates", async () => {
+test("dressed in the set a character has more parts than a bare one and animates", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   await import("../src/render3d/people/gear3dPrestige.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
-  for (const style of ["voxel", "grown"] as const) {
-    const base = countMeshes(avatarFor(bare, undefined, style).root);
-    const a = avatarFor({ ...bare, outfit: index, hat: index, back: index, aura: index }, undefined, style);
-    expect(countMeshes(a.root), style).toBeGreaterThan(base + 10);
-    for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-    a.pose = "walk";
-    a.update(1 / 30, 4.5);
-    a.dispose();
-  }
+  const base = countMeshes(avatarFor(bare).root);
+  const a = avatarFor({ ...bare, outfit: index, hat: index, back: index, aura: index });
+  expect(countMeshes(a.root)).toBeGreaterThan(base + 10);
+  for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+  a.pose = "walk";
+  a.update(1 / 30, 4.5);
+  a.dispose();
 });

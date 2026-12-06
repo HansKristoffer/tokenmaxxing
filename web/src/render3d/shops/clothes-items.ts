@@ -216,7 +216,7 @@ export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
   fullLook.skin = MANNEQUIN.skin;
   fullLook.hair = MANNEQUIN.hair;
 
-  const avatar = new Avatar(fullLook, "voxel");
+  const avatar = new Avatar(fullLook);
   if (avatar.look.gear?.animated) {
     alive(avatar.root, (t) => avatar.look.gear?.update?.(avatar, 0, t));
     return avatar;

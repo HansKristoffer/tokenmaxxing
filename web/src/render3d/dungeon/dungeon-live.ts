@@ -477,7 +477,7 @@ export class DungeonLive {
       const x = s.seat[0] - this.map.x0 + 0.5;
       const z = s.seat[1] - this.map.y0 + 0.5;
       if (!s.avatar) {
-        const av = new Avatar(lookFrom2D(s.raider.look as never, { level: 1 }), "voxel");
+        const av = new Avatar(lookFrom2D(s.raider.look as never, { level: 1 }));
         av.pose = "type";
         av.root.position.set(x, RAID_SEAT_Y, z);
         av.root.rotation.y = Math.PI;

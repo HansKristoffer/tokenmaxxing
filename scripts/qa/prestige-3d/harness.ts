@@ -71,15 +71,16 @@ function guarded(f: () => void) {
   }
 }
 
-// People: per track, rows = grown / chibi / bot / voxel, columns = front and back at three animation moments.
+// People: per track, columns = front and back at three animation moments.
 for (const t of PRESTIGE_TRACKS) {
   const idx = PRESTIGE_BASE + t.rank - 1;
-  const s = sheet(`track${t.rank}-${t.key}`, 6, 4);
-  (["grown", "chibi", "bot", "voxel"] as const).forEach((style, row) => {
+  const s = sheet(`track${t.rank}-${t.key}`, 6, 1);
+  {
+    const row = 0;
     guarded(() => {
-      setSmoothBands(style === "voxel");
+      setSmoothBands(true);
       const look = { style: 0, skin: 1, hair: 2, outfit: idx, hat: idx, back: idx, aura: idx };
-      const av = avatarFor(look, undefined, style);
+      const av = avatarFor(look);
       scene.add(av.root);
       const cam = camFor(av.height + 0.2);
       let now = 0;
@@ -91,13 +92,13 @@ for (const t of PRESTIGE_TRACKS) {
         [0, Math.PI].forEach((turn, a) => {
           av.root.rotation.y = turn;
           const side = a ? "back" : "front";
-          s.draw(k * 2 + a, row, `${t.name} ${style} ${side} t=${time}`, cam);
+          s.draw(k * 2 + a, row, `${t.name} ${side} t=${time}`, cam);
         });
       });
       scene.remove(av.root);
       av.dispose();
     });
-  });
+  }
 }
 
 // Pets in each pet-wear.

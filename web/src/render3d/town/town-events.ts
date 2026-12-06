@@ -215,7 +215,6 @@ export class TownEvents {
         age: "senior",
         beard: 1,
       }),
-      "voxel",
     );
     this.merchant.root.visible = false;
     this.merchant.root.position.set(this.stand[0], 0, this.stand[1]);
@@ -238,7 +237,6 @@ export class TownEvents {
         pants: "#3c4454",
         hat: "none",
       }),
-      "voxel",
     );
     // Beside the counter's front corner, square-side: behind it, the awning and the counter hide them from
     // the camera. Like the merchant, a person of the events group's own (not part of the stand).

@@ -37,22 +37,19 @@ test("every pond treasure has its 3D builder, under its name", async () => {
   }
 });
 
-test("a character wearing each pond treasure, blocky or smooth, is dressed in more than a bare one, and its animation runs", async () => {
+test("a character wearing each pond treasure is dressed in more than a bare one, and its animation runs", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
-  for (const style of ["voxel", "grown"] as const) {
-    const base = countMeshes(avatarFor(bare, undefined, style).root);
-    for (const item of FISHING_ITEMS) {
-      // The pack's builder draws on the blocky torso only (`BACK_BUILDERS` are not called on the others).
-      if (item.slot === "pet" || (item.slot === "back" && style !== "voxel")) continue;
-      const look = { ...bare, [item.slot]: item.index };
-      const a = avatarFor(look, undefined, style);
-      expect(countMeshes(a.root), `${style} ${item.slot}: ${item.name}`).toBeGreaterThan(base);
-      for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-      a.pose = "walk";
-      a.update(1 / 30, 4.5);
-      a.dispose();
-    }
+  const base = countMeshes(avatarFor(bare).root);
+  for (const item of FISHING_ITEMS) {
+    if (item.slot === "pet") continue;
+    const look = { ...bare, [item.slot]: item.index };
+    const a = avatarFor(look);
+    expect(countMeshes(a.root), `${item.slot}: ${item.name}`).toBeGreaterThan(base);
+    for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+    a.pose = "walk";
+    a.update(1 / 30, 4.5);
+    a.dispose();
   }
 });
 

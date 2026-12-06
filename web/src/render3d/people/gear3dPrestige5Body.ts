@@ -67,7 +67,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     v.b(-3.55, 0, -2.05, 7.1, 8, 4.1, PEARL);
     v.b(-3.6, 7.3, -2.1, 7.2, 0.7, 4.2, PEARL_SHADE);
     roll(c, LILAC, 0.8, 0.5);
-    c.sleeves(PEARL);
     c.arms.forEach((arm) => {
       const a = new Vx(vpart(arm));
       a.b(-1.3, -6.2, -1.3, 2.6, 1.0, 2.6, LILAC);

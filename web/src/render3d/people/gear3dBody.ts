@@ -32,8 +32,6 @@ export interface BodyCtx {
   pants: string;
   /** Registers something that moves. */
   tick(fn: (t: number, walking: boolean) => void): void;
-  /** Changes what colour the sleeves are. */
-  sleeves(color: string): void;
 }
 
 type Paint2D = (g: CanvasRenderingContext2D, w: number, h: number) => void;

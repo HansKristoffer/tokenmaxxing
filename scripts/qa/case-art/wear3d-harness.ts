@@ -57,22 +57,20 @@ const full = (h: number) => {
 for (const slot of ["hat", "glasses", "outfit", "held", "back"] as const) {
   const items = (STALL ? STALL_WEARABLES : JULEMARKED_ITEMS).filter((i) => i.slot === slot);
   if (!items.length) continue;
-  const s = sheet(slot, 6, items.length);
+  const s = sheet(slot, 4, items.length);
   items.forEach((it, row) => {
     const look = { style: 0, skin: 1, hair: 2, outfit: slot === "outfit" ? it.index : 1, [slot]: it.index };
-    // columns: grown front, 3/4, back; voxel front, back; head/part close-up (grown)
-    const spec: ["grown" | "voxel", number, number][] = [
-      [VOXEL ? "voxel" : "grown", 0, 0],
-      [VOXEL ? "voxel" : "grown", 0.8, 0],
-      ["voxel", Math.PI, 0],
-      ["voxel", 0, 0],
-      ["voxel", 0.8, 0],
-      [VOXEL ? "voxel" : "grown", 0.5, 1],
+    // columns: front, 3/4, back, head/part close-up
+    const spec: [number, number][] = [
+      [0, 0],
+      [0.8, 0],
+      [Math.PI, 0],
+      [0.5, 1],
     ];
-    spec.forEach(([style, turn, close], col) => {
+    spec.forEach(([turn, close], col) => {
       try {
-        setSmoothBands(style === "voxel" || VOXEL);
-        const av = avatarFor(look, undefined, style);
+        setSmoothBands(true);
+        const av = avatarFor(look);
         scene.add(av.root);
         if (slot === "held") av.pose = "idle";
         for (let t = 0; t < 1.2; t += 1 / 30) av.update(1 / 30, t);
@@ -91,7 +89,7 @@ for (const slot of ["hat", "glasses", "outfit", "held", "back"] as const) {
           }
           cam = c2;
         }
-        s.draw(col, row, `${it.name} ${style}${close ? " close" : ""}`, cam);
+        s.draw(col, row, `${it.name}${close ? " close" : ""}`, cam);
         scene.remove(av.root);
         av.dispose();
       } catch (e) {

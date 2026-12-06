@@ -113,11 +113,7 @@ const shoot = (
   const CH = 400;
   const ctx = sheet("auras", CW * 6, CH * 4);
   [800, 801, 802, 803].forEach((idx, row) => {
-    const av = avatarFor(
-      { style: 0, skin: 1, hair: 2, aura: idx } as never,
-      undefined,
-      VOXEL ? "voxel" : "grown",
-    );
+    const av = avatarFor({ style: 0, skin: 1, hair: 2, aura: idx } as never);
     scene.add(av.root);
     const h = av.height + 0.2;
     const cam = new THREE.PerspectiveCamera(30, CW / CH, 0.05, 50);

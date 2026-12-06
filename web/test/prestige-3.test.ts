@@ -90,26 +90,22 @@ test("the 3D builders are registered under their keys: hat, back and aura by nam
   expect(OUTFIT_BUILDERS[INDEX]).toBeTypeOf("function");
 });
 
-test("a character in the set, blocky or smooth, is dressed in more than a bare one, and every animation runs", async () => {
+test("a character in the set is dressed in more than a bare one, and every animation runs", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
-  for (const style of ["voxel", "grown"] as const) {
-    const base = countMeshes(avatarFor(bare, undefined, style).root);
-    for (const slot of ["hat", "outfit", "back", "aura"] as const) {
-      // The armour and the mantle are cubes on the blocky torso only (`gear3d.ts` skips them on the others).
-      if (style !== "voxel" && (slot === "outfit" || slot === "back")) continue;
-      const a = avatarFor({ ...bare, [slot]: INDEX }, undefined, style);
-      expect(countMeshes(a.root), `${style} ${slot}`).toBeGreaterThan(base);
-      for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-      a.pose = "walk";
-      a.update(1 / 30, 4.5);
-      a.dispose();
-    }
-    // And the whole set at once.
-    const all = avatarFor({ ...bare, hat: INDEX, outfit: INDEX, back: INDEX, aura: INDEX }, undefined, style);
-    for (const t of [0, 1.3, 2.9]) all.update(1 / 30, t);
-    all.dispose();
+  const base = countMeshes(avatarFor(bare).root);
+  for (const slot of ["hat", "outfit", "back", "aura"] as const) {
+    const a = avatarFor({ ...bare, [slot]: INDEX });
+    expect(countMeshes(a.root), slot).toBeGreaterThan(base);
+    for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+    a.pose = "walk";
+    a.update(1 / 30, 4.5);
+    a.dispose();
   }
+  // And the whole set at once.
+  const all = avatarFor({ ...bare, hat: INDEX, outfit: INDEX, back: INDEX, aura: INDEX });
+  for (const t of [0, 1.3, 2.9]) all.update(1 / 30, t);
+  all.dispose();
 });
 
 test("the 3D set stays small: the whole set on a blocky character adds under 9000 triangles", async () => {
@@ -124,9 +120,7 @@ test("the 3D set stays small: the whole set on a blocky character adds under 900
     return n;
   };
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
-  const base = tris(avatarFor(bare, undefined, "voxel").root);
-  const dressed = tris(
-    avatarFor({ ...bare, hat: INDEX, outfit: INDEX, back: INDEX, aura: INDEX }, undefined, "voxel").root,
-  );
+  const base = tris(avatarFor(bare).root);
+  const dressed = tris(avatarFor({ ...bare, hat: INDEX, outfit: INDEX, back: INDEX, aura: INDEX }).root);
   expect(dressed - base).toBeLessThan(9000);
 });

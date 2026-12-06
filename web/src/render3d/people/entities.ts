@@ -254,8 +254,8 @@ export class Entities {
 
   private create(a: GameAvatar, view: RoomView): Rig {
     const look = lookFrom2D(this.lookOf(a.info), { level: a.info.level });
-    if (a.info.id === COP_ID) look.job = "officer";
-    const avatar = new Avatar3D(look, "voxel");
+    if (a.info.id === COP_ID) look.officer = true;
+    const avatar = new Avatar3D(look);
     this.dirty = true;
     const root = new THREE.Group();
     root.add(avatar.root);

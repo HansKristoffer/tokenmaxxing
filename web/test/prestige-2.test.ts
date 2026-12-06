@@ -64,19 +64,17 @@ test("every Cosmic wearable has its 3D builder under the right key", async () =>
   expect(OUTFIT_BUILDERS[INDEX]).toBeTypeOf("function");
 });
 
-test("a character in the whole Cosmic set, smooth or blocky, builds and animates", async () => {
+test("a character in the whole Cosmic set builds and animates", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
   const look = { style: 0, skin: 1, hair: 2, outfit: INDEX, hat: INDEX, back: INDEX, aura: INDEX };
-  for (const style of ["voxel", "grown"] as const) {
-    const a = avatarFor(look, undefined, style);
-    for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-    a.pose = "walk";
-    a.update(1 / 30, 4.5);
-    let meshes = 0;
-    a.root.traverse((o) => {
-      if ((o as { isMesh?: boolean }).isMesh) meshes++;
-    });
-    expect(meshes, style).toBeLessThan(900);
-    a.dispose();
-  }
+  const a = avatarFor(look);
+  for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+  a.pose = "walk";
+  a.update(1 / 30, 4.5);
+  let meshes = 0;
+  a.root.traverse((o) => {
+    if ((o as { isMesh?: boolean }).isMesh) meshes++;
+  });
+  expect(meshes).toBeLessThan(900);
+  a.dispose();
 });
