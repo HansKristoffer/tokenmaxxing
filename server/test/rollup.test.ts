@@ -2,9 +2,14 @@ import { expect, test } from "bun:test";
 import type { Client } from "rivetkit/client";
 import { migrateEvents, report, requeueEveryDay } from "../src/actors/player.ts";
 import type { registry } from "../src/actors/registry.ts";
+import type { Sql } from "../src/actors/shared.ts";
 import type { ActivityDay } from "../src/actors/town.ts";
-import { flushUsageReports } from "../src/usage-reports.ts";
+import { drainUsageReports } from "../src/usage-reports.ts";
 import { memorySql } from "./memory-sql.ts";
+
+/** Every pending day reported, in one go (`drainUsageReports` without a lock or an abort). */
+const flushUsageReports = (sql: Sql, report: (days: string[]) => Promise<void>) =>
+  drainUsageReports(sql, (fn) => fn(), new AbortController().signal, report);
 
 test("the rollup carries sessions, subagents, hours by world clock and tokens by source", async () => {
   const { db, sql } = memorySql();
