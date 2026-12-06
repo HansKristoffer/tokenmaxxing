@@ -73,19 +73,17 @@ export const TROPHY_BATCH = 10;
 /**
  * One step of the sweep: first the backfill, a chunk of players in id order (the marker holds the last id
  * done, then "done"), then those who synced since (`dirty`). `trophiesOf` asks a player's actor. One it
- * can't reach is skipped and tried again on their next sync. Returns the new trophies per player.
+ * can't reach is skipped and tried again on their next sync.
  */
 export async function trophyStep(
   sql: Sql,
   dirty: Set<number>,
   now: number,
   trophiesOf: (userId: number) => Promise<Trophy[]>,
-): Promise<Map<number, string[]>> {
-  const out = new Map<number, string[]>();
+): Promise<void> {
   const look = async (id: number) => {
     try {
-      const fresh = await recordTrophies(sql, id, await trophiesOf(id), now);
-      if (fresh.length > 0) out.set(id, fresh);
+      await recordTrophies(sql, id, await trophiesOf(id), now);
     } catch (err) {
       console.warn(`[trophies] ${id}: ${String(err)}`);
     }
@@ -105,11 +103,10 @@ export async function trophyStep(
       MARKER,
       ids.length < TROPHY_CHUNK ? "done" : String(ids.at(-1)!.id),
     );
-    return out;
+    return;
   }
   for (const id of [...dirty].slice(0, TROPHY_BATCH)) {
     dirty.delete(id);
     await look(id);
   }
-  return out;
 }

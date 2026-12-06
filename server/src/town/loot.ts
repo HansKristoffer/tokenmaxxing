@@ -152,15 +152,16 @@ const DROPS_SHOWN = 60;
 
 export async function raidLoot(
   sql: Sql,
-  userId: number | null,
+  userId: number,
   week: string,
   boss: RungBoss,
   boost = lootBoost(),
 ): Promise<RaidLoot> {
-  const ownedRows =
-    userId === null
-      ? []
-      : await all<{ item: string }>(sql, "SELECT DISTINCT item FROM items WHERE owner_id = ?", userId);
+  const ownedRows = await all<{ item: string }>(
+    sql,
+    "SELECT DISTINCT item FROM items WHERE owner_id = ?",
+    userId,
+  );
   const owned = new Set(ownedRows.map((r) => r.item));
   const drops = await all<RaidLoot["drops"][number]>(
     sql,

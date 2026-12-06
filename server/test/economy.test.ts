@@ -84,14 +84,12 @@ describe("the new ways to earn", () => {
     ];
     // The backfill reads everyone, 10 a sweep, then the ones who synced.
     const dirty = new Set<number>();
-    expect([...(await trophyStep(sql, dirty, NOW, async () => trophies)).values()]).toEqual([
-      ["million", "piday", "zeros"],
-    ]);
+    await trophyStep(sql, dirty, NOW, async () => trophies);
     expect((await wallet(sql, 1, NOW)).balance).toBe(base + 20 + 100);
     expect((await balances(sql, NOW)).get(1)).toBe(base + 20 + 100);
     // A later look finds nothing new, and pays nothing again.
     dirty.add(1);
-    expect((await trophyStep(sql, dirty, NOW, async () => trophies)).size).toBe(0);
+    await trophyStep(sql, dirty, NOW, async () => trophies);
     expect((await wallet(sql, 1, NOW)).balance).toBe(base + 20 + 100);
   });
 

@@ -181,9 +181,9 @@ export async function raidHistory(sql: Sql, now: number): Promise<RaidWeek[]> {
 }
 
 /** The raid shown at `now` (`raidWeekAt`: last week until Monday 08:00) as `userId` sees it. */
-export async function raid(sql: Sql, userId: number | null, weeks: RaidWeek[], now: number): Promise<Raid> {
+export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: number): Promise<Raid> {
   const start = await raidStart(sql, now);
-  if (now < opensAt(start)) return prelaunch(sql, userId, start);
+  if (now < opensAt(start)) return prelaunch(sql, start);
   const week = raidWeekAt(now);
   const at = weeks.findIndex((w) => w.week === week);
   const w = at >= 0 ? weeks[at]! : null;
@@ -205,7 +205,7 @@ export async function raid(sql: Sql, userId: number | null, weeks: RaidWeek[], n
     c.damage += r.damage;
     companies.set(u.companyId, c);
   }
-  const mine = userId === null ? -1 : raiders.findIndex((r) => r.userId === userId);
+  const mine = raiders.findIndex((r) => r.userId === userId);
   const last = at > 0 ? weeks[at - 1]! : null;
   const count = (rs: RaidWeek["raiders"]) => rs.filter((r) => r.damage >= RAIDER_AT).length;
   return {
@@ -227,7 +227,7 @@ export async function raid(sql: Sql, userId: number | null, weeks: RaidWeek[], n
       day: k.day,
       coins: k.coins,
       raiders: k.raiders.length,
-      paid: userId !== null && k.raiders.includes(userId),
+      paid: k.raiders.includes(userId),
     })),
     totalDamage: w?.damage ?? 0,
     raiders: count(raiders),
@@ -235,15 +235,12 @@ export async function raid(sql: Sql, userId: number | null, weeks: RaidWeek[], n
       .slice(0, TOP)
       .map((r) => ({ userId: r.userId, name: byId.get(r.userId)?.name ?? "?", damage: r.damage })),
     companies: sortBy([...companies.values()], { by: "damage", order: "desc" }).slice(0, 3),
-    me:
-      userId === null
-        ? null
-        : {
-            damage: mine >= 0 ? raiders[mine]!.damage : 0,
-            rank: mine >= 0 ? mine + 1 : null,
-            weekCoins: w ? raidCoins([w], userId) : 0,
-            coins: raidCoins(weeks, userId),
-          },
+    me: {
+      damage: mine >= 0 ? raiders[mine]!.damage : 0,
+      rank: mine >= 0 ? mine + 1 : null,
+      weekCoins: w ? raidCoins([w], userId) : 0,
+      coins: raidCoins(weeks, userId),
+    },
     last: last && {
       boss: last.kills.at(-1)?.boss ?? bossAt(1),
       cleared: last.kills.length,
@@ -255,7 +252,7 @@ export async function raid(sql: Sql, userId: number | null, weeks: RaidWeek[], n
 }
 
 /** The raid before it launches: rung 1 waiting behind the gate, with its HP so far. */
-async function prelaunch(sql: Sql, userId: number | null, start: string): Promise<Raid> {
+async function prelaunch(sql: Sql, start: string): Promise<Raid> {
   const launchAt = opensAt(start);
   const hp = firstHp(await raidDays(sql, start), start);
   return {
@@ -275,7 +272,7 @@ async function prelaunch(sql: Sql, userId: number | null, start: string): Promis
     raiders: 0,
     top: [],
     companies: [],
-    me: userId === null ? null : { damage: 0, rank: null, weekCoins: 0, coins: 0 },
+    me: { damage: 0, rank: null, weekCoins: 0, coins: 0 },
     last: null,
     rules: RULES,
   };

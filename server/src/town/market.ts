@@ -94,17 +94,16 @@ async function takeDown(sql: Sql, l: Pick<Row, "id" | "sellerId" | "itemRow">): 
   }
 }
 
-/** Takes down every listing past its time. Returns the sellers who got an item back. */
-export async function expire(sql: TxSql, now: number): Promise<number[]> {
+/** Takes down every listing past its time. */
+export async function expire(sql: TxSql, now: number): Promise<void> {
   const old = await all<Row>(sql, `SELECT ${ROW} FROM market_listings WHERE expires_at <= ?`, now);
-  if (old.length === 0) return [];
+  if (old.length === 0) return;
   await sql.transaction(
     async (tx) => {
       for (const l of old) await takeDown(tx, l);
     },
     { name: "market-expire" },
   );
-  return [...new Set(old.map((l) => l.sellerId))];
 }
 
 /**

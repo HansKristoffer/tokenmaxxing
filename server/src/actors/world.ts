@@ -435,7 +435,11 @@ async function makeVars(d: TxSql) {
     loop: null as Promise<void> | null,
     /** Open game connections per player. */
     online: new Map<number, number>(),
-    /** Each connection that has joined, by its id: whose it is, and its handle to send through (`listeners`). */
+    /**
+     * Each connection that has joined, by its id: whose it is, and its handle to send through. Kept as tabs
+     * join and leave, not asked of RivetKit: `c.conns` builds a handle for each connection in its native side
+     * and `conn.id` is another call each; with 300 players that was a seventh of the server's time.
+     */
     tabs: new Map<string, Tab>(),
     /** Joined tabs indexed by userId and by current room, so sends never scan every connection. */
     tabsByUser: new Map<number, Set<Tab>>(),
@@ -1879,7 +1883,7 @@ export const world = actor({
     announceTown: async (c, text: string, open?: Notice["open"], remark?: string): Promise<void> => {
       requireInternal(callerOf(c));
       const notice: Notice = open ? { text, open } : { text };
-      for (const l of listeners(c)) l.conn.send("notice", notice);
+      for (const t of c.vars.tabs.values()) t.conn.send("notice", notice);
       await announce(c, "town", text);
       if (TAVERN && remark) barkeepRemark(c, remark);
     },
@@ -1887,7 +1891,7 @@ export const world = actor({
     /** From `town`: what this week's kills dropped, for everyone (the dungeon flies it to their desk). */
     announceLoot: (c, news: LootNews[]): void => {
       requireInternal(callerOf(c));
-      for (const l of listeners(c)) l.conn.send("loot", news);
+      for (const t of c.vars.tabs.values()) t.conn.send("loot", news);
     },
 
     /**
@@ -3581,26 +3585,6 @@ type Conn = { id: string; send(name: string, ...args: unknown[]): void };
 
 interface Sender {
   vars: IndexVars;
-}
-
-/** A joined connection: whose it is and the room they are in. */
-interface Listener {
-  conn: Conn;
-  userId: number;
-  room: RoomId | undefined;
-}
-
-/**
- * Every joined connection, from `vars.tabs`: kept as tabs join and leave, not asked of RivetKit. `c.conns`
- * is a call into its native side that builds a handle for each connection, and `conn.id` another call
- * each: with 300 players that was a seventh of the server's time, most of it to find one player's tabs.
- */
-function listeners(c: Sender): Listener[] {
-  const players = c.vars.state.players;
-  const out: Listener[] = [];
-  for (const t of c.vars.tabs.values())
-    out.push({ conn: t.conn, userId: t.userId, room: players[t.userId]?.room });
-  return out;
 }
 
 function sendToRoom(c: Sender, room: RoomId, event: string, payload: unknown): void {
