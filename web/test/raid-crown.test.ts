@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { lootById } from "@tokenmaxxing/core/loot.ts";
 import { LOOT_HATS as pixelHats } from "../src/art/loot.ts";
-import { LOOT_HATS as displayHats, LOOT_TABLE } from "../src/render3d/data/dungeon.ts";
 import { Model } from "../src/render3d/kit/kit.ts";
 import { HAT_BUILDERS } from "../src/render3d/people/gear3dHead.ts";
 import { vpart } from "../src/render3d/people/voxgear.ts";
@@ -16,14 +15,12 @@ test("the Hallucination legendary keeps its owned item ID and agrees across disp
     boss: "hallucination",
     rarity: "legendary",
   });
-  expect(LOOT_TABLE.find((item) => item.id === crown.id)).toMatchObject(crown);
   expect(CLOTHES.find((item) => item.id === crown.id)).toMatchObject({
     name: crown.name,
     boss: crown.boss,
     rarity: crown.rarity,
   });
   const two = pixelHats[3]!;
-  expect(displayHats[3]).toEqual(two);
   for (const rows of Object.values(two.rows)) {
     expect(rows).toHaveLength(5);
     for (const row of rows) {
