@@ -4,7 +4,6 @@
  * never read wrong) and a carved tally with a raven hanging from it; open, ice-blue and ember-amber light spills out
  * with a breath of frost and a few sparks. The key is a pierced silver coin on a leather thong with a tiny raven stamp.
  * Same frame as the Night Market's: bottom centre at the origin, front along +z, about 0.9 x 0.8 x 0.6.
- * Design brief: docs/cases/ragnarok-eve.md.
  */
 import * as THREE from "three";
 import { ravenProfile } from "./furniture/norse3d.ts";

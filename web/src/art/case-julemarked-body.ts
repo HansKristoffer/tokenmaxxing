@@ -6,7 +6,7 @@ import type { Back, BackView, Held, Outfit } from "./wardrobe.ts";
 /**
  * The Julemarked case's outfits, held things and back items in 2D (`core/src/case-julemarked.ts`). Same shapes as
  * the Ragnarok Eve's in `case-ragnarok-body.ts`; `wardrobe.ts` merges these in under their look indices
- * (`JULEMARKED_BASE + n`). Design and palette: `docs/cases/julemarked.md`.
+ * (`JULEMARKED_BASE + n`).
  */
 
 const at = (n: number) => JULEMARKED_BASE + n;

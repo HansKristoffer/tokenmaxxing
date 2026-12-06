@@ -3,7 +3,7 @@
  * pieces as `furniture-julemarked.ts` draws in 2D: a paper-heart garland, a calendar candle, a bowl of pepper
  * nuts, an advent stand, a peeking paper nisse and a Danish Christmas tree. Built like `norse3d.ts`: bottom
  * centre at the origin, front along +z; the garland hangs on a wall, so it is built against y = 0 facing +z.
- * Wool, paper and candlelight: matte reds, cream, forest green and gold. Brief: docs/cases/julemarked.md.
+ * Wool, paper and candlelight: matte reds, cream, forest green and gold.
  *
  * Everything is sharp and blocky: boxes and stepped boxes only (hearts, stars, flames and snow are little pixel
  * pictures). The case pieces are the showy ones, so they move: flames dance, candles light one by one, the garland

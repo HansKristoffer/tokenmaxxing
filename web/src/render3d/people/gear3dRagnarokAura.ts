@@ -4,7 +4,7 @@
  * the body, scaled to the avatar's height (one unit is one metre of a 0.95 m person), and registers a tick that moves
  * its parts. Loaded by `gear3dRagnarok.ts`; the 2D art is in `art/case-ragnarok-aura.ts`.
  *
- * Sensitivity (docs/cases/ragnarok-eve.md): Rune Gale is a loose stream of single glyphs from the safe set only,
+ * Sensitivity: Rune Gale is a loose stream of single glyphs from the safe set only,
  * climbing in a helix at different heights and radii. It is never a wheel, never a ring of runes and never twelve of
  * them, and none of Sowilo, Othala, Tyr or Algiz is among them. The aurora is Norse-pop, nothing Sámi.
  */

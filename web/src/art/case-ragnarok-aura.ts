@@ -4,7 +4,7 @@ import type { Pen } from "./pixels.ts";
 /**
  * The Ragnarok Eve case's four legendary auras in 2D (`core/src/case-ragnarok.ts`, slot "aura"): the draws that
  * `case-aura.ts` registers under `RAGNAROK_BASE + n`, on the same 28×28 frame with the 16×16 character at (6, 6),
- * eight frames to a loop. Design: `docs/cases/ragnarok-eve.md`.
+ * eight frames to a loop.
  */
 
 const CX = 14;

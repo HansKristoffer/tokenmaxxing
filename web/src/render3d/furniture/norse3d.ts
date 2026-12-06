@@ -4,7 +4,7 @@
  * painted runestone and an Yggdrasil sapling. Built like `night3d.ts`: bottom centre at the origin, front along
  * +z; the banner hangs on a wall, so it is built against y = 0 facing +z (its cloth hangs from a pole near 2.1).
  *
- * Care (docs/cases/ragnarok-eve.md): the runestone only ever carries the safe Elder Futhark glyphs (never
+ * Care: the runestone only ever carries the safe Elder Futhark glyphs (never
  * Sowilo, Othala, Tyr or Algiz), none paired like the SS sig-rune, and nothing here is a valknut, a wolf's hook
  * or a Vegvisir.
  */

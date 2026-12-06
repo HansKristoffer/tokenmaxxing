@@ -8,7 +8,6 @@
  *
  * Look indices count from `STALL_BASE` (900), after the Julemarked case's 800 to 899 (every range is listed at
  * `itemAt` in `shop.ts`). Never reorder or reuse: the ids are in bags. Julepynt's furniture is in `home.ts`.
- * Design and the art checklist: `docs/cases/julemarked.md`.
  */
 import { JULEPYNT_PIECES } from "./home.ts";
 import type { StallId } from "./julemarked.ts";

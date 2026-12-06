@@ -2,7 +2,7 @@
  * The Ragnarok Eve case's six pieces (`RAGNAROK_PIECES` in core/src/case-ragnarok.ts), drawn like the
  * Night Market's in `furniture-home.ts` (same palette idiom, three-quarter view, ink outlines): `furniture-fancy.ts`
  * looks these up through `fancyPiece`. Cold oak, iron, fur and gold leaf; nothing here is a hate symbol and the
- * runestone's marks are the safe set only (see `docs/cases/ragnarok-eve.md`).
+ * runestone's marks are the safe set only (the glyphs `render3d/furniture/norse3d.ts` names).
  */
 import type { FancyPiece } from "./furniture-fancy.ts";
 import { C } from "./palette.ts";

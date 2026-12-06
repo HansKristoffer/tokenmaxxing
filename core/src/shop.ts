@@ -28,7 +28,6 @@ export const legacyTokenCoins = (tokens: number): number => Math.floor(Math.sqrt
 /**
  * The first world day on today's curve. Days before it keep `legacyTokenCoins`, so nobody's balance
  * moves at deploy: a wallet is worked out again from every day, and a raised rate would pay them all.
- * ponytail: set to the deploy day when shipping, like `STREAK_FROM`.
  */
 export const TOKEN_COINS_FROM = "2026-10-27";
 /**

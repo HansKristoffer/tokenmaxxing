@@ -1,9 +1,8 @@
 /**
  * The Ragnarok Eve case's body gear in 3D (`core/src/case-ragnarok.ts`): six outfits, five things held and two worn on
  * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dRagnarok.ts`, it adds its
- * builders to the shop's tables: outfits under their look index (`RAGNAROK_BASE + n`), held and back items under their
- * names. Outfit colours are in `outfitColours` (gear3d.ts). Design brief and sensitivity rules: `docs/cases/ragnarok-eve.md`
- * (Mjölnir only ever as the foam toy, no wings on the plate, no runes on anything here).
+ * models to `GEAR` by item id (outfits under `RAGNAROK_BASE + n`). Outfit colours are in `outfitColours` (gear3d.ts).
+ * Sensitivity: Mjölnir only ever as the foam toy, no wings on the plate, no runes on anything here.
  */
 import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
 import type * as THREE from "three";
@@ -485,7 +484,7 @@ const HELD: GearTable = {
     a.box([0.03, 0.02, 0.04], "#ffffff", [0, 0.29, 0.11], 0.002);
   },
   // Squeaky Mjölnir: a stubby foam toy hammer, grey head, leather-wrapped handle with a loop, a pale squeak star that
-  // pops on every squeak. A toy, never a pendant (docs/cases/ragnarok-eve.md).
+  // pops on every squeak. A toy, never a pendant.
   // Squeaky Mjölnir
   "held.504": (h, tick) => {
     const m = h.part([0, 0, 0.07]);

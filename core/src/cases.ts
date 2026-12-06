@@ -60,8 +60,7 @@ export const ALL_CASE_ITEMS: readonly Item[] = [
 ];
 
 /**
- * The building where cases are sold (registered in `shoprooms.ts`). Every case is sold here for now. The
- * Nusantara's own harbour shop, Pelabuhan, comes later (docs/cases/nusantara.md).
+ * The building where every case is sold (registered in `shoprooms.ts`).
  */
 export const CASE_SHOP_ID = "natmarked";
 

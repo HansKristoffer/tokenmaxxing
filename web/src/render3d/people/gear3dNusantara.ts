@@ -10,7 +10,7 @@ import { see, sign } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { pixelPatch, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
-// The palette of the brief (docs/cases/nusantara.md).
+// The case's palette.
 const TEAK = "#8a5a2b";
 const TEAK_DARK = "#5a3a1c";
 const TURQUOISE = "#1fb5b0";

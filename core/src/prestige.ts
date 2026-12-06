@@ -5,7 +5,6 @@
  * cases' (`case.ts`) the wearables go through `Look` at their own indices from `PRESTIGE_BASE`, so no range ever
  * meets another, but they are never sold, never in a case and cannot change hands. The art is keyed by the same
  * indices and names: `web/src/art/prestige*.ts` in 2D, `web/src/render3d/people/gear3dPrestige*.ts` in 3D.
- * Design: `docs/prestige.md`.
  */
 import { type CaseItem, caseItems, casePieces } from "./case.ts";
 

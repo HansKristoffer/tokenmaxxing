@@ -113,7 +113,6 @@ export const STREAK_STEPS = (STREAK_MAX - 1) / STREAK_STEP;
 /**
  * The first world day the multiplier pays. Days before it keep their plain coins, so no balance moves at
  * deploy (the streak itself is counted over every day, so a player who's already at it starts there).
- * ponytail: set to the deploy day when shipping, like `LEGACY_FROM`.
  */
 export const STREAK_FROM = "2026-10-28";
 

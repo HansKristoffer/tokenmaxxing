@@ -2,8 +2,7 @@
  * The Ragnarok Eve case's hats and glasses in 3D (`core/src/case-ragnarok.ts`: four hats, three glasses), added to
  * `GEAR` by item id; the body (`gear3dRagnarokBody.ts`) and aura (`gear3dRagnarokAura.ts`) halves add theirs. Same frames as `gear3dHead.ts`: the head
  * frame has its origin at the skull's centre, +z is the face and +y up; a voxel head draws every ball as a cube.
- * Design brief and the sensitivity rules: `docs/cases/ragnarok-eve.md`. In short: the real helmet has NO horns (only
- * the Opera horns joke has them), and nothing here carries a rune.
+ * Sensitivity: the real helmet has NO horns (only the Opera horns joke has them), and nothing here carries a rune.
  */
 import * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";

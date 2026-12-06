@@ -10,7 +10,7 @@ import { random, seedOf } from "./games/random.ts";
 
 /**
  * The first world day paid by these rules. Every day before it keeps the old rule (`legacyQuestCoins`), so
- * wallets don't move at deploy. ponytail: set to the deploy day (a Monday, for the weekly) when shipping.
+ * wallets don't move at deploy.
  */
 export const LEGACY_FROM = "2026-10-26";
 

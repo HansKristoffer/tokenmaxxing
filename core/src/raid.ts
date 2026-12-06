@@ -93,7 +93,6 @@ export const RAID_REWARDS: readonly number[] = [40, 100, 200, 300, 400];
 export const OLD_RAID_REWARDS: readonly number[] = [10, 25, 50, 75, 100];
 /**
  * The first raid week (its Monday) on `RAID_REWARDS`, this week's included.
- * ponytail: set to the deploy week when shipping, like `LOOT_ODDS_FROM`.
  */
 export const RAID_REWARDS_FROM = "2026-10-26";
 /** What rung 1 pays. */

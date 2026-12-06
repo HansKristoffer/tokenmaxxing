@@ -4,7 +4,7 @@
  * tree and a stack of presents. Everything is a box or a stepped stack of boxes (no spheres, cylinders or discs), so
  * smooth and voxel styles read the same. Built like `jul3d.ts`: bottom centre at the origin, front along +z. The
  * three wall pieces hang (`room.hang(model, x, 0.95)`), so they build on y = 0 facing +z, and the door, which
- * stands on the floor, reaches down to y = -0.95. Brief: docs/cases/julemarked.md.
+ * stands on the floor, reaches down to y = -0.95.
  */
 import { glow, Model, type Paint } from "../kit/kit.ts";
 import { light } from "./furniture.ts";

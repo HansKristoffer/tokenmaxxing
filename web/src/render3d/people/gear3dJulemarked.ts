@@ -6,7 +6,6 @@
  * hand, +z away from the body). Sharp and blocky: boxes and stepped boxes only. Wool, paper and candlelight, with glowing
  * bulbs and flames, and things that move (a tip that sways, a flame that flickers, steam, breath). These are the case's
  * showpieces, so they are bigger and busier than the plain coin stalls (`gear3dJulemarkedStall.ts`).
- * Brief: `docs/cases/julemarked.md`.
  */
 import * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";

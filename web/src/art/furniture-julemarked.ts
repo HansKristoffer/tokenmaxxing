@@ -1,7 +1,7 @@
 /**
  * The Julemarked case's six pieces (`JULEMARKED_PIECES` in core/src/case-julemarked.ts), drawn like the
  * other cases' (same three-quarter view, ink outlines): `furniture-fancy.ts` looks these up through `fancyPiece`.
- * Wool, paper and candlelight; reds are matte (see `docs/cases/julemarked.md`).
+ * Wool, paper and candlelight; reds are matte.
  */
 import type { FancyPiece } from "./furniture-fancy.ts";
 import { C } from "./palette.ts";
