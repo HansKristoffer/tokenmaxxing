@@ -7,7 +7,7 @@ import { sideways, tilesOf, turnAt, withPieces } from "@tokenmaxxing/core/office
 import { petOutfit } from "@tokenmaxxing/core/pets.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import type { Weather } from "@tokenmaxxing/core/sky.ts";
-import { hasSpecial, specialBuff, TAVERN } from "@tokenmaxxing/core/tavern.ts";
+import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
 import {
   type CompanyInfo,
   companyOfRoom,
@@ -366,9 +366,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
       },
     });
     const [sx, sy] = toScreen(cx, top);
-    const text = company
-      ? `🏢 ${company.name} · ${compact(company.todayTokens)} today`
-      : `🛏 The ${TAVERN ? "Tavern" : "Inn"}`;
+    const text = company ? `🏢 ${company.name} · ${compact(company.todayTokens)} today` : "🛏 The Tavern";
     labels.push(() => {
       const y = sy - 6 * dpr;
       const { w, h } = sign(g, sx, y, text, dpr, company !== null, (BLOCK_W - 0.5) * TILE * scale);

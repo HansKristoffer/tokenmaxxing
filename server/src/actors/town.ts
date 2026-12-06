@@ -38,7 +38,6 @@ import {
 import { goToShop, SHOP_ROOM, type ShopId, shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
 import type { Knock } from "@tokenmaxxing/core/spooky.ts";
 import type { StatueAdmin } from "@tokenmaxxing/core/statue.ts";
-import { TAVERN } from "@tokenmaxxing/core/tavern.ts";
 import type { TournamentBoard } from "@tokenmaxxing/core/tournament.ts";
 import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
 import {
@@ -1454,7 +1453,7 @@ export const town = actor({
             // Their company gets as many coins again.
             await matchCoins(tx, userId, days, Date.now());
             // Each synced day's quests are dealt now, so a day nobody opened the town on still pays.
-            if (TAVERN) await freezeDays(tx, userId, days, Date.now());
+            await freezeDays(tx, userId, days, Date.now());
             return grantRewards(tx, userId, await levelOf(tx, userId), Date.now());
           },
           { name: "report-usage" },

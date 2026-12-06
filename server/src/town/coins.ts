@@ -11,7 +11,13 @@ import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { milestoneCoins } from "@tokenmaxxing/core/milestones.ts";
 import { OFFICE_LEVEL, rotOf, STARTER_OFFICE } from "@tokenmaxxing/core/office.ts";
 import { TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
-import { EMPTY_COUNTS, EMPTY_DAY, type Progress, questProgress } from "@tokenmaxxing/core/quests.ts";
+import {
+  EMPTY_COUNTS,
+  EMPTY_DAY,
+  LEGACY_FROM,
+  type Progress,
+  questProgress,
+} from "@tokenmaxxing/core/quests.ts";
 import { type RaidWeek, raidCoins } from "@tokenmaxxing/core/raid.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import {
@@ -35,7 +41,7 @@ import { companyLedgerAdd } from "./companies.ts";
 import { greenPay } from "./grid.ts";
 import { type LaunchPaid, launchBonus, launchBonusAll } from "./launch-bonus.ts";
 import { grantPrestige, prestigeCoins, prestigeCoinsAll, prestigesOf } from "./prestige.ts";
-import { bumpCount, dayPicks, loadQuestData, noQuestData, paidFrom, questPay } from "./quests.ts";
+import { bumpCount, dayPicks, loadQuestData, noQuestData, questPay } from "./quests.ts";
 import { raidHistory } from "./raid.ts";
 import { trophyAwardCoins, trophyAwardCoinsAll } from "./trophy-awards.ts";
 import { lookOf, signupDays, TOKENS, tokensIn, userById } from "./users.ts";
@@ -188,7 +194,7 @@ export async function wallet(
   // ponytail: a few more queries per call for the quests, like the rest of the wallet.
   const data = (await loadQuestData(sql, { [userId]: from })).get(userId) ?? noQuestData();
   // Pay only counts frozen days (as `balances` does); today's unfrozen picks are shown, and paid once frozen.
-  const live = today >= paidFrom() ? (data.picks.get(today) ?? (await dayPicks(sql, userId, today))) : null;
+  const live = today >= LEGACY_FROM ? (data.picks.get(today) ?? (await dayPicks(sql, userId, today))) : null;
   const pay = questPay(data);
   const lifetime = sumBy(everyDay, "tokens");
   const level = levelFor(lifetime);

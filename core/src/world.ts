@@ -36,7 +36,6 @@ import type { PrestigeBadge } from "./prestige-run.ts";
 import { FREE_OUTFITS, itemById } from "./shop.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM, type ShopId, shopOfRoom } from "./shoprooms.ts";
 import type { Weather } from "./sky.ts";
-import { TAVERN } from "./tavern.ts";
 import { WARDROBE_OPTIONS } from "./wardrobe.ts";
 
 export const TILE = 16;
@@ -716,7 +715,7 @@ export interface Place {
 export const townSpawn = (): Place => ({ room: "town", x: TOWN_SPAWN[0], y: TOWN_SPAWN[1], facing: "down" });
 
 /** Where everyone without a company sleeps: upstairs at the Tavern, or in the Inn's own beds without one. */
-export const DORM: RoomId = TAVERN ? "upstairs" : "inn";
+export const DORM: RoomId = "upstairs";
 
 /** Just inside a room's exit (`x`, or another portal char: the Tavern's stairs `S`), facing in. */
 export function roomEntry(room: RoomId, ch = "x"): Place {

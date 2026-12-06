@@ -16,7 +16,6 @@ import {
 import { STAR_COUNTER } from "@tokenmaxxing/core/stars.ts";
 import { STATUE_TILE } from "@tokenmaxxing/core/statue.ts";
 import { stepPace } from "@tokenmaxxing/core/street.ts";
-import { TAVERN } from "@tokenmaxxing/core/tavern.ts";
 import {
   DIRS,
   dropName,
@@ -664,8 +663,7 @@ function interact(): void {
     // A company's house opens its page.
     if (company) return void hud.set({ panel: { kind: "companyCard", companyId: company.id } });
     return void hud.set({
-      dialog:
-        b?.plot === null ? `The ${TAVERN ? "Tavern" : "Inn"}. Beds for anyone without a company.` : null,
+      dialog: b?.plot === null ? "The Tavern. Beds for anyone without a company." : null,
     });
   }
   if (kind.text) hud.set({ dialog: kind.text });

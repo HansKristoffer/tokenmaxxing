@@ -24,7 +24,6 @@ import {
   SHOPS,
   type ShopId,
 } from "./shoprooms.ts";
-import { TAVERN } from "./tavern.ts";
 import { WINDMILL } from "./windmill.ts";
 
 export type MapId =
@@ -128,30 +127,26 @@ export const LEGEND: Record<string, TileKind> = {
   z: { name: "jukebox", text: "A jukebox. It hums, waiting for a coin it never asks for." },
   // The poker table (`poker.ts`, in the basement net cafe): a 4×2 table of felt, and the six chairs round it; E on
   // a chair buys you in. Beside it the roulette table: a 3×2 block and eight spots, four on each long side, where players stand.
-  ...(TAVERN
-    ? {
-        "♠": {
-          name: "poker table",
-          text: "A poker table. Texas Hold'em, blinds of 1 and 2. Sit in a chair to buy in.",
-        },
-        "♣": {
-          name: "poker chair",
-          seat: "chair",
-          poker: true,
-          text: "A card-room chair. E buys you in at the poker table.",
-        },
-        "♦": {
-          name: "roulette table",
-          text: "A roulette table. The wheel is honest. That is the problem.",
-        },
-        "♥": {
-          name: "roulette spot",
-          walk: true,
-          roulette: true,
-          text: "A spot at the roulette table. E to place your bets.",
-        },
-      }
-    : {}),
+  "♠": {
+    name: "poker table",
+    text: "A poker table. Texas Hold'em, blinds of 1 and 2. Sit in a chair to buy in.",
+  },
+  "♣": {
+    name: "poker chair",
+    seat: "chair",
+    poker: true,
+    text: "A card-room chair. E buys you in at the poker table.",
+  },
+  "♦": {
+    name: "roulette table",
+    text: "A roulette table. The wheel is honest. That is the problem.",
+  },
+  "♥": {
+    name: "roulette spot",
+    walk: true,
+    roulette: true,
+    text: "A spot at the roulette table. E to place your bets.",
+  },
   Q: { name: "pet bed", text: "A round cushion basket. Your pet curls up here when you're in your office." },
   I: { name: "inn door", portal: true },
   // The basement net cafe under the Tavern: stairs down in the Tavern's bottom wall, five cabinets (one per
@@ -164,14 +159,12 @@ export const LEGEND: Record<string, TileKind> = {
   C: { name: "cabinet", text: "INSERT TOKEN." },
   E: { name: "big screen", text: "The livestream. Every match in town, live." },
   M: { name: "wall terminal", text: "A wall terminal." },
-  // The tournament board (`tournament.ts`); E opens it. The basement is the Tavern's, so `TAVERN` gates it.
-  ...(TAVERN ? { i: { name: "tournament board", text: "The tournament board." } } : {}),
+  // The tournament board (`tournament.ts`); E opens it.
+  i: { name: "tournament board", text: "The tournament board." },
   // The world clocks (`clocks.ts`), on the Tavern's north wall by the hearth: the client sets their hands and says the time.
-  ...(TAVERN ? { "◷": { name: "world clocks" } } : {}),
+  "◷": { name: "world clocks" },
   // The request pile (`requests.ts`), on the Tavern's north wall; E opens it.
-  ...(TAVERN
-    ? { "?": { name: "request pile", text: "The request pile. What people would like in the game." } }
-    : {}),
+  "?": { name: "request pile", text: "The request pile. What people would like in the game." },
   // The four shops on the town's streets: a 5×4 front (`Ħ`) with its door in the middle (`shoprooms.ts`).
   ƒ: { name: "furniture shop door", portal: true },
   Ç: { name: "clothes shop door", portal: true },
@@ -853,40 +846,27 @@ export const MAPS: Record<MapId, GameMap> = {
   // in the corners (S down in the south-east, u up in the south-west). The tip jar stands on the bar; the
   // chalkboard on the floor by the barrels; the world clocks (◷) hang on the north wall by the hearth. One exit,
   // so `roomEntry` still finds it.
-  inn: TAVERN
-    ? new GameMap("inn", "The Tavern", [
-        "WWWWWWWWWWWWWWWWWWWWWWWWWWWW",
-        "WWWWWWWWWWWWmmWAAAA?◷◷WWWWWW",
-        "Wkkkkkkk=hho__K______PffPkkW",
-        "W=========h_________======pW",
-        "Waaayaaa$aa_________s====s_W",
-        "J__v_v_v_v____cc____==nn==_W",
-        "J____________cnnc___==ss==_W",
-        "J_____________cc___________W",
-        "J______cc___cc_______cc____W",
-        "Wz____cnnc_cnnc_____cnnc___W",
-        "Wee____cc___cc_______cc____W",
-        "Wee________________________W",
-        "Wee________________________W",
-        "Wve________________________W",
-        "Wee_______________________hW",
-        "Wp__BB__BB____________BB___W",
-        "W___nn__nn____________nn__SW",
-        "Wu__BB__BB_OO_________BB_p_W",
-        "WWWWWWWWWWWWWxWWWWWWWWWWWWWW",
-      ])
-    : new GameMap("inn", "The Inn", [
-        "WWWWWWWWWWWWWWWW",
-        "WWWWWWWWWWWWWWWW",
-        "W_b_b_b_b__okkpW",
-        "W______________W",
-        "W______________W",
-        "W_b_b_b_b_dddd_W",
-        "W_________cccc_W",
-        "W______________W",
-        "Wp____________pW",
-        "WWWWWWWxWWWWWWWW",
-      ]),
+  inn: new GameMap("inn", "The Tavern", [
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWmmWAAAA?◷◷WWWWWW",
+    "Wkkkkkkk=hho__K______PffPkkW",
+    "W=========h_________======pW",
+    "Waaayaaa$aa_________s====s_W",
+    "J__v_v_v_v____cc____==nn==_W",
+    "J____________cnnc___==ss==_W",
+    "J_____________cc___________W",
+    "J______cc___cc_______cc____W",
+    "Wz____cnnc_cnnc_____cnnc___W",
+    "Wee____cc___cc_______cc____W",
+    "Wee________________________W",
+    "Wee________________________W",
+    "Wve________________________W",
+    "Wee_______________________hW",
+    "Wp__BB__BB____________BB___W",
+    "W___nn__nn____________nn__SW",
+    "Wu__BB__BB_OO_________BB_p_W",
+    "WWWWWWWWWWWWWxWWWWWWWWWWWWWW",
+  ]),
   // Upstairs at the Tavern: the beds of everyone without a company (`homeRoom`), who show as a head count
   // asleep. One exit, the stairs down.
   upstairs: new GameMap("upstairs", "Upstairs", [

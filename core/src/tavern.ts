@@ -2,9 +2,6 @@ import { julefrokostDish, julefrokostOn } from "./december.ts";
 import { JULEBRYG, julebrygOn } from "./jdag.ts";
 import { worldWall } from "./range.ts";
 
-/** One switch for the whole Tavern update. Core is shared by client and server, so both always agree. */
-export const TAVERN = true;
-
 /**
  * The Tavern's chalkboard: one special a day, the same for everyone because the day is Copenhagen's.
  * The days walk the list with a stride that shares no factor with its length, so every special comes

@@ -2,7 +2,6 @@ import { type GameMap, setTown } from "@tokenmaxxing/core/maps.ts";
 import { type Door, setHq, setOffice } from "@tokenmaxxing/core/office.ts";
 import { SHOPS, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
 import { stepPace } from "@tokenmaxxing/core/street.ts";
-import { TAVERN } from "@tokenmaxxing/core/tavern.ts";
 import {
   type ChatLine,
   type CompanyInfo,
@@ -186,7 +185,7 @@ export function setCompanies(list: CompanyInfo[]): void {
 
 export function roomName(room: RoomId): string {
   if (room === "town") return "Town square";
-  if (room === "inn") return TAVERN ? "The Tavern" : "The Inn";
+  if (room === "inn") return "The Tavern";
   if (room === "upstairs") return "Upstairs";
   if (room === "basement") return "The Basement";
   if (room === "dungeon") return "Raid Dungeon";

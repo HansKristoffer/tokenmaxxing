@@ -133,14 +133,7 @@ import {
   withPin,
 } from "@tokenmaxxing/core/statue.ts";
 import { cartOpen, facesCart, hasPolse, isCart, POLSE, stepPace } from "@tokenmaxxing/core/street.ts";
-import {
-  hasSpecial,
-  SPECIAL,
-  serveUntil,
-  specialBuff,
-  specialOn,
-  TAVERN,
-} from "@tokenmaxxing/core/tavern.ts";
+import { hasSpecial, SPECIAL, serveUntil, specialBuff, specialOn } from "@tokenmaxxing/core/tavern.ts";
 import {
   baseMap,
   CHAT_HISTORY,
@@ -600,10 +593,9 @@ export const world = actor({
     for (const room of DROPS.keys()) setDrops(room, []);
     for (const d of seed.drops) lay(ctx, d);
     // The table is gone with the last actor: whoever the town still has seated gets their stack back.
-    if (TAVERN)
-      await main(c.client())
-        .town.pokerRelease()
-        .catch((err) => console.warn(`[poker] release: ${String(err)}`));
+    await main(c.client())
+      .town.pokerRelease()
+      .catch((err) => console.warn(`[poker] release: ${String(err)}`));
     // Likewise the roulette table: stakes of a round nobody remembers go back to their wallets.
     await main(c.client())
       .town.rouletteRefund()
@@ -622,7 +614,7 @@ export const world = actor({
         if (n % BOT_STEP_EVERY === 0 && v.online.size > 0) {
           for (const p of walkBots(v.state, v, now)) sendInfo(ctx, p, info(p, true));
           talkBots(ctx, now);
-          if (TAVERN) cheerBots(ctx, now);
+          cheerBots(ctx, now);
         }
         if (now >= v.outageAt) {
           v.outageAt = now + OUTAGE_EVERY_MS;
@@ -645,11 +637,11 @@ export const world = actor({
           v.barrelAt = now + BARREL_EVERY_MS;
           void refreshBarrel(ctx, now);
         }
-        if (TAVERN && n % WATCH_EVERY === 0) watchBeat(ctx, now);
+        if (n % WATCH_EVERY === 0) watchBeat(ctx, now);
         copBeat(ctx, now);
-        if (TAVERN) tavernBeat(ctx, n, now);
+        tavernBeat(ctx, n, now);
         jukeboxBeat(ctx, now);
-        if (TAVERN) pokerBeat(ctx, now);
+        pokerBeat(ctx, now);
         rouletteBeat(ctx, now);
         if (now >= v.weatherAt) {
           v.weatherAt = now + WEATHER_EVERY_MS;
@@ -946,7 +938,7 @@ export const world = actor({
       if (stopDance(p)) sendInfo({ vars: v }, p, info(p, true));
       v.dirty.add(p.id);
       // A bench is the day's bench quest, once per bench.
-      if (TAVERN && seat === "bench") questEvent(c, userId, "bench", `bench:${p.room}:${x},${y}`);
+      if (seat === "bench") questEvent(c, userId, "bench", `bench:${p.room}:${x},${y}`);
       if (outage)
         void main(c.client())
           .town.picnicked(userId, outage.since)
@@ -1069,7 +1061,7 @@ export const world = actor({
       p.coffeeUntil = drinkCoffee(p.coffeeUntil ?? 0, now);
       c.vars.kept.markDirty("players", p.id);
       sendInfo(c, p, info(p, c.vars.online.has(p.id)));
-      if (TAVERN && p.room === "inn") questEvent(c, p.id, "coffee", `coffee:${now}`);
+      if (p.room === "inn") questEvent(c, p.id, "coffee", `coffee:${now}`);
       const cups = Math.round(cupsLeft(p.coffeeUntil, now));
       return { notice: COFFEE_LINES[Math.min(cups, COFFEE_LINES.length) - 1]! };
     },
@@ -1093,7 +1085,7 @@ export const world = actor({
     /** E on the Tavern's tap, or ordered at its bar: the day's special, free, and a glow or a jitter for 15 minutes. */
     tavern: (c, facing: unknown): StepResult => {
       const p = free(c);
-      if (!TAVERN || p?.room !== "inn") return null;
+      if (p?.room !== "inn") return null;
       const now = Date.now();
       touch(c, p, now);
       const ahead = tileAhead(p, facing);
@@ -1187,7 +1179,7 @@ export const world = actor({
     /** The Tavern's jukebox: put a track on, if nothing plays and you've waited out your minute. */
     jukeboxPlay: (c, track: unknown): string | null => {
       const p = free(c);
-      if (!TAVERN || p?.room !== "inn") return "The jukebox is in the Tavern.";
+      if (p?.room !== "inn") return "The jukebox is in the Tavern.";
       const now = Date.now();
       touch(c, p, now);
       const r = start(c.vars.jukebox, String(track), p.id, c.vars.jukeStarts.get(p.id), now);
@@ -1205,7 +1197,7 @@ export const world = actor({
     /** Vote to skip the track: two votes, or the majority of a small room. */
     jukeboxSkip: (c): string | null => {
       const p = free(c);
-      if (!TAVERN || p?.room !== "inn") return "The jukebox is in the Tavern.";
+      if (p?.room !== "inn") return "The jukebox is in the Tavern.";
       const now = Date.now();
       touch(c, p, now);
       if (!c.vars.jukebox) return "Nothing is playing.";
@@ -1217,7 +1209,7 @@ export const world = actor({
     /** E while facing a chair at the poker table: buys you in (the buy-in from your wallet) and sits you down. */
     pokerSit: async (c, facing: unknown): Promise<StepResult> => {
       const p = free(c);
-      if (!TAVERN || p?.room !== "basement") return null;
+      if (p?.room !== "basement") return null;
       const now = Date.now();
       touch(c, p, now);
       const ahead = tileAhead(p, facing);
@@ -1233,7 +1225,7 @@ export const world = actor({
      */
     pokerJoin: async (c): Promise<StepResult> => {
       const p = free(c);
-      if (!TAVERN || !p) return null;
+      if (!p) return null;
       const now = Date.now();
       touch(c, p, now);
       if (!c.vars.pokerActs.take(String(p.id), now)) return { notice: "🃏 Easy. One move at a time." };
@@ -1358,8 +1350,7 @@ export const world = actor({
     /** The Tavern's poker table: take a bet or a fold (`type`, and `to` for a raise: the total bet on this street). */
     pokerAct: (c, type: unknown, to: unknown): string | null => {
       const p = free(c);
-      if (!TAVERN || p?.room !== "basement")
-        return "The poker table is in the net cafe, downstairs at the Tavern.";
+      if (p?.room !== "basement") return "The poker table is in the net cafe, downstairs at the Tavern.";
       const now = Date.now();
       touch(c, p, now);
       if (!c.vars.pokerActs.take(String(p.id), now)) return "Easy. One move at a time.";
@@ -1381,8 +1372,7 @@ export const world = actor({
     /** Stands up from the poker table: a hand in play is folded, and your stack goes back to your wallet. */
     pokerLeave: (c): string | null => {
       const p = free(c);
-      if (!TAVERN || p?.room !== "basement")
-        return "The poker table is in the net cafe, downstairs at the Tavern.";
+      if (p?.room !== "basement") return "The poker table is in the net cafe, downstairs at the Tavern.";
       touch(c, p, Date.now());
       pokerStandUp(c, p.id);
       return null;
@@ -1888,7 +1878,7 @@ export const world = actor({
       const notice: Notice = open ? { text, open } : { text };
       for (const l of listeners(c)) l.conn.send("notice", notice);
       await announce(c, "town", text);
-      if (TAVERN && remark) barkeepRemark(c, remark);
+      if (remark) barkeepRemark(c, remark);
     },
 
     /** From `town`: what this week's kills dropped, for everyone (the dungeon flies it to their desk). */
@@ -2782,7 +2772,7 @@ function walkBots(s: WorldState, v: Vars & { bots: Map<number, BotRun> }, now: n
     for (const o of townSet) if (v.online.has(o.id)) inTown.push(o.id);
   }
   const drank: WorldPlayer[] = [];
-  const live = TAVERN ? liveKeynote(v.keynotes, now) : null;
+  const live = liveKeynote(v.keynotes, now);
   for (const b of BOTS) {
     const p = s.players[b.id];
     const run = runOf(v, b.id, b.every, now);
@@ -3012,7 +3002,7 @@ function talkBots(c: Sender & { vars: Vars & { bots: Map<number, BotRun> } }, no
     const run = runOf(v, b.id, b.every, now);
     if (!p || now < run.sayAt) continue;
     // In the Tavern, the watch party: the next keynote, or the one on (the crowd cheers more often).
-    const keynote = TAVERN && p.room === "inn" ? keynoteTalk(v.keynotes, now) : undefined;
+    const keynote = p.room === "inn" ? keynoteTalk(v.keynotes, now) : undefined;
     run.sayAt = now + between(keynote?.live && GOERS.includes(b) ? CHEER_EVERY_MS : b.every);
     const leader = run.following === null ? null : players[run.following];
     let crowd = 0;
@@ -3686,7 +3676,7 @@ function sendToRoom(c: Sender, room: RoomId, event: string, payload: unknown): v
  */
 function sendToScreens(c: Sender, event: "game" | "gameOver", payload: unknown): void {
   sendToRoom(c, "town", event, payload);
-  if (TAVERN) sendToRoom(c, "basement", event, payload);
+  sendToRoom(c, "basement", event, payload);
 }
 
 /**
