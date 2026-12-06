@@ -7,7 +7,7 @@
  * indices and names: `web/src/art/prestige*.ts` in 2D, `web/src/render3d/people/gear3dPrestige*.ts` in 3D.
  * Design: `docs/prestige.md`.
  */
-import { type CaseItem, type CaseSlot, caseItems, casePieces } from "./case.ts";
+import { type CaseItem, caseItems, casePieces } from "./case.ts";
 
 /** Look indices from here up to `PRESTIGE_BASE + 99`, in a case slot, are prestige rewards: track n is `+ n - 1`. */
 export const PRESTIGE_BASE = 700;
@@ -28,8 +28,6 @@ export const RUN_MILESTONE_COINS: Readonly<Record<number, number>> = {
 
 /** The run level each reward unlocks at. Entering a prestige gives the tag (emblem and title) at once. */
 export const REWARD_LEVEL = { hat: 10, outfit: 20, petwear: 30, back: 40, aura: 50, trophy: 50 } as const;
-
-export type PrestigeSlot = Extract<CaseSlot, "hat" | "outfit" | "back" | "aura">;
 
 export interface PrestigeTrack {
   /** 1 for Prestige I. */

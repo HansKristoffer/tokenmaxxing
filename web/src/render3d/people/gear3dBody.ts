@@ -14,7 +14,6 @@ import { dome, lit, ring, see, shaped, sign } from "./gear3dHead.ts";
 import { addGear } from "./gearModels.ts";
 import { isVox, pixelPatch, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
-export const NECK = 0.52;
 const CHEST_COLS = 19;
 const CHEST_ROWS = 14;
 const CELL = U / 3;
