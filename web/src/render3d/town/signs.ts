@@ -42,7 +42,7 @@ export class Signs {
 
   private all(view: RoomView): Sign[] {
     // The room's own fixed signs, computed once; doors come from the snapshot and change with it.
-    if (this.listed?.view !== view) this.listed = { view, list: view.signs() };
+    if (this.listed?.view !== view) this.listed = { view, list: view.signs?.() ?? [] };
     const out = [...this.listed.list];
 
     const more = view.liveSigns?.();

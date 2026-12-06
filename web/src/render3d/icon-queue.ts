@@ -57,7 +57,7 @@ export class LruCache<V> {
   }
 }
 
-export interface QueueOptions {
+interface QueueOptions {
   /** Milliseconds a frame may spend rendering; one icon is always done, however long it takes. */
   budgetMs: number;
   now: () => number;
@@ -78,7 +78,7 @@ export interface Request<V> {
   cancel(): void;
 }
 
-export interface QueueStats {
+interface QueueStats {
   rendered: number;
   frames: number;
   /** The longest a frame's rendering took, and the sum of all of them, in ms. */

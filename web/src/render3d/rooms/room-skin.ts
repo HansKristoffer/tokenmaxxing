@@ -5,6 +5,7 @@ import { companyOfRoom, type RoomId } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { world } from "../../game/world.ts";
+import { hud } from "../../store.ts";
 import { DUNGEON_ASSETS } from "../dungeon/dungeon3d.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { placedIn } from "../furniture/placed.ts";
@@ -32,7 +33,6 @@ import {
   registerRoom,
   SEAT_Y,
 } from "./rooms.ts";
-import { RouletteEvents } from "./roulette-events.ts";
 import { TavernEvents } from "./tavern-events.ts";
 import { buildDormRoom, buildTavernRoom, type TavernRoom } from "./tavern3d.ts";
 import { wallEase } from "./walls.ts";
@@ -157,7 +157,6 @@ export function viewOf(
       parts.frame?.(f);
     },
     onToss: parts.onToss,
-    signs: () => [],
     night: (on) => setPropsNight(on),
     dispose() {
       parts.end?.();
@@ -207,15 +206,12 @@ function buildSkinned(id: RoomId, ctx: RoomCtx): RoomView {
     const basement = extra as BasementScene;
     parts.live = liveBasement(basement);
     const poker = new PokerEvents(basement.poker);
-    const roulette = new RouletteEvents(basement.roulette);
     parts.frame = (f) => {
       poker.update(f);
-      roulette.update(f);
+      // The wheel and ball play each spin the server rolled; the step is capped so one long frame does not jump it.
+      basement.roulette?.show(hud.get().roulette, Date.now(), Math.min(f.dt, 0.1));
     };
-    parts.end = () => {
-      poker.dispose();
-      roulette.dispose();
-    };
+    parts.end = () => poker.dispose();
   }
 
   return viewOf(id, ctx.map, built.value, built.ticks, parts);

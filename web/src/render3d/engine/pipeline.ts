@@ -21,7 +21,7 @@ import { sweep, thawAll, view, watchAll } from "../perf/freeze.ts";
 import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
 
-export type RenderStyle = "classic" | "voxel";
+type RenderStyle = "classic" | "voxel";
 
 /**
  * Two shadow maps for one sun: a big one for what never moves, drawn once (and again when a room is re-batched or

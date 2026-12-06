@@ -84,7 +84,7 @@ export interface RoomView {
   /** A toss landed in the tip jar or fountain in front of this tile (the server said so). */
   onToss?(tx: number, ty: number): void;
   /** Signs in the room, for the label layer. */
-  signs(): Sign[];
+  signs?(): Sign[];
   /**
    * Signs that change with the game (the raid's names, a table's banner). Asked for every frame, so return a kept
    * list.
@@ -103,7 +103,7 @@ export interface RoomView {
   dispose(): void;
 }
 
-export type RoomBuilder = (id: RoomId, ctx: RoomCtx) => RoomView;
+type RoomBuilder = (id: RoomId, ctx: RoomCtx) => RoomView;
 
 /**
  * A hand-built room's picture on its map: `offset` is where the picture's own (0, 0) sits on the map's tile grid, in
@@ -169,7 +169,7 @@ export function prepareRoom(id: string): Promise<void> {
 }
 
 /** Runs `run` when the browser is idle, or shortly after where it has no idle callbacks (Safari). */
-export function whenIdle(run: () => void): void {
+function whenIdle(run: () => void): void {
   const idle = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void })
     .requestIdleCallback;
   if (idle) idle(run, { timeout: 2000 });

@@ -7,14 +7,14 @@
  * style's blocks are fewer); `textureMB` is the room's canvas textures, uncompressed with mipmaps. Raise a number
  * only with a reason in the commit.
  */
-export interface RoomBudget {
+interface RoomBudget {
   drawCalls: number;
   triangles: number;
   materials: number;
   textureMB: number;
 }
 
-export type BudgetTier = "medium" | "high";
+type BudgetTier = "medium" | "high";
 
 const room = (drawCalls: number, triangles: number, materials: number, textureMB: number): RoomBudget => ({
   drawCalls,

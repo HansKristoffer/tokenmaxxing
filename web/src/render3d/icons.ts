@@ -407,7 +407,7 @@ class IconRenderer {
 const MAX_ENTRIES = 240;
 const MAX_PIXELS = 12_000_000;
 /** Milliseconds of a frame the queue may spend. */
-export const FRAME_BUDGET_MS = 4;
+const FRAME_BUDGET_MS = 4;
 
 let renderer: IconRenderer | null | undefined;
 
@@ -476,7 +476,7 @@ export function requestIcon(spec: IconSpec, size: IconSize) {
 }
 
 /** Frees the renderer and every cached icon (a tier change to 2D, tests). */
-export function disposeIcons(): void {
+function disposeIcons(): void {
   cache.clear();
   specs.clear();
   renderer?.dispose();
@@ -621,7 +621,7 @@ export class IconStage {
 }
 
 /** What the queue did, for the QA scripts and the perf harness. */
-export const iconStats = () => ({
+const iconStats = () => ({
   ...queue.stats,
   cached: cache.size,
   pixels: cache.cost,

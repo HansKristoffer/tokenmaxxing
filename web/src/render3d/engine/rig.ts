@@ -12,7 +12,7 @@ export interface Bounds {
 }
 
 /** How a room wants to be seen. */
-export interface Framing {
+interface Framing {
   /** The picture's height in world units when the player hasn't zoomed. */
   view: number;
   bounds: Bounds;

@@ -36,9 +36,9 @@ export const LIVE = "live";
  * Set on an object that moves as a whole (a wall that lowers) but whose insides are fixed relative to it: it
  * is batched on its own, in its own space, and the batch rides along.
  */
-export const RIGID = "rigid";
+const RIGID = "rigid";
 /** Set on a room's root: `bakeScene` batches it. */
-export const BAKE = "bake";
+const BAKE = "bake";
 
 /** The side of a batch cell in tiles. */
 const CELL = 8;
@@ -84,12 +84,6 @@ export function trackAdditions(): void {
     epoch++;
     return remove.apply(this, objs);
   };
-}
-
-export interface BakeStats {
-  sources: number;
-  live: number;
-  merged: Record<BakeMode, { meshes: number; triangles: number } | undefined>;
 }
 
 /**
@@ -357,7 +351,6 @@ export class BakedLayer {
   mode: BakeMode | null = null;
   private readonly variants: Partial<Record<BakeMode, THREE.Group>> = {};
   private sources: Source[] = [];
-  liveCount = 0;
   private sealed = false;
   /** Subtrees made of nothing but batched meshes: switched off for the scene graph walks (see `seal`). */
   private readonly sleeping: THREE.Object3D[] = [];
@@ -460,24 +453,6 @@ export class BakedLayer {
     };
     this.root.updateMatrixWorld(true);
     sleep(this.root);
-  }
-
-  stats(): BakeStats {
-    const of = (m: BakeMode) => {
-      const v = this.variants[m];
-      if (!v) return undefined;
-      let tris = 0;
-      for (const c of v.children) {
-        const g = (c as THREE.Mesh).geometry;
-        tris += (g.index ? g.index.count : g.getAttribute("position").count) / 3;
-      }
-      return { meshes: v.children.length, triangles: tris };
-    };
-    return {
-      sources: this.sources.length,
-      live: this.liveCount,
-      merged: { smooth: of("smooth"), block: of("block") },
-    };
   }
 
   private readonly atlases: Atlas[] = [];
@@ -785,12 +760,10 @@ export class BakedLayer {
 
 function collect(root: THREE.Object3D): {
   meshes: THREE.Mesh[];
-  why: Record<string, number>;
   rigids: THREE.Object3D[];
 } {
   const meshes: THREE.Mesh[] = [];
   const rigids: THREE.Object3D[] = [];
-  const why = { live: 0, hidden: 0, unbakeable: 0, moving: 0, baked: 0 };
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     if (o !== root && o.userData[RIGID]) {
@@ -800,20 +773,12 @@ function collect(root: THREE.Object3D): {
     }
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    if (isLive(m, root)) why.live++;
-    else if (hiddenAbove(m, root)) why.hidden++;
-    else if (!bakeable(m)) why.unbakeable++;
-    else meshes.push(m);
+    if (!isLive(m, root) && !hiddenAbove(m, root) && bakeable(m)) meshes.push(m);
   });
-  return { meshes, why, rigids };
+  return { meshes, rigids };
 }
 
-function layerOf(
-  root: THREE.Object3D,
-  meshes: THREE.Mesh[],
-  moved: Set<number>,
-  why: Record<string, number>,
-): BakedLayer | null {
+function layerOf(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>): BakedLayer | null {
   const reps = new Map<string, THREE.Material>();
   const sources: Source[] = [];
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -836,23 +801,19 @@ function layerOf(
       add(m, g.night, "night");
     } else add(m, m.material as THREE.Material);
   });
-  why.baked = new Set(sources.map((x) => x.mesh)).size;
-  why.moving = meshes.length - why.baked;
   // One merged mesh saves no draw calls over the original, so a single source is left alone.
-  if (why.baked < 2) return null;
-  const layer = new BakedLayer(root, sources);
-  layer.liveCount = why.moving;
-  return layer;
+  if (new Set(sources.map((x) => x.mesh)).size < 2) return null;
+  return new BakedLayer(root, sources);
 }
 
 /** Batches the static meshes under `root` right now, trusting the tick sampling and the `live` flags. */
 export function bakeStatic(root: THREE.Object3D): BakedLayer | null {
-  const { meshes, why, rigids } = collect(root);
+  const { meshes, rigids } = collect(root);
   for (const r of rigids) bakeStatic(r)?.show("smooth");
   if (!meshes.length) return null;
   const moved = new Set<number>();
   sampleTicks(root, meshes, moved);
-  return layerOf(root, meshes, moved, why);
+  return layerOf(root, meshes, moved);
 }
 
 const watching = new Map<THREE.Object3D, Watch>();
@@ -869,7 +830,6 @@ const WARMUP = [3, 10, 24];
 
 interface Watch {
   meshes: THREE.Mesh[];
-  why: Record<string, number>;
   base: Snap;
   moved: Set<number>;
   frames: number;
@@ -934,8 +894,8 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
     // Flagged roots sit near the top of the scene: no need to walk every mesh each time something is added.
     const watch = (o: THREE.Object3D) => {
       if (layers.has(o) || watching.has(o)) return;
-      const { meshes, why, rigids } = collect(o);
-      watching.set(o, { meshes, why, base: snapshot(o, meshes), moved: new Set(), frames: 0, orphan: 0 });
+      const { meshes, rigids } = collect(o);
+      watching.set(o, { meshes, base: snapshot(o, meshes), moved: new Set(), frames: 0, orphan: 0 });
       for (const r of rigids) watch(r);
     };
     const look = (o: THREE.Object3D, depth: number) => {
@@ -961,7 +921,7 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
       if (w.frames < WARMUP.at(-1)! && !rushed.has(root)) continue;
       watching.delete(root);
       sampleTicks(root, w.meshes, w.moved);
-      const l = layerOf(root, w.meshes, w.moved, w.why);
+      const l = layerOf(root, w.meshes, w.moved);
       layers.set(root, l);
       if (l) s.layers.push(l);
       s.epoch = epoch;

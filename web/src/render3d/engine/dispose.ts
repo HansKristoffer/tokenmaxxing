@@ -20,7 +20,7 @@ const MAPS = [
 /** Things the asset kit caches for everyone (`userData.shared`): freeing them would only re-upload them. */
 const shared = (o: { userData: Record<string, unknown> }): boolean => o.userData.shared === true;
 
-export interface Freed {
+interface Freed {
   geometries: number;
   materials: number;
   textures: number;

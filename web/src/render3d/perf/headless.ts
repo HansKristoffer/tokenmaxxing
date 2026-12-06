@@ -47,7 +47,7 @@ const company = (
 });
 
 /** The town the headless counts build: one company of each house tier round the square, most of them branded. */
-export const SAMPLE_COMPANIES: readonly CompanyInfo[] = [
+const SAMPLE_COMPANIES: readonly CompanyInfo[] = [
   company(
     1,
     "Nightshift Labs",
@@ -146,7 +146,7 @@ export function buildSampleRoom(id: string): RoomView {
   });
 }
 
-export interface RoomCost {
+interface RoomCost {
   drawCalls: number;
   triangles: number;
   materials: number;

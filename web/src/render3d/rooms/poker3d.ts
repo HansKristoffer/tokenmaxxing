@@ -24,7 +24,7 @@ export interface PokerScene {
   seats: (PokerSeatScene | null)[];
 }
 
-export interface PokerSeatScene {
+interface PokerSeatScene {
   stack: number;
   /** Put in on this street. */
   bet: number;

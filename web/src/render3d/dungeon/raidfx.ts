@@ -46,7 +46,7 @@ export function owedShots(owed: number, rate: number, dtMs: number): { owed: num
 }
 
 /** What a hit on the raid boss between two polls looks like. */
-export interface RaidEvents {
+interface RaidEvents {
   /** The gate's boards burst off (the first raid launched). */
   launch: boolean;
   /** The boss that fell since `before`, if one did. */

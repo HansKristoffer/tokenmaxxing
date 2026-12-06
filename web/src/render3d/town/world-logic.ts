@@ -65,7 +65,7 @@ export const CART_SIGN_AWAY = "🛒 Back Thursday";
 
 export const polseSign = (open: boolean): string => (open ? "🌭 Gratis pølser" : "🌭 Lukket · 11-14");
 
-export type SnailPhase = "queued" | "deploying" | "deployed";
+type SnailPhase = "queued" | "deploying" | "deployed";
 
 const SNAIL_SIGN = {
   queued: "queued",
