@@ -13,7 +13,7 @@ export const houseTile = (x: number, y: number): [number, number] => [x - 1, y -
 /** Where room tile (0, 0) is on the map's grid, in tiles from its top-left (the skin's `offset`). */
 export const houseOffset = (map: GameMap): [number, number] => [1 - map.x0, 2 - map.y0];
 
-export type HallTile = { kind: "wall" | "floor" | "door"; x: number; y: number; rx: number; rz: number };
+type HallTile = { kind: "wall" | "floor" | "door"; x: number; y: number; rx: number; rz: number };
 
 /**
  * The tiles above the floor's top wall row (y < 2): walls, corridor floor (and the passage down through the floor's

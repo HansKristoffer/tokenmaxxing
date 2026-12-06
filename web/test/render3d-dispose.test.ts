@@ -62,43 +62,30 @@ const box = (x: number, z: number, mat: THREE.Material, y = 0) => {
   return m;
 };
 
-test("batching merges what stands still and leaves what moves, hides and changes", () => {
+test("batching merges what shows and leaves what is kept, hidden or see-through", () => {
   const root = new THREE.Group();
   const stone = new THREE.MeshBasicMaterial({ color: "#888888" });
   const glass = new THREE.MeshBasicMaterial({ color: "#88aaff", transparent: true, opacity: 0.5 });
   const still = [0, 1, 2, 3, 4, 5].map((i) => box(i, 0, stone));
   const spinner = box(10, 0, stone);
   const toggled = box(11, 0, stone);
-  const swapped = box(12, 0, stone);
   const pane = box(13, 0, glass);
-  const far = box(100, 100, stone);
-  const far2 = box(101, 100, stone);
-  root.add(...still, spinner, toggled, swapped, pane, far, far2);
-  const night = new THREE.MeshBasicMaterial({ color: "#ffee88" });
-  const before = root.children.length;
-  const result = batchStatic(root, {
-    chunk: 16,
-    samples: 4,
-    probe: (i) => {
-      spinner.rotation.y = i * 0.7;
-      toggled.visible = i % 2 === 0;
-      swapped.material = i === 2 ? night : stone;
-    },
-  });
+  const far = box(150, 150, stone);
+  const far2 = box(151, 150, stone);
+  root.add(...still, spinner, toggled, pane, far, far2);
+  toggled.visible = false;
+  batchStatic(root, (m) => m === spinner);
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
   });
-  // The still boxes became one mesh near the origin and one far away; the movers and the glass stay.
+  // The boxes became one mesh near the origin and one far away; the kept, the hidden and the glass stay.
   const merged = meshes.filter((m) => m.userData.batched);
   expect(merged.map((m) => m.userData.batched).sort()).toEqual([2, 6]);
   expect(meshes).toContain(spinner);
   expect(meshes).toContain(toggled);
-  expect(meshes).toContain(swapped);
   expect(meshes).toContain(pane);
   for (const m of still) expect(meshes).not.toContain(m);
-  expect(result.before).toBe(before);
-  expect(result.after).toBeLessThan(result.before);
   // The merged mesh draws the same boxes where they were, and keeps the shadow flags.
   const first = merged.find((m) => m.userData.batched === 6)!;
   first.geometry.computeBoundingBox();

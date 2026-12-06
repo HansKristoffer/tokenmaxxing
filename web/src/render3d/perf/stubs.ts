@@ -29,7 +29,14 @@ export function installHeadlessGlobals(): void {
     document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
     window: globalThis,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    location: { search: "" },
+    // Some views import the net client, which reads where the page is served from.
+    location: {
+      search: "",
+      origin: "http://localhost",
+      href: "http://localhost/",
+      protocol: "http:",
+      host: "localhost",
+    },
     navigator: { userAgent: "bun" },
   });
 }

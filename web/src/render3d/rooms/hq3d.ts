@@ -358,7 +358,7 @@ const wallAsset = (p: (typeof POSTERS)[number]): Asset => ({
 });
 
 /** What this slice adds to the catalog: the fleet desks, the posters and the pieces furniture.ts lacks. */
-export const HQ_ASSETS: readonly Asset[] = [
+const HQ_ASSETS: readonly Asset[] = [
   ...DESKS.map((d, i) => ({
     id: `hq:desk-${d.id}`,
     name: `${d.name} desk`,
@@ -415,17 +415,13 @@ export function directoryBoard(): Model {
   return board;
 }
 
-export interface HqOptions {
+interface HqOptions {
   /** The wallet's desk tier (`CompanyInfo.deskFleet`), 0 the laptop. */
   fleet?: number;
   /**
    * The company's dropped pieces and posters, by map character and tile (`rot`: turned). None: the plain floor.
    */
   placed?: { ch: string; x: number; y: number; rot?: Rot }[];
-  /** Walls and floor; the company's own colours by default. */
-  floor?: string;
-  wall?: string;
-  stripe?: string;
   /** An opening in the north wall (room tiles: x, width) where the passage to the hallways leaves the floor. */
   gap?: [number, number];
 }
@@ -451,9 +447,9 @@ export function buildHq(opts: HqOptions = {}): Hq {
   const W = rows[0]!.length - 2;
   const D = rows.length - 3;
   const room = new Room(W, D, {
-    floor: opts.floor ?? "#c9a574",
-    wall: opts.wall ?? "#efe4cf",
-    stripe: opts.stripe ?? "#e1d3b6",
+    floor: "#c9a574",
+    wall: "#efe4cf",
+    stripe: "#e1d3b6",
     north: [],
     door: null,
     west: [3.5, 7.5],
@@ -559,7 +555,7 @@ export function buildHq(opts: HqOptions = {}): Hq {
 
   // The exit: the front door in the south wall's door tile, opening on daylight, with its lamp and mat.
   const [ex, ez] = tile(11, 13);
-  const front = exitDoorway({ outside: true, wall: opts.wall ?? "#efe4cf" });
+  const front = exitDoorway({ outside: true, wall: "#efe4cf" });
   front.position.set(ex + 0.5, 0, ez + 0.5);
   front.rotation.y = Math.PI;
   room.group.add(front);

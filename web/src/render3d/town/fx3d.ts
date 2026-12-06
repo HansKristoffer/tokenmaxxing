@@ -14,9 +14,7 @@ import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
 import { snowOn } from "./snow3d.ts";
 
-export { FX_ASSETS } from "./fx3d-town.ts";
-
-export interface FxStageRef {
+interface FxStageRef {
   name: string;
   scene: THREE.Scene;
   sun: THREE.DirectionalLight;
@@ -25,7 +23,7 @@ export interface FxStageRef {
 }
 
 /** What the stage lends the effects: its stages and its lamps. */
-export interface FxHost {
+interface FxHost {
   stages: FxStageRef[];
   town: FxStageRef;
   /** The stage being shown. */
@@ -35,7 +33,7 @@ export interface FxHost {
 }
 
 /** The game's side of the sky: its clock, the server's weather and its sun. */
-export interface FxOptions {
+interface FxOptions {
   /** Now, in ms: the game's sky clock. */
   clock: () => number;
   /** The weather to show (already with winter's snow rule). */

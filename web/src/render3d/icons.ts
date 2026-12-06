@@ -29,7 +29,7 @@ import {
 import { iconKey } from "./icon-key.ts";
 import { IconQueue, LruCache } from "./icon-queue.ts";
 import { blockify } from "./kit/blocky.ts";
-import { beginTickScope, dropTickScope, endTickScope, setSmoothBands } from "./kit/kit.ts";
+import { setSmoothBands, withTicks } from "./kit/kit.ts";
 import { avatarFor, type Look2D } from "./people/gear3d.ts";
 import { view } from "./perf/freeze.ts";
 import { MAX_PIXEL_RATIO } from "./perf/tiers.ts";
@@ -335,10 +335,8 @@ class IconRenderer {
   }
 
   draw(spec: IconSpec, px: number, voxel: boolean, shadow: boolean): HTMLCanvasElement {
-    const scope = beginTickScope();
-    const built = build(spec);
-    endTickScope(scope, built.root);
-    dropTickScope(scope);
+    // A still picture: what would animate the model is dropped.
+    const built = withTicks(() => build(spec)).value;
     const { scene, renderer } = this;
     try {
       scene.add(built.root);
@@ -398,7 +396,7 @@ class IconRenderer {
 const MAX_ENTRIES = 240;
 const MAX_PIXELS = 12_000_000;
 /** Milliseconds of a frame the queue may spend. */
-export const FRAME_BUDGET_MS = 4;
+const FRAME_BUDGET_MS = 4;
 
 let renderer: IconRenderer | null | undefined;
 
@@ -467,7 +465,7 @@ export function requestIcon(spec: IconSpec, size: IconSize) {
 }
 
 /** Frees the renderer and every cached icon (a tier change to 2D, tests). */
-export function disposeIcons(): void {
+function disposeIcons(): void {
   cache.clear();
   specs.clear();
   renderer?.dispose();
@@ -547,19 +545,20 @@ export class IconStage {
     this.clear();
     if (!renderer) return;
     const root = new THREE.Group();
-    const scope = beginTickScope();
-    const avatar = avatarFor(look);
-    root.add(avatar.root);
-    let p: Pet | null = null;
-    if (pet && pet.pet > 0) {
-      p = petFrom2D(pet.pet, pet.variant, pet.name);
-      p.wear = pet.wear;
-      p.root.position.copy(PET_AT);
-      p.root.rotation.y = TO_CAMERA;
-      root.add(p.root);
-    }
-    endTickScope(scope, root);
-    dropTickScope(scope);
+    // The stage poses the model itself (`pose`): what the kit would animate it with is dropped.
+    const { avatar, p } = withTicks(() => {
+      const avatar = avatarFor(look);
+      root.add(avatar.root);
+      let p: Pet | null = null;
+      if (pet && pet.pet > 0) {
+        p = petFrom2D(pet.pet, pet.variant, pet.name);
+        p.wear = pet.wear;
+        p.root.position.copy(PET_AT);
+        p.root.rotation.y = TO_CAMERA;
+        root.add(p.root);
+      }
+      return { avatar, p };
+    }).value;
     removeLights(root);
     if (iconsVoxel()) blockify(root);
     this.pose(avatar, p, 0, 1 / 60);
@@ -611,7 +610,7 @@ export class IconStage {
 }
 
 /** What the queue did, for the QA scripts and the perf harness. */
-export const iconStats = () => ({
+const iconStats = () => ({
   ...queue.stats,
   cached: cache.size,
   pixels: cache.cost,

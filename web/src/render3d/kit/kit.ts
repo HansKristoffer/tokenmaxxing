@@ -509,71 +509,25 @@ export function checker(a: string, b: string, n = 4): THREE.CanvasTexture {
 
 /** Something that moves on its own: a screen scrolling code, a fish swimming. */
 export type Tick = (t: number) => void;
-type Scoped = Tick & { raw: Tick };
 
-/** Ticks registered while a room is being built belong to it, and only run while that room is on screen. */
-export interface TickScope {
-  root: THREE.Object3D | null;
-  fns: Tick[];
-}
-let building: TickScope | null = null;
-const enclosingScopes = new WeakMap<TickScope, TickScope | null>();
-let onScreen: THREE.Object3D | null = null;
+/** Where models register what moves them; whoever builds them takes theirs out with `withTicks`. */
+export const ticks: Tick[] = [];
 
-export function beginTickScope(): TickScope {
-  const scope: TickScope = { root: null, fns: [] };
-  enclosingScopes.set(scope, building);
-  building = scope;
-  return scope;
-}
-export function endTickScope(scope: TickScope, root: THREE.Object3D): void {
-  scope.root = root;
-  if (building === scope) building = enclosingScopes.get(scope) ?? null;
-  enclosingScopes.delete(scope);
-}
-/** A room that is no longer kept: its ticks stop running (and stop holding its models alive). */
-export function dropTickScope(scope: TickScope): void {
-  const gone = new Set(scope.fns);
-  for (let i = ticks.length - 1; i >= 0; i--) {
-    if (gone.has(ticks[i]!)) Array.prototype.splice.call(ticks, i, 1);
+/**
+ * Runs `make` and takes the per-frame callbacks it registered out of the global list, for the caller to run while
+ * what it made is shown, and to drop with it.
+ */
+export function withTicks<T>(make: () => T): { value: T; ticks: Tick[] } {
+  const before = ticks.length;
+  let value: T;
+  try {
+    value = make();
+  } catch (e) {
+    ticks.splice(before);
+    throw e;
   }
-  scope.fns.length = 0;
+  return { value, ticks: ticks.splice(before) };
 }
-/** The scene being drawn: ticks of rooms in any other scene sit out. Null runs everything. */
-export function setActiveScene(scene: THREE.Object3D | null): void {
-  onScreen = scene;
-}
-function inActive(root: THREE.Object3D): boolean {
-  let o: THREE.Object3D | null = root;
-  while (o) {
-    if (o === onScreen) return true;
-    o = o.parent;
-  }
-  return false;
-}
-
-class TickList extends Array<Tick> {
-  override push(...fns: Tick[]): number {
-    const scope = building;
-    return super.push(
-      ...fns.map((fn) => {
-        if (!scope) return fn;
-        const w = ((t: number) => {
-          if (onScreen && scope.root && !inActive(scope.root)) return;
-          fn(t);
-        }) as Scoped;
-        w.raw = fn;
-        scope.fns.push(w);
-        return w;
-      }),
-    );
-  }
-  override indexOf(fn: Tick, from?: number): number {
-    const i = super.indexOf(fn, from);
-    return i >= 0 ? i : this.findIndex((t) => (t as Partial<Scoped>).raw === fn);
-  }
-}
-export const ticks: Tick[] = new TickList();
 
 const CODE_COLOURS = ["#ff7ab6", "#8fe3ff", "#ffe28a", "#a5d977", "#c9b6ff", "#e4f5fd"];
 /** A monitor showing an agent writing code, scrolling a line at a time. */

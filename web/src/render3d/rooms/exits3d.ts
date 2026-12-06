@@ -113,7 +113,7 @@ function lintelLamp(model: Model, at: [number, number, number], poolZ: number): 
   pool.receiveShadow = false;
 }
 
-export interface DoorwayOpts {
+interface DoorwayOpts {
   /** The door opens on daylight (a way outside); else on a lamp-lit hall. */
   outside?: boolean;
   /** Draw the wall tile itself (tile-drawn rooms); a `Room` has a thin wall of its own. */
@@ -173,7 +173,7 @@ export function exitDoorway(opts: DoorwayOpts = {}): Model {
   return model;
 }
 
-export interface StairsOpts {
+interface StairsOpts {
   /**
    * Up: the flight climbs to a lit opening in the wall. Down: a hatch in the floor, the flight falling out through
    * the wall.

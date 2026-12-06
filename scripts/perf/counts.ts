@@ -11,7 +11,7 @@ const check = process.argv.includes("--check");
 if (tier !== "medium" && tier !== "high") throw new Error("tier must be medium or high");
 setGeometryDetail(tier === "medium" ? 0 : 1);
 setTextureCap(tier === "medium" ? 1024 : 2048);
-await h.loadAllSlices();
+await h.loadSampleWorld();
 const actors = process.argv.includes("--live") ? "live" : "frozen";
 const variant = process.argv.includes("--block") ? "block" : "smooth";
 if (check && (actors !== "frozen" || variant !== "smooth"))
@@ -27,4 +27,5 @@ for (const [room, b] of Object.entries(BUDGETS[tier])) {
   if (over.length) bad++;
   console.log(room.padEnd(15), JSON.stringify(c), over.length ? `OVER ${over.join(",")}` : "");
 }
-if (check && bad) process.exit(1);
+// The net client the rooms import keeps retrying a server that isn't there.
+process.exit(check && bad ? 1 : 0);

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import type { PinView } from "@tokenmaxxing/core/collection.ts";
 import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
 import { lineup } from "@tokenmaxxing/core/merchant.ts";
-import { BLANKETS } from "@tokenmaxxing/core/picnic.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import {
   burstCap,
@@ -11,7 +10,6 @@ import {
   chipsOf,
   crossed,
   goodsColors,
-  grassSpot,
   isGrassNotice,
   jukeboxSign,
   polseSign,
@@ -63,7 +61,7 @@ test("street signs and the snail's finish", () => {
   expect(crossed(600, 1100, 1020)).toBe(false);
 });
 
-test("the picnic's grass notice and blankets", () => {
+test("the picnic's grass notice", () => {
   expect(
     isGrassNotice(
       "🧺 I was there. The outage picnic is on your card now, and 🌱 Touched grass is in your bag for your office.",
@@ -71,9 +69,6 @@ test("the picnic's grass notice and blankets", () => {
   ).toBe(true);
   expect(isGrassNotice("Someone's already there.")).toBe(false);
   expect(isGrassNotice(undefined)).toBe(false);
-  const b = BLANKETS[0]!;
-  expect(grassSpot(b.x, b.y)).toBe(true);
-  expect(grassSpot(0, 0)).toBe(false);
 });
 
 test("a toss only lands when the server says plink", () => {

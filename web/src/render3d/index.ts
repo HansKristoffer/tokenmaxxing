@@ -7,21 +7,17 @@ import { viewHooks } from "../game/camera.ts";
 import { ghost, startPlace } from "../game/furniture.ts";
 import { gameHits } from "../game/games.ts";
 import { peekHits } from "../game/houses.ts";
-import { send, walkTo } from "../game/input.ts";
 import { hudInset } from "../game/inset.ts";
 import { chipHits, signHits } from "../game/labels.ts";
 import { hover, hoverStrength } from "../game/near.ts";
-import { setRaiders } from "../game/raid.ts";
 import type { Renderer, Tile } from "../game/renderer.ts";
 import { seasonLookNow } from "../game/seasons.ts";
 import { skyNow } from "../game/sky.ts";
 import { loadTrophies } from "../game/trophies.ts";
 import { world } from "../game/world.ts";
-import { conn } from "../net.ts";
 import type { GraphicsSettings } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import { tagCap } from "./engine/declutter.ts";
-import { gpuNow } from "./engine/dispose.ts";
 import { Overlay } from "./engine/overlay.ts";
 import { castAt } from "./engine/pick.ts";
 import { Pipeline } from "./engine/pipeline.ts";
@@ -44,7 +40,6 @@ import {
 } from "./rooms/rooms.ts";
 import { dropWarmedShops, SHOP_INSET, type ShopDisplay, type ShopId } from "./shops/catalog.ts";
 import { type InstalledShops, installShops, type ShopWorld } from "./shops/index.ts";
-import "./rooms/room-generic.ts";
 import "./rooms/room-loaders.ts";
 import "./town/room-town.ts";
 import { burstCap } from "../game/world-logic.ts";
@@ -88,9 +83,6 @@ function texturesOf(scene: THREE.Scene): THREE.Texture[] {
 function projectedTo(p: THREE.Vector3, r: DOMRect): [number, number] {
   return [((p.x + 1) / 2) * r.width + r.left, ((1 - p.y) / 2) * r.height + r.top];
 }
-
-/** The rooms the leak check builds and frees, and the ones it warms before it. */
-const LEAK_ROOMS = ["town", "hq", "inn", "upstairs", "basement", "dungeon", "office"];
 
 let mapIds = 0;
 const mapKeys = new WeakMap<object, number>();
@@ -190,7 +182,6 @@ class Renderer3D implements Renderer {
     this.canvas.id = "world";
     this.canvas.style.imageRendering = "auto";
     this.pipe = new Pipeline(this.canvas);
-    this.pipe.autoQuality = false;
     // Draw calls and triangles are counted over the whole frame (the passes), reset by hand.
     this.pipe.renderer.info.autoReset = false;
     this.canvas.addEventListener("webglcontextlost", this.lost);
@@ -206,7 +197,7 @@ class Renderer3D implements Renderer {
     this.hooks3d = {
       zoom: (step) => this.rig.zoom(step),
       rotate: (step) => this.rig.rotate(step),
-      key: (dir) => keyDirection(dir as never, this.rig.turns) as never,
+      key: (dir) => keyDirection(dir as never, this.rig.quarter) as never,
       shop: (_shop, x, y) => this.openShelf(x, y),
       toss: (x, y) => this.stage?.view.onToss?.(x, y),
       ghost: (g) => this.showGhost(g),
@@ -265,20 +256,8 @@ class Renderer3D implements Renderer {
     });
     this.shops = installShops(this.shopWorld);
     this.bindShopping();
+    // The QA and perf scripts drive and read the renderer through this.
     Object.assign(window, { __r3d: this });
-    // `?r3dcheck`: builds and frees every room a few times over and says whether the GPU counts moved.
-    // (The address is read from the navigation entry: signing in rewrites the page's own.)
-    const opened = performance.getEntriesByType("navigation")[0]?.name ?? location.href;
-    if (opened.includes("r3dcheck"))
-      setTimeout(async () => {
-        await Promise.all(LEAK_ROOMS.map(prepareRoom));
-        const { before, after } = this.cycle(4);
-        const leaked =
-          before.geometries !== after.geometries ||
-          before.textures !== after.textures ||
-          before.programs !== after.programs;
-        (leaked ? console.error : console.info)("3D leak check", leaked ? "LEAKED" : "ok", before, after);
-      }, 3000);
   }
 
   onFail(cb: (reason: string) => void): void {
@@ -663,7 +642,6 @@ class Renderer3D implements Renderer {
       reveal,
     );
 
-    const before = this.entities.size;
     const e0 = performance.now();
     try {
       this.entities.update(now, dt, view, camera);
@@ -684,8 +662,6 @@ class Renderer3D implements Renderer {
       if (this.errored++ % 300 === 0) console.error("3D entities:", e);
     }
     this.stats.entityMs += (performance.now() - e0 - this.stats.entityMs) * 0.05;
-    if (this.entities.size !== before || this.entities.dirty || this.drops.dirty)
-      this.entities.dirty = this.drops.dirty = false;
 
     const dark = stage.update(dt / 1000, t, this.rig.focus, this.rig.viewShown, camera);
     // Under the veil (a room's first frame, after its batching probe turned the walls every way): settle them.
@@ -926,9 +902,6 @@ class Renderer3D implements Renderer {
     return [r.left + sx, r.top + sy];
   }
 
-  readonly world = world;
-  readonly hud = hud;
-
   /** Where a shelf of the shop you are in is in the window, by item id (tests); the first one without an id. */
   shelfScreen(itemId?: string): { id: string; name: string; price: number; at: [number, number] } | null {
     const d = this.stage?.view.shop?.displays.find((q) => !itemId || q.item.id === itemId);
@@ -943,79 +916,6 @@ class Renderer3D implements Renderer {
       price: d.item.price,
       at: projectedTo(p, r),
     };
-  }
-
-  /** Goes to your own Office from anywhere, as the card's button does (tests). */
-  visitOffice(): void {
-    send(conn.visit(world.selfId));
-  }
-
-  /** Walks to a tile of the room as a click would (tests). */
-  go(x: number, y: number): void {
-    walkTo(x, y);
-  }
-
-  /** Shows room `id` from its core map without moving anyone (screenshots and tests); the next snapshot undoes it. */
-  debugRoom(id: string): void {
-    world.room = id as never;
-    world.map = mapOf(id as never);
-    world.avatars.clear();
-  }
-
-  /** Seats `n` made-up raiders at the war desks (screenshots and measuring a full dungeon); the next real list undoes it. */
-  debugRaiders(n: number): void {
-    const look = world.avatars.get(world.selfId)?.info.look;
-    if (!look) return;
-    const top = Array.from({ length: n }, (_, i) => ({
-      id: -1000 - i,
-      name: `raider${i + 1}`,
-      look: { ...look, hair: i % 8, outfit: i % 12, skin: i % 5 },
-      agents: 1 + (i % 6),
-      burn: 1e5 * (1 + (i % 7)) * (i % 3 === 0 ? 0 : 1),
-    }));
-    setRaiders({ top, more: 0 });
-  }
-
-  /** Counts of what is on the GPU now (see `__r3d.gpu()` in the console). */
-  gpu() {
-    return gpuNow(this.pipe.renderer);
-  }
-
-  /**
-   * Builds and frees every room `n` times over, for leak checks: the GPU counts after should equal those
-   * before. Builds from the core maps, so it needs no server moves.
-   */
-  cycle(
-    n: number,
-    rooms: string[] = LEAK_ROOMS,
-  ): {
-    before: ReturnType<typeof gpuNow>;
-    after: ReturnType<typeof gpuNow>;
-  } {
-    const warm = () => {
-      for (const id of rooms) {
-        const s = new RoomStage(
-          buildRoom(id as never, { ...this.ctx(), map: mapOf(id as never) }),
-          this.hooks,
-        );
-        // Draw all of it once (nothing is uploaded until it is drawn), so freeing it is a real test.
-        s.scene.traverse((o) => {
-          o.frustumCulled = false;
-        });
-        this.rig.frame({ view: s.view.view, bounds: s.view.bounds });
-        this.rig.update(16, s.view.bounds.maxX / 2, s.view.bounds.maxZ / 2, true);
-        this.pipe.render(s.scene, this.rig.camera, this.w, this.h);
-        s.dispose();
-      }
-    };
-    warm();
-    this.pipe.renderer.renderLists.dispose();
-    const before = this.gpu();
-    for (let i = 0; i < n; i++) warm();
-    const after = this.gpu();
-    // The live room's camera was borrowed.
-    if (this.framing) this.rig.frame(this.framing);
-    return { before, after };
   }
 
   dispose(): void {

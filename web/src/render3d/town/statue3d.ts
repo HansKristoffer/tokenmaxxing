@@ -6,7 +6,7 @@ import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Burst } from "../engine/overlay.ts";
-import type { LiveFrame } from "../rooms/rooms.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import { drapeModel, STATUE_TOP, statueModel } from "./fx3d-town.ts";
 
 /**
@@ -25,9 +25,14 @@ export class StatueLayer {
   private readonly root = new THREE.Group();
   private readonly drape = drapeModel();
   private look = "";
-  private sign: HTMLDivElement | null = null;
-  private signText = "";
-  private signBg = "";
+  /** Its sign, near it, in the maker's colour: opens the plaque. */
+  private readonly label: Sign = {
+    key: "statue",
+    at: [0, 2.35, 0],
+    kind: "label",
+    onClick: () => hud.set({ dialog: statueText() }),
+  };
+  private readonly labels = [this.label];
   /** The unveiling the confetti was for, so it bursts once. */
   private burstFor = 0;
   private burst: Burst | null = null;
@@ -39,6 +44,7 @@ export class StatueLayer {
   ) {
     this.group.name = "statue";
     this.at = tile ? toWorld(tile[0], tile[1]) : [0, 0];
+    this.label.at = [this.at[0], 2.35, this.at[1]];
     this.group.visible = !!tile;
     this.root.position.set(this.at[0], 0, this.at[1]);
     this.drape.position.set(this.at[0], STATUE_TOP, this.at[1]);
@@ -50,7 +56,7 @@ export class StatueLayer {
   update(f: LiveFrame): void {
     if (!this.group.visible) return;
     const statue = statueNow();
-    const { sign, accent } = plaqueNow();
+    const { accent } = plaqueNow();
 
     // Built again only when its colour changes, or it gets its first leader.
     const look = `${accent}:${!statue.leader}`;
@@ -89,32 +95,25 @@ export class StatueLayer {
         this.burst = null;
       }
     }
-
-    if (!this.sign) {
-      this.sign = f.overlay.make("r3-sign link");
-      this.sign.addEventListener("click", () => hud.set({ dialog: statueText() }));
-    }
-    if (this.signText !== sign) {
-      this.signText = sign;
-      this.sign.textContent = sign;
-    }
-    if (this.signBg !== accent) {
-      this.signBg = accent;
-      this.sign.style.background = accent;
-    }
-    f.overlay.place(this.sign, scratch.set(this.at[0], 2.35, this.at[1]), f.camera, 0, 0, true);
   }
 
-  /** The town is kept while you're elsewhere: its sign is a DOM label and would hang over another room. */
+  /** Its sign, for the label layer: asked for every frame. */
+  signs(): Sign[] {
+    if (!this.group.visible) return [];
+    const { sign, accent } = plaqueNow();
+    this.label.text = sign;
+    this.label.bg = accent;
+    return this.labels;
+  }
+
+  /** The town is kept while you're elsewhere: the confetti, DOM over the canvas, would hang over another room. */
   leave(): void {
-    if (this.sign) this.sign.style.display = "none";
     this.burst?.dispose();
     this.burst = null;
   }
 
   dispose(): void {
     this.burst?.dispose();
-    this.sign?.remove();
     this.group.removeFromParent();
     disposeObject(this.group);
   }

@@ -3,14 +3,12 @@ import * as THREE from "../../web/node_modules/three/build/three.module.js";
 import { installHeadlessGlobals } from "../../web/src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
-const { loadAllSlices } = await import("../../web/src/render3d/perf/headless.ts");
-const { World } = await import("../../web/src/render3d/rooms/world.ts");
-const { bakeStatic, freezeLayer, trackAdditions } = await import("../../web/src/render3d/perf/bake.ts");
+const { batchSampleRoom, buildSampleRoom, loadSampleWorld } =
+  await import("../../web/src/render3d/perf/headless.ts");
+const { freezeLayer, trackAdditions } = await import("../../web/src/render3d/perf/bake.ts");
 const { PlayerOcclusion, seeThrough } = await import("../../web/src/render3d/engine/seethrough.ts");
-const { disposeObject } = await import("../../web/src/render3d/engine/dispose.ts");
 trackAdditions();
-await loadAllSlices();
-const world = new World();
+await loadSampleWorld();
 // Just past the probe's 0.08 s interval, so each call probes instead of reusing the last answer.
 const PROBE_STEP_S = 0.081;
 const percentile = (times: number[], p: number) => {
@@ -18,12 +16,10 @@ const percentile = (times: number[], p: number) => {
   return Math.round(times[Math.floor((times.length - 1) * p)]! * 100) / 100;
 };
 for (const id of ["town", "shop-clothes", "shop-pets", "inn"] as const) {
-  const root = world.room(id).group;
-  const scene = new THREE.Scene();
-  scene.add(root);
+  const view = buildSampleRoom(id);
+  const root = view.group;
   seeThrough(root);
-  const layer = bakeStatic(root);
-  layer?.show("smooth");
+  batchSampleRoom(view);
   const actors: THREE.Object3D[] = [];
   root.traverse((o) => {
     if (o.userData.actor) actors.push(o);
@@ -81,6 +77,7 @@ for (const id of ["town", "shop-clothes", "shop-pets", "inn"] as const) {
       verdicts,
     }),
   );
-  disposeObject(scene);
-  scene.clear();
+  view.dispose();
 }
+// The net client the rooms import keeps retrying a server that isn't there.
+process.exit(0);

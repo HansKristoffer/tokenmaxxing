@@ -6,7 +6,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 const { buildTown3d } = await import("../src/render3d/town/town3d.ts");
-const { withTicks } = await import("../src/render3d/rooms/rooms.ts");
+const { withTicks } = await import("../src/render3d/kit/kit.ts");
 const { hubOffset } = await import("../src/art/windmill.ts");
 
 const storm = presetWeather("storm")!;
@@ -19,7 +19,7 @@ const rotorOf = (mill: THREE.Object3D) => {
 };
 
 test("the 3D town has the map's windmill, in the middle of its 2×2 tiles", () => {
-  const town = buildTown3d([], { arcade: false });
+  const town = buildTown3d([]);
   const [corner] = town.map.find(WINDMILL);
   expect([...town.windmills.keys()]).toEqual([`${corner![0]},${corner![1]}`]);
   const mill = town.windmills.get(`${corner![0]},${corner![1]}`)!;
@@ -29,7 +29,7 @@ test("the 3D town has the map's windmill, in the middle of its 2×2 tiles", () =
 });
 
 test("its sails stand still in calm air and spin with the game's wind once it is set", () => {
-  const built = withTicks(() => buildTown3d([], { arcade: false }));
+  const built = withTicks(() => buildTown3d([]));
   const town = built.value;
   const rotor = rotorOf([...town.windmills.values()][0]!);
   const run = (from: number) => {
@@ -49,7 +49,7 @@ test("the sails face where the wind comes from, the same way round in 3D as in 2
   const front = new THREE.Vector3();
   for (const windDir of [0, 45, 90, 180, 250, 270]) {
     // A mill seeing its first wind faces straight into it.
-    const mill = buildTown3d([], { arcade: false }).windmills.values().next().value!;
+    const mill = buildTown3d([]).windmills.values().next().value!;
     mill.update(0, { windMs: CALM.windMs, windDir });
     mill.updateMatrixWorld(true);
     rotorOf(mill).getWorldDirection(front);

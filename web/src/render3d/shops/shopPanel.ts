@@ -247,8 +247,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       current = { shop, item };
       // What the server holds may be newer than the cache (a trade, a drop): look again, then redraw.
       void backend.refresh().then(() => current?.item === item && render());
-      pipe ??= new Pipeline(canvas, { preserve: false });
-      pipe.autoQuality = false;
+      pipe ??= new Pipeline(canvas);
       pipe.quality = 1;
       setPreview(item);
       render();

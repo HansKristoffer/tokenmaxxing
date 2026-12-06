@@ -53,6 +53,7 @@ import {
   pamphletModel,
   signpost,
 } from "./fx3d-town.ts";
+import { stripLights } from "./props.ts";
 
 /** The merchant's calls to anyone close (`CALLS` in `game/merchant.ts`). */
 const CALLS = [
@@ -72,13 +73,6 @@ const STREET_EVERY_MS = 250;
 const COIN_MS = 800;
 
 const v3 = new THREE.Vector3();
-const stripLights = (o: THREE.Object3D): void => {
-  const lights: THREE.Object3D[] = [];
-  o.traverse((c) => {
-    if (c instanceof THREE.PointLight) lights.push(c);
-  });
-  for (const light of lights) light.parent?.remove(light);
-};
 
 /**
  * The cart as the town wants it: no real lights, and the lantern's flame and halo kept out of any batch. The halo

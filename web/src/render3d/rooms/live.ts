@@ -4,6 +4,7 @@ import { isLanParty, specialOn } from "@tokenmaxxing/core/tavern.ts";
 import { roundName } from "@tokenmaxxing/core/tournament.ts";
 import { TUNES } from "@tokenmaxxing/core/tunes.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
+import { FEED_ROWS, feed } from "../../game/basement.ts";
 import { clockFaces } from "../../game/clocks.ts";
 import { hpLeft } from "../../game/raidfx.ts";
 import { askRegulars, regularsBoard } from "../../game/regulars.ts";
@@ -123,11 +124,6 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
   };
 }
 
-/** The matches the big screen lists, oldest first (as the 2D screen does). */
-const FEED_ROWS = 3;
-const feedOf = (games: Iterable<WorldGame>): WorldGame[] =>
-  [...games].sort((a, b) => a.id - b.id).slice(0, FEED_ROWS);
-
 const nameOf = (id: number): string => {
   const lobbyPlayer = hud
     .get()
@@ -161,7 +157,7 @@ export function liveBasement(b: BasementScene): (t: number) => void {
   const showRaid = watch<number | null>((share) => b.terminals[1].show(share));
   return () => {
     setLanParty(isLanParty(skyNow()));
-    void refreshTournament();
+    refreshTournament().catch(() => {});
 
     const tournament = hud.get().tournament;
     const running =
@@ -199,7 +195,7 @@ export function liveBasement(b: BasementScene): (t: number) => void {
         champion: tournament?.champion?.name ?? null,
       });
     } else {
-      showScreen({ matches: feedOf(world.games.values()).map(matchRow), total: world.games.size });
+      showScreen({ matches: feed(world.games.values()).map(matchRow), total: world.games.size });
       const champion = tournament?.champion;
       showBoard(champion ? { rounds: null, champion: champion.name } : { rounds: null });
     }

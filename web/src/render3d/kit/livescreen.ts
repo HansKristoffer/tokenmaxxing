@@ -4,6 +4,7 @@
  * screen, wall terminals and tournament board are all built on it; any other screen can be too.
  * Painters here are the 3D twins of `web/src/game/basement.ts` (feed, bracket, terminals).
  */
+import { FEED_ROWS } from "../../game/basement.ts";
 import { ticks } from "./kit.ts";
 import { type Panel, panel } from "./panel.ts";
 
@@ -45,19 +46,6 @@ export function endLanScope(): () => void {
   };
 }
 
-/** Fridays and Saturdays from 18:00 in Copenhagen time (`core/src/tavern.ts` `isLanParty`). */
-export function isLanPartyAt(ms: number = Date.now()): boolean {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Copenhagen",
-    weekday: "short",
-    hour: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(new Date(ms));
-  const day = parts.find((p) => p.type === "weekday")?.value;
-  const hour = Number(parts.find((p) => p.type === "hour")?.value);
-  return (day === "Fri" || day === "Sat") && hour >= 18;
-}
-
 /** One live match, as the world tells everyone (`WorldGame` plus the names). */
 export interface MatchRow {
   emoji: string;
@@ -68,13 +56,13 @@ export interface MatchRow {
   /** Minutes until a timed game ends. */
   endsInMin?: number | null;
 }
-export interface BracketMatch {
+interface BracketMatch {
   a: string | null;
   b: string | null;
   winner: "a" | "b" | null;
 }
 /** The round being played, for the big screen. */
-export interface BracketView {
+interface BracketView {
   game: string;
   round: string;
   matches: BracketMatch[];
@@ -86,7 +74,6 @@ export interface ScreenFeed {
   /** While a tournament runs, the screen shows its round instead. */
   bracket?: BracketView | null;
 }
-export const FEED_ROWS = 3;
 
 const FONT = "'Trebuchet MS', 'Segoe UI', Arial, sans-serif";
 
@@ -110,13 +97,7 @@ function paintScreenBack(g: CanvasRenderingContext2D, w: number, h: number): voi
 }
 
 /** The big screen's face: up to three live rows, a "+N more" strip, or the empty state. */
-export function paintFeed(
-  g: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  feed: ScreenFeed,
-  t: number,
-): void {
+function paintFeed(g: CanvasRenderingContext2D, w: number, h: number, feed: ScreenFeed, t: number): void {
   paintScreenBack(g, w, h);
   const more = (feed.total ?? feed.matches.length) - FEED_ROWS;
   const strip = more > 0 ? h * 0.16 : 0;
@@ -167,7 +148,7 @@ export function paintFeed(
 }
 
 /** The big screen while a bracket runs: the round being played and its matches. */
-export function paintBracketScreen(g: CanvasRenderingContext2D, w: number, h: number, b: BracketView): void {
+function paintBracketScreen(g: CanvasRenderingContext2D, w: number, h: number, b: BracketView): void {
   paintScreenBack(g, w, h);
   const rowH = h / (FEED_ROWS + 1);
   const pad = w * 0.02;

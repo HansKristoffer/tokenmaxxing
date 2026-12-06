@@ -25,6 +25,34 @@ export interface StageHooks {
 const PROBE_MINUTES = [120, 450, 690, 750, 870, 1010, 1200];
 
 /**
+ * Flags the room for the pipeline's static batching (`perf/bake.ts`): the still parts become a few merged meshes on
+ * the baked shadow layer, the rest (anything under `userData.live` or `nobatch`) stays as built. What moves is found
+ * by running the room's own animation through a few hours of the day and states of its lamps (`userData.sample`).
+ */
+export function batchRoom(view: RoomView, hooks: StageHooks): void {
+  const toward = new THREE.Vector3();
+  const root = view.group;
+  let nightBeforeProbe = false;
+  root.userData.bake = true;
+  root.userData.sample = (t: number) => {
+    const i = Math.max(0, SAMPLE_TIMES.indexOf(t));
+    if (i === 0) nightBeforeProbe = isPropsNight();
+    hooks.clock(PROBE_MINUTES[(i * 2) % PROBE_MINUTES.length]!);
+    view.night?.(i % 2 === 1);
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    easeWalls(0.7);
+    view.tick(t, 0.7, toward.set(Math.sin(a), 0, Math.cos(a)));
+    if (i === SAMPLE_TIMES.length - 1) {
+      hooks.clock(null);
+      view.night?.(nightBeforeProbe);
+      easeWalls(10);
+      view.tick(0, 10, toward.set(Math.SQRT1_2, 0, Math.SQRT1_2));
+    }
+  };
+  batchWithoutWarmup(root);
+}
+
+/**
  * A room as the renderer shows it: its scene and lights. Outdoors it also owns the sky: `Fx` (`fx3d.ts`: the
  * sky dome, sun, moon, clouds, weather and lamps) driven by the game's own clock and the server's weather.
  * Indoors the light is fixed, as the 2D game's rooms are (only the town is tinted by the hour).
@@ -41,15 +69,9 @@ export class RoomStage {
   private darkness = 0;
   private settled = false;
 
-  /** Milliseconds each step of making the stage took (for the debug handle). */
-  readonly timing: Record<string, number> = {};
-
-  /** What batching the still parts of the room into few meshes did. */
-  batched = { before: 0, after: 0, batches: 0 };
-
   constructor(
     readonly view: RoomView,
-    hooks: StageHooks = { clock: () => {} },
+    hooks: StageHooks,
   ) {
     const { scene, sun } = this;
     scene.background = new THREE.Color(ROOM_BACKGROUND);
@@ -80,46 +102,10 @@ export class RoomStage {
       this.fx = null;
     }
 
-    const t0 = performance.now();
     seeThrough(view.group);
     this.occlusion = new PlayerOcclusion(view.group);
-    this.timing.see = performance.now() - t0;
-
-    // A page opened with `nobatch` in its URL builds the room unbatched.
-    const opened = performance.getEntriesByType("navigation")[0]?.name ?? "";
-    if (!opened.includes("nobatch")) this.batch(hooks);
+    batchRoom(view, hooks);
     if (view.extras) scene.add(view.extras);
-    this.timing.total = performance.now() - t0;
-  }
-
-  /**
-   * Flags the room for the pipeline's static batching (`perf/bake.ts`): the still parts become a few merged meshes
-   * on the baked shadow layer, the rest (anything under `userData.live` or `nobatch`) stays as built. What moves
-   * is found by running the room's own animation through a few hours of the day and states of its lamps
-   * (`userData.sample`).
-   */
-  private batch(hooks: StageHooks): void {
-    const { view } = this;
-    const toward = new THREE.Vector3();
-    const root = view.group;
-    let nightBeforeProbe = false;
-    root.userData.bake = true;
-    root.userData.sample = (t: number) => {
-      const i = Math.max(0, SAMPLE_TIMES.indexOf(t));
-      if (i === 0) nightBeforeProbe = isPropsNight();
-      hooks.clock(PROBE_MINUTES[(i * 2) % PROBE_MINUTES.length]!);
-      view.night?.(i % 2 === 1);
-      const a = Math.PI / 4 + (i * Math.PI) / 2;
-      easeWalls(0.7);
-      view.tick(t, 0.7, toward.set(Math.sin(a), 0, Math.cos(a)));
-      if (i === SAMPLE_TIMES.length - 1) {
-        hooks.clock(null);
-        view.night?.(nightBeforeProbe);
-        easeWalls(10);
-        view.tick(0, 10, toward.set(Math.SQRT1_2, 0, Math.SQRT1_2));
-      }
-    };
-    batchWithoutWarmup(root);
   }
 
   /** The sun's shadow box, `reach` world units either way. */

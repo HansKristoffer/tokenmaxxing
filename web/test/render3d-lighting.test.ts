@@ -31,7 +31,7 @@ for (const night of [false, true]) {
       night: setPropsNight,
       dispose: () => dropPropsNight(group),
     };
-    const stage = new RoomStage(view);
+    const stage = new RoomStage(view, { clock: () => {} });
     setPropsNight(night);
     const layer = bakeStatic(group)!;
     try {

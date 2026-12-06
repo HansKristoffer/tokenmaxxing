@@ -9,8 +9,9 @@ import { world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
 import { GateLive } from "../dungeon/gate3d.ts";
 import { disposeObject } from "../engine/dispose.ts";
+import { withTicks } from "../kit/kit.ts";
 import { ExitMarkers } from "../rooms/exit-markers.ts";
-import { type RoomCtx, type RoomView, registerRoom, type Sign, withTicks } from "../rooms/rooms.ts";
+import { type RoomCtx, type RoomView, registerRoom, type Sign } from "../rooms/rooms.ts";
 import { Agustusan3d } from "./agustusan3d.ts";
 import { Barrel3d } from "./barrel3d.ts";
 import { Befrielsen3d } from "./befrielsen3d.ts";
@@ -25,7 +26,7 @@ import { FallingLeaves } from "./leaves3d.ts";
 import { Midsommer3d } from "./midsommer3d.ts";
 import { Nytar3d } from "./nytar3d.ts";
 import { Paaske3d } from "./paaske3d.ts";
-import { dropPropsNight, setPropsNight } from "./props.ts";
+import { setPropsNight } from "./props.ts";
 import { Pumpkins } from "./pumpkins3d.ts";
 import { StatueLayer } from "./statue3d.ts";
 import { TownEvents } from "./town-events.ts";
@@ -41,7 +42,7 @@ const TOWN_VIEW = 12;
  * the game's clock, and the windmill turns with its weather.
  */
 export function buildTownView(id: string, ctx: RoomCtx): RoomView {
-  const built = withTicks(() => buildTown3d([...ctx.companies], { arcade: false }));
+  const built = withTicks(() => buildTown3d([...ctx.companies]));
   const town: Town3d = built.value;
   town.setClock(ctx.minutes);
   town.setWeather(weatherNow);
@@ -222,6 +223,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     },
     signs,
     liveSigns: () => [
+      ...statue.signs(),
       ...truck.signs(),
       ...nytar.signs(),
       ...paaske.signs(),
@@ -248,7 +250,6 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       games.dispose();
       graveyard.dispose();
       gateLive?.dispose();
-      dropPropsNight(group);
       group.removeFromParent();
       disposeObject(group);
     },

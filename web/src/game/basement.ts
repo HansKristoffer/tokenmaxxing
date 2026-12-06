@@ -23,10 +23,10 @@ import { serverNow, world } from "./world.ts";
  */
 
 /** Matches the big screen lists. */
-const FEED_ROWS = 3;
+export const FEED_ROWS = 3;
 
 /** The matches on the screen: oldest first, so a row stays where it is while others come and go. */
-const feed = (games: Iterable<WorldGame>): WorldGame[] =>
+export const feed = (games: Iterable<WorldGame>): WorldGame[] =>
   [...games].sort((a, b) => a.id - b.id).slice(0, FEED_ROWS);
 
 /** Where the screen's glass is, in world pixels: the left of the run of `E` tiles. */
