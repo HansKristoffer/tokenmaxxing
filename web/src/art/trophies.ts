@@ -2,7 +2,7 @@ import type { Frame } from "@tokenmaxxing/core/badges.ts";
 import { TIER_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { SHELF_SLOTS, TROPHIES } from "@tokenmaxxing/core/trophies.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once, perObject, recolour } from "./pixels.ts";
+import { bake, cached, perObject, recolour } from "./pixels.ts";
 import { TROPHY_ART } from "./trophy-art.ts";
 
 /** A trophy is 7×8: the thing itself, mostly on a little plinth (`k`, `K` its top edge). */
@@ -78,18 +78,4 @@ export const badgeFrame = cached(
     bake(FRAME_SIZE, FRAME_SIZE, (p) =>
       p.grid(FRAME_ROWS, { o: C.ink, a: TIER_COLOR[frame], w: C.white, b: "#1b1f2b" }),
     ),
-);
-
-/** The Hall of Fame wall, one tile: a dark board with three plaques and a gold star. */
-export const hallWall = once(() =>
-  bake(16, 16, (p) => {
-    p.rect(0, 0, 16, 16, C.ink);
-    p.rect(1, 1, 14, 14, C.woodDark);
-    p.rect(2, 2, 12, 12, "#3b2a22");
-    for (const x of [3, 7, 11]) {
-      p.rect(x, 8, 3, 4, TIER_COLOR.bronze);
-      p.rect(x, 8, 3, 1, TIER_COLOR.gold);
-    }
-    p.grid([".w.", "www", ".w."], { w: TIER_COLOR.gold }, 7, 3);
-  }),
 );

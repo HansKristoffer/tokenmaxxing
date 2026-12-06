@@ -5,7 +5,7 @@
  */
 
 /** Cups at which the buzz stops getting stronger. */
-export const MAX_CUPS = 4;
+const MAX_CUPS = 4;
 /** Peak sideways reach per cup, in tiles (a third of the old nudge: 1/3 px of a 16 px tile). */
 const REACH_PER_CUP = 1 / 3 / 16;
 /** Three frequencies per axis (Hz), none a multiple of another, with the weight each has (they sum to 1). */
@@ -48,27 +48,6 @@ const wave = (
   return sum;
 };
 
-interface Tremor {
-  /** Sideways and depth offsets, in tiles. */
-  dx: number;
-  dz: number;
-  /** A small hop up, in tiles (never below zero). */
-  lift: number;
-}
-
-/** The shake at `tSec` seconds for someone with `cups` left. At most `buzz(cups)` / 48 tiles sideways. */
-export function tremor(cups: number, tSec: number, phase = 0): Tremor {
-  const b = buzz(cups);
-  if (b <= 0) return { dx: 0, dz: 0, lift: 0 };
-  const reach = b * REACH_PER_CUP;
-  // Each axis reads the phase at its own skew, so the sway is not a circle.
-  return {
-    dx: reach * wave(X_WAVES, tSec, phase, 1),
-    dz: reach * 0.5 * wave(Z_WAVES, tSec, phase, 1.7),
-    lift: reach * 0.35 * (0.5 + 0.5 * Math.sin(Math.PI * 2 * LIFT_HZ * tSec + phase * 2.3)),
-  };
-}
-
 /** Peak tilt per cup, in radians (about a degree). */
 const TILT_PER_CUP = 0.018;
 /** Fast enough to read as a buzz, not a drift (Hz, none a multiple of another). */
@@ -93,7 +72,7 @@ interface Jitter {
 
 /**
  * The 3D buzz: the feet stay where they are and the body vibrates over them, in fits. Sliding the whole
- * figure about (`tremor`) reads as a laggy connection, not as too much coffee.
+ * figure about reads as a laggy connection, not as too much coffee.
  */
 export function jitter(cups: number, tSec: number, phase = 0): Jitter {
   const b = buzz(cups);
