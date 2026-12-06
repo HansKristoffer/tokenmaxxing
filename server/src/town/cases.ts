@@ -1,9 +1,9 @@
-import { caseById, caseOfItem, MAX_OPEN, nextDry, rollCase, VENDOR_COINS } from "@tokenmaxxing/core/cases.ts";
+import { caseById, MAX_OPEN, nextDry, rollCase, VENDOR_COINS } from "@tokenmaxxing/core/cases.ts";
 import { rarityOf } from "@tokenmaxxing/core/rarity.ts";
-import { type Item, itemById } from "@tokenmaxxing/core/shop.ts";
+import type { Item } from "@tokenmaxxing/core/shop.ts";
 import { UserError } from "rivetkit";
 import { all, one, type Sql, type TxSql } from "../actors/shared.ts";
-import { giveItem, type Kept, ledgerAdd, unwear, type Wallet, wallet } from "./coins.ts";
+import { afford, giveItem, ledgerAdd, type Wallet, type WalletCache, wallet } from "./coins.ts";
 
 /** Openings in a row below rare, per player per case: what the guarantee counts (`rollCase`). */
 export async function migrateCases(sql: Sql): Promise<void> {
@@ -59,7 +59,7 @@ export async function openCases(
   caseId: unknown,
   count: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
   rand: () => number = secureRandom,
 ): Promise<{ items: Item[]; wallet: Wallet }> {
   const def = caseById(caseId);
@@ -69,13 +69,16 @@ export async function openCases(
   const cost = def.keyPrice * count;
   const won = await sql.transaction(
     async (tx) => {
-      if ((await wallet(tx, userId, now, kept)).balance < cost)
-        throw new UserError(
-          count === 1
-            ? `A key is ${def.keyPrice} coins. Not enough coins yet.`
-            : `${count} keys are ${cost} coins. Not enough coins yet.`,
-          { code: "too_poor" },
-        );
+      await afford(
+        tx,
+        userId,
+        cost,
+        now,
+        kept,
+        count === 1
+          ? `A key is ${def.keyPrice} coins. Not enough coins yet.`
+          : `${count} keys are ${cost} coins. Not enough coins yet.`,
+      );
       await tx.execute(
         "INSERT INTO case_dry (user_id, case_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
         userId,
@@ -112,65 +115,13 @@ export async function openCases(
   return { items: won, wallet: await wallet(sql, userId, now, kept) };
 }
 
-/** One opening of `caseId`: `openCases` with a count of one. */
-export async function openCase(
-  sql: TxSql,
-  userId: number,
-  caseId: unknown,
-  now: number,
-  kept?: Kept,
-  rand: () => number = secureRandom,
-): Promise<{ item: Item; wallet: Wallet }> {
-  const { items, wallet } = await openCases(sql, userId, caseId, 1, now, kept, rand);
-  return { item: items[0]!, wallet };
-}
-
-/** Takes one row of `itemId` out of `userId`'s bag; false if none. A worn one comes off with the last copy. */
-async function takeOne(sql: Sql, userId: number, itemId: string): Promise<boolean> {
-  const [row] = await all(
-    sql,
-    "DELETE FROM items WHERE id = (SELECT id FROM items WHERE owner_id = ? AND item = ? ORDER BY id DESC LIMIT 1) RETURNING id",
-    userId,
-    itemId,
-  );
-  return !!row;
-}
-
-/**
- * One case item to the vendor for `VENDOR_COINS` of its rarity. Only case items, only from the bag:
- * a piece standing in an office is on the floor, not in the bag. Returns the wallet and whether the
- * last copy was worn (so the look changed). Run it serialized, like `buy`.
- */
-export async function sellItem(
-  sql: TxSql,
-  userId: number,
-  itemId: unknown,
-  now: number,
-  kept?: Kept,
-): Promise<{ wallet: Wallet; unworn: boolean }> {
-  const item = itemById(itemId);
-  if (!item?.case || !caseOfItem(item.id))
-    throw new UserError("The vendor only buys case items.", { code: "not_sellable" });
-  const coins = VENDOR_COINS[rarityOf(item)];
-  const unworn = await sql.transaction(
-    async (tx) => {
-      if (!(await takeOne(tx, userId, item.id)))
-        throw new UserError("You don't have one in your bag.", { code: "not_owned" });
-      await ledgerAdd(tx, userId, coins, "vendor", `vendor:${item.id}`, now);
-      return unwear(tx, userId, [item.id]);
-    },
-    { name: "case-sell" },
-  );
-  return { wallet: await wallet(sql, userId, now, kept), unworn };
-}
-
 /** Every copy past the first of each item of `caseId`, sold. Returns the wallet and how many went. */
 export async function sellDuplicates(
   sql: TxSql,
   userId: number,
   caseId: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ wallet: Wallet; sold: number }> {
   const def = caseById(caseId);
   if (!def) throw new UserError("There's no such case.", { code: "not_found" });

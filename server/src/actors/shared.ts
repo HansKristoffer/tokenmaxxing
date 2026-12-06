@@ -1,13 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Notice } from "@tokenmaxxing/core/world.ts";
 import { omit, promiseTimeout, withTimeout } from "hanzio";
 import { randomToken } from "hanzio/crypto";
 import { RivetError, UserError } from "rivetkit";
 import type { Client } from "rivetkit/client";
-import { sha256 } from "../crypto.ts";
 import { PricingCache } from "../pricing.ts";
 import { CLIENT_IP_HEADER } from "../proxy.ts";
 import type { registry } from "./registry.ts";
+
+export const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 
 /**
  * Actors call each other with this in their connection params. Every actor runs
@@ -295,6 +296,64 @@ export const all = <T>(sql: Sql, query: string, ...args: unknown[]): Promise<T[]
 export const one = async <T>(sql: Sql, query: string, ...args: unknown[]): Promise<T | undefined> =>
   (await all<T>(sql, query, ...args))[0];
 
+/** Adds each of `columns` (name to type) that `table` doesn't have yet. Returns the names it added. */
+export async function addColumns(
+  sql: Sql,
+  table: string,
+  columns: Record<string, string>,
+): Promise<string[]> {
+  const have = new Set(
+    ((await sql.execute(`PRAGMA table_info(${table})`)) as { name: string }[]).map((c) => c.name),
+  );
+  const added = Object.keys(columns).filter((name) => !have.has(name));
+  for (const name of added) await sql.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${columns[name]}`);
+  return added;
+}
+
 /** The one number `query` selects, as `n`: a count or a sum, 0 for none. */
 export const scalar = async (sql: Sql, query: string, ...args: unknown[]): Promise<number> =>
   (await one<{ n: number | null }>(sql, query, ...args))?.n ?? 0;
+
+/**
+ * Promises kept by key and shared by everyone who asks meanwhile. An entry is made again once it is
+ * older than `ttlMs`, or when its `stamp` (a day, a week) differs from the caller's. A failed one is
+ * forgotten, so the next call asks again; so is one `keep` refuses. At `max` entries a miss drops them all.
+ */
+export class Memo<K, V> {
+  readonly #entries = new Map<K, { at: number; stamp: unknown; value: Promise<V> }>();
+  constructor(private readonly opts: { ttlMs?: number; max?: number; keep?: (value: V) => boolean } = {}) {}
+
+  get(key: K, make: () => Promise<V>, now = Date.now(), stamp?: unknown): Promise<V> {
+    const hit = this.#entries.get(key);
+    if (hit && hit.stamp === stamp && now - hit.at < (this.opts.ttlMs ?? Number.POSITIVE_INFINITY))
+      return hit.value;
+    if (this.#entries.size >= (this.opts.max ?? Number.POSITIVE_INFINITY)) this.#entries.clear();
+    return this.set(key, make(), now, stamp);
+  }
+
+  /** What is kept for `key`, fresh or not. */
+  peek(key: K): Promise<V> | undefined {
+    return this.#entries.get(key)?.value;
+  }
+
+  set(key: K, value: Promise<V>, now = Date.now(), stamp?: unknown): Promise<V> {
+    const entry = { at: now, stamp, value };
+    this.#entries.set(key, entry);
+    const forget = () => {
+      if (this.#entries.get(key) === entry) this.#entries.delete(key);
+    };
+    const keep = this.opts.keep;
+    value.then((v) => {
+      if (keep && !keep(v)) forget();
+    }, forget);
+    return value;
+  }
+
+  delete(key: K): void {
+    this.#entries.delete(key);
+  }
+
+  clear(): void {
+    this.#entries.clear();
+  }
+}

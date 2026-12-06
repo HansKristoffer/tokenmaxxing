@@ -7,13 +7,17 @@ import {
   report,
   USAGE_MINUTE_CAP,
 } from "../src/actors/player.ts";
-import { serial } from "../src/actors/shared.ts";
+import { type Sql, serial } from "../src/actors/shared.ts";
 import type { ActivityDay, UsageDay } from "../src/actors/town.ts";
 import { RateLimiter } from "../src/rate-limit.ts";
 import { migrate as migrateTown } from "../src/town/schema.ts";
-import { coalesceBattleUpdates, drainUsageReports, flushUsageReports } from "../src/usage-reports.ts";
+import { coalesceBattleUpdates, drainUsageReports } from "../src/usage-reports.ts";
 import { connOf, fakeClient, unsaved } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
+
+/** Every pending day reported, in one go (`drainUsageReports` without a lock or an abort). */
+const flushUsageReports = (sql: Sql, report: (days: string[]) => Promise<void>) =>
+  drainUsageReports(sql, (fn) => fn(), new AbortController().signal, report);
 
 test("a stuck battle cannot delay ingest acknowledgements or the next batch", async () => {
   const ingest = player.config.actions!.ingest;

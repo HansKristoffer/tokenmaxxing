@@ -26,8 +26,8 @@ export interface ActivityRow {
   peakAgents: number;
 }
 
-export type SortKey = "tokens" | "cost" | "hours" | "parallelism" | "prs";
-const SORT_KEYS: readonly SortKey[] = ["tokens", "cost", "hours", "parallelism", "prs"];
+const SORT_KEYS = ["tokens", "cost", "hours", "parallelism", "prs"] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
 export const isSortKey = (v: unknown): v is SortKey => isOneOf(SORT_KEYS, v);
 
 /** Below this, parallelism is null so one short burst can't top the board. */
@@ -38,10 +38,6 @@ const BUCKET_HOURS = AGENT_BUCKET_MS / 3_600_000;
 
 export interface Totals {
   tokens: number;
-  inputTokens: number;
-  outputTokens: number;
-  cacheCreationTokens: number;
-  cacheReadTokens: number;
   costUsd: number;
   /** Assistant turns. */
   turns: number;
@@ -55,7 +51,6 @@ export interface Totals {
   /** Agent hours: time with at least one agent running (a company: its members' hours added up). */
   activeHours: number;
   tokensPerActiveHour: number | null;
-  topModel: string | null;
 }
 
 export const rowTokens = (r: UsageRow): number => r.input + r.output + r.cacheCreation + r.cacheRead;
@@ -73,10 +68,6 @@ export function totals(
 ): Totals {
   const t: Totals = {
     tokens: 0,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheCreationTokens: 0,
-    cacheReadTokens: 0,
     costUsd: 0,
     turns: 0,
     prompts: activity?.prompts ?? 0,
@@ -85,22 +76,11 @@ export function totals(
     peakAgents: activity?.peakAgents ?? 0,
     activeHours: 0,
     tokensPerActiveHour: null,
-    topModel: null,
   };
-  let top = -1;
   for (const r of usage) {
-    const tokens = rowTokens(r);
-    t.tokens += tokens;
-    t.inputTokens += r.input;
-    t.outputTokens += r.output;
-    t.cacheCreationTokens += r.cacheCreation;
-    t.cacheReadTokens += r.cacheRead;
+    t.tokens += rowTokens(r);
     t.costUsd += rowCost(pricing, r);
     t.turns += r.turns;
-    if (tokens > top) {
-      top = tokens;
-      t.topModel = r.model;
-    }
   }
   t.costUsd = roundUsd(t.costUsd);
   if (activity && activity.activeBuckets > 0) {
@@ -139,10 +119,6 @@ export function companyTotals(members: readonly Totals[]): Totals {
   const activeHours = Math.round(sumBy(members, "activeHours") * 100) / 100;
   return {
     tokens,
-    inputTokens: sumBy(members, "inputTokens"),
-    outputTokens: sumBy(members, "outputTokens"),
-    cacheCreationTokens: sumBy(members, "cacheCreationTokens"),
-    cacheReadTokens: sumBy(members, "cacheReadTokens"),
     costUsd: roundUsd(sumBy(members, "costUsd")),
     turns: sumBy(members, "turns"),
     prompts: sumBy(members, "prompts"),
@@ -151,6 +127,5 @@ export function companyTotals(members: readonly Totals[]): Totals {
     peakAgents: sumBy(members, "peakAgents"),
     activeHours,
     tokensPerActiveHour: activeHours >= MIN_ACTIVE_HOURS ? Math.round(tokens / activeHours) : null,
-    topModel: null,
   };
 }

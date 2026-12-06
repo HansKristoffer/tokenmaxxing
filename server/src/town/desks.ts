@@ -1,7 +1,7 @@
 import { DESKS, type DeskSetup, deskIndex, deskItem, nextFleet, ownsDesk } from "@tokenmaxxing/core/desks.ts";
 import { UserError } from "rivetkit";
-import { all, type Sql } from "../actors/shared.ts";
-import { addPurchase, type Kept, type Wallet, wallet } from "./coins.ts";
+import { addColumns, all, type Sql } from "../actors/shared.ts";
+import { purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { type CompanyRow, companyLedgerAdd, companyWallet } from "./companies.ts";
 import { levelOf } from "./users.ts";
 
@@ -11,14 +11,8 @@ import { levelOf } from "./users.ts";
  * setups are `purchases` rows, `desk.<id>`. Additive; nothing is backfilled.
  */
 export async function migrateDesks(sql: Sql): Promise<void> {
-  for (const [table, col, type] of [
-    ["users", "desk", "TEXT"],
-    ["companies", "desk_fleet", "INTEGER NOT NULL DEFAULT 0"],
-  ] as const) {
-    const columns = (await sql.execute(`PRAGMA table_info(${table})`)) as { name: string }[];
-    if (!columns.some((c) => c.name === col))
-      await sql.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
-  }
+  await addColumns(sql, "users", { desk: "TEXT" });
+  await addColumns(sql, "companies", { desk_fleet: "INTEGER NOT NULL DEFAULT 0" });
 }
 
 /** What `userId` has bought, as `deskItem` names. */
@@ -62,16 +56,13 @@ export async function buyDesk(
   userId: number,
   id: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<Wallet> {
   const d = pick(id);
   if (d.price === 0) throw new UserError("That one isn't for sale.", { code: "not_for_sale" });
   if ((await myDesk(sql, userId)).owned.includes(d.id))
     throw new UserError("You have that already.", { code: "owned" });
-  if ((await wallet(sql, userId, now, kept)).balance < d.price)
-    throw new UserError("Not enough coins yet.", { code: "too_poor" });
-  await addPurchase(sql, userId, deskItem(d.id), d.price, now);
-  return wallet(sql, userId, now, kept);
+  return purchase(sql, userId, deskItem(d.id), d.price, now, kept);
 }
 
 /** Switches `userId` to a setup they own, free. The laptop is NULL. Returns the id now in use. */

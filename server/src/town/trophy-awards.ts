@@ -1,6 +1,7 @@
 import { trophyCoins } from "@tokenmaxxing/core/economy.ts";
 import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
 import { all, one, type Sql } from "../actors/shared.ts";
+import { among, type Ids } from "./users.ts";
 
 /**
  * The trophies each player has earned, as the town saw them. They are worked out from a player's own
@@ -37,22 +38,14 @@ export async function recordTrophies(
   return fresh;
 }
 
-/** What `userId`'s recorded trophies pay. */
-export async function trophyAwardCoins(sql: Sql, userId: number): Promise<number> {
-  const rows = await all<{ trophy: string }>(
-    sql,
-    "SELECT trophy FROM trophy_awards WHERE user_id = ?",
-    userId,
-  );
-  return trophyCoins(rows.map((r) => r.trophy));
-}
-
-/** Every player's recorded trophies' coins, for the admin page. */
-export async function trophyAwardCoinsAll(sql: Sql): Promise<Map<number, number>> {
+/** What the recorded trophies of `userIds` pay, per player. */
+export async function trophyAwardCoins(sql: Sql, userIds: Ids): Promise<Map<number, number>> {
   const byUser = new Map<number, string[]>();
+  const [where, ...args] = among("user_id", userIds);
   const rows = await all<{ userId: number; trophy: string }>(
     sql,
-    "SELECT user_id AS userId, trophy FROM trophy_awards",
+    `SELECT user_id AS userId, trophy FROM trophy_awards WHERE ${where}`,
+    ...args,
   );
   for (const r of rows) {
     byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r.trophy]);
@@ -73,19 +66,17 @@ export const TROPHY_BATCH = 10;
 /**
  * One step of the sweep: first the backfill, a chunk of players in id order (the marker holds the last id
  * done, then "done"), then those who synced since (`dirty`). `trophiesOf` asks a player's actor. One it
- * can't reach is skipped and tried again on their next sync. Returns the new trophies per player.
+ * can't reach is skipped and tried again on their next sync.
  */
 export async function trophyStep(
   sql: Sql,
   dirty: Set<number>,
   now: number,
   trophiesOf: (userId: number) => Promise<Trophy[]>,
-): Promise<Map<number, string[]>> {
-  const out = new Map<number, string[]>();
+): Promise<void> {
   const look = async (id: number) => {
     try {
-      const fresh = await recordTrophies(sql, id, await trophiesOf(id), now);
-      if (fresh.length > 0) out.set(id, fresh);
+      await recordTrophies(sql, id, await trophiesOf(id), now);
     } catch (err) {
       console.warn(`[trophies] ${id}: ${String(err)}`);
     }
@@ -105,11 +96,10 @@ export async function trophyStep(
       MARKER,
       ids.length < TROPHY_CHUNK ? "done" : String(ids.at(-1)!.id),
     );
-    return out;
+    return;
   }
   for (const id of [...dirty].slice(0, TROPHY_BATCH)) {
     dirty.delete(id);
     await look(id);
   }
-  return out;
 }

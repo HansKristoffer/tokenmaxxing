@@ -1,4 +1,4 @@
-import type { Sql } from "../actors/shared.ts";
+import { addColumns, type Sql } from "../actors/shared.ts";
 import { migrateAwards } from "./awards.ts";
 import { migrateCard } from "./card.ts";
 import { migrateCases } from "./cases.ts";
@@ -48,10 +48,7 @@ export async function migrate(sql: Sql): Promise<void> {
     input INTEGER NOT NULL, output INTEGER NOT NULL,
     cache_creation INTEGER NOT NULL, cache_read INTEGER NOT NULL, turns INTEGER NOT NULL,
     PRIMARY KEY (user_id, day, model)) WITHOUT ROWID`);
-  const usageColumns = (await sql.execute("PRAGMA table_info(usage_daily)")) as { name: string }[];
-  if (!usageColumns.some((c) => c.name === "reported_cost_cents")) {
-    await sql.execute("ALTER TABLE usage_daily ADD COLUMN reported_cost_cents REAL NOT NULL DEFAULT 0");
-  }
+  await addColumns(sql, "usage_daily", { reported_cost_cents: "REAL NOT NULL DEFAULT 0" });
   await sql.execute("CREATE INDEX IF NOT EXISTS usage_day ON usage_daily (day)");
   await sql.execute(`CREATE TABLE IF NOT EXISTS activity_daily (
     user_id INTEGER NOT NULL, day TEXT NOT NULL,
@@ -78,17 +75,10 @@ export async function migrate(sql: Sql): Promise<void> {
   await sql.execute("CREATE INDEX IF NOT EXISTS items_owner ON items (owner_id, item)");
   // A company's own furniture (`COMPANY_FURNITURE`): `owner_id` stays NULL, so it's never in a bag. On its
   // building's floor it has `room`, `x` and `y`; without, it's in the company's storeroom.
-  const itemColumns = (await sql.execute("PRAGMA table_info(items)")) as { name: string }[];
-  if (!itemColumns.some((c) => c.name === "company_id"))
-    await sql.execute("ALTER TABLE items ADD COLUMN company_id INTEGER");
   // A piece on a floor turned (`Drop.rot`): 1 to 3 quarter turns, else NULL. Off the floor it's NULL again.
   // `flip` was the first take on it (mirrored left to right): a flipped piece is now one turned half way round.
-  if (!itemColumns.some((c) => c.name === "flip"))
-    await sql.execute("ALTER TABLE items ADD COLUMN flip INTEGER");
-  if (!itemColumns.some((c) => c.name === "rot")) {
-    await sql.execute("ALTER TABLE items ADD COLUMN rot INTEGER");
-    await sql.execute("UPDATE items SET rot = 2, flip = NULL WHERE flip = 1");
-  }
+  const added = await addColumns(sql, "items", { company_id: "INTEGER", flip: "INTEGER", rot: "INTEGER" });
+  if (added.includes("rot")) await sql.execute("UPDATE items SET rot = 2, flip = NULL WHERE flip = 1");
   await sql.execute(
     "CREATE INDEX IF NOT EXISTS items_company ON items (company_id) WHERE company_id IS NOT NULL",
   );

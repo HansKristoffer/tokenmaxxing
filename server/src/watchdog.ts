@@ -3,6 +3,8 @@
  * `HEALTH_INTERVAL_MS` and exits (so the host restarts it) when probes keep failing.
  */
 
+import { envInt } from "./config.ts";
+
 export type WatchdogConfig = {
   /** Time between probes. */
   intervalMs: number;
@@ -12,13 +14,6 @@ export type WatchdogConfig = {
   failures: number;
   /** ...and the first of them must be at least this long ago, before the server exits. */
   windowMs: number;
-};
-
-const int = (raw: string | undefined, fallback: number, min: number, name: string): number => {
-  if (raw === undefined || raw === "") return fallback;
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < min) throw new Error(`${name} must be an integer >= ${min}, got "${raw}"`);
-  return n;
 };
 
 /**
@@ -34,10 +29,10 @@ const int = (raw: string | undefined, fallback: number, min: number, name: strin
  */
 export function watchdogConfig(env: Record<string, string | undefined>): WatchdogConfig {
   return {
-    intervalMs: int(env.HEALTH_INTERVAL_MS, 30_000, 10, "HEALTH_INTERVAL_MS"),
-    timeoutMs: int(env.HEALTH_TIMEOUT_MS, 20_000, 10, "HEALTH_TIMEOUT_MS"),
-    failures: int(env.HEALTH_FAILURES, 5, 1, "HEALTH_FAILURES"),
-    windowMs: int(env.HEALTH_WINDOW_MS, 120_000, 0, "HEALTH_WINDOW_MS"),
+    intervalMs: envInt(env, "HEALTH_INTERVAL_MS", 30_000, 10),
+    timeoutMs: envInt(env, "HEALTH_TIMEOUT_MS", 20_000, 10),
+    failures: envInt(env, "HEALTH_FAILURES", 5),
+    windowMs: envInt(env, "HEALTH_WINDOW_MS", 120_000, 0),
   };
 }
 
@@ -64,8 +59,6 @@ export function failureWindow({ failures, windowMs }: Pick<WatchdogConfig, "fail
   };
 }
 
-export type ProbeResult = { ok: boolean; ms: number; reason: "ok" | "timeout" | "error"; error?: string };
-
 // A second of lag is well past what a loop that is keeping up shows, so it marks a busy machine.
 const LOOP_LAG_MS = 1_000;
 
@@ -74,16 +67,10 @@ const LOOP_LAG_MS = 1_000;
  * probe was starved with everything else (a busy machine); with the loop fine, the engine or the
  * actor isn't answering.
  */
-export function diagnose(result: ProbeResult, loopLagMs: number): string {
-  if (result.ok) return "ok";
-
+export function diagnose(failure: string, loopLagMs: number): string {
   const where =
     loopLagMs >= LOOP_LAG_MS
       ? `event loop lagging ${Math.round(loopLagMs)} ms (busy machine?)`
       : "event loop fine";
-  const what =
-    result.reason === "timeout"
-      ? `no answer in ${result.ms} ms`
-      : `error after ${result.ms} ms: ${result.error}`;
-  return `actor probe failed: ${what}; ${where}`;
+  return `actor probe failed: ${failure}; ${where}`;
 }

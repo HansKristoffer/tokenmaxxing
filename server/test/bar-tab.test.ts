@@ -3,7 +3,7 @@ import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { lastWeekOf } from "@tokenmaxxing/core/regulars.ts";
 import { town } from "../src/actors/town.ts";
 import { eventually } from "./eventually.ts";
-import { callFrom } from "./fake-actor.ts";
+import { callFrom, townVars } from "./fake-actor.ts";
 import { addUser, townDb } from "./memory-sql.ts";
 
 // The bar tab chalkboard reads `town.regulars`: this week's top five, and last week's winner for the crown.
@@ -29,7 +29,7 @@ test("the regulars board carries last week's winner next to this week's top", as
     [1, 60, 1],
     [2, 35, 1],
   ]);
-  const asAda = callFrom({ kind: "user", userId: 1, via: "token" }, sql, { regulars: null });
+  const asAda = callFrom({ kind: "user", userId: 1, via: "token" }, sql, await townVars());
   const board = await eventually(async () => {
     const b = await actions.regulars!(asAda as never);
     expect(b.last).toEqual({ userId: 2, name: "bob" });

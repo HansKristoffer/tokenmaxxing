@@ -80,23 +80,17 @@ export async function spawnServer(storage: string, engine = enginePort(), ms = 6
       RIVET_LOG_LEVEL: "error",
       // Answers each actor call ~40 ms sooner (no wait on a delayed ACK); as in the Dockerfile.
       RIVET__GUARD__TCP_NODELAY: "true",
-      // No GitHub reads from tests: the star counter stays blank.
-      GITHUB_STARS: "off",
+      // No live feeds (prices, grid, status pages, launches, statue, stars, weather): green hours would
+      // move balances the tests count, and a real outage would sit the bots at a picnic.
+      FEEDS: "off",
       // Company websites stay on the sign; no scraping or Claude calls from tests.
       FIRECRAWL_API_KEY: "",
       ANTHROPIC_API_KEY: "",
-      // Green hours pay coins: the live grid would move balances the tests count.
-      GRID_FEED: "off",
-      // While Claude's or OpenAI's status page reports an incident the bots sit at a picnic: a test of
-      // what bots do would pass or fail with the real world.
-      PICNIC_OUTAGE: "off",
       ADMIN_TOKEN,
       // Most tests buy from wherever they stand; the shop rule is tested with `strictShops`.
       SHOPS_ANYWHERE: "1",
       // Test accounts are minutes old; the hall's own tests hold a buyer to the rule in SQL.
       MARKET_ANY_AGE: "1",
-      // The statue reads LMArena only where it's asked to: tests pin it from the admin page.
-      STATUE_FEED: "off",
       // Every test comes from 127.0.0.1; `signUp` in rivet.ts poses as a new address each time instead.
       GATEWAY_REQUESTS_PER_MIN: "1000000",
       GATEWAY_SOCKETS_PER_MIN: "1000000",

@@ -218,7 +218,8 @@ describe("taking it back", () => {
     expect(await browse(sql, late)).toEqual([]);
     await expect(buy(sql, 2, listing.id, 10, late)).rejects.toMatchObject({ code: "gone" });
     expect(await held(1, BEANIE)).toBe(1);
-    expect(await expire(sql, late)).toEqual([]);
+    await expire(sql, late);
+    expect(await held(1, BEANIE)).toBe(1);
     // An expired one that nobody swept doesn't hold its slot.
     await giveItem(sql, 1, BEANIE, late);
     await list(sql, 1, { item: BEANIE, slot: 4, price: 10 }, late);

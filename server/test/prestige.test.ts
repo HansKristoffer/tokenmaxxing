@@ -4,7 +4,7 @@ import { prestigeTrophyId, RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE, runCoinsPaid } from "@tokenmaxxing/core/prestige-run.ts";
 import { isTradeable, itemById } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { balances, grantRewards, wallet } from "../src/town/coins.ts";
+import { grantRewards, wallet } from "../src/town/coins.ts";
 import { badgesOf, prestigeView, takeNextPrestige } from "../src/town/prestige.ts";
 import { playerCores, tokensIn } from "../src/town/users.ts";
 import { addUsage, addUser, townDb } from "./memory-sql.ts";
@@ -120,10 +120,9 @@ describe("prestige grants", () => {
 });
 
 describe("prestige coins", () => {
-  test("a run pays 10 a level and its milestones, derived, and the wallet and the admin page agree", async () => {
+  test("a run pays 10 a level and its milestones, derived, ", async () => {
     await setLifetime(1, 50 * BILLION);
     const before = (await wallet(sql, 1, NOW)).balance;
-    expect((await balances(sql, NOW)).get(1)).toBe(before);
     await takeNextPrestige(sql, 1, NOW);
     expect((await wallet(sql, 1, NOW)).balance).toBe(before);
     await setLifetime(1, 50 * BILLION + 10 * BILLION);
@@ -135,7 +134,6 @@ describe("prestige coins", () => {
       "INSERT INTO prestiges (user_id, rank, started_at, at) VALUES (1, 1, ?, 0)",
       50 * BILLION,
     );
-    expect((await balances(sql, NOW)).get(1)).toBe(w);
     expect(runCoinsPaid(10)).toBe(10 * 9 + 100);
   });
 
@@ -156,7 +154,7 @@ describe("prestige coins", () => {
     );
     expect(two - without).toBe(runCoinsPaid(10));
     expect(without - one).toBeGreaterThanOrEqual(0);
-    expect((await balances(sql, NOW)).get(1)).toBe(two);
+    expect(runCoinsPaid(RUN_LEVELS)).toBe(2200);
   });
 });
 

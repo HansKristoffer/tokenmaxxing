@@ -6,12 +6,16 @@ import { formatPhoneCode, parsePhoneCode, phoneSecret } from "@tokenmaxxing/core
 import type { TodayBySource } from "@tokenmaxxing/core/protocol.ts";
 import { dayKey, worldClock } from "@tokenmaxxing/core/range.ts";
 import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
-import type { IngestResponse, Source, TokenEvent } from "@tokenmaxxing/core/types.ts";
+import {
+  type IngestResponse,
+  MAX_EVENTS_PER_REQUEST,
+  type Source,
+  type TokenEvent,
+} from "@tokenmaxxing/core/types.ts";
 import { chunkArray, sumBy } from "hanzio";
 import { actor, UserError } from "rivetkit";
 import type { Client } from "rivetkit/client";
 import { db } from "rivetkit/db";
-import { sha256 } from "../crypto.ts";
 import { reconcileCursorUsage } from "../cursor-usage.ts";
 import { RateLimiter } from "../rate-limit.ts";
 import { AGENT_BUCKET_MS } from "../stats.ts";
@@ -23,10 +27,11 @@ import {
   trophyHoursChanged,
 } from "../trophies.ts";
 import { coalesceBattleUpdates, drainUsageReports, reportUsageDays } from "../usage-reports.ts";
-import { MAX_EVENTS_PER_REQUEST, parseEvent } from "../validate.ts";
+import { parseEvent } from "../validate.ts";
 import { KEPT_TABLE, Kept, saveAfterActions } from "./kept.ts";
 import type { registry } from "./registry.ts";
 import {
+  addColumns,
   background,
   type Caller,
   type ConnParams,
@@ -38,6 +43,7 @@ import {
   requireInternal,
   type Sql,
   serial,
+  sha256,
   splitToken,
   unauthorized,
   type Via,
@@ -597,10 +603,7 @@ export async function migrateEvents(d: Sql): Promise<void> {
     cache_read_tokens INTEGER NOT NULL,
     reasoning_tokens INTEGER
   )`);
-  const eventColumns = (await d.execute("PRAGMA table_info(events)")) as { name: string }[];
-  if (!eventColumns.some((c) => c.name === "cost_cents")) {
-    await d.execute("ALTER TABLE events ADD COLUMN cost_cents REAL");
-  }
+  await addColumns(d, "events", { cost_cents: "REAL" });
   // Re-sent events are dropped here; the app relies on it after a crash or reinstall.
   await d.execute(`CREATE UNIQUE INDEX IF NOT EXISTS events_dedup
     ON events (source, message_id, COALESCE(request_id, ''), message_type)`);

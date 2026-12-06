@@ -22,8 +22,6 @@ import {
   type CompanyInfo,
   type Drop,
   type Houses,
-  MOVES_TEXT,
-  type MovesWire,
   type Notice,
   type PlayerInfo,
   type Raiders,
@@ -178,7 +176,7 @@ export function connect(token: string): void {
     setRaiders(s.raiders);
   });
   conn.on("raiders", (r: Raiders) => setRaiders(r));
-  conn.on("moves", (m: MovesWire) => applyMoves(readMoves(m)));
+  conn.on("moves", (m: string) => applyMoves(readMoves(m)));
   conn.on("info", (info: PlayerInfo) => {
     applyInfo(info);
     if (info.id === world.selfId) void refreshStats();
@@ -263,7 +261,7 @@ export function connect(token: string): void {
   // Every (re)connect: join the world again and take a fresh snapshot.
   conn.onOpen(async () => {
     try {
-      loadSnapshot(await conn.join(MOVES_TEXT));
+      loadSnapshot(await conn.join());
       hud.set({ status: "ready" });
       await Promise.all([refreshMe(), refreshStats(), refreshTournament(true)]);
       // Sales while I was away.

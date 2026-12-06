@@ -81,9 +81,8 @@ function startEngine(binary: string) {
       RIVET__STORAGE__STOP_TEARDOWN_MS: "2000",
       // Give startup ActiveEnvoyIndexVolume reconciliation room to finish scanning tombstones
       // instead of being cancelled at the 5 s generic command deadline.
-      RIVET__STORAGE__COMMAND_TIMEOUT_MS: process.env.RIVET__STORAGE__COMMAND_TIMEOUT_MS ?? "60000",
-      RIVET__STORAGE__FILESYSTEM__REQUEST_TIMEOUT_MS:
-        process.env.RIVET__STORAGE__FILESYSTEM__REQUEST_TIMEOUT_MS ?? "60000",
+      RIVET__STORAGE__COMMAND_TIMEOUT_MS: "60000",
+      RIVET__STORAGE__FILESYSTEM__REQUEST_TIMEOUT_MS: "60000",
       RIVET__PEGBOARD__NODE_LOST_THRESHOLD: "7000",
       RIVET__RUNTIME__WORKER_SHUTDOWN_DURATION: "1",
       RIVET__RUNTIME__GUARD_SHUTDOWN_DURATION: "1",

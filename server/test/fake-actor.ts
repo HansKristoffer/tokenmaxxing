@@ -15,7 +15,7 @@ export const unsaved = { save: async (): Promise<void> => {} };
 /** An action's context as `caller` calls it, on `db`: `vars` holds the caller and a `serial` beside what is given. */
 export function callFrom(caller: object, db?: TxSql, vars: object = {}) {
   const { conn, callers } = connOf(caller);
-  return { conn, db, vars: { callers, serial: serial(), ...vars } };
+  return { conn, db, vars: { serial: serial(), ...vars, callers } };
 }
 
 type Actor = "town" | "world" | "arcade" | "player" | "match";
@@ -31,4 +31,23 @@ export function fakeClient(handles: Partial<Record<Actor, object>>): Client<type
 export function wakingTown(seed: object = { companies: [], players: [], offices: {}, drops: [] }) {
   const town = { seed: async () => seed, pokerRelease: async () => 0, rouletteRefund: async () => 0 };
   return fakeClient({ town, world: town, arcade: town });
+}
+
+/** A new `town`'s `c.vars`, as its `createVars` makes them. */
+export async function townVars(): Promise<Record<string, unknown>> {
+  const { town } = await import("../src/actors/town.ts");
+  return (town.config as unknown as { createVars: () => Record<string, unknown> }).createVars();
+}
+
+/**
+ * A new `world`'s `c.vars`, as its `createVars` makes them over a database with nothing kept, with `state`
+ * over a new world's.
+ */
+export async function worldVars(state: object = {}): Promise<Record<string, unknown>> {
+  const { world } = await import("../src/actors/world.ts");
+  const empty = { execute: async () => [], transaction: (fn: (tx: unknown) => unknown) => fn(empty) };
+  const vars = await (
+    world.config as unknown as { createVars: (c: object) => Promise<Record<string, unknown>> }
+  ).createVars({ db: empty });
+  return { ...vars, state: { ...(vars.state as object), ...state } };
 }

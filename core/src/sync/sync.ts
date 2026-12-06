@@ -1,5 +1,11 @@
 import { chunkArray } from "hanzio";
-import { type IngestResponse, SOURCES, type SyncState, type TokenEvent } from "../types.ts";
+import {
+  type IngestResponse,
+  MAX_EVENTS_PER_REQUEST,
+  SOURCES,
+  type SyncState,
+  type TokenEvent,
+} from "../types.ts";
 import { type CollectOptions, collect } from "./collect.ts";
 import { saveState } from "./state.ts";
 
@@ -17,9 +23,6 @@ interface SyncResult {
   sent: number;
   inserted: number;
 }
-
-/** Server rejects bodies above this; batches are split to fit. */
-const MAX_EVENTS_PER_REQUEST = 1000;
 
 /**
  * Read new events and send them. State is saved after every acked batch, so

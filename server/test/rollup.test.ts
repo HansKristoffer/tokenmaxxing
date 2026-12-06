@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
 import { migrateEvents, report, requeueEveryDay } from "../src/actors/player.ts";
+import type { Sql } from "../src/actors/shared.ts";
 import type { ActivityDay } from "../src/actors/town.ts";
-import { flushUsageReports } from "../src/usage-reports.ts";
+import { drainUsageReports } from "../src/usage-reports.ts";
 import { fakeClient } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
+
+/** Every pending day reported, in one go (`drainUsageReports` without a lock or an abort). */
+const flushUsageReports = (sql: Sql, report: (days: string[]) => Promise<void>) =>
+  drainUsageReports(sql, (fn) => fn(), new AbortController().signal, report);
 
 test("the rollup carries sessions, subagents, hours by world clock and tokens by source", async () => {
   const { db, sql } = memorySql();

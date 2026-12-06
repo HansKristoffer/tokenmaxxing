@@ -6,7 +6,7 @@ import { COUNT_CAP, LEGACY_FROM, WEEKLY_COINS, weeklyProgress } from "@tokenmaxx
 import { addDays } from "@tokenmaxxing/core/range.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { balances, tossCoin, wallet } from "../src/town/coins.ts";
+import { tossCoin, wallet } from "../src/town/coins.ts";
 import {
   bumpCount,
   dayPicks,
@@ -55,7 +55,6 @@ describe("the old rule before LEGACY_FROM", () => {
     const old = await balance(addDays(D0, -2));
     expect(old).toBe(7 + 5);
     expect(await balance(addDays(D0, 10))).toBe(old);
-    expect((await balances(sql, noon(addDays(D0, 10)))).get(1)).toBe(old);
   });
 });
 
@@ -80,7 +79,6 @@ describe("the new rules", () => {
     // Three quests, 1 + 2 + 3 coins.
     expect(await balance(AFTER)).toBe(before + grown + 6);
     expect((await sql.execute("SELECT COUNT(*) AS n FROM ledger")) as [{ n: number }]).toEqual([{ n: 0 }]);
-    expect((await balances(sql, noon(AFTER))).get(1)).toBe(before + grown + 6);
     const w = await wallet(sql, 1, noon(AFTER));
     expect(w.quests.map((q) => q.done)).toEqual([true, true, true]);
     expect(w.today).toBe(coinsForTokens(tokensToday, AFTER) + 6);
@@ -90,9 +88,8 @@ describe("the new rules", () => {
   test("a day nobody dealt pays nothing, until it's frozen", async () => {
     await doEverything(AFTER);
     const unfrozen = await balance(AFTER);
-    // Shown, but not counted: `balances` agrees with `wallet`.
+    // Shown, but not counted.
     expect((await wallet(sql, 1, noon(AFTER))).quests).toHaveLength(3);
-    expect((await balances(sql, noon(AFTER))).get(1)).toBe(unfrozen);
     await freezeDay(sql, 1, AFTER);
     expect(await balance(AFTER)).toBe(unfrozen + 6);
   });
@@ -193,7 +190,6 @@ describe("the weekly quest", () => {
     // Three others out-burn ada every day, so no podium coins muddy the sums.
     for (const id of [2, 3, 4]) for (let i = 0; i < 7; i++) await addUsage(sql, id, addDays(week, i), 1e9);
     for (const id of [2, 3, 4]) await addUser(sql, id, { createdAt: noon("2026-09-01") });
-    const now = noon(addDays(week, 6));
     const day = (i: number) => addDays(week, i);
     for (let i = 0; i < 4; i++) await tokens(day(i), 1000);
     const four = await balance(day(6));
@@ -202,7 +198,6 @@ describe("the weekly quest", () => {
     // Once, however many more days.
     await tokens(day(5), 1000);
     expect(await balance(day(6))).toBe(four + WEEKLY_COINS);
-    expect((await balances(sql, now)).get(1)).toBe(four + WEEKLY_COINS);
     expect(((await sql.execute("SELECT COUNT(*) AS n FROM items")) as [{ n: number }])[0].n).toBe(0);
     expect(((await sql.execute("SELECT COUNT(*) AS n FROM rewards")) as [{ n: number }])[0].n).toBe(0);
   });

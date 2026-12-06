@@ -3,7 +3,7 @@ import { cartOpen, lineup } from "@tokenmaxxing/core/merchant.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { UserError } from "rivetkit";
 import { all, type Sql, scalar } from "../actors/shared.ts";
-import { addPurchase, giveItem, type Kept, type Wallet, wallet } from "./coins.ts";
+import { addPurchase, afford, giveItem, type Wallet, type WalletCache, wallet } from "./coins.ts";
 
 /**
  * The traveling merchant's one table: a row per copy sold, stamped with its week and number. The
@@ -65,7 +65,7 @@ export async function buyEdition(
   userId: number,
   itemId: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ wallet: Wallet; n: number }> {
   if (!cartOpen(now))
     throw new UserError("The cart has moved on. It's back on Thursday.", { code: "closed" });
@@ -74,8 +74,7 @@ export async function buyEdition(
   if (!e) throw new UserError("The merchant isn't selling that this week.", { code: "not_found" });
   const sold = await soldOf(sql, week, e.id);
   if (sold >= e.supply) throw new UserError(`Sold out: all ${e.supply} are gone.`, { code: "sold_out" });
-  if ((await wallet(sql, userId, now, kept)).balance < e.price)
-    throw new UserError("Not enough coins yet.", { code: "too_poor" });
+  await afford(sql, userId, e.price, now, kept);
   // As `buy`: the copy first, then its number, then the price.
   const n = sold + 1;
   const copy = await giveItem(sql, userId, e.id, now);

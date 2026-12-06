@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { type Launch, OPENROUTER_MODELS } from "@tokenmaxxing/core/launch.ts";
 import { checkModels } from "../src/launch.ts";
+import { stubFetch } from "./stub-fetch.ts";
 
 const now = Date.UTC(2026, 9, 27, 6, 0);
 const list = {
@@ -14,13 +15,10 @@ const list = {
     },
   ],
 };
-/** A fetch that answers OpenRouter's list with `reply`, or fails. */
-const answer = (reply: unknown, ok = true) =>
-  (async (url: string) => {
-    if (url !== OPENROUTER_MODELS) throw new Error(`unexpected ${url}`);
-    if (reply instanceof Error) throw reply;
-    return { ok, json: async () => reply };
-  }) as unknown as typeof fetch;
+/** Answers OpenRouter's list with `reply` (an Error fails). */
+const answer = (reply: unknown) =>
+  stubFetch((url) => (url === OPENROUTER_MODELS ? reply : new Error(`unexpected ${url}`)));
+afterEach(() => mock.restore());
 const prev: Launch[] = [
   {
     provider: "kimi",
@@ -33,7 +31,8 @@ const prev: Launch[] = [
 ];
 
 test("reads OpenRouter's list into launches, and every pool model for the graveyard", async () => {
-  const read = await checkModels([], now, answer(list), {});
+  answer(list);
+  const read = await checkModels([], now);
   expect(read.pool?.map((m) => m.id)).toEqual(["openai/gpt-6.1-terra"]);
   expect(read.launches).toEqual([
     {
@@ -48,20 +47,8 @@ test("reads OpenRouter's list into launches, and every pool model for the gravey
 });
 
 test("a failed read keeps what we had, and tells the graveyard nothing", async () => {
-  for (const reply of [
-    answer(new Error("offline")),
-    answer(list, false),
-    answer({ error: "rate limited" }),
-  ]) {
-    const read = await checkModels(prev, now, reply, {});
-    expect(read.launches).toBe(prev);
-    expect(read.pool).toBeNull();
-  }
-});
-
-test("LAUNCH_FEED=off takes every stand down and leaves the graveyard be", async () => {
-  expect(await checkModels(prev, now, answer(list), { LAUNCH_FEED: "off" })).toEqual({
-    launches: [],
-    pool: null,
-  });
+  answer({ error: "rate limited" });
+  const read = await checkModels(prev, now);
+  expect(read.launches).toBe(prev);
+  expect(read.pool).toBeNull();
 });

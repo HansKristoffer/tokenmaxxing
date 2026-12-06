@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { hqMap, setOffice } from "@tokenmaxxing/core/office.ts";
 import { DROPS, type Drop, mapOf, route, setDrops } from "@tokenmaxxing/core/world.ts";
-import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
 import { world } from "../src/actors/world.ts";
 import { migrateGraveyard } from "../src/graveyard.ts";
 import { bag, grantRewards, placed, takeOut } from "../src/town/coins.ts";
 import { eventually } from "./eventually.ts";
-import { callFrom, fakeClient, wakingTown } from "./fake-actor.ts";
+import { callFrom, fakeClient, townVars, wakingTown, worldVars } from "./fake-actor.ts";
 import { addUser, memorySql, townDb } from "./memory-sql.ts";
 import { admit, HOUR, rich, signUp, veteran } from "./rivet.ts";
 import { connect, drop, walk } from "./world-client.ts";
@@ -131,7 +130,7 @@ describe("drops", () => {
     const own = memorySql().sql;
     await migrateGraveyard(own);
     await world.config.onWake!({
-      vars: { state: { seeded: true, players: {}, companies: {} }, tabs: new Map() },
+      vars: await worldVars({ seeded: true, players: {}, companies: {} }),
       db: own,
       conns: new Map(),
       // Asleep again at once: its loop is another test's.
@@ -164,17 +163,13 @@ describe("drops", () => {
       drops.push(d);
     }
     setDrops("inn", drops);
-    const inWorld = callFrom({ kind: "internal" }, undefined, {
-      state: { players: {} },
-      dirty: new Set(),
-      tabs: new Map(),
-    });
+    const inWorld = callFrom({ kind: "internal" }, undefined, await worldVars({ players: {} }));
     const client = fakeClient({
       world: { removeDrops: (ids: number[]) => world.config.actions!.removeDrops(inWorld as never, ids) },
     });
     await town.config.actions!.sweep({
       db: sql,
-      vars: { raids: null, serial: serial() },
+      vars: await townVars(),
       client: () => client,
     } as never);
     expect(DROPS.get("inn")).toEqual([drops[1]!]);

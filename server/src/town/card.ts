@@ -9,7 +9,7 @@ import {
   rankRegulars,
 } from "@tokenmaxxing/core/regulars.ts";
 import { UserError } from "rivetkit";
-import { all, one, type Sql, scalar } from "../actors/shared.ts";
+import { addColumns, all, one, type Sql, scalar } from "../actors/shared.ts";
 import { AGENT_BUCKET_MS } from "../stats.ts";
 
 /**
@@ -18,8 +18,7 @@ import { AGENT_BUCKET_MS } from "../stats.ts";
  * (old days read as "no data" until the player re-reports them).
  */
 export async function migrateCard(sql: Sql): Promise<void> {
-  const users = (await sql.execute("PRAGMA table_info(users)")) as { name: string }[];
-  if (!users.some((c) => c.name === "bio")) await sql.execute("ALTER TABLE users ADD COLUMN bio TEXT");
+  await addColumns(sql, "users", { bio: "TEXT" });
   // One report per reporter per bio: reporting twice is once.
   await sql.execute(`CREATE TABLE IF NOT EXISTS bio_reports (
     target INTEGER NOT NULL, reporter INTEGER NOT NULL, at INTEGER NOT NULL,
@@ -33,18 +32,15 @@ export async function migrateCard(sql: Sql): Promise<void> {
   await sql.execute(`CREATE TABLE IF NOT EXISTS tavern_daily (
     user_id INTEGER NOT NULL, day TEXT NOT NULL, minutes INTEGER NOT NULL, visits INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, day)) WITHOUT ROWID`);
-  const activity = (await sql.execute("PRAGMA table_info(activity_daily)")) as { name: string }[];
-  const add = async (name: string, type: string) => {
-    if (!activity.some((c) => c.name === name))
-      await sql.execute(`ALTER TABLE activity_daily ADD COLUMN ${name} ${type}`);
-  };
-  await add("sessions", "INTEGER NOT NULL DEFAULT 0");
-  // Σ over 5-minute buckets of the subagents running in them.
-  await add("sub_buckets", "INTEGER NOT NULL DEFAULT 0");
-  // 24 comma-separated counts of active buckets, by world hour; empty before the day was re-reported.
-  await add("hours", "TEXT NOT NULL DEFAULT ''");
-  // JSON `{source: tokens}`.
-  await add("sources", "TEXT NOT NULL DEFAULT ''");
+  await addColumns(sql, "activity_daily", {
+    sessions: "INTEGER NOT NULL DEFAULT 0",
+    // Σ over 5-minute buckets of the subagents running in them.
+    sub_buckets: "INTEGER NOT NULL DEFAULT 0",
+    // 24 comma-separated counts of active buckets, by world hour; empty before the day was re-reported.
+    hours: "TEXT NOT NULL DEFAULT ''",
+    // JSON `{source: tokens}`.
+    sources: "TEXT NOT NULL DEFAULT ''",
+  });
 }
 
 /** One reported day, as `player` sends it (the habit fields are optional: an older player omits them). */
