@@ -289,18 +289,24 @@ every piece has both, with the catalog's footprint, name and price.
 ### A holiday
 
 - **The date:** `HOLIDAYS` in `core/src/holidays.ts` (`near` asks whether a day falls in a window round it).
-- **A festive theme** (tint, mist, HUD accent, toast, music, an NPC): an entry in `FESTIVE` (`core/src/festive.ts`)
-  with its window and ramp; music in `FESTIVE_THEMES` (`core/src/themes.ts`, notes in a `*-music.ts`); the NPC in
-  `FESTIVE_NPC`, its sprite in `NPC_SPRITES` (`web/src/art/festive-npc.ts`) and model in `NPC_MODELS`
-  (`render3d/town/festive-npc3d.ts`). Everything asks `festiveWith` through `web/src/game/festive.ts`, so the URL
-  pin, the player's setting and `THEME_PIN` reach it.
-- **Props in town:** their tiles and rules in `core/src/<holiday>.ts`; the 2D layer in `web/src/game/<holiday>.ts`,
-  called from `render.ts` (and from `game/input.ts` if it blocks or talks); the 3D layer in
-  `render3d/town/<holiday>3d.ts`, added in `room-town.ts` as a `nobatch` group. A test should check both put it on
-  the same tiles.
+- **A festive theme:** one entry in `FESTIVE` (`core/src/festive.ts`): its window and ramp, its NPC, its town and
+  Tavern music (`music`, in the holiday's own core module; track ids are `festive-<id>-<room>`) and optional fog.
+  Its tint, sky and greeting are one `LOOK` entry in `web/src/game/festive-palette.ts`, its HUD accent a
+  `[data-festive]` rule in `hud.css`. The NPC's sprite is in `NPC_SPRITES` (`web/src/art/festive-npc.ts`) and its
+  model in `NPC_MODELS` (`render3d/town/festive-npc3d.ts`). Everything asks `festiveWith` through
+  `web/src/game/festive.ts` (`festiveInTown(id)` for town props), so the URL pin, the player's setting and
+  `THEME_PIN` reach it. `core/test/festive.test.ts` and `web/test/festive-registry.test.ts` check every theme has
+  what it needs.
+- **Props in town:** their tiles and rules in `core/src/<holiday>.ts`. In 2D, a `TownEvent` (`draw`, `light`,
+  `blocks`, `interact`) in `web/src/game/<holiday>.ts`, listed in `TOWN_EVENTS` (`game/town-events.ts`); `render.ts`
+  and `input.ts` loop over that list. In 3D, a layer class in `render3d/town/<holiday>3d.ts` (most extend
+  `Seasonal`, which builds on the first frame it is on and takes itself down after), listed in `TOWN_LAYERS`
+  (`render3d/town/town-layers.ts`). Strings of bunting or lights use `buntingMeshes`.
 - **Costumes:** in `core/src/costumes.ts` (sold round the holiday by `onSale`), with art and model as for any hat.
 - **Server state** only if players act on it (the julekalender, the fastelavn barrel): a `town/<holiday>.ts` with
   its own table, like the other features below.
+- **Blocking:** the client blocks a prop through its `TownEvent.blocks`; the server's `onProp` (`actors/world.ts`)
+  blocks only the truck, barrel, bonfire and Nytår props. The two sets differ today.
 
 ### A room
 
