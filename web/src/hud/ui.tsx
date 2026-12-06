@@ -100,26 +100,43 @@ export function Counted({ value }: { value: number }) {
 
 /**
  * What a panel shows, fetched when it opens and again when `deps` change: `data` once it's here (the
- * last one stays up while the next loads), or `error` if it couldn't be.
+ * last one stays up while the next loads), or `error` if it couldn't be. `load` returning null reads
+ * nothing and keeps what is shown. `every` (ms) reads it again on a timer while the panel is open;
+ * `reload()` starts again from nothing (back to loading); `setData` is for an answer that came another way.
  */
-export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
+export function useLoad<T>(load: () => Promise<T> | null, deps: DependencyList, every?: number) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(
-    () => {
-      let live = true;
-      load().then(
-        (d) => live && setData(d),
+  const [version, setVersion] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `deps` is what `load` reads; `version` is `reload`
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      load()?.then(
+        (d) => {
+          if (!live) return;
+          setData(d);
+          setError(null);
+        },
         (e) => live && setError(errorText(e)),
       );
+    if (!read() || !every) {
       return () => {
         live = false;
       };
-    },
-    // biome-ignore lint/correctness/useExhaustiveDependencies: `deps` is what `load` reads
-    deps,
-  );
-  return { data, error };
+    }
+    const id = setInterval(read, every);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [...deps, version, every]);
+  const reload = () => {
+    setData(null);
+    setError(null);
+    setVersion((n) => n + 1);
+  };
+  return { data, error, setData, reload };
 }
 
 /** A company's own house, in its brand's colours, as drawn in town. */

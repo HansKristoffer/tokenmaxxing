@@ -95,7 +95,6 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
       : greeting("natmarked", Math.floor(Math.random() * 8)),
   );
   const title = shop === "julemarked" ? "🎄 Nissens bod" : "🏮 Natmarked";
-  const [bag, setBag] = useState<BagRow[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   const [opening, setOpening] = useState<CaseDef | null>(null);
   const [sold, setSold] = useState<string | null>(null);
@@ -110,15 +109,10 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
     });
   };
 
-  const reload = async () => {
-    await refreshWallet();
-    setBag(await town.bag());
-  };
-  // The bag again whenever the opening screen is closed: the new item is in it.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `reload` only calls stable setters; it should run when `opening` flips, not on every render.
+  // The wallet (and the bag in it) again whenever the opening screen is closed: the new item is in it.
   useEffect(() => {
     if (opening) return;
-    void reload().catch((e) => setFailed(errorText(e)));
+    void refreshWallet().catch((e) => setFailed(errorText(e)));
   }, [opening]);
 
   // Arrow keys turn the page while the shop is open. The game itself ignores them with a panel up.
@@ -177,7 +171,7 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
               key={current.id}
               def={current}
               balance={wallet.balance}
-              bag={bag}
+              bag={wallet.bag}
               busy={busy}
               onOpen={() => {
                 setSold(null);
@@ -186,7 +180,6 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
               onSell={run(async () => {
                 const r = await town.sellDuplicates(current.id);
                 hud.set({ wallet: r.wallet });
-                setBag(await town.bag());
                 const copyNoun = r.sold === 1 ? "copy" : "copies";
                 setSold(r.sold === 0 ? "No spare copies to sell." : `Sold ${r.sold} spare ${copyNoun}.`);
               })}

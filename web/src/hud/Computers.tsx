@@ -1,9 +1,8 @@
-import type { DeviceInfo } from "@tokenmaxxing/server/registry";
 import { useEffect, useState } from "react";
 import { connectPlayer, withPlayer } from "../net.ts";
 import { tauri } from "./AppUpdate.tsx";
 import { PhonePairing } from "./PhonePairing.tsx";
-import { useRun } from "./ui.tsx";
+import { useLoad, useRun } from "./ui.tsx";
 
 const PLATFORMS: Record<string, string> = { darwin: "macOS", linux: "Linux", win32: "Windows" };
 
@@ -23,14 +22,11 @@ function ago(at: number, now: number): string {
  * links another one; a plain browser can't, as only the app may.
  */
 export function Computers() {
-  const [list, setList] = useState<DeviceInfo[] | null>(null);
+  const { data: list, setData: setList } = useLoad(devices, []);
   const [command, setCommand] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const { error, busy, run } = useRun();
 
-  useEffect(() => {
-    void devices().then(setList, () => {});
-  }, []);
   // While a line is out, watch for the new computer to show up, over one connection for the while.
   useEffect(() => {
     if (!command) return;
@@ -41,7 +37,7 @@ export function Computers() {
       clearInterval(id);
       player.dispose();
     };
-  }, [command]);
+  }, [command, setList]);
 
   const link = run(async () => {
     setCommand(await tauri!.core.invoke<string>("link_computer"));

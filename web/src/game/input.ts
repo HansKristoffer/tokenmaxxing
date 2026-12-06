@@ -29,7 +29,7 @@ import {
   stepTarget,
   WALK_STEP_MS,
 } from "@tokenmaxxing/core/world.ts";
-import { conn } from "../net.ts";
+import { conn, refreshWallet } from "../net.ts";
 import { tossLanded } from "../render3d/town/world-logic.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
 import { agustusanInteract, blocksAgustusan } from "./agustusan.ts";
@@ -518,13 +518,14 @@ function updatePieceHint(me: ReturnType<typeof self>): void {
   if (hud.get().pieceHint !== text) hud.set({ pieceHint: text });
 }
 
-/** G, or a right-click: take what's there. It goes in the bag, so 🎒 counts one more. */
+/** G, or a right-click: take what's there. It goes in the bag, so 🎒 counts one more, and the hotbar has it. */
 function take(): void {
   send(
     conn.take().then((r) => {
       if (r?.drop) {
         recordTake(r.drop);
         hud.set((s) => ({ wallet: s.wallet && { ...s.wallet, items: s.wallet.items + 1 } }));
+        void refreshWallet();
       }
       return r;
     }),

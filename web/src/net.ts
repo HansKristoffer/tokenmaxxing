@@ -250,9 +250,12 @@ export function connect(token: string): void {
   document.addEventListener("visibilitychange", () => {
     if (hud.get().status === "ready" && !document.hidden) void refreshStats();
   });
-  // Torvehallen's shelves change as people buy and list: read them again while I'm in the hall.
+  // Torvehallen's shelves change as people buy and list: read them again while I'm in the hall. An open
+  // market panel reads them itself (`useHall`).
   setInterval(() => {
-    if (hud.get().status === "ready" && !document.hidden && world.room === "shop-market")
+    const { status, panel } = hud.get();
+    const panelReads = panel?.kind === "market" || panel?.kind === "marketSlot";
+    if (status === "ready" && !document.hidden && world.room === "shop-market" && !panelReads)
       void refreshMarket(false).catch(() => {});
   }, MARKET_POLL_MS);
   // Every (re)connect: join the world again and take a fresh snapshot.

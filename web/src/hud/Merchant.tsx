@@ -1,15 +1,13 @@
 import { EDITIONS, type Edition, editionById } from "@tokenmaxxing/core/editions.ts";
 import { editionLabel, PER_WEEK, ROTATION } from "@tokenmaxxing/core/merchant.ts";
-import type { Cart, Copy } from "@tokenmaxxing/server/registry";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { merchantFrame } from "../art/cart.ts";
-import { errorText } from "../errors.ts";
 import { refreshMe, refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { dayText } from "./format.ts";
 import { ItemTag } from "./ItemTag.tsx";
 import { ItemImage } from "./Shop.tsx";
-import { Balance, Modal, Pixels, useRun } from "./ui.tsx";
+import { Balance, Modal, Pixels, useLoad, useRun } from "./ui.tsx";
 
 /** How often the stock is fetched again while the cart is open: others are buying too. */
 const POLL_MS = 5_000;
@@ -21,20 +19,12 @@ const POLL_MS = 5_000;
 export function Merchant() {
   const me = useHud((s) => s.me);
   const wallet = useHud((s) => s.wallet);
-  const [cart, setCart] = useState<Cart | null>(null);
-  const [copies, setCopies] = useState<Copy[]>([]);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { data: cart, error: cartFailed, setData: setCart } = useLoad(() => town.cart(), [], POLL_MS);
+  const { data: copies, error: copiesFailed, setData: setCopies } = useLoad(() => town.copies(), []);
+  const { error: walletFailed } = useLoad(refreshWallet, []);
+  const failed = cartFailed ?? copiesFailed ?? walletFailed;
   const [got, setGot] = useState<string | null>(null);
   const { error, run } = useRun();
-  useEffect(() => {
-    const fail = (e: unknown) => setFailed(errorText(e));
-    const load = () => void town.cart().then(setCart, fail);
-    load();
-    void refreshWallet().catch(fail);
-    void town.copies().then(setCopies, fail);
-    const timer = setInterval(load, POLL_MS);
-    return () => clearInterval(timer);
-  }, []);
   if (!me || !wallet || !cart) return <Modal title="🛒 The traveling merchant">{failed ?? "Loading…"}</Modal>;
 
   const buy = (e: Edition) =>
@@ -74,7 +64,7 @@ export function Merchant() {
           const e = editionById(s.id);
           if (!e) return null;
           const left = s.supply - s.sold;
-          const mine = copies.filter((c) => c.item === s.id && c.week === cart.week);
+          const mine = (copies ?? []).filter((c) => c.item === s.id && c.week === cart.week);
           return (
             <li key={s.id} className={left === 0 ? "sold-out" : undefined}>
               <ItemImage item={e} look={me.look} />

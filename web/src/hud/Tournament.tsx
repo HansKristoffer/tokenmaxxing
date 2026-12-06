@@ -8,11 +8,11 @@ import {
   TOURNAMENT_GAMES,
   type TournamentView,
 } from "@tokenmaxxing/core/tournament.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { world } from "../game/world.ts";
 import { refreshTournament, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
-import { HowItWorks, Modal, Pills, useRun } from "./ui.tsx";
+import { HowItWorks, Modal, Pills, useLoad, useRun } from "./ui.tsx";
 
 const gameLabel = (g: GameId) => `${GAMES[g]?.emoji ?? ""} ${GAMES[g]?.name ?? g}`;
 
@@ -20,11 +20,7 @@ const gameLabel = (g: GameId) => `${GAMES[g]?.emoji ?? ""} ${GAMES[g]?.name ?? g
 export function Tournament() {
   const board = useHud((s) => s.tournament);
   // Fresh on open, and while it's open (a bracket moves when matches end, or a countdown runs out).
-  useEffect(() => {
-    void refreshTournament(true);
-    const t = setInterval(() => void refreshTournament(true), 8000);
-    return () => clearInterval(t);
-  }, []);
+  useLoad(() => refreshTournament(true), [], 8000);
   const title = "🏆 Tournament board";
   if (!board) return <Modal title={title}>Reading the board…</Modal>;
   const t = board.current;

@@ -58,6 +58,8 @@ export interface Wallet {
   owned: string[];
   /** How many things are in my bag, rewards included. */
   items: number;
+  /** My bag: each kind I hold and how many. */
+  bag: BagRow[];
   /** Today's quests, and how far each is. */
   quests: Progress[];
   /** An offer is open to or from me: the HUD shows the trades icon. */
@@ -234,6 +236,7 @@ export async function wallet(
     wins: wins.filter((w) => w.day >= since),
     owned: held.map((r) => r.item),
     items: sumBy(held, "count"),
+    bag: held,
     quests: (live ?? []).map((q) => questProgress(q, todays, counts, today)),
     trading: !!(await one(
       sql,
@@ -434,11 +437,20 @@ export async function buy(sql: Sql, userId: number, item: Item, now: number, kep
   // The item first: if the purchase write fails, it was free rather than paid for and lost.
   await giveItem(sql, userId, item.id, now);
   await addPurchase(sql, userId, item.id, item.price, now);
+  return bought(w, item.id, item.price);
+}
+
+/** `w` after one `itemId` came into the bag for `price`, without reading it all again. */
+function bought(w: Wallet, itemId: string, price: number): Wallet {
+  const had = w.bag.some((r) => r.item === itemId);
   return {
     ...w,
-    balance: w.balance - item.price,
+    balance: w.balance - price,
     items: w.items + 1,
-    owned: w.owned.includes(item.id) ? w.owned : [...w.owned, item.id],
+    owned: had ? w.owned : [...w.owned, itemId],
+    bag: had
+      ? w.bag.map((r) => (r.item === itemId ? { ...r, count: r.count + 1 } : r))
+      : [...w.bag, { item: itemId, count: 1 }],
   };
 }
 
@@ -467,12 +479,7 @@ export async function buyMerch(
     await addPurchase(sql, userId, item.id, price, now);
     await companyLedgerAdd(sql, company.id, userId, price, "merch", item.id, now);
   }
-  return {
-    ...w,
-    balance: w.balance - price,
-    items: w.items + 1,
-    owned: w.owned.includes(item.id) ? w.owned : [...w.owned, item.id],
-  };
+  return bought(w, item.id, price);
 }
 
 /** Someone's office. Every office is open: anyone can walk in. */

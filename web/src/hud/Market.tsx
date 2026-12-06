@@ -14,16 +14,16 @@ import { RARITIES, RARITY_COLOR, type Rarity, rarityOf } from "@tokenmaxxing/cor
 import { type Item, itemById } from "@tokenmaxxing/core/shop.ts";
 import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import type { BagRow, Copy } from "@tokenmaxxing/server/registry";
+import type { Copy } from "@tokenmaxxing/server/registry";
 import { type CSSProperties, useEffect, useState } from "react";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
-import { marketBuy, marketCancel, marketList, refreshMarket, town } from "../net.ts";
+import { marketBuy, marketCancel, marketList, refreshMarket, refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
 import { isWorn } from "./lookOps.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Balance, Modal, Pills, useRun, useTicker } from "./ui.tsx";
+import { Balance, Modal, Pills, useLoad, useRun, useTicker } from "./ui.tsx";
 
 /** How often an open market panel reads the hall again: others are buying and listing too. */
 const POLL_MS = 5_000;
@@ -201,17 +201,16 @@ function refusal(level: number, mine: MyMarket): string | null {
 function PutUp({ slot, mine }: { slot: number; mine: MyMarket | null }) {
   const me = useHud((s) => s.me);
   const level = useHud((s) => s.stats?.level);
-  const [bag, setBag] = useState<BagRow[] | null>(null);
-  const [copies, setCopies] = useState<NumberedCopy[]>([]);
+  const bag = useHud((s) => s.wallet?.bag);
   const [failed, setFailed] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [copy, setCopy] = useState<number | undefined>(undefined);
   const [price, setPrice] = useState("");
   const { error, busy, run } = useRun();
   useEffect(() => {
-    void town.bag().then(setBag, (e) => setFailed(errorText(e)));
-    void town.copies().then(setCopies, () => {});
+    void refreshWallet().catch((e) => setFailed(errorText(e)));
   }, []);
+  const copies: NumberedCopy[] = useLoad(() => town.copies(), []).data ?? [];
   if (level === undefined || !mine || !me || !bag) return <p className="muted">{failed ?? "Loading…"}</p>;
   const stopped = refusal(level, mine);
   if (stopped) return <p role="status">{stopped}</p>;

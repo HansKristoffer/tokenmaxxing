@@ -47,8 +47,11 @@ describe("coins and the shop", () => {
     const after = await a.town.buy("glasses.1");
     expect(after.balance).toBe(70);
     expect(after.owned).toEqual(["glasses.1"]);
-    expect((await a.town.buy("glasses.1")).balance).toBe(10);
+    const second = await a.town.buy("glasses.1");
+    expect(second.balance).toBe(10);
     expect(await a.town.bag()).toEqual([{ item: "glasses.1", count: 2 }]);
+    // The wallet carries the bag, so the HUD reads counts without asking for the bag.
+    expect(second.bag).toEqual([{ item: "glasses.1", count: 2 }]);
     await expect(a.town.buy("glasses.1")).rejects.toThrow("coins");
     await expect(a.town.buy("nope")).rejects.toThrow();
     await a.town.setLook({ ...(await a.town.me()).look, glasses: 1 });

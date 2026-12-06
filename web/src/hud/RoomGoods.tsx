@@ -10,7 +10,7 @@ import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
 import { BuyAtMobelhuset } from "./ShopDirectory.tsx";
-import { Pills, Pixels, useRun } from "./ui.tsx";
+import { Pills, Pixels, useLoad, useRun } from "./ui.tsx";
 
 /**
  * What furnishes a room besides pieces: wallpaper and floors, monitor setups and the company's house desks.
@@ -55,11 +55,8 @@ function nextSizeText(buy: boolean, tier: number, next: { w: number; h: number; 
 /** How big my office is, and the next size up: bought once each, in order, and the room grows at once. */
 function OfficeSpace({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
-  const [tier, setTier] = useState<number | null>(null);
+  const { data: tier, setData: setTier } = useLoad(() => town.officeSize(), []);
   const { error, run } = useRun();
-  useEffect(() => {
-    void town.officeSize().then(setTier);
-  }, []);
   if (!wallet || tier === null) return null;
   const next = OFFICE_SIZES[tier + 1];
   const size = OFFICE_SIZES[tier]!;
@@ -87,12 +84,11 @@ function OfficeSpace({ buy }: { buy: boolean }) {
 export function DecorGoods({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
   const [kind, setKind] = useState<DecorKind>("wall");
-  const [owned, setOwned] = useState<string[] | null>(null);
+  const { data: owned, setData: setOwned } = useLoad(() => town.decorOwned(), []);
   const [now, setNow] = useState(() => ({ wall: wearing("wall"), floor: wearing("floor") }));
   const { error, run } = useRun();
   useEffect(() => {
     void refreshWallet();
-    void town.decorOwned().then(setOwned);
     void town.decorNow().then((d) => {
       applied.wall = d.wall;
       applied.floor = d.floor;
@@ -178,11 +174,10 @@ export function DecorGoods({ buy }: { buy: boolean }) {
 /** My desk setups, all looks and no edge: bought once with my coins (or earned by level), then switched for free. */
 export function DeskGoods({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
-  const [mine, setMine] = useState<{ owned: string[]; using: string } | null>(null);
+  const { data: mine, setData: setMine } = useLoad(() => town.deskOwned(), []);
   const { error, run } = useRun();
   useEffect(() => {
     void refreshWallet();
-    void town.deskOwned().then(setMine);
   }, []);
   if (!wallet || !mine) return <p className="muted">Loading…</p>;
 
@@ -249,11 +244,8 @@ export function DeskGoods({ buy }: { buy: boolean }) {
  */
 export function DeskFleet({ buy }: { buy: boolean }) {
   const co = useHud((s) => s.me?.company);
-  const [mine, setMine] = useState<{ using: string } | null>(null);
+  const { data: mine } = useLoad(() => town.deskOwned(), []);
   const { error, run } = useRun();
-  useEffect(() => {
-    void town.deskOwned().then(setMine);
-  }, []);
   if (!co) return null;
   const next = nextFleet(co.deskFleet);
   const personal = DESKS.findIndex((d) => d.id === mine?.using);

@@ -1,9 +1,9 @@
-import { type Item, itemById } from "@tokenmaxxing/core/shop.ts";
+import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { pieceOfDrop } from "@tokenmaxxing/core/world.ts";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { ghost, startPlace } from "../game/furniture.ts";
 import { world } from "../game/world.ts";
-import { town } from "../net.ts";
+import { refreshWallet } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { merchName } from "./Merch.tsx";
 import { ItemImage } from "./Shop.tsx";
@@ -23,26 +23,18 @@ export function Hotbar() {
   const panel = useHud((s) => s.panel);
   // A dialog comes and goes as placing starts and ends: the slot being placed lights up with it.
   useHud((s) => s.dialog);
-  const [rows, setRows] = useState<{ item: Item; count: number }[]>([]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a changed wallet is a piece put down, bought or traded
+  // The bag comes with the wallet: read it again on walking in, and it follows every piece put down, bought or traded.
   useEffect(() => {
-    if (!mine) return;
-    let live = true;
-    void town.bag().then(
-      (bag) =>
-        live &&
-        setRows(
-          bag.flatMap((b) => {
-            const item = itemById(b.item);
-            return item && pieceOfDrop({ item: b.item }) ? [{ item, count: b.count }] : [];
-          }),
-        ),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [mine, wallet]);
+    if (mine) void refreshWallet().catch(() => {});
+  }, [mine]);
+  const rows = useMemo(
+    () =>
+      (wallet?.bag ?? []).flatMap((b) => {
+        const item = itemById(b.item);
+        return item && pieceOfDrop({ item: b.item }) ? [{ item, count: b.count }] : [];
+      }),
+    [wallet],
+  );
   const shown = rows.slice(0, SLOTS);
   // 1 to 9 pick up the piece in that slot, unless a panel is open or a field is being typed in.
   // The listener reads `rows` rather than `shown`, a new array every render, so it is not re-added on each one.
