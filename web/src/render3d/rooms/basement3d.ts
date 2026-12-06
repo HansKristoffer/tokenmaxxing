@@ -4,9 +4,9 @@
  * board, two wall terminals, PC desks, server racks, a neon sign, foosball, vending machine, sofa, stairs;
  * a LAN-party mode and the dim lighting. `buildBasement()` lays them out like the 2D map.
  */
+
+import { pokerChairs, pokerTable, rouletteSpots } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
-import { pokerChairs, pokerTable } from "@tokenmaxxing/core/pokertable.ts";
-import { rouletteSpots } from "@tokenmaxxing/core/roulettetable.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";

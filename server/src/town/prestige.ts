@@ -1,5 +1,4 @@
-import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import { trophyItems } from "@tokenmaxxing/core/prestige-furniture.ts";
+import { RUN_LEVELS, trophyItems } from "@tokenmaxxing/core/prestige.ts";
 import {
   canPrestige,
   NO_PRESTIGE,

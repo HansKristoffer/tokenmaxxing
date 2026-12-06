@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { worldDayNumber } from "../src/holidays.ts";
 import {
   BUFFS,
   buffOf,
-  copenhagenDay,
   hasSpecial,
   SPECIAL,
   SPECIALS,
@@ -15,6 +15,7 @@ import {
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 const at = (iso: string) => new Date(iso);
+const copenhagenDay = (d: Date) => worldDayNumber(d.getTime());
 
 describe("the daily special", () => {
   test("the stride shares no factor with the list, so every special comes round before a repeat", () => {

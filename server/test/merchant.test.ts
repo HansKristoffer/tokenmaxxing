@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
+import { lineup } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { bag, settleTrade, type Trade, takeOut, wallet } from "../src/town/coins.ts";
 import { buyEdition, cart, copiesOf } from "../src/town/merchant.ts";
@@ -11,7 +12,7 @@ let sql: TxSql;
 const SAT = Date.UTC(2026, 9, 24, 10);
 /** The Wednesday before: it isn't. */
 const WED = Date.UTC(2026, 9, 21, 10);
-const first = lineup(weekOf(SAT))[0]!;
+const first = lineup(raidWeekAt(SAT))[0]!;
 
 /** Puts `t` in the trades table, as an offer waiting to be settled. */
 async function offer(t: Trade) {
@@ -75,7 +76,7 @@ describe("the traveling merchant", () => {
   test("only sells this week's editions, and only while the cart is in", async () => {
     expect((await cart(sql, WED)).open).toBe(false);
     await expect(buyEdition(sql, 1, first.id, WED)).rejects.toMatchObject({ code: "closed" });
-    const elsewhere = lineup("2026-10-12").find((e) => !lineup(weekOf(SAT)).includes(e))!;
+    const elsewhere = lineup("2026-10-12").find((e) => !lineup(raidWeekAt(SAT)).includes(e))!;
     await expect(buyEdition(sql, 1, elsewhere.id, SAT)).rejects.toMatchObject({ code: "not_found" });
     await expect(buyEdition(sql, 1, "hat.1", SAT)).rejects.toMatchObject({ code: "not_found" });
   });

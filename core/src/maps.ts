@@ -3,8 +3,8 @@
  * checks steps against them, so every tile is defined exactly once, here.
  * One character per tile; `LEGEND` says what it is.
  */
-import { sortBy } from "hanzio";
-import { ALL_CASE_PIECES } from "./case-furniture.ts";
+import { sortBy, typedKeys } from "hanzio";
+import { ALL_CASE_PIECES } from "./cases.ts";
 import { HOME_PIECES } from "./home.ts";
 import {
   JULE_GATE_BODY,
@@ -262,7 +262,7 @@ export const LEGEND: Record<string, TileKind> = {
   w: { name: "open offices", text: "Offices that are open for visitors." },
   // The company house's directory (`MAPS.hq`): E lists the building's offices, and walks you to a door.
   ς: { name: "office directory", text: "The office directory." },
-  // The company's common room upstairs (`MAPS.common`, `common.ts`): its own pieces, so nothing clashes.
+  // The company's common room upstairs (`MAPS.common`): its own pieces, so nothing clashes.
   Ψ: { name: "window", text: "A big window. The sky out there is somebody else's problem." },
   Θ: {
     name: "wall of wins",
@@ -355,43 +355,6 @@ export class GameMap {
     byCh.set(ch, out);
     return out;
   }
-}
-
-/**
- * What a 3D builder needs of a room, read off its tiles: the size, every portal (a door or stairs), every
- * seat and every tile that says something when you press E (a board, a display, the counter).
- */
-export interface RoomLayout {
-  id: MapId;
-  width: number;
-  height: number;
-  doors: { ch: string; x: number; y: number }[];
-  seats: { ch: string; kind: SeatKind; x: number; y: number }[];
-  /** Shops' displays and counters. */
-  displays: { ch: string; shop: ShopId | "counter"; x: number; y: number }[];
-}
-
-export function layoutOf(map: GameMap): RoomLayout {
-  const layout: RoomLayout = {
-    id: map.id,
-    width: map.width,
-    height: map.height,
-    doors: [],
-    seats: [],
-    displays: [],
-  };
-  map.rows.forEach((row, ry) => {
-    for (let rx = 0; rx < row.length; rx++) {
-      const ch = row[rx]!;
-      const kind = LEGEND[ch];
-      const [x, y] = [rx + map.x0, ry + map.y0];
-      if (kind?.portal) layout.doors.push({ ch, x, y });
-      if (kind?.seat) layout.seats.push({ ch, kind: kind.seat, x, y });
-      if (kind?.shop) layout.displays.push({ ch, shop: kind.shop, x, y });
-      else if (kind?.counter) layout.displays.push({ ch, shop: "counter", x, y });
-    }
-  });
-  return layout;
 }
 
 /**
@@ -499,23 +462,6 @@ export const SHOP_BLOCKS: Record<ShopId, [number, number]> = {
 };
 
 /**
- * The Julemarked gate's block (`julemarked.ts`): permanent, next to the square, and never a company's. A company
- * that holds it already (it started before the market) keeps it, and the gate takes the free block nearest
- * the square instead.
- */
-export function julemarkedBlock(plots: readonly number[]): [number, number] {
-  const taken = new Set(plots);
-  if (!taken.has(plotId(...JULEMARKED_BLOCK))) return JULEMARKED_BLOCK;
-  const reserved = new Set<number>(CORE_BLOCKS.map(([x, y]) => plotId(x, y)));
-  for (const id of SHOP_IDS) reserved.add(plotId(...SHOP_BLOCKS[id]));
-  for (const block of blocksOutward()) {
-    const id = plotId(...block);
-    if (!taken.has(id) && !reserved.has(id)) return block;
-  }
-  return JULEMARKED_BLOCK;
-}
-
-/**
  * A shop's block: a lawn with a tree in the back corner, its 5×4 front with the door in the middle of the
  * bottom row, and the path down to the road.
  */
@@ -534,9 +480,6 @@ const shopLot = (id: ShopId): string[] => {
     ',."..,..".',
   ];
 };
-/** Where the door is in a shop's block. */
-export const SHOP_DOOR: [number, number] = [5, 6];
-
 /**
  * How far block (bx, by) is from the middle of the core, the corner where its four blocks meet: what
  * "nearest the square" means for a new company (`frontier`) and for a shop that has been moved.
@@ -570,23 +513,23 @@ export function* blocksOutward(): Generator<[number, number]> {
   }
 }
 
+/** Every fixed building: the Julemarked gate (`julemarked.ts`, permanent, next to the square) and the shops. */
+const FIXED_BLOCKS: Record<ShopId | "julemarked", [number, number]> = {
+  julemarked: JULEMARKED_BLOCK,
+  ...SHOP_BLOCKS,
+};
+
 /**
- * Where each shop stands for these company plots: its `SHOP_BLOCKS` block, unless a company already holds
- * it (it started before the shop did). That shop moves to the free block nearest the square instead, so no
- * building is drawn over someone's house; in a town full all the way out, that is a block past its edge,
- * which the map grows to take in. Companies never build on a shop's block (`frontier`), so it stays put.
+ * Where the Julemarked gate and each shop stand for these company plots: their own block, unless a company
+ * already holds it (it started before them). Then it moves to the free block nearest the square, the gate
+ * first, so no building is drawn over someone's house; in a town full all the way out, that is a block past
+ * its edge, which the map grows to take in. Companies never build on these blocks (`frontier`).
  */
-export function shopBlocks(plots: readonly number[]): Record<ShopId, [number, number]> {
+export function shopBlocks(plots: readonly number[]): Record<ShopId | "julemarked", [number, number]> {
   const taken = new Set(plots);
-  const out = {} as Record<ShopId, [number, number]>;
-  const reserved = new Set<number>(CORE_BLOCKS.map(([x, y]) => plotId(x, y)));
-  for (const id of SHOP_IDS) reserved.add(plotId(...SHOP_BLOCKS[id]));
-  reserved.add(plotId(...julemarkedBlock(plots)));
-  const displaced: ShopId[] = [];
-  for (const id of SHOP_IDS) {
-    if (taken.has(plotId(...SHOP_BLOCKS[id]))) displaced.push(id);
-    else out[id] = SHOP_BLOCKS[id];
-  }
+  const out = { ...FIXED_BLOCKS };
+  const reserved = new Set([...CORE_BLOCKS, ...Object.values(FIXED_BLOCKS)].map(([x, y]) => plotId(x, y)));
+  const displaced = typedKeys(FIXED_BLOCKS).filter((id) => taken.has(plotId(...FIXED_BLOCKS[id])));
   for (const block of blocksOutward()) {
     if (displaced.length === 0) break;
     const id = plotId(...block);
@@ -685,7 +628,6 @@ export function doorOf(plot: number): [number, number] {
 export function frontier(plots: readonly number[]): number[] {
   const used = new Set([...plots, ...CORE_BLOCKS.map(([x, y]) => plotId(x, y))]);
   const shops = new Set(Object.values(shopBlocks(plots)).map(([x, y]) => plotId(x, y)));
-  shops.add(plotId(...julemarkedBlock(plots)));
   const out = new Set<number>();
   for (const id of used) {
     const [bx, by] = plotBlock(id);
@@ -710,8 +652,8 @@ export function frontier(plots: readonly number[]): number[] {
 export function townMap(plots: readonly number[]): GameMap {
   const shopPlaces = shopBlocks(plots);
   const shopAt = new Map(SHOP_IDS.map((id) => [plotId(...shopPlaces[id]), id]));
-  const gate = julemarkedBlock(plots);
-  const blocks = [...CORE_BLOCKS, ...Object.values(shopPlaces), gate, ...plots.map(plotBlock)];
+  const gate = shopPlaces.julemarked;
+  const blocks = [...CORE_BLOCKS, ...Object.values(shopPlaces), ...plots.map(plotBlock)];
   const minBx = Math.min(...blocks.map(([x]) => x));
   const maxBx = Math.max(...blocks.map(([x]) => x));
   const minBy = Math.min(...blocks.map(([, y]) => y));

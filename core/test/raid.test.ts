@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   BOSSES,
   bossAt,
+  canSit,
   dayDamage,
   dayStart,
   HP_GROWTH,
@@ -11,6 +12,7 @@ import {
   MIN_HP,
   nextWeekHp,
   opensAt,
+  ownSeatAt,
   PR_HIT,
   RAID_COINS,
   RAIDER_AT,
@@ -23,9 +25,8 @@ import {
   rungHp,
   seatFor,
   WEEKLY_GROWTH,
-  weekOf,
 } from "../src/raid.ts";
-import { addDays, dayKey } from "../src/range.ts";
+import { addDays, dayKey, mondayOf } from "../src/range.ts";
 
 /** Noon on a world day. */
 const noon = (day: string) => dayStart(day) + 12 * 3_600_000;
@@ -36,10 +37,7 @@ const day = (n: number) => addDays(START, n);
 const raids = (days: readonly RaidDay[], now: number) => raidWeeks(days, now, START);
 
 test("weeks start on Monday, world time", () => {
-  expect(weekOf("2026-10-19")).toBe("2026-10-19");
-  expect(weekOf("2026-10-25")).toBe("2026-10-19");
-  expect(weekOf("2026-10-26")).toBe("2026-10-26");
-  expect(weekOf(START)).toBe(START);
+  expect(mondayOf(START)).toBe(START);
   // Copenhagen's midnight, in summer and in winter time.
   expect(dayKey(dayStart("2026-07-01"))).toBe("2026-07-01");
   expect(dayKey(dayStart("2026-07-01") - 1)).toBe("2026-06-30");
@@ -328,4 +326,29 @@ test("a raider's desk comes from their id, so a reload keeps it", () => {
   const taken = new Set<number>();
   for (let id = 1; id <= 40; id++) taken.add(seatFor(id, taken, 40));
   expect(taken.size).toBe(40);
+});
+
+test("E takes a seat only on its own seat tile or its desk", () => {
+  const mine: [number, number] = [8, 9];
+  expect(ownSeatAt(mine, 8, 9)).toBe(true);
+  expect(ownSeatAt(mine, 8, 8)).toBe(true);
+  expect(ownSeatAt(mine, 8, 10)).toBe(false);
+  expect(ownSeatAt(mine, 9, 9)).toBe(false);
+  // Someone else's seat, or the next row's: not mine.
+  expect(ownSeatAt(mine, 10, 9)).toBe(false);
+  expect(ownSeatAt(mine, 8, 11)).toBe(false);
+});
+
+test("without a seat nothing is offered", () => {
+  expect(ownSeatAt(null, 8, 9)).toBe(false);
+  expect(canSit("dungeon", null, "idle")).toBe(false);
+});
+
+test("you can sit in the dungeon when you have a seat and are standing about", () => {
+  const seat: [number, number] = [8, 9];
+  expect(canSit("dungeon", seat, "idle")).toBe(true);
+  expect(canSit("town", seat, "idle")).toBe(false);
+  expect(canSit("dungeon", seat, "away")).toBe(false);
+  expect(canSit("dungeon", seat, "playing")).toBe(false);
+  expect(canSit("dungeon", seat, "sit")).toBe(false);
 });

@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ALL_CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
 import { RAGNAROK_BASE, RAGNAROK_ITEMS } from "@tokenmaxxing/core/case-ragnarok.ts";
 import { CASES } from "@tokenmaxxing/core/cases.ts";
 import { CASE_BOX_SIZE } from "../src/art/case-box.ts";
@@ -92,7 +91,6 @@ test("every Ragnarok aura draws something on every frame, inside its 28x28 canva
 test("the ranges stay apart: no Ragnarok table reaches below its base", () => {
   for (const table of [RAGNAROK_OUTFITS, RAGNAROK_HELD, RAGNAROK_BACKS, RAGNAROK_AURAS])
     for (const k of Object.keys(table)) expect(Number(k)).toBeGreaterThanOrEqual(RAGNAROK_BASE);
-  expect(ALL_CASE_ITEMS.length).toBeGreaterThanOrEqual(ragnarok.length);
 });
 
 test("each case has box and key art that stays on the canvas", () => {

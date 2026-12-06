@@ -1,5 +1,5 @@
 /**
- * The Ragnarok Eve case's furniture in 3D (`RAGNAROK_PIECES` in core/src/case-ragnarok-furniture.ts), the same
+ * The Ragnarok Eve case's furniture in 3D (`RAGNAROK_PIECES` in core/src/case-ragnarok.ts), the same
  * pieces as `furniture-home.ts` draws in 2D: a raven banner, a bearskin rug, a mead stump, a feast table, a
  * painted runestone and an Yggdrasil sapling. Built like `night3d.ts`: bottom centre at the origin, front along
  * +z; the banner hangs on a wall, so it is built against y = 0 facing +z (its cloth hangs from a pole near 2.1).

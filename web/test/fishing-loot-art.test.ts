@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { ALL_CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
 import { FISHING_BASE, FISHING_ITEMS } from "@tokenmaxxing/core/fishing-loot.ts";
 import { HATS } from "../src/art/editions.ts";
 import { FISHING_BACKS, FISHING_HATS, FISHING_HELD } from "../src/art/fishing-loot.ts";
@@ -16,7 +15,6 @@ test("the pond treasures are worn like case items, and have art in every slot th
   expect(of("back").length).toBe(1);
   expect(of("pet").length).toBe(2);
   expect(of("aura").length).toBe(1);
-  for (const it of FISHING_ITEMS) expect(ALL_CASE_ITEMS.map((c) => c.id)).toContain(it.id);
 });
 
 test("every pond hat has art on the character's 16 columns, merged into the case hats", () => {

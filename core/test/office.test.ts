@@ -13,7 +13,6 @@ import {
   type OfficeTier,
   officeMap,
   officeSizeItem,
-  officeSizeOfItem,
   officeTier,
   rotOf,
   STARTER_OFFICE,
@@ -23,7 +22,6 @@ import {
   turnAt,
   turnedAround,
   withPieces,
-  withSlots,
 } from "../src/office.ts";
 import { route } from "../src/world.ts";
 
@@ -33,7 +31,11 @@ describe("offices", () => {
       userId: id,
       name: `u${id}`,
     }));
-    const doors = doorsFor(withSlots(owners));
+    const slots = assignSlots(
+      owners.map((o) => o.userId),
+      new Map(),
+    );
+    const doors = doorsFor(owners.map((o) => ({ ...o, slot: slots.get(o.userId)! })));
     expect(doors.map((d) => d.userId)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(doors.slice(0, 6).map((d) => [d.x, d.y])).toEqual([3, 6, 9, 12, 15, 18].map((x) => [x, -3]));
     expect(doors[6]).toMatchObject({ userId: 7, x: 3, y: -7 });
@@ -70,13 +72,11 @@ describe("offices", () => {
   });
 
   test("the directory lists every door, yours first", () => {
-    const doors = doorsFor(
-      withSlots([
-        { userId: 4, name: "ada" },
-        { userId: 9, name: "bo" },
-        { userId: 12, name: "cy" },
-      ]),
-    );
+    const doors = doorsFor([
+      { userId: 4, name: "ada", slot: 0 },
+      { userId: 9, name: "bo", slot: 1 },
+      { userId: 12, name: "cy", slot: 2 },
+    ]);
     expect(directory(doors, 9).map((r) => r.name)).toEqual(["bo", "ada", "cy"]);
     const other = directory(doors, 4);
     expect(other.map((r) => [r.name, r.mine])).toEqual([
@@ -97,14 +97,16 @@ describe("offices", () => {
   test("the building: today's floor, with hallways of doors above it, all reachable", () => {
     expect(MAPS.hq.find("R")).toEqual([]);
     expect(hqMap([])).toEqual(MAPS.hq);
-    const three = doorsFor(withSlots([1, 2, 3].map((id) => ({ userId: id, name: `u${id}` }))));
+    const three = doorsFor([1, 2, 3].map((id, slot) => ({ userId: id, name: `u${id}`, slot })));
     const map = hqMap(three);
     expect(map.y0).toBe(-4);
     expect(map.find("R")).toEqual(three.map((d) => [d.x, d.y]));
     for (const d of three)
       expect([map.at(d.x, d.y - 1), map.at(d.x, d.y + 1), map.at(d.x, d.y + 2)]).toEqual(["W", "_", "_"]);
     expect(map.rows.slice(2 - map.y0)).toEqual(MAPS.hq.rows.slice(2)); // the floor rows are the template's
-    const tower = hqMap(doorsFor(withSlots(Array.from({ length: 25 }, (_, i) => ({ userId: i, name: "" })))));
+    const tower = hqMap(
+      doorsFor(Array.from({ length: 25 }, (_, slot) => ({ userId: slot, name: "", slot }))),
+    );
     const [ex, ey] = tower.find("x")[0]!;
     for (const [x, y] of tower.find("R")) expect(route(tower, [ex, ey - 1], [x, y])).not.toBeNull();
   });
@@ -259,9 +261,6 @@ describe("offices", () => {
 
   test("office.size.<tier> items", () => {
     expect([1, 2, 3].map(officeSizeItem)).toEqual(["office.size.1", "office.size.2", "office.size.3"]);
-    expect(["office.size.1", "office.size.3"].map(officeSizeOfItem)).toEqual([1, 3]);
-    for (const x of ["office.size.0", "office.size.4", "office.size.", "decor.wall.x", "furn.p"])
-      expect(officeSizeOfItem(x)).toBeNull();
   });
 
   for (const tier of [0, 1, 2, 3] as OfficeTier[])

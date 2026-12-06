@@ -12,7 +12,7 @@ import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { FishCatch, FishingEntry, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
-import { clockAt, dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
+import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
 import { frontier } from "@tokenmaxxing/core/maps.ts";
 import type { Listing as MarketListing, MyMarket } from "@tokenmaxxing/core/market.ts";
@@ -20,7 +20,7 @@ import { paper as buildPaper, type Paper } from "@tokenmaxxing/core/paper.ts";
 import type { PrestigeBadge, PrestigeView } from "@tokenmaxxing/core/prestige-run.ts";
 import type { QuestBoard } from "@tokenmaxxing/core/quests.ts";
 import { type RaidWeek, raidWeekAt } from "@tokenmaxxing/core/raid.ts";
-import { addDays, dayKey, isRangeKey } from "@tokenmaxxing/core/range.ts";
+import { addDays, clockTime, dayKey, isRangeKey } from "@tokenmaxxing/core/range.ts";
 import type { Regulars } from "@tokenmaxxing/core/regulars.ts";
 import type { RequestEntry } from "@tokenmaxxing/core/requests.ts";
 import type { Bet, RouletteOutcome } from "@tokenmaxxing/core/roulette.ts";
@@ -1986,7 +1986,7 @@ export const town = actor({
 type Client = Parameters<typeof push>[1];
 
 /** How the admin log describes a keynote: its host and when it runs. */
-const keynoteDetail = (k: Keynote) => `${k.host}, ${dateAt(k.startsAt)} to ${clockAt(k.endsAt)}`;
+const keynoteDetail = (k: Keynote) => `${k.host}, ${dateAt(k.startsAt)} to ${clockTime(k.endsAt)}`;
 
 /**
  * Tells `world` the schedule now: the screen goes up or down at once. A failed call is only a delay,

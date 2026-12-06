@@ -1,5 +1,5 @@
 /**
- * The Julemarked case's furniture in 3D (`JULEMARKED_PIECES` in core/src/case-julemarked-furniture.ts), the same
+ * The Julemarked case's furniture in 3D (`JULEMARKED_PIECES` in core/src/case-julemarked.ts), the same
  * pieces as `furniture-julemarked.ts` draws in 2D: a paper-heart garland, a calendar candle, a bowl of pepper
  * nuts, an advent stand, a peeking paper nisse and a Danish Christmas tree. Built like `norse3d.ts`: bottom
  * centre at the origin, front along +z; the garland hangs on a wall, so it is built against y = 0 facing +z.

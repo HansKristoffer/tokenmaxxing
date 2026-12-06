@@ -1,4 +1,5 @@
 import { julefrokostDish, julefrokostOn } from "./december.ts";
+import { worldDayNumber } from "./holidays.ts";
 import { JULEBRYG, julebrygOn } from "./jdag.ts";
 import { worldWall } from "./range.ts";
 
@@ -62,17 +63,6 @@ export const SPECIALS = [
 /** Through the whole list before a repeat: shares no factor with its length (checked in the tests). */
 export const STRIDE = 17;
 
-const COPENHAGEN = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Copenhagen",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** Copenhagen's date at `at`, as days since 1970-01-01. */
-export const copenhagenDay = (at: Date): number =>
-  Math.round(Date.parse(`${COPENHAGEN.format(at)}T00:00:00Z`) / 86_400_000);
-
 /** Where the day's special sits in `SPECIALS`. */
 export const specialIndex = (day: number): number => (day * STRIDE) % SPECIALS.length;
 
@@ -84,7 +74,7 @@ export function specialOn(at: Date): string {
   const ms = at.getTime();
   if (julebrygOn(ms)) return JULEBRYG.line;
   if (julefrokostOn(ms)) return julefrokostDish(ms);
-  return SPECIALS[specialIndex(copenhagenDay(at))]!;
+  return SPECIALS[specialIndex(worldDayNumber(at.getTime()))]!;
 }
 
 /** What a served special does: cosmetic, like coffee. It buys no pace and costs nothing. */
@@ -99,7 +89,7 @@ export const buffOf = (day: number): Buff => BUFFS[day % BUFFS.length]!;
 
 /** What the tap's pour does at `ms`: the day's effect, or a warm glow from Nissebryg or a julefrokost. */
 export const buffAt = (ms: number): Buff =>
-  julebrygOn(ms) || julefrokostOn(ms) ? "glow" : buffOf(copenhagenDay(new Date(ms)));
+  julebrygOn(ms) || julefrokostOn(ms) ? "glow" : buffOf(worldDayNumber(ms));
 
 export const hasSpecial = (until: number, now: number): boolean => until > now;
 

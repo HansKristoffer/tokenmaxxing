@@ -1,9 +1,9 @@
-import { ALL_CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import type { DecorKind } from "@tokenmaxxing/core/decor.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { isPoster, POSTERS } from "@tokenmaxxing/core/posters.ts";
+import { POSTERS, posterOf } from "@tokenmaxxing/core/posters.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { typedSwitch, typedSwitchGroup } from "hanzio";
 import { stairs } from "./basement.ts";
@@ -404,7 +404,7 @@ function wall(p: Pen, map: GameMap, ox: number, oy: number, x: number, y: number
 
   // The office door is in the wall's face, so the wall above it stays a wall top.
   const below = map.at(x, y + 1);
-  const face = !"WRΨΘ".includes(below) && !isPoster(below) && map.contains(x, y + 1);
+  const face = !"WRΨΘ".includes(below) && !posterOf(below) && map.contains(x, y + 1);
   if (!face) {
     p.rect(ox, oy, TILE, TILE, top);
     if (hash(x, y, 5) < 0.3) p.rect(ox + 3, oy + 6, 6, 1, topLight);

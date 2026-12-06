@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { JULEPYNT_PIECES } from "@tokenmaxxing/core/julemarked-shop.ts";
+import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 

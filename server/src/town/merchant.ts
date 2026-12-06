@@ -1,5 +1,6 @@
 import { editionById } from "@tokenmaxxing/core/editions.ts";
-import { cartOpen, lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
+import { cartOpen, lineup } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { UserError } from "rivetkit";
 import { all, type Sql, scalar } from "../actors/shared.ts";
 import { addPurchase, giveItem, type Kept, type Wallet, wallet } from "./coins.ts";
@@ -35,7 +36,7 @@ const soldOf = (sql: Sql, week: string, item: string): Promise<number> =>
   scalar(sql, "SELECT COUNT(*) AS n FROM editions WHERE week = ? AND item = ?", week, item);
 
 export async function cart(sql: Sql, now: number): Promise<Cart> {
-  const week = weekOf(now);
+  const week = raidWeekAt(now);
   if (!cartOpen(now)) return { open: false, week, stock: [] };
   const sold = new Map(
     (
@@ -68,7 +69,7 @@ export async function buyEdition(
 ): Promise<{ wallet: Wallet; n: number }> {
   if (!cartOpen(now))
     throw new UserError("The cart has moved on. It's back on Thursday.", { code: "closed" });
-  const week = weekOf(now);
+  const week = raidWeekAt(now);
   const e = lineup(week).find((l) => l.id === itemId);
   if (!e) throw new UserError("The merchant isn't selling that this week.", { code: "not_found" });
   const sold = await soldOf(sql, week, e.id);

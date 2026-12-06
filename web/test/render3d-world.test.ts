@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
 import type { PinView } from "@tokenmaxxing/core/collection.ts";
 import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
-import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
+import { lineup } from "@tokenmaxxing/core/merchant.ts";
 import { BLANKETS } from "@tokenmaxxing/core/picnic.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import {
   burstCap,
   CART_SIGN_AWAY,
@@ -45,7 +46,7 @@ test("writing the ticket keeps the siren on and shows the pad, and ends the chas
 });
 
 test("the cart's goods are four colours from this week's editions", () => {
-  const colours = goodsColors(lineup(weekOf(Date.UTC(2026, 9, 23, 12))));
+  const colours = goodsColors(lineup(raidWeekAt(Date.UTC(2026, 9, 23, 12))));
   expect(colours).toHaveLength(4);
   for (const c of colours) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   expect(goodsColors([])).toHaveLength(4);

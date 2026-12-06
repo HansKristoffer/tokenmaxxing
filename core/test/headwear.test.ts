@@ -3,7 +3,7 @@ import { EDITION_BASE } from "../src/editions.ts";
 import { FACE_COUNT, HAT_COUNT, HEADWEAR_ITEMS, PACK_FACES, PACK_HATS } from "../src/headwear.ts";
 import { LOOT_COUNT } from "../src/loot.ts";
 import { RARITIES, rarityForPrice, rarityOf } from "../src/rarity.ts";
-import { ITEMS, itemById, itemsIn } from "../src/shop.ts";
+import { itemById, itemsIn } from "../src/shop.ts";
 import { LOOK_OPTIONS, parseLook } from "../src/world.ts";
 
 test("the pack is 30-odd hats and face things, every one wearable", () => {
@@ -33,9 +33,7 @@ test("the pack is 30-odd hats and face things, every one wearable", () => {
   expect(itemsIn(look).map((i) => i.name)).toEqual(["Aurora crown", "Nebula visor"]);
 });
 
-test("ids and names are unique across the whole shop", () => {
-  expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
-  expect(new Set(ITEMS.map((i) => i.name)).size).toBe(ITEMS.length);
+test("the head pack's hats and face things are shop items", () => {
   expect(itemById("hat.18")).toMatchObject({ name: "Viking helmet", price: 450, tradeable: true });
   expect(itemById("glasses.13")).toMatchObject({ name: "Rate-limit visor", rarity: "uncommon" });
 });

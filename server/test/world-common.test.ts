@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { commonStairs, houseStairs } from "@tokenmaxxing/core/common.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { withPieces } from "@tokenmaxxing/core/office.ts";
 import { route } from "@tokenmaxxing/core/world.ts";
@@ -16,7 +15,7 @@ describe("the common room", () => {
     const ca = await connect(a.token);
     const cb = await connect(b.token);
     expect(ca.snap.room).toBe(`hq:${co.id}`);
-    const [ux, uy] = houseStairs()[0]!;
+    const [ux, uy] = MAPS.hq.find("u")[0]!;
     const me = ca.snap.players.find((p) => p.id === a.userId)!;
     const up = (await walk(ca.conn, route(MAPS.hq, [me.x, me.y], [ux, uy])!)).at(-1);
     expect(up).toMatchObject({ room: `common:${co.id}`, x: 11, y: 12 });
@@ -35,7 +34,7 @@ describe("the common room", () => {
     expect(joined.chat.map((l) => l.text)).toContain("anyone for ping-pong?");
     expect(joined.doors).toEqual([]);
     // Back down: below the stairs in the house.
-    const [ex, ey] = commonStairs()[0]!;
+    const [ex, ey] = MAPS.common.find("x")[0]!;
     const back = (await walk(ca.conn, route(MAPS.common, [11, 12], [ex, ey])!)).at(-1);
     expect(back).toMatchObject({ room: `hq:${co.id}`, x: ux, y: uy - 1 });
     for (const c of [ca, cb]) await c.conn.dispose();
@@ -47,7 +46,7 @@ describe("the common room", () => {
     await admin().adminSetCompanyCoins(co.id, 1000);
     const ca = await connect(a.token);
     const me = ca.snap.players.find((p) => p.id === a.userId)!;
-    const [ux, uy] = houseStairs()[0]!;
+    const [ux, uy] = MAPS.hq.find("u")[0]!;
     await walk(ca.conn, route(MAPS.hq, [me.x, me.y], [ux, uy])!);
     await eventually(() => expect(ca.events.snapshots.at(-1)?.room).toBe(`common:${co.id}`));
     // The plant, bought and put out upstairs.
@@ -73,7 +72,7 @@ describe("the common room", () => {
     await admin().adminSetCompanyCoins(co.id, 1000);
     const ca = await connect(a.token);
     const me = ca.snap.players.find((p) => p.id === a.userId)!;
-    const [ux, uy] = houseStairs()[0]!;
+    const [ux, uy] = MAPS.hq.find("u")[0]!;
     await walk(ca.conn, route(MAPS.hq, [me.x, me.y], [ux, uy])!);
     await eventually(() => expect(ca.events.snapshots.at(-1)?.room).toBe(`common:${co.id}`));
     await a.town.buyPiece("furn.ε"); // a beanbag: a seat, which you can't be told apart from by facing

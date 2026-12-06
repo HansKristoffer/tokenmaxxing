@@ -92,10 +92,6 @@ export const danceAt = (index: number): Dance | undefined => BY_INDEX.get(index)
 
 export const danceId = (index: number): string => `dance.${index}`;
 
-/** The dance an item id is, if it is one. */
-export const danceOfItem = (id: unknown): Dance | undefined =>
-  typeof id === "string" && /^dance\.[1-9]\d{0,3}$/.test(id) ? danceAt(Number(id.slice(6))) : undefined;
-
 export const isFree = (d: Dance): boolean => d.price === 0;
 
 /** The dances someone can do: the free ones, and the ones whose item is in `owned`. */

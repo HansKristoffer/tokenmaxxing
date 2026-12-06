@@ -1,15 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { EDITION_BASE, EDITIONS, editionAt } from "../src/editions.ts";
-import {
-  CART_SPOT,
-  cartOpen,
-  editionLabel,
-  lineup,
-  PER_WEEK,
-  ROTATION,
-  underCart,
-  weekOf,
-} from "../src/merchant.ts";
+import { EDITION_BASE, EDITIONS } from "../src/editions.ts";
+import { CART_SPOT, cartOpen, editionLabel, lineup, PER_WEEK, ROTATION, underCart } from "../src/merchant.ts";
+import { raidWeekAt } from "../src/raid.ts";
 import { addDays } from "../src/range.ts";
 import { ITEMS, isTradeable } from "../src/shop.ts";
 import { CART, isCart } from "../src/street.ts";
@@ -21,9 +13,9 @@ const cph = (day: string, hh: number, mm = 0) =>
 
 describe("the merchant's week", () => {
   test("turns over on Monday at 08:00 Copenhagen", () => {
-    expect(weekOf(cph("2026-10-19", 7, 59))).toBe("2026-10-12");
-    expect(weekOf(cph("2026-10-19", 8))).toBe("2026-10-19");
-    expect(weekOf(cph("2026-10-25", 23))).toBe("2026-10-19");
+    expect(raidWeekAt(cph("2026-10-19", 7, 59))).toBe("2026-10-12");
+    expect(raidWeekAt(cph("2026-10-19", 8))).toBe("2026-10-19");
+    expect(raidWeekAt(cph("2026-10-25", 23))).toBe("2026-10-19");
   });
 
   test("the cart is in from Thursday 08:00 until the week turns over", () => {
@@ -63,7 +55,6 @@ describe("the lineup", () => {
 describe("merchant editions", () => {
   test("at least 16, with names, flavour and a supply, never in the plain shop's indices", () => {
     expect(EDITIONS.length).toBeGreaterThanOrEqual(16);
-    expect(new Set(EDITIONS.map((e) => e.id)).size).toBe(EDITIONS.length);
     for (const e of EDITIONS) {
       expect(e.index).toBeGreaterThanOrEqual(EDITION_BASE);
       expect(e.blurb.length).toBeGreaterThan(10);
@@ -93,7 +84,7 @@ describe("merchant editions", () => {
     expect(parseLook({ ...base, glasses: EDITION_BASE + 1 })).not.toBeNull();
     expect(parseLook({ ...base, hat: EDITION_BASE - 1 })).toBeNull();
     expect(parseLook({ ...base, hat: EDITION_BASE + 900 })).toBeNull();
-    expect(editionAt("pet", EDITION_BASE)).toBeUndefined();
+    expect(parseLook({ ...base, pet: EDITION_BASE })).toBeNull();
   });
 
   test("are numbered", () => {

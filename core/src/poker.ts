@@ -29,17 +29,12 @@ export const rankOf = (c: Card): number => c % 13;
 export const suitOf = (c: Card): number => Math.floor(c / 13);
 const RANKS = "23456789TJQKA";
 const SUITS = "♣♦♥♠";
-/** `A♠`, `T♥`: for logs and tests. */
-export const cardName = (c: Card): string => `${RANKS[rankOf(c)]}${SUITS[suitOf(c)]}`;
 /** A card to draw: "10", "♠", and whether the suit is red. */
 export const cardFace = (c: Card): { rank: string; suit: string; red: boolean } => ({
   rank: rankOf(c) === 8 ? "10" : RANKS[rankOf(c)]!,
   suit: SUITS[suitOf(c)]!,
   red: suitOf(c) === 1 || suitOf(c) === 2,
 });
-export const isCard = (v: unknown): v is Card =>
-  typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 52;
-
 export const freshDeck = (): Card[] => Array.from({ length: 52 }, (_, i) => i);
 
 /** A random integer in `[0, n)` from the platform's secure generator, without modulo bias. */

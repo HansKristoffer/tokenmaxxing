@@ -2,15 +2,9 @@ import { fishingWater } from "@tokenmaxxing/core/fishing.ts";
 import { PRICE_LAMP, priceSign } from "@tokenmaxxing/core/grid.ts";
 import { STAND, standOf } from "@tokenmaxxing/core/launch.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
-import {
-  CART_H,
-  CART_SPOT,
-  CART_W,
-  lineup,
-  cartOpen as merchantIn,
-  weekOf,
-} from "@tokenmaxxing/core/merchant.ts";
+import { CART_H, CART_SPOT, CART_W, lineup, cartOpen as merchantIn } from "@tokenmaxxing/core/merchant.ts";
 import { BASKET, BLANKETS } from "@tokenmaxxing/core/picnic.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import {
   CART,
   clockMinutes,
@@ -198,7 +192,7 @@ export class TownEvents {
 
     // The merchant's cart, stocked for this week. The lantern's flame and halo change colour, so they stay out of
     // any batch.
-    this.weekShown = weekOf(serverNow());
+    this.weekShown = raidWeekAt(serverNow());
     this.cart = merchantCart(goodsColors(lineup(this.weekShown)));
     prep(this.cart);
     mergeStill(this.cart.model);
@@ -495,7 +489,7 @@ export class TownEvents {
     const minute = Math.floor(serverNow() / 60_000);
     if (minute !== this.editionsMinute) {
       this.editionsMinute = minute;
-      const week = weekOf(serverNow());
+      const week = raidWeekAt(serverNow());
       if (week !== this.weekShown) {
         // A new week, a new lineup on the counter: only the goods' colours change, so the cart is built again.
         this.weekShown = week;

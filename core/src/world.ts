@@ -4,15 +4,11 @@
  */
 
 import { isRecord, isTruthy, typedKeys } from "hanzio";
-import { caseAt } from "./case.ts";
-import { costumeAt } from "./costumes.ts";
 import { julemarkedOn } from "./december.ts";
-import { editionAt } from "./editions.ts";
 import type { Angling, Landing } from "./fishing.ts";
 import type { Seat, Spot } from "./games/gather.ts";
 import type { BoardRow, GameId } from "./games/types.ts";
 import { JULE_GATE_DOOR } from "./julemarked.ts";
-import { stallAt } from "./julemarked-shop.ts";
 import { LOOT_COUNT, LOOT_FIRST } from "./loot.ts";
 import { blockOf, doorOf, type GameMap, LEGEND, MAPS, plotId, TOWN_SPAWN } from "./maps.ts";
 import {
@@ -33,7 +29,7 @@ import {
 } from "./office.ts";
 import { cleanPetName, MAX_PET_LOOKS, petLooks } from "./pets.ts";
 import type { PrestigeBadge } from "./prestige-run.ts";
-import { FREE_OUTFITS, itemById } from "./shop.ts";
+import { FREE_OUTFITS, itemAt, itemById } from "./shop.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM, type ShopId, shopOfRoom } from "./shoprooms.ts";
 import type { Weather } from "./sky.ts";
 import { WARDROBE_OPTIONS } from "./wardrobe.ts";
@@ -278,9 +274,7 @@ export function parseLook(raw: unknown): Look | null {
   for (const k of typedKeys(LOOK_OPTIONS)) {
     const v = r[k];
     if (typeof v !== "number" || !Number.isInteger(v) || v < 0) return null;
-    const isOutOfRange =
-      v >= LOOK_OPTIONS[k] && !editionAt(k, v) && !costumeAt(k, v) && !caseAt(k, v) && !stallAt(k, v);
-    if (isOutOfRange) return null;
+    if (v >= LOOK_OPTIONS[k] && !itemAt(k, v)) return null;
     out[k] = v;
   }
   if (out.petVariant >= petLooks(out.pet)) return null;
@@ -291,10 +285,10 @@ export function parseLook(raw: unknown): Look | null {
     out.petName = name;
   }
   // Old looks have no aura, and a look without one is saved without the field. Nothing sells one: only the
-  // case's indices count.
+  // cases', the pond's and prestige's indices count.
   const aura = r.aura;
   if (aura !== undefined && aura !== 0) {
-    if (typeof aura !== "number" || !Number.isInteger(aura) || !caseAt("aura", aura)) return null;
+    if (typeof aura !== "number" || !Number.isInteger(aura) || !itemAt("aura", aura)) return null;
     out.aura = aura;
   }
   const merch = r.merch;

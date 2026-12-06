@@ -1,5 +1,5 @@
+import { pokerChairs, pokerTable } from "@tokenmaxxing/core/basement.ts";
 import { type Card, cardFace } from "@tokenmaxxing/core/poker.ts";
-import { pokerChairs, pokerTable } from "@tokenmaxxing/core/pokertable.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";

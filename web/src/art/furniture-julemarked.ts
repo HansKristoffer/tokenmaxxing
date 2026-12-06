@@ -1,5 +1,5 @@
 /**
- * The Julemarked case's six pieces (`JULEMARKED_PIECES` in core/src/case-julemarked-furniture.ts), drawn like the
+ * The Julemarked case's six pieces (`JULEMARKED_PIECES` in core/src/case-julemarked.ts), drawn like the
  * other cases' (same three-quarter view, ink outlines): `furniture-fancy.ts` looks these up through `fancyPiece`.
  * Wool, paper and candlelight; reds are matte (see `docs/cases/julemarked.md`).
  */
@@ -695,7 +695,7 @@ const piece = (
   ...extra,
 });
 
-/** The Julemarked case's pieces (`JULEMARKED_PIECES` in core/src/case-julemarked-furniture.ts). */
+/** The Julemarked case's pieces (`JULEMARKED_PIECES` in core/src/case-julemarked.ts). */
 export const JULEMARKED_FURNITURE: readonly FancyPiece[] = [
   piece("jul-heart-garland", "Julehjerte-guirlande", 2, 16, heartGarland, {
     frames: 4,

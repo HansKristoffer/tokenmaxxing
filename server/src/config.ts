@@ -1,4 +1,4 @@
-import { weekOf } from "@tokenmaxxing/core/raid.ts";
+import { mondayOf } from "@tokenmaxxing/core/range.ts";
 
 interface Config {
   port: number;
@@ -24,7 +24,7 @@ export function loadConfig(env: Record<string, string | undefined>, version: str
     throw new Error("ADMIN_TOKEN is too short: use at least 32 characters (openssl rand -hex 32)");
   // Read by `raidStart`; checked here so a typo fails at boot, not on the first raid poll.
   const raidStart = env.RAID_START_WEEK;
-  const isRaidWeek = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && weekOf(value) === value;
+  const isRaidWeek = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && mondayOf(value) === value;
   if (raidStart && !isRaidWeek(raidStart))
     throw new Error(`invalid RAID_START_WEEK: ${raidStart} (a Monday, YYYY-MM-DD)`);
 

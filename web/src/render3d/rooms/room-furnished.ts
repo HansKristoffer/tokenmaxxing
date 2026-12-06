@@ -1,4 +1,4 @@
-import { ALL_CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { type GameMap, LEGEND } from "@tokenmaxxing/core/maps.ts";
 import { COMPANY_FURNITURE, FURNITURE, pieceOf, sideways, turnAt } from "@tokenmaxxing/core/office.ts";

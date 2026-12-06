@@ -87,8 +87,6 @@ export function withPin(s: StatueState, leader: Leader | null, now: number): Sta
 
 /** What the ranking is called on the plaque. */
 export const RANKING = "LMArena Text Arena";
-/** Where a player can see it for themselves. */
-export const RANKING_URL = "https://lmarena.ai/leaderboard/text";
 /**
  * LMArena's Text Arena, latest edition, as JSON: the first 100 rows are the `overall` category, best first.
  * Public, no key (Hugging Face's datasets server, over the `lmarena-ai/leaderboard-dataset` dataset).

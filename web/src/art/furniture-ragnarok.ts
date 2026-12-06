@@ -1,5 +1,5 @@
 /**
- * The Ragnarok Eve case's six pieces (`RAGNAROK_PIECES` in core/src/case-ragnarok-furniture.ts), drawn like the
+ * The Ragnarok Eve case's six pieces (`RAGNAROK_PIECES` in core/src/case-ragnarok.ts), drawn like the
  * Night Market's in `furniture-home.ts` (same palette idiom, three-quarter view, ink outlines): `furniture-fancy.ts`
  * looks these up through `fancyPiece`. Cold oak, iron, fur and gold leaf; nothing here is a hate symbol and the
  * runestone's marks are the safe set only (see `docs/cases/ragnarok-eve.md`).
@@ -517,7 +517,7 @@ const piece = (
   ...extra,
 });
 
-/** The Ragnarok Eve case's pieces (`RAGNAROK_PIECES` in core/src/case-ragnarok-furniture.ts). */
+/** The Ragnarok Eve case's pieces (`RAGNAROK_PIECES` in core/src/case-ragnarok.ts). */
 export const RAGNAROK_FURNITURE: readonly FancyPiece[] = [
   piece("norse-raven-banner", "Raven banner", 2, 16, ravenBanner, {
     frames: 2,

@@ -5,7 +5,6 @@ import {
   DANCE_ITEMS,
   DANCES,
   danceId,
-  danceOfItem,
   inBattle,
   isFree,
   knownDances,
@@ -30,12 +29,9 @@ test("two are free for everyone; the rest are sold at Thread & Token, once, and 
     expect(itemById(i.id)).toBe(i);
     expect(i.price).toBeGreaterThan(0);
     expect(isTradeable(i.id)).toBe(false);
-    expect(danceOfItem(i.id)?.index).toBe(i.index);
   }
   expect(itemById(danceId(1))).toBeUndefined();
   expect(shopForSlot("dance")).toBe("clothes");
-  expect(danceOfItem("dance.0")).toBeUndefined();
-  expect(danceOfItem("dance.1e3")).toBeUndefined();
 });
 
 test("you know the free dances and the ones in your bag", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { pokerChairs } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import {
   BIG_BLIND,
@@ -8,7 +9,6 @@ import {
   SEATS,
   SMALL_BLIND,
 } from "@tokenmaxxing/core/poker.ts";
-import { pokerChairs } from "@tokenmaxxing/core/pokertable.ts";
 import { DIRS, type Facing, roomEntry, route } from "@tokenmaxxing/core/world.ts";
 import { eventually, rich } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";
