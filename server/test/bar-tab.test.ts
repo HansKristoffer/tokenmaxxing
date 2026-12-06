@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { lastWeekOf } from "@tokenmaxxing/core/regulars.ts";
-import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
 import { eventually } from "./eventually.ts";
-import { connOf } from "./fake-actor.ts";
+import { callFrom } from "./fake-actor.ts";
 import { addUser, townDb } from "./memory-sql.ts";
 
 // The bar tab chalkboard reads `town.regulars`: this week's top five, and last week's winner for the crown.
@@ -19,12 +18,7 @@ test("the regulars board carries last week's winner next to this week's top", as
   const today = dayKey(Date.now());
   const lastWeek = lastWeekOf(today).from;
   const actions = town.config.actions!;
-  const inside = connOf({ kind: "internal" });
-  const internal = {
-    conn: inside.conn,
-    db: sql,
-    vars: { callers: inside.callers, serial: serial(), dirty: new Set() },
-  };
+  const internal = callFrom({ kind: "internal" }, sql, { dirty: new Set() });
   // Last week bob beat ada; this week ada has the time and bob the crown.
   await actions.tavernMinutes!(internal as never, addDays(lastWeek, 1), [
     [1, 90, 1],
@@ -35,12 +29,7 @@ test("the regulars board carries last week's winner next to this week's top", as
     [1, 60, 1],
     [2, 35, 1],
   ]);
-  const ada = connOf({ kind: "user", userId: 1, via: "token" });
-  const asAda = {
-    conn: ada.conn,
-    db: sql,
-    vars: { callers: ada.callers, regulars: null },
-  };
+  const asAda = callFrom({ kind: "user", userId: 1, via: "token" }, sql, { regulars: null });
   const board = await eventually(async () => {
     const b = await actions.regulars!(asAda as never);
     expect(b.last).toEqual({ userId: 2, name: "bob" });

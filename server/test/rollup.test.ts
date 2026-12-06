@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import type { Client } from "rivetkit/client";
 import { migrateEvents, report, requeueEveryDay } from "../src/actors/player.ts";
-import type { registry } from "../src/actors/registry.ts";
 import type { ActivityDay } from "../src/actors/town.ts";
 import { flushUsageReports } from "../src/usage-reports.ts";
+import { fakeClient } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
 
 test("the rollup carries sessions, subagents, hours by world clock and tokens by source", async () => {
@@ -38,17 +37,14 @@ test("the rollup carries sessions, subagents, hours by world clock and tokens by
     // A prompt isn't an active bucket.
     add(winter, "2026-01-15", "claude_code", "w1", null, 0, "user");
     let activity: ActivityDay[] = [];
-    const client = {
+    const client = fakeClient({
       town: {
-        getOrCreate: () => ({
-          report: async (_i: number, _d: string[], _u: unknown, a: ActivityDay[]) => {
-            activity = a;
-          },
-        }),
+        report: async (_i: number, _d: string[], _u: unknown, a: ActivityDay[]) => {
+          activity = a;
+        },
       },
-      world: { getOrCreate: () => ({ activity: async () => {} }) },
-      arcade: { getOrCreate: () => ({}) },
-    } as unknown as Client<typeof registry>;
+      world: { activity: async () => {} },
+    });
     await report(sql, client, 7, ["2026-01-15", "2026-07-01", "2026-03-03"], summer + 3_600_000);
     const day = (d: string) => activity.find((a) => a.day === d)!;
     const july = day("2026-07-01");

@@ -7,7 +7,7 @@ import { world } from "../src/actors/world.ts";
 import { migrateGraveyard } from "../src/graveyard.ts";
 import { bag, grantRewards, placed, takeOut } from "../src/town/coins.ts";
 import { eventually } from "./eventually.ts";
-import { connOf } from "./fake-actor.ts";
+import { callFrom, fakeClient, wakingTown } from "./fake-actor.ts";
 import { addUser, memorySql, townDb } from "./memory-sql.ts";
 import { admit, HOUR, rich, signUp, veteran } from "./rivet.ts";
 import { connect, drop, walk } from "./world-client.ts";
@@ -124,12 +124,7 @@ describe("drops", () => {
     await grantRewards(sql, 7, 10, 0);
     const id = await takeOut(sql, 7, "pet.1", 0);
     await placed(sql, { id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7, at: 0 });
-    const inside = connOf({ kind: "internal" });
-    const seed = await town.config.actions!.seed({
-      conn: inside.conn,
-      vars: { callers: inside.callers },
-      db: sql,
-    } as never);
+    const seed = await town.config.actions!.seed(callFrom({ kind: "internal" }, sql) as never);
     // What it had before sleeping isn't kept: a ghost of a drop whose call failed goes.
     setDrops("inn", [{ id: id + 100, item: "pet.2", room: "inn", x: 1, y: 1, by: 7, at: 0 }]);
     // The world's own database: the graveyard it keeps (`graveyard.ts`).
@@ -141,16 +136,7 @@ describe("drops", () => {
       conns: new Map(),
       // Asleep again at once: its loop is another test's.
       abortSignal: AbortSignal.abort(),
-      client: () => {
-        const actor = {
-          getOrCreate: () => ({
-            seed: async () => seed,
-            pokerRelease: async () => 0,
-            rouletteRefund: async () => 0,
-          }),
-        };
-        return { town: actor, world: actor, arcade: actor };
-      },
+      client: () => wakingTown(seed),
     } as never);
     expect([mapOf("office:7").at(5, 3), mapOf("office:7").at(5, 4)]).toEqual(["d", "c"]);
     expect(DROPS.get("inn")).toEqual([{ id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7, at: 0 }]);
@@ -178,20 +164,18 @@ describe("drops", () => {
       drops.push(d);
     }
     setDrops("inn", drops);
-    const inside = connOf({ kind: "internal" });
-    const inWorld = {
-      conn: inside.conn,
-      vars: { state: { players: {} }, callers: inside.callers, dirty: new Set(), tabs: new Map() },
-    };
-    const actor = {
-      getOrCreate: () => ({
-        removeDrops: (ids: number[]) => world.config.actions!.removeDrops(inWorld as never, ids),
-      }),
-    };
+    const inWorld = callFrom({ kind: "internal" }, undefined, {
+      state: { players: {} },
+      dirty: new Set(),
+      tabs: new Map(),
+    });
+    const client = fakeClient({
+      world: { removeDrops: (ids: number[]) => world.config.actions!.removeDrops(inWorld as never, ids) },
+    });
     await town.config.actions!.sweep({
       db: sql,
       vars: { raids: null, serial: serial() },
-      client: () => ({ town: actor, world: actor, arcade: actor }),
+      client: () => client,
     } as never);
     expect(DROPS.get("inn")).toEqual([drops[1]!]);
     expect(await bag(sql, 7)).toEqual([{ item: "pet.1", count: 1 }]);

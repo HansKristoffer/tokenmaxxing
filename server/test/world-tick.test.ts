@@ -3,20 +3,14 @@ import { type Moves, readMoves } from "@tokenmaxxing/core/world.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { world } from "../src/actors/world.ts";
 import { eventually } from "./eventually.ts";
+import { wakingTown } from "./fake-actor.ts";
 
 /** A database with nothing in it, and `town` with nobody: what a fake world wakes on. */
 const db: TxSql = {
   execute: async () => [],
   transaction: (fn) => fn(db),
 };
-const main = {
-  getOrCreate: () => ({
-    seed: async () => ({ companies: [], players: [], offices: {}, drops: [] }),
-    pokerRelease: async () => 0,
-    rouletteRefund: async () => 0,
-  }),
-};
-const client = () => ({ town: main, world: main, arcade: main });
+const client = () => wakingTown();
 const createVars = (
   world.config as unknown as { createVars: (c: object) => Promise<Record<string, unknown>> }
 ).createVars;

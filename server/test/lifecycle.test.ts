@@ -1,10 +1,10 @@
 import { expect, jest, spyOn, test } from "bun:test";
 import { RivetError } from "rivetkit";
-import type { Client } from "rivetkit/client";
-import type { registry } from "../src/actors/registry.ts";
 import { authenticate, serial, type TxSql, waitForTick } from "../src/actors/shared.ts";
 import { eventually } from "./eventually.ts";
-import { connOf, unsaved } from "./fake-actor.ts";
+import { connOf, fakeClient, unsaved, wakingTown } from "./fake-actor.ts";
+
+const TOKEN = `1.${"a".repeat(43)}`;
 
 test("shutdown cancels a pending tick before it can touch actor state", async () => {
   const controller = new AbortController();
@@ -15,43 +15,77 @@ test("shutdown cancels a pending tick before it can touch actor state", async ()
   expect(await waitForTick(new AbortController().signal, 1)).toBe(true);
 });
 
+/** A player whose `verify` answers when `answer` is called, counting how often it was asked. */
+function slowPlayer() {
+  let asked = 0;
+  let answer: (via: string | null) => void = () => {};
+  const client = fakeClient({
+    player: {
+      verify: () => {
+        asked++;
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    },
+  });
+  return { client, asked: () => asked, answer: (via: string | null) => answer(via) };
+}
+
+test("a burst of connections with one token asks its player once", async () => {
+  const p = slowPlayer();
+  const cache = new Map();
+  const calls = [1, 2, 3].map(() => authenticate({ token: TOKEN }, p.client, cache));
+  p.answer("device");
+  for (const caller of await Promise.all(calls))
+    expect(caller).toMatchObject({ kind: "user", via: "device" });
+  expect(p.asked()).toBe(1);
+});
+
+test("once answered, the next miss asks again: a revoked token is refused", async () => {
+  const p = slowPlayer();
+  const cache = new Map();
+  const first = authenticate({ token: TOKEN }, p.client, cache);
+  p.answer("device");
+  await first;
+  cache.clear(); // the minute is up
+  const second = authenticate({ token: TOKEN }, p.client, cache);
+  p.answer(null);
+  await expect(second).rejects.toMatchObject({ code: "unauthorized" });
+  expect(p.asked()).toBe(2);
+});
+
 test("a credential-verification outage does not become an invalid token", async () => {
   const failure = new Error("callback_timed_out");
   const cache = new Map();
-  const client = {
+  const client = fakeClient({
     player: {
-      get: () => ({
-        verify: async () => {
-          throw failure;
-        },
-      }),
+      verify: async () => {
+        throw failure;
+      },
     },
-  } as unknown as Client<typeof registry>;
-  await expect(authenticate({ token: `1.${"a".repeat(43)}` }, client, cache)).rejects.toBe(failure);
+  });
+  await expect(authenticate({ token: TOKEN }, client, cache)).rejects.toBe(failure);
   expect(cache.size).toBe(0);
 });
 
 test("a deleted player still rejects its token without retrying an outage", async () => {
-  const client = {
+  const client = fakeClient({
     player: {
-      get: () => ({
-        verify: async () => {
-          throw new RivetError("actor", "not_found", "deleted");
-        },
-      }),
+      verify: async () => {
+        throw new RivetError("actor", "not_found", "deleted");
+      },
     },
-  } as unknown as Client<typeof registry>;
-  await expect(authenticate({ token: `1.${"a".repeat(43)}` }, client, new Map())).rejects.toMatchObject({
+  });
+  await expect(authenticate({ token: TOKEN }, client, new Map())).rejects.toMatchObject({
     code: "unauthorized",
   });
 });
 
 test("a busy player keeps a recently checked token working, but not a revoked one", async () => {
-  const token = `1.${"a".repeat(43)}`;
+  const token = TOKEN;
   let verify: () => Promise<unknown> = async () => "device";
-  const client = { player: { get: () => ({ verify: () => verify() }) } } as unknown as Client<
-    typeof registry
-  >;
+  const client = fakeClient({ player: { verify: () => verify() } });
   const cache = new Map();
   await authenticate({ token }, client, cache);
   cache.get(token).until = Date.now() - 1; // the minute is up
@@ -93,13 +127,10 @@ test("a match saved as over but never finished still pays out when it wakes", as
   const game = { ...tokenmaxxing.setup([1, 2], 0, { minutes: 15 }, now - 3_600_000), phase: "over" };
   game.tokens = { 1: 500, 2: 100 };
   const finished: unknown[] = [];
-  const client = {
-    arcade: {
-      getOrCreate: () => ({ finished: async (_id: number, outcome: unknown) => finished.push(outcome) }),
-    },
-    world: { getOrCreate: () => ({ gameStatus: async () => {}, callout: async () => {} }) },
-    town: { getOrCreate: () => ({}) },
-  } as unknown as Client<typeof registry>;
+  const client = fakeClient({
+    arcade: { finished: async (_id: number, outcome: unknown) => finished.push(outcome) },
+    world: { gameStatus: async () => {}, callout: async () => {} },
+  });
   const state = {
     id: 5,
     game: "tokenmaxxing",
@@ -148,10 +179,6 @@ test("a database error while the tick sends a snapshot is logged, not fatal", as
     },
     transaction: (fn) => fn(db),
   };
-  const town = { seed: async () => ({ companies: [], players: [], offices: {}, drops: [] }) };
-  const actor = {
-    getOrCreate: () => ({ ...town, pokerRelease: async () => 0, rouletteRefund: async () => 0 }),
-  };
   const vars = await (world.config as unknown as { createVars: (c: object) => Promise<object> }).createVars({
     db,
   });
@@ -166,7 +193,7 @@ test("a database error while the tick sends a snapshot is logged, not fatal", as
     },
     db,
     conns: new Map(),
-    client: () => ({ town: actor, world: actor, arcade: actor }),
+    client: () => wakingTown(),
     broadcast: () => {},
     abortSignal: controller.signal,
   };
@@ -188,17 +215,14 @@ test("a refund failing in the arcade's sweep doesn't stop the next sweep", async
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   const controller = new AbortController();
   let refunds = 0;
-  const client = {
+  const client = fakeClient({
     town: {
-      getOrCreate: () => ({
-        refund: async () => {
-          if (++refunds === 1) throw new Error("town is down");
-        },
-      }),
+      refund: async () => {
+        if (++refunds === 1) throw new Error("town is down");
+      },
     },
-    world: { getOrCreate: () => ({ notify: async () => {} }) },
-    arcade: { getOrCreate: () => ({}) },
-  } as unknown as Client<typeof registry>;
+    world: { notify: async () => {} },
+  });
   // Opened 11 minutes ago and never started: the sweep closes it and refunds the stake.
   const table = { id: 1, game: "spr", host: 1, stake: 10, seats: 2, split: "all", open: true, options: {} };
   const sweeps = sweeper();
@@ -263,16 +287,10 @@ function sweeper() {
 async function arcadeWith(matches: Record<string, object>) {
   const { arcade } = await import("../src/actors/arcade.ts");
   const calls: string[] = [];
-  const client = {
-    town: { getOrCreate: () => ({ refund: async (ref: string) => calls.push(`refund ${ref}`) }) },
-    world: {
-      getOrCreate: () => ({
-        release: async (id: number) => calls.push(`release ${id}`),
-        notify: async () => {},
-      }),
-    },
-    arcade: { getOrCreate: () => ({}) },
-  } as unknown as Client<typeof registry>;
+  const client = fakeClient({
+    town: { refund: async (ref: string) => calls.push(`refund ${ref}`) },
+    world: { release: async (id: number) => calls.push(`release ${id}`), notify: async () => {} },
+  });
   const controller = new AbortController();
   const sweeps = sweeper();
   const inside = connOf({ kind: "internal" });
