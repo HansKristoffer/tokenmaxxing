@@ -6,7 +6,7 @@
  */
 import { sumBy } from "hanzio";
 import { compact, plural } from "./format.ts";
-import { random } from "./games/random.ts";
+import { random, seedOf } from "./games/random.ts";
 
 /**
  * The first world day paid by these rules. Every day before it keeps the old rule (`legacyQuestCoins`), so
@@ -249,13 +249,6 @@ export interface DayQuest {
   id: string;
   target: number;
 }
-
-/** A small stable hash of a key, for seeding. */
-const seedOf = (s: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
 
 /** The share of days whose tier-1 quest is an in-town one. */
 const TOWN_SHARE = 0.3;

@@ -5,7 +5,7 @@
  * (`server/src/town/street.ts`).
  */
 import { compact, fill } from "./format.ts";
-import { random } from "./games/random.ts";
+import { random, seedOf, shuffle } from "./games/random.ts";
 import { addDays } from "./range.ts";
 
 /** What the paper can write about one world day. Nulls are things that didn't happen. */
@@ -358,22 +358,6 @@ const CORNERS: Corner[] = [
   },
   { kicker: "Advice", text: "Tip of the day: read the error. No, the whole thing. Yes, the bit at the top." },
 ];
-
-/** A day key as a seed: the same paper for everyone, a different one tomorrow. */
-function seedOf(day: string): number {
-  let h = 2166136261;
-  for (const ch of day) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return h >>> 0;
-}
-
-function shuffle<T>(list: readonly T[], rand: () => number): T[] {
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
 
 /** The change from `before` to `now` as a fraction, or null when `before` gives nothing to compare to. */
 const change = (now: number, before: number): number | null => (before > 0 ? now / before - 1 : null);

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { random, shuffle } from "../src/games/random.ts";
 import {
   champion,
   IDLE_MS,
@@ -6,7 +7,6 @@ import {
   makeBracket,
   report,
   roundName,
-  shuffle,
   startDue,
   startsAt,
   TOURNAMENT_GAMES,
@@ -24,8 +24,8 @@ describe("tournament rules", () => {
   });
 
   test("shuffle is deterministic and keeps everyone", () => {
-    expect(shuffle(ids(8), 5)).toEqual(shuffle(ids(8), 5));
-    expect([...shuffle(ids(8), 5)].sort()).toEqual(ids(8));
+    expect(shuffle(ids(8), random(5))).toEqual(shuffle(ids(8), random(5)));
+    expect([...shuffle(ids(8), random(5))].sort()).toEqual(ids(8));
   });
 
   test("start: full, or 5 minutes with at least 4", () => {

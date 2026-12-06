@@ -1,5 +1,5 @@
 import { GAMES } from "./games/index.ts";
-import { random } from "./games/random.ts";
+import { random, shuffle } from "./games/random.ts";
 import type { GameId } from "./games/types.ts";
 
 /**
@@ -49,24 +49,13 @@ export const startDue = (t: TournamentState, now: number): boolean =>
 export const startsAt = (t: TournamentState): number | null =>
   t.players.length >= MIN_PLAYERS ? t.createdAt + WAIT_MS : null;
 
-/** The same order for the same seed (mulberry32). */
-export function shuffle<T>(items: readonly T[], seed: number): T[] {
-  const out = [...items];
-  const next = random(seed);
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(next() * (i + 1));
-    [out[i], out[j]] = [out[j]!, out[i]!];
-  }
-  return out;
-}
-
 /**
  * A shuffled bracket for 4 to 8 players: four of them or fewer play in a bracket of four, more in eight.
  * ponytail: seats beyond the signed-up players are byes, spread so no one gets two; random, not ranked.
  */
 export function makeBracket(players: readonly number[], seed: number): Bracket {
   const size: Size = players.length <= 4 ? 4 : 8;
-  const order = shuffle(players, seed);
+  const order = shuffle(players, random(seed));
   const half = size / 2;
   const first: Pairing[] = Array.from({ length: half }, (_, i) => ({
     a: order[i] ?? null,
