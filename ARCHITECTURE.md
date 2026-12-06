@@ -237,10 +237,16 @@ events can't double count.
 - **The page may ask the app only for a few things** (sign in, app updates, a link line), only from the server's
   origin: the capability is added in `lib.rs` because it names the server, and every other app command is denied.
   The server URL is baked in at build time (`TOKENMAXXING_SERVER_URL`); a release build refuses to build without it.
-- **Linked computers** run the same `Helper` as the app through `app/helper/src/cli.ts`, as a LaunchAgent or a
-  `systemd --user` unit (`service.ts`). `/install.sh` (`server/src/install.sh`) fetches the binary for the OS and
-  checks it against the release's `SHA256SUMS`.
 - **Android** (`app/android/`) is a WebView of `/play` with QR pairing; it syncs nothing.
+
+### Linked computers
+
+A second computer running agents syncs into the same player with a sync-only token (see _Auth_). It runs the same
+`Helper` as the app through the CLI (`app/helper/src/cli.ts`), as a LaunchAgent or a `systemd --user` unit
+(`service.ts`) that removes itself once its token is revoked. `/install.sh` (`server/src/install.sh`, served with the
+server's origin filled in) fetches the binary for the OS and CPU and checks it against the latest release's
+`SHA256SUMS`. Your own card lists your computers and removes them (`web/src/hud/Computers.tsx`); only the app's
+window can make a link code.
 
 ## Rules worth knowing before a change
 
