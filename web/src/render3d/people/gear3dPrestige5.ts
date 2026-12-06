@@ -1,15 +1,15 @@
 /**
- * Prestige track 5's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Prismatic. Loaded by
- * `gear3dPrestige.ts`, it adds the Prismatic crown to the shop's `HAT_BUILDERS` by name, and pulls in the body
- * (`gear3dPrestige5Body.ts`: the regalia and the Aurora wings) and aura (`gear3dPrestige5Aura.ts`) halves. Same
+ * Prestige track 5's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Prismatic. This file adds the
+ * Prismatic crown to `GEAR`; the body (`gear3dPrestige5Body.ts`: the regalia and the Aurora wings) and aura
+ * (`gear3dPrestige5Aura.ts`) halves add theirs. Same
  * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
  * head draws every ball as a cube.
  */
 import * as THREE from "three";
 import type { Model } from "../kit/kit.ts";
+import { band, type Ctx, lit } from "./gear3dHead.ts";
 import { shimmer } from "./gear3dPrestige5Aura.ts";
-import "./gear3dPrestige5Body.ts";
-import { band, COVERS_HAIR, type Ctx, HAT_BUILDERS, lit } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox, roundAt } from "./voxgear.ts";
 
 const PEARL = "#f4f0ff";
@@ -74,5 +74,7 @@ function prismaticCrown(m: Model, c: Ctx): void {
   });
 }
 
-Object.assign(HAT_BUILDERS, { "Prismatic crown": prismaticCrown });
-COVERS_HAIR.add("Prismatic crown");
+addGear({
+  // Prismatic crown
+  "hat.704": { coversHair: true, build: prismaticCrown },
+});

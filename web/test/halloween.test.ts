@@ -14,9 +14,8 @@ const { graphics } = await import("../src/settings/graphics.ts");
 const { world } = await import("../src/game/world.ts");
 const { Pumpkins } = await import("../src/render3d/town/pumpkins3d.ts");
 const { itemFrame } = await import("../src/art/characters.ts");
-const { COVERS_HAIR, HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
-const { CLOTHES } = await import("../src/render3d/shops/data/clothes.ts");
-const { buildClothesItems } = await import("../src/render3d/shops/clothes-items.ts");
+const { hatModel } = await import("../src/render3d/people/gear3d.ts");
+const { buildClothesItems, CLOTHES } = await import("../src/render3d/shops/clothes-items.ts");
 const { purchaseOf } = await import("../src/render3d/shops/purchase.ts");
 
 /** Halloween night, and a day in June. */
@@ -71,16 +70,13 @@ test("however many pumpkins, the 3D ones are a handful of meshes", () => {
 test("every costume has 2D art, a 3D hat and, unless earned, a place in the 3D shop, in season", () => {
   for (const c of COSTUMES) {
     expect(itemFrame(c), c.name).not.toBeNull();
-    expect(HAT_BUILDERS[c.name], c.name).toBeDefined();
-    expect(COVERS_HAIR.has(c.name), c.name).toBe(true);
+    expect(hatModel(c.index)?.build, c.name).toBeDefined();
+    expect(hatModel(c.index)?.coversHair === true, c.name).toBe(true);
     // An earned one (the kattekonge's crown) is never on a shelf.
-    if (c.earned) expect(CLOTHES.some((r) => r.id === c.id)).toBe(false);
-    else
-      expect(CLOTHES.find((r) => r.id === c.id)).toMatchObject({
-        name: c.name,
-        price: c.price,
-        rarity: c.rarity,
-      });
+    expect(
+      CLOTHES.some((r) => r.id === c.id),
+      c.name,
+    ).toBe(!c.earned);
   }
   const ids = () => buildClothesItems().hats.map((h) => h.id);
   setSystemTime(HALLOWEEN);

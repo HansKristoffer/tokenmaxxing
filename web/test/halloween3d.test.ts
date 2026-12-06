@@ -10,7 +10,6 @@ Object.assign(globalThis.location, { origin: "http://localhost" });
 const { HalloweenTown3d } = await import("../src/render3d/town/halloween3d.ts");
 const { gerdaModel } = await import("../src/render3d/town/halloween3d-models.ts");
 const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
-const { HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
 const { graphics } = await import("../src/settings/graphics.ts");
 
 const NIGHT = new Date("2026-10-31T20:00:00Z");
@@ -83,7 +82,6 @@ test("Gerda's model is the Halloween NPC's and has a tick that runs", () => {
   (m.userData.tick as (t: number) => void)(1);
 });
 
-test("the three hats have builders, and the lawn has stones for each kind", () => {
-  for (const name of ["Witch hat", "Ghost sheet", "Bat ears"]) expect(HAT_BUILDERS[name], name).toBeDefined();
+test("the lawn has stones for each kind", () => {
   expect(new Set(EXTRA_STONES.map((s) => s.kind))).toEqual(new Set(["round", "cross", "slab"]));
 });

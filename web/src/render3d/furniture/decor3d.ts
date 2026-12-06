@@ -1,8 +1,8 @@
 /**
  * Office decor in 3D: every wallpaper and floor of the 2D game (`core/src/decor.ts`, art in
  * `web/src/art/tiles.ts` on pr/company-house) as a painted texture, plus the three office sizes
- * (`core/src/office.ts`). The texture painters are ports of the 2D tile painters, 16 texels per tile.
- * Ids, names, prices and unlock levels are a snapshot of decor.ts.
+ * (`core/src/office.ts`). The texture painters follow the 2D tile painters, 16 texels per tile.
+ * Ids are decor.ts's.
  */
 import { RepeatWrapping, type Texture } from "three";
 import { C } from "../../art/palette.ts";
@@ -11,7 +11,7 @@ import type { Room } from "../rooms/room.ts";
 
 const TILE = 16;
 
-/** Same hash as the 2D tiles, so the speckles land where they do in the sprites. */
+/** The textures' own speckle hash; it is not `hash` in `art/pixels.ts`, so the speckles fall elsewhere than in 2D. */
 function hash(x: number, y: number, s = 0): number {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 2147483647);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -222,11 +222,6 @@ const WALL_ART = {
 
 interface Look {
   id: string;
-  name: string;
-  /** Coins; 0 for the plain one and for earned ones. */
-  price: number;
-  /** Earned at this level and never sold. */
-  level?: number;
   /** The colour of the thumbnail and (floors) of the slab's sides. */
   color: string;
   /** A fresh texture. */
@@ -236,17 +231,8 @@ interface Look {
 }
 
 const FLOOR_SPAN = 4;
-const floorLook = (
-  id: keyof typeof FLOOR_ART,
-  name: string,
-  price: number,
-  color: string,
-  level?: number,
-): Look => ({
+const floorLook = (id: keyof typeof FLOOR_ART, color: string): Look => ({
   id,
-  name,
-  price,
-  level,
   color,
   span: FLOOR_SPAN,
   texture: () => {
@@ -265,35 +251,24 @@ const floorLook = (
 export const FLOORS: readonly Look[] = [
   {
     id: "boards",
-    name: "Boards",
-    price: 0,
     color: C.floor,
     span: FLOOR_SPAN,
     texture: () => planks(C.floor, FLOOR_SPAN),
   },
-  floorLook("linoleum", "Linoleum", 60, "#7fa88a"),
-  floorLook("parquet", "Parquet", 150, "#8a5733"),
-  floorLook("fiskebenet", "Fiskebenet", 270, "#dcc08e"),
-  floorLook("checker", "Checker", 450, "#8d8d90"),
-  floorLook("terrazzo", "Terrazzo", 90, "#e9e2d6"),
-  floorLook("klinker", "Klinker", 135, "#b4634a"),
-  floorLook("datacentre", "Server room", 210, "#9aa3ae"),
-  floorLook("douglas", "Douglas planks", 360, "#e3cba3"),
-  floorLook("bornholm", "Bornholm cobble", 0, "#6a6f78", 40),
+  floorLook("linoleum", "#7fa88a"),
+  floorLook("parquet", "#8a5733"),
+  floorLook("fiskebenet", "#dcc08e"),
+  floorLook("checker", "#8d8d90"),
+  floorLook("terrazzo", "#e9e2d6"),
+  floorLook("klinker", "#b4634a"),
+  floorLook("datacentre", "#9aa3ae"),
+  floorLook("douglas", "#e3cba3"),
+  floorLook("bornholm", "#6a6f78"),
 ];
 
 const WALL_COLS = 2;
-const wallLook = (
-  id: keyof typeof WALL_ART,
-  name: string,
-  price: number,
-  color: string,
-  level?: number,
-): Look => ({
+const wallLook = (id: keyof typeof WALL_ART, color: string): Look => ({
   id,
-  name,
-  price,
-  level,
   color,
   span: WALL_COLS,
   texture: () => {
@@ -313,21 +288,19 @@ const wallLook = (
 export const WALLPAPERS: readonly Look[] = [
   {
     id: "plain",
-    name: "Cream panels",
-    price: 0,
     color: C.wall,
     span: 1,
     texture: () => wallpaper(C.wall, C.wallDark),
   },
-  wallLook("hygge", "Hygge", 60, "#f5e3bd"),
-  wallLook("nyhavn", "Nyhavn", 120, "#c8503c"),
-  wallLook("rundetaarn", "Rundetårn", 180, "#a14d3b"),
-  wallLook("jacobsen", "Arne Jacobsen", 240, "#9fb59a"),
-  wallLook("skagen", "Skagen yellow", 90, "#f3d983"),
-  wallLook("hammershoi", "Hammershøi", 150, "#a9b3bd"),
-  wallLook("terminal", "Terminal", 210, "#10151a"),
-  wallLook("kanban", "Kanban", 330, "#b88a58"),
-  wallLook("tivoli", "Tivoli", 0, "#1f2a54", 25),
+  wallLook("hygge", "#f5e3bd"),
+  wallLook("nyhavn", "#c8503c"),
+  wallLook("rundetaarn", "#a14d3b"),
+  wallLook("jacobsen", "#9fb59a"),
+  wallLook("skagen", "#f3d983"),
+  wallLook("hammershoi", "#a9b3bd"),
+  wallLook("terminal", "#10151a"),
+  wallLook("kanban", "#b88a58"),
+  wallLook("tivoli", "#1f2a54"),
 ];
 
 // MARK: Applying

@@ -4,7 +4,6 @@ import {
   approach,
   crowdOffset,
   hopHeight,
-  isMoving,
   keyDirection,
   poseOf,
   turnToward,
@@ -48,12 +47,6 @@ test("a hop rises and falls, then is over", () => {
   expect(hopHeight(0.5)).toBeGreaterThan(0.4);
   expect(hopHeight(1)).toBe(0);
   expect(hopHeight(5)).toBe(0);
-});
-
-test("walking is told from standing by speed", () => {
-  expect(isMoving(0.1, 0, 16)).toBe(true);
-  expect(isMoving(0.001, 0, 16)).toBe(false);
-  expect(isMoving(1, 1, 0)).toBe(false);
 });
 
 test("keys keep their place on screen when the view is turned", () => {

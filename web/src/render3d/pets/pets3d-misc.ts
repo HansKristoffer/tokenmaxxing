@@ -5,12 +5,22 @@
 import type * as THREE from "three";
 import { light } from "../furniture/furniture.ts";
 import { Model, type V3 } from "../kit/kit.ts";
-import { bake, type Cell, darken, eye, Grid, hash, lighten, mix, type Rig, VOX } from "./petvox.ts";
+import {
+  bake,
+  type Cell,
+  DARK,
+  darken,
+  eye,
+  GLINT,
+  Grid,
+  hash,
+  lighten,
+  mix,
+  type Rig,
+  SIDES,
+  U,
+} from "./petvox.ts";
 
-const SIDES = [-1, 1] as const;
-const U = (n: number) => n * VOX;
-const DARK = "#14101c";
-const GLINT = "#f4f6ff";
 const mixed = (a: string, b: string, p: Pick<Cell, "x" | "y" | "z">, seed: number, k = 0.3) =>
   hash(p.x, p.y, p.z, seed) < k * 0.8 ? mix(a, b, 0.55) : a;
 
@@ -420,7 +430,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   });
   const nose = Math.round(9.4 * hk);
   // Nostrils with a glowing ember.
-  for (const sd of SIDES) hg.set(sd, Math.round(1.1 * hk), nose, "*" + d.n);
+  for (const sd of SIDES) hg.set(sd, Math.round(1.1 * hk), nose, `*${d.n}`);
   // Horns and ear fins.
   const horn = new Grid();
   horn.tube(
@@ -464,7 +474,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   }
   // An ember flame in the nostrils.
   const flameG = new Grid();
-  flameG.set(0, 0, 0, "*" + d.n);
+  flameG.set(0, 0, 0, `*${d.n}`);
   flameG.set(0, 1, 0, "*#fff2a8");
   const flame = bake(flameG, { flat: true });
   flame.position.set(0, U(1.6 * hk), U(nose + 1));
@@ -575,7 +585,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   }
   const ty = 1;
   const tz = -tl - 0.5;
-  if (baby) tg.ell(0, ty, tz - 1, 1.5, 1.5, 2.2, "*" + d.n, 2);
+  if (baby) tg.ell(0, ty, tz - 1, 1.5, 1.5, 2.2, `*${d.n}`, 2);
   else {
     for (let i = 0; i < 4; i++) tg.box(-i, i, ty, ty, tz - 2 - i * 1.0, tz - 2 - i * 1.0, bone ? d.g : d.y);
     tg.box(-1, 1, ty, ty, tz - 6, tz - 6, bone ? d.g : d.y);

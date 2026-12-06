@@ -292,7 +292,7 @@ export class Midsommer3d {
 /** Birgit, the båltaler: a long-haired woman in a long dress with a flower wreath, a sheet of speech in her hand. */
 export function baltalerModel(_npc: FestiveNpc): THREE.Object3D {
   const root = new THREE.Group();
-  const av = new Avatar(lookFrom2D(BALTALER_LOOK), "voxel");
+  const av = new Avatar(lookFrom2D(BALTALER_LOOK));
   av.expression = "happy";
   av.pose = "wave";
   root.add(av.root);

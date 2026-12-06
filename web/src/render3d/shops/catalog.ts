@@ -6,9 +6,9 @@
  * world's walking, seats and portals all work in them.
  */
 
+import { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
-import { GameMap } from "../data/maps.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { type Model, type Tick, ticks, withTicks } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";

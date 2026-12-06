@@ -7,8 +7,21 @@
  */
 import type * as THREE from "three";
 import { Model, type V3 } from "../kit/kit.ts";
-import { type Built, DARK, GLINT, joint, put, SIDES, speckle, U } from "./pets3d-night.ts";
-import { type Cell, eye, Grid, hash, mix } from "./petvox.ts";
+import {
+  type Built,
+  type Cell,
+  DARK,
+  eyePair,
+  GLINT,
+  Grid,
+  hash,
+  joint,
+  mix,
+  put,
+  SIDES,
+  speckle,
+  U,
+} from "./petvox.ts";
 
 /** A leg that hangs from its hip joint (cells), `len` long, `w` wide, with a hoof or paw on the end. */
 function leg(
@@ -95,13 +108,7 @@ function raven(parent: Model, at: V3, k: number, seed: number) {
   hg.set(0, -1, 7, "#3a3846");
   put(head, hg, [0, 0, 0], seed + 3);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([["#e6dcff"]]);
-    e.rotation.y = s * 1.2;
-    e.position.set(U(s * 2.65), U(0.3), U(1.4));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(...eyePair(head, 2.65, 0.3, 1.4, [["#e6dcff"]], 1.2));
   root.scale.setScalar(k);
   return { root, head, eyes, feet };
 }
@@ -220,16 +227,19 @@ export function ratatoskr(): Built {
   hg.paint((c) => (c.t > 0.5 && c.c === RUST ? speckle(c, RUST, RUST_D, 9, 0.35) : c.c));
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.rotation.y = s * 0.5;
-    e.position.set(U(s * 2.3), U(0.8), U(2.7));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      2.3,
+      0.8,
+      2.7,
+      [
+        [DARK, DARK],
+        [DARK, GLINT],
+      ],
+      0.5,
+    ),
+  );
   // The great tail: an S of rust fluff, ringed, curling up over the back.
   const tail = joint(body, [0, 5, -4]);
   const tg = new Grid();
@@ -351,16 +361,19 @@ export function tanngrisnir(): Built {
   jg.box(0, 0, -3.6, -2.4, 3, 3, "#cbbd9c");
   put(jaw, jg, [0, 0, 0], 3);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      ["#e8b840", "#e8b840"],
-      [DARK, "#e8b840"],
-    ]);
-    e.rotation.y = s * 0.65;
-    e.position.set(U(s * 2.6), U(0.9), U(2.6));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      2.6,
+      0.9,
+      2.6,
+      [
+        ["#e8b840", "#e8b840"],
+        [DARK, "#e8b840"],
+      ],
+      0.65,
+    ),
+  );
   const tail = joint(body, [0, 14, -8.5]);
   return {
     rig: {
@@ -441,13 +454,7 @@ export function hildisvini(): Built {
   }
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([[DARK, GLINT]]);
-    e.rotation.y = s * 0.2;
-    e.position.set(U(s * 2.5), U(1.2), U(3.4));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(...eyePair(head, 2.5, 1.2, 3.4, [[DARK, GLINT]], 0.2));
   const tail = joint(body, [0, 9, -6.2]);
   const tg = new Grid();
   for (const [x, y, z] of [
@@ -550,16 +557,19 @@ export function sleipnir(): Built {
   hg.box(0, 0, 2.4, 3, 1.2, 3.2, MANE);
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.rotation.y = s * 0.5;
-    e.position.set(U(s * 3.1), U(0.8), U(1.6));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      3.1,
+      0.8,
+      1.6,
+      [
+        [DARK, DARK],
+        [DARK, GLINT],
+      ],
+      0.5,
+    ),
+  );
   const tail = joint(body, [0, 12.5, -8.5]);
   const tg = new Grid();
   tg.tube(
@@ -644,16 +654,19 @@ export function fenrir(): Built {
   }
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [AMBER, AMBER],
-      [DARK, AMBER],
-    ]);
-    e.rotation.y = s * 0.3;
-    e.position.set(U(s * 2.3), U(1), U(3.4));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      2.3,
+      1,
+      3.4,
+      [
+        [AMBER, AMBER],
+        [DARK, AMBER],
+      ],
+      0.3,
+    ),
+  );
   // Gleipnir: a thread of light round the neck and out behind along the ground, much too thin to hold anything.
   const thread = joint(body, [0, 0, 0]);
   const th = new Grid();

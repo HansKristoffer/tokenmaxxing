@@ -2,7 +2,7 @@
  * Shared pieces of the pet store: animated pets, price tags, labels that face the camera, fences and the
  * small props (bowls, toys, a crown) the fixtures are dressed with.
  */
-import * as THREE from "three";
+import type * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { canvasTexture, glass, glow, Model, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
@@ -54,92 +54,6 @@ export function animate(pet: Pet3D, seed: number, mood: Mood, transient = false)
     },
     transient,
   );
-}
-
-/** A camera-facing quad (a Mesh, so the outline pass leaves it out). */
-function billboard(w: number, h: number, tex: THREE.Texture): THREE.Mesh {
-  const q = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
-  );
-  q.onBeforeRender = (_r, _s, camera) => q.quaternion.copy(camera.quaternion);
-  q.renderOrder = 6;
-  return q;
-}
-
-/** A name chip floating over a character. */
-export function nameChip(text: string, sub: string): THREE.Mesh {
-  const tex = canvasTexture(
-    160,
-    44,
-    (g) => {
-      g.fillStyle = "rgba(43,36,51,0.88)";
-      g.beginPath();
-      g.roundRect(0, 0, 160, 44, 12);
-      g.fill();
-      g.fillStyle = "#ffe28a";
-      g.font = "800 17px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(text, 80, 15);
-      g.fillStyle = "#a8dcf7";
-      g.font = "600 12px system-ui, sans-serif";
-      g.fillText(sub, 80, 33);
-    },
-    true,
-  );
-  return billboard(0.8, 0.22, tex);
-}
-
-/** A speech bubble over a character that says each of `lines` in turn. */
-export function bubble(lines: readonly string[]): THREE.Mesh {
-  const W = 300;
-  const H = 76;
-  const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  let shown = -1;
-  const q = billboard(1.5, 0.38, tex);
-  const draw = (text: string) => {
-    const g = canvas.getContext("2d")!;
-    g.clearRect(0, 0, W, H);
-    g.fillStyle = "#fffaf0";
-    g.strokeStyle = "#2b2433";
-    g.lineWidth = 3;
-    g.beginPath();
-    g.roundRect(3, 3, W - 6, H - 20, 14);
-    g.fill();
-    g.stroke();
-    g.beginPath();
-    g.moveTo(W / 2 - 9, H - 18);
-    g.lineTo(W / 2, H - 3);
-    g.lineTo(W / 2 + 9, H - 18);
-    g.closePath();
-    g.fill();
-    g.fillStyle = "#fffaf0";
-    g.fillRect(W / 2 - 7, H - 21, 14, 5);
-    g.fillStyle = "#2b2433";
-    g.font = "700 17px system-ui, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(text, W / 2, (H - 20) / 2 + 2, W - 24);
-    tex.needsUpdate = true;
-  };
-  live(q, (t) => {
-    const i = Math.floor(t / 6) % lines.length;
-    if (i !== shown) {
-      shown = i;
-      draw(lines[i]!);
-    }
-    // Pops in at the start of each line, fades out at its end.
-    const u = (t % 6) / 6;
-    q.visible = u < 0.88;
-    q.scale.setScalar(u < 0.05 ? 0.6 + 8 * u : 1);
-  });
-  return q;
 }
 
 export type TagKind = "price" | "variant" | "level" | "gear" | "info";

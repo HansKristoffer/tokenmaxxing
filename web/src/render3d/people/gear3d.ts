@@ -8,48 +8,66 @@
  * colour, a company tag, and badge and trophy chips.
  */
 
+import { LOOT_FIRST } from "@tokenmaxxing/core/loot.ts";
+import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import { RARITIES, RARITY_COLOR, type Rarity, rarityOf, TIER_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { ITEMS, type Item } from "@tokenmaxxing/core/shop.ts";
 import * as THREE from "three";
-import { knownColours } from "../../art/merch.ts";
+import { LOOT_OUTFITS } from "../../art/loot.ts";
+import { goneCompany, knownColours, merchColours } from "../../art/merch.ts";
 import { HAIRS, OUTFITS, PANTS, SKINS } from "../../art/palette.ts";
-import { EXTRA_OUTFITS, LEGENDARY_LEVEL, MERCH_PAIRS } from "../data/gear.ts";
-import { Model, tint, toon } from "../kit/kit.ts";
-import { Avatar, type CharStyle, type Gear, type Look } from "./avatar.ts";
-import {
-  BACK_BUILDERS,
-  type BodyCtx,
-  HELD_BUILDERS,
-  type MerchLook,
-  merchCap,
-  merchTop,
-  OUTFIT_BUILDERS,
-} from "./gear3dBody.ts";
-import { isPrestigeBack, isPrestigeOutfit, smoothFit } from "./gear3dSmoothBody.ts";
-import { AGING } from "./styles.ts";
-// The Night Market case adds its builders to the tables above when it loads.
+import { wardrobePalette } from "../../art/wardrobe.ts";
+import { type Model, tint } from "../kit/kit.ts";
+import { Avatar, type Gear, type Look } from "./avatar.ts";
+import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
+import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
+import { GEAR, type HatModel } from "./gearModels.ts";
+// Every file that adds models to `GEAR` (`addGear`), so a look finds them all.
+import "./gear3dAura.ts";
 import "./gear3dCase.ts";
-// So does the Nusantara case.
-import "./gear3dNusantara.ts";
-// The Ragnarok Eve case (look indices 500 and up) does the same.
-import "./gear3dRagnarok.ts";
-// The Julemarked case (look indices 800 and up) does the same.
-import "./gear3dJulemarked.ts";
-// And the Julemarked's coin stalls (look indices 900 and up).
-import "./gear3dJulemarkedStall.ts";
-// The pond treasures (look indices 600 and up, only fishing turns them up) too.
 import "./gear3dFishing.ts";
-// And the prestige tracks' (look indices 700 and up, earned in a prestige run).
-import "./gear3dPrestige.ts";
-import { AURA_BUILDERS } from "./gear3dAura.ts";
-import { COVERS_HAIR, type Ctx, FACE_BUILDERS, HAT_BUILDERS, lit, ring, see } from "./gear3dHead.ts";
+import "./gear3dFishingAura.ts";
+import "./gear3dFishingBody.ts";
+import "./gear3dJulemarked.ts";
+import "./gear3dJulemarkedAura.ts";
+import "./gear3dJulemarkedBody.ts";
+import "./gear3dJulemarkedStall.ts";
+import "./gear3dNusantara.ts";
+import "./gear3dPrestige1.ts";
+import "./gear3dPrestige1Aura.ts";
+import "./gear3dPrestige1Body.ts";
+import "./gear3dPrestige2.ts";
+import "./gear3dPrestige2Aura.ts";
+import "./gear3dPrestige2Body.ts";
+import "./gear3dPrestige3.ts";
+import "./gear3dPrestige3Aura.ts";
+import "./gear3dPrestige3Body.ts";
+import "./gear3dPrestige4.ts";
+import "./gear3dPrestige4Aura.ts";
+import "./gear3dPrestige4Body.ts";
+import "./gear3dPrestige5.ts";
+import "./gear3dPrestige5Aura.ts";
+import "./gear3dPrestige5Body.ts";
+import "./gear3dRagnarok.ts";
+import "./gear3dRagnarokAura.ts";
+import "./gear3dRagnarokBody.ts";
+import "./halloween-hats.ts";
+import "./midsommerHats.ts";
+import "./paaske-hats3d.ts";
 import { prestigeLabelHtml } from "./prestige-label.ts";
-import type { Hat, Look as VLook } from "./styles.ts";
+import type { Hat, Look as VLook } from "./voxel.ts";
 import { U, vpart } from "./voxgear.ts";
 
-export { BACK_BUILDERS, HELD_BUILDERS, OUTFIT_BUILDERS } from "./gear3dBody.ts";
-export { FACE_BUILDERS, HAT_BUILDERS } from "./gear3dHead.ts";
-export { LEGENDARY_LEVEL, RARITY_COLOR, TIER_COLOR };
+/** A worn item's 3D model, by its slot's index (`GEAR` in `gearModels.ts`). A hat's bare builder is a `HatModel`. */
+export const hatModel = (index: number): HatModel | undefined => {
+  const model = GEAR[`hat.${index}`];
+  return typeof model === "function" ? { build: model } : model;
+};
+export const faceModel = (index: number) => GEAR[`glasses.${index}`];
+export const heldModel = (index: number) => GEAR[`held.${index}`];
+export const backModel = (index: number) => GEAR[`back.${index}`];
+export const auraModel = (index: number) => GEAR[`aura.${index}`];
+export const outfitModel = (index: number) => GEAR[`outfit.${index}`];
 
 /** A saved 2D look: the fields of `core/src/world.ts` `Look` that dress a character. */
 export interface Look2D {
@@ -89,46 +107,11 @@ const BUILT_HEIGHT = 0.95;
 /** Hats the avatar already draws itself. */
 const BASE_HATS: Record<number, Hat> = { 1: "beanie", 2: "headphones", 3: "crown" };
 
-// These builders put a narrow crown or a flat brim partway down the round head. On a voxel head the
-// hair is a full-width cube, so it otherwise protrudes through the brim and hides the crown's base.
-// Helmets, headbands and crowns wrap the head instead and must keep their original fit.
-const VOXEL_HAT_LIFT: Record<string, number> = {
-  "Top hat": 0.09,
-  "Tinfoil hat": 0.11,
-  "Ship-it party hat": 0.11,
-  "Danish flag cap": 0.12,
-  Julehue: 0.19,
-  "Prompt chef toque": 0.11,
-  "Cowboy coder hat": 0.1,
-  "Pirate tricorn": 0.12,
-  "Borrowed-token tricorn": 0.12,
-  "Smørrebrød hat": 0.05,
-  "PhD mortarboard": 0.06,
-  "Archmage hat": 0.1,
-  "Prompt wizard hat": 0.1,
-  "Release party hat": 0.11,
-  Nytårshat: 0.11,
-  "Spaghetti chef's toque": 0.11,
-  "Friday deploy stetson": 0.1,
-  "Santa hat": 0.17,
-  "Midnight top hat": 0.09,
-  "Kransekage hat": 0.15,
-  "429 bucket hat": 0.13,
-  "Lucky lure hat": 0.19,
-  "Hourglass hat": 0.12,
-  "Lego brick hat": 0.05,
-  "Gløgg mug hat": 0.05,
-  "Straw kasa": 0.09,
-  "Witch hat": 0.08,
-  Heksehat: 0.11,
-  "Strå-hat": 0.11,
-};
-
-/** Extra head-local height used by a named hat on a voxel avatar. */
-export const voxelHatLift = (name: string): number => VOXEL_HAT_LIFT[name] ?? 0;
+/** Extra head-local height for hat `index` on a voxel avatar (`HatModel.lift`). */
+export const voxelHatLift = (index: number): number => hatModel(index)?.lift ?? 0;
 
 /** The names the 2D game gives outfits that are only colours (0-7 are free; the rest are named in the catalogue). */
-const FREE_OUTFIT_NAMES = [
+export const FREE_OUTFIT_NAMES = [
   "Red tee",
   "Blue tee",
   "Green tee",
@@ -141,10 +124,42 @@ const FREE_OUTFIT_NAMES = [
 export const outfitName = (i: number): string =>
   FREE_OUTFIT_NAMES[i] ?? itemAt("outfit", i)?.name ?? `Outfit ${i}`;
 
-/** Every outfit's colours: [main, dark] and trousers. */
+/** The outfits whose 3D colours are not the 2D ones (`paletteOf` in `art/characters.ts`): [main, dark, trousers]. */
+const OWN_OUTFIT_COLOURS: Record<number, [string, string, string]> = {
+  28: ["#2a2150", "#5b3fbf", "#22223a"],
+  400: ["#6b4226", "#4d2f1a", "#2f3444"],
+  401: ["#243a73", "#1a2a58", "#c9b88c"],
+  402: ["#1f8a8a", "#16696b", "#6b4226"],
+  403: ["#1c1c22", "#101014", "#1c1c22"],
+  404: ["#a81f35", "#7a1426", "#8e1a2e"],
+  405: ["#d6343a", "#a6242a", "#6c8f2f"],
+  500: ["#7a6a58", "#5a4d3f", "#4a4038"],
+  501: ["#8a6a46", "#6b4e32", "#4a4038"],
+  502: ["#e8dfc8", "#c9bfa5", "#2b3a5a"],
+  503: ["#7e8794", "#5d6676", "#3f3a36"],
+  504: ["#6b4a2e", "#4a3320", "#3a2a1e"],
+  505: ["#aab4c2", "#7a8394", "#26324a"],
+  702: ["#2c2040", "#1a1127", "#120c1b"],
+  800: ["#f1e6cc", "#d9cdb0", "#3a3f4a"],
+  801: ["#b8302c", "#8f2421", "#4a4038"],
+  802: ["#8a8f98", "#6e737c", "#6e737c"],
+  803: ["#c8102e", "#a50c25", "#3a4252"],
+  804: ["#b8302c", "#8f2421", "#2a2226"],
+  805: ["#f4f0e6", "#e4ddcc", "#e8e2d4"],
+  900: ["#5f7f95", "#486577", "#3a3f4a"],
+  901: ["#a8794a", "#86603a", "#3a3a42"],
+  902: ["#f3c623", "#d19f12", "#2b3a52"],
+  903: ["#c93a34", "#1d1a1c", "#3a4a66"],
+};
+
+/** Every outfit's colours, as 2D draws them (`art/characters.ts` `paletteOf`): [main, dark] and trousers. */
 export function outfitColours(i: number): { outfit: [string, string]; pants: string } {
-  const extra = EXTRA_OUTFITS[i];
-  if (extra) return { outfit: [extra[0], extra[1]], pants: extra[2] };
+  const own = OWN_OUTFIT_COLOURS[i];
+  if (own) return { outfit: [own[0], own[1]], pants: own[2] };
+  const worn = wardrobePalette(i);
+  if (worn.c && worn.C && worn.p) return { outfit: [worn.c, worn.C], pants: worn.p };
+  const loot = i < LOOT_FIRST.outfit ? undefined : LOOT_OUTFITS[i - LOOT_FIRST.outfit];
+  if (loot) return { outfit: loot.colors, pants: loot.pants };
   return { outfit: OUTFITS[i] ?? OUTFITS[0]!, pants: PANTS[i] ?? PANTS[0]! };
 }
 
@@ -159,8 +174,8 @@ export function merchFor(companyId: number): MerchLook {
       initials: known.initials,
       design: known.design?.rows ?? null,
     };
-  const [main, accent] = MERCH_PAIRS[companyId % MERCH_PAIRS.length]!;
-  return { main, shade: tint(main, -0.25), accent, initials: "TM" };
+  const { main, accent, initials } = merchColours(goneCompany(companyId));
+  return { main, shade: tint(main, -0.25), accent, initials };
 }
 
 /** What a 2D look is wearing, by name, for galleries and tooltips. */
@@ -224,72 +239,30 @@ class Dress implements Gear {
       pants: this.pants,
       tick: (fn) => tick((t) => fn(t)),
     };
-    const vox = a.style === "voxel";
-    const fit = headFit(a);
+    const fit = VOXEL_FIT;
 
     // The head: a hat (or the company cap), then the face piece. Builders draw for a round head 0.5 across
-    // with its centre at the origin; `headFit` scales and moves that frame onto this style's head.
-    // Voxel folk wear cubes: their frames draw blocks (`voxgear.ts`) however the builder asks for a ball or a cone.
-    const frame = (parent: Model, at: [number, number, number]): Model =>
-      vox ? vpart(parent, at) : parent.part(at);
-    const hatLift = vox && !(merch && worn.merch.cap) && worn.hat ? voxelHatLift(worn.hat.name) : 0;
-    const hat = frame(a.head, [0, fit.y + fit.lift + hatLift, 0]);
+    // with its centre at the origin; `VOXEL_FIT` scales and moves that frame onto the voxel head. The frames draw
+    // blocks (`voxgear.ts`) however the builder asks for a ball or a cone.
+    const hatLift = !(merch && worn.merch.cap) && worn.hat ? voxelHatLift(worn.hat.index) : 0;
+    const hat = vpart(a.head, [0, fit.y + fit.lift + hatLift, 0]);
     hat.name = "hat-gear";
     hat.scale.setScalar(fit.scale);
-    const face = frame(a.head, [0, fit.y + fit.eyes, fit.front]);
+    const face = vpart(a.head, [0, fit.y + fit.eyes, fit.front]);
     face.scale.set(fit.scale * fit.wide, fit.scale, fit.scale);
     if (merch && worn.merch.cap) merchCap(hat, merch);
     else {
-      const build = worn.hat && !BASE_HATS[l.hat ?? 0] ? HAT_BUILDERS[worn.hat.name] : undefined;
+      const build = worn.hat && !BASE_HATS[l.hat ?? 0] ? hatModel(worn.hat.index)?.build : undefined;
       build?.(hat, ctx);
     }
     // Voxel folk wear these two drawn in cubes (`lookFrom2D` sets them on the look).
-    const own = vox && worn.glasses && VOXEL_FACE[worn.glasses.name];
-    if (worn.glasses && !own) FACE_BUILDERS[worn.glasses.name]?.(face, ctx);
+    const own = worn.glasses && VOXEL_FACE[worn.glasses.name];
+    if (worn.glasses && !own) faceModel(worn.glasses.index)?.(face, ctx);
 
     // The body, in the frame the builders know (a torso 0.3 wide, floor-up 0.22 to 0.48), stretched over the
-    // blocky torso. Other styles' bodies are too different, so they skip the marks.
+    // blocky torso.
     const chest = a.arms[0].parent as Model | null;
-    const sleeves = (color: string) => {
-      if (vox) return;
-      for (const arm of a.arms) {
-        const sleeve = arm.children[0];
-        if (sleeve instanceof Object && "material" in sleeve)
-          (sleeve as unknown as { material: unknown }).material = toon(color);
-      }
-    };
-    // Smooth bodies wear the prestige outfit and back (`gear3dSmoothBody.ts`), drawn in cubes scaled to fit them.
-    const sm = vox ? null : smoothFit(a.style, a.look.species === "human", AGING[a.look.age].width);
-    const smoothHost = sm ? (sm.parent === "arms" ? chest : a.body) : null;
-    if (sm && smoothHost) {
-      const torso = vpart(smoothHost, sm.at);
-      torso.scale.set(...sm.torso);
-      const armFrames = a.arms.map((arm) => {
-        const f = vpart(arm);
-        f.scale.set(...sm.arm);
-        return f;
-      }) as unknown as [Model, Model];
-      const body: BodyCtx = {
-        body: torso,
-        arms: armFrames,
-        main: this.outfit[0],
-        dark: this.outfit[1],
-        pants: this.pants,
-        tick,
-        sleeves,
-      };
-      if (isPrestigeOutfit(l.outfit)) OUTFIT_BUILDERS[l.outfit]?.(body);
-      if (worn.back && isPrestigeBack(worn.back.name)) {
-        const back = vpart(smoothHost, [
-          sm.at[0],
-          sm.at[1] + 8 * U * sm.torso[1],
-          sm.at[2] - 2 * U * sm.torso[2],
-        ]);
-        back.scale.setScalar(sm.back);
-        BACK_BUILDERS[worn.back.name]?.(back, tick);
-      }
-    }
-    if (vox && chest) {
+    if (chest) {
       const torso = vpart(chest, [0, 0, 0]);
       const body: BodyCtx = {
         body: torso,
@@ -298,33 +271,32 @@ class Dress implements Gear {
         dark: this.outfit[1],
         pants: this.pants,
         tick,
-        sleeves,
       };
       if (merch && worn.merch.top) merchTop(body, merch, worn.merch.hoodie);
-      else OUTFIT_BUILDERS[l.outfit]?.(body);
+      else outfitModel(l.outfit)?.(body);
       if (worn.back) {
         const back = vpart(chest, [0, 8 * U, -2 * U]);
         back.name = "back";
-        BACK_BUILDERS[worn.back.name]?.(back, tick);
+        backModel(worn.back.index)?.(back, tick);
       }
     }
 
     // In the right hand.
     const heldIn = (): Model => {
-      const hand = frame(a.arms[1], [0, fit.hand, 0.01]);
-      hand.scale.setScalar(vox ? 1.4 : 1.5 * (a.height / BUILT_HEIGHT));
+      const hand = vpart(a.arms[1], [0, fit.hand, 0.01]);
+      hand.scale.setScalar(1.4);
       // A shop icon of the item draws this on its own (`icons.ts`).
       hand.name = "held";
       return hand;
     };
-    if (worn.held) HELD_BUILDERS[worn.held.name]?.(heldIn(), (fn) => tick((t) => fn(t)));
+    if (worn.held) heldModel(worn.held.index)?.(heldIn(), (fn) => tick((t) => fn(t)));
     else if (merch && worn.merch.mug) mug(heldIn(), merch);
 
     // A case aura circles the middle of the body, scaled with the person.
-    const wornAura = worn.aura && AURA_BUILDERS[worn.aura.name];
+    const wornAura = worn.aura && auraModel(worn.aura.index);
     if (wornAura) {
       const k = a.height / BUILT_HEIGHT;
-      const around = vox ? vpart(a.root, [0, a.height * 0.5, 0]) : a.root.part([0, a.height * 0.5, 0]);
+      const around = vpart(a.root, [0, a.height * 0.5, 0]);
       around.scale.setScalar(k);
       wornAura(around, (fn) => {
         // Posed once now, so an icon (which never ticks) shows the effect spread round them.
@@ -340,8 +312,7 @@ class Dress implements Gear {
   private aura(a: Avatar, top: number, tick: (fn: Tick) => void): void {
     const k = a.height / BUILT_HEIGHT;
     const base = top + 0.11 * k;
-    const vox = a.style === "voxel";
-    const halo = vox ? vpart(a.head, [0, base, 0]) : a.head.part([0, base, 0]);
+    const halo = vpart(a.head, [0, base, 0]);
     halo.scale.setScalar(0.9 * k);
     ring(halo, lit("#ffe066"), 0.15, 0.02);
     ring(halo, lit("#c98e22"), 0.15, 0.012, [0, -0.012, 0]);
@@ -350,7 +321,7 @@ class Dress implements Gear {
       halo.position.y = base + (Math.floor(t * 3.5) % 2) * 0.012;
       halo.rotation.y = t * 0.6;
     });
-    const glowBody = vox ? vpart(a.root, [0, a.height * 0.5, 0]) : a.root.part([0, a.height * 0.5, 0]);
+    const glowBody = vpart(a.root, [0, a.height * 0.5, 0]);
     glowBody.scale.setScalar(k * 1.05);
     const rings: THREE.Mesh[] = [];
     for (const [r, o] of [
@@ -359,7 +330,7 @@ class Dress implements Gear {
       [0.3, 0.14],
     ] as const) {
       const m = new THREE.Mesh(
-        vox ? new THREE.BoxGeometry(r * 1.7, r * 2.1, r * 1.5) : new THREE.SphereGeometry(r, 16, 12),
+        new THREE.BoxGeometry(r * 1.7, r * 2.1, r * 1.5),
         see(o > 0.1 ? "#ffec96" : "#ffd64a", o, true),
       );
       m.userData.noBlock = true;
@@ -368,7 +339,7 @@ class Dress implements Gear {
     }
     const sparks: THREE.Mesh[] = [];
     for (let i = 0; i < 6; i++) {
-      const s = new THREE.Mesh(vox ? sparkCube : sparkGeometry, lit(i % 2 ? "#ffe066" : "#fffbe0"));
+      const s = new THREE.Mesh(sparkCube, lit(i % 2 ? "#ffe066" : "#fffbe0"));
       s.userData.noBlock = true;
       glowBody.add(s);
       sparks.push(s);
@@ -395,52 +366,21 @@ class Dress implements Gear {
   }
 }
 
-/** Where the head is, for the builders' round head (0.5 across, centred on the origin). */
-interface HeadFit {
+/** Where the voxel head is, for the builders' round head (0.5 across, centred on the origin). */
+const VOXEL_FIT = {
   /** Head-local height of its centre, and of its top. */
-  y: number;
-  top: number;
-  scale: number;
-  /** Extra height for a hat to clear the hair, and a step forward for flat faces (the builders curve round a ball). */
-  lift: number;
-  front: number;
+  y: 0.1575,
+  top: 0.36,
+  scale: 0.63,
+  /** Extra height for a hat to clear the hair, and a step forward for the flat face (the builders curve round a ball). */
+  lift: 0.025,
+  front: 0.035,
   /** The eyes sit higher and wider on a voxel face than on the builders' ball. */
-  eyes: number;
-  wide: number;
+  eyes: 0.045,
+  wide: 1.25,
   /** Hand height, from the shoulder. */
-  hand: number;
-}
-function headFit(a: Avatar): HeadFit {
-  a.root.updateMatrixWorld(true);
-  if (a.style === "voxel")
-    return {
-      y: 0.1575,
-      top: 0.36,
-      scale: 0.63,
-      lift: 0.025,
-      front: 0.035,
-      eyes: 0.045,
-      wide: 1.25,
-      hand: -0.33,
-    };
-  const arm = a.arms[1];
-  const armBox = new THREE.Box3().setFromObject(arm);
-  const hand = armBox.min.y - arm.getWorldPosition(new THREE.Vector3()).y + 0.04;
-
-  const box = new THREE.Box3().setFromObject(a.head);
-  const c = a.head.worldToLocal(box.getCenter(new THREE.Vector3()));
-  const top = a.head.worldToLocal(new THREE.Vector3(0, box.max.y, 0)).y;
-  return {
-    y: c.y,
-    top,
-    scale: Math.min(1.4, Math.max(0.4, box.getSize(new THREE.Vector3()).x / 0.5)),
-    lift: 0,
-    front: 0,
-    eyes: 0,
-    wide: 1,
-    hand,
-  };
-}
+  hand: -0.33,
+};
 
 /** The glasses and beards a voxel person draws in cubes themselves (`lookFrom2D` turns these on). */
 const VOXEL_FACE: Record<string, Partial<VLook>> = {
@@ -451,7 +391,6 @@ const VOXEL_FACE: Record<string, Partial<VLook>> = {
 };
 
 const sparkCube = new THREE.BoxGeometry(0.045, 0.045, 0.045);
-const sparkGeometry = new THREE.OctahedronGeometry(0.035).scale(0.7, 1.3, 0.7);
 
 /** The company mug, in the hand. */
 function mug(h: Model, m: MerchLook): void {
@@ -484,13 +423,12 @@ export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
     pants,
     hat: bits & 4 ? "none" : base,
     // The 2D head is a person, in a tee; the beards and glasses the voxel face draws itself are its own.
-    species: "human",
     age: "adult",
     top: wearsTop && (bits & 2) > 0 ? "hoodie" : "tee",
     beard: 0,
     glasses: false,
     // Under a hat that covers the crown, the hair's fringe, spikes and bun are tucked away.
-    covered: !!(bits & 4 || (worn.hat && COVERS_HAIR.has(worn.hat.name))),
+    covered: !!(bits & 4 || (worn.hat && hatModel(worn.hat.index)?.coversHair)),
   };
   const own = worn.glasses ? VOXEL_FACE[worn.glasses.name] : undefined;
   if (own) Object.assign(out, own);
@@ -499,20 +437,7 @@ export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
 }
 
 /** A 3D avatar for a saved 2D look. */
-export const avatarFor = (look: Look2D, opts?: LookOptions, style: CharStyle = "voxel"): Avatar =>
-  new Avatar(lookFrom2D(look, opts), style);
-
-/** The crown the legendary level puts on a pet, to add to a `Pet`'s `root` at its head. */
-export function petCrown(): Model {
-  const m = new Model();
-  m.cyl(0.06, 0.03, "#ffe066", [0, 0, 0], 0.065, 8);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2;
-    m.cyl(0.015, 0.035, "#ffe066", [Math.sin(a) * 0.055, 0.03, Math.cos(a) * 0.055], 0.002, 4);
-  }
-  m.ball(0.012, "#e0405a", [0, 0.015, 0.063]);
-  return m;
-}
+export const avatarFor = (look: Look2D, opts?: LookOptions): Avatar => new Avatar(lookFrom2D(look, opts));
 
 /** A seated or sleeping figure is shorter, so its tag floats lower. */
 const SEATED_TAG_LIFT: Record<string, number> = { sleep: 0.55, sit: 0.97, type: 0.97 };

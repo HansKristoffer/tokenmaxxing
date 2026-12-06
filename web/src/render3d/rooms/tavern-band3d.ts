@@ -27,7 +27,6 @@ export class TavernBand {
           hat: "none",
           top: "cardigan",
         }),
-        "voxel",
       );
       player.root.name = `musician-${musician.instrument}`;
       // The hand-built room starts at map (1,2); the band stands on its raised stage.

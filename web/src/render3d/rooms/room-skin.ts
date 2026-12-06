@@ -233,7 +233,6 @@ function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
   const shop = shopOfRoom(id)!;
   forgetShopRoom(shop);
   const built = skinned(() => inset(shopRoom(shop)));
-  dropSceneLabels(shopRoom(shop).shopkeeper.root);
   const botId = SHOPKEEPER_BOT[shop];
   // Torvehallen's shelves and cases show what players have on display (`hud.market`), drawn by its live layer.
   const market = shop === "market" ? (shopRoom(shop).extra as { slots: MarketSlots }).slots : null;
@@ -255,20 +254,6 @@ function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
     },
     SHOP_VIEW[shop] ?? 8.5,
   );
-}
-
-/**
- * A shop's builder names its shopkeeper and gives them a plate and a bubble of their own (painted quads on the
- * keeper). The people layer draws both for everyone else, so the builder's go.
- */
-function dropSceneLabels(keeper: THREE.Object3D): void {
-  for (const o of [...keeper.children]) {
-    const map =
-      o instanceof THREE.Sprite || o instanceof THREE.Mesh
-        ? (o.material as THREE.MeshBasicMaterial).map
-        : null;
-    if (map instanceof THREE.CanvasTexture) o.removeFromParent();
-  }
 }
 
 /** The core bot behind each shop's counter. */

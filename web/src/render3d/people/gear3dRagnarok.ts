@@ -1,7 +1,6 @@
 /**
- * The Ragnarok Eve case's hats and glasses in 3D (`core/src/case-ragnarok.ts`: four hats, three glasses). Loaded by
- * `gear3d.ts`, it adds its builders to the shop's `HAT_BUILDERS` / `FACE_BUILDERS` by item name, and pulls in the
- * body (`gear3dRagnarokBody.ts`) and aura (`gear3dRagnarokAura.ts`) halves. Same frames as `gear3dHead.ts`: the head
+ * The Ragnarok Eve case's hats and glasses in 3D (`core/src/case-ragnarok.ts`: four hats, three glasses), added to
+ * `GEAR` by item id; the body (`gear3dRagnarokBody.ts`) and aura (`gear3dRagnarokAura.ts`) halves add theirs. Same frames as `gear3dHead.ts`: the head
  * frame has its origin at the skull's centre, +z is the face and +y up; a voxel head draws every ball as a cube.
  * Design brief and the sensitivity rules: `docs/cases/ragnarok-eve.md`. In short: the real helmet has NO horns (only
  * the Opera horns joke has them), and nothing here carries a rune.
@@ -9,20 +8,8 @@
 import * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";
 import { seeded, tint } from "../kit/kit.ts";
-import "./gear3dRagnarokAura.ts";
-import "./gear3dRagnarokBody.ts";
-import {
-  COVERS_HAIR,
-  type Ctx,
-  dome,
-  EYE_Y,
-  eyeAt,
-  FACE_BUILDERS,
-  HAT_BUILDERS,
-  lit,
-  ring,
-  see,
-} from "./gear3dHead.ts";
+import { type Ctx, dome, EYE_Y, eyeAt, lit, ring, see } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox, place, roundAt, squarePane } from "./voxgear.ts";
 
 const FUR = "#9aa3ad";
@@ -177,13 +164,16 @@ function operaHorns(m: Model): void {
   }
 }
 
-Object.assign(HAT_BUILDERS, {
-  "Fur hood": furHood,
-  "Nasal helm": nasalHelm,
-  "Beaded braids": beadedBraids,
-  "Opera horns": operaHorns,
+addGear({
+  // Fur hood
+  "hat.500": { coversHair: true, build: furHood },
+  // Nasal helm
+  "hat.501": { coversHair: true, build: nasalHelm },
+  // Beaded braids
+  "hat.502": beadedBraids,
+  // Opera horns
+  "hat.503": { coversHair: true, build: operaHorns },
 });
-for (const n of ["Fur hood", "Nasal helm", "Opera horns"]) COVERS_HAIR.add(n);
 
 /** A round lens (a square pane on a blocky face) in a rim. */
 function roundLens(e: Model, frame: string, glass: string, r = 0.062, opacity = 0.5): THREE.Mesh {
@@ -219,9 +209,10 @@ function strap(m: Model, color: string, y = EYE_Y, w = 0.03): void {
   (band.material as THREE.Material).side = THREE.DoubleSide;
 }
 
-Object.assign(FACE_BUILDERS, {
+addGear({
   // Three woad-blue finger stripes dragged down each cheek, just under the eyes, so the eyes themselves stay clear.
-  "Warpaint stripes": (m: Model) => {
+  // Warpaint stripes
+  "glasses.500": (m: Model) => {
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
       for (const [dx, len] of [
@@ -235,7 +226,8 @@ Object.assign(FACE_BUILDERS, {
     }
   },
   // Round lenses rimed with ice, a few sparkles that blink, and an icicle hanging off each rim.
-  "Frosted specs": (m: Model, c: Ctx) => {
+  // Frosted specs
+  "glasses.501": (m: Model, c: Ctx) => {
     const sparkles: THREE.Mesh[] = [];
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -258,7 +250,8 @@ Object.assign(FACE_BUILDERS, {
     );
   },
   // One round lens on a leather strap, with a faint blue water shimmer sliding across the glass.
-  "Mimir's lens": (m: Model, c: Ctx) => {
+  // Mimir's lens
+  "glasses.502": (m: Model, c: Ctx) => {
     strap(m, OAK, EYE_Y, 0.032);
     strap(m, OAK_DARK, EYE_Y + 0.034, 0.012);
     const e = eyeAt(m, 1);

@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { glow, type Model, seeded, tint } from "../kit/kit.ts";
 import { dome, lit, ring, see, shaped, sign } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox, pixelPatch, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 export const NECK = 0.52;
@@ -32,8 +33,6 @@ export interface BodyCtx {
   pants: string;
   /** Registers something that moves. */
   tick(fn: (t: number, walking: boolean) => void): void;
-  /** Changes what colour the sleeves are. */
-  sleeves(color: string): void;
 }
 
 type Paint2D = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -224,12 +223,12 @@ function steppedCape(parent: VoxModel, o: CapeLook, tick: BodyCtx["tick"], z: nu
   return top;
 }
 
-type OutfitBuilder = (c: BodyCtx) => void;
+export type OutfitBuilder = (c: BodyCtx) => void;
 
 // biome-ignore format: a catalogue reads best one to a line
-export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
+addGear({
   // Hacker hoodie: green drawstrings, a pouch and a hood.
-  8: (c) => {
+  "outfit.8": (c) => {
     marks(c, (g) => {
       for (const x of [21, 35]) {
         px(g, "#3ddc84", x, 0, 2, 13);
@@ -245,7 +244,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(2.7, 1, 1.6, 0.6, 3, 0.8, tint(c.main, -0.1));
   },
   // Sharp suit: white shirt, lapels and a tie.
-  9: (c) => {
+  "outfit.9": (c) => {
     lapels(c, "#14161f", "#f4f4f0");
     const v = grid(c);
     v.b(-0.5, 3.3, 2.3, 1, 4.4, 0.35, "#c23a3a");
@@ -256,7 +255,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     tails(c, "#14161f");
   },
   // Galaxy jacket: stars on violet, pink trim and zip.
-  10: (c) => {
+  "outfit.10": (c) => {
     const rnd = seeded(10);
     marks(
       c,
@@ -288,7 +287,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(-3.7, 0, -2.3, 7.4, 1, 4.6, "#e86bd8");
   },
   // Gold suit: a lighter shirt, dark-gold lapels, buttons and a shine.
-  11: (c) => {
+  "outfit.11": (c) => {
     lapels(c, "#b98a1f", "#fff0b0");
     const v = grid(c);
     for (const y of [1.2, 2.4]) v.b(-0.25, y, 2, 0.5, 0.5, 0.4, "#fff0b0");
@@ -296,7 +295,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     tails(c, "#d9a521", 3.2, "#fff0b0");
   },
   // Server-rack armour: seams, rivets and blinking lights.
-  12: (c) => {
+  "outfit.12": (c) => {
     marks(
       c,
       (g, w, h) => {
@@ -329,7 +328,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     );
   },
   // Hoodie of infinite context: a glowing infinity on the chest, hood down the back.
-  13: (c) => {
+  "outfit.13": (c) => {
     // A figure of eight traced in 40 steps across the chest patch.
     const lemniscate = (g: CanvasRenderingContext2D, w: number, h: number, lw: number, col: string) => {
       g.strokeStyle = col;
@@ -353,7 +352,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     hood(c, "#4a3d82", "#2a2150");
   },
   // Rain jacket: a zip, drawstrings and a hood.
-  14: (c) => {
+  "outfit.14": (c) => {
     marks(
       c,
       (g, _w, h) => {
@@ -373,7 +372,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(-3.7, 0, -2.3, 7.4, 0.9, 4.6, "#a87c12");
   },
   // Lab coat: open over a blue shirt, a red pen in the pocket.
-  15: (c) => {
+  "outfit.15": (c) => {
     marks(
       c,
       (g, _w, h) => {
@@ -397,7 +396,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     tails(c, "#e8eaec", 3.4);
   },
   // Flannel shirt: red checks.
-  16: (c) => {
+  "outfit.16": (c) => {
     marks(
       c,
       (g, w, h) => {
@@ -410,7 +409,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     roll(c, "#8a2424", 0.9, 0.3);
   },
   // Founder vest: grey fleece over a blue shirt, a tiny logo.
-  17: (c) => {
+  "outfit.17": (c) => {
     sleevesOver(c, "#7fb0e6", 6);
     marks(
       c,
@@ -430,7 +429,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     roll(c, "#3a3f46", 1, 0.3);
   },
   // Merge-conflict sweater: a red and white zigzag, and the markers across the chest.
-  18: (c) => {
+  "outfit.18": (c) => {
     marks(
       c,
       (g, w, _h) => {
@@ -446,7 +445,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(-3.7, 0, -2.3, 7.4, 0.9, 4.6, "#e8e0d0");
   },
   // Tuxedo: a white shirt and a bow tie.
-  19: (c) => {
+  "outfit.19": (c) => {
     lapels(c, "#3a3a44", "#f4f4f0", 3.5);
     const v = grid(c);
     for (const y of [4.3, 5.8, 3]) v.b(-0.25, y, 2.3, 0.5, 0.5, 0.35, "#14121a");
@@ -457,7 +456,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     tails(c, "#2f2f38", 4.2);
   },
   // Space suit: an orange collar ring, a chest panel of lights.
-  20: (c) => {
+  "outfit.20": (c) => {
     marks(
       c,
       (g, w, _h) => {
@@ -488,7 +487,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     );
   },
   // Retro tracksuit: white stripes down the sleeves, a white collar and zip.
-  21: (c) => {
+  "outfit.21": (c) => {
     marks(
       c,
       (g, w, h) => {
@@ -507,7 +506,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     sleeveStripes(c, "#f4f4f0");
   },
   // Denim overalls over a white tee, two brass buttons.
-  22: (c) => {
+  "outfit.22": (c) => {
     const v = grid(c);
     v.b(-3, 0.9, 2, 6, 4.2, 0.4, "#3f6fb0");
     v.b(-2.9, 5.1, 2, 1, 2.9, 0.4, "#3f6fb0");
@@ -520,7 +519,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(-3, 0.9, -2.4, 6, 3.2, 0.4, "#3f6fb0");
   },
   // Prompt wizard robe: gold stars, and long enough to hide the trousers.
-  23: (c) => {
+  "outfit.23": (c) => {
     const rnd = seeded(23);
     const stars = (g: CanvasRenderingContext2D, w: number, h: number, n: number) => {
       for (let i = 0; i < n; i++) {
@@ -563,7 +562,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     roll(c, c.dark, 1, 0.3);
   },
   // Hazard vest: reflective strips.
-  24: (c) => {
+  "outfit.24": (c) => {
     marks(
       c,
       (g, w, h) => {
@@ -585,7 +584,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     roll(c, c.dark, 0.8, 0.25);
   },
   // Golden regalia: an ermine collar, a ruby brooch and a purple sash with a gold buckle.
-  25: (c) => {
+  "outfit.25": (c) => {
     marks(
       c,
       (g, w, h) => {
@@ -628,7 +627,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(-3.7, 0, -2.3, 7.4, 0.9, 4.6, "#d99a16");
   },
   // Compacting… scarf: a cream jumper and a striped scarf with its end hanging.
-  26: (c) => {
+  "outfit.26": (c) => {
     const v = grid(c);
     const cols = ["#e0584f", "#f4efe4"];
     for (let i = 0; i < 5; i++) {
@@ -645,7 +644,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     });
   },
   // Two-tone suit: ours on the left, theirs on the right.
-  27: (c) => {
+  "outfit.27": (c) => {
     marks(
       c,
       (g, _w, h) => {
@@ -671,7 +670,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     tails(c, "#14161f", 3);
   },
   // Shimmering cape: violet and teal round the shoulders and down the back, a gold clasp.
-  28: (c) => {
+  "outfit.28": (c) => {
     const rnd = seeded(28);
     const grad = ["#b57cff", "#8b5cf0", "#5b3fbf", "#4a5fd0", "#3fa8d8", "#5ff0d0"];
     steppedCape(
@@ -697,7 +696,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     v.b(-0.6, 6.5, 2.3, 1.2, 1.2, 0.5, "#ffd35c");
   },
   // Pinstripe suit: navy with pale stripes, a white collar and a red tie.
-  29: (c) => {
+  "outfit.29": (c) => {
     const stripes: Paint2D = (g, w, h) => {
       for (let x = 3; x < w - 2; x += 9) px(g, "#56658f", x, 0, 2, h);
     };
@@ -710,7 +709,7 @@ export const OUTFIT_BUILDERS: Record<number, OutfitBuilder> = {
     roll(c, "#f4f4f0", 0.7, 0.3);
     tails(c, "#1f2740");
   },
-};
+});
 
 export interface MerchLook {
   main: string;
@@ -805,8 +804,9 @@ export type HeldBuilder = (h: Model, tick: (fn: (t: number) => void) => void) =>
 
 /** Sits in the hand, a little in front of it. Origin: the hand; +y up; +z away from the body. */
 // biome-ignore format: a catalogue reads best one to a line
-export const HELD_BUILDERS: Record<string, HeldBuilder> = {
-  "Coffee mug": (h, tick) => {
+addGear({
+  // Coffee mug
+  "held.1": (h, tick) => {
     h.cyl(0.04, 0.085, "#f4efe4", [0, 0.0, 0.06], 0.045, 14);
     h.cyl(0.0415, 0.025, "#e0584f", [0, 0.03, 0.06], 0.0415, 14);
     ring(h, "#f4efe4", 0.026, 0.008, [0.05, 0.04, 0.06], false);
@@ -820,14 +820,16 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
       }),
     );
   },
-  "Rubber duck": (h) => {
+  // Rubber duck
+  "held.2": (h) => {
     h.ball(0.055, "#f5d14a", [0, 0.04, 0.06], [1, 0.85, 1.15]);
     h.ball(0.04, "#f5d14a", [0, 0.1, 0.08]);
     h.box([0.04, 0.015, 0.035], "#f08a3c", [0, 0.085, 0.12], 0.006);
     for (const s of [-1, 1]) h.ball(0.007, "#2b2433", [s * 0.02, 0.115, 0.108], [1, 1, 0.6], 5);
     h.ball(0.03, "#d9a92a", [0, 0.05, 0.02], [1.2, 1, 0.7]);
   },
-  "Laptop with stickers": (h) => {
+  // Laptop with stickers
+  "held.3": (h) => {
     h.box([0.2, 0.014, 0.14], "#aab3bf", [0, 0.0, 0.07], 0.005);
     const lid = h.part([0, 0.014, 0.0]);
     lid.rotation.x = -1.7;
@@ -840,7 +842,8 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
     ] as const;
     for (const [col, x, z] of stick) lid.box([0.035, 0.004, 0.035], col, [x, 0.0075, z - 0.07], 0.004);
   },
-  "Bubble tea": (h) => {
+  // Bubble tea
+  "held.4": (h) => {
     h.cyl(0.035, 0.11, see("#f6ece0", 0.55), [0, 0.0, 0.06], 0.045, 12);
     h.cyl(0.034, 0.075, "#d9a46a", [0, 0.005, 0.06], 0.041, 12);
     for (let i = 0; i < 6; i++)
@@ -855,14 +858,16 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
     const straw = h.cyl(0.011, 0.14, "#e86bd8", [0.01, 0.06, 0.06], 0.011, 6);
     straw.rotation.z = -0.15;
   },
-  "Mechanical keyboard": (h) => {
+  // Mechanical keyboard
+  "held.5": (h) => {
     h.box([0.22, 0.03, 0.09], "#2b2433", [0, 0.0, 0.07], 0.01);
     const cols = ["#f4efe4", "#3ddc84", "#f4efe4", "#4f8fe0", "#f4efe4", "#e0584f"];
     for (let r = 0; r < 3; r++)
       for (let i = 0; i < 6; i++)
         h.box([0.028, 0.012, 0.022], cols[(i + r) % 6]!, [-0.088 + i * 0.035, 0.03, 0.04 + r * 0.027], 0.004);
   },
-  "Pizza slice": (h) => {
+  // Pizza slice
+  "held.6": (h) => {
     const slice = new THREE.Shape();
     slice.moveTo(0, 0.1);
     slice.lineTo(-0.065, -0.07);
@@ -881,7 +886,8 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
     ] as const)
       h.cyl(0.017, 0.008, "#e0584f", [x, 0.04, z], 0.017, 10);
   },
-  "Energy drink": (h) => {
+  // Energy drink
+  "held.7": (h) => {
     h.cyl(0.032, 0.11, "#3ddc84", [0, 0.0, 0.06], 0.032, 14);
     h.cyl(0.0325, 0.012, "#aab3bf", [0, 0.0, 0.06], 0.0325, 14);
     h.cyl(0.0325, 0.012, "#aab3bf", [0, 0.1, 0.06], 0.0325, 14);
@@ -904,7 +910,8 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
       80,
     );
   },
-  "Magnifying glass": (h) => {
+  // Magnifying glass
+  "held.8": (h) => {
     const g = h.part([0, 0.0, 0.05]);
     g.rotation.x = -0.35;
     g.cyl(0.011, 0.1, "#7a4f2c", [0, -0.04, 0.0], 0.011, 6);
@@ -916,7 +923,8 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
       g.add(lens);
     }
   },
-  "Fire extinguisher": (h) => {
+  // Fire extinguisher
+  "held.9": (h) => {
     h.cyl(0.045, 0.16, "#e0473f", [0, -0.02, 0.06], 0.045, 14);
     h.ball(0.045, "#e0473f", [0, 0.14, 0.06], [1, 0.6, 1], 10);
     h.cyl(0.018, 0.04, "#2b2433", [0, 0.16, 0.06], 0.018, 8);
@@ -925,7 +933,8 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
     hose.rotation.y = Math.PI / 2;
     h.box([0.07, 0.05, 0.005], "#f4f4f0", [0, 0.06, 0.1075], 0.002);
   },
-  Baguette: (h) => {
+  // Baguette
+  "held.10": (h) => {
     const b = h.part([0, 0.0, 0.05]);
     b.rotation.z = -0.5;
     b.rotation.x = -0.2;
@@ -936,7 +945,7 @@ export const HELD_BUILDERS: Record<string, HeldBuilder> = {
       score.rotation.z = 0.5;
     }
   },
-};
+});
 
 export type BackBuilder = (b: VoxModel, tick: (fn: (t: number, walking: boolean) => void) => void) => void;
 
@@ -945,8 +954,9 @@ export type BackBuilder = (b: VoxModel, tick: (fn: (t: number, walking: boolean)
  * front, so things behind the body have negative z. Blocks are placed in cube units with `Vx`.
  */
 // biome-ignore format: a catalogue reads best one to a line
-export const BACK_BUILDERS: Record<string, BackBuilder> = {
-  Cape: (b, tick) => {
+addGear({
+  // Cape
+  "back.1": (b, tick) => {
     steppedCape(
       b,
       {
@@ -968,7 +978,8 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
     }
     v.b(-2.6, -0.2, -1, 5.2, 0.7, 0.9, "#a82a2a");
   },
-  Jetpack: (b, tick) => {
+  // Jetpack
+  "back.2": (b, tick) => {
     const v = new Vx(b);
     v.b(-2.6, -6, -0.9, 5.2, 5, 0.9, "#7c8592");
     v.b(-2.1, -5.4, -1.2, 4.2, 0.6, 0.3, "#5d6470");
@@ -996,7 +1007,8 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
       }),
     );
   },
-  Backpack: (b) => {
+  // Backpack
+  "back.3": (b) => {
     const v = new Vx(b);
     v.b(-3, -7.6, -3.2, 6, 7.2, 3.2, "#4f8fe0");
     v.b(-3.2, -2.5, -3.4, 6.4, 1.3, 3.6, "#3a74c4");
@@ -1009,7 +1021,8 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
       v.b(x, -0.6, 3.9, 1, 0.6, 0.6, "#2f5aa0");
     }
   },
-  "Pixel wings": (b, tick) => {
+  // Pixel wings
+  "back.4": (b, tick) => {
     const sides: { root: VoxModel; segs: VoxModel[]; s: number }[] = [];
     const sizes: [number, number][] = [
       [2.2, 3.4],
@@ -1043,7 +1056,8 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
       }
     });
   },
-  Guitar: (b) => {
+  // Guitar
+  "back.5": (b) => {
     const g = vpart(b, [0, -4.2 * U, -1.5 * U]);
     g.rotation.z = 0.7;
     const v = new Vx(g, U * 0.8);
@@ -1063,7 +1077,8 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
     const f = new Vx(b);
     for (let i = 0; i < 6; i++) f.b(-3.4 + i * 1.15, -0.8 - i * 1.0, 4.0, 1.4, 1.3, 0.4, "#3a2e2a");
   },
-  "Yoga mat": (b) => {
+  // Yoga mat
+  "back.6": (b) => {
     const v = new Vx(b);
     v.b(-4, -4.8, -3.6, 8, 3.2, 3.2, "#9b6fd6");
     v.b(-4, -4.8, -3.6, 8, 0.7, 3.2, "#b48ce6");
@@ -1076,7 +1091,8 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
     v.b(-3.3, -1.2, -0.9, 0.9, 0.6, 1, "#5a3f8a");
     v.b(2.4, -1.2, -0.9, 0.9, 0.6, 1, "#5a3f8a");
   },
-  Katana: (b) => {
+  // Katana
+  "back.7": (b) => {
     const k = vpart(b, [0, -4.4 * U, -1.2 * U]);
     k.rotation.z = 0.85;
     const v = new Vx(k, U * 0.7);
@@ -1088,4 +1104,4 @@ export const BACK_BUILDERS: Record<string, BackBuilder> = {
     for (const y of [6.9, 7.9, 8.9]) v.b(-0.7, y, -0.7, 1.4, 0.4, 1.4, "#f4efe4");
     v.b(-0.7, 10.2, -0.7, 1.4, 0.6, 1.4, "#f5c842");
   },
-};
+});

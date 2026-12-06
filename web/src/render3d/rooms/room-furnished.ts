@@ -7,8 +7,8 @@ import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { DUNGEON_ASSETS, trophyShelf } from "../dungeon/dungeon3d.ts";
 import { applyDecor } from "../furniture/decor3d.ts";
-import { type Asset, assetById } from "../furniture/furniture.ts";
-import { extraAssetById } from "../furniture/furniture3d.ts";
+import type { Asset } from "../furniture/furniture.ts";
+import { furnitureAsset } from "../furniture/furniture3d.ts";
 import { earnedBy } from "../furniture/trophies3d.ts";
 import { canvasTexture, Model, painted, seeded, tint, withTicks } from "../kit/kit.ts";
 import { PETS_ASSETS } from "../pets/pets3d.ts";
@@ -88,7 +88,7 @@ function placeholder(ch: string): Model {
 /** The 3D piece for each map character that is furniture. */
 const ASSET_OF = new Map<string, Asset>();
 const bind = (ch: string, id: string) => {
-  const asset = assetById.get(id) ?? extraAssetById.get(id);
+  const asset = furnitureAsset(id);
   if (asset) ASSET_OF.set(ch, asset);
 };
 for (const [ch, id] of Object.entries({

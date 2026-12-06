@@ -1,14 +1,74 @@
 /**
- * Voxel folk: people and animals built from cubes, like a MagicaVoxel character pack. Each body part is
- * one mesh of its cubes' outer faces, darker where cubes meet (ambient occlusion), and the face is pixel
- * art laid over the front of the head, so it still changes with the mood.
+ * Voxel folk: people built from cubes, like a MagicaVoxel character pack. Each body part is one mesh of its
+ * cubes' outer faces, darker where cubes meet (ambient occlusion), and the face is pixel art laid over the
+ * front of the head, so it still changes with the mood.
  *
  * In cubes: legs 9 tall (bending at the knee), a body 8 tall, a 7×7×7 head and a cube of hair on top.
  */
 import * as THREE from "three";
 import { type Model, tint, toon, type V3 } from "../kit/kit.ts";
-import { type FaceKind, voxelGlasses } from "./faces.ts";
-import { AGING, decal, greyed, INK, KINDS, type Kind, type Look, type Rig, WHITE } from "./styles.ts";
+import type { Avatar } from "./avatar.ts";
+import { faceTexture, voxelGlasses } from "./faces.ts";
+
+export type Age = "young" | "adult" | "senior";
+export type Top = "tee" | "hoodie" | "blazer" | "cardigan";
+export type Hat = "none" | "cap" | "beanie" | "headphones" | "crown";
+export interface Look {
+  skin: string;
+  hair: string;
+  /** 0 short, 1 spiky, 2 bob, 3 bun, 4 ponytail. */
+  style: number;
+  outfit: [string, string];
+  pants: string;
+  hat: Hat;
+  age: Age;
+  top: Top;
+  /** 0 none, 1 a moustache, 2 a full beard. */
+  beard: number;
+  glasses: boolean;
+  /** The town cop wears the officer's uniform over the rest. */
+  officer?: boolean;
+  /** Hair is tucked away: a hat from `gear3d.ts` covers it. */
+  covered?: boolean;
+  /** Extra cosmetics (`gear3d.ts`: `lookFrom2D` fills this in); the base look draws without it. */
+  gear?: Gear;
+}
+
+/** What `gear3d.ts` adds to an avatar: built once the body exists, then moved every frame. */
+export interface Gear {
+  dress(a: Avatar): void;
+  update?(a: Avatar, dt: number, t: number): void;
+  /** False when `update` has nothing to move (the avatar can then be frozen while it rests). */
+  readonly animated?: boolean;
+}
+
+/** What `voxel` hands back to `Avatar`: the joints it poses, and the face it repaints. */
+export interface Rig {
+  legs: [Model, Model];
+  knees: [Model, Model];
+  arms: [Model, Model];
+  head: Model;
+  /** Hip height: how far a sitter drops. */
+  hip: number;
+  /** Standing height, to the top of the head. */
+  height: number;
+  faces: THREE.MeshToonMaterial[];
+}
+
+const WHITE = "#fbf7ef";
+const INK = "#2b2433";
+
+/** How much a person has aged: how much grey, and how far they hunch. */
+const AGING: Record<Age, { grey: number; hunch: number }> = {
+  young: { grey: 0, hunch: 0 },
+  adult: { grey: 0, hunch: 0 },
+  senior: { grey: 0.7, hunch: 0.14 },
+};
+const GREY = new THREE.Color("#dcd8d4");
+/** A colour gone `f` of the way to grey, as hair does. */
+function greyed(hex: string, f: number): string {
+  return `#${new THREE.Color(hex).lerp(GREY, f).getHexString()}`;
+}
 
 /** One cube, in metres. */
 const V = 0.045;
@@ -178,9 +238,16 @@ class Voxels {
 /** The 7×7 front of a head, for a pixel face. */
 const FACE = new THREE.PlaneGeometry(HEAD * V, HEAD * V).translate(0, (HEAD * V) / 2, 0);
 
-function face(head: Model, kind: FaceKind, faces: Rig["faces"], z: number): void {
-  const m = decal(FACE, kind, faces);
-  m.position.z = z * V + 0.002;
+function face(head: Model, faces: Rig["faces"]): void {
+  const material = new THREE.MeshToonMaterial({
+    map: faceTexture("neutral"),
+    transparent: true,
+    depthWrite: false,
+    gradientMap: toon(WHITE).gradientMap,
+  });
+  faces.push(material);
+  const m = new THREE.Mesh(FACE, material);
+  m.position.z = 3.5 * V + 0.002;
   head.add(m);
 }
 
@@ -193,33 +260,13 @@ function torso(look: Look, skin: string): Voxels {
   // The front is the layer at z = 1.
   const front = (x: number, y: number, w: number, h: number, c: string) => t.paint(x, y, 1, w, h, 1, c);
   t.paint(-3, 0, -2, 7, 1, 4, look.pants);
-  switch (look.job) {
-    case "chef":
-      t.paint(-3, 1, -2, 7, BODY - 1, 4, WHITE);
-      for (const y of [2, 4, 6]) for (const x of [-1, 1]) front(x, y, 1, 1, "#9aa0aa");
-      front(-1, 7, 3, 1, "#e25d5d");
-      return t;
-    case "officer": {
-      t.paint(-3, 1, -2, 7, BODY - 1, 4, NAVY);
-      t.paint(-3, 0, -2, 7, 1, 4, INK);
-      for (const y of [2, 4, 6]) front(0, y, 1, 1, "#e9b73d");
-      front(-2, 5, 1, 1, "#e9b73d");
-      front(-1, 7, 3, 1, WHITE);
-      return t;
-    }
-    case "farmer":
-      // Overalls over a tee.
-      t.paint(-3, 0, -2, 7, 4, 4, look.pants);
-      front(-2, 4, 5, 2, look.pants);
-      front(-2, 6, 1, 2, look.pants);
-      front(2, 6, 1, 2, look.pants);
-      t.paint(-2, 4, -2, 1, 4, 1, look.pants).paint(2, 4, -2, 1, 4, 1, look.pants);
-      front(-2, 5, 1, 1, "#e9b73d");
-      front(2, 5, 1, 1, "#e9b73d");
-      front(-1, 7, 3, 1, skin);
-      return t;
-    case undefined:
-      break;
+  if (look.officer) {
+    t.paint(-3, 1, -2, 7, BODY - 1, 4, NAVY);
+    t.paint(-3, 0, -2, 7, 1, 4, INK);
+    for (const y of [2, 4, 6]) front(0, y, 1, 1, "#e9b73d");
+    front(-2, 5, 1, 1, "#e9b73d");
+    front(-1, 7, 3, 1, WHITE);
+    return t;
   }
   switch (look.top) {
     case "tee":
@@ -254,35 +301,12 @@ function torso(look: Look, skin: string): Voxels {
 /** Long sleeves end in hands; a tee's stop short of the elbow. */
 function arm(look: Look, skin: string, cane: boolean): Voxels {
   const [main] = look.outfit;
-  let sleeve = main;
-  if (look.job === "chef") sleeve = WHITE;
-  else if (look.job === "officer") sleeve = NAVY;
-  const shortSleeves = !look.job && look.top === "tee";
+  const shortSleeves = !look.officer && look.top === "tee";
   const a = new Voxels().fill(-1, -8, -1, 2, 8, 2, skin);
-  a.paint(-1, shortSleeves ? -3 : -6, -1, 2, shortSleeves ? 3 : 6, 2, sleeve);
+  a.paint(-1, shortSleeves ? -3 : -6, -1, 2, shortSleeves ? 3 : 6, 2, look.officer ? NAVY : main);
   // A walking stick, from the hand to the floor.
   if (cane) a.fill(-1, -17, 1, 1, 10, 1, "#7a4a2a").fill(-1, -7, 1, 1, 1, 1, "#7a4a2a");
   return a;
-}
-
-function tail(t: Voxels, k: Kind, fur: string): void {
-  switch (k.tail) {
-    case "thin":
-      t.fill(0, 0, -3, 1, 1, 1, fur).fill(0, 1, -4, 1, 2, 1, fur).fill(0, 3, -5, 1, 1, 1, fur);
-      break;
-    case "bushy":
-      t.fill(-1, 0, -4, 2, 2, 2, fur).fill(-1, 1, -5, 2, 2, 1, fur).fill(-1, 2, -6, 2, 1, 1, WHITE);
-      break;
-    case "puff":
-      t.fill(-1, 0, -3, 2, 2, 1, WHITE);
-      break;
-    case "curl":
-      t.fill(0, 1, -3, 1, 1, 1, fur).fill(0, 2, -4, 1, 1, 1, fur).fill(0, 1, -5, 1, 1, 1, fur);
-      break;
-    case "stub":
-      t.fill(0, 1, -3, 1, 1, 1, fur);
-      break;
-  }
 }
 
 // A head is cubes with x and z from -3 to 3 and y from 0 to 6; its face is the z = 3 layer.
@@ -317,22 +341,9 @@ function hair(h: Voxels, look: Look, c: string, recede: boolean, hatted: boolean
 
 function hat(h: Voxels, look: Look): void {
   const [main, dark] = look.outfit;
-  switch (look.job) {
-    case "chef":
-      h.fill(-3, 7, -3, 7, 1, 7, WHITE).fill(-4, 8, -4, 9, 3, 9, WHITE);
-      return;
-    case "farmer": {
-      const straw = "#e9c46a";
-      h.fill(-5, 7, -5, 11, 1, 11, straw)
-        .fill(-3, 8, -3, 7, 2, 7, straw)
-        .paint(-3, 8, -3, 7, 1, 7, "#c0392b");
-      return;
-    }
-    case "officer":
-      h.fill(-3, 7, -3, 7, 2, 7, NAVY).fill(-3, 7, 4, 7, 1, 1, INK).paint(0, 8, 3, 1, 1, 1, "#e9b73d");
-      return;
-    case undefined:
-      break;
+  if (look.officer) {
+    h.fill(-3, 7, -3, 7, 2, 7, NAVY).fill(-3, 7, 4, 7, 1, 1, INK).paint(0, 8, 3, 1, 1, 1, "#e9b73d");
+    return;
   }
   switch (look.hat) {
     case "cap":
@@ -385,7 +396,7 @@ function moustache(h: Voxels, hair: string): void {
 function humanHead(h: Voxels, look: Look, skin: string, hairColor: string): void {
   h.fill(0, 2, 4, 1, 1, 1, tint(skin, -0.1));
   h.fill(-4, 2, 0, 1, 2, 1, skin).fill(4, 2, 0, 1, 2, 1, skin);
-  const hatted = look.hat !== "none" || !!look.job || !!look.covered;
+  const hatted = look.hat !== "none" || !!look.officer || !!look.covered;
   hair(h, look, hairColor, look.age === "senior" && look.style <= 1, hatted && look.hat !== "headphones");
   if (look.beard >= 1) moustache(h, hairColor);
   if (look.beard >= 2) {
@@ -397,52 +408,16 @@ function humanHead(h: Voxels, look: Look, skin: string, hairColor: string): void
   hat(h, look);
 }
 
-/** An animal's head; returns how far its muzzle sticks out, if the mouth is on it. */
-function animalHead(h: Voxels, k: Kind, fur: string): number {
-  const inner = "#f7c6d4";
-  const muzzle = k.snout ? Math.round(k.snout * 2 - 1.5) : 0;
-  if (k.ears === "pig") h.fill(-1, 2, 4, 3, 1, 1, k.nose);
-  else if (muzzle) {
-    h.fill(-1, 0, 4, 3, 2, muzzle, k.muzzle).fill(0, 2, 3 + muzzle, 1, 1, 1, k.nose);
-    h.paint(-1, 2, 4, 3, 1, muzzle - 1, k.muzzle);
-  } else h.paint(-1, 0, 3, 3, 3, 1, k.muzzle).fill(0, 2, 4, 1, 1, 1, k.nose);
-  for (const s of [-1, 1]) {
-    switch (k.ears) {
-      case "point":
-        h.fill(s > 0 ? 2 : -3, 7, -1, 2, 1, 2, fur).fill(s > 0 ? 3 : -3, 8, -1, 1, 1, 2, fur);
-        h.paint(s > 0 ? 2 : -2, 7, 0, 1, 1, 1, inner);
-        break;
-      case "round":
-        h.fill(s > 0 ? 2 : -3, 7, -1, 2, 2, 1, fur).paint(s > 0 ? 2 : -2, 7, -1, 1, 1, 1, k.muzzle);
-        break;
-      case "mouse":
-        h.fill(s > 0 ? 3 : -5, 6, -1, 3, 3, 1, fur).paint(s > 0 ? 4 : -4, 7, -1, 1, 1, 1, inner);
-        break;
-      case "long":
-        h.fill(s > 0 ? 1 : -2, 7, -1, 2, 5, 1, fur).paint(s > 0 ? 1 : -1, 8, -1, 1, 3, 1, inner);
-        break;
-      case "flop":
-        h.fill(s * 4, 2, -1, 1, 5, 2, tint(fur, -0.3));
-        break;
-      case "pig":
-        h.fill(s > 0 ? 2 : -3, 7, 0, 2, 1, 2, fur);
-        break;
-    }
-  }
-  return k.ears === "pig" ? 0 : muzzle;
-}
-
 export function voxel(b: Model, look: Look): Rig {
   const age = AGING[look.age];
-  const kind = look.species === "human" ? undefined : KINDS[look.species];
   const senior = look.age === "senior";
-  const skin = kind ? greyed(kind.fur, age.grey * 0.45) : look.skin;
+  const skin = look.skin;
   const faces: Rig["faces"] = [];
 
   const knees: Model[] = [];
   let shoe = "#3a3a48";
   if (senior) shoe = "#5a3a2a";
-  else if (look.job === "officer") shoe = INK;
+  else if (look.officer) shoe = INK;
   const legs = [-1, 1].map((s) => {
     const leg = b.part([s * 2 * V, HIP * V, 0]);
     leg.add(new Voxels().fill(-1, -4, -1, 3, 4, 3, look.pants).mesh([0.5, 0, 0.5]));
@@ -457,7 +432,6 @@ export function voxel(b: Model, look: Look): Rig {
   const chest = b.part([0, HIP * V, 0]);
   chest.rotation.x = age.hunch;
   const body = torso(look, skin);
-  if (kind) tail(body, kind, skin);
   chest.add(body.mesh([0.5, 0, 0]));
   const arms = [-1, 1].map((s) => {
     const a = chest.part([s * 4.5 * V, BODY * V, 0]);
@@ -469,14 +443,8 @@ export function voxel(b: Model, look: Look): Rig {
   neck.rotation.x = -age.hunch * 1.2;
   const head = neck.part();
   const h = new Voxels().fill(-3, 0, -3, HEAD, HEAD, HEAD, skin);
-  if (kind) {
-    const muzzle = animalHead(h, kind, skin);
-    face(head, muzzle ? "voxel-eyes" : "voxel", faces, 3.5);
-    if (muzzle) face(head, "voxel-mouth", faces, 3.5 + muzzle);
-  } else {
-    humanHead(h, look, skin, greyed(look.hair, age.grey));
-    face(head, "voxel", faces, 3.5);
-  }
+  humanHead(h, look, skin, greyed(look.hair, age.grey));
+  face(head, faces);
   if (look.glasses) {
     const specs = new THREE.Mesh(
       FACE,

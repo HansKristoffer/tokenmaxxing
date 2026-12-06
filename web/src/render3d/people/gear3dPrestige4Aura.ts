@@ -5,24 +5,14 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { AURA_BUILDERS } from "./gear3dAura.ts";
+import { addGear } from "./gearModels.ts";
+import { flatMaterials } from "./voxgear.ts";
+
+const basic = flatMaterials();
 
 const GOLD_LIGHT = "#f0c94a";
 const IVORY = "#f5e6b8";
 const GLOW = "#ffe38a";
-
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity = 1): THREE.Material {
-  const key = `${color}/${opacity}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
 
 type V3 = [number, number, number];
 type Edge = [number, number];
@@ -158,83 +148,85 @@ function circle(r: number): THREE.BufferGeometry {
 // Orbiting wireframe: a cube, an octahedron and a tetrahedron of gold bars circle the wearer at different heights, each
 // turning as it goes, with a bright pen tip running along the edges of each as if it were being drawn. A drafted circle
 // of dashes and ticks turns round the middle of the body.
-AURA_BUILDERS["Orbiting wireframe"] = (m, tick) => {
-  const orbitRadius = 0.5;
-  const radii = [0.07, 0.085, 0.08];
-  const orbits = SOLIDS.map((s, i) => {
-    const r = radii[i]!;
-    const g = new THREE.Group();
-    const frame = new THREE.Mesh(
-      kept(`frame${i}`, () => bars(s, r, 0.008)),
-      basic(GOLD_LIGHT),
-    );
-    const joints = new THREE.Mesh(
-      kept(`joint${i}`, () => corners(s, r, 0.018)),
-      basic(GLOW),
-    );
-    // A white cube the size of a pen tip, moved along the solid's edges in the tick.
-    const pen = new THREE.Mesh(
-      kept("pen", () => new THREE.BoxGeometry(1, 1, 1)),
-      basic("#ffffff"),
-    );
-    pen.scale.setScalar(0.022);
-    for (const o of [frame, joints, pen]) {
-      o.userData.noBlock = true;
-      g.add(o);
-    }
-    m.add(g);
-    return { g, s, r, pen, i };
-  });
-  const dash = new THREE.Mesh(
-    kept("circle", () => circle(orbitRadius)),
-    basic(GLOW, 0.55),
-  );
-  dash.userData.noBlock = true;
-  dash.position.y = 0.02;
-  m.add(dash);
-  // The pen ticks along a few ivory marks too.
-  const marks = Array.from({ length: 4 }, () => {
-    const o = new THREE.Mesh(
-      kept("pen", () => new THREE.BoxGeometry(1, 1, 1)),
-      basic(IVORY),
-    );
-    o.userData.noBlock = true;
-    o.scale.setScalar(0.014);
-    m.add(o);
-    return o;
-  });
-
-  tick((t, walking) => {
-    const pace = walking ? 1.5 : 1;
-    for (const o of orbits) {
-      const a = t * 0.5 * pace + (o.i * Math.PI * 2) / 3;
-      o.g.position.set(
-        Math.sin(a) * orbitRadius,
-        Math.sin(t * 0.8 + o.i * 2.1) * 0.22 + (o.i - 1) * 0.04,
-        Math.cos(a) * orbitRadius,
+addGear({
+  "aura.703": (m, tick) => {
+    const orbitRadius = 0.5;
+    const radii = [0.07, 0.085, 0.08];
+    const orbits = SOLIDS.map((s, i) => {
+      const r = radii[i]!;
+      const g = new THREE.Group();
+      const frame = new THREE.Mesh(
+        kept(`frame${i}`, () => bars(s, r, 0.008)),
+        basic(GOLD_LIGHT),
       );
-      o.g.rotation.set(0.5 + o.i * 0.4, t * (0.9 + o.i * 0.15), t * 0.3);
-      // The pen goes edge to edge, a new one every second or so.
-      const k = t * 0.9 + o.i * 0.37;
-      const e = Math.floor(k) % o.s.e.length;
-      const f = k - Math.floor(k);
-      const [va, vb] = o.s.e[e]!;
-      const p = o.s.v[va]!;
-      const q = o.s.v[vb]!;
-      o.pen.position.set(
-        (p[0] + (q[0] - p[0]) * f) * o.r,
-        (p[1] + (q[1] - p[1]) * f) * o.r,
-        (p[2] + (q[2] - p[2]) * f) * o.r,
+      const joints = new THREE.Mesh(
+        kept(`joint${i}`, () => corners(s, r, 0.018)),
+        basic(GLOW),
       );
-    }
-    dash.rotation.y = -t * 0.25;
-    marks.forEach((o, i) => {
-      const a = -t * 0.25 + (i * Math.PI) / 2;
-      o.position.set(
-        Math.sin(a) * orbitRadius,
-        0.035 + Math.sin(t * 2 + i) * 0.01,
-        Math.cos(a) * orbitRadius,
+      // A white cube the size of a pen tip, moved along the solid's edges in the tick.
+      const pen = new THREE.Mesh(
+        kept("pen", () => new THREE.BoxGeometry(1, 1, 1)),
+        basic("#ffffff"),
       );
+      pen.scale.setScalar(0.022);
+      for (const o of [frame, joints, pen]) {
+        o.userData.noBlock = true;
+        g.add(o);
+      }
+      m.add(g);
+      return { g, s, r, pen, i };
     });
-  });
-};
+    const dash = new THREE.Mesh(
+      kept("circle", () => circle(orbitRadius)),
+      basic(GLOW, 0.55),
+    );
+    dash.userData.noBlock = true;
+    dash.position.y = 0.02;
+    m.add(dash);
+    // The pen ticks along a few ivory marks too.
+    const marks = Array.from({ length: 4 }, () => {
+      const o = new THREE.Mesh(
+        kept("pen", () => new THREE.BoxGeometry(1, 1, 1)),
+        basic(IVORY),
+      );
+      o.userData.noBlock = true;
+      o.scale.setScalar(0.014);
+      m.add(o);
+      return o;
+    });
+
+    tick((t, walking) => {
+      const pace = walking ? 1.5 : 1;
+      for (const o of orbits) {
+        const a = t * 0.5 * pace + (o.i * Math.PI * 2) / 3;
+        o.g.position.set(
+          Math.sin(a) * orbitRadius,
+          Math.sin(t * 0.8 + o.i * 2.1) * 0.22 + (o.i - 1) * 0.04,
+          Math.cos(a) * orbitRadius,
+        );
+        o.g.rotation.set(0.5 + o.i * 0.4, t * (0.9 + o.i * 0.15), t * 0.3);
+        // The pen goes edge to edge, a new one every second or so.
+        const k = t * 0.9 + o.i * 0.37;
+        const e = Math.floor(k) % o.s.e.length;
+        const f = k - Math.floor(k);
+        const [va, vb] = o.s.e[e]!;
+        const p = o.s.v[va]!;
+        const q = o.s.v[vb]!;
+        o.pen.position.set(
+          (p[0] + (q[0] - p[0]) * f) * o.r,
+          (p[1] + (q[1] - p[1]) * f) * o.r,
+          (p[2] + (q[2] - p[2]) * f) * o.r,
+        );
+      }
+      dash.rotation.y = -t * 0.25;
+      marks.forEach((o, i) => {
+        const a = -t * 0.25 + (i * Math.PI) / 2;
+        o.position.set(
+          Math.sin(a) * orbitRadius,
+          0.035 + Math.sin(t * 2 + i) * 0.01,
+          Math.cos(a) * orbitRadius,
+        );
+      });
+    });
+  },
+});

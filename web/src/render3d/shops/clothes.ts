@@ -12,6 +12,7 @@
  *
  * Tiles are the room's own (x east, z south, from the north-west corner); the integrator adds the inset.
  */
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import { canvasTexture, glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
@@ -20,15 +21,8 @@ import { avatarFor, type Look2D } from "../people/gear3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { clothesExterior } from "./clothes-exterior.ts";
-import {
-  buildClothesItems,
-  isLocked,
-  mannequin,
-  metaOf,
-  RARITY_HEX,
-  type ShopItem,
-} from "./clothes-items.ts";
-import { bubble, CREAM, GOLD, lockFor, PINK, PLUM, priceTag, signBoard } from "./clothes-parts.ts";
+import { buildClothesItems, isLocked, mannequin, metaOf, type ShopItem } from "./clothes-items.ts";
+import { CREAM, GOLD, lockFor, PINK, PLUM, priceTag, signBoard } from "./clothes-parts.ts";
 
 export type { ShopItem } from "./clothes-items.ts";
 
@@ -62,11 +56,9 @@ interface ClothesInterior {
   door: [number, number];
   /** The fitting-room mirror: stand on `spot` (a tile) to see yourself; `mirror` is the glass's centre. */
   fitting: { spot: [number, number]; mirror: [number, number, number]; curtain: [number, number] };
-  /** Per-frame work the shop does by itself (the keeper's idle, her bubble). Also run from `kit.ticks`. */
+  /** Per-frame work the shop does by itself (the keeper's idle). Also run from `kit.ticks`. */
   update: (dt: number, t: number) => void;
 }
-
-const SHOPKEEPER = { name: "Bree", title: "Stylist" };
 
 const W = 22;
 const D = 15;
@@ -166,7 +158,7 @@ function shelfWall(
       if (!item) continue;
 
       const x = -shelf.w / 2 + (slot + 0.5) * gap;
-      const rarity = RARITY_HEX[metaOf.get(item.id)?.rarity ?? "common"];
+      const rarity = RARITY_COLOR[metaOf.get(item.id)?.rarity ?? "common"];
       const holder = fitted(item.preview(), gap * 0.82, shelf.maxH, shelf.cap);
       holder.position.set(x, y, back + 0.22);
       m.add(holder);
@@ -191,7 +183,7 @@ function shelfWall(
 /** A mannequin on a round podium with a rarity ring and a tag; under glass if it can't be bought. */
 function podium(item: ShopItem, figure: Avatar, turn: number): Model {
   const m = new Model();
-  const rarity = RARITY_HEX[metaOf.get(item.id)?.rarity ?? "common"];
+  const rarity = RARITY_COLOR[metaOf.get(item.id)?.rarity ?? "common"];
   m.cyl(0.46, 0.1, "#3a3040", [0, 0, 0], 0.46, 20);
   m.cyl(0.47, 0.02, rarity, [0, 0.1, 0], 0.47, 20);
   m.cyl(0.4, 0.015, "#5b4a68", [0, 0.12, 0], 0.4, 20);
@@ -292,7 +284,7 @@ function merchTable(items: ShopItem[], spots: { item: ShopItem; holder: THREE.Ob
   items.forEach((item, index) => {
     const x = -2.5 + (index + 0.5) * gap;
     m.cyl(0.38, 0.1, "#fbf4ea", [x, 0.76, -0.1], 0.38, 16);
-    m.cyl(0.39, 0.02, RARITY_HEX.common, [x, 0.85, -0.1], 0.39, 16);
+    m.cyl(0.39, 0.02, RARITY_COLOR.common, [x, 0.85, -0.1], 0.39, 16);
 
     const holder = fitted(item.preview(), 0.7, 0.65, 2.4);
     holder.position.set(x, 0.87, -0.1);
@@ -412,15 +404,6 @@ function fittingRoom(): Model {
   return m;
 }
 
-const GREETINGS = [
-  "Welcome to Thread & Token!",
-  "Try anything on, darling.",
-  "The Gold suit is you.",
-  "Locked? Earn it, then wear it.",
-  "Company merch is by the window.",
-  "That hat? Stunning.",
-];
-
 function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => void } {
   const look: Look2D = { style: 2, skin: 1, hair: 5, outfit: 28, glasses: 9 };
   const avatar = avatarFor(look, { level: 22 });
@@ -431,19 +414,13 @@ function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => 
   body.box([0.06, 0.26, 0.02], PINK, [0.06, 0.5, 0.11], 0.008);
   body.box([0.04, 0.3, 0.015], "#f5d14a", [-0.08, 0.48, 0.108], 0.004);
 
-  const { sprite, say } = bubble(GREETINGS, `${SHOPKEEPER.name} · ${SHOPKEEPER.title}`);
-  sprite.position.set(0, avatar.height + 0.12, 0);
-  avatar.root.add(sprite);
-
-  let greeting = 0;
   let nextGreetingAt = 0;
   let waveUntil = 0;
   return {
     avatar,
     update(dt, t) {
-      // A new greeting every six seconds; she waves for 1.6 seconds while she speaks.
+      // A greeting every six seconds; she waves for 1.6 seconds while she speaks.
       if (t > nextGreetingAt) {
-        say(GREETINGS[greeting++ % GREETINGS.length]!);
         nextGreetingAt = t + 6;
         waveUntil = t + 1.6;
       }

@@ -24,8 +24,15 @@ const drawn = (root: THREE.Object3D): number => {
 test("an idle person is merged into a couple of meshes, and comes back when they move", () => {
   const scene = new THREE.Scene();
   const a = new avatar.Avatar(
-    avatar.randomLook(() => 0.3),
-    "voxel",
+    avatar.personLook({
+      skin: "#e9b38c",
+      hair: "#6b4226",
+      style: 1,
+      outfit: ["#f0b53c", "#c98e22"],
+      pants: "#3d4a6b",
+      hat: "none",
+      age: "young",
+    }),
   );
   scene.add(a.root);
   const before = drawn(a.root);
@@ -45,8 +52,15 @@ test("an idle person is merged into a couple of meshes, and comes back when they
 test("a frozen copy follows its person", () => {
   const scene = new THREE.Scene();
   const a = new avatar.Avatar(
-    avatar.randomLook(() => 0.6),
-    "voxel",
+    avatar.personLook({
+      skin: "#c68a5f",
+      hair: "#e8cf7a",
+      style: 3,
+      outfit: ["#f2f0ea", "#cfcac0"],
+      pants: "#2f3444",
+      hat: "headphones",
+      top: "blazer",
+    }),
   );
   scene.add(a.root);
   for (let i = 0; i < 30; i++) a.update(1 / 60, i / 60);
@@ -67,8 +81,15 @@ test("a frozen copy follows its person", () => {
 test("freezing frees what it made when the person leaves", () => {
   const scene = new THREE.Scene();
   const a = new avatar.Avatar(
-    avatar.randomLook(() => 0.9),
-    "voxel",
+    avatar.personLook({
+      skin: "#8d5a3c",
+      hair: "#b2463d",
+      style: 4,
+      outfit: ["#e9b73d", "#b98a1f"],
+      pants: "#8f6a17",
+      hat: "crown",
+      top: "blazer",
+    }),
   );
   scene.add(a.root);
   for (let i = 0; i < 30; i++) a.update(1 / 60, i / 60);

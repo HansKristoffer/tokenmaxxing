@@ -16,21 +16,15 @@ import { buildCaseBox, buildCaseKey } from "./case-box3d.ts";
 import { buildBoss } from "./dungeon/bossvox.ts";
 import { trophy } from "./dungeon/dungeon3d.ts";
 import { disposeObject } from "./engine/dispose.ts";
-import { type Asset, assetById } from "./furniture/furniture.ts";
-import {
-  CEILING_ASSET_IDS,
-  deskTier,
-  extraAssetById,
-  type MerchCompany,
-  type MerchKind,
-  merchProp,
-  WALL_ASSET_IDS,
-} from "./furniture/furniture3d.ts";
+import { deskTier } from "./furniture/desks3d.ts";
+import type { Asset } from "./furniture/furniture.ts";
+import { CEILING_ASSET_IDS, furnitureAsset, WALL_ASSET_IDS } from "./furniture/furniture3d.ts";
 import { iconKey } from "./icon-key.ts";
 import { IconQueue, LruCache } from "./icon-queue.ts";
 import { blockify } from "./kit/blocky.ts";
 import { setSmoothBands, withTicks } from "./kit/kit.ts";
 import { avatarFor, type Look2D } from "./people/gear3d.ts";
+import { type MerchCompany, type MerchKind, merchProp } from "./people/merch3d.ts";
 import { view } from "./perf/freeze.ts";
 import { MAX_PIXEL_RATIO } from "./perf/tiers.ts";
 import { petFrom2D } from "./pets/pets3d.ts";
@@ -71,7 +65,7 @@ interface Built {
 const pieceAsset = (ch: string): Asset | undefined => {
   if (ch === "=" || ch === "e") return flat(ch);
   const art = pieceOf(ch)?.art;
-  return assetOfChar(ch) ?? (art ? (assetById.get(art) ?? extraAssetById.get(art)) : undefined);
+  return assetOfChar(ch) ?? (art ? furnitureAsset(art) : undefined);
 };
 
 /** Faces the model towards the camera (which looks along the azimuth π/4): +z turns to (+x, +z). */

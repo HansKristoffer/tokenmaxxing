@@ -1,21 +1,12 @@
 /**
  * Prestige track 2's outfit and back item in 3D (`core/src/prestige.ts`): the Nebula suit and the Orbital backpack,
- * in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dPrestige2.ts`, it adds its builders
- * to the shop's tables: the outfit under its look index (`PRESTIGE_BASE + 1`), the back item under its name. The suit
- * paints every cube it shows, so it needs no entry in `data/gear.ts` to be midnight.
+ * in the same cubes as the rest of the wardrobe (`gear3dBody.ts`), added to `GEAR` by item id. The suit
+ * paints every cube it shows, so it needs no entry in `outfitColours` (gear3d.ts) to be midnight.
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
-import {
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-} from "./gear3dBody.ts";
+import { type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit, ring, see } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, Vx, vpart } from "./voxgear.ts";
 
 /** Prestige II's look index. */
@@ -136,16 +127,15 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   },
 };
 // Keys are offsets from COSMIC (PRESTIGE_BASE + 1), so key 0 is the Nebula suit.
-for (const [n, build] of Object.entries(OUTFITS)) {
-  OUTFIT_BUILDERS[COSMIC + Number(n)] = build;
-}
+addGear(outfitsFrom(COSMIC, OUTFITS));
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Orbital backpack: a midnight rig on the back with a ringed planet set into its face, two thrusters that flicker
   // cyan, and a slow cyan orbit round the shoulders carrying a pale moon, a sand moon and a small ringed planet. The
   // orbit speeds up when they walk, and the thrusters flare.
-  "Orbital backpack": (b, tick) => {
+  // Orbital backpack
+  "back.701": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders and down the chest.
     for (const s of [-1, 1]) {
@@ -228,4 +218,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

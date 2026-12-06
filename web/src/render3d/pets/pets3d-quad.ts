@@ -5,10 +5,24 @@
  * as well as colour. Colouring is a function of the part and of where the cell is on it.
  */
 import * as THREE from "three";
-import type { Species } from "../data/pets.ts";
 import { light } from "../furniture/furniture.ts";
 import { Model, type V3 } from "../kit/kit.ts";
-import { bake, type Cell, darken, eye, Grid, hash, lighten, mix, noise, type Rig, VOX } from "./petvox.ts";
+import {
+  bake,
+  type Cell,
+  DARK,
+  darken,
+  eye,
+  GLINT,
+  Grid,
+  hash,
+  lighten,
+  mix,
+  noise,
+  type Rig,
+  SIDES,
+  U,
+} from "./petvox.ts";
 
 export type Part = "body" | "neck" | "leg" | "paw" | "head" | "snout" | "ear" | "earIn" | "tail";
 export type Coat = (part: Part, c: Cell) => string;
@@ -99,9 +113,6 @@ export interface Extras {
   lit?: typeof light;
 }
 
-const SIDES = [-1, 1] as const;
-const DARK = "#14101c";
-const GLINT = "#f4f6ff";
 export const dogEye = (c = DARK): string[][] => [
   [c, GLINT],
   [c, c],
@@ -169,12 +180,12 @@ function tailGrid(t: TailSpec, coat: Coat): Grid {
 
 // MARK: The builder
 
-/** Cells to units. */
-const U = (n: number) => n * VOX;
+/** The four-legged pets this file draws. */
+export type QuadSpecies = "cat" | "dog" | "panda" | "forkedcat";
 
 export function buildQuad(
   s: QSpec,
-  species: Species,
+  species: QuadSpecies,
   special?: Extras["lit"],
 ): { rig: Rig; body: Model; fore: Model } {
   const [ovB, ovF] = s.ov ?? [3, 3];
@@ -1478,7 +1489,7 @@ const OUTFITS: Record<string, (e: Extras) => void> = {
 
 // MARK: Public
 
-export function quadSpec(species: Species, variant: string, outfit: string | null): QSpec {
+export function quadSpec(species: QuadSpecies, variant: string, outfit: string | null): QSpec {
   let s: QSpec;
   if (species === "dog") s = (dogs[variant] ?? dogs[""]!)();
   else if (species === "panda") s = (pandas[variant] ?? pandas[""]!)();
@@ -1542,6 +1553,6 @@ export function quadSpec(species: Species, variant: string, outfit: string | nul
   return s;
 }
 
-export function quad(species: Species, variant: string, outfit: string | null) {
+export function quad(species: QuadSpecies, variant: string, outfit: string | null) {
   return buildQuad(quadSpec(species, variant, outfit), species, light);
 }

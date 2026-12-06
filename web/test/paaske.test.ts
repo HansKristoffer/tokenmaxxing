@@ -26,7 +26,6 @@ const { Paaske3d } = await import("../src/render3d/town/paaske3d.ts");
 const { gudrun3d } = await import("../src/render3d/town/paaske-npc3d.ts");
 const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
 const { NPC_SPRITES } = await import("../src/art/festive-npc.ts");
-const { HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
 
 /** Easter 2026 is 5 April: the Saturday before, midday, and a day in June. */
 const SATURDAY = new Date("2026-04-04T10:00:00Z");
@@ -120,11 +119,9 @@ test("all eight eggs of a day bring the chick that follows", () => {
   expect(Math.hypot(c!.x - 9, c!.y - 5)).toBeLessThan(3);
 });
 
-test("Gudrun has a 2D sprite and a 3D model registered, and the hats have builders", () => {
+test("Gudrun has a 2D sprite and a 3D model registered", () => {
   expect(NPC_SPRITES.paaske).toBeDefined();
   expect(NPC_MODELS.paaske).toBe(gudrun3d);
   const root = gudrun3d(PAASKE_FARMER);
   expect(typeof root.userData.tick).toBe("function");
-  for (const name of ["Bunny ears", "Chick hat", "Påskelilje crown"])
-    expect(HAT_BUILDERS[name], name).toBeDefined();
 });

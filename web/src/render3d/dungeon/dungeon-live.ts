@@ -1,3 +1,4 @@
+import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, countdown } from "@tokenmaxxing/core/format.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
 import { lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
@@ -32,7 +33,6 @@ import {
 import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
 import { world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
-import { DESKS } from "../data/town.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { Figures, Swarm } from "../engine/swarm.ts";
 import { type Model, withTicks } from "../kit/kit.ts";
@@ -476,7 +476,7 @@ export class DungeonLive {
       const x = s.seat[0] - this.map.x0 + 0.5;
       const z = s.seat[1] - this.map.y0 + 0.5;
       if (!s.avatar) {
-        const av = new Avatar(lookFrom2D(s.raider.look as never, { level: 1 }), "voxel");
+        const av = new Avatar(lookFrom2D(s.raider.look as never, { level: 1 }));
         av.pose = "type";
         av.root.position.set(x, RAID_SEAT_Y, z);
         av.root.rotation.y = Math.PI;

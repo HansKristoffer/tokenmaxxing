@@ -14,8 +14,10 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 installHeadlessGlobals();
 
 let avatar: typeof import("../src/render3d/people/avatar.ts");
+let petFrom2D: typeof import("../src/render3d/pets/pets3d.ts").petFrom2D;
 beforeAll(async () => {
   avatar = await import("../src/render3d/people/avatar.ts");
+  ({ petFrom2D } = await import("../src/render3d/pets/pets3d.ts"));
 });
 
 const DEG = Math.PI / 180;
@@ -116,8 +118,15 @@ function legsOf(a: InstanceType<typeof import("../src/render3d/people/avatar.ts"
 
 test("the feet stay on the legs through the whole stride and the legs pivot at the hip", () => {
   const a = new avatar.Avatar(
-    avatar.randomLook(() => 0.3),
-    "voxel",
+    avatar.personLook({
+      skin: "#e9b38c",
+      hair: "#6b4226",
+      style: 1,
+      outfit: ["#f0b53c", "#c98e22"],
+      pants: "#3d4a6b",
+      hat: "none",
+      age: "young",
+    }),
   );
   new THREE.Scene().add(a.root);
   a.pose = "walk";
@@ -144,8 +153,15 @@ test("the feet stay on the legs through the whole stride and the legs pivot at t
 
 test("a person who stops ends in the neutral pose, and sitting and sleeping still work", () => {
   const a = new avatar.Avatar(
-    avatar.randomLook(() => 0.7),
-    "voxel",
+    avatar.personLook({
+      skin: "#c68a5f",
+      hair: "#2e2e3a",
+      style: 3,
+      outfit: ["#2c3142", "#1b1f2b"],
+      pants: "#1b1f2b",
+      hat: "headphones",
+      top: "blazer",
+    }),
   );
   new THREE.Scene().add(a.root);
   a.pose = "walk";
@@ -173,14 +189,16 @@ test("a walk at a fixed pace reads as one gait in the sampler and the pet trots 
   const g: Gait = newGait(0.3);
   stepGait(g, 0.5, 1 / 60, true);
   expect(g.phase).toBeCloseTo(0.3 + 0.5 / STRIDE, 9);
-  const p = new avatar.Pet("dog", "#a0522d");
+  const p = petFrom2D(3);
   new THREE.Scene().add(p.root);
+  // The body, under the pet's lift.
+  const body = () => (p.root.children[0] as THREE.Object3D).children[0]!;
   p.moving = true;
   for (let i = 0; i < 30; i++) p.update(i / 60, 2 / 60);
-  const bobbing = Math.abs((p.root.children[0] as THREE.Object3D).position.y);
+  const bobbing = Math.abs(body().position.y);
   p.moving = false;
   for (let i = 30; i < 90; i++) p.update(i / 60, 0);
-  expect((p.root.children[0] as THREE.Object3D).position.y).toBeCloseTo(0, 6);
+  expect(body().position.y).toBeCloseTo(0, 6);
   expect(bobbing).toBeGreaterThan(0);
   p.dispose();
 });

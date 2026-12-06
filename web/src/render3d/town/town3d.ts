@@ -6,28 +6,25 @@
  */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
-import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
-import { CART, SNAIL } from "@tokenmaxxing/core/street.ts";
-import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
-import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { C } from "../../art/palette.ts";
-import { seasonLookNow } from "../../game/seasons.ts";
 import {
   BLOCK_H,
   BLOCK_W,
   blockOf,
   CORE_BLOCKS,
-  type Company,
-  HOUSE_TIER_NAMES,
-  houseTier,
   PLAZA,
   plotId,
   TOWN_SPAWN,
-  type TownMap,
-  townMap,
-} from "../data/town.ts";
+} from "@tokenmaxxing/core/maps.ts";
+import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
+import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
+import { CART, SNAIL } from "@tokenmaxxing/core/street.ts";
+import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
+import { houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { C } from "../../art/palette.ts";
+import { seasonLookNow } from "../../game/seasons.ts";
+import { type Company, type TownMap, townMap } from "../data/town.ts";
 import { canvasTexture, glass, Model, painted, seeded, textureCap, ticks, toon } from "../kit/kit.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_SPECS, type ShopId } from "../shops/catalog.ts";
 import { ICE } from "./cold3d.ts";
@@ -543,7 +540,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     doors.push({
       id: `hq:${plot}`,
       kind: "hq",
-      label: c ? `${c.name} (${HOUSE_TIER_NAMES[tier]})` : "Vacant lot",
+      label: c ? `${c.name} (${houseTierName(tier)})` : "Vacant lot",
       plot,
       companyId: c?.id,
       tile: [dx, dy],

@@ -4,8 +4,8 @@
  * prism (a cone, a stack of narrowing blocks), a rounded box a sharp one. Everything it draws is flagged
  * `noBlock`, so the Voxel render style (`blocky.ts`) leaves it exactly as built.
  *
- * Also here: shapes drawn as cubes (rings, domes, hearts and stars, painted marks as raised pixels), and a
- * small `Vx` grid for placing blocks by cube coordinates.
+ * Also here: shapes drawn as cubes (rings, domes, hearts and stars, painted marks as raised pixels), a small `Vx`
+ * grid for placing blocks by cube coordinates, and the auras' kit (`cube`, `smooth`, `flatMaterials`).
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -13,6 +13,70 @@ import { Model, type Paint, toon, type V3 } from "../kit/kit.ts";
 
 /** One body cube, in metres (`voxel.ts`). */
 export const U = 0.045;
+
+/** A unit cube, scaled into every block of an aura; shared, so never disposed with a model. */
+export const CUBE = new THREE.BoxGeometry(1, 1, 1);
+CUBE.userData.shared = true;
+
+/** A block of an aura: `CUBE` (or `geo`) scaled to `size`, flagged as already blocky. */
+export function cube(
+  parent: THREE.Object3D,
+  size: [number, number, number],
+  mat: THREE.Material,
+  at?: [number, number, number],
+  geo: THREE.BufferGeometry = CUBE,
+): THREE.Mesh {
+  const o = new THREE.Mesh(geo, mat);
+  o.scale.set(...size);
+  o.userData.noBlock = true;
+  if (at) o.position.set(...at);
+  parent.add(o);
+  return o;
+}
+
+/** Hermite ease of `x` from `a` to `b`: 0 below, 1 above. */
+export const smooth = (a: number, b: number, x: number): number => {
+  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+
+export interface FlatOptions {
+  /** Adds light instead of covering what is behind (flames, glows). */
+  additive?: boolean;
+  side?: THREE.Side;
+  /** Forces the see-through and depth settings that otherwise follow from the opacity. */
+  transparent?: boolean;
+  depthWrite?: boolean;
+}
+
+/**
+ * A maker of flat, unlit materials (an aura's glow, a flame): one per colour, opacity and options, shared by every
+ * wearer and never disposed with a model. Each module calls it once for a cache of its own.
+ */
+export function flatMaterials(): (
+  color: string,
+  opacity?: number,
+  o?: FlatOptions,
+) => THREE.MeshBasicMaterial {
+  const made = new Map<string, THREE.MeshBasicMaterial>();
+  return (color, opacity = 1, o = {}) => {
+    const key = `${color}/${opacity}/${o.additive}/${o.side}/${o.transparent}/${o.depthWrite}`;
+    let m = made.get(key);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({
+        color,
+        opacity,
+        transparent: o.transparent ?? (opacity < 1 || !!o.additive),
+        depthWrite: o.depthWrite ?? (opacity >= 1 && !o.additive),
+        blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        side: o.side ?? THREE.FrontSide,
+      });
+      m.userData.shared = true;
+      made.set(key, m);
+    }
+    return m;
+  };
+}
 
 const geos = new Map<string, THREE.BufferGeometry>();
 function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {

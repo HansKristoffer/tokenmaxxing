@@ -3,15 +3,13 @@
  * merchant's editions (`core/src/headwear.ts`, `loot.ts`, `editions.ts`; 2D art in `web/src/art/headwear.ts`,
  * `loot.ts`, `editions.ts`), and the same for glasses, visors, masks and beards.
  *
- * Builders are keyed by the item's catalogue name. They draw into the head frame (origin at the skull's
+ * Builders are added to `GEAR` (`gearModels.ts`) by item id. They draw into the head frame (origin at the skull's
  * centre, +z the face, +y up, the skull about .25 across) and may register animations on the `Ctx`.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glow, type Model, type Paint, tint, toon } from "../kit/kit.ts";
-import { HALLOWEEN_HAT_BUILDERS } from "./halloween-hats.ts";
-import { MIDSOMMER_HATS_3D } from "./midsommerHats.ts";
-import { PAASKE_HAT_BUILDERS } from "./paaske-hats3d.ts";
+import { addGear } from "./gearModels.ts";
 import {
   boxBand,
   boxRing,
@@ -559,133 +557,194 @@ const letters = (
 };
 
 // biome-ignore format: a catalogue reads best one to a line
-export const HAT_BUILDERS: Record<string, Build> = {
-  ...PAASKE_HAT_BUILDERS,
-  Beanie: (m) => {
-    m.ball(0.275, "#e25d5d", [0, 0.05, -0.01], [1, 0.75, 1]);
-    m.cyl(0.275, 0.08, "#b8443f", [0, 0.02, -0.01], 0.275, 18);
-    m.ball(0.06, "#fbf7ef", [0, 0.28, -0.02]);
+addGear({
+  // Beanie: the avatar draws it itself (`BASE_HATS`).
+  "hat.1": { coversHair: true },
+  // Top hat
+  "hat.4": {
+    coversHair: true,
+    lift: 0.09,
+    build: (m) => {
+      brim(m, "#3a3546", 0.3, 0.14, 0.03);
+      m.cyl(0.17, 0.27, "#3a3546", [0, 0.16, 0], 0.165, 20);
+      m.cyl(0.173, 0.06, "#c23a3a", [0, 0.17, 0], 0.173, 20);
+      m.box([0.04, 0.1, 0.02], "#5a5468", [0.1, 0.3, 0.14], 0.01);
+    },
   },
-  "Top hat": (m) => {
-    brim(m, "#3a3546", 0.3, 0.14, 0.03);
-    m.cyl(0.17, 0.27, "#3a3546", [0, 0.16, 0], 0.165, 20);
-    m.cyl(0.173, 0.06, "#c23a3a", [0, 0.17, 0], 0.173, 20);
-    m.box([0.04, 0.1, 0.02], "#5a5468", [0.1, 0.3, 0.14], 0.01);
+  // Tinfoil hat
+  "hat.5": {
+    coversHair: true,
+    lift: 0.11,
+    build: (m, c) => {
+      const body = m.cyl(0.19, 0.3, "#c9ced6", [0, 0.1, 0], 0.012, 7);
+      body.rotation.z = 0.04;
+      for (let i = 0; i < 5; i++) {
+        const a = i * 1.26;
+        const f = m.cyl(
+          0.055,
+          0.22,
+          i % 2 ? "#eef2f6" : "#8d95a3",
+          [Math.sin(a) * 0.1, 0.13 + (i % 2) * 0.03, Math.cos(a) * 0.1],
+          0.004,
+          4,
+        );
+        f.rotation.set(Math.cos(a) * 0.3, a, Math.sin(a) * 0.3);
+      }
+      m.ball(0.02, "#ffffff", [0.06, 0.34, 0.03], [1, 1, 1], 6);
+      c.tick((t) => (body.rotation.z = 0.04 + Math.sin(t * 40) * 0.004));
+    },
   },
-  "Tinfoil hat": (m, c) => {
-    const body = m.cyl(0.19, 0.3, "#c9ced6", [0, 0.1, 0], 0.012, 7);
-    body.rotation.z = 0.04;
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.26;
-      const f = m.cyl(
-        0.055,
-        0.22,
-        i % 2 ? "#eef2f6" : "#8d95a3",
-        [Math.sin(a) * 0.1, 0.13 + (i % 2) * 0.03, Math.cos(a) * 0.1],
-        0.004,
-        4,
-      );
-      f.rotation.set(Math.cos(a) * 0.3, a, Math.sin(a) * 0.3);
-    }
-    m.ball(0.02, "#ffffff", [0.06, 0.34, 0.03], [1, 1, 1], 6);
-    c.tick((t) => (body.rotation.z = 0.04 + Math.sin(t * 40) * 0.004));
+  // Ship-it party hat
+  "hat.6": {
+    coversHair: true,
+    lift: 0.11,
+    build: (m) => party(m, { a: "#e86fb0", b: "#fbf7ef", pom: "#f5d14a" }),
   },
-  "Ship-it party hat": (m) => party(m, { a: "#e86fb0", b: "#fbf7ef", pom: "#f5d14a" }),
-  "Danish flag cap": (m) => {
-    dome(m, "#d8283a", 0.275, 0.03, 0.42);
-    m.box([0.34, 0.025, 0.2], "#a81d2c", [0, 0.11, 0.24], 0.01).rotation.x = -0.12;
-    // The white cross, set toward the back.
-    m.box([0.2, 0.012, 0.03], "#fbf7ef", [0, 0.295, -0.04], 0.004);
-    m.box([0.03, 0.012, 0.2], "#fbf7ef", [-0.04, 0.294, -0.03], 0.004);
-    m.ball(0.022, "#a81d2c", [0, 0.305, 0]);
+  // Danish flag cap
+  "hat.7": {
+    coversHair: true,
+    lift: 0.12,
+    build: (m) => {
+      dome(m, "#d8283a", 0.275, 0.03, 0.42);
+      m.box([0.34, 0.025, 0.2], "#a81d2c", [0, 0.11, 0.24], 0.01).rotation.x = -0.12;
+      // The white cross, set toward the back.
+      m.box([0.2, 0.012, 0.03], "#fbf7ef", [0, 0.295, -0.04], 0.004);
+      m.box([0.03, 0.012, 0.2], "#fbf7ef", [-0.04, 0.294, -0.03], 0.004);
+      m.ball(0.022, "#a81d2c", [0, 0.305, 0]);
+    },
   },
-  Cykelhjelm: (m) => {
-    dome(m, "#3fb8a8", 0.28, 0.03, 0.5);
-    m.cyl(0.28, 0.03, "#2a8b7f", [0, 0.045, 0], 0.28, 20);
-    for (let i = 0; i < 4; i++) {
-      const a = -0.55 + i * 0.37;
-      m.box(
-        [0.045, 0.02, 0.22],
-        "#1c3b3a",
-        [Math.sin(a) * 0.12, 0.26, Math.cos(a) * 0.04],
-        0.008,
-      ).rotation.y = a * 0.4;
-    }
-    m.box([0.3, 0.02, 0.14], "#2a8b7f", [0, 0.1, 0.25], 0.01).rotation.x = -0.1;
-    for (const s of [-1, 1]) {
-      m.box([0.012, 0.2, 0.02], "#2b2433", [s * 0.255, -0.15, 0.04], 0.004);
-    }
-    m.box([0.12, 0.012, 0.02], "#2b2433", [0, -0.19, 0.2], 0.004);
+  // Cykelhjelm
+  "hat.8": {
+    coversHair: true,
+    build: (m) => {
+      dome(m, "#3fb8a8", 0.28, 0.03, 0.5);
+      m.cyl(0.28, 0.03, "#2a8b7f", [0, 0.045, 0], 0.28, 20);
+      for (let i = 0; i < 4; i++) {
+        const a = -0.55 + i * 0.37;
+        m.box(
+          [0.045, 0.02, 0.22],
+          "#1c3b3a",
+          [Math.sin(a) * 0.12, 0.26, Math.cos(a) * 0.04],
+          0.008,
+        ).rotation.y = a * 0.4;
+      }
+      m.box([0.3, 0.02, 0.14], "#2a8b7f", [0, 0.1, 0.25], 0.01).rotation.x = -0.1;
+      for (const s of [-1, 1]) {
+        m.box([0.012, 0.2, 0.02], "#2b2433", [s * 0.255, -0.15, 0.04], 0.004);
+      }
+      m.box([0.12, 0.012, 0.02], "#2b2433", [0, -0.19, 0.2], 0.004);
+    },
   },
-  "Wi-Fi antennae": (m, c) => antennae(m, { band: "#3a3f4b", bobble: "#7dffb4", stalk: "#3ddc84" }, c),
-  "Cat ears": (m) => ears(m, { out: "#e0904a", inner: "#f19ab8", band: "#b86a2c" }),
-  "Prod hard hat": (m) => {
-    dome(m, "#f5c842", 0.275, 0.03, 0.5);
-    m.cyl(0.285, 0.035, "#c9971f", [0, 0.045, 0], 0.285, 20);
-    m.box([0.06, 0.03, 0.46], "#c9971f", [0, 0.29, 0], 0.012);
-    m.box([0.3, 0.025, 0.11], "#f5c842", [0, 0.07, 0.29], 0.01).rotation.x = -0.15;
-    m.ball(0.016, "#fff0a8", [0.1, 0.22, 0.2]);
+  // Wi-Fi antennae
+  "hat.9": (m, c) => antennae(m, { band: "#3a3f4b", bobble: "#7dffb4", stalk: "#3ddc84" }, c),
+  // Cat ears
+  "hat.10": (m) => ears(m, { out: "#e0904a", inner: "#f19ab8", band: "#b86a2c" }),
+  // Prod hard hat
+  "hat.11": {
+    coversHair: true,
+    build: (m) => {
+      dome(m, "#f5c842", 0.275, 0.03, 0.5);
+      m.cyl(0.285, 0.035, "#c9971f", [0, 0.045, 0], 0.285, 20);
+      m.box([0.06, 0.03, 0.46], "#c9971f", [0, 0.29, 0], 0.012);
+      m.box([0.3, 0.025, 0.11], "#f5c842", [0, 0.07, 0.29], 0.01).rotation.x = -0.15;
+      m.ball(0.016, "#fff0a8", [0.1, 0.22, 0.2]);
+    },
   },
-  Julehue: (m) => {
-    m.cyl(0.27, 0.3, "#d8283a", [0, 0.0, 0], 0.13, 18);
-    if (isVox(m)) {
-      path(m, "#d8283a", [
-        [0.04, 0.34, 0.2],
-        [0.12, 0.4, 0.17],
-        [0.2, 0.4, 0.14],
-        [0.27, 0.34, 0.11],
-        [0.31, 0.26, 0.09],
-      ]);
-      m.ball(0.05, "#fbf7ef", [0.32, 0.18, 0]);
-    } else {
-      const tip = m.part([0, 0.29, 0]);
-      tip.rotation.z = -0.85;
-      tip.cyl(0.13, 0.2, "#d8283a", [0, 0, 0], 0.07, 14);
-      const end = tip.part([0, 0.19, 0]);
-      end.rotation.z = -1.0;
-      end.cyl(0.07, 0.16, "#d8283a", [0, 0, 0], 0.012, 10);
-      end.ball(0.05, "#fbf7ef", [0, 0.17, 0]);
-    }
-    band(m, "#fbf7ef", 0.285, 0.075, -0.015, 0.285);
-    m.cyl(0.285, 0.012, "#fbf7ef", [0, 0.06, 0], 0.285, 18);
+  // Julehue
+  "hat.12": {
+    coversHair: true,
+    lift: 0.19,
+    build: (m) => {
+      m.cyl(0.27, 0.3, "#d8283a", [0, 0.0, 0], 0.13, 18);
+      if (isVox(m)) {
+        path(m, "#d8283a", [
+          [0.04, 0.34, 0.2],
+          [0.12, 0.4, 0.17],
+          [0.2, 0.4, 0.14],
+          [0.27, 0.34, 0.11],
+          [0.31, 0.26, 0.09],
+        ]);
+        m.ball(0.05, "#fbf7ef", [0.32, 0.18, 0]);
+      } else {
+        const tip = m.part([0, 0.29, 0]);
+        tip.rotation.z = -0.85;
+        tip.cyl(0.13, 0.2, "#d8283a", [0, 0, 0], 0.07, 14);
+        const end = tip.part([0, 0.19, 0]);
+        end.rotation.z = -1.0;
+        end.cyl(0.07, 0.16, "#d8283a", [0, 0, 0], 0.012, 10);
+        end.ball(0.05, "#fbf7ef", [0, 0.17, 0]);
+      }
+      band(m, "#fbf7ef", 0.285, 0.075, -0.015, 0.285);
+      m.cyl(0.285, 0.012, "#fbf7ef", [0, 0.06, 0], 0.285, 18);
+    },
   },
-  "Whirlybird beanie": (m, c) =>
-    whirly(m, c, { a: "#f5d14a", b: "#4f8fe0", brim: "#e0584f", blade: "#3ddc84", hub: "#e0584f" }),
-  "Prompt chef toque": (m) => toque(m),
-  "Cowboy coder hat": (m) => stetson(m, { main: "#9a6236", dark: "#6e4224", band: "#c23a3a" }),
-  "Smørrebrød hat": (m) => {
-    m.box([0.46, 0.05, 0.36], "#6b4226", [0, 0.2, 0], 0.025);
-    m.box([0.44, 0.02, 0.34], "#f5d98a", [0, 0.25, 0], 0.01);
-    m.ball(0.065, "#fbf7ef", [-0.05, 0.28, 0.02], [1.3, 0.35, 1.1], 10);
-    m.ball(0.03, "#f5c842", [-0.05, 0.295, 0.02], [1, 0.6, 1], 8);
-    for (const [x, z] of [
-      [0.12, -0.06],
-      [0.14, 0.07],
-      [0.08, 0.02],
-    ] as const)
-      m.ball(0.036, "#f28c78", [x, 0.285, z], [1, 0.7, 1.4], 6);
-    for (const [x, z] of [
-      [-0.14, -0.1],
-      [0.0, -0.1],
-      [-0.1, 0.11],
-    ] as const)
-      m.box([0.012, 0.03, 0.012], "#4f9b3d", [x, 0.27, z], 0.004).rotation.z = 0.5;
+  // Whirlybird beanie
+  "hat.13": {
+    coversHair: true,
+    build: (m, c) =>
+      whirly(m, c, { a: "#f5d14a", b: "#4f8fe0", brim: "#e0584f", blade: "#3ddc84", hub: "#e0584f" }),
   },
-  "PhD mortarboard": (m) => {
-    m.cyl(0.2, 0.09, "#1c1a24", [0, 0.1, 0], 0.2, 16);
-    const board = m.box([0.5, 0.03, 0.5], "#2e2e3a", [0, 0.19, 0], 0.01);
-    board.rotation.y = Math.PI / 4;
-    m.ball(0.02, "#f5c842", [0, 0.225, 0]);
-    // A tassel hangs from the middle over one corner.
-    m.box([0.01, 0.01, 0.18], "#f5c842", [0.04, 0.23, 0.1], 0.003).rotation.y = -0.4;
-    const t = m.part([0.12, 0.23, 0.2]);
-    t.cyl(0.004, 0.14, "#f5c842", [0, -0.14, 0], 0.004, 4);
-    t.cyl(0.02, 0.07, "#f5c842", [0, -0.21, 0], 0.016, 8);
+  // Prompt chef toque
+  "hat.14": { coversHair: true, lift: 0.11, build: (m) => toque(m) },
+  // Cowboy coder hat
+  "hat.15": {
+    coversHair: true,
+    lift: 0.1,
+    build: (m) => stetson(m, { main: "#9a6236", dark: "#6e4224", band: "#c23a3a" }),
   },
-  "Viking helmet": (m) =>
-    horned(m, { steel: "#8a93a1", rim: "#b0793a", horn: "#f4efe4", tip: "#cbbf9f", guard: true }),
-  "Pirate tricorn": (m) => tricorn(m, { main: "#2e2e3a", trim: "#f5c842", emblem: "skull" }),
-  "Jailbreak horns": (m) => {
+  // Smørrebrød hat
+  "hat.16": {
+    coversHair: true,
+    lift: 0.05,
+    build: (m) => {
+      m.box([0.46, 0.05, 0.36], "#6b4226", [0, 0.2, 0], 0.025);
+      m.box([0.44, 0.02, 0.34], "#f5d98a", [0, 0.25, 0], 0.01);
+      m.ball(0.065, "#fbf7ef", [-0.05, 0.28, 0.02], [1.3, 0.35, 1.1], 10);
+      m.ball(0.03, "#f5c842", [-0.05, 0.295, 0.02], [1, 0.6, 1], 8);
+      for (const [x, z] of [
+        [0.12, -0.06],
+        [0.14, 0.07],
+        [0.08, 0.02],
+      ] as const)
+        m.ball(0.036, "#f28c78", [x, 0.285, z], [1, 0.7, 1.4], 6);
+      for (const [x, z] of [
+        [-0.14, -0.1],
+        [0.0, -0.1],
+        [-0.1, 0.11],
+      ] as const)
+        m.box([0.012, 0.03, 0.012], "#4f9b3d", [x, 0.27, z], 0.004).rotation.z = 0.5;
+    },
+  },
+  // PhD mortarboard
+  "hat.17": {
+    coversHair: true,
+    lift: 0.06,
+    build: (m) => {
+      m.cyl(0.2, 0.09, "#1c1a24", [0, 0.1, 0], 0.2, 16);
+      const board = m.box([0.5, 0.03, 0.5], "#2e2e3a", [0, 0.19, 0], 0.01);
+      board.rotation.y = Math.PI / 4;
+      m.ball(0.02, "#f5c842", [0, 0.225, 0]);
+      // A tassel hangs from the middle over one corner.
+      m.box([0.01, 0.01, 0.18], "#f5c842", [0.04, 0.23, 0.1], 0.003).rotation.y = -0.4;
+      const t = m.part([0.12, 0.23, 0.2]);
+      t.cyl(0.004, 0.14, "#f5c842", [0, -0.14, 0], 0.004, 4);
+      t.cyl(0.02, 0.07, "#f5c842", [0, -0.21, 0], 0.016, 8);
+    },
+  },
+  // Viking helmet
+  "hat.18": {
+    coversHair: true,
+    build: (m) =>
+      horned(m, { steel: "#8a93a1", rim: "#b0793a", horn: "#f4efe4", tip: "#cbbf9f", guard: true }),
+  },
+  // Pirate tricorn
+  "hat.19": {
+    coversHair: true,
+    lift: 0.12,
+    build: (m) => tricorn(m, { main: "#2e2e3a", trim: "#f5c842", emblem: "skull" }),
+  },
+  // Jailbreak horns
+  "hat.20": (m) => {
     for (const s of [-1, 1]) {
       if (isVox(m)) {
         path(
@@ -717,7 +776,8 @@ export const HAT_BUILDERS: Record<string, Build> = {
       up.cyl(0.03, 0.1, "#ff6b5e", [0, 0, 0], 0.004, 8);
     }
   },
-  "Thinking cloud": (m, c) => {
+  // Thinking cloud
+  "hat.21": (m, c) => {
     const cloud = m.part([0, 0.5, 0]);
     cloud.scale.setScalar(1.3);
     for (const [x, y, r] of [
@@ -734,9 +794,16 @@ export const HAT_BUILDERS: Record<string, Build> = {
     m.ball(0.025, "#fbf7ef", [0.02, 0.27, 0.05]);
     c.tick((t) => (cloud.position.y = 0.5 + Math.sin(t * 1.8) * 0.012));
   },
-  "Archmage hat": (m) => wizard(m, { cone: "#5b4fc2", dark: "#3e3590", star: "#f5d14a", band: "#3e3590" }),
-  "Aligned halo": (m, c) => halo(m, c, { ring: "#f5d14a", glowC: "#fff3a8", tilt: 0 }),
-  "GPU crown": (m, c) => {
+  // Archmage hat
+  "hat.22": {
+    coversHair: true,
+    lift: 0.1,
+    build: (m) => wizard(m, { cone: "#5b4fc2", dark: "#3e3590", star: "#f5d14a", band: "#3e3590" }),
+  },
+  // Aligned halo
+  "hat.23": (m, c) => halo(m, c, { ring: "#f5d14a", glowC: "#fff3a8", tilt: 0 }),
+  // GPU crown
+  "hat.24": (m, c) => {
     band(m, "#1f6b45", 0.215, 0.08, 0.17, 0.22);
     band(m, "#f5c842", 0.222, 0.012, 0.19);
     const tips: THREE.Mesh[] = [];
@@ -757,19 +824,29 @@ export const HAT_BUILDERS: Record<string, Build> = {
       }),
     );
   },
-  "Rubber-duck hat": (m) => {
-    m.ball(0.14, "#f5d14a", [0, 0.31, -0.01], [1.1, 0.8, 1.2]);
-    m.ball(0.095, "#f5d14a", [0, 0.43, 0.08]);
-    m.box([0.1, 0.03, 0.08], "#f08a2b", [0, 0.41, 0.17], 0.012);
-    for (const s of [-1, 1]) m.ball(0.015, "#2b2433", [s * 0.04, 0.46, 0.15], [1, 1.2, 0.6], 6);
-    m.ball(0.06, "#d9a92a", [0, 0.33, -0.14], [1.3, 1, 0.7]);
+  // Rubber-duck hat
+  "hat.25": {
+    coversHair: true,
+    build: (m) => {
+      m.ball(0.14, "#f5d14a", [0, 0.31, -0.01], [1.1, 0.8, 1.2]);
+      m.ball(0.095, "#f5d14a", [0, 0.43, 0.08]);
+      m.box([0.1, 0.03, 0.08], "#f08a2b", [0, 0.41, 0.17], 0.012);
+      for (const s of [-1, 1]) m.ball(0.015, "#2b2433", [s * 0.04, 0.46, 0.15], [1, 1.2, 0.6], 6);
+      m.ball(0.06, "#d9a92a", [0, 0.33, -0.14], [1.3, 1, 0.7]);
+    },
   },
-  "Lego brick hat": (m) => {
-    m.box([0.36, 0.14, 0.26], "#d8283a", [0, 0.2, 0], 0.012);
-    for (const x of [-0.11, 0, 0.11])
-      for (const z of [-0.06, 0.06]) m.cyl(0.04, 0.045, "#ff7a6e", [x, 0.34, z], 0.04, 12);
+  // Lego brick hat
+  "hat.26": {
+    coversHair: true,
+    lift: 0.05,
+    build: (m) => {
+      m.box([0.36, 0.14, 0.26], "#d8283a", [0, 0.2, 0], 0.012);
+      for (const x of [-0.11, 0, 0.11])
+        for (const z of [-0.06, 0.06]) m.cyl(0.04, 0.045, "#ff7a6e", [x, 0.34, z], 0.04, 12);
+    },
   },
-  "Aurora crown": (m, c) => {
+  // Aurora crown
+  "hat.27": (m, c) => {
     band(m, "#f5c842", 0.22, 0.06, 0.17, 0.225);
     band(m, "#c9971f", 0.226, 0.012, 0.17);
     const ribbons: THREE.Mesh[] = [];
@@ -803,26 +880,32 @@ export const HAT_BUILDERS: Record<string, Build> = {
     );
   },
   // Raid loot.
-  "Hourglass hat": (m, c) => {
-    m.cyl(0.27, 0.035, "#8c5c36", [0, 0.1, 0], 0.27, 20);
-    m.cyl(0.19, 0.05, "#b57c4b", [0, 0.13, 0], 0.18, 18);
-    const g = m.part([0, 0.19, 0]);
-    g.scale.setScalar(1.6);
-    g.cyl(0.06, 0.012, "#b57c4b", [0, 0, 0], 0.06, 12);
-    g.cyl(0.06, 0.012, "#b57c4b", [0, 0.2, 0], 0.06, 12);
-    const glass = see("#cfeaf5", 0.45);
-    g.cyl(0.055, 0.09, glass, [0, 0.01, 0], 0.008, 12);
-    g.cyl(0.008, 0.09, glass, [0, 0.1, 0], 0.055, 12);
-    const sand = g.cyl(0.04, 0.035, "#f2c46b", [0, 0.012, 0], 0.03, 10);
-    const top = g.cyl(0.03, 0.04, "#f2c46b", [0, 0.12, 0], 0.008, 10);
-    for (const s of [-1, 1, 0]) g.cyl(0.008, 0.2, "#8c5c36", [s * 0.06, 0, 0], 0.008, 6);
-    c.tick((t) => {
-      const k = (t % 6) / 6;
-      sand.scale.y = 0.4 + k * 1.4;
-      top.scale.y = 1.1 - k;
-    });
+  // Hourglass hat
+  "hat.28": {
+    coversHair: true,
+    lift: 0.12,
+    build: (m, c) => {
+      m.cyl(0.27, 0.035, "#8c5c36", [0, 0.1, 0], 0.27, 20);
+      m.cyl(0.19, 0.05, "#b57c4b", [0, 0.13, 0], 0.18, 18);
+      const g = m.part([0, 0.19, 0]);
+      g.scale.setScalar(1.6);
+      g.cyl(0.06, 0.012, "#b57c4b", [0, 0, 0], 0.06, 12);
+      g.cyl(0.06, 0.012, "#b57c4b", [0, 0.2, 0], 0.06, 12);
+      const glass = see("#cfeaf5", 0.45);
+      g.cyl(0.055, 0.09, glass, [0, 0.01, 0], 0.008, 12);
+      g.cyl(0.008, 0.09, glass, [0, 0.1, 0], 0.055, 12);
+      const sand = g.cyl(0.04, 0.035, "#f2c46b", [0, 0.012, 0], 0.03, 10);
+      const top = g.cyl(0.03, 0.04, "#f2c46b", [0, 0.12, 0], 0.008, 10);
+      for (const s of [-1, 1, 0]) g.cyl(0.008, 0.2, "#8c5c36", [s * 0.06, 0, 0], 0.008, 6);
+      c.tick((t) => {
+        const k = (t % 6) / 6;
+        sand.scale.y = 0.4 + k * 1.4;
+        top.scale.y = 1.1 - k;
+      });
+    },
   },
-  "Infinite Context Crown": (m, c) => {
+  // Infinite Context Crown
+  "hat.29": (m, c) => {
     spikes(m, { base: "#f5c842", tip: "#f5c842", n: 7, h: 0.1, r: 0.24, y: 0.16 });
     band(m, "#c9971f", 0.246, 0.014, 0.17);
     const inf = m.part([0, 0.2, 0.248]);
@@ -835,7 +918,8 @@ export const HAT_BUILDERS: Record<string, Build> = {
     }
     c.tick((t) => inf.scale.setScalar(1 + Math.sin(t * 3) * 0.1));
   },
-  "<<<<<<< HEAD band": (m) => {
+  // <<<<<<< HEAD band
+  "hat.30": (m) => {
     ring(m, "#e0584f", 0.262, 0.03, [0, 0.1, 0]).scale.set(1.03, 1.03, 1.0);
     sign(
       m,
@@ -850,7 +934,8 @@ export const HAT_BUILDERS: Record<string, Build> = {
     for (const s of [-1, 1])
       knot.box([0.035, 0.16, 0.012], "#b8443f", [s * 0.03, -0.15, -0.02], 0.004).rotation.z = s * 0.2;
   },
-  "Mirage Crown": (m, c) => {
+  // Mirage Crown
+  "hat.31": (m, c) => {
     // Clear the voxel character's taller hair, as with the other raid crowns.
     const up = isVox(m) ? 0.1 : 0;
     const violet = "#9b6fd6";
@@ -899,264 +984,380 @@ export const HAT_BUILDERS: Record<string, Build> = {
       crest.scale.setScalar(1 + Math.sin(t * 2.5) * 0.08);
     });
   },
-  "Paid in Full crown": (m) => {
-    // The blocky head's hair stands higher than the round head these builders are drawn for, so the crown
-    // is lifted clear of it.
-    const up = isVox(m) ? 0.1 : 0;
-    spikes(m, { base: "#f5c842", tip: "#f5c842", n: 5, h: 0.1, r: 0.24, y: 0.16 + up });
-    band(m, "#c9971f", 0.246, 0.014, 0.158 + up);
-    band(m, "#3fae5a", 0.262, 0.04, 0.178 + up);
-    sign(
-      m,
-      0.1,
-      0.06,
-      (g, w, h) => {
-        g.strokeStyle = "#ffffff";
-        g.lineWidth = h * 0.24;
-        g.lineCap = "square";
-        g.lineJoin = "miter";
-        g.beginPath();
-        g.moveTo(w * 0.22, h * 0.54);
-        g.lineTo(w * 0.42, h * 0.78);
-        g.lineTo(w * 0.78, h * 0.2);
-        g.stroke();
-      },
-      [0, 0.198 + up, 0.268],
-      80,
-    );
+  // Paid in Full crown
+  "hat.32": {
+    coversHair: true,
+    build: (m) => {
+      // The blocky head's hair stands higher than the round head these builders are drawn for, so the crown
+      // is lifted clear of it.
+      const up = isVox(m) ? 0.1 : 0;
+      spikes(m, { base: "#f5c842", tip: "#f5c842", n: 5, h: 0.1, r: 0.24, y: 0.16 + up });
+      band(m, "#c9971f", 0.246, 0.014, 0.158 + up);
+      band(m, "#3fae5a", 0.262, 0.04, 0.178 + up);
+      sign(
+        m,
+        0.1,
+        0.06,
+        (g, w, h) => {
+          g.strokeStyle = "#ffffff";
+          g.lineWidth = h * 0.24;
+          g.lineCap = "square";
+          g.lineJoin = "miter";
+          g.beginPath();
+          g.moveTo(w * 0.22, h * 0.54);
+          g.lineTo(w * 0.42, h * 0.78);
+          g.lineTo(w * 0.78, h * 0.2);
+          g.stroke();
+        },
+        [0, 0.198 + up, 0.268],
+        80,
+      );
+    },
   },
   // The traveling merchant's editions.
-  "Prompt wizard hat": (m) =>
-    wizard(m, { cone: "#6a4bc4", dark: "#3b2a78", star: "#f5d14a", band: "#4d3596" }),
-  "Green-CI halo": (m, c) => halo(m, c, { ring: "#3ddc84", glowC: "#b6ffc6", tilt: 0.28 }),
-  "Release party hat": (m) => party(m, { a: "#f5d14a", b: "#e8584f", pom: "#fbf7ef" }),
-  "Propeller beanie": (m, c) =>
-    whirly(m, c, { a: "#e0584f", b: "#4f8fe0", brim: "#f5d14a", blade: "#f5d14a", hub: "#5d6470" }),
-  "Spaghetti chef's toque": (m) =>
-    toque(m, (hat) => {
-      const noodle = hat.cyl(0.012, 0.0001, "#f0c45a", [0, 0, 0]);
-      noodle.visible = false;
-      for (let i = 0; i < 8; i++)
-        hat.ball(0.015, "#f0c45a", [-0.12 + i * 0.034, 0.1 + Math.sin(i * 1.4) * 0.018, 0.2], [1.2, 1, 1], 6);
-    }),
-  "Friday deploy stetson": (m) =>
-    stetson(m, { main: "#9a6a3c", dark: "#6e4a2a", band: "#c23a3a", dent: true }),
-  "Force-push helm": (m) => {
-    horned(m, { steel: "#cfccc7", rim: "#e9b73d", horn: "#f1e6d2", tip: "#8a93a1", guard: false });
-    for (const x of [-0.12, 0, 0.12]) m.ball(0.014, "#8a93a1", [x, 0.15, 0.24], [1, 1, 1], 6);
+  // Prompt wizard hat
+  "hat.100": {
+    coversHair: true,
+    lift: 0.1,
+    build: (m) => wizard(m, { cone: "#6a4bc4", dark: "#3b2a78", star: "#f5d14a", band: "#4d3596" }),
   },
-  "Cat-5 ears": (m) => ears(m, { out: "#4f8fe0", inner: "#f28bb2", band: "#3a6fb8" }),
-  "Antenna headband": (m, c) => antennae(m, { band: "#3a3f4b", bobble: "#8fe3ff", stalk: "#e8584f" }, c),
-  "Cache-hit mushroom": (m) => {
-    dome(m, "#d9574a", 0.34, 0.0, 0.46, 20);
-    m.cyl(0.3, 0.03, "#b0443a", [0, 0.1, 0], 0.3, 20);
-    for (const [x, y, z, r] of [
-      [0, 0.33, 0, 0.05],
-      [0.15, 0.25, 0.1, 0.04],
-      [-0.14, 0.26, 0.12, 0.045],
-      [0.08, 0.24, -0.17, 0.04],
-      [-0.12, 0.25, -0.12, 0.035],
-    ] as const)
-      m.ball(r, "#fbf7ef", [x, y, z], [1, 0.5, 1], 8);
+  // Green-CI halo
+  "hat.101": (m, c) => halo(m, c, { ring: "#3ddc84", glowC: "#b6ffc6", tilt: 0.28 }),
+  // Release party hat
+  "hat.102": {
+    coversHair: true,
+    lift: 0.11,
+    build: (m) => party(m, { a: "#f5d14a", b: "#e8584f", pom: "#fbf7ef" }),
   },
-  "Borrowed-token tricorn": (m) => tricorn(m, { main: "#2f2a3a", trim: "#f5c842", emblem: "coin" }),
+  // Propeller beanie
+  "hat.103": {
+    coversHair: true,
+    build: (m, c) =>
+      whirly(m, c, { a: "#e0584f", b: "#4f8fe0", brim: "#f5d14a", blade: "#f5d14a", hub: "#5d6470" }),
+  },
+  // Spaghetti chef's toque
+  "hat.104": {
+    coversHair: true,
+    lift: 0.11,
+    build: (m) =>
+      toque(m, (hat) => {
+        const noodle = hat.cyl(0.012, 0.0001, "#f0c45a", [0, 0, 0]);
+        noodle.visible = false;
+        for (let i = 0; i < 8; i++)
+          hat.ball(
+            0.015,
+            "#f0c45a",
+            [-0.12 + i * 0.034, 0.1 + Math.sin(i * 1.4) * 0.018, 0.2],
+            [1.2, 1, 1],
+            6,
+          );
+      }),
+  },
+  // Friday deploy stetson
+  "hat.105": {
+    coversHair: true,
+    lift: 0.1,
+    build: (m) => stetson(m, { main: "#9a6a3c", dark: "#6e4a2a", band: "#c23a3a", dent: true }),
+  },
+  // Force-push helm
+  "hat.106": {
+    coversHair: true,
+    build: (m) => {
+      horned(m, { steel: "#cfccc7", rim: "#e9b73d", horn: "#f1e6d2", tip: "#8a93a1", guard: false });
+      for (const x of [-0.12, 0, 0.12]) m.ball(0.014, "#8a93a1", [x, 0.15, 0.24], [1, 1, 1], 6);
+    },
+  },
+  // Cat-5 ears
+  "hat.107": (m) => ears(m, { out: "#4f8fe0", inner: "#f28bb2", band: "#3a6fb8" }),
+  // Antenna headband
+  "hat.108": (m, c) => antennae(m, { band: "#3a3f4b", bobble: "#8fe3ff", stalk: "#e8584f" }, c),
+  // Cache-hit mushroom
+  "hat.109": {
+    coversHair: true,
+    build: (m) => {
+      dome(m, "#d9574a", 0.34, 0.0, 0.46, 20);
+      m.cyl(0.3, 0.03, "#b0443a", [0, 0.1, 0], 0.3, 20);
+      for (const [x, y, z, r] of [
+        [0, 0.33, 0, 0.05],
+        [0.15, 0.25, 0.1, 0.04],
+        [-0.14, 0.26, 0.12, 0.045],
+        [0.08, 0.24, -0.17, 0.04],
+        [-0.12, 0.25, -0.12, 0.035],
+      ] as const)
+        m.ball(r, "#fbf7ef", [x, y, z], [1, 0.5, 1], 8);
+    },
+  },
+  // Borrowed-token tricorn
+  "hat.110": {
+    coversHair: true,
+    lift: 0.12,
+    build: (m) => tricorn(m, { main: "#2f2a3a", trim: "#f5c842", emblem: "coin" }),
+  },
   // The Halloween costume (`core/src/costumes.ts`): a lumpy pumpkin on the crown, its face cut in the front
   // and lit from inside, a green stem on top.
-  "Jack-o'-lantern": (m) => {
-    m.ball(0.3, "#e8772a", [0, 0.12, 0], [1.12, 0.7, 1.05], 18);
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 4 + (i * Math.PI) / 2;
-      m.ball(0.2, "#c25a1c", [Math.cos(a) * 0.14, 0.12, Math.sin(a) * 0.13], [1, 1.02, 1], 12);
-    }
-    m.cyl(0.035, 0.1, "#5a8a2a", [0, 0.3, 0], 0.025, 6).rotation.z = 0.25;
-    for (const x of [-0.1, 0.1]) m.box([0.07, 0.06, 0.03], lit("#ffd04a"), [x, 0.17, 0.3], 0.005);
-    m.box([0.2, 0.045, 0.03], lit("#ffd04a"), [0, 0.07, 0.3], 0.005);
+  // Jack-o'-lantern
+  "hat.200": {
+    coversHair: true,
+    build: (m) => {
+      m.ball(0.3, "#e8772a", [0, 0.12, 0], [1.12, 0.7, 1.05], 18);
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + (i * Math.PI) / 2;
+        m.ball(0.2, "#c25a1c", [Math.cos(a) * 0.14, 0.12, Math.sin(a) * 0.13], [1, 1.02, 1], 12);
+      }
+      m.cyl(0.035, 0.1, "#5a8a2a", [0, 0.3, 0], 0.025, 6).rotation.z = 0.25;
+      for (const x of [-0.1, 0.1]) m.box([0.07, 0.06, 0.03], lit("#ffd04a"), [x, 0.17, 0.3], 0.005);
+      m.box([0.2, 0.045, 0.03], lit("#ffd04a"), [0, 0.07, 0.3], 0.005);
+    },
   },
   // Fastelavn's prize (`core/src/costumes.ts`): a gold crown with a black cat's ears and a red jewel in front.
-  "Kattekonge crown": (m) => {
-    const up = isVox(m) ? 0.1 : 0;
-    spikes(m, { base: "#f5c842", tip: "#f5c842", n: 4, h: 0.1, r: 0.24, y: 0.16 + up });
-    band(m, "#c9971f", 0.246, 0.014, 0.158 + up);
-    band(m, "#f5c842", 0.252, 0.05, 0.172 + up);
-    for (const x of [-0.07, 0.07]) m.cyl(0.04, 0.08, "#2b2433", [x, 0.27 + up, 0.12], 0.004, 4);
-    m.ball(0.03, lit("#e8584f"), [0, 0.2 + up, 0.25]);
+  // Kattekonge crown
+  "hat.201": {
+    coversHair: true,
+    build: (m) => {
+      const up = isVox(m) ? 0.1 : 0;
+      spikes(m, { base: "#f5c842", tip: "#f5c842", n: 4, h: 0.1, r: 0.24, y: 0.16 + up });
+      band(m, "#c9971f", 0.246, 0.014, 0.158 + up);
+      band(m, "#f5c842", 0.252, 0.05, 0.172 + up);
+      for (const x of [-0.07, 0.07]) m.cyl(0.04, 0.08, "#2b2433", [x, 0.27 + up, 0.12], 0.004, 4);
+      m.ball(0.03, lit("#e8584f"), [0, 0.2 + up, 0.25]);
+    },
   },
   // Christmas (`core/src/costumes.ts`): a Santa hat, reindeer antlers, and a mug of gløgg worn upright.
-  "Santa hat": (m) => {
-    m.cyl(0.27, 0.3, "#d8283a", [0, 0.02, 0], 0.11, 18);
-    if (isVox(m)) {
-      path(
-        m,
-        "#d8283a",
-        [
-          [0.0, 0.4, 0.2],
-          [-0.06, 0.46, 0.17],
-          [-0.13, 0.47, 0.15],
-          [-0.2, 0.42, 0.14],
-          [-0.25, 0.34, 0.13],
-        ],
-        0,
-        1.2,
-      );
-      m.ball(0.085, "#fbf7ef", [-0.27, 0.2, 0]);
-    } else {
-      const tip = m.part([0, 0.3, -0.01]);
-      tip.rotation.x = -0.95;
-      tip.cyl(0.11, 0.22, "#d8283a", [0, 0, 0], 0.06, 12);
-      const end = tip.part([0, 0.21, 0]);
-      end.rotation.x = -0.9;
-      end.cyl(0.06, 0.15, "#d8283a", [0, 0, 0], 0.012, 10);
-      end.ball(0.065, "#fbf7ef", [0, 0.17, 0]);
-    }
-    m.cyl(0.29, 0.1, "#fbf7ef", [0, -0.015, 0], 0.29, 18);
-  },
-  "Reindeer antlers": (m) => {
-    band(m, "#5a3a1e", 0.265, 0.05, 0.03, 0.27);
-    for (const s of [-1, 1]) {
-      const horn = m.part([s * 0.17, 0.08, -0.02]);
-      horn.rotation.z = -s * 0.3;
-      horn.cyl(0.045, 0.5, "#8a5a32", [0, 0, 0], 0.035, 6);
-      for (const [y, len, lean] of [
-        [0.14, 0.26, 0.95],
-        [0.3, 0.22, 0.85],
-      ] as const) {
-        const prong = horn.part([0, y, 0]);
-        prong.rotation.z = -s * lean;
-        prong.cyl(0.035, len, "#b98a5a", [0, 0, 0], 0.022, 5);
+  // Santa hat
+  "hat.240": {
+    coversHair: true,
+    lift: 0.17,
+    build: (m) => {
+      m.cyl(0.27, 0.3, "#d8283a", [0, 0.02, 0], 0.11, 18);
+      if (isVox(m)) {
+        path(
+          m,
+          "#d8283a",
+          [
+            [0.0, 0.4, 0.2],
+            [-0.06, 0.46, 0.17],
+            [-0.13, 0.47, 0.15],
+            [-0.2, 0.42, 0.14],
+            [-0.25, 0.34, 0.13],
+          ],
+          0,
+          1.2,
+        );
+        m.ball(0.085, "#fbf7ef", [-0.27, 0.2, 0]);
+      } else {
+        const tip = m.part([0, 0.3, -0.01]);
+        tip.rotation.x = -0.95;
+        tip.cyl(0.11, 0.22, "#d8283a", [0, 0, 0], 0.06, 12);
+        const end = tip.part([0, 0.21, 0]);
+        end.rotation.x = -0.9;
+        end.cyl(0.06, 0.15, "#d8283a", [0, 0, 0], 0.012, 10);
+        end.ball(0.065, "#fbf7ef", [0, 0.17, 0]);
       }
-      horn.ball(0.05, "#b98a5a", [0, 0.5, 0]);
-      m.ball(0.035, lit("#f5c842"), [s * 0.25, 0.08, 0.12]);
-    }
+      m.cyl(0.29, 0.1, "#fbf7ef", [0, -0.015, 0], 0.29, 18);
+    },
   },
-  "Gløgg mug hat": (m) => {
-    // A cream mug with a red band, steaming, stood on the crown; its handle to the side.
-    m.cyl(0.18, 0.3, "#fbf7ef", [0, 0.2, 0], 0.17, 16);
-    m.cyl(0.182, 0.07, "#b3262e", [0, 0.3, 0], 0.182, 16);
-    m.cyl(0.15, 0.01, "#6b1f2a", [0, 0.495, 0], 0.15, 16);
-    ring(m, "#fbf7ef", 0.09, 0.03, [0.2, 0.35, 0], false);
-    for (const [x, y, z] of [
-      [-0.05, 0.5, 0.03],
-      [0.06, 0.5, -0.04],
-      [0.0, 0.5, 0.08],
-    ] as const)
-      m.ball(0.03, "#3a1f2a", [x, y, z], [1, 0.5, 1], 6);
-    m.box([0.06, 0.26, 0.03], see("#ffffff", 0.45), [-0.03, 0.52, 0.0], 0.006).rotation.z = 0.2;
-    m.box([0.05, 0.22, 0.03], see("#ffffff", 0.35), [0.07, 0.6, 0.02], 0.006).rotation.z = -0.25;
+  // Reindeer antlers
+  "hat.241": {
+    coversHair: true,
+    build: (m) => {
+      band(m, "#5a3a1e", 0.265, 0.05, 0.03, 0.27);
+      for (const s of [-1, 1]) {
+        const horn = m.part([s * 0.17, 0.08, -0.02]);
+        horn.rotation.z = -s * 0.3;
+        horn.cyl(0.045, 0.5, "#8a5a32", [0, 0, 0], 0.035, 6);
+        for (const [y, len, lean] of [
+          [0.14, 0.26, 0.95],
+          [0.3, 0.22, 0.85],
+        ] as const) {
+          const prong = horn.part([0, y, 0]);
+          prong.rotation.z = -s * lean;
+          prong.cyl(0.035, len, "#b98a5a", [0, 0, 0], 0.022, 5);
+        }
+        horn.ball(0.05, "#b98a5a", [0, 0.5, 0]);
+        m.ball(0.035, lit("#f5c842"), [s * 0.25, 0.08, 0.12]);
+      }
+    },
+  },
+  // Gløgg mug hat
+  "hat.242": {
+    coversHair: true,
+    lift: 0.05,
+    build: (m) => {
+      // A cream mug with a red band, steaming, stood on the crown; its handle to the side.
+      m.cyl(0.18, 0.3, "#fbf7ef", [0, 0.2, 0], 0.17, 16);
+      m.cyl(0.182, 0.07, "#b3262e", [0, 0.3, 0], 0.182, 16);
+      m.cyl(0.15, 0.01, "#6b1f2a", [0, 0.495, 0], 0.15, 16);
+      ring(m, "#fbf7ef", 0.09, 0.03, [0.2, 0.35, 0], false);
+      for (const [x, y, z] of [
+        [-0.05, 0.5, 0.03],
+        [0.06, 0.5, -0.04],
+        [0.0, 0.5, 0.08],
+      ] as const)
+        m.ball(0.03, "#3a1f2a", [x, y, z], [1, 0.5, 1], 6);
+      m.box([0.06, 0.26, 0.03], see("#ffffff", 0.45), [-0.03, 0.52, 0.0], 0.006).rotation.z = 0.2;
+      m.box([0.05, 0.22, 0.03], see("#ffffff", 0.35), [0.07, 0.6, 0.02], 0.006).rotation.z = -0.25;
+    },
   },
   // New Year's (`core/src/costumes.ts`, `nytar.ts`): a midnight-blue party cone with gold bands and streamers.
-  Nytårshat: (m) => {
-    party(m, { a: "#26356b", b: "#f4c95d", pom: "#fbf7ef" });
-    for (const [i, color] of ["#ff5d73", "#5ee0ff", "#f4c95d"].entries()) {
-      const a = (i / 3) * Math.PI * 2 + 0.6;
-      const [x, z] = roundAt(m, a, 0.06);
-      const r = m.box([0.02, 0.2, 0.012], color, [x, 0.46, z], 0.004);
-      r.rotation.set(Math.cos(a) * 0.7, 0, -Math.sin(a) * 0.7);
-    }
+  // Nytårshat
+  "hat.255": {
+    coversHair: true,
+    lift: 0.11,
+    build: (m) => {
+      party(m, { a: "#26356b", b: "#f4c95d", pom: "#fbf7ef" });
+      for (const [i, color] of ["#ff5d73", "#5ee0ff", "#f4c95d"].entries()) {
+        const a = (i / 3) * Math.PI * 2 + 0.6;
+        const [x, z] = roundAt(m, a, 0.06);
+        const r = m.box([0.02, 0.2, 0.012], color, [x, 0.46, z], 0.004);
+        r.rotation.set(Math.cos(a) * 0.7, 0, -Math.sin(a) * 0.7);
+      }
+    },
   },
   // The Midnight top hat: tall and black, a clock face on the band that always says almost twelve, and a sparkler.
-  "Midnight top hat": (m, c) => {
-    brim(m, "#1c1a2a", 0.3, 0.14, 0.03);
-    m.cyl(0.17, 0.36, "#1c1a2a", [0, 0.16, 0], 0.165, 20);
-    m.cyl(0.173, 0.06, "#f4c95d", [0, 0.17, 0], 0.173, 20);
-    const face = m.cyl(0.055, 0.02, lit("#fff3cf"), [0, 0.2, 0.17], 0.055, 14);
-    face.rotation.x = Math.PI / 2;
-    m.box([0.008, 0.045, 0.01], "#1c1a2a", [0, 0.2, 0.182], 0.002);
-    m.box([0.008, 0.03, 0.01], "#1c1a2a", [0.013, 0.205, 0.182], 0.002).rotation.z = 0.9;
-    m.cyl(0.006, 0.12, "#c9971f", [0.06, 0.5, 0], 0.006, 5);
-    const spark = m.ball(0.025, lit("#ffe9a0"), [0.06, 0.64, 0]);
-    c.tick((t) => spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(t * 9))));
+  // Midnight top hat
+  "hat.256": {
+    coversHair: true,
+    lift: 0.09,
+    build: (m, c) => {
+      brim(m, "#1c1a2a", 0.3, 0.14, 0.03);
+      m.cyl(0.17, 0.36, "#1c1a2a", [0, 0.16, 0], 0.165, 20);
+      m.cyl(0.173, 0.06, "#f4c95d", [0, 0.17, 0], 0.173, 20);
+      const face = m.cyl(0.055, 0.02, lit("#fff3cf"), [0, 0.2, 0.17], 0.055, 14);
+      face.rotation.x = Math.PI / 2;
+      m.box([0.008, 0.045, 0.01], "#1c1a2a", [0, 0.2, 0.182], 0.002);
+      m.box([0.008, 0.03, 0.01], "#1c1a2a", [0.013, 0.205, 0.182], 0.002).rotation.z = 0.9;
+      m.cyl(0.006, 0.12, "#c9971f", [0.06, 0.5, 0], 0.006, 5);
+      const spark = m.ball(0.025, lit("#ffe9a0"), [0.06, 0.64, 0]);
+      c.tick((t) => spark.scale.setScalar(0.8 + 0.5 * Math.abs(Math.sin(t * 9))));
+    },
   },
   // The Kransekage hat: a tower of almond rings, smallest on top, a Dannebrog at the peak.
-  "Kransekage hat": (m) => {
-    for (let i = 0; i < 7; i++) {
-      const r = 0.22 - i * 0.022;
-      m.cyl(r, 0.07, i % 2 ? "#e6d09c" : "#f3e2bd", [0, 0.04 + (6 - i) * 0.066, 0], r * 0.96, 14);
-    }
-    m.cyl(0.006, 0.18, "#8c5c36", [0, 0.5, 0], 0.006, 5);
-    m.box([0.12, 0.08, 0.01], "#d8283a", [0.065, 0.6, 0], 0.003);
-    m.box([0.12, 0.014, 0.012], "#fbf7ef", [0.065, 0.636, 0], 0.002);
-    m.box([0.014, 0.08, 0.012], "#fbf7ef", [0.035, 0.6, 0], 0.002);
+  // Kransekage hat
+  "hat.257": {
+    coversHair: true,
+    lift: 0.15,
+    build: (m) => {
+      for (let i = 0; i < 7; i++) {
+        const r = 0.22 - i * 0.022;
+        m.cyl(r, 0.07, i % 2 ? "#e6d09c" : "#f3e2bd", [0, 0.04 + (6 - i) * 0.066, 0], r * 0.96, 14);
+      }
+      m.cyl(0.006, 0.18, "#8c5c36", [0, 0.5, 0], 0.006, 5);
+      m.box([0.12, 0.08, 0.01], "#d8283a", [0.065, 0.6, 0], 0.003);
+      m.box([0.12, 0.014, 0.012], "#fbf7ef", [0.065, 0.636, 0], 0.002);
+      m.box([0.014, 0.08, 0.012], "#fbf7ef", [0.035, 0.6, 0], 0.002);
+    },
   },
   // Befrielsen's flat cap (`core/src/costumes.ts`): a low grey tweed crown, a dark band, a short brim to the front.
-  "Veteran's flat cap": (m) => {
-    const up = isVox(m) ? 0.06 : 0;
-    dome(m, "#7b7f88", 0.29, 0.02 + up, 0.36);
-    band(m, "#3f4249", 0.285, 0.05, 0.02 + up);
-    m.box([0.3, 0.025, 0.17], "#3f4249", [0, 0.05 + up, 0.26], 0.01).rotation.x = -0.1;
-    m.ball(0.02, "#5d616a", [0, 0.2 + up, 0]);
+  // Veteran's flat cap
+  "hat.265": {
+    coversHair: true,
+    build: (m) => {
+      const up = isVox(m) ? 0.06 : 0;
+      dome(m, "#7b7f88", 0.29, 0.02 + up, 0.36);
+      band(m, "#3f4249", 0.285, 0.05, 0.02 + up);
+      m.box([0.3, 0.025, 0.17], "#3f4249", [0, 0.05 + up, 0.26], 0.01).rotation.x = -0.1;
+      m.ball(0.02, "#5d616a", [0, 0.2 + up, 0]);
+    },
   },
   // Befrielsen's window candle: a candle on a china saucer on the crown, a small flame that flickers.
-  "Window candle": (m, c) => {
-    const up = isVox(m) ? 0.08 : 0;
-    m.cyl(0.18, 0.03, "#cfd9ee", [0, 0.27 + up, 0], 0.13, 16);
-    m.cyl(0.05, 0.2, "#f4efe4", [0, 0.3 + up, 0], 0.05, 10);
-    const flame = m.ball(0.045, lit("#ffd45a"), [0, 0.56 + up, 0], [0.8, 1.5, 0.8], 8);
-    m.ball(0.022, lit("#fff3b0"), [0, 0.55 + up, 0], [0.8, 1.4, 0.8], 6);
-    c.tick((t) => {
-      flame.scale.y = 1.4 + Math.sin(t * 9) * 0.25;
-    });
+  // Window candle
+  "hat.266": {
+    coversHair: true,
+    build: (m, c) => {
+      const up = isVox(m) ? 0.08 : 0;
+      m.cyl(0.18, 0.03, "#cfd9ee", [0, 0.27 + up, 0], 0.13, 16);
+      m.cyl(0.05, 0.2, "#f4efe4", [0, 0.3 + up, 0], 0.05, 10);
+      const flame = m.ball(0.045, lit("#ffd45a"), [0, 0.56 + up, 0], [0.8, 1.5, 0.8], 8);
+      m.ball(0.022, lit("#fff3b0"), [0, 0.55 + up, 0], [0.8, 1.4, 0.8], 6);
+      c.tick((t) => {
+        flame.scale.y = 1.4 + Math.sin(t * 9) * 0.25;
+      });
+    },
   },
-  "429 bucket hat": (m) => {
-    m.cyl(0.215, 0.17, "#4fb3a9", [0, 0.07, 0], 0.2, 18);
-    m.cyl(0.215, 0.05, "#3a8c84", [0, 0.07, 0], 0.34, 22).position.y = 0.08;
-    m.box([0.07, 0.07, 0.012], "#e0584f", [0.19, 0.16, 0.12], 0.004).rotation.y = 0.9;
-    sign(
-      m,
-      0.06,
-      0.05,
-      (g, w, h) => letters(g, "429", w / 2, h / 2, h * 0.9, "#fbf7ef"),
-      [0.2, 0.16, 0.122],
-      80,
-    ).rotation.y = 0.9;
+  // 429 bucket hat
+  "hat.111": {
+    coversHair: true,
+    lift: 0.13,
+    build: (m) => {
+      m.cyl(0.215, 0.17, "#4fb3a9", [0, 0.07, 0], 0.2, 18);
+      m.cyl(0.215, 0.05, "#3a8c84", [0, 0.07, 0], 0.34, 22).position.y = 0.08;
+      m.box([0.07, 0.07, 0.012], "#e0584f", [0.19, 0.16, 0.12], 0.004).rotation.y = 0.9;
+      sign(
+        m,
+        0.06,
+        0.05,
+        (g, w, h) => letters(g, "429", w / 2, h / 2, h * 0.9, "#fbf7ef"),
+        [0.2, 0.16, 0.122],
+        80,
+      ).rotation.y = 0.9;
+    },
   },
-  ...MIDSOMMER_HATS_3D,
-  "Benchmark laurels": (m) => wreath(m),
-  "Copenhagen ushanka": (m) => {
-    dome(m, "#6b4a34", 0.285, 0.0, 0.5);
-    m.cyl(0.285, 0.1, "#c9a27a", [0, 0.02, 0], 0.285, 20);
-    for (const s of [-1, 1])
-      m.box([0.07, 0.2, 0.13], "#6b4a34", [s * 0.275, -0.17, 0.0], 0.03).rotation.z = -s * 0.1;
-    m.box([0.07, 0.05, 0.012], "#c8102e", [0, 0.1, 0.287], 0.004);
-    m.box([0.012, 0.07, 0.012], "#fbf7ef", [-0.012, 0.1, 0.29], 0.002);
-    m.box([0.07, 0.012, 0.012], "#fbf7ef", [0, 0.1, 0.29], 0.002);
+  // Benchmark laurels
+  "hat.112": (m) => wreath(m),
+  // Copenhagen ushanka
+  "hat.113": {
+    coversHair: true,
+    build: (m) => {
+      dome(m, "#6b4a34", 0.285, 0.0, 0.5);
+      m.cyl(0.285, 0.1, "#c9a27a", [0, 0.02, 0], 0.285, 20);
+      for (const s of [-1, 1])
+        m.box([0.07, 0.2, 0.13], "#6b4a34", [s * 0.275, -0.17, 0.0], 0.03).rotation.z = -s * 0.1;
+      m.box([0.07, 0.05, 0.012], "#c8102e", [0, 0.1, 0.287], 0.004);
+      m.box([0.012, 0.07, 0.012], "#fbf7ef", [-0.012, 0.1, 0.29], 0.002);
+      m.box([0.07, 0.012, 0.012], "#fbf7ef", [0, 0.1, 0.29], 0.002);
+    },
   },
   // Agustusan (`core/src/costumes.ts`): the black velvet peci, flat on top and a little higher at the front.
-  "Peci hitam": (m) => {
-    if (isVox(m)) {
-      // The blocky head is taller: a black box on the crown, a sheen on its flat top, a darker band round the base.
-      m.box([0.54, 0.2, 0.52], "#24222d", [0, 0.1, 0], 0.03);
-      m.box([0.48, 0.03, 0.46], "#2e2c3a", [0, 0.3, 0], 0.01);
-      band(m, "#15131c", 0.27, 0.05, 0.1);
-      return;
-    }
-    const body = m.cyl(0.285, 0.2, "#24222d", [0, -0.01, 0], 0.255, 22);
-    body.rotation.x = -0.05;
-    m.cyl(0.255, 0.02, "#2e2c3a", [0, 0.185, 0.005], 0.255, 22);
-    band(m, "#15131c", 0.287, 0.04, 0, 0.287);
+  // Peci hitam
+  "hat.270": {
+    coversHair: true,
+    build: (m) => {
+      if (isVox(m)) {
+        // The blocky head is taller: a black box on the crown, a sheen on its flat top, a darker band round the base.
+        m.box([0.54, 0.2, 0.52], "#24222d", [0, 0.1, 0], 0.03);
+        m.box([0.48, 0.03, 0.46], "#2e2c3a", [0, 0.3, 0], 0.01);
+        band(m, "#15131c", 0.27, 0.05, 0.1);
+        return;
+      }
+      const body = m.cyl(0.285, 0.2, "#24222d", [0, -0.01, 0], 0.255, 22);
+      body.rotation.x = -0.05;
+      m.cyl(0.255, 0.02, "#2e2c3a", [0, 0.185, 0.005], 0.255, 22);
+      band(m, "#15131c", 0.287, 0.04, 0, 0.287);
+    },
   },
   // The ikat kepala: a red and a white band twisted round the forehead, knotted at the side, two tails hanging.
-  "Ikat kepala merah putih": (m) => {
-    band(m, "#d8283a", 0.285, 0.05, 0.02, 0.285);
-    band(m, "#fbf7ef", 0.285, 0.05, 0.07, 0.285);
-    m.ball(0.05, "#d8283a", [0.28, 0.07, -0.02]);
-    m.box([0.035, 0.17, 0.02], "#d8283a", [0.29, -0.1, -0.03], 0.005).rotation.z = 0.15;
-    m.box([0.035, 0.15, 0.02], "#fbf7ef", [0.3, -0.08, 0.01], 0.005).rotation.z = -0.1;
+  // Ikat kepala merah putih
+  "hat.271": {
+    coversHair: true,
+    build: (m) => {
+      band(m, "#d8283a", 0.285, 0.05, 0.02, 0.285);
+      band(m, "#fbf7ef", 0.285, 0.05, 0.07, 0.285);
+      m.ball(0.05, "#d8283a", [0.28, 0.07, -0.02]);
+      m.box([0.035, 0.17, 0.02], "#d8283a", [0.29, -0.1, -0.03], 0.005).rotation.z = 0.15;
+      m.box([0.035, 0.15, 0.02], "#fbf7ef", [0.3, -0.08, 0.01], 0.005).rotation.z = -0.1;
+    },
   },
   // The Night Market case.
-  "Straw kasa": (m) => {
-    // A wide woven cone, ringed with darker straw, and a cord down each cheek.
-    cone(m, "#e8cd7e", 0.4, 0.22, 0.14, [0, 0], 24, 0.02);
-    m.cyl(0.4, 0.014, "#c29a46", [0, 0.14, 0], 0.4, 24);
-    for (const [r, y] of [
-      [0.31, 0.19],
-      [0.22, 0.25],
-      [0.12, 0.3],
-    ] as const)
-      m.cyl(r + 0.004, 0.012, "#c29a46", [0, y, 0], r, 24);
-    m.ball(0.026, "#c29a46", [0, 0.37, 0], [1, 1, 1], 6);
-    for (const s of [-1, 1]) m.box([0.012, 0.22, 0.012], "#8a5a2b", [s * 0.21, -0.02, 0.15], 0.004);
+  // Straw kasa
+  "hat.300": {
+    coversHair: true,
+    lift: 0.09,
+    build: (m) => {
+      // A wide woven cone, ringed with darker straw, and a cord down each cheek.
+      cone(m, "#e8cd7e", 0.4, 0.22, 0.14, [0, 0], 24, 0.02);
+      m.cyl(0.4, 0.014, "#c29a46", [0, 0.14, 0], 0.4, 24);
+      for (const [r, y] of [
+        [0.31, 0.19],
+        [0.22, 0.25],
+        [0.12, 0.3],
+      ] as const)
+        m.cyl(r + 0.004, 0.012, "#c29a46", [0, y, 0], r, 24);
+      m.ball(0.026, "#c29a46", [0, 0.37, 0], [1, 1, 1], 6);
+      for (const s of [-1, 1]) m.box([0.012, 0.22, 0.012], "#8a5a2b", [s * 0.21, -0.02, 0.15], 0.004);
+    },
   },
-  Hachimaki: (m) => {
+  // Hachimaki
+  "hat.301": (m) => {
     // A white twisted headband with the red sun, knotted at the side with two tails.
     band(m, "#fbf7ef", 0.262, 0.07, 0.03);
     band(m, "#d9d3c6", 0.266, 0.014, 0.05);
@@ -1168,7 +1369,8 @@ export const HAT_BUILDERS: Record<string, Build> = {
     ] as const)
       tilt(m, m.box([0.014, 0.16, 0.034], "#fbf7ef", [0.27, -0.09, z], 0.004), lean, 0, 0.12);
   },
-  "Paper fan visor": (m) => {
+  // Paper fan visor
+  "hat.302": (m) => {
     // A headband with a folding paper fan opened into a half-circle above it: red and white pleats, gold ribs and rim.
     band(m, "#2f2a3a", 0.262, 0.05, 0.07);
     band(m, "#f0c45a", 0.266, 0.012, 0.09);
@@ -1204,178 +1406,197 @@ export const HAT_BUILDERS: Record<string, Build> = {
       g.restore();
     });
   },
-  "Fox half-mask": (m) => {
-    // A white kitsune mask over the brow: pointed ears with red insides, red cheek stripes, slanted eye slits, a black
-    // nose tip, a red forehead mark, tied on with a red cord.
-    flat(m, 0.46, 0.5, [0, 0.18, 0.246], 0.03, (g, w, h) => {
-      const X = (x: number) => (x / 111) * w;
-      const Y = (y: number) => (y / 120) * h;
-      const poly = (pts: [number, number][], fill: string, stroke?: string) => {
-        g.beginPath();
-        for (const [i, [x, y]] of pts.entries()) {
-          if (i) g.lineTo(X(x), Y(y));
-          else g.moveTo(X(x), Y(y));
-        }
-        g.closePath();
-        g.fillStyle = fill;
-        g.fill();
-        if (stroke) {
-          g.strokeStyle = stroke;
-          g.lineWidth = 3.2;
+  // Fox half-mask
+  "hat.303": {
+    coversHair: true,
+    build: (m) => {
+      // A white kitsune mask over the brow: pointed ears with red insides, red cheek stripes, slanted eye slits, a black
+      // nose tip, a red forehead mark, tied on with a red cord.
+      flat(m, 0.46, 0.5, [0, 0.18, 0.246], 0.03, (g, w, h) => {
+        const X = (x: number) => (x / 111) * w;
+        const Y = (y: number) => (y / 120) * h;
+        const poly = (pts: [number, number][], fill: string, stroke?: string) => {
+          g.beginPath();
+          for (const [i, [x, y]] of pts.entries()) {
+            if (i) g.lineTo(X(x), Y(y));
+            else g.moveTo(X(x), Y(y));
+          }
+          g.closePath();
+          g.fillStyle = fill;
+          g.fill();
+          if (stroke) {
+            g.strokeStyle = stroke;
+            g.lineWidth = 3.2;
+            g.stroke();
+          }
+        };
+        const line = (x1: number, y1: number, x2: number, y2: number, col: string, lw: number) => {
+          g.strokeStyle = col;
+          g.lineWidth = lw;
+          g.beginPath();
+          g.moveTo(X(x1), Y(y1));
+          g.lineTo(X(x2), Y(y2));
           g.stroke();
+        };
+        const ink = "#2b1a20";
+        for (const s of [-1, 1]) {
+          const x = (v: number) => (s < 0 ? v : 111 - v);
+          poly(
+            [
+              [x(6), 52],
+              [x(15), 1],
+              [x(48), 46],
+            ],
+            "#fbf7ef",
+            ink,
+          );
+          poly(
+            [
+              [x(17), 44],
+              [x(19), 12],
+              [x(37), 42],
+            ],
+            "#d9323a",
+          );
         }
-      };
-      const line = (x1: number, y1: number, x2: number, y2: number, col: string, lw: number) => {
-        g.strokeStyle = col;
-        g.lineWidth = lw;
-        g.beginPath();
-        g.moveTo(X(x1), Y(y1));
-        g.lineTo(X(x2), Y(y2));
-        g.stroke();
-      };
-      const ink = "#2b1a20";
-      for (const s of [-1, 1]) {
-        const x = (v: number) => (s < 0 ? v : 111 - v);
         poly(
           [
-            [x(6), 52],
-            [x(15), 1],
-            [x(48), 46],
+            [6, 44],
+            [105, 44],
+            [104, 78],
+            [80, 100],
+            [55, 119],
+            [31, 100],
+            [7, 78],
           ],
           "#fbf7ef",
           ink,
         );
-        poly(
-          [
-            [x(17), 44],
-            [x(19), 12],
-            [x(37), 42],
-          ],
-          "#d9323a",
-        );
-      }
-      poly(
-        [
-          [6, 44],
-          [105, 44],
-          [104, 78],
-          [80, 100],
-          [55, 119],
-          [31, 100],
-          [7, 78],
-        ],
-        "#fbf7ef",
-        ink,
-      );
-      for (const s of [-1, 1]) {
-        const x = (v: number) => (s < 0 ? v : 111 - v);
-        line(x(21), 58, x(46), 69, "#14121a", 6);
-        line(x(10), 74, x(36), 80, "#d9323a", 5);
-        line(x(16), 87, x(40), 90, "#d9323a", 5);
-      }
-      line(55.5, 46, 55.5, 66, "#d9323a", 6);
-      g.fillStyle = "#14121a";
-      g.beginPath();
-      g.arc(X(55.5), Y(111), 7, 0, Math.PI * 2);
-      g.fill();
-    });
-    band(m, "#d9323a", 0.262, 0.026, 0.07);
-    m.ball(0.03, "#d9323a", [0.262, 0.08, -0.07], [1, 1, 1], 8);
-    for (const [z, lean] of [
-      [-0.1, 0.25],
-      [-0.14, -0.1],
-    ] as const)
-      tilt(m, m.box([0.014, 0.15, 0.03], "#d9323a", [0.27, -0.06, z], 0.004), lean, 0, 0.12);
+        for (const s of [-1, 1]) {
+          const x = (v: number) => (s < 0 ? v : 111 - v);
+          line(x(21), 58, x(46), 69, "#14121a", 6);
+          line(x(10), 74, x(36), 80, "#d9323a", 5);
+          line(x(16), 87, x(40), 90, "#d9323a", 5);
+        }
+        line(55.5, 46, 55.5, 66, "#d9323a", 6);
+        g.fillStyle = "#14121a";
+        g.beginPath();
+        g.arc(X(55.5), Y(111), 7, 0, Math.PI * 2);
+        g.fill();
+      });
+      band(m, "#d9323a", 0.262, 0.026, 0.07);
+      m.ball(0.03, "#d9323a", [0.262, 0.08, -0.07], [1, 1, 1], 8);
+      for (const [z, lean] of [
+        [-0.1, 0.25],
+        [-0.14, -0.1],
+      ] as const)
+        tilt(m, m.box([0.014, 0.15, 0.03], "#d9323a", [0.27, -0.06, z], 0.004), lean, 0, 0.12);
+    },
   },
-  ...HALLOWEEN_HAT_BUILDERS,
   // The Nusantara case (`core/src/case-nusantara.ts`). A blocky head is taller than the round one these
   // builders are drawn for, so these ride `up` higher.
-  Blangkon: (m) => {
-    // A folded batik headcloth: a brown dome with a lattice of cream and indigo diamonds, a tan band and the little
-    // knot (the mondolan) at the back.
-    const up = isVox(m) ? 0.08 : 0;
-    const BROWN = "#6b4226";
-    const INDIGO = "#243a73";
-    const CREAM = "#f1e3c2";
-    dome(m, BROWN, 0.272, 0.03 + up, 0.47);
-    band(m, "#c9a265", 0.268, 0.055, up);
-    band(m, "#8a5a2b", 0.272, 0.014, 0.055 + up);
-    // Diamonds: two rings of studs, cream set between indigo, on the cloth.
-    const stud = (a: number, y: number, c: string, r: number, k = 0.026) => {
-      const [x, z] = roundAt(m, a, isVox(m) ? r + 0.045 : r);
-      m.box([k, k, k * 0.6], c, [x, y, z], 0.004).rotation.y = a;
-    };
-    for (const [y, r, n, k] of [
-      [0.1, 0.262, 12, 0.036],
-      [0.19, 0.22, 8, 0.03],
-    ] as const)
-      for (let i = 0; i < n; i++) stud(((i + 0.5) / n) * Math.PI * 2, y + up, i % 2 ? CREAM : INDIGO, r, k);
-    m.ball(0.04, "#c9a265", [0, 0.29 + up, 0], [1, 0.6, 1], 8);
-    m.ball(0.1, BROWN, [0, 0.03 + up, -0.28], [1, 0.9, 0.8]);
-    m.ball(0.06, INDIGO, [0, 0.035 + up, -0.35], [1, 0.9, 0.7], 8);
-    m.box([0.13, 0.024, 0.024], "#c9a265", [0, 0.02 + up, -0.34], 0.004);
+  // Blangkon
+  "hat.400": {
+    coversHair: true,
+    build: (m) => {
+      // A folded batik headcloth: a brown dome with a lattice of cream and indigo diamonds, a tan band and the little
+      // knot (the mondolan) at the back.
+      const up = isVox(m) ? 0.08 : 0;
+      const BROWN = "#6b4226";
+      const INDIGO = "#243a73";
+      const CREAM = "#f1e3c2";
+      dome(m, BROWN, 0.272, 0.03 + up, 0.47);
+      band(m, "#c9a265", 0.268, 0.055, up);
+      band(m, "#8a5a2b", 0.272, 0.014, 0.055 + up);
+      // Diamonds: two rings of studs, cream set between indigo, on the cloth.
+      const stud = (a: number, y: number, c: string, r: number, k = 0.026) => {
+        const [x, z] = roundAt(m, a, isVox(m) ? r + 0.045 : r);
+        m.box([k, k, k * 0.6], c, [x, y, z], 0.004).rotation.y = a;
+      };
+      for (const [y, r, n, k] of [
+        [0.1, 0.262, 12, 0.036],
+        [0.19, 0.22, 8, 0.03],
+      ] as const)
+        for (let i = 0; i < n; i++) stud(((i + 0.5) / n) * Math.PI * 2, y + up, i % 2 ? CREAM : INDIGO, r, k);
+      m.ball(0.04, "#c9a265", [0, 0.29 + up, 0], [1, 0.6, 1], 8);
+      m.ball(0.1, BROWN, [0, 0.03 + up, -0.28], [1, 0.9, 0.8]);
+      m.ball(0.06, INDIGO, [0, 0.035 + up, -0.35], [1, 0.9, 0.7], 8);
+      m.box([0.13, 0.024, 0.024], "#c9a265", [0, 0.02 + up, -0.34], 0.004);
+    },
   },
-  Peci: (m) => {
-    // Black velvet, flat-topped, worn straight and a touch forward: a short cylinder, a little wider at the top.
-    const up = isVox(m) ? 0.09 : 0;
-    const R = isVox(m) ? 0.285 : 0.222;
-    const o = m.cyl(R, 0.2, "#17151c", [0, 0.06 + up, 0.01], R + 0.016, 22);
-    if (!isVox(m)) o.rotation.x = 0.07;
-    m.cyl(R + 0.004, 0.034, "#2a2832", [0, 0.09 + up, 0.01], R + 0.01, 22);
-    m.cyl(R + 0.018, 0.012, "#25232c", [0, 0.248 + up, 0.012], R + 0.018, 22);
-    m.box([0.06, 0.012, 0.012], "#3a3744", [0.09, 0.19 + up, R * 0.95], 0.003);
+  // Peci
+  "hat.401": {
+    coversHair: true,
+    build: (m) => {
+      // Black velvet, flat-topped, worn straight and a touch forward: a short cylinder, a little wider at the top.
+      const up = isVox(m) ? 0.09 : 0;
+      const R = isVox(m) ? 0.285 : 0.222;
+      const o = m.cyl(R, 0.2, "#17151c", [0, 0.06 + up, 0.01], R + 0.016, 22);
+      if (!isVox(m)) o.rotation.x = 0.07;
+      m.cyl(R + 0.004, 0.034, "#2a2832", [0, 0.09 + up, 0.01], R + 0.01, 22);
+      m.cyl(R + 0.018, 0.012, "#25232c", [0, 0.248 + up, 0.012], R + 0.018, 22);
+      m.box([0.06, 0.012, 0.012], "#3a3744", [0.09, 0.19 + up, R * 0.95], 0.003);
+    },
   },
-  "Ojek helmet": (m) => {
-    // An open-face half-shell in pale green, a smoked visor flipped up on the brow, stickers on the side.
-    const up = isVox(m) ? 0.07 : 0;
-    const SHELL = "#aee0a2";
-    dome(m, SHELL, 0.29, 0.02 + up, 0.5);
-    band(m, "#86c07c", 0.29, 0.045, up);
-    m.box([0.07, 0.014, 0.4], "#8fcb85", [0, 0.31 + up, -0.02], 0.004);
-    // The visor, up: a tinted pane on two little hinges.
-    const v = m.box([0.36, 0.13, 0.014], see("#2c4045", 0.72), [0, 0.2 + up, 0.27], 0.004);
-    if (!isVox(m)) v.rotation.x = -0.65;
-    for (const s of [-1, 1]) m.box([0.02, 0.03, 0.02], "#5d8f58", [s * 0.18, 0.19 + up, 0.275], 0.004);
-    // The peak's edge on the brow.
-    m.box([0.34, 0.02, 0.06], "#7ab870", [0, 0.08 + up, 0.275], 0.008);
-    // Stickers: a red and a yellow patch and a stripe.
-    for (const s of [-1, 1] as const) {
-      m.box([0.012, 0.07, 0.09], "#d6343a", [s * 0.287, 0.13 + up, 0.04], 0.003);
-      m.box([0.013, 0.05, 0.05], "#f2b632", [s * 0.289, 0.19 + up, -0.08], 0.003);
-      m.box([0.013, 0.014, 0.12], "#f1e3c2", [s * 0.289, 0.09 + up, -0.02], 0.003);
-    }
-    m.box([0.1, 0.12, 0.013], "#f2b632", [0.0, 0.15 + up, -0.288], 0.003);
-    m.box([0.06, 0.06, 0.014], "#d6343a", [0.0, 0.16 + up, -0.29], 0.003);
+  // Ojek helmet
+  "hat.402": {
+    coversHair: true,
+    build: (m) => {
+      // An open-face half-shell in pale green, a smoked visor flipped up on the brow, stickers on the side.
+      const up = isVox(m) ? 0.07 : 0;
+      const SHELL = "#aee0a2";
+      dome(m, SHELL, 0.29, 0.02 + up, 0.5);
+      band(m, "#86c07c", 0.29, 0.045, up);
+      m.box([0.07, 0.014, 0.4], "#8fcb85", [0, 0.31 + up, -0.02], 0.004);
+      // The visor, up: a tinted pane on two little hinges.
+      const v = m.box([0.36, 0.13, 0.014], see("#2c4045", 0.72), [0, 0.2 + up, 0.27], 0.004);
+      if (!isVox(m)) v.rotation.x = -0.65;
+      for (const s of [-1, 1]) m.box([0.02, 0.03, 0.02], "#5d8f58", [s * 0.18, 0.19 + up, 0.275], 0.004);
+      // The peak's edge on the brow.
+      m.box([0.34, 0.02, 0.06], "#7ab870", [0, 0.08 + up, 0.275], 0.008);
+      // Stickers: a red and a yellow patch and a stripe.
+      for (const s of [-1, 1] as const) {
+        m.box([0.012, 0.07, 0.09], "#d6343a", [s * 0.287, 0.13 + up, 0.04], 0.003);
+        m.box([0.013, 0.05, 0.05], "#f2b632", [s * 0.289, 0.19 + up, -0.08], 0.003);
+        m.box([0.013, 0.014, 0.12], "#f1e3c2", [s * 0.289, 0.09 + up, -0.02], 0.003);
+      }
+      m.box([0.1, 0.12, 0.013], "#f2b632", [0.0, 0.15 + up, -0.288], 0.003);
+      m.box([0.06, 0.06, 0.014], "#d6343a", [0.0, 0.16 + up, -0.29], 0.003);
+    },
   },
-  "Little Bromo": (m, c) => {
-    // A smoking volcano for a hat: a grey-brown cone, ridged, a red-hot rim round the crater and grey puffs that
-    // rise and thin out.
-    const up = isVox(m) ? 0.09 : 0;
-    m.cyl(0.29, 0.3, "#6e6458", [0, 0.1 + up, 0], 0.11, 22);
-    m.cyl(0.255, 0.05, "#5a5148", [0, 0.1 + up, 0], 0.286, 22);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.4;
-      const [x, z] = roundAt(m, a, 0.2);
-      m.box([0.034, 0.18, 0.034], "#4a4239", [x, 0.14 + up, z], 0.01);
-    }
-    m.cyl(0.12, 0.03, "#e0422a", [0, 0.395 + up, 0], 0.11, 18);
-    m.cyl(0.085, 0.034, lit("#ff9a2e"), [0, 0.398 + up, 0], 0.085, 14);
-    const puffs = [0, 1, 2].map((i) =>
-      m.ball(0.05 + i * 0.01, see("#b9bcc4", 0.7), [0, 0.44 + up, 0], [1, 0.8, 1], 8),
-    );
-    c.tick((t) => {
-      puffs.forEach((p, i) => {
-        // Two frames of smoke, as in 2D: they step up in beats and thin out.
-        const k = (t * 0.45 + i / 3) % 1;
-        const step = Math.floor(k * 4) / 4;
-        const drift = Math.sin(i * 2.1 + step * 3) * 0.04;
-        p.position.set(drift, 0.44 + up + step * 0.3, Math.cos(i * 2.1) * 0.03);
-        p.scale.setScalar(0.5 + step * 1.1);
-        (p.material as THREE.Material).opacity = 0.75 * (1 - step * 0.9);
+  // Little Bromo
+  "hat.403": {
+    coversHair: true,
+    build: (m, c) => {
+      // A smoking volcano for a hat: a grey-brown cone, ridged, a red-hot rim round the crater and grey puffs that
+      // rise and thin out.
+      const up = isVox(m) ? 0.09 : 0;
+      m.cyl(0.29, 0.3, "#6e6458", [0, 0.1 + up, 0], 0.11, 22);
+      m.cyl(0.255, 0.05, "#5a5148", [0, 0.1 + up, 0], 0.286, 22);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.4;
+        const [x, z] = roundAt(m, a, 0.2);
+        m.box([0.034, 0.18, 0.034], "#4a4239", [x, 0.14 + up, z], 0.01);
+      }
+      m.cyl(0.12, 0.03, "#e0422a", [0, 0.395 + up, 0], 0.11, 18);
+      m.cyl(0.085, 0.034, lit("#ff9a2e"), [0, 0.398 + up, 0], 0.085, 14);
+      const puffs = [0, 1, 2].map((i) =>
+        m.ball(0.05 + i * 0.01, see("#b9bcc4", 0.7), [0, 0.44 + up, 0], [1, 0.8, 1], 8),
+      );
+      c.tick((t) => {
+        puffs.forEach((p, i) => {
+          // Two frames of smoke, as in 2D: they step up in beats and thin out.
+          const k = (t * 0.45 + i / 3) % 1;
+          const step = Math.floor(k * 4) / 4;
+          const drift = Math.sin(i * 2.1 + step * 3) * 0.04;
+          p.position.set(drift, 0.44 + up + step * 0.3, Math.cos(i * 2.1) * 0.03);
+          p.scale.setScalar(0.5 + step * 1.1);
+          (p.material as THREE.Material).opacity = 0.75 * (1 - step * 0.9);
+        });
       });
-    });
+    },
   },
-};
+});
 
 /** One round lens: a ring and a see-through disc. */
 function roundLens(e: Model, frame: string, glass: string, r = 0.062, opacity = 0.5): void {
@@ -1557,14 +1778,17 @@ function pixelShades(m: Model): void {
 }
 
 // biome-ignore format: a catalogue reads best one to a line
-export const FACE_BUILDERS: Record<string, Build> = {
-  "Nerd specs": (m) => {
+addGear({
+  // Nerd specs
+  "glasses.1": (m) => {
     for (const s of [-1, 1] as const) roundLens(eyeAt(m, s), "#6b4226", "#cde9f6", 0.066, 0.35);
     m.box([0.05, 0.014, 0.014], "#6b4226", [0, EYE_Y + 0.012, 0.245], 0.004);
     bridge(m, "#6b4226");
   },
-  Shades: (m) => shades(m, "#2b2433", "#1c1a24"),
-  "Heart glasses": (m) => {
+  // Shades
+  "glasses.2": (m) => shades(m, "#2b2433", "#1c1a24"),
+  // Heart glasses
+  "glasses.3": (m) => {
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
       shaped(e, "heart-frame", heart(0.16), 0.016, "#c23a6b", [0, -0.012, 0.012]);
@@ -1572,12 +1796,14 @@ export const FACE_BUILDERS: Record<string, Build> = {
     }
     bridge(m, "#c23a6b");
   },
-  "Hallucination nose": (m) => {
+  // Hallucination nose
+  "glasses.4": (m) => {
     const n = mid(m, EYE_Y - 0.065, 0.246);
     n.ball(0.05, "#e0302e", [0, 0, 0.012], [1, 1, 1], 14);
     n.ball(0.011, "#ffb3a8", [-0.016, 0.018, 0.055], [1, 0.8, 0.6], 6);
   },
-  "3D glasses": (m) => {
+  // 3D glasses
+  "glasses.5": (m) => {
     const cols = ["#e0302e", "#3f89e2"];
     ([-1, 1] as const).forEach((s, i) => {
       const e = eyeAt(m, s);
@@ -1586,7 +1812,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     });
     bridge(m, "#fbf7ef");
   },
-  "Hygge moustache": (m, c) => {
+  // Hygge moustache
+  "glasses.6": (m, c) => {
     // A handlebar under the nose, over the top of the mouth: a bar wider than the mouth, its wings drooping
     // to curled tips that climb the cheeks. A voxel head's front is flat; a round one's falls away to the sides.
     const vox = isVox(m);
@@ -1603,7 +1830,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
       bar.box([0.032, 0.07, 0.036], dark, [s * tip, -0.012, back(tip) - 0.008], 0.006);
     }
   },
-  Eyepatch: (m) => {
+  // Eyepatch
+  "glasses.7": (m) => {
     const e = eyeAt(m, -1);
     e.ball(0.07, "#1c1a24", [0, -0.003, 0.0], [1, 0.9, 0.4], 14);
     // The strap runs up from the patch across the forehead and round the back.
@@ -1615,7 +1843,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     headband.rotation.z = 0.36;
     headband.scale.set(1, 1, 0.97);
   },
-  "Harbour swim goggles": (m) => {
+  // Harbour swim goggles
+  "glasses.8": (m) => {
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
       ring(e, "#1c1a24", 0.066, 0.014, [0, 0, 0.004], false);
@@ -1629,9 +1858,12 @@ export const FACE_BUILDERS: Record<string, Build> = {
     m.box([0.05, 0.014, 0.02], "#1c1a24", [0, EYE_Y, 0.246], 0.005);
     strap(m, "#1c1a24", EYE_Y + 0.02, 0.026);
   },
-  Monocle: (m) => monocle(m, "#f5c842", "#c9971f"),
-  "Rockstar glasses": (m) => starLens(m, "#f5c842", "#ff6fa3", "rock"),
-  "Prompt bandit bandana": (m) => {
+  // Monocle
+  "glasses.9": (m) => monocle(m, "#f5c842", "#c9971f"),
+  // Rockstar glasses
+  "glasses.10": (m) => starLens(m, "#f5c842", "#ff6fa3", "rock"),
+  // Prompt bandit bandana
+  "glasses.11": (m) => {
     // Over the nose and mouth, tied at the back.
     if (isVox(m)) {
       m.box([0.42, 0.11, 0.03], "#c23a3a", [0, -0.19, 0.205]);
@@ -1668,7 +1900,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     m.ball(0.04, "#c23a3a", [0.19, -0.13, -0.1], [1, 1, 1], 8);
     m.box([0.04, 0.12, 0.012], "#a82a2a", [0.19, -0.25, -0.11], 0.004).rotation.z = 0.2;
   },
-  "CopenHill ski goggles": (m) => {
+  // CopenHill ski goggles
+  "glasses.12": (m) => {
     visor(m, {
       color: gradientLens([
         [0, "#b04fc2"],
@@ -1685,7 +1918,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     visor(m, { color: "#2e2e3a", w: 0.37, h: 0.018, y: EYE_Y - 0.065, depth: 0.03 });
     strap(m, "#2e2e3a", EYE_Y + 0.025, 0.07);
   },
-  "Rate-limit visor": (m, c) => {
+  // Rate-limit visor
+  "glasses.13": (m, c) => {
     visor(m, { color: "#2e2e3a", w: 0.4, h: 0.075, y: EYE_Y, depth: 0.03 });
     const leds: THREE.Mesh[] = [];
     for (let i = 0; i < 9; i++) {
@@ -1706,7 +1940,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
       }),
     );
   },
-  "Viking beard": (m, c) => {
+  // Viking beard
+  "glasses.14": (m, c) => {
     const b = mid(m, -0.15, 0.17);
     b.ball(0.12, c.hair, [0, -0.01, 0.01], [1.1, 1.0, 0.8], 14);
     b.ball(0.075, c.hair, [0, -0.1, 0.03], [1, 1.2, 0.8], 12);
@@ -1717,13 +1952,15 @@ export const FACE_BUILDERS: Record<string, Build> = {
     }
     b.ball(0.03, tint(c.hair, -0.15), [0, 0.07, 0.06], [2.2, 0.5, 0.7], 8);
   },
-  "Deal-with-it shades": (m, c) => {
+  // Deal-with-it shades
+  "glasses.15": (m, c) => {
     const g = m.part([0, 0, 0]);
     pixelShades(g);
     // They slide down onto the nose, slowly, and the cycle starts over.
     c.tick((t) => (g.position.y = 0.06 - Math.min(1, ((t * 0.5) % 4) / 1.2) * 0.06));
   },
-  "Context window glasses": (m) => {
+  // Context window glasses
+  "glasses.16": (m) => {
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
       e.box([0.14, 0.095, 0.016], "#3a3f4b", [0, -0.048, 0.005], 0.006);
@@ -1734,13 +1971,15 @@ export const FACE_BUILDERS: Record<string, Build> = {
     }
     bridge(m, "#3a3f4b");
   },
-  "Vision headset": (m) => {
+  // Vision headset
+  "glasses.17": (m) => {
     visor(m, { color: "#1c1a24", w: 0.4, h: 0.12, y: EYE_Y, depth: 0.05 });
     visor(m, { color: see("#8fe3ff", 0.18, true), w: 0.36, h: 0.09, y: EYE_Y, depth: 0.075 });
     m.box([0.14, 0.012, 0.01], "#ffffff", [-0.08, EYE_Y + 0.04, 0.3], 0.003).rotation.z = 0.2;
     strap(m, "#2e2e3a", EYE_Y + 0.02, 0.05);
   },
-  "Bot mask": (m, c) => {
+  // Bot mask
+  "glasses.18": (m, c) => {
     visor(m, { color: "#8a93a1", w: 0.44, h: 0.25, y: EYE_Y - 0.04, depth: 0.04 });
     const eyes: THREE.Mesh[] = [];
     for (const s of [-1, 1] as const) {
@@ -1755,7 +1994,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
       for (const e of eyes) e.scale.y = Math.sin(t * 0.9) > 0.97 ? 0.2 : 1;
     });
   },
-  "Laser eyes": (m, c) => {
+  // Laser eyes
+  "glasses.19": (m, c) => {
     const beams: THREE.Mesh[] = [];
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -1776,7 +2016,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
       }),
     );
   },
-  "Nebula visor": (m, c) => {
+  // Nebula visor
+  "glasses.20": (m, c) => {
     const lens = gradientLens([
       [0, "#3b2a8f"],
       [0.25, "#7a6cf0"],
@@ -1796,8 +2037,10 @@ export const FACE_BUILDERS: Record<string, Build> = {
     });
   },
   // Raid loot.
-  "429 shades": (m) => shades(m, "#1c1a24", "#e0384f"),
-  "Pane glasses": (m) => {
+  // 429 shades
+  "glasses.21": (m) => shades(m, "#1c1a24", "#e0384f"),
+  // Pane glasses
+  "glasses.22": (m) => {
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
       e.box([0.13, 0.085, 0.016], "#f4efe4", [0, -0.043, 0.005], 0.006);
@@ -1811,7 +2054,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     }
     bridge(m, "#f4efe4");
   },
-  "Third eye": (m, c) => {
+  // Third eye
+  "glasses.23": (m, c) => {
     const e = mid(m, 0.08, 0.246);
     e.ball(0.05, "#fbf7ef", [0, 0, -0.01], [1.4, 0.8, 0.4], 12);
     const iris = e.ball(0.026, "#b57cff", [0, 0, 0.012], [1, 1, 0.5], 10);
@@ -1819,7 +2063,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     e.ball(0.006, "#ffffff", [0.008, 0.008, 0.026], [1, 1, 0.5], 6);
     c.tick((t) => (iris.position.x = Math.sin(t * 1.3) * 0.012));
   },
-  "Fine-print specs": (m) => {
+  // Fine-print specs
+  "glasses.24": (m) => {
     const frame = "#3a3f4b";
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -1838,14 +2083,17 @@ export const FACE_BUILDERS: Record<string, Build> = {
     bridge(m, frame);
   },
   // The traveling merchant's editions.
-  "VR visor": (m) => {
+  // VR visor
+  "glasses.100": (m) => {
     visor(m, { color: "#3a3546", w: 0.42, h: 0.13, y: EYE_Y, depth: 0.05 });
     visor(m, { color: "#5b3fbf", w: 0.4, h: 0.012, y: EYE_Y + 0.05, depth: 0.052 });
     m.box([0.1, 0.012, 0.01], lit("#8fe3ff"), [-0.1, EYE_Y + 0.02, 0.305], 0.003).rotation.z = 0.2;
     strap(m, "#2b2433", EYE_Y + 0.02, 0.06);
   },
-  "Pricing-page monocle": (m) => monocle(m, "#f5c842", "#c9971f", true),
-  "3D diff specs": (m) => {
+  // Pricing-page monocle
+  "glasses.101": (m) => monocle(m, "#f5c842", "#c9971f", true),
+  // 3D diff specs
+  "glasses.102": (m) => {
     const cols = ["#e8584f", "#58d3e8"];
     ([-1, 1] as const).forEach((s, i) => {
       const e = eyeAt(m, s);
@@ -1862,13 +2110,16 @@ export const FACE_BUILDERS: Record<string, Build> = {
     });
     bridge(m, "#fbf7ef");
   },
-  "Deal-with-it pixels": (m, c) => {
+  // Deal-with-it pixels
+  "glasses.103": (m, c) => {
     const g = m.part([0, 0, 0]);
     pixelShades(g);
     c.tick((t) => (g.position.y = 0.05 - Math.min(1, ((t * 0.4) % 5) / 1.5) * 0.05));
   },
-  "Five-star shades": (m) => starLens(m, "#14121a", "#f5c842", "five"),
-  "Code-review laser visor": (m, c) => {
+  // Five-star shades
+  "glasses.104": (m) => starLens(m, "#14121a", "#f5c842", "five"),
+  // Code-review laser visor
+  "glasses.105": (m, c) => {
     visor(m, { color: "#5d6470", w: 0.4, h: 0.06, y: EYE_Y, depth: 0.03 });
     const beam = m.box([0.03, 0.05, 0.012], lit("#e0584f"), [0, EYE_Y - 0.025, 0.268], 0.004);
     const trail = m.box([0.09, 0.02, 0.01], see("#ffb3a8", 0.5, true), [0, EYE_Y - 0.015, 0.266], 0.004);
@@ -1884,7 +2135,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     });
   },
   // The Night Market case.
-  "LED mask": (m, c) => {
+  // LED mask
+  "glasses.300": (m, c) => {
     visor(m, { color: "#1b1826", w: 0.36, h: 0.11, y: EYE_Y, depth: 0.04 });
     strap(m, "#1b1826", EYE_Y + 0.02, 0.06);
     // A 24 by 6 dot screen, a grin and a wink taking turns.
@@ -1912,7 +2164,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
       frames[1]!.visible = wink;
     });
   },
-  "Steam goggles": (m) => {
+  // Steam goggles
+  "glasses.301": (m) => {
     // Chunky brass rims round amber lenses, on a leather strap, with a little filter canister each.
     strap(m, "#5a3b22", EYE_Y, 0.045);
     for (const s of [-1, 1] as const) {
@@ -1925,7 +2178,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     }
     m.box([0.06, 0.02, 0.02], "#c98a3a", [0, EYE_Y, 0.246], 0.006);
   },
-  "Holo shades": (m, c) => {
+  // Holo shades
+  "glasses.302": (m, c) => {
     // Sharp wedge frames; the lenses shift from cyan to magenta across the glass, with a bright glint.
     const strips = ["#58f0ff", "#9a9cff", "#c45cff"];
     const lenses: THREE.Mesh[] = [];
@@ -1949,7 +2203,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     });
   },
   // The Nusantara case.
-  "Kawung specs": (m) => {
+  // Kawung specs
+  "glasses.400": (m) => {
     // Round dark-brown frames with the kawung motif (four cream ovals round a centre) set into each rim.
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -1967,7 +2222,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     m.box([0.05, 0.016, 0.02], "#4a2f1c", [0, EYE_Y, 0.246], 0.005);
     bridge(m, "#4a2f1c");
   },
-  "Coconut shades": (m) => {
+  // Coconut shades
+  "glasses.401": (m) => {
     // Half a coconut over each eye: hairy brown shells, a cream rim, and a dark slit to look out of.
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -1988,7 +2244,8 @@ export const FACE_BUILDERS: Record<string, Build> = {
     m.box([0.06, 0.016, 0.02], "#5a3a1c", [0, EYE_Y, 0.246], 0.006);
     bridge(m, "#5a3a1c");
   },
-  "Wayang eyes": (m) => {
+  // Wayang eyes
+  "glasses.402": (m) => {
     // Almond eyes cut from leather: slanted black almonds with a gold outline, the pupil always looking sideways.
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -2024,66 +2281,4 @@ export const FACE_BUILDERS: Record<string, Build> = {
     m.box([0.05, 0.014, 0.02], "#0e0c10", [0, EYE_Y, 0.246], 0.005);
     bridge(m, "#0e0c10");
   },
-};
-
-/** Hats that cover the crown of the head: the hair's fringe, spikes and bun are tucked under them. */
-export const COVERS_HAIR = new Set([
-  "Candy bucket",
-  "Beanie",
-  "Top hat",
-  "Tinfoil hat",
-  "Ship-it party hat",
-  "Danish flag cap",
-  "Cykelhjelm",
-  "Prod hard hat",
-  "Julehue",
-  "Whirlybird beanie",
-  "Prompt chef toque",
-  "Cowboy coder hat",
-  "Smørrebrød hat",
-  "PhD mortarboard",
-  "Viking helmet",
-  "Pirate tricorn",
-  "Archmage hat",
-  "Prompt wizard hat",
-  "Release party hat",
-  "Propeller beanie",
-  "Spaghetti chef's toque",
-  "Friday deploy stetson",
-  "Force-push helm",
-  "Cache-hit mushroom",
-  "Borrowed-token tricorn",
-  "Jack-o'-lantern",
-  "429 bucket hat",
-  "Copenhagen ushanka",
-  "Rubber-duck hat",
-  "Lego brick hat",
-  "Hourglass hat",
-  "Paid in Full crown",
-  "Straw kasa",
-  "Fox half-mask",
-  "Blangkon",
-  "Peci",
-  "Ojek helmet",
-  "Little Bromo",
-  "Kattekonge crown",
-  "Witch hat",
-  "Ghost sheet",
-  "Bat ears",
-  "Santa hat",
-  "Reindeer antlers",
-  "Gløgg mug hat",
-  "Midsommerkrans",
-  "Heksehat",
-  "Strå-hat",
-  "Nytårshat",
-  "Midnight top hat",
-  "Kransekage hat",
-  "Chick hat",
-  "Bunny ears",
-  "Påskelilje crown",
-  "Veteran's flat cap",
-  "Peci hitam",
-  "Ikat kepala merah putih",
-  "Window candle",
-]);
+});

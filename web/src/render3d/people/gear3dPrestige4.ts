@@ -1,14 +1,13 @@
 /**
  * Prestige track 4's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): the Architect's diadem, the
- * Worldbuilder regalia, the Lattice wings and the Orbiting wireframe, ivory and gold. Loaded by `gear3dPrestige.ts`:
- * it adds its builder to `HAT_BUILDERS` by item name and pulls in the body (`gear3dPrestige4Body.ts`: the regalia by
- * look index, the wings by name) and aura (`gear3dPrestige4Aura.ts`) halves. Same frames as `gear3dHead.ts`: the
+ * Worldbuilder regalia, the Lattice wings and the Orbiting wireframe, ivory and gold. This file adds the diadem to
+ * `GEAR`; the body (`gear3dPrestige4Body.ts`: the regalia and the wings) and aura (`gear3dPrestige4Aura.ts`) halves add
+ * theirs. Same frames as `gear3dHead.ts`: the
  * head frame has its origin at the skull's centre, +z is the face and +y up; a voxel head draws every ball as a cube.
  */
 import type { Model } from "../kit/kit.ts";
-import "./gear3dPrestige4Aura.ts";
-import "./gear3dPrestige4Body.ts";
-import { band, COVERS_HAIR, type Ctx, HAT_BUILDERS, lit, ring } from "./gear3dHead.ts";
+import { band, type Ctx, lit, ring } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox, roundAt } from "./voxgear.ts";
 
 const IVORY = "#f5e6b8";
@@ -98,5 +97,7 @@ function diadem(m: Model, c: Ctx): void {
   });
 }
 
-Object.assign(HAT_BUILDERS, { "Architect's diadem": diadem });
-COVERS_HAIR.add("Architect's diadem");
+addGear({
+  // Architect's diadem
+  "hat.703": { coversHair: true, build: diadem },
+});

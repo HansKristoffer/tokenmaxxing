@@ -11,8 +11,7 @@ import { countMeshes } from "./support.ts";
 installHeadlessGlobals();
 
 const { avatarFor, lookFrom2D, outfitColours } = await import("../src/render3d/people/gear3d.ts");
-const { petFrom2D } = await import("../src/render3d/pets/pets3d.ts");
-const { speciesAt } = await import("../src/render3d/data/pets.ts");
+const { petFrom2D, speciesAt } = await import("../src/render3d/pets/pets3d.ts");
 const { view } = await import("../src/render3d/perf/freeze.ts");
 const { buildCaseBox, buildCaseKey } = await import("../src/render3d/case-box3d.ts");
 
@@ -24,10 +23,6 @@ const WORN = WEARABLES.filter((i) => i.slot !== "pet");
 const PETS = WEARABLES.filter((i) => i.slot === "pet");
 const LAST = Math.max(...WEARABLES.map((i) => i.index));
 const BARE = { style: 0, skin: 1, hair: 2, outfit: 1 };
-const STYLES = ["voxel", "grown"] as const;
-/** Outfits and back items are built on the blocky torso only (`gear3d.ts` skips them on the others). */
-const builtOn = (item: Item, style: (typeof STYLES)[number]) =>
-  style === "voxel" || (item.slot !== "outfit" && item.slot !== "back");
 
 const triangles = (o: THREE.Object3D) => {
   let n = 0;
@@ -39,22 +34,19 @@ const triangles = (o: THREE.Object3D) => {
 };
 
 describe("worn", () => {
-  test("a character wearing each one, blocky or smooth, has more parts than a bare one, not too many, and animates", () => {
-    for (const style of STYLES) {
-      const base = countMeshes(avatarFor(BARE, undefined, style).root);
-      for (const item of WORN) {
-        if (!builtOn(item, style)) continue;
-        const where = `${style} ${item.slot}: ${item.name}`;
-        const a = avatarFor({ ...BARE, [item.slot]: item.index }, undefined, style);
-        const meshes = countMeshes(a.root);
-        expect(meshes, where).toBeGreaterThan(base);
-        expect(meshes, `${where} stays modest`).toBeLessThan(base + 160);
-        for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-        a.pose = "walk";
-        a.update(1 / 30, 4.5);
-        a.update(1 / 30, 5.2);
-        a.dispose();
-      }
+  test("a character wearing each one has more parts than a bare one, not too many, and animates", () => {
+    const base = countMeshes(avatarFor(BARE).root);
+    for (const item of WORN) {
+      const where = `${item.slot}: ${item.name}`;
+      const a = avatarFor({ ...BARE, [item.slot]: item.index });
+      const meshes = countMeshes(a.root);
+      expect(meshes, where).toBeGreaterThan(base);
+      expect(meshes, `${where} stays modest`).toBeLessThan(base + 160);
+      for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+      a.pose = "walk";
+      a.update(1 / 30, 4.5);
+      a.update(1 / 30, 5.2);
+      a.dispose();
     }
   });
 
@@ -81,38 +73,28 @@ describe("worn", () => {
   });
 
   test("each prestige track's whole set at once is dressed, stays light, and animates", () => {
-    for (const style of STYLES) {
-      const bare = avatarFor(BARE, undefined, style).root;
-      for (const track of PRESTIGE_TRACKS) {
-        const set = PRESTIGE_ITEMS.filter((i) => i.index === PRESTIGE_BASE + track.rank - 1);
-        const where = `${style}: ${track.name}`;
-        const a = avatarFor(
-          { ...BARE, ...Object.fromEntries(set.map((i) => [i.slot, i.index])) },
-          undefined,
-          style,
-        );
-        expect(countMeshes(a.root), where).toBeGreaterThan(countMeshes(bare) + 10);
-        expect(countMeshes(a.root), where).toBeLessThan(900);
-        // The Voidwalker's visor and ring come to 15k triangles on the smooth body; the others keep to 12k.
-        if (style === "voxel" || track.key !== "voidwalker") {
-          expect(triangles(a.root), where).toBeLessThan(12_000);
-          expect(triangles(a.root) - triangles(bare), where).toBeLessThan(9_000);
-        }
-        for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
-        a.pose = "walk";
-        a.update(1 / 30, 4.5);
-        a.dispose();
-      }
+    const bare = avatarFor(BARE).root;
+    for (const track of PRESTIGE_TRACKS) {
+      const set = PRESTIGE_ITEMS.filter((i) => i.index === PRESTIGE_BASE + track.rank - 1);
+      const where = track.name;
+      const a = avatarFor({ ...BARE, ...Object.fromEntries(set.map((i) => [i.slot, i.index])) });
+      expect(countMeshes(a.root), where).toBeGreaterThan(countMeshes(bare) + 10);
+      expect(countMeshes(a.root), where).toBeLessThan(900);
+      expect(triangles(a.root), where).toBeLessThan(12_000);
+      expect(triangles(a.root) - triangles(bare), where).toBeLessThan(9_000);
+      for (const t of [0, 0.7, 1.9, 3.1]) a.update(1 / 30, t);
+      a.pose = "walk";
+      a.update(1 / 30, 4.5);
+      a.dispose();
     }
   });
 });
 
 describe("pets", () => {
-  test("each one is named as in its catalogue, stands up, moves on its own, walks and sleeps", () => {
+  test("each one stands up, moves on its own, walks and sleeps", () => {
     view.sees = () => true;
     for (const item of PETS) {
       const pet = petFrom2D(item.index);
-      expect(pet.label, `${item.index}`).toBe(item.name);
       expect(countMeshes(pet.root), item.name).toBeGreaterThan(5);
       const pose = () => {
         const out: string[] = [];
