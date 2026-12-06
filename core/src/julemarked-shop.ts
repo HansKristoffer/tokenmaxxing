@@ -7,7 +7,8 @@
  * Thread & Token and the pet shop never list them. No case gives one, and no case item is sold here.
  *
  * Look indices count from `STALL_BASE` (900), after the Julemarked case's 800 to 899 (every range is listed at
- * `itemAt` in `shop.ts`). Never reorder or reuse: the ids are in bags. Julepynt's furniture is in `home.ts`.
+ * `itemAt` in `shop.ts`); the ids are in bags (`core/test/item-ids.test.ts` pins them). Julepynt's furniture
+ * is in `home.ts`.
  */
 import { JULEPYNT_PIECES } from "./home.ts";
 import type { StallId } from "./julemarked.ts";

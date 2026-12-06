@@ -70,7 +70,7 @@ export const casePieces = (rows: readonly PieceRow[]): readonly CasePiece[] =>
     blurb,
   }));
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one item a line.
 // prettier-ignore
 export const CASE_ITEMS = caseItems(CASE_BASE, [
@@ -111,7 +111,7 @@ export const CASE_ITEMS = caseItems(CASE_BASE, [
   ["aura", 3, "Koi Current", "legendary", "A ribbon of tiny koi circles you, tails flicking."],
 ]);
 
-/** Never reorder or reuse: the characters are in saved offices and the ids in bags. Add new ones at the end. */
+/** The characters are in saved offices and the ids in bags: `core/test/item-ids.test.ts` pins them. */
 // prettier-ignore
 export const CASE_PIECES = casePieces([
   ["Ж", "night-lanterns", "Lantern string", "common", "A string of paper lanterns, glowing over the stalls.", 2, { wall: true }],

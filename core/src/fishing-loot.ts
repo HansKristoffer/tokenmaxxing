@@ -17,7 +17,7 @@ export const LUCKY_CASTS = 25;
 /** Which treasure, once there is one: rare ones most, the legendary one a tenth of the time. */
 export const TREASURE_TIERS: Partial<Record<Rarity, number>> = { rare: 0.6, epic: 0.3, legendary: 0.1 };
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one item a line.
 // prettier-ignore
 export const FISHING_ITEMS = caseItems(FISHING_BASE, [

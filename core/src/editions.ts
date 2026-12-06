@@ -44,7 +44,7 @@ const edition = (
   supply,
 });
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one edition a line.
 // prettier-ignore
 export const EDITIONS: readonly Edition[] = [

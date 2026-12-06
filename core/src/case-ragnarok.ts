@@ -9,7 +9,7 @@ import { caseItems, casePieces } from "./case.ts";
 /** Look indices from here up to `RAGNAROK_BASE + 99`, in a case slot, are Ragnarok Eve items. */
 export const RAGNAROK_BASE = 500;
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one item a line.
 // prettier-ignore
 export const RAGNAROK_ITEMS = caseItems(RAGNAROK_BASE, [
@@ -51,8 +51,8 @@ export const RAGNAROK_ITEMS = caseItems(RAGNAROK_BASE, [
 ]);
 
 /**
- * Its furniture (`З Ы Ч Н Т Х`: `Н Т Х` look like Latin letters but are different code points). Never reorder or
- * reuse: the characters are in saved offices and the ids in bags.
+ * Its furniture (`З Ы Ч Н Т Х`: `Н Т Х` look like Latin letters but are different code points). The characters
+ * are in saved offices and the ids in bags: `core/test/item-ids.test.ts` pins them.
  */
 // prettier-ignore
 export const RAGNAROK_PIECES = casePieces([

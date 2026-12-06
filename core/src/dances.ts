@@ -4,7 +4,8 @@
  * need, and they never change hands. The aura dances come from 2025's aura-farming trend (the boat
  * kid on the bow of a Pacu Jalur race boat, anime power-ups and hand signs): they light an aura that
  * grows the longer you keep it up, and two dancers close together are in an aura battle.
- * Indices go out to everyone in `PlayerInfo.dance`: add to the end, never reorder.
+ * Indices go out to everyone in `PlayerInfo.dance` and are in bags: `core/test/item-ids.test.ts` pins
+ * them.
  */
 
 import type { Rarity } from "./rarity.ts";

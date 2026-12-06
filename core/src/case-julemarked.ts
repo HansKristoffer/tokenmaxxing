@@ -9,7 +9,7 @@ import { caseItems, casePieces } from "./case.ts";
 /** Look indices from here up to `JULEMARKED_BASE + 99`, in a case slot, are Julemarked items. */
 export const JULEMARKED_BASE = 800;
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one item a line.
 // prettier-ignore
 export const JULEMARKED_ITEMS = caseItems(JULEMARKED_BASE, [
@@ -51,8 +51,8 @@ export const JULEMARKED_ITEMS = caseItems(JULEMARKED_BASE, [
 ]);
 
 /**
- * Its furniture (`Ъ Є Ђ Ћ Џ Љ`: none has a Latin lookalike or a decomposed form). Never reorder or reuse: the
- * characters are in saved offices and the ids in bags.
+ * Its furniture (`Ъ Є Ђ Ћ Џ Љ`: none has a Latin lookalike or a decomposed form). The characters are in
+ * saved offices and the ids in bags: `core/test/item-ids.test.ts` pins them.
  */
 // prettier-ignore
 export const JULEMARKED_PIECES = casePieces([

@@ -33,7 +33,7 @@ const costume = (n: number, name: string, price: number, holiday: HolidayId, blu
   holiday,
 });
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one costume a line.
 // prettier-ignore
 export const COSTUMES: readonly Costume[] = [

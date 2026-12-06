@@ -9,7 +9,7 @@ import { caseItems, casePieces } from "./case.ts";
 /** Look indices from here up to 499, in a case slot, are Nusantara items. */
 export const NUSANTARA_BASE = 400;
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one item a line.
 // prettier-ignore
 export const NUSANTARA_ITEMS = caseItems(NUSANTARA_BASE, [
@@ -50,7 +50,10 @@ export const NUSANTARA_ITEMS = caseItems(NUSANTARA_BASE, [
   ["aura", 3, "Padi Gold", "legendary", "Rice stalks sway round your feet while golden grains float up."],
 ]);
 
-/** Its furniture. Never reorder or reuse: the characters are in saved offices and the ids in bags. */
+/**
+ * Its furniture. The characters are in saved offices and the ids in bags: `core/test/item-ids.test.ts` pins
+ * them.
+ */
 // prettier-ignore
 export const NUSANTARA_PIECES = casePieces([
   ["Б", "nus-batik-hanging", "Batik hanging", "common", "A length of hand-waxed batik on a bamboo pole.", 2, { wall: true }],

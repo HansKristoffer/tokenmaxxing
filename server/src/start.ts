@@ -13,8 +13,9 @@
  * cold again.
  *
  * The engine's environment and config mirror what RivetKit 3.1.2 passes when it spawns it
- * (`engine_env` and `write_engine_config` in rivetkit-rust/packages/engine-process): check them on
- * every RivetKit upgrade. The engine's output goes to this process's, so it shows in Railway's logs.
+ * (`engine_env` and `write_engine_config` in rivetkit-rust/packages/engine-process); a RivetKit upgrade
+ * fails `server/test/repo-rules.test.ts` until they are checked again and the version above moves with it.
+ * The engine's output goes to this process's, so it shows in Railway's logs.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -112,7 +112,7 @@ const BLURBS: readonly [hat: string, outfit: string, back: string, aura: string]
 
 const SLOTS = ["hat", "outfit", "back", "aura"] as const;
 
-/** Never reorder or reuse: the ids are in bags. A new track adds its four on the end. Never traded. */
+/** The ids are in bags (`core/test/item-ids.test.ts` pins them). Never traded. */
 export const PRESTIGE_ITEMS: readonly CaseItem[] = caseItems(
   PRESTIGE_BASE,
   PRESTIGE_TRACKS.flatMap((t, i) =>
@@ -132,7 +132,7 @@ export const prestigeTag = (rank: number): string => {
 /** Coins a run level pays (a milestone's replaces the ordinary 10). */
 export const runLevelCoins = (level: number): number => RUN_MILESTONE_COINS[level] ?? RUN_LEVEL_COINS;
 
-/** The trophies' map characters. Never reorder or reuse: they are in saved offices and the ids in bags. */
+/** The trophies' map characters, in saved offices; `core/test/item-ids.test.ts` pins their ids. */
 const TROPHY_CHARS = ["Л", "П", "У", "И", "Ь"] as const;
 
 /**

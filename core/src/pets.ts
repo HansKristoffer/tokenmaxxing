@@ -1,8 +1,8 @@
 /**
  * The variations of each shop pet: the same animal in other colours or breeds. Holding a pet unlocks
  * all of its variations; `Look.petVariant` says which one is worn (0 is the pet as the shop sells it, n is
- * `PET_VARIANTS[pet][n - 1]`). The order is saved in looks, so only ever append to a list. The art for each
- * id is in `web/src/art/pet-variants/`.
+ * `PET_VARIANTS[pet][n - 1]`). The order is saved in looks: `core/test/item-ids.test.ts` pins it. The art
+ * for each id is in `web/src/art/pet-variants/`.
  */
 import type { Look } from "./world.ts";
 
