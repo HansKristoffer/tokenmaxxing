@@ -3,14 +3,10 @@
 // how many frames saw a wall move and what each moving wall did. OUT=file.json keeps the timelines.
 // Needs a local server and Playwright (see lib.mjs).
 import { writeFileSync } from "node:fs";
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
 const [tier = "high", target = "inn"] = process.argv.slice(2);
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const user = await signUp("w");
 const page = await openGame(browser, user, tier);
 await ready(page);

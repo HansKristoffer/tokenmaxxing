@@ -1,6 +1,6 @@
 // bun scripts/qa/fallback.mjs: no WebGL2 (Auto and High both end on 2D, with the toast), reduced motion, the saved graphics settings across a reload and a corrupt one.
 // Needs a local server and Playwright (see lib.mjs).
-import { canvasInk, openGame, playwright, ready, signUp } from "./lib.mjs";
+import { canvasInk, launch, openGame, playwright, ready, signUp } from "./lib.mjs";
 
 const pw = await playwright();
 const browser = await pw.chromium.launch({
@@ -34,10 +34,7 @@ for (const choice of ["auto", "high"]) {
 }
 // reduced motion + persistence
 await browser.close();
-const b2 = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const b2 = await launch();
 const u = await signUp("rm");
 const page = await openGame(b2, u, "high", {
   extra: async (_ctx, page) => {

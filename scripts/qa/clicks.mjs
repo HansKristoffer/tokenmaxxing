@@ -1,12 +1,8 @@
 // bun scripts/qa/clicks.mjs [tier]: clicking a company's sign opens its card; clicking another player opens theirs.
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { launch, openGame, ready, room, signUp, toTown } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tier = process.argv[2] ?? "high";
 const founder = await signUp("ca", 8_000_000, true);
 const a = await openGame(browser, founder, tier, {
@@ -16,10 +12,6 @@ const visitor = await signUp("cb");
 const b = await openGame(browser, visitor, tier);
 await ready(a);
 await ready(b);
-const toTown = async (p) => {
-  const q = (await portals(p)).find((x) => x.ch === "x");
-  await through(p, q.x, q.y);
-};
 await toTown(a);
 await toTown(b);
 await a.waitForTimeout(2000);
