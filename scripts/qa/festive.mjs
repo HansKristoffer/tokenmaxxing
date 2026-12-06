@@ -6,7 +6,7 @@
 // when two cases share a theme. OUT=dir (default /tmp/festive). Needs a local server and Playwright (see lib.mjs).
 //
 // A case is `theme@YYYY-MM-DDTHH:MM` (Copenhagen time; moves the sun with ?sky= and the theme with &day=):
-//   halloween christmas sanktHans nytar paaske befrielsen agustusan   pin that theme (?theme=<id>&day=MM-DDTHH:MM)
+//   <any id in core/src/festive.ts FESTIVE>   pin that theme (?theme=<id>&day=MM-DDTHH:MM)
 //   off@2026-10-31T21:00         ?theme=off, expects none (the control)
 //   clock@2026-11-15T21:00       no pin, the clock alone (?sky=), expects none; add `=halloween` to expect a theme
 //   setting-off@2026-10-31T21:00 no pin, in the window, with the "Seasonal effects" setting off: expects none
@@ -15,6 +15,7 @@
 //   bun scripts/qa/festive.mjs high halloween@2026-10-31T21:00 off@2026-10-31T21:00
 //   OUT=/tmp/seasonal-shots/framework bun scripts/qa/festive.mjs
 import { mkdirSync } from "node:fs";
+import { FESTIVE } from "../../core/src/festive.ts";
 import { openGame, playwright, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
 
 const args = process.argv.slice(2);
@@ -40,12 +41,12 @@ mkdirSync(out, { recursive: true });
 
 /** `halloween@2026-10-31T21:00=x` -> { kind, iso, want, url } */
 function parse(text) {
-  const m = /^([A-Za-z-]+)@(\d{4}-\d\d-\d\dT\d\d:\d\d)(?:=(halloween|christmas|none))?$/.exec(text);
+  const m = /^([A-Za-z-]+)@(\d{4}-\d\d-\d\dT\d\d:\d\d)(?:=([A-Za-z]+))?$/.exec(text);
   if (!m) throw new Error(`bad case ${text}: want theme@YYYY-MM-DDTHH:MM`);
   const [, kind, iso, explicit] = m;
   const day = iso.slice(5);
   const base = `?sky=${iso}&weather=clear`;
-  const ids = ["halloween", "christmas", "sanktHans", "nytar", "paaske", "befrielsen", "agustusan"];
+  const ids = Object.keys(FESTIVE);
   const table = {
     ...Object.fromEntries(ids.map((id) => [id, [`${base}&theme=${id}&day=${day}`, id]])),
     off: [`${base}&theme=off`, "none"],

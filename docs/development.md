@@ -135,7 +135,7 @@ downloaded once per machine with `bunx playwright install chromium`.
 ```bash
 bun run qa:serve                       # this checkout's server, in the background; prints its origin
 bun run qa:modals                      # every modal, on the 2D and the 3D skin, into .data/qa/modals/
-bun run qa:tour                        # walks through every room and checks each one draws
+bun scripts/qa/tour.mjs                # walks through every room and checks each one draws
 bun scripts/qa/<name>.mjs              # the rest; each file's first lines say what it checks
 bun run qa:stop                        # stops this checkout's server
 ```

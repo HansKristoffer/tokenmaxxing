@@ -111,7 +111,7 @@ The case is also sold at a seasonal Christmas market in town, the **Julemarked**
 `SHOP_ROOM`); Natmarked stays the case shop for the other cases and `CASE_SHOP_ID` is unchanged; this case is sold only here. Code: `core/src/julemarked.ts` (tiles,
 plan, stalls), `julemarkedOn` in `core/src/december.ts`, the gate's `portal()` branch in `core/src/world.ts`. Art: 2D in
 `web/src/art/julemarked.ts`, 3D in `web/src/render3d/town/julemarked-parts.ts` (the gate and the shared strings of lights and
-bunting) and `web/src/render3d/rooms/julemarked3d.ts` (the courtyard). QA: `bun scripts/qa/julemarked.mjs both`.
+bunting) and `web/src/render3d/rooms/julemarked3d.ts` (the courtyard). QA: `bun scripts/qa/tour.mjs`.
 
 - **The gate.** A permanent, reserved 10x9 block next to the square, at block (1, -1) (north of the square, beside Torvehallen's
   side of the town): a lawn, a 7x3 gate and the path down to the road. Two red-brick gate huts under snow roofs with a red

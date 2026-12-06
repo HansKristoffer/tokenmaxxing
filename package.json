@@ -47,10 +47,7 @@
     "site:build": "bun run --cwd site build",
     "qa:serve": "bun scripts/qa/serve.mjs",
     "qa:stop": "bun scripts/qa/stop.mjs",
-    "qa:modals": "bun scripts/qa/modals.mjs",
-    "qa:tour": "bun scripts/qa/tour.mjs",
-    "qa:sleep": "bun scripts/qa/sleep.mjs",
-    "qa:hitch": "bun scripts/qa/hitch.mjs"
+    "qa:modals": "bun scripts/qa/modals.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",

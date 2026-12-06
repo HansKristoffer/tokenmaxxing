@@ -20,7 +20,6 @@ import {
   NYTAR_TABLE,
   nytarCaption,
   nytarShow,
-  toMidnight,
 } from "@tokenmaxxing/core/nytar.ts";
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
@@ -37,7 +36,7 @@ import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { festiveNow } from "./festive.ts";
-import { addFireworks, rocketsNow } from "./fireworks.ts";
+import { addFireworks } from "./fireworks.ts";
 import type { Frame } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { pill } from "./labels.ts";
@@ -400,16 +399,3 @@ export function lightNytar(g: CanvasRenderingContext2D, strength: number, now: n
     }
   }
 }
-
-// The QA handle for `scripts/qa/festive-nytar.mjs`, on when `tokenmaxxing.qa` is set, as in `qa.ts`.
-if (typeof window !== "undefined" && storage.getItem("tokenmaxxing.qa"))
-  Object.assign(window, {
-    __nytar: {
-      blocks: nytarBlocks,
-      on: nytarOn,
-      confetti,
-      /** Ms to the stroke of midnight on the page's clock, and the rockets in the air. */
-      left: () => toMidnight(skyNow()),
-      rockets: () => rocketsNow().length,
-    },
-  });

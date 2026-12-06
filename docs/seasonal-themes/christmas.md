@@ -347,5 +347,5 @@ Effort: S = a few hours, M = a day, L = several days.
 - Music: `core/src/christmas-music.ts` (square "Sleighbell Standup", Tavern "Julefrokost Polka"), registered in `FESTIVE_THEMES`.
 - Hats: Santa hat, Reindeer antlers, Gløgg mug hat (`hat.240`-`242`, the 40-49 range), sold 10 to 26 December by `ON_SALE`.
 - The tree and Knud block movement on the client only (the server does not know them, so a blocked step is not sent to it); click-to-walk routes round them (`routeMap`).
-- QA: `scripts/qa/festive-christmas.mjs` (both tiers, several angles, E on Knud and the tree, the hats).
+- QA: `bun scripts/qa/festive.mjs both christmas@2026-12-23T17:00`.
 - Not done: icicles, per-window candles (candles sit on the sills beside each door instead), the 24th 18:00 flourish and the sleigh fly-over, a quieter Christmas-eve track, pet accessories.

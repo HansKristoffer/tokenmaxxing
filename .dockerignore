@@ -4,7 +4,6 @@ node_modules
 .data
 site/dist
 site/.astro
-app/build
-app/macos
+app/desktop/src-tauri/target
 *.sqlite*
 .env*
