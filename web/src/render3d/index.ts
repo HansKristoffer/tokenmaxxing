@@ -182,7 +182,6 @@ class Renderer3D implements Renderer {
     this.canvas.id = "world";
     this.canvas.style.imageRendering = "auto";
     this.pipe = new Pipeline(this.canvas);
-    this.pipe.autoQuality = false;
     // Draw calls and triangles are counted over the whole frame (the passes), reset by hand.
     this.pipe.renderer.info.autoReset = false;
     this.canvas.addEventListener("webglcontextlost", this.lost);

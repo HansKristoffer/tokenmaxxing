@@ -345,15 +345,6 @@ void main() {
 }
 `;
 
-const BLIT = /* glsl */ `
-uniform sampler2D tColor;
-varying vec2 vUv;
-void main() {
-  gl_FragColor = vec4(texture2D(tColor, vUv).rgb, 1.0);
-  #include <colorspace_fragment>
-}
-`;
-
 /** What the pipeline draws with. `Pipeline.configure` takes any part of it; `tiers.ts` derives it from the graphics settings. */
 export interface PipelineOptions {
   style: RenderStyle;
@@ -496,14 +487,12 @@ export class Pipeline {
   private readonly normals = new THREE.MeshNormalMaterial();
   private readonly quad: Quad;
   private readonly quadCreased: Quad;
-  private readonly blit: Quad;
   private readonly quadCamera = new THREE.Camera();
   private size = "";
 
   style: RenderStyle = "classic";
-  /** 0 = cheap, 1 = balanced, 2 = full (AO, tilt-shift, MSAA, 4k shadows). Drops by itself when frames run slow. */
+  /** What an unconfigured pipeline's voxel frames fall back on: 0 = cheap, 1 = balanced, 2 = full (AO, tilt-shift, MSAA, 4k shadows). */
   quality = 2;
-  autoQuality = true;
   /** Colours for the composite: haze toward the sky, and a gradient sky for scenes that have none. */
   hazeColor = new THREE.Color("#cfe8f8");
   skyTop = new THREE.Color("#7fc4e8");
@@ -523,10 +512,7 @@ export class Pipeline {
   private readonly fill = new THREE.DirectionalLight("#9ec4ff", 0);
   private fillScene: THREE.Scene | null = null;
   private readonly lights = new WeakMap<THREE.Scene, SceneLights>();
-  private slow = 0;
-  private frames = 0;
   private mode: BakeMode | null = null;
-  private lastAt = 0;
   private lastScene: THREE.Scene | null = null;
   private frameNo = 0;
   private sized = "";
@@ -534,12 +520,11 @@ export class Pipeline {
   /** Per-frame facts for the console and the perf harness. */
   readonly last = { passes: 0, shadowUpdated: false, staticBakes: 0 };
 
-  constructor(canvas: HTMLCanvasElement, opts: { preserve?: boolean } = {}) {
+  constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: false,
       alpha: true,
-      preserveDrawingBuffer: opts.preserve ?? false,
       powerPreference: "high-performance",
     });
     sortWithoutBoxing(this.renderer);
@@ -649,14 +634,6 @@ export class Pipeline {
       );
     this.quad = classic(false);
     this.quadCreased = classic(true);
-    this.blit = new THREE.Mesh(
-      plane,
-      new THREE.ShaderMaterial({
-        vertexShader: VERTEX,
-        fragmentShader: BLIT,
-        uniforms: { tColor: { value: null } },
-      }),
-    );
   }
 
   /** Applies explicit settings (see `PipelineOptions`); unset fields keep following `quality`. */
@@ -666,7 +643,6 @@ export class Pipeline {
     if (o.pixelSize !== undefined) this.pixelSize = o.pixelSize;
     if (o.outline !== undefined) this.outline = o.outline;
     if (o.crease !== undefined) this.crease = o.crease;
-    this.autoQuality = false;
   }
 
   private readonly voxOpts: PipelineOptions = {
@@ -708,30 +684,21 @@ export class Pipeline {
     return out;
   }
 
-  /** Classic styles at pixel size 1 render at the screen's density, capped; coarser pixels render at 1. */
-  private classicDpr(): number {
-    return this.pixelSize === 1 ? Math.min(window.devicePixelRatio || 1, this.opts.dprCap ?? 2) : 1;
-  }
-
-  /** Low-resolution targets for a canvas of `w`×`h` CSS pixels. */
-  private targets(w: number, h: number, depth: boolean, creased: boolean): void {
-    const dpr = this.classicDpr();
-    const scale = this.pixelSize === 1 ? (this.opts.renderScale ?? 1) : 1;
-    const lw = Math.max(1, Math.floor((w * dpr * scale) / this.pixelSize));
-    const lh = Math.max(1, Math.floor((h * dpr * scale) / this.pixelSize));
-    const key = `${lw}x${lh}${depth ? "d" : ""}${creased ? "n" : ""}`;
+  /** Low-resolution targets for a canvas of `w`×`h` CSS pixels: one rendered pixel is `pixelSize` screen pixels. */
+  private targets(w: number, h: number, creased: boolean): void {
+    const lw = Math.max(1, Math.floor(w / this.pixelSize));
+    const lh = Math.max(1, Math.floor(h / this.pixelSize));
+    const key = `${lw}x${lh}${creased ? "n" : ""}`;
     if (key === this.size) return;
     this.size = key;
     this.color?.dispose();
     this.normal?.dispose();
     this.normal = undefined;
-    const filter = this.pixelSize === 1 ? THREE.LinearFilter : THREE.NearestFilter;
-    // Only the outline pass reads depth; the plain blit gets by with a depth buffer and an 8-bit colour target.
     this.color = new THREE.WebGLRenderTarget(lw, lh, {
-      type: depth ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      minFilter: filter,
-      magFilter: filter,
-      depthTexture: depth ? new THREE.DepthTexture(lw, lh, THREE.FloatType) : undefined,
+      type: THREE.HalfFloatType,
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthTexture: new THREE.DepthTexture(lw, lh, THREE.FloatType),
     });
     if (creased)
       this.normal = new THREE.WebGLRenderTarget(lw, lh, {
@@ -745,7 +712,6 @@ export class Pipeline {
       u.tNormal!.value = this.normal?.texture ?? null;
       u.texel!.value.set(1 / lw, 1 / lh);
     }
-    this.blit.material.uniforms.tColor!.value = this.color.texture;
   }
 
   private setSize(w: number, h: number, dpr: number): void {
@@ -1130,7 +1096,6 @@ export class Pipeline {
     r.clear();
     r.render(this.voxQuad, this.quadCamera);
     this.last.passes = this.ao ? 5 : 2;
-    this.watch();
   }
 
   /** Frees the render targets, the composite passes and the renderer itself. */
@@ -1145,28 +1110,13 @@ export class Pipeline {
     this.aoRaw?.dispose();
     this.color = this.normal = this.vox = this.ao = this.aoRaw = undefined;
     this.aoKey = "";
-    for (const quad of [this.quad, this.quadCreased, this.blit, this.voxQuad, this.aoQuad, this.aoBlurQuad]) {
+    for (const quad of [this.quad, this.quadCreased, this.voxQuad, this.aoQuad, this.aoBlurQuad]) {
       quad.geometry.dispose();
       quad.material.dispose();
     }
     this.normals.dispose();
     this.fill.shadow.map?.dispose();
     this.renderer.dispose();
-  }
-
-  /** If frames keep taking too long, step down a quality level. */
-  private watch(): void {
-    const now = performance.now();
-    const dt = now - this.lastAt;
-    this.lastAt = now;
-    if (!this.autoQuality || dt > 250) return; // hidden tab or a hitch
-    this.frames++;
-    if (dt > 30) this.slow++;
-    // Judged over 90 frames, and only a clear majority of slow ones (over 30 ms, under about 33 fps) steps down.
-    if (this.frames >= 90) {
-      if (this.slow > 55 && this.quality > 0) this.quality--;
-      this.frames = this.slow = 0;
-    }
   }
 
   /** Back to the classic styles: drop the fill light from every scene it joined. */
@@ -1326,10 +1276,9 @@ export class Pipeline {
       scene.userData.blockyDone = false;
     }
     if (this.fillScene) this.leaveVoxel();
-    this.setSize(w, h, this.classicDpr());
-    const lines = this.outline > 0 || this.crease > 0;
+    this.setSize(w, h, 1);
     const creased = this.crease > 0;
-    this.targets(w, h, lines, creased);
+    this.targets(w, h, creased);
     this.shadowsFor(scene, this.opts.shadowSize ?? 2048, this.opts.shadowEvery ?? 1);
     this.blobs(scene, !!this.opts.blob);
     const q = creased ? this.quadCreased : this.quad;
@@ -1368,6 +1317,6 @@ export class Pipeline {
 
     r.setRenderTarget(null);
     r.clear();
-    r.render(lines ? q : this.blit, this.quadCamera);
+    r.render(q, this.quadCamera);
   }
 }
