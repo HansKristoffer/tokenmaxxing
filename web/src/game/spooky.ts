@@ -10,12 +10,12 @@
  */
 import { doorSteps } from "@tokenmaxxing/core/halloween.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
+import { dayKey } from "@tokenmaxxing/core/range.ts";
 import {
   batAt,
   batCount,
   CANDY_SPOTS,
   CAULDRON,
-  dayKey,
   doorKey,
   EXTRA_STONES,
   GERDA_TILE,

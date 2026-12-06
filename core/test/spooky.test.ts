@@ -3,14 +3,12 @@ import { COSTUMES } from "../src/costumes.ts";
 import { GRAVES } from "../src/graveyard.ts";
 import { doorSteps, pumpkinSpots } from "../src/halloween.ts";
 import { blockOf, MAPS, plotId, townMap } from "../src/maps.ts";
-import { copenhagenToMs } from "../src/sky.ts";
 import {
   batAt,
   batCount,
   CANDY_BUCKET,
   CANDY_SPOTS,
   CAULDRON,
-  dayKey,
   doorKey,
   EXTRA_STONES,
   GERDA,
@@ -23,7 +21,6 @@ import {
   treatSays,
 } from "../src/spooky.ts";
 
-const cph = (at: string) => copenhagenToMs(at)!;
 const town = MAPS.town;
 
 describe("where the Halloween things stand", () => {
@@ -125,11 +122,6 @@ describe("trick-or-treat", () => {
     expect(TREAT_CANDY).toEqual({ candy: 1, big: 3, trick: 0, nobody: 0 });
     for (const t of ["candy", "big", "trick", "nobody"] as const)
       expect(treatSays(t, "1,1", "2026-10-31").length).toBeGreaterThan(10);
-  });
-
-  test("the day is the Copenhagen one", () => {
-    expect(dayKey(Date.UTC(2026, 9, 30, 23, 30))).toBe("2026-10-31");
-    expect(dayKey(cph("2026-10-31T23:59"))).toBe("2026-10-31");
   });
 });
 

@@ -9,7 +9,6 @@
 import { COSTUME_BASE } from "./costumes.ts";
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import { PATCH } from "./halloween.ts";
-import { worldWall } from "./range.ts";
 
 /**
  * Gerda's tile: on the lawn below the pond, at the foot of the path down from the square, so both cameras see her
@@ -121,12 +120,6 @@ export type Treat = "candy" | "big" | "trick" | "nobody";
 export const TREAT_CANDY: Record<Treat, number> = { candy: 1, big: 3, trick: 0, nobody: 0 };
 
 const hashOf = (s: string): number => [...s].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7);
-
-/** The world day (Copenhagen) `ms` is in, as `2026-10-31`. */
-export function dayKey(ms: number): string {
-  const { y, m, d } = worldWall(ms);
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-}
 
 /** The door's key in storage and in the hash: its tile. */
 export const doorKey = (door: readonly [number, number]): string => `${door[0]},${door[1]}`;

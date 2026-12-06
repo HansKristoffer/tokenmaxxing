@@ -8,7 +8,7 @@
  */
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { Fireworks } from "./fireworks.ts";
-import { worldWall } from "./range.ts";
+import { pad2, worldWall } from "./range.ts";
 import { copenhagenToMs } from "./sky.ts";
 import type { Facing } from "./world.ts";
 
@@ -97,8 +97,6 @@ export const toMidnight = (ms: number): number => midnightOf(ms).at - ms;
 /** Whether a hop that started at `hopMs` is a hop into the new year. */
 export const hopsIntoYear = (hopMs: number): boolean => Math.abs(toMidnight(hopMs)) <= HOP_WINDOW_MS;
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
 /** The words on the sign over the clock, by the hour. */
 export function nytarCaption(ms: number): string {
   const { year } = midnightOf(ms);
@@ -110,7 +108,7 @@ export function nytarCaption(ms: number): string {
   if (hour === 18 && minute < 15) return "📺 Kongens nytårstale lige nu";
   const secs = Math.ceil(left / 1000);
   if (secs <= 10) return `🎆 ${secs}`;
-  if (secs < 3600) return `⏳ ${pad(Math.floor(secs / 60))}:${pad(secs % 60)} til ${year}`;
+  if (secs < 3600) return `⏳ ${pad2(Math.floor(secs / 60))}:${pad2(secs % 60)} til ${year}`;
   const h = Math.ceil(secs / 3600);
   return `⏳ ${h} t til ${year}`;
 }
@@ -136,7 +134,7 @@ export function nytarShow(ms: number, withMidnight = false): Fireworks | null {
   const big = withMidnight ? newYearShow(ms) : null;
   if (m !== 12 || d !== 31 || hour < 19) return big;
   const half = minute < 30 ? 0 : 30;
-  const at = copenhagenToMs(`${y}-12-31T${pad(hour)}:${pad(half)}`);
+  const at = copenhagenToMs(`${y}-12-31T${pad2(hour)}:${pad2(half)}`);
   // Only while it is on (the burst of the last rocket takes a few seconds more): otherwise the big one, if asked.
   if (at === null || ms >= at + SHOW_MS + SHOW_TAIL_MS) return big;
   return {

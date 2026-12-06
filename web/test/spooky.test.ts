@@ -1,15 +1,8 @@
 import { afterEach, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
 import { doorSteps } from "@tokenmaxxing/core/halloween.ts";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
-import {
-  CAULDRON,
-  dayKey,
-  doorKey,
-  GERDA_TILE,
-  type Knock,
-  STIR_LINES,
-  treatAt,
-} from "@tokenmaxxing/core/spooky.ts";
+import { dayKey } from "@tokenmaxxing/core/range.ts";
+import { CAULDRON, doorKey, GERDA_TILE, type Knock, STIR_LINES, treatAt } from "@tokenmaxxing/core/spooky.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
