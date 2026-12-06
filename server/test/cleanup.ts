@@ -17,6 +17,7 @@ afterEach(async () => {
   for (const f of afterEveryTest) await f();
 });
 
+// Last in, first out: a server goes before the data dir it was started on.
 afterAll(async () => {
-  await Promise.all(atExit.splice(0).map((f) => f()));
+  for (const f of atExit.splice(0).reverse()) await f();
 });

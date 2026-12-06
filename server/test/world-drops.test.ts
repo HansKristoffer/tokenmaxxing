@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { mapOf, route, setDrops } from "@tokenmaxxing/core/world.ts";
-import { admin, admit, eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, admit, rich } from "./rivet.ts";
 import { asleep, connect, drop, house, walk } from "./world-client.ts";
 
 describe("drops", () => {

@@ -11,8 +11,9 @@ import {
 } from "../src/town/keynotes.ts";
 import { migrate } from "../src/town/schema.ts";
 import { parseKeynote } from "../src/validate.ts";
+import { eventually } from "./eventually.ts";
 import { memorySql } from "./memory-sql.ts";
-import { admin, eventually, HOUR, MIN, signUp } from "./rivet.ts";
+import { admin, HOUR, MIN, signUp } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
 const NOW = Date.UTC(2026, 9, 21, 12);

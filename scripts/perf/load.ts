@@ -157,7 +157,7 @@ function row(
   };
 }
 
-/** Free ports below the ephemeral range, `port + offset` free too (as `server/test/rivet.ts`). */
+/** Free ports below the ephemeral range, `port + offset` free too (as `server/test/server-process.ts`). */
 function freePort(offsets = [0]): number {
   const canListen = (port: number) => {
     try {

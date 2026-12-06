@@ -14,7 +14,8 @@ import {
   roomEntry,
   route,
 } from "@tokenmaxxing/core/world.ts";
-import { admit, as, event, eventually, rich, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admit, as, event, rich, signUp } from "./rivet.ts";
 import { connect, step, walk } from "./world-client.ts";
 
 describe("world", () => {

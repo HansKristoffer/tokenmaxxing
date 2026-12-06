@@ -7,9 +7,10 @@ import { world } from "../src/actors/world.ts";
 import { migrateGraveyard } from "../src/graveyard.ts";
 import { bag, grantRewards, placed, takeOut } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
+import { eventually } from "./eventually.ts";
 import { connOf } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
-import { admit, eventually, HOUR, rich, signUp, veteran } from "./rivet.ts";
+import { admit, HOUR, rich, signUp, veteran } from "./rivet.ts";
 import { connect, drop, walk } from "./world-client.ts";
 
 // Floors with rules: a building's hallways, offices.

@@ -6,12 +6,12 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { MOVES_TEXT } from "@tokenmaxxing/core/world.ts";
-import { enginePort, scratch, serve } from "./own-server.ts";
+import { enginePort, scratch, spawnServer } from "./server-process.ts";
 
 test("a crash loses nothing an action answered for, and at most a second of where people stood", async () => {
   const storage = scratch();
   const engine = enginePort();
-  const first = await serve(storage, engine);
+  const first = await spawnServer(storage, engine, 120_000);
   const ada = await first.client.town.getOrCreate(["main"]).signUp("ada_restarts");
   const auth = { params: { token: ada.token } };
 
@@ -39,7 +39,7 @@ test("a crash loses nothing an action answered for, and at most a second of wher
     .redeemLoginCode(await player.mintLoginCode());
   await first.crash();
 
-  const second = await serve(storage, engine);
+  const second = await spawnServer(storage, engine, 120_000);
   try {
     const browser = { params: { token: session } };
     expect((await second.client.town.getOrCreate(["main"], browser).me()).name).toBe("ada_restarts");
@@ -55,7 +55,7 @@ test("a crash loses nothing an action answered for, and at most a second of wher
     }
     expect(stepped).not.toEqual(at);
     await second.stop();
-    const third = await serve(storage, engine);
+    const third = await spawnServer(storage, engine, 120_000);
     try {
       const again = third.client.world.getOrCreate(["main"], browser).connect();
       expect(where(await again.join(MOVES_TEXT))).toEqual(stepped);
@@ -87,7 +87,7 @@ test("a volume whose town is still RivetKit 2's is refused, not started beside a
 
   // Moved: the old store may stay for as long as someone wants it.
   await Bun.write(join(engineDir, "migrated-from-v2.json"), "{}");
-  const moved = await serve(storage, enginePort());
+  const moved = await spawnServer(storage, enginePort(), 120_000);
   try {
     expect((await moved.client.town.getOrCreate(["main"]).signUp("after_the_move")).userId).toBeGreaterThan(
       0,

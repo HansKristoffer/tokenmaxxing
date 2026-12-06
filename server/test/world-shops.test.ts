@@ -5,7 +5,8 @@ import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { SHOPKEEPERS } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOP_DOOR_CHAR, SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { outsideDoor, roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { admin, eventually, rich, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, rich, signUp } from "./rivet.ts";
 import { connect, walk, walkToDoor } from "./world-client.ts";
 
 describe("the shops", () => {

@@ -4,9 +4,9 @@ import { lastWeekOf } from "@tokenmaxxing/core/regulars.ts";
 import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
 import { migrate } from "../src/town/schema.ts";
+import { eventually } from "./eventually.ts";
 import { connOf } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
-import { eventually } from "./rivet.ts";
 
 // The bar tab chalkboard reads `town.regulars`: this week's top five, and last week's winner for the crown.
 test("the regulars board carries last week's winner next to this week's top", async () => {

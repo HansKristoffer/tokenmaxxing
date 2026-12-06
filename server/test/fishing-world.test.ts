@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { CAST_COOLDOWN_MS } from "@tokenmaxxing/core/fishing.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { outsideDoor, route } from "@tokenmaxxing/core/world.ts";
-import { eventually, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { signUp } from "./rivet.ts";
 import { connect, step, walk } from "./world-client.ts";
 
 test("pond casts require the bank; early reels, movement and duplicate claims do not award fish", async () => {

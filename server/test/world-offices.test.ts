@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { hqMap, OFFICE_SIZES, slotSpot } from "@tokenmaxxing/core/office.ts";
 import { roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { admin, admit, eventually, rich, signUp, veteran } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, admit, rich, signUp, veteran } from "./rivet.ts";
 import { asleep, connect, step, walk } from "./world-client.ts";
 
 // Offices and their doors.

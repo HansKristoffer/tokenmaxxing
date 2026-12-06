@@ -6,8 +6,9 @@ import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import type { Notice } from "@tokenmaxxing/core/world.ts";
 import { unwear } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
+import { eventually } from "./eventually.ts";
 import { memorySql } from "./memory-sql.ts";
-import { admin, as, event, eventually, MIN, questCoins, rich, signUp } from "./rivet.ts";
+import { admin, as, event, MIN, questCoins, rich, signUp } from "./rivet.ts";
 
 describe("coins and the shop", () => {
   test("usage earns coins on a curve per day, not per token", async () => {

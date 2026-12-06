@@ -3,8 +3,9 @@ import { PET_COOLDOWN_MS, TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/
 import type { TxSql } from "../src/actors/shared.ts";
 import { treatPet, wallet } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
+import { eventually } from "./eventually.ts";
 import { memorySql } from "./memory-sql.ts";
-import { admin, eventually, rich } from "./rivet.ts";
+import { admin, rich } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
 describe("treats", () => {

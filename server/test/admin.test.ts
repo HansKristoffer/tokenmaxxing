@@ -5,7 +5,8 @@ import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import { RANKING, type Statue } from "@tokenmaxxing/core/statue.ts";
 import { route } from "@tokenmaxxing/core/world.ts";
-import { admin, admit, as, client, event, eventually, origin, questCoins, rich, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, admit, as, client, event, origin, questCoins, rich, signUp } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";
 
 describe("the admin page", () => {

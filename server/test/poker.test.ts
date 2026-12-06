@@ -10,7 +10,8 @@ import {
 } from "@tokenmaxxing/core/poker.ts";
 import { pokerChairs } from "@tokenmaxxing/core/pokertable.ts";
 import { DIRS, type Facing, roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { rich } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";
 
 type Tab = Awaited<ReturnType<typeof connect>>;
