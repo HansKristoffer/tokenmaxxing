@@ -5,9 +5,9 @@
  */
 import * as THREE from "three";
 import { Pipeline } from "../engine/pipeline.ts";
-import type { ShopBackend } from "./backend.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
 import { SHOP_SPECS } from "./catalog.ts";
+import type { ShopBackend } from "./gameBackend.ts";
 import { failOf, type Outcome } from "./purchase.ts";
 import { actionsOf, type ItemInfo, infoOf, type PanelHooks, RARITY_COLOUR } from "./shopActions.ts";
 

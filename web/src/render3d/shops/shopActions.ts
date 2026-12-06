@@ -5,12 +5,12 @@
  */
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import type { Look2D } from "../people/gear3d.ts";
-import type { ShopBackend } from "./backend.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
 import { metaOf } from "./clothes-items.ts";
 import { FACE_ROWS, HAIR_ROWS, SKIN_ROWS, STYLE_ROWS } from "./data/barber.ts";
 import { FURNITURE_SHOP_ROWS } from "./data/furniture.ts";
 import { CATALOG_PETS, SHOP_PETWEAR } from "./data/pets.ts";
+import type { ShopBackend } from "./gameBackend.ts";
 import { done, type Outcome } from "./purchase.ts";
 
 export const RARITY_COLOUR: Record<string, string> = RARITY_COLOR;
