@@ -20,7 +20,6 @@ import { updateDetails } from "../perf/details.ts";
 import { sweep, thawAll, view, watchAll } from "../perf/freeze.ts";
 import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
-import { trackRenderer } from "../perf/stats.ts";
 
 export type RenderStyle = "classic" | "voxel";
 
@@ -529,7 +528,6 @@ export class Pipeline {
   private mode: BakeMode | null = null;
   private lastAt = 0;
   private lastScene: THREE.Scene | null = null;
-  private readonly untrack: () => void;
   private frameNo = 0;
   private sized = "";
   private shadowsWere: boolean | null = null;
@@ -569,7 +567,6 @@ export class Pipeline {
       this.plan = null;
     };
     trackAdditions();
-    this.untrack = trackRenderer(this.renderer, () => this.lastScene);
     const plane = new THREE.PlaneGeometry(2, 2);
     this.voxQuad = new THREE.Mesh(
       plane,
@@ -1138,7 +1135,6 @@ export class Pipeline {
 
   /** Frees the render targets, the composite passes and the renderer itself. */
   dispose(): void {
-    this.untrack();
     this.lastScene = null;
     setActiveScene(null);
     this.restoreFillScene();

@@ -40,8 +40,8 @@ export const RIGID = "rigid";
 /** Set on a room's root: `bakeScene` batches it. */
 export const BAKE = "bake";
 
-/** The side of a batch cell in tiles. `__bakeCell` overrides it, for measuring. */
-const cellSize = (): number => Number((globalThis as { __bakeCell?: number }).__bakeCell ?? 8);
+/** The side of a batch cell in tiles. */
+const CELL = 8;
 /** The times (s) `sampleTicks` runs the tick functions and a root's `userData.sample` at. */
 export const SAMPLE_TIMES = [0.37, 3.91, 11.3, 29.77];
 
@@ -823,7 +823,7 @@ function layerOf(
     sources.push({
       mesh: m,
       ...sharedMaterial(reps, mat),
-      cell: `${Math.floor(p.x / cellSize())},${Math.floor(p.z / cellSize())}`,
+      cell: `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`,
       local: new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld),
       glow,
     });

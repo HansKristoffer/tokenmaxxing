@@ -98,23 +98,3 @@ export function disposeObject(
   });
   return freed;
 }
-
-/** What the renderer holds right now: the numbers the leak checks compare. */
-export interface Gpu {
-  geometries: number;
-  textures: number;
-  programs: number;
-  calls: number;
-  triangles: number;
-}
-
-export function gpuNow(r: THREE.WebGLRenderer): Gpu {
-  const { memory, programs, render } = r.info;
-  return {
-    geometries: memory.geometries,
-    textures: memory.textures,
-    programs: programs?.length ?? 0,
-    calls: render.calls,
-    triangles: render.triangles,
-  };
-}

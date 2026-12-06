@@ -175,8 +175,6 @@ export class Entities {
   readonly group = new THREE.Group();
   private readonly rigs = new Map<number, Rig>();
   private frame = 0;
-  /** New meshes were added (a person, a pet): the renderer swaps them for blocks. */
-  dirty = false;
   /** A try-on: the look shown on the local player in place of their saved one (the shops' fitting room). */
   private fitting: Look2D | null = null;
   /** Reduce motion: the siren glows steadily. */
@@ -256,7 +254,6 @@ export class Entities {
     const look = lookFrom2D(this.lookOf(a.info), { level: a.info.level });
     if (a.info.id === COP_ID) look.job = "officer";
     const avatar = new Avatar3D(look, "voxel");
-    this.dirty = true;
     const root = new THREE.Group();
     root.add(avatar.root);
     this.group.add(root);
@@ -669,7 +666,6 @@ export class Entities {
       model.root.scale.setScalar(PET_SCALE);
       root.add(model.root);
       this.group.add(root);
-      this.dirty = true;
       r.pet = { model, root, sig, x: r.x, z: r.z, yaw: 0, moving: false, placed: false };
     }
     const owner = ownerOfOffice(world.room);

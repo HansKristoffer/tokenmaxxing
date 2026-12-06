@@ -22,9 +22,6 @@ interface State {
   known: WeakMap<THREE.Mesh, Caster>;
 }
 
-/** Debug: why the baked map was redrawn. */
-export const why = { vis: 0, unfix: 0, fix: 0 };
-(globalThis as unknown as { __shadowWhy: typeof why }).__shadowWhy = why;
 const states = new WeakMap<THREE.Object3D, State>();
 const TRANSFORM_EPSILON = 1e-5;
 /** Calm frames before a mesh moves to the baked layer; a mesh that has travelled before waits much longer. */
@@ -92,7 +89,6 @@ export function classifyCasters(scene: THREE.Scene): boolean {
         c.fixed = false;
         m.layers.set(0);
         changed = true;
-        why.vis++;
       }
       continue;
     }
@@ -111,7 +107,6 @@ export function classifyCasters(scene: THREE.Scene): boolean {
         c.fixed = false;
         m.layers.set(0);
         changed = true;
-        why.unfix++;
       }
     } else if (!c.fixed && vis) {
       c.calm++;
@@ -121,7 +116,6 @@ export function classifyCasters(scene: THREE.Scene): boolean {
         c.fixed = true;
         m.layers.set(STATIC_LAYER);
         changed = true;
-        why.fix++;
       }
     }
   }

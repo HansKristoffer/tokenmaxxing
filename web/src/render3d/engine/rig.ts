@@ -177,10 +177,6 @@ export class CameraRig {
     return this.pan[0] !== 0 || this.pan[1] !== 0;
   }
 
-  resetPan(): void {
-    this.pan = [0, 0];
-  }
-
   /** Eases the pan back to the player (they walked on). */
   easePan(dtMs: number): void {
     this.pan = [approach(this.pan[0], 0, dtMs, 260), approach(this.pan[1], 0, dtMs, 260)];
@@ -272,10 +268,5 @@ export class CameraRig {
   /** The direction from the room to the camera on the floor (for lowering the walls in front). */
   towardCamera(): THREE.Vector3 {
     return new THREE.Vector3(Math.sin(this.azimuth), 0, Math.cos(this.azimuth));
-  }
-
-  /** The key directions follow the quarter. */
-  get turns(): number {
-    return this.quarter;
   }
 }
