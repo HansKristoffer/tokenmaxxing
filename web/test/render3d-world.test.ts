@@ -22,6 +22,7 @@ import {
   tavernDim,
   tossLanded,
 } from "../src/render3d/town/world-logic.ts";
+import { countMeshes } from "./support.ts";
 
 test("the cop's siren starts with his pull-over line and goes out a minute later", () => {
   const w = new CopWatch();
@@ -185,11 +186,7 @@ test("bunting is two meshes whatever its length", async () => {
     { a: [0, 2, 0], b: [10, 2, 0], sag: 0.5 },
     { a: [0, 2, 4], b: [10, 2, 4], sag: 0.5 },
   ]);
-  const meshes: unknown[] = [];
-  g.traverse((o) => {
-    if ((o as { isMesh?: boolean }).isMesh) meshes.push(o);
-  });
-  expect(meshes).toHaveLength(2);
+  expect(countMeshes(g)).toBe(2);
 });
 
 test("emoji bursts are capped by the tier's particle density", () => {

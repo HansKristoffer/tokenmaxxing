@@ -13,6 +13,7 @@ import { editionFrame } from "../src/art/editions.ts";
 import { PET_H, PET_W, PETS } from "../src/art/pet-base.ts";
 import type { Palette, Pen } from "../src/art/pixels.ts";
 import { drawWardrobe, wardrobePalette } from "../src/art/wardrobe.ts";
+import { type RecordedCanvas, recordingDocument } from "./support.ts";
 
 /**
  * Every wearable a case, the pond or a coin stall gives, checked as the game draws it: hats and glasses from the
@@ -69,39 +70,9 @@ function worn(look: Look, view: View, pose: Pose, layer: Layer): Grid[] {
   return lay(look).filter((g) => !bare.has(g.rows));
 }
 
-/** A canvas that records every paint, and whether it lands on whole pixels inside the canvas. */
-interface Recorded {
-  width: number;
-  height: number;
-  paints: string[];
-  bad: string[];
-}
 const realDocument = (globalThis as { document?: unknown }).document;
 beforeAll(() => {
-  (globalThis as { document?: unknown }).document = {
-    createElement: () => {
-      const canvas: Recorded = { width: 0, height: 0, paints: [], bad: [] };
-      const g = {
-        fillStyle: "",
-        globalAlpha: 1,
-        fillRect(x: number, y: number, w: number, h: number) {
-          if (w <= 0 || h <= 0) return;
-          canvas.paints.push(`${g.fillStyle}@${x},${y},${w},${h}`);
-          if (
-            ![x, y, w, h].every(Number.isInteger) ||
-            x < 0 ||
-            y < 0 ||
-            x + w > canvas.width ||
-            y + h > canvas.height
-          )
-            canvas.bad.push(`${x},${y} ${w}x${h}`);
-        },
-        clearRect() {},
-        drawImage() {},
-      };
-      return Object.assign(canvas, { getContext: () => g });
-    },
-  };
+  recordingDocument();
 });
 afterAll(() => {
   (globalThis as { document?: unknown }).document = realDocument;
@@ -250,7 +221,7 @@ describe("auras", () => {
     for (const item of of("aura")) {
       const frames: string[] = [];
       for (let f = 0; f < 8; f++) {
-        const c = caseAuraFrame(item.index, f * CA_MS) as unknown as Recorded | null;
+        const c = caseAuraFrame(item.index, f * CA_MS) as unknown as RecordedCanvas | null;
         expect(c, `${item.name}: frame ${f}`).not.toBeNull();
         expect([c!.width, c!.height]).toEqual([CA_W, CA_H]);
         if (!SPILLS.has(item.name))
@@ -282,11 +253,11 @@ test("only catalogued items have art: no index from CASE_BASE up draws in a slot
 test("each case has its own box, open box and key, on their canvases, and the open box animates", async () => {
   const box = await fresh<typeof import("../src/art/case-box.ts")>("../src/art/case-box.ts");
   for (const kind of ["closed", "open", "key"] as const) {
-    const night = box.caseBoxSprite(kind) as unknown as Recorded;
+    const night = box.caseBoxSprite(kind) as unknown as RecordedCanvas;
     for (const { id } of CASES) {
       const frames: string[] = [];
       for (let f = 0; f < CASE_BOX_FRAMES[kind]; f++) {
-        const c = box.caseBoxSprite(kind, f, id) as unknown as Recorded;
+        const c = box.caseBoxSprite(kind, f, id) as unknown as RecordedCanvas;
         expect([c.width, c.height]).toEqual([CASE_BOX_SIZE[kind].w, CASE_BOX_SIZE[kind].h]);
         expect({ id, kind, f, bad: c.bad }).toEqual({ id, kind, f, bad: [] });
         expect(c.paints.length, `${id} ${kind} ${f}`).toBeGreaterThan(30);

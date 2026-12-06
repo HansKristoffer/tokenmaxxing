@@ -1,24 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { bossAt } from "@tokenmaxxing/core/raid.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
-// A canvas that draws nothing: enough for the kit's painted textures to be "built" without a browser.
-const pixels = () => ({ data: new Uint8ClampedArray(1 << 22), width: 1024, height: 1024 });
-const ctx = new Proxy(
-  {},
-  {
-    get: (_t, k) => (k === "canvas" ? {} : k === "getImageData" ? pixels : () => ({ addColorStop() {} })),
-    set: () => true,
-  },
-);
-const fake = { width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener() {} };
-Object.assign(globalThis, {
-  document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
-  window: globalThis,
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  location: { search: "", origin: "http://localhost:1", href: "http://localhost:1/" },
-  navigator: { userAgent: "bun" },
-});
+installHeadlessGlobals();
+// Modules that reach the network client read the page origin on import.
+Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Live = typeof import("../src/render3d/dungeon/dungeon-live.ts");
 type Fx = typeof import("../src/render3d/dungeon/raidfx.ts");

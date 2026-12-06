@@ -3,28 +3,9 @@ import { MAPS, SHOP_BLOCKS } from "@tokenmaxxing/core/maps.ts";
 import { withPieces } from "@tokenmaxxing/core/office.ts";
 import { SHOP_BODY_CHAR, SHOP_DOOR_CHAR, SHOP_IDS } from "@tokenmaxxing/core/shoprooms.ts";
 import { placedIn } from "../src/render3d/furniture/placed.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
-// A canvas that draws nothing: enough for the kit's painted textures to be "built" without a browser.
-const pixels = () => ({ data: new Uint8ClampedArray(1 << 22), width: 1024, height: 1024 });
-const ctx = new Proxy(
-  {},
-  {
-    get: (_t, k) => (k === "canvas" ? {} : k === "getImageData" ? pixels : () => ({ addColorStop() {} })),
-    set: () => true,
-  },
-);
-const fake = { width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener() {} };
-Object.assign(globalThis, {
-  document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
-  window: globalThis,
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  location: { search: "" },
-  navigator: { userAgent: "bun" },
-  // An image that never loads: a logo board stays its plaque colour.
-  Image: class {
-    src = "";
-  },
-});
+installHeadlessGlobals();
 
 type Town = typeof import("../src/render3d/town/town3d.ts");
 let town: Town;

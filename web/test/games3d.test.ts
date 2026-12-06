@@ -1,23 +1,11 @@
 import { beforeAll, expect, test } from "bun:test";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes } from "./support.ts";
 
-const pixels = () => ({ data: new Uint8ClampedArray(1 << 22), width: 1024, height: 1024 });
-const ctx = new Proxy(
-  {},
-  {
-    get: (_t, k) => (k === "canvas" ? {} : k === "getImageData" ? pixels : () => ({ addColorStop() {} })),
-    set: () => true,
-  },
-);
-const fake = { width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener() {} };
-Object.assign(globalThis, {
-  document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
-  window: globalThis,
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  location: { search: "", origin: "http://localhost:1", href: "http://localhost:1/" },
-  navigator: { userAgent: "bun" },
-});
+installHeadlessGlobals();
+// Modules that reach the network client read the page origin on import.
+Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Games = typeof import("../src/render3d/town/games3d.ts");
 type World = typeof import("../src/game/world.ts");
