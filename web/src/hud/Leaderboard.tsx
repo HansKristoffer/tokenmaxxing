@@ -11,7 +11,7 @@ import type {
   Trend,
 } from "@tokenmaxxing/server/registry";
 import { typedSwitch } from "hanzio";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { ranges } from "./format.ts";
@@ -84,23 +84,15 @@ export function Leaderboard() {
   const [sort, setSort] = useState<Sort>("tokens");
   const [tab, setTab] = useState<"players" | "companies" | "games" | "models">("players");
   const [view, setView] = useState<"board" | "chart">("board");
-  const [board, setBoard] = useState<Board | null>(null);
   const games = tab === "games";
   const models = tab === "models";
   const chart = !games && !models && view === "chart";
-
   // The games tab has a board of its own, and the chart its own numbers.
-  useEffect(() => {
-    if (games || models || chart) return;
-    let live = true;
-    const load = () => town.leaderboard(range, sort).then((b) => live && setBoard(b));
-    void load();
-    const id = setInterval(load, 30_000);
-    return () => {
-      live = false;
-      clearInterval(id);
-    };
-  }, [range, sort, games, models, chart]);
+  const { data: board } = useLoad(
+    () => (games || models || chart ? null : town.leaderboard(range, sort)),
+    [range, sort, games, models, chart],
+    30_000,
+  );
 
   const players = board?.players ?? [];
   const by = BY[sort];
@@ -150,56 +142,31 @@ export function Leaderboard() {
               <span className="muted small">Start an agent and take the top spot 🚀</span>
             </p>
           ) : (
-            <>
-              <Podium>
-                {rows.slice(0, 3).map((r, i) => (
-                  <Step key={key(r)} place={i + 1} onClick={() => openRow(r)}>
-                    {"userId" in r ? (
-                      <AvatarImage look={r.look} scale={i === 0 ? 5 : 4} />
-                    ) : (
-                      <House companyId={r.companyId} tier={r.tier} scale={i === 0 ? 1 : 0.75} />
-                    )}
-                    <strong className="lb-name">
-                      {r.name}
-                      {"userId" in r && <PrestigeMini rank={r.prestige?.rank ?? 0} />}
-                    </strong>
-                    <span className="lb-sub">
-                      {"userId" in r ? (r.company ?? `Lv${r.level}`) : members(r.members)}
-                    </span>
-                    <span className="lb-value">{by.show(r)}</span>
-                  </Step>
-                ))}
-              </Podium>
-              {rows.length > 3 && (
-                <ol className="lb-list">
-                  {rows.slice(3).map((r) => (
-                    <BoardRow
-                      key={key(r)}
-                      rank={r.rank}
-                      picture={
-                        "userId" in r ? (
-                          <AvatarImage look={r.look} scale={2} />
-                        ) : (
-                          <House companyId={r.companyId} tier={r.tier} scale={0.3} />
-                        )
-                      }
-                      name={
-                        <>
-                          {r.name}
-                          {"userId" in r && <PrestigeMini rank={r.prestige?.rank ?? 0} />}
-                        </>
-                      }
-                      sub={subOf(r)}
-                      share={top > 0 ? Math.max(0.02, by.value(r) / top) : 0}
-                      value={by.show(r)}
-                      aside={by.aside(r)}
-                      mine={"userId" in r && r.userId === me}
-                      onClick={() => openRow(r)}
-                    />
-                  ))}
-                </ol>
-              )}
-            </>
+            <RankedBoard
+              entries={rows.map((r) => ({
+                key: key(r),
+                rank: r.rank,
+                picture: (at) =>
+                  "userId" in r ? (
+                    <AvatarImage look={r.look} scale={AVATAR_SCALE[at]} />
+                  ) : (
+                    <House companyId={r.companyId} tier={r.tier} scale={HOUSE_SCALE[at]} />
+                  ),
+                name: (
+                  <>
+                    {r.name}
+                    {"userId" in r && <PrestigeMini rank={r.prestige?.rank ?? 0} />}
+                  </>
+                ),
+                podiumSub: "userId" in r ? (r.company ?? `Lv${r.level}`) : members(r.members),
+                sub: subOf(r),
+                value: by.value(r),
+                shown: by.show(r),
+                aside: by.aside(r),
+                mine: "userId" in r && r.userId === me,
+                onOpen: () => openRow(r),
+              }))}
+            />
           )}
         </>
       )}
@@ -253,18 +220,7 @@ function TrendView({
   onBoard: () => void;
 }) {
   const [mode, setMode] = useState<TrendMode>("daily");
-  const [trend, setTrend] = useState<Trend | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    const load = () => town.trend().then((t) => live && setTrend(t));
-    void load();
-    const id = setInterval(load, 60_000);
-    return () => {
-      live = false;
-      clearInterval(id);
-    };
-  }, []);
+  const { data: trend } = useLoad(() => town.trend(), [], 60_000);
 
   const series = trend ? trendSeries(trend, companies, me) : [];
   const empty = series.every((s) => s.daily.every((d) => d === 0));
@@ -321,7 +277,6 @@ function GamesBoard({ range, me }: { range: RangeKey; me: number | undefined }) 
   const rows = eligible
     .sort((a, b) => gameValue(sort, b) - gameValue(sort, a) || b.played - a.played)
     .slice(0, 100);
-  const top = rows[0] ? gameValue(sort, rows[0]) : 0;
   return (
     <>
       <div className="lb-sort">
@@ -337,43 +292,85 @@ function GamesBoard({ range, me }: { range: RangeKey; me: number | undefined }) 
           <span className="muted small">Open a table in the 🎮 arcade 🎲</span>
         </p>
       ) : (
-        <>
-          <Podium>
-            {rows.slice(0, 3).map((r, i) => (
-              <Step key={r.userId} place={i + 1} onClick={() => openCard(r.userId)}>
-                <AvatarImage look={r.look} scale={i === 0 ? 5 : 4} />
-                <strong className="lb-name">{r.name}</strong>
-                <span className="lb-sub">
-                  {r.wins}/{r.played} won
-                </span>
-                <span className="lb-value">{gameShown(sort, r)}</span>
-              </Step>
-            ))}
-          </Podium>
-          {rows.length > 3 && (
-            <ol className="lb-list">
-              {rows.slice(3).map((r, i) => (
-                <BoardRow
-                  key={r.userId}
-                  rank={i + 4}
-                  picture={<AvatarImage look={r.look} scale={2} />}
-                  name={r.name}
-                  sub={`${r.wins}/${r.played} won`}
-                  share={Math.max(0.02, gameValue(sort, r) / top)}
-                  value={gameShown(sort, r)}
-                  mine={r.userId === me}
-                  onClick={() => openCard(r.userId)}
-                />
-              ))}
-            </ol>
-          )}
-        </>
+        <RankedBoard
+          entries={rows.map((r, i) => ({
+            key: `p${r.userId}`,
+            rank: i + 1,
+            picture: (at) => <AvatarImage look={r.look} scale={AVATAR_SCALE[at]} />,
+            name: r.name,
+            sub: `${r.wins}/${r.played} won`,
+            value: gameValue(sort, r),
+            shown: gameShown(sort, r),
+            mine: r.userId === me,
+            onOpen: () => openCard(r.userId),
+          }))}
+        />
       )}
     </>
   );
 }
 
 const key = (r: Totals) => ("userId" in r ? `p${r.userId}` : `c${r.companyId}`);
+
+/** Where a picture is shown: the top step, the other two, or a row under the podium. */
+type At = "first" | "podium" | "row";
+const AVATAR_SCALE: Record<At, number> = { first: 5, podium: 4, row: 2 };
+const HOUSE_SCALE: Record<At, number> = { first: 1, podium: 0.75, row: 0.3 };
+const MODEL_TILE: Record<At, number> = { first: 64, podium: 52, row: 22 };
+
+/** One thing ranked on a board: on the podium if it is in the first three, else a row under it. */
+interface Ranked {
+  key: string;
+  rank: number;
+  picture: (at: At) => ReactNode;
+  name: ReactNode;
+  /** The line under the name on the podium, when it is not the row's. */
+  podiumSub?: string;
+  sub: string;
+  /** What it is ranked by, for its bar against the top. */
+  value: number;
+  shown: string;
+  aside?: string;
+  mine?: boolean;
+  onOpen?: () => void;
+}
+
+/** A board: the first three on the podium, the rest in rows, each with a bar for its share of the top. */
+function RankedBoard({ entries }: { entries: Ranked[] }) {
+  const top = entries[0]?.value ?? 0;
+  return (
+    <>
+      <Podium>
+        {entries.slice(0, 3).map((e, i) => (
+          <Step key={e.key} place={i + 1} onClick={e.onOpen}>
+            {e.picture(i === 0 ? "first" : "podium")}
+            <strong className="lb-name">{e.name}</strong>
+            <span className="lb-sub">{e.podiumSub ?? e.sub}</span>
+            <span className="lb-value">{e.shown}</span>
+          </Step>
+        ))}
+      </Podium>
+      {entries.length > 3 && (
+        <ol className="lb-list">
+          {entries.slice(3).map((e) => (
+            <BoardRow
+              key={e.key}
+              rank={e.rank}
+              picture={e.picture("row")}
+              name={e.name}
+              sub={e.sub}
+              share={top > 0 ? Math.max(0.02, e.value / top) : 0}
+              value={e.shown}
+              aside={e.aside}
+              mine={e.mine}
+              onClick={e.onOpen}
+            />
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
 
 function Podium({ children }: { children: ReactNode[] }) {
   // Second, first, third: the winner stands in the middle.
@@ -540,32 +537,18 @@ function ModelsBoard({ range }: { range: RangeKey }) {
         </p>
       ) : (
         <>
-          <Podium>
-            {rows.slice(0, 3).map((m, i) => (
-              <Step key={m.model} place={i + 1}>
-                <ModelTile name={m.model} size={i === 0 ? 64 : 52} />
-                <strong className="lb-name">{m.model}</strong>
-                <span className="lb-sub">{plural(m.users, "user")}</span>
-                <span className="lb-value">{modelShown(sort, m)}</span>
-              </Step>
-            ))}
-          </Podium>
-          {rows.length > 3 && (
-            <ol className="lb-list">
-              {rows.slice(3).map((m, i) => (
-                <BoardRow
-                  key={m.model}
-                  rank={i + 4}
-                  picture={<ModelTile name={m.model} size={22} />}
-                  name={m.model}
-                  sub={plural(m.users, "user")}
-                  share={Math.max(0.02, modelValue(sort, m) / top)}
-                  value={modelShown(sort, m)}
-                  aside={sort === "tokens" ? usd(m.costUsd) : compact(m.tokens)}
-                />
-              ))}
-            </ol>
-          )}
+          <RankedBoard
+            entries={rows.map((m, i) => ({
+              key: m.model,
+              rank: i + 1,
+              picture: (at) => <ModelTile name={m.model} size={MODEL_TILE[at]} />,
+              name: m.model,
+              sub: plural(m.users, "user"),
+              value: modelValue(sort, m),
+              shown: modelShown(sort, m),
+              aside: sort === "tokens" ? usd(m.costUsd) : compact(m.tokens),
+            }))}
+          />
           <Spenders title="💸 Biggest spenders" list={data.spenders.most} />
           <Spenders title="🌱 Lightest spenders" list={data.spenders.least} />
         </>
