@@ -161,7 +161,7 @@ export function liveBasement(b: BasementScene): (t: number) => void {
   const showRaid = watch<number | null>((share) => b.terminals[1].show(share));
   return () => {
     setLanParty(isLanParty(skyNow()));
-    void refreshTournament();
+    refreshTournament().catch(() => {});
 
     const tournament = hud.get().tournament;
     const running =

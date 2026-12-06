@@ -106,31 +106,33 @@ export interface RoomView {
 
 export type RoomBuilder = (id: RoomId, ctx: RoomCtx) => RoomView;
 
+/**
+ * A hand-built room's picture on its map: `offset` is where the picture's own (0, 0) sits on the map's tile grid, in
+ * tiles. The map still says where you can walk and where the doors are.
+ */
+export interface RoomSkin {
+  group: THREE.Object3D;
+  offset: [number, number];
+  /** Called every frame with the view from the room to the camera (to lower walls). */
+  facing?: (view: THREE.Vector3) => void;
+}
+
 /** How high a seat of each kind is, in world units: the cushion or bench top a sitter's hips rest on. */
 export const SEAT_Y: Record<SeatKind, number> = { bench: 0.31, chair: 0.33, sofa: 0.36, bed: 0.3 };
 
 const builders = new Map<string, RoomBuilder>();
-let generic: RoomBuilder | null = null;
 
 /** Makes `build` the way room `id` is drawn. The last registration wins. */
 export function registerRoom(id: string, build: RoomBuilder): void {
   builders.set(id, build);
 }
 
-/** The builder for rooms nobody has registered (it draws any core map from its legend). */
-export function registerFallbackRoom(build: RoomBuilder): void {
-  generic = build;
-}
-
 /** The room kind of an id: `office` for `office:7`, the id itself for a room with no instance number. */
 export const kindOfRoom = (id: string): string => (id.includes(":") ? id.slice(0, id.indexOf(":")) : id);
 
-/**
- * The view of room `id`. Rooms with no builder of their own, an office's id included (`office:7`), use the
- * generic one, so every room is at least walkable and legible.
- */
+/** The view of room `id`, from its own builder or its kind's (`office` for `office:7`). */
 export function buildRoom(id: RoomId, ctx: RoomCtx): RoomView {
-  const build = builders.get(id) ?? builders.get(kindOfRoom(id)) ?? generic;
+  const build = builders.get(id) ?? builders.get(kindOfRoom(id));
   if (!build) throw new Error(`no room builder for ${id}`);
   return build(id, ctx);
 }
@@ -145,7 +147,7 @@ export function withTicks<T>(make: () => T): { value: T; ticks: ((t: number) => 
   return { value, ticks: ticks.splice(before) };
 }
 
-type Prep = () => Promise<void>;
+type Prep = () => Promise<unknown>;
 const preps = new Map<string, Prep>();
 const prepared = new Set<string>();
 const preparing = new Map<string, Promise<void>>();

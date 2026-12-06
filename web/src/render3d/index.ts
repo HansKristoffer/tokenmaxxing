@@ -44,7 +44,6 @@ import {
 } from "./rooms/rooms.ts";
 import { dropWarmedShops, SHOP_INSET, type ShopDisplay, type ShopId } from "./shops/catalog.ts";
 import { type InstalledShops, installShops, type ShopWorld } from "./shops/index.ts";
-import "./rooms/room-generic.ts";
 import "./rooms/room-loaders.ts";
 import "./town/room-town.ts";
 import { lightPipeline, RoomStage } from "./engine/stage3d.ts";

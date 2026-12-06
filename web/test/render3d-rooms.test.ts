@@ -4,7 +4,6 @@ import {
   buildRoom,
   type RoomCtx,
   type RoomView,
-  registerFallbackRoom,
   registerRoom,
   withTicks,
 } from "../src/render3d/rooms/rooms.ts";
@@ -24,13 +23,12 @@ const stub = (id: string): RoomView => ({
 });
 const ctx = {} as RoomCtx;
 
-test("a room's own builder is used, an office's id included, else the generic one", () => {
-  registerFallbackRoom((id) => stub(`generic:${id}`));
+test("a room's own builder is used, an office's id included", () => {
   registerRoom("inn", (id) => stub(`inn-view:${id}`));
   registerRoom("office", (id) => stub(`office-view:${id}`));
   expect(buildRoom("inn", ctx).id).toBe("inn-view:inn");
   expect(buildRoom("office:12", ctx).id).toBe("office-view:office:12");
-  expect(buildRoom("dungeon", ctx).id).toBe("generic:dungeon");
+  expect(() => buildRoom("dungeon", ctx)).toThrow("no room builder for dungeon");
   // An exact id beats the kind before the colon.
   registerRoom("office:12", (id) => stub(`mine:${id}`));
   expect(buildRoom("office:12", ctx).id).toBe("mine:office:12");

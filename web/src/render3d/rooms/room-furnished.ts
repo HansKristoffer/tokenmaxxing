@@ -3,27 +3,87 @@ import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { type GameMap, LEGEND } from "@tokenmaxxing/core/maps.ts";
 import { COMPANY_FURNITURE, FURNITURE, pieceOf, sideways, turnAt } from "@tokenmaxxing/core/office.ts";
 import { ownerOfOffice, type RoomId } from "@tokenmaxxing/core/world.ts";
+import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { DUNGEON_ASSETS, trophyShelf } from "../dungeon/dungeon3d.ts";
 import { applyDecor } from "../furniture/decor3d.ts";
 import { type Asset, assetById } from "../furniture/furniture.ts";
 import { extraAssetById } from "../furniture/furniture3d.ts";
 import { earnedBy } from "../furniture/trophies3d.ts";
-import { beginTickScope, canvasTexture, endTickScope, Model, painted } from "../kit/kit.ts";
+import { beginTickScope, canvasTexture, endTickScope, Model, painted, seeded, tint } from "../kit/kit.ts";
 import { PETS_ASSETS } from "../pets/pets3d.ts";
 import { DeskSetups } from "./desk-setups.ts";
 import { exitDoorway, exitStairs } from "./exits3d.ts";
 import { type Placed, Room, type Turn } from "./room.ts";
 import { viewOf } from "./room-skin.ts";
-import { type RoomCtx, type RoomView, registerRoom, withTicks } from "./rooms.ts";
+import { type RoomCtx, type RoomSkin, type RoomView, registerRoom, withTicks } from "./rooms.ts";
 import { TAVERN_ASSETS } from "./tavern3d.ts";
-import { placeholder, type RoomSkin, WorldRoom } from "./world.ts";
 
 /**
  * The rooms whose furniture is the players': an Office (its owner's drops) and a company's common room. The map
  * says what stands where (every dropped piece is a character on the floor, `office.ts`), so the room is a plain
  * `Room` (walls, windows, the owner's wallpaper and floor) with each piece placed from its character.
  */
+
+/** A small number from a string, for seeding the random look of a placeholder. */
+function hash(s: string): number {
+  let h = 7;
+  for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return h;
+}
+
+const labelCache = new Map<string, THREE.CanvasTexture>();
+/** A small sign for a placeholder: the tile's name on its colour. */
+function nameTexture(name: string, colour: string): THREE.CanvasTexture {
+  const key = name + colour;
+  let texture = labelCache.get(key);
+  if (!texture) {
+    texture = canvasTexture(
+      128,
+      48,
+      (g) => {
+        g.fillStyle = tint(colour, -0.35);
+        g.fillRect(0, 0, 128, 48);
+        g.fillStyle = "#fbf7ef";
+        g.font = "bold 18px ui-monospace, Menlo, monospace";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        const words = name.split(" ");
+        const lines =
+          words.length > 1 && name.length > 9 ? [words.slice(0, -1).join(" "), words.at(-1)!] : [name];
+        for (const [i, line] of lines.entries()) {
+          g.fillText(line.slice(0, 11), 64, 24 + (i - (lines.length - 1) / 2) * 20);
+        }
+      },
+      true,
+    );
+    labelCache.set(key, texture);
+  }
+  return texture;
+}
+
+/** The stand-in for a character the legend names but nobody has drawn: a coloured box with its name on it. */
+function placeholder(ch: string): Model {
+  const kind = LEGEND[ch];
+  const name = kind?.name ?? ch;
+  const rnd = seeded(hash(ch));
+  const colour = `#${new THREE.Color().setHSL(rnd(), 0.45, 0.55).getHexString()}`;
+
+  // Seats are low and portals tall; anything else gets a random height, so placeholders differ.
+  let h: number;
+  if (kind?.seat) h = 0.45;
+  else if (kind?.portal) h = 1.9;
+  else h = 0.8 + rnd() * 0.3;
+
+  const model = new Model();
+  model.box([0.84, h, 0.84], colour, [0, 0, 0], 0.04);
+  const mat = new THREE.MeshBasicMaterial({ map: nameTexture(name, colour) });
+  const front = model.plane(0.7, 0.26, mat, [0, h * 0.5, 0.43]);
+  front.castShadow = false;
+  const side = model.plane(0.7, 0.26, mat, [0.43, h * 0.5, 0]);
+  side.rotation.y = Math.PI / 2;
+  return model;
+}
 
 /** The 3D piece for each map character that is furniture. */
 const ASSET_OF = new Map<string, Asset>();
@@ -229,15 +289,9 @@ function buildFurnished(id: RoomId, ctx: RoomCtx): RoomView {
 
   const { room } = built.value;
   endTickScope(scope, room.group);
-  const skin: RoomSkin = {
-    group: room.group,
-    offset: inset,
-    facing: (v) => room.facing(v),
-    extra: built.value,
-  };
-  const world = new WorldRoom(office ? "office" : "common", map, skin);
+  const skin: RoomSkin = { group: room.group, offset: inset, facing: (v) => room.facing(v) };
   const desks = new DeskSetups(map, built.value.placed, inset);
-  return viewOf(id, map, world, built.ticks, {
+  return viewOf(id, map, skin, built.ticks, {
     extra: built.value,
     keepers: new Set(),
     frame: (f) => desks.update(f.now),

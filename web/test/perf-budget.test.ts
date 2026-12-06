@@ -8,9 +8,10 @@ type Mod = typeof import("../src/render3d/perf/headless.ts");
 let h: Mod;
 beforeAll(async () => {
   h = await import("../src/render3d/perf/headless.ts");
-  await h.loadAllSlices();
+  await h.loadSampleWorld();
 });
 
+// Building and batching the town is several seconds headless, the first time.
 for (const room of Object.keys(BUDGETS.high)) {
   test(`${room} stays inside its draw-call and triangle budget`, () => {
     const s = h.measureRoom(room);
@@ -19,7 +20,7 @@ for (const room of Object.keys(BUDGETS.high)) {
     expect(s.triangles).toBeLessThanOrEqual(b.triangles);
     expect(s.materials).toBeLessThanOrEqual(b.materials);
     expect(s.textureMB).toBeLessThanOrEqual(b.textureMB);
-  });
+  }, 30_000);
 }
 
 test("the town stays inside its budget all year round: in leaf, turning, in blossom and bare", async () => {
@@ -29,8 +30,6 @@ test("the town stays inside its budget all year round: in leaf, turning, in blos
   try {
     for (const pin of ["summer", "10-10", "autumn", "winter", "spring"]) {
       hud.set({ seasonDay: pinnedDay(pin) });
-      // A fresh world, so the town is built for the pinned day.
-      (globalThis as { __perfWorld?: unknown }).__perfWorld = undefined;
       const s = h.measureRoom("town");
       expect(s.drawCalls).toBeLessThanOrEqual(b.drawCalls);
       expect(s.triangles).toBeLessThanOrEqual(b.triangles);
@@ -38,7 +37,6 @@ test("the town stays inside its budget all year round: in leaf, turning, in blos
     }
   } finally {
     hud.set({ seasonDay: null });
-    (globalThis as { __perfWorld?: unknown }).__perfWorld = undefined;
   }
 }, 60_000);
 

@@ -35,7 +35,6 @@ beforeAll(async () => {
   fx = await import("../src/render3d/dungeon/raidfx.ts");
   raidState = await import("../src/game/raid.ts");
   store = await import("../src/store.ts");
-  await (await import("../src/render3d/kit/registry.ts")).loadSlices();
 });
 
 const raid = (o: Record<string, unknown> = {}) =>
