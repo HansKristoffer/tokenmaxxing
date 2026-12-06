@@ -8,3 +8,18 @@ export function connOf(caller: object) {
 
 /** `vars.kept` for a context whose `vars.state` the test holds itself: nothing is written. */
 export const unsaved = { save: async (): Promise<void> => {} };
+
+/** A new `town`'s `c.vars`, as its `createVars` makes them. */
+export async function townVars(): Promise<Record<string, unknown>> {
+  const { town } = await import("../src/actors/town.ts");
+  return (town.config as unknown as { createVars: () => Record<string, unknown> }).createVars();
+}
+
+/** A new `world`'s `c.vars`, as its `createVars` makes them over a database with nothing kept. */
+export async function worldVars(): Promise<Record<string, unknown>> {
+  const { world } = await import("../src/actors/world.ts");
+  const empty = { execute: async () => [], transaction: (fn: (tx: unknown) => unknown) => fn(empty) };
+  return (
+    world.config as unknown as { createVars: (c: object) => Promise<Record<string, unknown>> }
+  ).createVars({ db: empty });
+}

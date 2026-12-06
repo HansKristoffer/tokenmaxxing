@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { hqMap, setOffice } from "@tokenmaxxing/core/office.ts";
 import { DROPS, type Drop, mapOf, route, setDrops } from "@tokenmaxxing/core/world.ts";
-import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
 import { world } from "../src/actors/world.ts";
 import { migrateGraveyard } from "../src/graveyard.ts";
 import { bag, grantRewards, placed, takeOut } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
-import { connOf } from "./fake-actor.ts";
+import { connOf, townVars, worldVars } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
 import { admit, eventually, HOUR, rich, signUp, veteran } from "./rivet.ts";
 import { connect, drop, walk } from "./world-client.ts";
@@ -137,7 +136,7 @@ describe("drops", () => {
     const own = memorySql().sql;
     await migrateGraveyard(own);
     await world.config.onWake!({
-      vars: { state: { seeded: true, players: {}, companies: {} }, tabs: new Map() },
+      vars: { ...(await worldVars()), state: { seeded: true, players: {}, companies: {} } },
       db: own,
       conns: new Map(),
       // Asleep again at once: its loop is another test's.
@@ -183,7 +182,7 @@ describe("drops", () => {
     const inside = connOf({ kind: "internal" });
     const inWorld = {
       conn: inside.conn,
-      vars: { state: { players: {} }, callers: inside.callers, dirty: new Set(), tabs: new Map() },
+      vars: { ...(await worldVars()), state: { players: {} }, callers: inside.callers },
     };
     const actor = {
       getOrCreate: () => ({
@@ -192,7 +191,7 @@ describe("drops", () => {
     };
     await town.config.actions!.sweep({
       db: sql,
-      vars: { raids: null, serial: serial() },
+      vars: await townVars(),
       client: () => ({ town: actor, world: actor, arcade: actor }),
     } as never);
     expect(DROPS.get("inn")).toEqual([drops[1]!]);

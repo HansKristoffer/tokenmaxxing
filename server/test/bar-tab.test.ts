@@ -4,7 +4,7 @@ import { lastWeekOf } from "@tokenmaxxing/core/regulars.ts";
 import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
 import { migrate } from "../src/town/schema.ts";
-import { connOf } from "./fake-actor.ts";
+import { connOf, townVars } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
 import { eventually } from "./rivet.ts";
 
@@ -41,7 +41,7 @@ test("the regulars board carries last week's winner next to this week's top", as
   const asAda = {
     conn: ada.conn,
     db: sql,
-    vars: { callers: ada.callers, regulars: null },
+    vars: { ...(await townVars()), callers: ada.callers },
   };
   const board = await eventually(async () => {
     const b = await actions.regulars!(asAda as never);
