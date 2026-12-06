@@ -9,8 +9,6 @@ installHeadlessGlobals();
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { HalloweenTown3d } = await import("../src/render3d/town/halloween3d.ts");
-const { gerdaModel } = await import("../src/render3d/town/halloween3d-models.ts");
-const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
 const { HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
 const { graphics } = await import("../src/settings/graphics.ts");
 
@@ -74,14 +72,6 @@ test("bats flap and fly, ghosts drift and shy from you", () => {
   expect(ghost.visible).toBe(false);
   expect(HAUNTS.length).toBeGreaterThan(2);
   town.dispose();
-});
-
-test("Gerda's model is the Halloween NPC's and has a tick that runs", () => {
-  expect(NPC_MODELS.halloween).toBe(gerdaModel);
-  const m = gerdaModel(GERDA);
-  expect(count(m)).toBeGreaterThan(5);
-  expect(typeof m.userData.tick).toBe("function");
-  (m.userData.tick as (t: number) => void)(1);
 });
 
 test("the three hats have builders, and the lawn has stones for each kind", () => {

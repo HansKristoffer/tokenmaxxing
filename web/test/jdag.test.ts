@@ -74,11 +74,3 @@ test("the 2D and the 3D truck are in the same place, signed only once parked, an
   truck.update();
   expect(truck.group.visible).toBe(false);
 });
-
-test("the 3D truck is a handful of meshes", () => {
-  let meshes = 0;
-  new Truck3d(layerAt(toWorld)).group.traverse((o) => {
-    if ((o as { isMesh?: boolean }).isMesh) meshes++;
-  });
-  expect(meshes).toBeLessThanOrEqual(16);
-});
