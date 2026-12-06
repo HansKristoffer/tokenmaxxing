@@ -5,15 +5,57 @@
  */
 
 import { onSale } from "@tokenmaxxing/core/costumes.ts";
-import { itemById } from "@tokenmaxxing/core/shop.ts";
+import { RARITIES, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
+import { FREE_OUTFITS, ITEMS, itemById, MERCH } from "@tokenmaxxing/core/shop.ts";
 import { type Model, ticks } from "../kit/kit.ts";
 import { Avatar, type Look } from "../people/avatar.ts";
-import { type Look2D, type LookOptions, lookFrom2D, voxelHatLift } from "../people/gear3d.ts";
+import {
+  FREE_OUTFIT_NAMES,
+  type Look2D,
+  type LookOptions,
+  lookFrom2D,
+  voxelHatLift,
+} from "../people/gear3d.ts";
 import { BACK_BUILDERS, HELD_BUILDERS } from "../people/gear3dBody.ts";
 import { band, FACE_BUILDERS, HAT_BUILDERS } from "../people/gear3dHead.ts";
 import { merchProp } from "../people/merch3d.ts";
 import { VoxModel } from "../people/voxgear.ts";
-import { CLOTHES, type ClothesRow, FREE_OUTFIT_NAMES, MERCH_PIECES, type Rarity } from "./data/clothes.ts";
+
+type ClothesSlot = "outfit" | "hat" | "glasses" | "held" | "back";
+const SLOTS: ReadonlySet<string> = new Set<ClothesSlot>(["outfit", "hat", "glasses", "held", "back"]);
+
+interface ClothesRow {
+  id: string;
+  slot: ClothesSlot;
+  /** The value of `look[slot]` when worn. */
+  index: number;
+  name: string;
+  price: number;
+  rarity: Rarity;
+  /** Granted at this level; never sold. */
+  level?: number;
+  /** Raid loot: which boss drops it; never sold. */
+  boss?: string;
+}
+
+/** The rails: every wearable but the free tees, the case and Julemarked stall items and the ones earned elsewhere. */
+export const CLOTHES: readonly ClothesRow[] = ITEMS.filter(
+  (item) =>
+    SLOTS.has(item.slot) &&
+    !item.case &&
+    !item.stall &&
+    !item.earned &&
+    !(item.slot === "outfit" && item.index < FREE_OUTFITS),
+).map((item) => ({
+  id: item.id,
+  slot: item.slot as ClothesSlot,
+  index: item.index,
+  name: item.name,
+  price: item.price,
+  rarity: rarityOf(item),
+  ...(item.level !== undefined && { level: item.level }),
+  ...(item.loot && { boss: item.loot.boss }),
+}));
 
 export interface ShopItem {
   id: string;
@@ -40,15 +82,6 @@ export interface ClothesMeta {
 }
 
 export const metaOf = new Map<string, ClothesMeta>();
-
-export const RARITY_HEX: Record<Rarity, string> = {
-  common: "#c9ced6",
-  uncommon: "#3ddc84",
-  rare: "#4fa8ff",
-  epic: "#c38bff",
-  legendary: "#ffb347",
-};
-const RARITY_ORDER: Rarity[] = ["common", "uncommon", "rare", "epic", "legendary"];
 
 /** Can the player not simply buy it? A level reward or a boss drop. */
 export const isLocked = (id: string): boolean => {
@@ -261,7 +294,7 @@ function fromRow(row: ClothesRow): ShopItem {
 
 /** Cheapest, commonest first: a shelf reads as a climb through the rarities. */
 const bySale = (a: ClothesRow, b: ClothesRow) => {
-  const byRarity = RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity);
+  const byRarity = RARITIES.indexOf(a.rarity) - RARITIES.indexOf(b.rarity);
   return byRarity || a.price - b.price || a.index - b.index;
 };
 
@@ -278,7 +311,7 @@ function freeOutfits(): ShopItem[] {
 }
 
 function merchItems(): ShopItem[] {
-  return MERCH_PIECES.map((piece, index) => {
+  return MERCH.map((piece, index) => {
     // The companies take the pieces in turn: piece `index` is sold by company `index` mod the company count.
     const company = MERCH_COMPANIES[index % MERCH_COMPANIES.length]!;
     const id = `merch.${company.id}.${piece.kind}`;
@@ -322,7 +355,7 @@ export function tryOnLook2D(item: Pick<ShopItem, "id">, look: Look2D): Look2D {
   const slot = SLOT_OF.exec(item.id);
   if (slot) return { ...look, [slot[1]!]: Number(slot[2]) } as Look2D;
   const merch = MERCH_OF.exec(item.id);
-  const piece = merch && MERCH_PIECES.find((p) => p.kind === merch[2]);
+  const piece = merch && MERCH.find((p) => p.kind === merch[2]);
   if (merch && piece) {
     const sameCompany = look.merch === Number(merch[1]);
     const wornBits = sameCompany ? (look.merchWorn ?? 0) : 0;

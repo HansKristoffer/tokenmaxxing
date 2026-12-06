@@ -4,7 +4,7 @@ import { LOOT_HATS as pixelHats } from "../src/art/loot.ts";
 import { Model } from "../src/render3d/kit/kit.ts";
 import { HAT_BUILDERS } from "../src/render3d/people/gear3dHead.ts";
 import { vpart } from "../src/render3d/people/voxgear.ts";
-import { CLOTHES } from "../src/render3d/shops/data/clothes.ts";
+import { CLOTHES } from "../src/render3d/shops/clothes-items.ts";
 
 test("the Hallucination legendary keeps its owned item ID and agrees across displays", () => {
   const crown = lootById("hat.31")!;

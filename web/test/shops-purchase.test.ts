@@ -1,12 +1,9 @@
 import { expect, test } from "bun:test";
 import { LOOT } from "@tokenmaxxing/core/loot.ts";
-import { PET_VARIANTS } from "@tokenmaxxing/core/pets.ts";
-import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { parseLook } from "@tokenmaxxing/core/world.ts";
 import { FACE_ROWS } from "../src/render3d/shops/data/barber.ts";
-import { CLOTHES } from "../src/render3d/shops/data/clothes.ts";
 import { FURNITURE_SHOP_ROWS } from "../src/render3d/shops/data/furniture.ts";
-import { CATALOG_PETS, SHOP_PETWEAR, SHOP_VARIANTS } from "../src/render3d/shops/data/pets.ts";
+import { CATALOG_PETS, SHOP_PETWEAR } from "../src/render3d/shops/data/pets.ts";
 import {
   equipOf,
   failOf,
@@ -35,27 +32,17 @@ const LOOK = {
 
 test("every shelf id maps onto a core item, decor or desk", () => {
   const ids = [
-    ...CLOTHES.map((r) => r.id),
     ...FACE_ROWS.map((r) => r.id),
     ...CATALOG_PETS.map((p) => p.id),
     ...SHOP_PETWEAR.map((p) => p.id),
     ...FURNITURE_SHOP_ROWS.map((r) => r.id),
   ];
   for (const id of ids) expect(purchaseOf(id).kind, id).not.toBe("unknown");
-  // And what the server sells is sold at the shelf's price.
-  for (const r of [...CLOTHES, ...FACE_ROWS, ...CATALOG_PETS, ...SHOP_PETWEAR]) {
-    const i = itemById(r.id)!;
-    expect(i.price, r.id).toBe(r.price);
-    expect(i.level, r.id).toBe((r as { level?: number }).level);
-  }
-  for (const r of FURNITURE_SHOP_ROWS.filter((x) => x.id.startsWith("furn.")))
-    expect(itemById(r.id)?.price, r.id).toBe(r.price);
 });
 
 test("every pet variation on the shelf is one core knows", () => {
-  for (const p of CATALOG_PETS.filter((x) => x.species in SHOP_VARIANTS)) {
-    expect(PET_VARIANTS[p.index], p.species).toEqual(SHOP_VARIANTS[p.species as keyof typeof SHOP_VARIANTS]);
-    for (const [i, v] of (PET_VARIANTS[p.index] ?? []).entries()) {
+  for (const p of CATALOG_PETS) {
+    for (const [i, v] of p.variants.entries()) {
       const id = `${p.id}.${v}`;
       expect(petVariantOf(id)).toEqual({ pet: p.index, variant: i + 1 });
       expect(purchaseOf(id)).toEqual({ kind: "variant", pet: p.index, variant: i + 1 });

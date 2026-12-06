@@ -3,6 +3,7 @@
  * pieces of pet gear, the Lv30 Singularity orb and the Lv50 crown stand on display, alive. Catalog from
  * `shops/data/pets.ts`; the pets are the real `petFrom2D` models.
  */
+import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
@@ -14,7 +15,7 @@ import { PETS_ASSETS, petFrom2D } from "../pets/pets3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { nightGlow } from "../town/props.ts";
-import { CATALOG_PETS, CROWN_LEVEL, SHOP_PETWEAR, SHOP_VARIANTS } from "./data/pets.ts";
+import { CATALOG_PETS, SHOP_PETWEAR } from "./data/pets.ts";
 import {
   catCondo,
   counter,
@@ -138,7 +139,7 @@ for (const p of CATALOG_PETS) {
     p.species === "orb" ? "Orb" : `${p.name}`,
   );
   if (p.species === "orb") continue;
-  for (const v of SHOP_VARIANTS[p.species]) {
+  for (const v of p.variants) {
     add(
       {
         id: `${p.id}.${v}`,
@@ -170,7 +171,7 @@ ITEMS.push({
   id: "crown.lv50",
   name: "Pet crown",
   price: 0,
-  level: CROWN_LEVEL,
+  level: LEGENDARY_LEVEL,
   group: "Rewards",
   preview: crownPreview,
 });

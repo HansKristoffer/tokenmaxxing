@@ -10,7 +10,7 @@
  */
 import { LOOK_OPTIONS, type Look } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
-import { C } from "../../art/palette.ts";
+import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import { canvasTexture, checker, glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
@@ -51,9 +51,7 @@ import {
   type BarberRow,
   FACE_ROWS,
   FACIAL_HAIR_IDS,
-  HAIR_COLOURS,
   HAIR_ROWS,
-  SKIN_COLOURS,
   SKIN_ROWS,
   STYLE_ROWS,
 } from "./data/barber.ts";
@@ -522,7 +520,7 @@ function swatchWall(): Model {
 
   HAIR_ROWS.forEach((row, column) => {
     const x = -1.6 + column * 0.64;
-    const col = HAIR_COLOURS[column]!;
+    const col = HAIRS[column]!;
 
     // The clip, then the tress: a wavy plait of cubes.
     for (let segment = 0; segment < 6; segment++) {
@@ -669,7 +667,7 @@ function skinChart(): Model {
 
   // The four tones as chips on the cabinet doors.
   for (let chip = 0; chip < 4; chip++) {
-    wall.box([0.3, 0.2, 0.015], SKIN_COLOURS[chip]!, [-0.66 + chip * 0.44, 0.08, depth + 0.02], 0.006);
+    wall.box([0.3, 0.2, 0.015], SKINS[chip]!, [-0.66 + chip * 0.44, 0.08, depth + 0.02], 0.006);
   }
   return m;
 }
@@ -842,8 +840,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const helpers: { avatar: Avatar; phase: number }[] = [];
   const seatAt = (placed: Placed) => room.seatOf(placed)!.at;
   const seated = [
-    { skin: SKIN_COLOURS[2]!, hair: HAIR_COLOURS[4]!, style: 0, cape: BLUE, trim: "#fbf7ef", beard: 1 },
-    { skin: SKIN_COLOURS[0]!, hair: HAIR_COLOURS[2]!, style: 2, cape: "#2b2433", trim: "#f5c842", beard: 0 },
+    { skin: SKINS[2]!, hair: HAIRS[4]!, style: 0, cape: BLUE, trim: "#fbf7ef", beard: 1 },
+    { skin: SKINS[0]!, hair: HAIRS[2]!, style: 2, cape: "#2b2433", trim: "#f5c842", beard: 0 },
   ];
   seated.forEach((customer, index) => {
     const at = seatAt(chairs[index]!);
@@ -861,10 +859,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
     room.group.add(sitter.avatar.root);
     customers.push(sitter);
 
-    const apprentice = makeApprentice(
-      index ? SKIN_COLOURS[1]! : SKIN_COLOURS[3]!,
-      index ? HAIR_COLOURS[1]! : HAIR_COLOURS[0]!,
-    );
+    const apprentice = makeApprentice(index ? SKINS[1]! : SKINS[3]!, index ? HAIRS[1]! : HAIRS[0]!);
     apprentice.root.position.set(at.x + 0.62, 0.02, at.z + (index ? -0.1 : 0.1));
     apprentice.root.rotation.y = -Math.PI / 2;
     room.group.add(apprentice.root);
@@ -882,9 +877,9 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   room.group.add(waitingCape);
 
   const hairOnFloor = new Model();
-  clippings(hairOnFloor, [...HAIR_COLOURS], hairFloor[0]!, 3);
-  clippings(hairOnFloor, [HAIR_COLOURS[2]!, HAIR_COLOURS[0]!], hairFloor[1]!, 5);
-  clippings(hairOnFloor, [HAIR_COLOURS[1]!], hairFloor[2]!, 9);
+  clippings(hairOnFloor, [...HAIRS], hairFloor[0]!, 3);
+  clippings(hairOnFloor, [HAIRS[2]!, HAIRS[0]!], hairFloor[1]!, 5);
+  clippings(hairOnFloor, [HAIRS[1]!], hairFloor[2]!, 9);
   room.group.add(hairOnFloor);
 
   const sweeper = broom();

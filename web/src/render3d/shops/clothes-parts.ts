@@ -2,9 +2,10 @@
  * Small pieces the Clothes shop is dressed with: price tags with a rarity bar and a lock, the padlock itself,
  * the shop sign, and the speech bubble over the shopkeeper.
  */
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
 import { canvasTexture, glow, Model, painted } from "../kit/kit.ts";
-import { isLocked, metaOf, RARITY_HEX, type ShopItem } from "./clothes-items.ts";
+import { isLocked, metaOf, type ShopItem } from "./clothes-items.ts";
 
 export const INK = "#2a2230";
 export const GOLD = "#f5c842";
@@ -53,7 +54,7 @@ export function priceLine(item: ShopItem): string {
 /** A tag `w` x `h` world units: the rarity bar, the name, the price (a coin) or the lock with its level or boss. */
 export function priceTag(item: ShopItem, w = 0.8, h = 0.3): Model {
   const px = 200;
-  const rarity = RARITY_HEX[metaOf.get(item.id)?.rarity ?? "common"];
+  const rarity = RARITY_COLOR[metaOf.get(item.id)?.rarity ?? "common"];
   const locked = isLocked(item.id);
   const tag = new Model();
   const cw = Math.round(w * px);

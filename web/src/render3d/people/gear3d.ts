@@ -130,7 +130,7 @@ const VOXEL_HAT_LIFT: Record<string, number> = {
 export const voxelHatLift = (name: string): number => VOXEL_HAT_LIFT[name] ?? 0;
 
 /** The names the 2D game gives outfits that are only colours (0-7 are free; the rest are named in the catalogue). */
-const FREE_OUTFIT_NAMES = [
+export const FREE_OUTFIT_NAMES = [
   "Red tee",
   "Blue tee",
   "Green tee",
