@@ -326,16 +326,16 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   );
 
   const keeper = makeShopkeeper();
-  keeper.avatar.root.position.set(CTR_X - 0.9, 0.02, CTR_Z + 0.55);
-  keeper.avatar.root.rotation.y = 0.35;
-  room.group.add(keeper.avatar.root);
+  keeper.root.position.set(CTR_X - 0.9, 0.02, CTR_Z + 0.55);
+  keeper.root.rotation.y = 0.35;
+  room.group.add(keeper.root);
 
   // Her idle runs with the world's clock when nobody calls `update` on her.
   let lastTick = performance.now() / 1000;
   ticks.push((t) => {
     const dt = Math.min(0.1, Math.max(0, t - lastTick));
     lastTick = t;
-    keeper.avatar.update(dt, t);
+    keeper.update(dt, t);
   });
 
   // The way out.
@@ -517,7 +517,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   return {
     room,
     displays,
-    shopkeeper: keeper.avatar,
+    shopkeeper: keeper,
     counter: [CTR_X + 3 + INSET[0], CTR_Z + 1 + INSET[1]],
     door: [DOOR_X + INSET[0], D - 1 + INSET[1]],
   };

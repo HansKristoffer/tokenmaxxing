@@ -22,7 +22,7 @@ import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { clothesExterior } from "./clothes-exterior.ts";
 import { buildClothesItems, isLocked, mannequin, metaOf, type ShopItem } from "./clothes-items.ts";
-import { bubble, CREAM, GOLD, lockFor, PINK, PLUM, priceTag, signBoard } from "./clothes-parts.ts";
+import { CREAM, GOLD, lockFor, PINK, PLUM, priceTag, signBoard } from "./clothes-parts.ts";
 
 export type { ShopItem } from "./clothes-items.ts";
 
@@ -56,11 +56,9 @@ interface ClothesInterior {
   door: [number, number];
   /** The fitting-room mirror: stand on `spot` (a tile) to see yourself; `mirror` is the glass's centre. */
   fitting: { spot: [number, number]; mirror: [number, number, number]; curtain: [number, number] };
-  /** Per-frame work the shop does by itself (the keeper's idle, her bubble). Also run from `kit.ticks`. */
+  /** Per-frame work the shop does by itself (the keeper's idle). Also run from `kit.ticks`. */
   update: (dt: number, t: number) => void;
 }
-
-const SHOPKEEPER = { name: "Bree", title: "Stylist" };
 
 const W = 22;
 const D = 15;
@@ -406,15 +404,6 @@ function fittingRoom(): Model {
   return m;
 }
 
-const GREETINGS = [
-  "Welcome to Thread & Token!",
-  "Try anything on, darling.",
-  "The Gold suit is you.",
-  "Locked? Earn it, then wear it.",
-  "Company merch is by the window.",
-  "That hat? Stunning.",
-];
-
 function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => void } {
   const look: Look2D = { style: 2, skin: 1, hair: 5, outfit: 28, glasses: 9 };
   const avatar = avatarFor(look, { level: 22 });
@@ -425,19 +414,13 @@ function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => 
   body.box([0.06, 0.26, 0.02], PINK, [0.06, 0.5, 0.11], 0.008);
   body.box([0.04, 0.3, 0.015], "#f5d14a", [-0.08, 0.48, 0.108], 0.004);
 
-  const { sprite, say } = bubble(GREETINGS, `${SHOPKEEPER.name} · ${SHOPKEEPER.title}`);
-  sprite.position.set(0, avatar.height + 0.12, 0);
-  avatar.root.add(sprite);
-
-  let greeting = 0;
   let nextGreetingAt = 0;
   let waveUntil = 0;
   return {
     avatar,
     update(dt, t) {
-      // A new greeting every six seconds; she waves for 1.6 seconds while she speaks.
+      // A greeting every six seconds; she waves for 1.6 seconds while she speaks.
       if (t > nextGreetingAt) {
-        say(GREETINGS[greeting++ % GREETINGS.length]!);
         nextGreetingAt = t + 6;
         waveUntil = t + 1.6;
       }

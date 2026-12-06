@@ -27,7 +27,6 @@ import {
   broom,
   CHROME,
   CHROME_DARK,
-  chatter,
   clippings,
   headOnStand,
   leanCard,
@@ -917,13 +916,10 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const barber = makeBarber();
   barber.root.position.set(16.0, 0.02, 7.55);
   room.group.add(barber.root);
-  nameChip(barber, "Figaro", "barber");
-  chatter(barber, [
-    "Welcome in! Trim, colour or a brand new face?",
-    "Every style is free. The moustache is a hundred coins.",
-    "Lean back, I will have you looking sharp.",
-    "Hot towel with every beard.",
-  ]);
+  // He talks for the first 3.2 seconds of every nine.
+  ticks.push((t) => {
+    barber.talking = t % 9 < 3.2;
+  });
 
   // Everyone moves.
   let lastTick = 0;
