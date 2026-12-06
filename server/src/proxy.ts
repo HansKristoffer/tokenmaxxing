@@ -79,12 +79,7 @@ export function rivetProxy(
   const sockets = new RateLimiter(limits.socketsPerMin, 60_000);
   const tooMany = () => new Response("Too many requests", { status: 429, headers: { "retry-after": "60" } });
 
-  const fetch = async (
-    req: Request,
-    server: Server<Upstream>,
-    parsedUrl?: URL,
-  ): Promise<Response | undefined> => {
-    const url = parsedUrl ?? new URL(req.url);
+  const fetch = async (req: Request, server: Server<Upstream>, url: URL): Promise<Response | undefined> => {
     const path = url.pathname.startsWith(`${RIVET_PATH}/`) ? url.pathname.slice(RIVET_PATH.length) : null;
     if (path === null || !gatewayAllowed(path, url.searchParams))
       return new Response("Not found", { status: 404 });

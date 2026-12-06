@@ -114,8 +114,10 @@ const countPlayers = async () => {
     .town.playerCount()
     .catch(() => players);
 };
-void countPlayers();
-setInterval(countPlayers, 60_000);
+if (landing) {
+  void countPlayers();
+  setInterval(countPlayers, 60_000);
+}
 
 // If the engine dies, every actor stops but this process stays up, so Railway never restarts it.
 // Probe an actor now and then: when probes keep failing, exit. A busy machine is slow, not dead, so
