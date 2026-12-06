@@ -1,8 +1,8 @@
 /**
  * The town's festive themes (Halloween, Christmas): a tint, a mist, a HUD accent and a toast over a few days,
  * worked out from the world's clock (Copenhagen) and nothing else, like the calendar they stand on
- * (`holidays.ts`). A theme is a layer: it never changes what the sprites or the 3D town are baked from, bar one
- * coarse key (`festiveKey`). Props, music and shop stock hang off the same `Festive`.
+ * (`holidays.ts`). A theme is a layer: it never changes what the sprites or the 3D town are baked from.
+ * Props, music and shop stock hang off the same `Festive`.
  *
  * Not `themes.ts`: that is the music.
  */
@@ -200,9 +200,6 @@ export function festiveWith(pin: FestivePin, ms: number): Festive | null {
   if (pin) return festiveOf(FESTIVE[pin.id], pin.ms);
   return festiveAt(ms);
 }
-
-/** Coarse bucket for bake keys: `halloween.2` (intensity in quarters) or "". Changes at most 4 times a window. */
-export const festiveKey = (f: Festive | null): string => (f ? `${f.id}.${Math.round(f.intensity * 4)}` : "");
 
 /** Extra fog, 0..0.4, for the theme, scaled by its intensity. */
 export const festiveFog = (f: Festive | null): number => (f ? (FESTIVE[f.id].fog ?? 0) * f.intensity : 0);

@@ -5,7 +5,6 @@ import {
   type FestiveId,
   festiveAt,
   festiveFog,
-  festiveKey,
   festiveNpcOf,
   festiveWith,
   parseFestivePin,
@@ -140,17 +139,6 @@ test("intensity is continuous across midnight", () => {
   ] as const) {
     expect(Math.abs(festiveAt(cph(b))!.intensity - festiveAt(cph(a))!.intensity)).toBeLessThan(0.01);
   }
-});
-
-test("the bake key takes at most five values a window", () => {
-  for (const [from, to] of WINDOWS) {
-    const keys = new Set<string>();
-    for (let t = cph(from); t <= cph(to); t += 5 * 60_000) keys.add(festiveKey(festiveAt(t)));
-    expect(keys.size).toBeLessThanOrEqual(5);
-    expect(keys.has("")).toBe(false);
-  }
-  expect(festiveKey(null)).toBe("");
-  expect(festiveKey({ id: "halloween", intensity: 0.5, days: 0 })).toBe("halloween.2");
 });
 
 test("only Halloween brings mist, scaled by intensity", () => {
