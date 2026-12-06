@@ -22,19 +22,24 @@ test("a shop with no slices is simply built when it is asked for", () => {
   expect(shops.warmShop("barber")).toBe(true);
 });
 
-test("entering a partially prepared shop keeps its work and releases its animation callbacks on disposal", async () => {
+test("entering a partially prepared shop keeps its work and hands its animation callbacks to the room", async () => {
   const { disposeObject } = await import("../src/render3d/engine/dispose.ts");
-  const { ticks } = await import("../src/render3d/kit/kit.ts");
+  const { ticks, withTicks } = await import("../src/render3d/kit/kit.ts");
   const old = shops.shopRoom("pets");
   disposeObject(old.room.group);
   shops.forgetShopRoom("pets");
+  const cold = withTicks(() => shops.shopRoom("pets"));
+  disposeObject(cold.value.room.group);
+  shops.forgetShopRoom("pets");
   const before = ticks.length;
   for (let i = 0; i < 12; i++) shops.warmShop("pets");
-  const room = shops.shopRoom("pets");
-  expect(room.displays.length).toBeGreaterThan(20);
-  disposeObject(room.room.group);
-  shops.forgetShopRoom("pets");
+  const made = withTicks(() => shops.shopRoom("pets"));
+  expect(made.value.displays.length).toBeGreaterThan(20);
+  // The room animates as one built when the player walks in does, and nothing is left in the global list.
+  expect(made.ticks.length).toBe(cold.ticks.length);
   expect(ticks.length).toBe(before);
+  disposeObject(made.value.room.group);
+  shops.forgetShopRoom("pets");
 });
 
 test("cancelling shop preparation drops pending animation callbacks and permits a fresh build", async () => {

@@ -1,12 +1,6 @@
 import { expect, test } from "bun:test";
-import { ticks } from "../src/render3d/kit/kit.ts";
-import {
-  buildRoom,
-  type RoomCtx,
-  type RoomView,
-  registerRoom,
-  withTicks,
-} from "../src/render3d/rooms/rooms.ts";
+import { ticks, withTicks } from "../src/render3d/kit/kit.ts";
+import { buildRoom, type RoomCtx, type RoomView, registerRoom } from "../src/render3d/rooms/rooms.ts";
 
 const stub = (id: string): RoomView => ({
   id,

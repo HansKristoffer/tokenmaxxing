@@ -3,7 +3,6 @@ import type { CompanyInfo, RoomId } from "@tokenmaxxing/core/world.ts";
 import type * as THREE from "three";
 import type { Overlay } from "../engine/overlay.ts";
 import type { Bounds } from "../engine/rig.ts";
-import { ticks } from "../kit/kit.ts";
 import type { ShopRoom } from "../shops/catalog.ts";
 
 /** A label fixed to a place in a room: a company's sign, the Tavern's, a door's name. */
@@ -135,16 +134,6 @@ export function buildRoom(id: RoomId, ctx: RoomCtx): RoomView {
   const build = builders.get(id) ?? builders.get(kindOfRoom(id));
   if (!build) throw new Error(`no room builder for ${id}`);
   return build(id, ctx);
-}
-
-/**
- * Runs `make` and takes the per-frame callbacks it registered with the kit (`ticks`) out of the global list
- * into the room's own, so they stop when the room goes.
- */
-export function withTicks<T>(make: () => T): { value: T; ticks: ((t: number) => void)[] } {
-  const before = ticks.length;
-  const value = make();
-  return { value, ticks: ticks.splice(before) };
 }
 
 type Prep = () => Promise<unknown>;

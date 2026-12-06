@@ -10,13 +10,13 @@ import { applyDecor } from "../furniture/decor3d.ts";
 import { type Asset, assetById } from "../furniture/furniture.ts";
 import { extraAssetById } from "../furniture/furniture3d.ts";
 import { earnedBy } from "../furniture/trophies3d.ts";
-import { beginTickScope, canvasTexture, endTickScope, Model, painted, seeded, tint } from "../kit/kit.ts";
+import { canvasTexture, Model, painted, seeded, tint, withTicks } from "../kit/kit.ts";
 import { PETS_ASSETS } from "../pets/pets3d.ts";
 import { DeskSetups } from "./desk-setups.ts";
 import { exitDoorway, exitStairs } from "./exits3d.ts";
 import { type Placed, Room, type Turn } from "./room.ts";
 import { viewOf } from "./room-skin.ts";
-import { type RoomCtx, type RoomSkin, type RoomView, registerRoom, withTicks } from "./rooms.ts";
+import { type RoomCtx, type RoomSkin, type RoomView, registerRoom } from "./rooms.ts";
 import { TAVERN_ASSETS } from "./tavern3d.ts";
 
 /**
@@ -255,7 +255,6 @@ function buildFurnished(id: RoomId, ctx: RoomCtx): RoomView {
   const W = map.width - 2;
   const D = map.height - inset[1] - 1;
 
-  const scope = beginTickScope();
   const built = withTicks(() => {
     const room = new Room(W, D, {
       north: office ? [3, 7] : windowsOf(map, 1, inset[0]),
@@ -288,7 +287,6 @@ function buildFurnished(id: RoomId, ctx: RoomCtx): RoomView {
   });
 
   const { room } = built.value;
-  endTickScope(scope, room.group);
   const skin: RoomSkin = { group: room.group, offset: inset, facing: (v) => room.facing(v) };
   const desks = new DeskSetups(map, built.value.placed, inset);
   return viewOf(id, map, skin, built.ticks, {

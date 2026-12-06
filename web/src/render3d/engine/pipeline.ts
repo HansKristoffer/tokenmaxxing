@@ -5,7 +5,7 @@
  */
 import * as THREE from "three";
 import { blockify, unblockify } from "../kit/blocky.ts";
-import { setActiveScene, setSmoothBands } from "../kit/kit.ts";
+import { setSmoothBands } from "../kit/kit.ts";
 import {
   type BakeMode,
   bakePending,
@@ -1039,7 +1039,6 @@ export class Pipeline {
             if (this.fillScene === scene) this.restoreFillScene();
             if (this.lastScene === scene) {
               this.lastScene = null;
-              setActiveScene(null);
             }
           };
         }
@@ -1101,7 +1100,6 @@ export class Pipeline {
   /** Frees the render targets, the composite passes and the renderer itself. */
   dispose(): void {
     this.lastScene = null;
-    setActiveScene(null);
     this.restoreFillScene();
     this.color?.dispose();
     this.normal?.dispose();
@@ -1251,7 +1249,6 @@ export class Pipeline {
     this.frameNo++;
     if (scene !== this.lastScene) this.frameNo = 0;
     this.lastScene = scene;
-    setActiveScene(scene);
     setSmoothBands(this.style === "voxel");
     const mode: BakeMode = this.style === "voxel" ? "block" : "smooth";
     if (mode !== this.mode) {

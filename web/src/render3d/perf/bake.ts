@@ -266,7 +266,7 @@ function sampleTicks(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<numb
   for (const t of SAMPLE_TIMES) {
     for (const tick of ticks) {
       try {
-        ((tick as { raw?: (t: number) => void }).raw ?? tick)(t);
+        tick(t);
       } catch {
         /* a tick that belongs to something torn down */
       }

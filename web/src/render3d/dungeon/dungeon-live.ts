@@ -14,12 +14,11 @@ import { hud } from "../../store.ts";
 import { DESKS } from "../data/town.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { Figures, Swarm } from "../engine/swarm.ts";
-import type { Model } from "../kit/kit.ts";
+import { type Model, withTicks } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
 import { fleetDesk } from "../rooms/hq3d.ts";
 import type { Sign } from "../rooms/rooms.ts";
-import { withTicks } from "../rooms/rooms.ts";
 import { BossActor, bossIndexOf, DUNGEON_ASSETS, lootModel, plaque, type Terminal } from "./dungeon3d.ts";
 import { Minions } from "./minions.ts";
 import {

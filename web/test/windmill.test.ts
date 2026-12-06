@@ -6,7 +6,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 const { buildTown3d } = await import("../src/render3d/town/town3d.ts");
-const { withTicks } = await import("../src/render3d/rooms/rooms.ts");
+const { withTicks } = await import("../src/render3d/kit/kit.ts");
 const { hubOffset } = await import("../src/art/windmill.ts");
 
 const storm = presetWeather("storm")!;

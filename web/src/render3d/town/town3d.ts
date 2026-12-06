@@ -25,7 +25,7 @@ import {
   PLAZA,
   plotId,
   TOWN_SPAWN,
-  TownMap,
+  type TownMap,
   townMap,
 } from "../data/town.ts";
 import { canvasTexture, glass, Model, painted, seeded, textureCap, ticks, toon } from "../kit/kit.ts";

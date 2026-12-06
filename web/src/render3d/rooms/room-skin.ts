@@ -8,7 +8,7 @@ import { world } from "../../game/world.ts";
 import { DUNGEON_ASSETS } from "../dungeon/dungeon3d.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { placedIn } from "../furniture/placed.ts";
-import { beginTickScope, endTickScope, glow, Model, painted, planks } from "../kit/kit.ts";
+import { glow, Model, painted, planks, withTicks } from "../kit/kit.ts";
 import { beginLanScope, endLanScope } from "../kit/livescreen.ts";
 import { forgetShopRoom, type ShopRoom, shopRoom } from "../shops/catalog.ts";
 import type { MarketSlots } from "../shops/market-slots.ts";
@@ -31,7 +31,6 @@ import {
   type RoomView,
   registerRoom,
   SEAT_Y,
-  withTicks,
 } from "./rooms.ts";
 import { RouletteEvents } from "./roulette-events.ts";
 import { TavernEvents } from "./tavern-events.ts";
@@ -171,13 +170,10 @@ export function viewOf(
 }
 
 /** Builds a room's skin, with the ticks its builders registered and what lets go of the LAN party it listens to. */
-export function skinned<T extends { group: THREE.Object3D }>(make: () => T) {
-  const scope = beginTickScope();
+export function skinned<T>(make: () => T) {
   beginLanScope();
   const built = withTicks(make);
-  const free = endLanScope();
-  endTickScope(scope, built.value.group);
-  return { ...built, free };
+  return { ...built, free: endLanScope() };
 }
 
 const SKINS = {
@@ -300,7 +296,6 @@ const SHOP_VIEW: Partial<Record<(typeof SHOP_IDS)[number], number>> = {
 /** The company house, with its dropped furniture and posters and the company's desk fleet and colours. */
 function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
   const company = ctx.companies.find((c) => c.id === companyOfRoom(id));
-  const scope = beginTickScope();
   const passage = housePassage(ctx.map);
   const built = withTicks(() =>
     buildHq({
@@ -310,7 +305,6 @@ function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
     }),
   );
   const hq = built.value;
-  endTickScope(scope, hq.room.group);
   // The stairs up to the common room, in the south wall (`u`): on the floor tile in front of it.
   for (const [sx, sy] of ctx.map.find("u")) {
     const [rx, rz] = hq.tile(sx, sy);
