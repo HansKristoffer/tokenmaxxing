@@ -16,7 +16,6 @@ import {
   WEEKLY_COINS,
   weeklyCoins,
   weeklyProgress,
-  weekStart,
 } from "../src/quests.ts";
 import { addDays } from "../src/range.ts";
 
@@ -165,9 +164,6 @@ test("a day pays the tiers of what's done", () => {
 });
 
 test("the weekly quest: seeded by the week, 75 coins at its target, 15 for the weeks before 2 Nov", () => {
-  expect(weekStart("2026-10-26")).toBe("2026-10-26");
-  expect(weekStart("2026-11-01")).toBe("2026-10-26");
-  expect(weekStart("2026-11-02")).toBe("2026-11-02");
   const week = (id: string) => {
     for (let i = 0; ; i++) {
       const w = addDays("2026-10-26", i * 7);

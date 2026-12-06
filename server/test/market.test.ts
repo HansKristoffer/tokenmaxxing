@@ -8,7 +8,8 @@ import {
   MARKET_TTL,
   parsePrice,
 } from "@tokenmaxxing/core/market.ts";
-import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
+import { lineup } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { deleteUser } from "../src/town/admin.ts";
@@ -114,7 +115,7 @@ describe("putting something on display", () => {
   });
 
   test("a numbered edition goes by its copy, and the number goes with it", async () => {
-    const e = lineup(weekOf(NOW))[0]!;
+    const e = lineup(raidWeekAt(NOW))[0]!;
     await gift(1, 5000);
     const first = (await buyEdition(sql, 1, e.id, NOW)).n;
     await buyEdition(sql, 1, e.id, NOW);

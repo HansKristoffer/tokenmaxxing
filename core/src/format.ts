@@ -1,3 +1,5 @@
+import { pad2 } from "./range.ts";
+
 const LEVEL_TITLES = [
   "Newcomer",
   "Prompt Intern",
@@ -102,16 +104,14 @@ export function clock(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  const ss = String(s % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+  const ss = pad2(s % 60);
+  return h > 0 ? `${h}:${pad2(m)}:${ss}` : `${m}:${ss}`;
 }
 
 /** "3d 04:12:55", "04:12:55": what's left till `at`, to the second. */
 export function countdown(at: number, now = Date.now()): string {
   const s = Math.max(0, Math.floor((at - now) / 1000));
-  const hms = [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
+  const hms = [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].map(pad2).join(":");
   return s >= 86_400 ? `${Math.floor(s / 86_400)}d ${hms}` : hms;
 }
 
@@ -121,7 +121,7 @@ export const secondsUntil = (at: number, now: number): number => Math.max(0, Mat
 /** "3h 25m", or "40m" under an hour. */
 export function hoursText(hours: number): string {
   const m = Math.round(hours * 60);
-  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${pad2(m % 60)}m`;
 }
 
 /** "15 min", "1 hour", "24 hours". */

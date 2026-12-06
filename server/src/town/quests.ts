@@ -16,9 +16,8 @@ import {
   questProgress,
   weeklyCoins,
   weeklyProgress,
-  weekStart,
 } from "@tokenmaxxing/core/quests.ts";
-import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
+import { addDays, dayKey, mondayOf } from "@tokenmaxxing/core/range.ts";
 import { TAVERN } from "@tokenmaxxing/core/tavern.ts";
 import { all, one, type Sql } from "../actors/shared.ts";
 import { TOKENS } from "./users.ts";
@@ -166,7 +165,7 @@ export function questPay(d: QuestData): QuestPay {
     const picks = d.picks.get(day);
     const c = d.counts.get(day) ?? EMPTY_COUNTS;
     daily.set(day, picks ? questCoins(picks, f, c, day) : 0);
-    const week = weekStart(day);
+    const week = mondayOf(day);
     tallies.set(week, [...(tallies.get(week) ?? []), tallyOf(f, picks, c)]);
   }
   let weekly = 0;
@@ -267,7 +266,7 @@ export async function questEvent(sql: Sql, userId: number, kind: unknown, key: s
 export async function questBoard(sql: Sql, userId: number, now: number): Promise<QuestBoard> {
   const today = dayKey(now);
   const picks = await freezeDay(sql, userId, today);
-  const week = weekStart(today);
+  const week = mondayOf(today);
   const data = (await loadQuestData(sql, { [userId]: week })).get(userId) ?? noQuestData();
   const f = data.facts.get(today) ?? EMPTY_DAY;
   const c = data.counts.get(today) ?? EMPTY_COUNTS;

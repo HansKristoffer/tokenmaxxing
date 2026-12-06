@@ -3,7 +3,7 @@
  * tables, no network: the server fetches the weather (`server/src/weather.ts`), the client draws all of it.
  */
 import { clamp, typedSwitch, typedSwitchGroup } from "hanzio";
-import { dayKey, pad2, worldWall } from "./range.ts";
+import { worldWall } from "./range.ts";
 
 export const AARHUS = { lat: 56.1629, lon: 10.2039 } as const;
 
@@ -67,7 +67,7 @@ export function sunTimes(
   lat = AARHUS.lat,
   lon = AARHUS.lon,
 ): { sunrise: number; sunset: number } {
-  const [y, m, d] = dayKey(ms).split("-").map(Number);
+  const { y, m, d } = worldWall(ms);
   const midnight = Date.UTC(y!, m! - 1, d!);
   let rise = midnight + 6 * 3_600_000;
   let set = midnight + 18 * 3_600_000;
@@ -156,12 +156,6 @@ export function moonPhase(ms: number): { age: number; lit: number; waxing: boole
     waxing: age < 0.5,
     name: MOON_NAMES[Math.round(age * 8) % 8]!,
   };
-}
-
-/** `HH:MM` on the Copenhagen clock (DST-correct). */
-export function clockTime(ms: number): string {
-  const { hour, minute } = worldWall(ms);
-  return `${pad2(hour)}:${pad2(minute)}`;
 }
 
 export type WeatherKind = "clear" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow";
@@ -418,8 +412,7 @@ export function sneezeAt(id: number, ms: number, pollen: number): number | null 
  */
 export const WINTER_MONTHS: readonly number[] = [12, 1, 2];
 
-const monthOf = (ms: number) => Number(dayKey(ms).slice(5, 7));
-export const isWinter = (ms: number): boolean => WINTER_MONTHS.includes(monthOf(ms));
+export const isWinter = (ms: number): boolean => WINTER_MONTHS.includes(worldWall(ms).m);
 
 /**
  * What the sky shows at `ms`: in winter, rain and storms fall as snow, and a dry day gets a light, gentle

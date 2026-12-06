@@ -1,15 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { EDITION_BASE, EDITIONS } from "../src/editions.ts";
-import {
-  CART_SPOT,
-  cartOpen,
-  editionLabel,
-  lineup,
-  PER_WEEK,
-  ROTATION,
-  underCart,
-  weekOf,
-} from "../src/merchant.ts";
+import { CART_SPOT, cartOpen, editionLabel, lineup, PER_WEEK, ROTATION, underCart } from "../src/merchant.ts";
+import { raidWeekAt } from "../src/raid.ts";
 import { addDays } from "../src/range.ts";
 import { ITEMS, isTradeable } from "../src/shop.ts";
 import { CART, isCart } from "../src/street.ts";
@@ -21,9 +13,9 @@ const cph = (day: string, hh: number, mm = 0) =>
 
 describe("the merchant's week", () => {
   test("turns over on Monday at 08:00 Copenhagen", () => {
-    expect(weekOf(cph("2026-10-19", 7, 59))).toBe("2026-10-12");
-    expect(weekOf(cph("2026-10-19", 8))).toBe("2026-10-19");
-    expect(weekOf(cph("2026-10-25", 23))).toBe("2026-10-19");
+    expect(raidWeekAt(cph("2026-10-19", 7, 59))).toBe("2026-10-12");
+    expect(raidWeekAt(cph("2026-10-19", 8))).toBe("2026-10-19");
+    expect(raidWeekAt(cph("2026-10-25", 23))).toBe("2026-10-19");
   });
 
   test("the cart is in from Thursday 08:00 until the week turns over", () => {

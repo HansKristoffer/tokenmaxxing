@@ -3,15 +3,8 @@
  * the merchant beside it calling out to anyone near, and a signpost while it's away. Clicking the
  * cart, its sign or the merchant (or E in front of them) opens the cart.
  */
-import {
-  CART_H,
-  CART_SPOT,
-  CART_W,
-  cartOpen,
-  lineup,
-  underCart,
-  weekOf,
-} from "@tokenmaxxing/core/merchant.ts";
+import { CART_H, CART_SPOT, CART_W, cartOpen, lineup, underCart } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { CART_PX, cartSprite, glow, lantern, merchantFrame, signpost } from "../art/cart.ts";
 import { C } from "../art/palette.ts";
@@ -49,7 +42,8 @@ export const merchantAt = (x: number, y: number): boolean =>
 let shown: { minute: number; cart: HTMLCanvasElement | null } = { minute: Number.NaN, cart: null };
 function cartNow(at: number): HTMLCanvasElement | null {
   const minute = Math.floor(at / 60_000);
-  if (minute !== shown.minute) shown = { minute, cart: cartOpen(at) ? cartSprite(lineup(weekOf(at))) : null };
+  if (minute !== shown.minute)
+    shown = { minute, cart: cartOpen(at) ? cartSprite(lineup(raidWeekAt(at))) : null };
   return shown.cart;
 }
 

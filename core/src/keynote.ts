@@ -7,9 +7,9 @@
  * table in `town`). `world` holds the list and sends it; live or not is the clock's, so every client agrees
  * without the server ticking anything.
  */
+import { worldDayNumber } from "./holidays.ts";
 import { findProvider, PROVIDERS } from "./launch.ts";
-import { pad2, worldWall } from "./range.ts";
-import { copenhagenDay } from "./tavern.ts";
+import { clockTime, worldWall } from "./range.ts";
 import { DIRS, type Facing } from "./world.ts";
 
 /** One scheduled event: who hosts it, when it runs (epoch ms) and where to watch it. */
@@ -93,16 +93,10 @@ export function hostAccent(host: string): string {
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "19:00" on the world's clock. */
-export function clockAt(at: number): string {
-  const w = worldWall(at);
-  return `${pad2(w.hour)}:${pad2(w.minute)}`;
-}
-
 /** "Tue 14 Oct, 19:00" on the world's clock. */
 export function dateAt(at: number): string {
   const w = worldWall(at);
-  return `${WEEKDAYS[w.weekday]!.slice(0, 3)} ${w.d} ${MONTHS[w.m - 1]}, ${clockAt(at)}`;
+  return `${WEEKDAYS[w.weekday]!.slice(0, 3)} ${w.d} ${MONTHS[w.m - 1]}, ${clockTime(at)}`;
 }
 
 /**
@@ -110,14 +104,14 @@ export function dateAt(at: number): string {
  * "on 14 Oct at 19:00" for a week or more ahead.
  */
 export function whenText(at: number, now: number): string {
-  const days = copenhagenDay(new Date(at)) - copenhagenDay(new Date(now));
+  const days = worldDayNumber(at) - worldDayNumber(now);
   const w = worldWall(at);
   let day: string;
   if (days <= 0) day = "today";
   else if (days === 1) day = "tomorrow";
   else if (days < 7) day = `on ${WEEKDAYS[w.weekday]}`;
   else day = `on ${w.d} ${MONTHS[w.m - 1]}`;
-  return `${day} at ${clockAt(at)}`;
+  return `${day} at ${clockTime(at)}`;
 }
 
 /** "in 3 days", "in 5 h", "in 25 min", "any minute": how long till `at`. */

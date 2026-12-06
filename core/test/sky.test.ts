@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { clockTime } from "../src/range.ts";
 import {
   breathShows,
-  clockTime,
   copenhagenToMs,
   fogOf,
   iceOver,

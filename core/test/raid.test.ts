@@ -23,9 +23,8 @@ import {
   rungHp,
   seatFor,
   WEEKLY_GROWTH,
-  weekOf,
 } from "../src/raid.ts";
-import { addDays, dayKey } from "../src/range.ts";
+import { addDays, dayKey, mondayOf } from "../src/range.ts";
 
 /** Noon on a world day. */
 const noon = (day: string) => dayStart(day) + 12 * 3_600_000;
@@ -36,10 +35,7 @@ const day = (n: number) => addDays(START, n);
 const raids = (days: readonly RaidDay[], now: number) => raidWeeks(days, now, START);
 
 test("weeks start on Monday, world time", () => {
-  expect(weekOf("2026-10-19")).toBe("2026-10-19");
-  expect(weekOf("2026-10-25")).toBe("2026-10-19");
-  expect(weekOf("2026-10-26")).toBe("2026-10-26");
-  expect(weekOf(START)).toBe(START);
+  expect(mondayOf(START)).toBe(START);
   // Copenhagen's midnight, in summer and in winter time.
   expect(dayKey(dayStart("2026-07-01"))).toBe("2026-07-01");
   expect(dayKey(dayStart("2026-07-01") - 1)).toBe("2026-06-30");

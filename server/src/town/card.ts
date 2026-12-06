@@ -1,9 +1,8 @@
 import { type AgentType, agentTypeOf } from "@tokenmaxxing/core/agentType.ts";
 import { PIN_MAX, type Pin } from "@tokenmaxxing/core/collection.ts";
-import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
+import { addDays, dayKey, mondayOf } from "@tokenmaxxing/core/range.ts";
 import {
   lastWeekOf,
-  mondayOf,
   REGULAR_DAY_CAP,
   REGULAR_KEEP_WEEKS,
   type Regular,

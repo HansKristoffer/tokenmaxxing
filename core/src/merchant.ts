@@ -5,7 +5,7 @@
  * what's on it all come from the clock; the server only keeps who bought which copy.
  */
 import { EDITIONS, type Edition } from "./editions.ts";
-import { OPENS_AT_HOUR, raidWeekAt } from "./raid.ts";
+import { OPENS_AT_HOUR } from "./raid.ts";
 import { worldClock } from "./range.ts";
 
 /** Editions on the cart each week. */
@@ -23,9 +23,6 @@ export const CART_SPOT = { x: 16, y: 13 } as const;
 /** The tiles it covers: three wide, two deep. The merchant stands just west of it. */
 export const CART_W = 3;
 export const CART_H = 2;
-
-/** The week `now` is in: the date of its Monday (`YYYY-MM-DD`). Before 08:00 Monday is still last week. */
-export const weekOf = (now: number): string => raidWeekAt(now);
 
 /** Whether the cart is in town. */
 export function cartOpen(now: number): boolean {

@@ -1,11 +1,5 @@
-import {
-  clockAt,
-  hostAccent,
-  type Keynote,
-  liveKeynote,
-  startsIn,
-  upcoming,
-} from "@tokenmaxxing/core/keynote.ts";
+import { hostAccent, type Keynote, liveKeynote, startsIn, upcoming } from "@tokenmaxxing/core/keynote.ts";
+import { clockTime } from "@tokenmaxxing/core/range.ts";
 import type { CSSProperties } from "react";
 import { useKeynotes } from "../game/keynote.ts";
 import { useOutage } from "../game/picnic.ts";
@@ -69,7 +63,7 @@ export function KeynotePanel() {
               </p>
               <h3>{k.title}</h3>
               <p className="muted small">
-                {k.host} · {clockAt(k.startsAt)} to {clockAt(k.endsAt)} in town (Copenhagen)
+                {k.host} · {clockTime(k.startsAt)} to {clockTime(k.endsAt)} in town (Copenhagen)
               </p>
               <a href={k.url} target="_blank" rel="noreferrer">
                 {live ? "Watch the stream ↗" : "The stream ↗"}

@@ -7,7 +7,6 @@
 import { sumBy } from "hanzio";
 import { compact, plural } from "./format.ts";
 import { random } from "./games/random.ts";
-import { addDays } from "./range.ts";
 
 /**
  * The first world day paid by these rules. Every day before it keeps the old rule (`legacyQuestCoins`), so
@@ -353,12 +352,6 @@ const WEEKLY = [
     value: (d: DayTally[]) => d.reduce((s, x) => s + x.cleared, 0),
   },
 ] as const;
-
-/** The Monday of the week `day` is in (`YYYY-MM-DD`). */
-export function weekStart(day: string): string {
-  const dow = new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 = Sunday
-  return addDays(day, -((dow + 6) % 7));
-}
 
 export interface WeeklyProgress {
   week: string;

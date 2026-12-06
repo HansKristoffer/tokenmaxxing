@@ -1,5 +1,5 @@
 /** The regulars' plaques: minutes spent in the Tavern, counted for the week's top five. */
-import { addDays } from "./range.ts";
+import { addDays, mondayOf } from "./range.ts";
 
 /** Most minutes that count for one player in a world day: sitting there all day earns no more. */
 export const REGULAR_DAY_CAP = 180;
@@ -9,13 +9,6 @@ export const REGULAR_MIN = 30;
 export const REGULARS_TOP = 5;
 /** Rows older than this many weeks are dropped. */
 export const REGULAR_KEEP_WEEKS = 8;
-
-/** The Monday of the week containing the `YYYY-MM-DD` world day: the board starts over there. */
-export function mondayOf(day: string): string {
-  const at = new Date(`${day}T00:00:00Z`);
-  at.setUTCDate(at.getUTCDate() - ((at.getUTCDay() + 6) % 7));
-  return at.toISOString().slice(0, 10);
-}
 
 /** Last week's Monday to Sunday, for the week before the one `day` is in. */
 export function lastWeekOf(day: string): { from: string; to: string } {
