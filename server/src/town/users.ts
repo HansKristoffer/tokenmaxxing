@@ -40,6 +40,16 @@ export async function userById(sql: Sql, id: number): Promise<UserRow> {
   );
 }
 
+/** The names of `userIds`, by id; a deleted account has none. */
+export async function namesOf(sql: Sql, userIds: Iterable<number>): Promise<Record<number, string>> {
+  const rows = await all<{ id: number; name: string }>(
+    sql,
+    "SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?))",
+    JSON.stringify([...userIds]),
+  );
+  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
+}
+
 /** Tokens counted everywhere: input, output, cache writes and cache reads (a `usage_daily` row). */
 export const TOKENS = "input + output + cache_creation + cache_read";
 

@@ -16,7 +16,8 @@ import {
   waiting,
 } from "@tokenmaxxing/core/tournament.ts";
 import { UserError } from "rivetkit";
-import { all, one, type Sql } from "../actors/shared.ts";
+import { one, type Sql } from "../actors/shared.ts";
+import { namesOf } from "./users.ts";
 
 /**
  * The basement's tournament board (`core/tournament.ts` has the rules). One table, one live bracket at a
@@ -56,15 +57,6 @@ const live = (sql: Sql): Promise<Row | undefined> =>
 
 const idsOf = (r: Row): number[] => JSON.parse(r.players) as number[];
 
-async function names(sql: Sql, ids: number[]): Promise<Record<number, string>> {
-  const rows = await all<{ id: number; name: string }>(
-    sql,
-    "SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?))",
-    JSON.stringify(ids),
-  );
-  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
-}
-
 const gameName = (g: GameId): string => GAMES[g]?.name ?? g;
 
 /** A player's name for a line; a seat nobody holds (a bye or a deleted account) reads as "?". */
@@ -97,7 +89,7 @@ async function tick(sql: Sql, now: number, lines: string[]): Promise<Row | undef
     now,
     row.id,
   );
-  const who = await names(sql, players);
+  const who = await namesOf(sql, players);
   const first = waiting(bracket)
     .map((m) => `${nameIn(who, m.a)} vs ${nameIn(who, m.b)}`)
     .join(", ");
@@ -118,7 +110,7 @@ export async function board(sql: Sql, now: number): Promise<TournamentBoard & Re
   const ids = new Set<number>();
   if (row) for (const id of idsOf(row)) ids.add(id);
   if (done?.winner) ids.add(done.winner);
-  const who = await names(sql, [...ids]);
+  const who = await namesOf(sql, ids);
   const champ: Champion | null = done?.winner
     ? { userId: done.winner, name: who[done.winner] ?? "?", game: done.game, at: done.updated_at }
     : null;
@@ -219,7 +211,7 @@ export async function matchResult(
   const next = report(JSON.parse(row.bracket!) as Bracket, a, b, winners[0]!);
   if (!next) return { lines };
   const champ = champion(next);
-  const who = await names(sql, idsOf(row));
+  const who = await namesOf(sql, idsOf(row));
   const loser = winners[0] === a ? b : a;
   if (champ !== null) {
     await sql.execute(

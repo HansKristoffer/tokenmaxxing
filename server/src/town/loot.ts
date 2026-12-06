@@ -15,6 +15,7 @@ import type { Client } from "rivetkit/client";
 import type { registry } from "../actors/registry.ts";
 import { all, main, notify, type Sql, type TxSql } from "../actors/shared.ts";
 import { giveItem } from "./coins.ts";
+import { namesOf } from "./users.ts";
 
 /**
  * `RAID_LOOT_BOOST`, for dev and testing only: every drop's odds times this (checked at boot by
@@ -119,15 +120,13 @@ export async function announceLoot(
     (d) => baseOdds(d.item),
   ).slice(0, NEWS_MAX);
   if (shown.length === 0) return;
-  const names = await all<{ id: number; name: string }>(
+  const names = await namesOf(
     sql,
-    "SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?))",
-    JSON.stringify([...new Set(shown.map((d) => d.userId))]),
+    shown.map((d) => d.userId),
   );
-  const nameOf = new Map(names.map((u) => [u.id, u.name]));
   const news: LootNews[] = shown.map((d) => ({
     userId: d.userId,
-    name: nameOf.get(d.userId) ?? "Someone",
+    name: names[d.userId] ?? "Someone",
     item: d.item,
     rung: d.rung,
     odds: d.odds,

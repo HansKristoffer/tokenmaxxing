@@ -9,6 +9,7 @@ import { UserError } from "rivetkit";
 import { all, one, type Sql, type TxSql } from "../actors/shared.ts";
 import { secureRandom } from "./cases.ts";
 import { afford, ledgerAdd, type WalletCache } from "./coins.ts";
+import { namesOf } from "./users.ts";
 
 /**
  * The stakes of a round, taken from the wallet when placed. One row per player per round; the world
@@ -95,14 +96,17 @@ export async function rouletteResolve(
         round,
       );
       const pocket = spinPocket(rand);
+      const names = await namesOf(
+        tx,
+        rows.map((r) => r.userId),
+      );
       const results: RouletteOutcome[] = [];
       for (const r of rows) {
         const s = settle(JSON.parse(r.bets) as Bet[], pocket);
         if (s.payout > 0) await ledgerAdd(tx, r.userId, s.payout, "roulette", "roulette:win", now);
-        const player = await one<{ name: string }>(tx, "SELECT name FROM users WHERE id = ?", r.userId);
         results.push({
           userId: r.userId,
-          name: player?.name ?? "Someone",
+          name: names[r.userId] ?? "Someone",
           staked: s.staked,
           payout: s.payout,
         });

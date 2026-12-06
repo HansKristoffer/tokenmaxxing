@@ -207,7 +207,7 @@ import { brand, push, pushOffice, pushPlayers } from "../town/sync.ts";
 import { giveTicket } from "../town/tickets.ts";
 import * as tourney from "../town/tournament.ts";
 import { trophyStep } from "../town/trophy-awards.ts";
-import { levelOf, lookOf, type PlayerCore, playerCores, userById } from "../town/users.ts";
+import { levelOf, lookOf, namesOf, type PlayerCore, playerCores, userById } from "../town/users.ts";
 import { parseBio, parseCompanyName, parseUserName, parseWebsite } from "../validate.ts";
 import type { registry } from "./registry.ts";
 import {
@@ -2257,13 +2257,4 @@ async function offerTo(sql: Sql, userId: number, fromId: unknown, now: number): 
 /** Town-wide lines from the tournament board (a toast that opens it, and the chat). */
 async function tellTown(c: { client(): Client }, lines: string[]): Promise<void> {
   for (const line of lines) await announceTown(c.client(), line, "tournament");
-}
-
-async function namesOf(sql: Sql, userIds: number[]): Promise<Record<number, string>> {
-  const rows = await all<{ id: number; name: string }>(
-    sql,
-    "SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?))",
-    JSON.stringify(userIds),
-  );
-  return Object.fromEntries(rows.map((r) => [r.id, r.name]));
 }
