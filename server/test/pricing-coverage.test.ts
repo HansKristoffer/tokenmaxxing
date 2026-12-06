@@ -9,7 +9,7 @@ import { PricingCache } from "../src/pricing.ts";
  * gets that correction, so the snapshot needs its own guard.
  *
  * Add a model here when it first shows up in traffic. A failure means
- * `bun run scripts/vendor-pricing.ts`.
+ * `bun run vendor:pricing`.
  */
 const MODELS_SEEN_IN_TRAFFIC = [
   // Claude Code
