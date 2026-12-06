@@ -7,7 +7,6 @@
 
 import { daysFrom, near } from "./holidays.ts";
 import { worldWall } from "./range.ts";
-import type { Weather } from "./sky.ts";
 
 // MARK: The julekalender
 
@@ -76,18 +75,6 @@ export function julefrokostOn(ms: number): boolean {
 /** Tonight's dish: the menu walked by the day of the month. */
 export const julefrokostDish = (ms: number): string =>
   JULEFROKOST_MENU[worldWall(ms).d % JULEFROKOST_MENU.length]!;
-
-// MARK: Snow
-
-/**
- * December's sky: snow over the whole town all month, whatever the real weather. A fall that's already
- * heavier stays as it is; fog, rain and dry days become a steady fall. The wind and the clouds stay real.
- */
-export function decemberSnow(weather: Weather, ms: number): Weather {
-  if (worldWall(ms).m !== 12) return weather;
-  const intensity = weather.kind === "snow" ? Math.max(0.4, weather.intensity) : 0.4;
-  return { ...weather, kind: "snow", intensity };
-}
 
 // MARK: Julemarked
 
