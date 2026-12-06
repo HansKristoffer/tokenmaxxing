@@ -27,6 +27,8 @@ import { festiveInTown } from "../../game/festive.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { glow, liveModel, Model, toon } from "../kit/kit.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#b3262e";
 const RED_DARK = "#8c1d24";
@@ -292,9 +294,7 @@ type Keys = { orn: string; gifts: number; snow: number; lights: string };
  * is on, merged into a few meshes. The parts that change through the days (ornaments, gifts, snowmen, lit bulbs)
  * are rebuilt when their count does, a handful of times a window. Everything is taken down when the window closes.
  */
-export class Christmas3d {
-  readonly group = new THREE.Group();
-  private built = false;
+export class Christmas3d extends Seasonal<true> {
   private parts = new Map<string, Model>();
   private keys: Keys = { orn: "", gifts: -1, snow: -1, lights: "" };
   private readonly bulbs = BULB_HEX.map((c) => ({ mat: glow(c), base: new THREE.Color(c) }));
@@ -305,27 +305,21 @@ export class Christmas3d {
   private lastF: object | null = null;
   private ownSeen = -1;
   private p = 0;
+  private readonly map: GameMap;
+  private readonly toWorld: LayerCtx["toWorld"];
 
-  constructor(
-    private readonly map: GameMap,
-    private readonly toWorld: (tx: number, ty: number) => [number, number],
-  ) {
-    this.group.name = "christmas";
-    // It comes and goes with the calendar: the room's batching leaves it as it is.
-    this.group.userData.nobatch = true;
-    this.group.userData.noBake = true;
-    this.group.visible = false;
+  constructor({ map, toWorld }: LayerCtx) {
+    super("christmas");
+    this.map = map;
+    this.toWorld = toWorld;
   }
 
-  update(t: number): void {
-    const f = festiveInTown("christmas");
-    if (!f) {
-      if (this.built) this.clear();
-      this.group.visible = false;
-      return;
-    }
-    if (!this.built) this.build();
-    this.group.visible = true;
+  protected on(): boolean {
+    return festiveInTown("christmas") !== null;
+  }
+
+  protected show(_: true, { t }: LiveFrame): void {
+    const f = festiveInTown("christmas")!;
     const own = ownHearts();
     if (f !== this.lastF || own !== this.ownSeen) {
       this.lastF = f;
@@ -346,8 +340,10 @@ export class Christmas3d {
     if (this.star) this.star.scale.setScalar(own >= 3 || eve ? 1.25 + 0.1 * Math.sin(t * 3) : 1);
   }
 
-  private build(): void {
-    this.built = true;
+  protected build(): true {
+    this.parts.clear();
+    this.lastF = null;
+    this.keys = { orn: "", gifts: -1, snow: -1, lights: "" };
     this.spots = { doors: wreathSpots(this.map), nisser: nisseSpots(this.map) };
     const props = new Model();
 
@@ -396,6 +392,7 @@ export class Christmas3d {
     this.star.position.set(tx, 2.4, tz);
     this.group.add(this.star);
     this.group.traverse(markScenery);
+    return true;
   }
 
   /** Replaces the part called `name` with a freshly built one (merged), or removes it when `make` returns null. */
@@ -551,21 +548,5 @@ export class Christmas3d {
       // The index feeds `bulbHash`; the garland offset keeps the indices of different garlands apart.
       return { at: new THREE.Vector3(x, y, z), i: k + gi * 40 };
     });
-  }
-
-  private clear(): void {
-    for (const c of [...this.group.children]) {
-      this.group.remove(c);
-      disposeObject(c);
-    }
-    this.parts.clear();
-    this.star = null;
-    this.built = false;
-    this.lastF = null;
-    this.keys = { orn: "", gifts: -1, snow: -1, lights: "" };
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }

@@ -3,6 +3,7 @@ import { TRUCK } from "@tokenmaxxing/core/jdag.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -50,7 +51,7 @@ function drawn2D(): { at: [number, number] | null; signed: boolean } {
 
 test("the 2D and the 3D truck are in the same place, signed only once parked, and gone in June", () => {
   Object.assign(world, { room: "town", map });
-  const truck = new Truck3d(toWorld);
+  const truck = new Truck3d(layerAt(toWorld));
   const middle = (TRUCK.w - 1) / 2;
 
   setSystemTime(PARKED);
@@ -76,7 +77,7 @@ test("the 2D and the 3D truck are in the same place, signed only once parked, an
 
 test("the 3D truck is a handful of meshes", () => {
   let meshes = 0;
-  new Truck3d(toWorld).group.traverse((o) => {
+  new Truck3d(layerAt(toWorld)).group.traverse((o) => {
     if ((o as { isMesh?: boolean }).isMesh) meshes++;
   });
   expect(meshes).toBeLessThanOrEqual(16);

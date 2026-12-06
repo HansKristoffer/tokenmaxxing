@@ -27,7 +27,8 @@ import { skyNow } from "../../game/sky.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model, toon } from "../kit/kit.ts";
-import type { Sign } from "../rooms/rooms.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 /**
  * Påske in the 3D town (`core/src/paaske.ts`; the 2D one is `game/paaske.ts`, and both ask it what is out and
@@ -379,29 +380,24 @@ interface Built {
 /** Flowers come up in this many waves. */
 const WAVES = 8;
 
-export class Paaske3d {
-  readonly group = new THREE.Group();
-  private built: Built | null = null;
+export class Paaske3d extends Seasonal<Built> {
+  /** Built after the room is batched, outside its group. */
+  static readonly afterBatch = true;
+  private readonly map: GameMap;
+  private readonly toWorld: LayerCtx["toWorld"];
 
-  constructor(
-    private readonly map: GameMap,
-    private readonly toWorld: (tx: number, ty: number) => [number, number],
-  ) {
-    this.group.name = "paaske";
-    this.group.userData.nobatch = true;
-    this.group.visible = false;
+  constructor({ map, toWorld }: LayerCtx) {
+    super("paaske");
+    this.map = map;
+    this.toWorld = toWorld;
   }
 
-  update(t: number): void {
-    const intensity = paaskeNow();
-    if (intensity === null) {
-      if (this.built) this.clear();
-      this.group.visible = false;
-      return;
-    }
-    this.built ??= this.build();
-    const built = this.built;
-    this.group.visible = true;
+  protected on(): boolean {
+    return paaskeNow() !== null;
+  }
+
+  protected show(built: Built, { t }: LiveFrame): void {
+    const intensity = paaskeNow()!;
     paaskeTick();
 
     // Flowers come up wave by wave.
@@ -475,7 +471,7 @@ export class Paaske3d {
     for (const [k, o] of b.eggs.items) o.visible = left.has(k);
   }
 
-  private build(): Built {
+  protected build(): Built {
     const { map, toWorld } = this;
     const group = new THREE.Group();
     group.name = "paaske-scene";
@@ -540,21 +536,5 @@ export class Paaske3d {
       walkers,
       follower,
     };
-  }
-
-  private clear(): void {
-    const b = this.built;
-    if (!b) return;
-    this.group.remove(b.group);
-    disposeObject(b.group);
-    if (b.eggs) {
-      this.group.remove(b.eggs.root);
-      disposeObject(b.eggs.root);
-    }
-    this.built = null;
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }

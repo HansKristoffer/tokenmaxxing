@@ -5,6 +5,7 @@ import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -99,7 +100,7 @@ test("the 2D tree is drawn in the window, and nothing is the rest of the year", 
 
 test("the 3D town builds Christmas only in the window, in a handful of meshes, and takes it down after", () => {
   Object.assign(world, { room: "town", map });
-  const town = new Christmas3d(map, toWorld);
+  const town = new Christmas3d(layerAt(toWorld, map));
   const meshes = () => {
     let n = 0;
     town.group.traverse((o) => {
@@ -108,17 +109,17 @@ test("the 3D town builds Christmas only in the window, in a handful of meshes, a
     return n;
   };
   setSystemTime(JUNE);
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(false);
   expect(meshes()).toBe(0);
   setSystemTime(DEC22);
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
   // Batched: the whole decorated square, the doors and the lamps are far fewer meshes than things.
   expect(meshes()).toBeGreaterThan(5);
   expect(meshes()).toBeLessThan(160);
   setSystemTime(JUNE);
-  town.update(1);
+  town.update(frameAt(1));
   expect(town.group.visible).toBe(false);
   expect(meshes()).toBe(0);
   town.dispose();

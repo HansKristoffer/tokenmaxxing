@@ -1,6 +1,9 @@
 import { expect } from "bun:test";
-import type * as THREE from "three";
+import { type GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
+import * as THREE from "three";
 import { Pen } from "../src/art/pixels.ts";
+import type { LiveFrame } from "../src/render3d/rooms/rooms.ts";
+import type { LayerCtx } from "../src/render3d/town/seasonal3d.ts";
 
 /** Every row is a line of `pal`'s characters (or `.`), no wider than `width` (16, the character's frame). */
 export const checkRows = (what: string, rows: readonly string[], pal: Record<string, string>, width = 16) => {
@@ -37,3 +40,14 @@ export const countMeshes = (o: THREE.Object3D): number => {
   });
   return n;
 };
+
+/** What a 3D town layer is built from, in a test: tiles to world units, the map (the town by default), an empty scene. */
+export const layerAt = (toWorld: LayerCtx["toWorld"], map: GameMap = MAPS.town): LayerCtx => ({
+  map,
+  toWorld,
+  scene: new THREE.Group(),
+});
+
+/** A frame `t` seconds in, for a layer's `update`, with the player at `me` (world x, z) or away. */
+export const frameAt = (t: number, me: [number, number] | null = null): LiveFrame =>
+  ({ t, now: t * 1000, dt: 0.016, me, calm: false, density: 1 }) as unknown as LiveFrame;

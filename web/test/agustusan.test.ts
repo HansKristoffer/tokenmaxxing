@@ -11,6 +11,7 @@ import {
 import { COSTUMES } from "@tokenmaxxing/core/costumes.ts";
 import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // A real (map-backed) localStorage: the headless stub forgets, and the medals are kept in it.
@@ -119,10 +120,10 @@ test("E on the start flag says the race is on; elsewhere on the square is not a 
 });
 
 test("the 3D scenery is a handful of meshes however many flags, builds on the first frame and goes with the theme", () => {
-  const scene = new Agustusan3d(toWorld);
+  const scene = new Agustusan3d(layerAt(toWorld));
   // Nothing is built in the constructor.
   expect(scene.group.children.length).toBe(0);
-  scene.update(0);
+  scene.update(frameAt(0));
   expect(scene.group.visible).toBe(true);
   let meshes = 0;
   scene.group.traverse((o) => {

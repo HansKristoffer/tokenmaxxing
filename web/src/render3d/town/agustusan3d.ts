@@ -18,7 +18,8 @@ import { skyNow } from "../../game/sky.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { canvasTexture, Model, toon } from "../kit/kit.ts";
-import type { Sign } from "../rooms/rooms.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#d8283a";
 const RED_D = "#a81d2c";
@@ -390,28 +391,20 @@ interface Built {
  * more goes up. The gate, the lomba props and the tumpeng show on their own days. Nothing here is pickable or a
  * block: the game's input blocks the prop tiles.
  */
-export class Agustusan3d {
-  readonly group = new THREE.Group();
-  private built: Built | null = null;
+export class Agustusan3d extends Seasonal<Built> {
+  private readonly toWorld: At;
 
-  constructor(private readonly toWorld: At) {
-    this.group.name = "agustusan";
-    this.group.userData.nobatch = true;
-    // Empty when the room is baked, it would be put to sleep (hidden, its matrices frozen) as a quiet group.
-    this.group.userData.noBake = true;
-    this.group.visible = false;
+  constructor({ toWorld }: LayerCtx) {
+    super("agustusan");
+    this.toWorld = toWorld;
   }
 
-  update(t: number): void {
-    const a = agustusanNow();
-    if (!a) {
-      if (this.built) this.clear();
-      this.group.visible = false;
-      return;
-    }
-    this.group.visible = true;
-    this.built ??= this.build();
-    const b = this.built;
+  protected on(): boolean {
+    return agustusanNow() !== null;
+  }
+
+  protected show(b: Built, { t }: LiveFrame): void {
+    const a = agustusanNow()!;
     if (b.flagsUp !== a.up) this.raise(b, a.flags, a.up);
     b.gate.visible = a.stand.gapura;
     b.lomba.visible = a.stand.lomba;
@@ -429,7 +422,7 @@ export class Agustusan3d {
       s.rotation.z = biting ? Math.sin(t * 7 + i * 1.7) * 0.28 : Math.sin(t * 1.2 + i) * 0.05;
   }
 
-  private build(): Built {
+  protected build(): Built {
     const root = new THREE.Group();
     const w = this.toWorld;
     const years = anniversary(skyNow());
@@ -527,17 +520,5 @@ export class Agustusan3d {
         { key: "agustusan-karung", at: at(SACK.start, 2.7), kind: "label", text: "🏁 Balap karung" },
       );
     return out;
-  }
-
-  private clear(): void {
-    if (this.built) {
-      this.group.remove(this.built.root);
-      disposeObject(this.built.root);
-    }
-    this.built = null;
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }

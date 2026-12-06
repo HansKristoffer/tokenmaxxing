@@ -3,6 +3,7 @@ import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
 import { NYTAR_CHAIR, NYTAR_CLOCK, NYTAR_NPC, NYTAR_TABLE } from "@tokenmaxxing/core/nytar.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -40,7 +41,7 @@ test("the theme is on by the pin, in the town, and its tiles block", () => {
 
 test("the 3D props stand on their tiles, in a few meshes, and go when the theme goes", () => {
   Object.assign(world, { room: "town", map });
-  const town = new Nytar3d(toWorld);
+  const town = new Nytar3d(layerAt(toWorld));
   expect(town.group.visible).toBe(false);
   town.update(frame(1));
   expect(town.group.visible).toBe(true);

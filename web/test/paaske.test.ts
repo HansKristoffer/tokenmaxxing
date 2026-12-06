@@ -2,6 +2,7 @@ import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
 import { EGGS_PER_DAY, FARMER_TILE, FROKOST, PAASKE_FARMER } from "@tokenmaxxing/core/paaske.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -73,8 +74,8 @@ test("Gudrun blocks you; her stall, the table and open grass do not", () => {
 test("walking over an egg picks it up once, counts it, and the 3D egg goes with it", () => {
   setSystemTime(SATURDAY);
   standAt(9, 5);
-  const town = new Paaske3d(map, toWorld);
-  town.update(0);
+  const town = new Paaske3d(layerAt(toWorld, map));
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
   const shown3d = () => {
     let n = 0;
@@ -95,11 +96,11 @@ test("walking over an egg picks it up once, counts it, and the 3D egg goes with 
   standAt(egg.x, egg.y);
   paaske.paaskeTick();
   expect(paaske.huntNow().found).toBe(1);
-  town.update(0);
+  town.update(frameAt(0));
   expect(shown3d()).toBe(EGGS_PER_DAY - 1);
   // The window ends: the 3D scene goes, geometry and all.
   setSystemTime(JUNE);
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(false);
   expect(town.group.children).toHaveLength(0);
 });
