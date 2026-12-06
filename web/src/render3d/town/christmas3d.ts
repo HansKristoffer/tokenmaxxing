@@ -22,7 +22,8 @@ import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { christmasNow, ownHearts } from "../../game/christmas.ts";
+import { ownHearts } from "../../game/christmas.ts";
+import { festiveInTown } from "../../game/festive.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { glow, liveModel, Model, toon } from "../kit/kit.ts";
@@ -317,7 +318,7 @@ export class Christmas3d {
   }
 
   update(t: number): void {
-    const f = christmasNow();
+    const f = festiveInTown("christmas");
     if (!f) {
       if (this.built) this.clear();
       this.group.visible = false;

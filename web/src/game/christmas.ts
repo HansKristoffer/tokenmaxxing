@@ -1,6 +1,6 @@
 /**
  * Christmas in the 2D town (`core/src/christmas.ts` has where everything is; the 3D one is
- * `render3d/town/christmas3d.ts`, and both ask `christmasNow()`): the tree growing ornaments through the days, the
+ * `render3d/town/christmas3d.ts`, and both ask `festiveInTown("christmas")`): the tree growing ornaments through the days, the
  * gift pile, wreaths and nisser on the doorsteps, candy-cane lamp posts, lights between the square's lamps, snowmen,
  * and the lights' glow after dark. The one thing a player does is hang a julehjerte on the tree, once a day, kept
  * in `localStorage` (a cosmetic that only they see). `?theme=christmas&day=12-22` shows it.
@@ -8,14 +8,12 @@
 import {
   blocksTile,
   bulbHash,
-  type DoorSpot,
   eveOn,
   GARLANDS,
   GIFT_TILES,
   garlandLit,
   giftLine,
   giftsShown,
-  type NisseSpot,
   nisseSpots,
   ORNAMENTS,
   ornamentsShown,
@@ -46,14 +44,16 @@ import {
   wreathSprite,
 } from "../art/christmas.ts";
 import { C } from "../art/palette.ts";
+import { perObject } from "../art/pixels.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
-import { festiveNow } from "./festive.ts";
+import { festiveInTown } from "./festive.ts";
 import type { Frame } from "./frame.ts";
 import { inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { candlesLit } from "./halloween.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
 
 /** The gift pile's box positions, in the order they fill: x and y offsets within a tile. */
@@ -65,18 +65,10 @@ const SLOTS: [number, number][] = [
 ];
 
 /** Christmas in play in the town now (the theme is on and we are in the square's room), or null. */
-export const christmasNow = (): Festive | null => {
-  if (world.room !== "town") return null;
-  const f = festiveNow();
-  return f?.id === "christmas" ? f : null;
-};
+const christmasNow = (): Festive | null => festiveInTown("christmas");
 
-let spots: { map: GameMap; wreaths: DoorSpot[]; nisser: NisseSpot[] } | null = null;
-function placed(): NonNullable<typeof spots> {
-  if (spots?.map !== world.map)
-    spots = { map: world.map, wreaths: wreathSpots(world.map), nisser: nisseSpots(world.map) };
-  return spots;
-}
+const spotsOf = perObject((map: GameMap) => ({ wreaths: wreathSpots(map), nisser: nisseSpots(map) }));
+const placed = () => spotsOf(world.map);
 
 /** The tree's trunk and Knud's tile are not walked through. */
 export const blocksChristmas = (x: number, y: number): boolean => christmasNow() !== null && blocksTile(x, y);
@@ -284,7 +276,7 @@ export function drawChristmas(f: Frame): void {
 }
 
 /** The lights' glow, over the night's tint (`drawLight`), at `strength` (the lamps'). In world space. */
-export function lightChristmas(g: CanvasRenderingContext2D, strength: number, now: number): void {
+function lightChristmas(g: CanvasRenderingContext2D, strength: number, now: number): void {
   const c = christmasNow();
   if (!c) return;
   const p = progress(c);
@@ -343,3 +335,12 @@ export function lightChristmas(g: CanvasRenderingContext2D, strength: number, no
     }
   }
 }
+
+export const christmas: TownEvent = {
+  draw: drawChristmas,
+  light: lightChristmas,
+  blocks: blocksChristmas,
+  unsent: true,
+  avoid: "click",
+  interact: christmasInteract,
+};

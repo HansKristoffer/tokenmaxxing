@@ -11,6 +11,7 @@ import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { sendHeks } from "./midsommer.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
 
 /** The bonfire now, in town: asked once a second (it changes on the minute). */
@@ -42,19 +43,26 @@ export function drawBonfire(f: Frame): void {
 }
 
 /** The fire's glow, over the night's tint (`drawLight`), in world space. It shows by day too, faintly. */
-export function lightBonfire(g: CanvasRenderingContext2D, strength: number, now: number): void {
+function lightBonfire(g: CanvasRenderingContext2D, strength: number, now: number): void {
   if (bonfireNow() !== "lit") return;
   const k = flicker(now, 7);
   drawGlow(g, left() + FIRE_AT[0], top() + FIRE_AT[1], 46 * k, "255,150,60", (0.35 + 0.6 * strength) * k);
 }
 
-export const blocksBonfire = (x: number, y: number): boolean =>
-  world.room === "town" && isBonfire(x, y, skyNow());
+const blocksBonfire = (x: number, y: number): boolean => world.room === "town" && isBonfire(x, y, skyNow());
 
 /** E on the bonfire. False when there's none. */
-export function bonfireInteract(x: number, y: number): boolean {
+function bonfireInteract(x: number, y: number): boolean {
   const state = bonfireNow();
   if (!state || !isBonfire(x, y, skyNow())) return false;
   hud.set({ dialog: sendHeks(state) ?? bonfireSays(state) });
   return true;
 }
+
+export const sankthans: TownEvent = {
+  draw: drawBonfire,
+  light: lightBonfire,
+  dusk: true,
+  blocks: blocksBonfire,
+  interact: bonfireInteract,
+};

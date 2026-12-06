@@ -32,36 +32,27 @@ import {
 import { conn } from "../net.ts";
 import { tossLanded } from "../render3d/town/world-logic.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
-import { agustusanInteract, blocksAgustusan } from "./agustusan.ts";
 import { basementInteract } from "./basement.ts";
-import { befrielsenInteract, blocksBefrielsen, routeAround } from "./befrielsen.ts";
 import { camera, viewHooks, zoom } from "./camera.ts";
 import { chalkboardText } from "./chalkboard.ts";
-import { blocksChristmas, christmasInteract } from "./christmas.ts";
 import { clocksText } from "./clocks.ts";
-import { barrelInteract, blocksBarrel } from "./fastelavn.ts";
-import { festiveNpcAt, talkToFestiveNpc } from "./festive-npc.ts";
 import { bindGhost, recordTake, tickGhost } from "./furniture.ts";
 import { gameHits } from "./games.ts";
 import { blocksGrave, graveInteract } from "./graveyard.ts";
 import { buildingAt, companyOnPlot, doorOf, peekHits } from "./houses.ts";
-import { blocksTruck, truckInteract } from "./jdag.ts";
 import { keynoteInteract } from "./keynote.ts";
 import { chipHits, signHits } from "./labels.ts";
 import { blocksLaunch, launchInteract } from "./launch.ts";
 import { merchantAt, openCart } from "./merchant.ts";
 import { setHover } from "./near.ts";
-import { nytarBlocks, nytarInteract } from "./nytar.ts";
-import { blocksPaaske, paaskeInteract } from "./paaske.ts";
 import { myPetTile } from "./pets.ts";
 import { picnicSeat } from "./picnic.ts";
 import { seated, sit, standUp } from "./raidseat.ts";
-import { blocksBonfire, bonfireInteract } from "./sankthans.ts";
-import { blocksSpooky, spookyInteract } from "./spooky.ts";
 import { pickTile } from "./stage.ts";
 import { statueText } from "./statue.ts";
 import { blocksStep, streetInteract } from "./street.ts";
 import { bandInteract } from "./tavern-band.ts";
+import { TOWN_EVENTS } from "./town-events.ts";
 import { interactAnimal, interactTownProp } from "./town-life.ts";
 import { openTrophies } from "./trophies.ts";
 import { type Turning, turnStep } from "./turn.ts";
@@ -277,8 +268,13 @@ export function goToShopDoor(shop: ShopId): boolean {
   return true;
 }
 
-/** Where a walk goes round: the festive props and the festive NPC (the way a step onto them is no step). */
-const avoidProps = (x: number, y: number): boolean => blocksAgustusan(x, y) || festiveNpcAt(x, y);
+/** Where a walk goes round: what the seasonal things that ask for it block (`TownEvent.avoid`). */
+const avoiding =
+  (click: boolean) =>
+  (x: number, y: number): boolean =>
+    TOWN_EVENTS.some((e) => (e.avoid === "always" || (click && e.avoid === "click")) && e.blocks?.(x, y));
+const avoidProps = avoiding(false);
+const avoidOnClick = avoiding(true);
 
 /** The next leg of the trip to `heading`: the shop's door in town, otherwise this room's way out. */
 function planTrip(me: { x: number; y: number }, shop: ShopId): void {
@@ -303,11 +299,7 @@ export function walkTo(x: number, y: number): void {
   const me = self();
   takeOnArrival = false;
   if (!me || (x === me.x && y === me.y)) return;
-  // One avoid rule for the whole walk: the festive props, the Christmas tree and Knud, and the memorial (in `routeAround`).
-  const from: [number, number] = [me.x, me.y];
-  const to: [number, number] = [x, y];
-  const avoid = (ax: number, ay: number): boolean => avoidProps(ax, ay) || blocksChristmas(ax, ay);
-  path = routeAround(route(world.map, from, to, avoid) ?? [], from, to, avoid);
+  path = route(world.map, [me.x, me.y], [x, y], avoidOnClick) ?? [];
   interactOnArrival = path.length > 0 && !world.map.walkable(x, y) && !world.map.kind(x, y).portal;
 }
 
@@ -469,8 +461,8 @@ export function updateSelf(now: number): void {
   const step = stepTarget(world.map, me.x, me.y, dir);
   const target = step.kind === "move" && blockedStep(step.x, step.y) ? { kind: "blocked" as const } : step;
   if (target.kind === "blocked") {
-    // (Christmas's tree and Knud are only the client's: the server would walk us through, so it isn't told.)
-    const ours = step.kind === "move" && blocksChristmas(step.x, step.y);
+    // (A step some seasonal things block is not told to the server, which would walk us through: `TownEvent.unsent`.)
+    const ours = step.kind === "move" && TOWN_EVENTS.some((e) => e.unsent && e.blocks?.(step.x, step.y));
     if ((me.facing !== dir || me.state !== "idle") && !ours) send(conn.step(dir));
     me.facing = dir;
     if (!interactOnArrival) path = [];
@@ -492,19 +484,7 @@ export function updateSelf(now: number): void {
 
 /** Whether a step onto (x, y) is blocked by something in the world or by a festive prop or NPC. */
 const blockedStep = (x: number, y: number): boolean =>
-  blocksStep(x, y) ||
-  blocksLaunch(x, y) ||
-  blocksTruck(x, y) ||
-  blocksBarrel(x, y) ||
-  blocksBonfire(x, y) ||
-  blocksGrave(x, y) ||
-  blocksSpooky(x, y) ||
-  blocksChristmas(x, y) ||
-  festiveNpcAt(x, y) ||
-  nytarBlocks(x, y) ||
-  blocksPaaske(x, y) ||
-  blocksBefrielsen(x, y) ||
-  blocksAgustusan(x, y);
+  blocksStep(x, y) || blocksLaunch(x, y) || blocksGrave(x, y) || TOWN_EVENTS.some((e) => e.blocks?.(x, y));
 
 /** Facing one of my own pieces: the keys that take it back or move it, shown at the bottom. */
 function updatePieceHint(me: ReturnType<typeof self>): void {
@@ -589,23 +569,16 @@ function interact(): void {
   if (interactAnimal(x, y) || interactTownProp(x, y) || bandInteract(x, y)) return;
   // E on your own clone (or its laptop) in the raid dungeon takes your seat; others' seats are not yours.
   if (world.room === "dungeon" && sit(x, y)) return;
-  // Halloween's doorsteps knock before the paper on the Tavern's step is read.
-  if (spookyInteract(x, y, me.facing)) return;
+  const seasonal = (early: boolean) =>
+    TOWN_EVENTS.some((e) => (e.early ?? false) === early && e.interact?.(x, y, me.facing, send));
+  if (seasonal(true)) return;
   if (streetInteract(me, x, y, send)) return;
   if (windmillInteract(x, y)) return;
-  if (truckInteract(x, y)) return;
-  if (barrelInteract(me.facing, x, y, send)) return;
-  if (bonfireInteract(x, y)) return;
   if (launchInteract(me)) return;
   if (graveInteract(me)) return;
   if (keynoteInteract(me)) return;
   if (merchantAt(x, y)) return void openCart();
-  if (befrielsenInteract(x, y)) return;
-  if (festiveNpcAt(x, y)) return void talkToFestiveNpc();
-  if (christmasInteract(x, y)) return;
-  if (nytarInteract(x, y)) return;
-  if (paaskeInteract(x, y)) return;
-  if (agustusanInteract(x, y)) return;
+  if (seasonal(false)) return;
   const ch = world.map.at(x, y);
   const kind = world.map.kind(x, y);
   if (world.room === "town" && ch === "~") return void hud.set({ panel: { kind: "fishing" } });

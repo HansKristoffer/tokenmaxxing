@@ -9,7 +9,7 @@ installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
-const { drawPumpkins } = await import("../src/game/halloween.ts");
+const { pumpkins } = await import("../src/game/halloween.ts");
 const { graphics } = await import("../src/settings/graphics.ts");
 const { world } = await import("../src/game/world.ts");
 const { Pumpkins } = await import("../src/render3d/town/pumpkins3d.ts");
@@ -35,7 +35,7 @@ function drawn2D(): [number, number][] {
   const items: { y: number; draw: () => void }[] = [];
   const at: [number, number][] = [];
   const g = { drawImage: (_s: unknown, x: number, y: number) => at.push([x, y]) };
-  drawPumpkins({ g, items, now: 0 } as never);
+  pumpkins.draw?.({ g, items, now: 0 } as never);
   for (const i of items) i.draw();
   return at.map(([x, y]) => [Math.floor(x / TILE), Math.floor(y / TILE)]);
 }

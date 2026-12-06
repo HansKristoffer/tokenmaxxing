@@ -24,39 +24,26 @@ import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { blanketSprite, FLAG_PX, flagSprite, heksSprite, wreathSprite } from "../art/midsommer.ts";
+import { perObject } from "../art/pixels.ts";
 import { storage } from "../storage.ts";
-import { festiveNow } from "./festive.ts";
+import { festiveInTown, festiveNow } from "./festive.ts";
 import type { Frame } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { bonfireNow } from "./sankthans.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
 
 /** The Sankt Hans intensity in town now (0.4 to 1), or 0 when the theme is not on there. */
-function midsommerNow(): number {
-  if (world.room !== "town") return 0;
-  const f = festiveNow();
-  return f?.id === "sanktHans" ? f.intensity : 0;
-}
+const midsommerNow = (): number => festiveInTown("sanktHans")?.intensity ?? 0;
 
-interface Spots {
-  map: GameMap;
-  flags: [number, number][];
-  blankets: [number, number][];
-  wreaths: [number, number][];
-}
-let spots: Spots | null = null;
+const spotsOf = perObject((map: GameMap) => ({
+  flags: flagSpots(map),
+  blankets: blanketSpots(map),
+  wreaths: wreathDoors(map),
+}));
 /** Where everything stands in the town, worked out once per map. */
-export function spotsNow(): Spots {
-  if (spots?.map !== world.map)
-    spots = {
-      map: world.map,
-      flags: flagSpots(world.map),
-      blankets: blanketSpots(world.map),
-      wreaths: wreathDoors(world.map),
-    };
-  return spots;
-}
+export const spotsNow = () => spotsOf(world.map);
 
 /** The fire's heart in world pixels, for sparks, glow and the heks's take-off. */
 const fireHeart = (): [number, number] => [(BONFIRE.x + BONFIRE.w / 2) * TILE, (BONFIRE.y + 1) * TILE - 18];
@@ -103,7 +90,7 @@ export function sendHeks(state: "pile" | "lit"): string | null {
     : "🧙🔥 Whoosh! Off she goes to Bloksbjerg, one more heks for the witches' night. Glædelig Sankt Hans!";
 }
 
-export function drawMidsommer({ g, items, now }: Frame): void {
+function drawMidsommer({ g, items, now }: Frame): void {
   const k = midsommerNow();
   if (k === 0) return;
   const s = spotsNow();
@@ -137,7 +124,7 @@ export function drawMidsommer({ g, items, now }: Frame): void {
 const SPARK = ["#ffd75e", "#ff9a3c", "#ffe9a0", "#ff6a2a"];
 
 /** Sparks over the lit fire and the tail behind the heks, and the glow-worms: over the night's tint, in world space. */
-export function lightMidsommer(g: CanvasRenderingContext2D, strength: number, now: number): void {
+function lightMidsommer(g: CanvasRenderingContext2D, strength: number, now: number): void {
   const k = midsommerNow();
   if (k === 0) return;
   const [fx, fy] = fireHeart();
@@ -181,3 +168,5 @@ export function lightMidsommer(g: CanvasRenderingContext2D, strength: number, no
     g.fillRect(Math.round(px), Math.round(py), 1, 1);
   }
 }
+
+export const midsommer: TownEvent = { draw: drawMidsommer, light: lightMidsommer, dusk: true };

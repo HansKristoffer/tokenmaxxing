@@ -15,6 +15,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { C } from "../../art/palette.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
+import { clockPin } from "../../game/sky.ts";
 import {
   BLOCK_H,
   BLOCK_W,
@@ -155,8 +156,7 @@ function dim(m: THREE.Object3D): void {
 
 /** Aarhus's wall clock, in minutes since midnight (`?clock=HH:MM` moves it). */
 function aarhusMinutes(): number {
-  const forced = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get("clock") ?? "");
-  if (forced) return Number(forced[1]) * 60 + Number(forced[2]);
+  if (clockPin !== null) return clockPin;
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Copenhagen",
     hour: "2-digit",

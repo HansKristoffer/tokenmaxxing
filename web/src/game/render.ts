@@ -34,12 +34,9 @@ import { PET_H, PET_W, petFrame } from "../art/pets.ts";
 import { initialsOf, perObject } from "../art/pixels.ts";
 import { drawWaterGlints } from "../art/tiles.ts";
 import { graphics } from "../settings/graphics.ts";
-import { drawAgustusan } from "./agustusan.ts";
 import { drawBasement, lightBasement } from "./basement.ts";
-import { candleWindows, drawBefrielsen, lightBefrielsen } from "./befrielsen.ts";
 import { camera, zoomScale } from "./camera.ts";
 import { drawChalkboards } from "./chalkboard.ts";
-import { drawChristmas, lightChristmas } from "./christmas.ts";
 import { drawClocks } from "./clocks.ts";
 import {
   breathPuff,
@@ -54,8 +51,6 @@ import {
 import { drawCop, isCop } from "./cop.ts";
 import { battlers, type Dance2D, dance2D, danceOf, rgbOf } from "./dance.ts";
 import { doorSwing, drawDoorSwing } from "./doors.ts";
-import { drawBarrel } from "./fastelavn.ts";
-import { drawFestiveNpc } from "./festive-npc.ts";
 import { drawFireworks } from "./fireworks.ts";
 import { drawFishing } from "./fishing.ts";
 import { type Frame, inView } from "./frame.ts";
@@ -65,9 +60,7 @@ import { drawGlow } from "./glow.ts";
 import { drawGraveyard } from "./graveyard.ts";
 import { lampDim } from "./grid.ts";
 import { drawGrid } from "./grid-board.ts";
-import { drawPumpkins, lightPumpkins } from "./halloween.ts";
 import { buildings, companyOnPlot, drawFace, drawLogo, peekHits } from "./houses.ts";
-import { drawTruck, lightTruck } from "./jdag.ts";
 import { drawKeynote, lightKeynote } from "./keynote.ts";
 import {
   avatarLabels,
@@ -87,16 +80,12 @@ import { drawAura, drawPetCrown, labelLift, petRise } from "./legendary.ts";
 import { drawLoot } from "./loot.ts";
 import { drawMarket } from "./market.ts";
 import { drawMerchant } from "./merchant.ts";
-import { drawMidsommer, lightMidsommer } from "./midsommer.ts";
 import { LABEL_FAR } from "./near.ts";
-import { drawNytar, lightNytar } from "./nytar.ts";
-import { drawPaaske } from "./paaske.ts";
 import { PLAY_LIFT } from "./petplay.ts";
 import { followPet, prunePets, reactionOf } from "./pets.ts";
 import { drawPicnic } from "./picnic.ts";
 import { type Lap, racing } from "./race.ts";
 import { drawRaid } from "./raid.ts";
-import { drawBonfire, lightBonfire } from "./sankthans.ts";
 import { type Plant, seasonalCanvas, seasonLookNow, treeVariant } from "./seasons.ts";
 import {
   drawLight,
@@ -114,6 +103,7 @@ import { drawStars } from "./stars.ts";
 import { drawStatue } from "./statue.ts";
 import { drawStreet } from "./street.ts";
 import { drawTavern, lightTavern } from "./tavern.ts";
+import { TOWN_EVENTS } from "./town-events.ts";
 import { drawTownAnimals } from "./town-life.ts";
 import { tremor2d, tremorPhase } from "./tremor.ts";
 import { drawTrophies } from "./trophies.ts";
@@ -336,7 +326,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
       const pane = panes[i]!;
       peekHits.push({ x: left + pane.x, y: top + pane.y, w: pane.w, h: pane.h, id: p.id });
     }
-    if (outdoors) candleWindows(f, panes, { left, top, bottom });
+    if (outdoors) for (const e of TOWN_EVENTS) e.windows?.(f, panes, { left, top, bottom });
     // At night each window shines: the people at home in it, or (for some empty rooms) just a lamp.
     if (outdoors) {
       for (const [i, pane] of panes.entries()) {
@@ -407,13 +397,6 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawFireworks(f);
   drawPicnic(f);
   drawGrid(f);
-  drawPumpkins(f);
-  drawChristmas(f);
-  drawBefrielsen(f);
-  drawTruck(f);
-  drawBarrel(f);
-  drawBonfire(f);
-  drawMidsommer(f);
   drawChalkboards(f);
   drawClocks(f);
   drawTavern(f);
@@ -422,10 +405,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawFishing(f);
   drawBasement(f);
   drawMerchant(f);
-  drawFestiveNpc(f);
-  drawNytar(f);
-  drawPaaske(f);
-  drawAgustusan(f);
+  for (const e of TOWN_EVENTS) e.draw?.(f);
   drawMarket(f);
   drawRaid(f);
   drawLoot(f);
@@ -546,17 +526,12 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     if (glow > 0.05) {
       g.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
       drawLights(g, lamps, windows, glow, lampDim());
-      lightPumpkins(g, glow, now);
-      lightChristmas(g, glow, now);
-      lightNytar(g, glow, now);
-      lightBefrielsen(g, glow, now);
-      lightTruck(g, glow, now);
+      for (const e of TOWN_EVENTS) if (!e.dusk) e.light?.(g, glow, now);
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
-    // The Sankt Hans bonfire is lit in the June dusk, before the lamps come on.
+    // Some glow in the dusk, before the lamps come on (the Sankt Hans bonfire).
     g.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
-    lightBonfire(g, glow, now);
-    lightMidsommer(g, glow, now);
+    for (const e of TOWN_EVENTS) if (e.dusk) e.light?.(g, glow, now);
     g.setTransform(1, 0, 0, 1, 0, 0);
     drawNightSky(g, w, h, dpr, now);
     drawWeather(g, w, h, dpr, now);
