@@ -22,12 +22,12 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { clamp, typedSwitch, typedSwitchGroup } from "hanzio";
 import { house, inn } from "../art/buildings.ts";
-import { characterFrame, itemFrame, lookPalette, poseFor, sleeperFrame } from "../art/characters.ts";
+import { characterFrame, lookPalette, poseFor, sleeperFrame } from "../art/characters.ts";
 import { deskFrame, type ScreenMode } from "../art/desks.ts";
 import { type FancyPiece, fancyFrame, fancySprite, neonSprite } from "../art/furniture-fancy.ts";
 import { drawSparkle, wearsLegendary } from "../art/loot.ts";
 import { coloursOf } from "../art/merch.ts";
-import { chairBack, objectAt, petBedFront, sortY } from "../art/objects.ts";
+import { chairBack, itemSprite, objectAt, petBedFront, sortY } from "../art/objects.ts";
 import { C } from "../art/palette.ts";
 import { SLEEP_H, SLEEP_W, sleepingFrame } from "../art/pet-sleep.ts";
 import { PET_H, PET_W, petFrame } from "../art/pets.ts";
@@ -383,9 +383,8 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
 
   // Drops: furniture is in the map; a pet or a wearable lies there as itself.
   for (const d of world.drops) {
-    const kind = itemById(d.item);
-    if (!kind || kind.slot === "furniture") continue;
-    const sprite = kind.slot === "pet" ? petFrame(kind.index, false, false) : itemFrame(kind);
+    if (itemById(d.item)?.slot === "furniture") continue;
+    const sprite = itemSprite(d.item);
     if (sprite) {
       items.push({
         y: d.y * TILE + TILE / 2,
