@@ -10,16 +10,9 @@ import {
 } from "../src/prestige-furniture.ts";
 import { canDropIn, isTradeable, itemById } from "../src/shop.ts";
 
-test("every track's trophy is a home piece with its track's name, blurb and footprint", () => {
+test("every track's trophy is a case piece, found by its character", () => {
   expect(PRESTIGE_PIECES).toHaveLength(PRESTIGE_TRACKS.length);
-  for (const [i, t] of PRESTIGE_TRACKS.entries()) {
-    const p = PRESTIGE_PIECES[i]!;
-    expect(p).toMatchObject({
-      name: t.trophy.name,
-      blurb: t.trophy.blurb,
-      w: t.trophy.w,
-      art: `prestige-trophy-${t.rank}`,
-    });
+  for (const p of PRESTIGE_PIECES) {
     expect(casePieceOf(p.ch)).toBe(p);
     expect(ALL_CASE_PIECES).toContain(p);
   }

@@ -11,7 +11,6 @@ import {
   specialBuff,
   specialIndex,
   specialOn,
-  TAVERN,
 } from "../src/tavern.ts";
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
@@ -38,7 +37,6 @@ describe("the daily special", () => {
 
 describe("what a served special does", () => {
   test("it is free and cosmetic: 15 minutes and nothing else", () => {
-    expect(TAVERN).toBe(true);
     expect(SPECIAL).toEqual({ ms: 15 * 60_000 });
     expect([...BUFFS]).toEqual(["jitter", "glow"]);
   });

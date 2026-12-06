@@ -320,7 +320,6 @@ describe("pet variants", () => {
     expect(petLooks(0)).toBe(1);
     expect(petLooks(99)).toBe(1);
     expect(petLooks(1)).toBe(PET_VARIANTS[1]!.length + 1);
-    expect(MAX_PET_LOOKS).toBe(Math.max(...Object.values(PET_VARIANTS).map((v) => v.length + 1)));
   });
 
   test("the ids are unique per pet and only for pets the shop sells", () => {

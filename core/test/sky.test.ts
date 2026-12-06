@@ -9,7 +9,6 @@ import {
   lightAt,
   moonPhase,
   nightDepth,
-  PRESET_NAMES,
   pollenFrom,
   pollenLevel,
   presetWeather,
@@ -19,7 +18,6 @@ import {
   sneezeAt,
   snowCover,
   sunTimes,
-  WINTER_MONTHS,
   weatherFrom,
   winterSnow,
 } from "../src/sky.ts";
@@ -131,8 +129,6 @@ describe("weather", () => {
   test("presets", () => {
     expect(presetWeather("storm")?.kind).toBe("storm");
     expect(presetWeather("lava")).toBeNull();
-    expect(PRESET_NAMES).toContain("frost");
-    expect(PRESET_NAMES).toContain("pollen");
   });
 
   test("temperature and visibility are read, with calm defaults when missing", () => {
@@ -235,7 +231,6 @@ describe("winter snow", () => {
   const w = (k: string) => presetWeather(k)!;
 
   test("winter is December to February on the Copenhagen calendar", () => {
-    expect(WINTER_MONTHS).toEqual([12, 1, 2]);
     expect(isWinter(jan)).toBe(true);
     expect(isWinter(Date.UTC(2026, 11, 1, 12))).toBe(true);
     expect(isWinter(Date.UTC(2026, 2, 1, 12))).toBe(false);

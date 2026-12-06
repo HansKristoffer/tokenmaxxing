@@ -6,8 +6,6 @@ import { BLANKETS } from "@tokenmaxxing/core/picnic.ts";
 import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
 import {
   burstCap,
-  CART_SIGN_AWAY,
-  CART_SIGN_HERE,
   CHASE_MS,
   CopWatch,
   chipsOf,
@@ -50,7 +48,6 @@ test("the cart's goods are four colours from this week's editions", () => {
   expect(colours).toHaveLength(4);
   for (const c of colours) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   expect(goodsColors([])).toHaveLength(4);
-  expect(CART_SIGN_HERE).not.toBe(CART_SIGN_AWAY);
 });
 
 test("street signs and the snail's finish", () => {

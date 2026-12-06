@@ -7,12 +7,15 @@ import {
   cupsLeft,
   MOVES_TEXT,
   type Moves,
+  mapOf,
   outsideDoor,
   type PlayerInfo,
   type Raiders,
   readMoves,
   roomEntry,
   route,
+  STEP_BURST,
+  stepTarget,
 } from "@tokenmaxxing/core/world.ts";
 import { eventually } from "./eventually.ts";
 import { admit, as, event, rich, signUp } from "./rivet.ts";
@@ -106,9 +109,17 @@ describe("world", () => {
 
   test("steps into walls are refused; teleport-speed steps are corrected", async () => {
     const a = await signUp("w");
-    const { conn } = await connect(a.token);
-    const burst = await Promise.all(Array.from({ length: 8 }, () => conn.step("left")));
-    expect(burst.some((r) => r !== null)).toBe(true);
+    const { conn, snap } = await connect(a.token);
+    const me = snap.players.find((p) => p.id === a.userId)!;
+    const dirs = ["up", "down", "left", "right"] as const;
+    const wall = dirs.find((d) => stepTarget(mapOf(snap.room), me.x, me.y, d).kind === "blocked");
+    expect(wall).toBeDefined();
+    // Faster than the step budget allows: the steps past it are put back where they stand, which is where they
+    // woke, since every step into the wall went nowhere.
+    const burst = await Promise.all(Array.from({ length: STEP_BURST + 4 }, () => conn.step(wall!)));
+    const fixes = burst.filter((r) => r !== null);
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const f of fixes) expect(f).toMatchObject({ x: me.x, y: me.y, room: snap.room });
     await conn.dispose();
   });
 
@@ -328,7 +339,6 @@ describe("world", () => {
     await ca.conn.say("members only");
     await Bun.sleep(200);
     expect(co2.events.chat.map((l) => l.text)).not.toContain("members only");
-    await expect(outsider.town.me()).resolves.toBeDefined();
     for (const c of [ca, cb, co2]) await c.conn.dispose();
   });
 

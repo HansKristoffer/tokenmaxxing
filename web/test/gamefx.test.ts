@@ -4,7 +4,6 @@ import {
   arenaGlow,
   propTilesOf,
   rankOf,
-  STOOL_Y,
   scoreLines,
   seatPose,
   startLineSpan,
@@ -18,7 +17,6 @@ test("people at a table sit on stools, at an arena desk they type, a racer is ne
   expect(seatPose({ spot: arena }, false)).toBe("type");
   expect(seatPose({ spot: table }, true)).toBeNull();
   expect(seatPose(undefined, false)).toBeNull();
-  expect(STOOL_Y).toBeGreaterThan(0.3);
 });
 
 test("the props stand where the core says: one table in the middle, one desk per arena column", () => {

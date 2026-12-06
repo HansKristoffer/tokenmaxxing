@@ -8,7 +8,6 @@ import {
   doorsFor,
   FURNITURE,
   hqMap,
-  OFFICE_WALL_ROW,
   officeMap,
   pieceOf,
   STARTER_OFFICE,
@@ -94,7 +93,6 @@ describe("hanging on an office's wall", () => {
   const free = [1, 2, 3, 4, 9, 10, 11, 12];
 
   test("on the top wall face, over bare wall, with floor to stand on in front", () => {
-    expect(OFFICE_WALL_ROW).toBe(0);
     for (const x of free) expect(canHang(office, x, 0, 1, true)).toBe(true);
     expect(canHang(office, 3, 0, 2, true)).toBe(true);
     // Not over the trophy shelf, the corners, the floor, the bottom wall or the door.

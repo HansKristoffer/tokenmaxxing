@@ -188,10 +188,8 @@ describe("PricingCache.lookup", () => {
 
   test("strips openai/ prefix", () => {
     const direct = cache.lookup("gpt-5.5");
-    if (direct) {
-      const prefixed = cache.lookup("openai/gpt-5.5");
-      expect(prefixed).toEqual(direct);
-    }
+    expect(direct).not.toBeNull();
+    expect(cache.lookup("openai/gpt-5.5")).toEqual(direct!);
   });
 
   test("effort variants use their priced base model, including thinking and provider prefixes", () => {

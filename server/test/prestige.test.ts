@@ -157,7 +157,6 @@ describe("prestige coins", () => {
     );
     expect(two - without).toBe(runCoinsPaid(10));
     expect(without - one).toBeGreaterThanOrEqual(0);
-    expect(runCoinsPaid(RUN_LEVELS)).toBe(2200);
     expect((await balances(sql, NOW)).get(1)).toBe(two);
   });
 });

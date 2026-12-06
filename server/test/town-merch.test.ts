@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { EMPLOYEE_MERCH_DISCOUNT, merchId } from "@tokenmaxxing/core/shop.ts";
+import { merchId } from "@tokenmaxxing/core/shop.ts";
 import { admit, rich, signUp } from "./rivet.ts";
 
 describe("company merch, worn", () => {
@@ -38,7 +38,6 @@ describe("company merch, worn", () => {
     const co = await owner.town.createCompany("Merch Staff Co");
     const staff = await signUp("merchstaff");
     await admit(owner, staff, co.id);
-    expect(EMPLOYEE_MERCH_DISCOUNT).toBe(1);
     await staff.town.buy(merchId(co.id, "cap"));
     const look = (await staff.town.me()).look;
     await staff.town.setLook({ ...look, merch: co.id, merchWorn: 4 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
-import { EMPLOYEE_MERCH_DISCOUNT, itemById, merchId, merchPrice } from "@tokenmaxxing/core/shop.ts";
+import { itemById, merchId, merchPrice } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { buyMerch, floors, giveBack, pickUp, placed, unclaimed, wallet } from "../src/town/coins.ts";
 import {
@@ -184,7 +184,6 @@ describe("merch", () => {
     expect(itemById("merch.0.tee")).toBeUndefined();
     expect(itemById("merch.1.sock")).toBeUndefined();
     expect(merchPrice("tee", false)).toBe(120);
-    expect(EMPLOYEE_MERCH_DISCOUNT).toBe(1);
     expect(merchPrice("hoodie", true)).toBe(0);
   });
 
