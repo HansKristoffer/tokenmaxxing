@@ -11,7 +11,6 @@ import {
   type GameMap,
   julemarkedBlock,
   LEGEND,
-  layoutOf,
   MAPS,
   PLAZA,
   plotBlock,
@@ -44,6 +43,14 @@ import {
   route,
   setDrops,
 } from "../src/world.ts";
+
+/** Every tile of `map` whose legend entry says `key`: its portals (doors and stairs), or its seats. */
+const tilesWith = (map: GameMap, key: "portal" | "seat") =>
+  map.rows.flatMap((row, ry) =>
+    Array.from(row, (_, rx) => row[rx]!).flatMap((ch, rx) =>
+      LEGEND[ch]?.[key] ? [{ ch, x: rx + map.x0, y: ry + map.y0 }] : [],
+    ),
+  );
 
 const AROUND = [
   [0, 1],
@@ -454,7 +461,7 @@ describe("the shops", () => {
         expect(displayTab(id, x, y)).toBe(tab);
         expect(reachableBeside(map, seen, x, y)).toBe(true);
       }
-      for (const s of layoutOf(map).seats)
+      for (const s of tilesWith(map, "seat"))
         expect(seen.has(`${s.x},${s.y}`) || reachableBeside(map, seen, s.x, s.y)).toBe(true);
     });
 
@@ -475,12 +482,14 @@ describe("the shops", () => {
     });
   }
 
-  test("layoutOf reads a room's size, doors and seats", () => {
-    const tavern = layoutOf(MAPS.inn);
-    expect([tavern.width, tavern.height]).toEqual([28, 19]);
-    expect(tavern.doors.map((d) => d.ch).sort()).toEqual(["S", "u", "x"]);
-    expect(tavern.seats.length).toBeGreaterThan(20);
-    expect(layoutOf(MAPS["shop-barber"]).displays.some((d) => d.shop === "counter")).toBe(true);
+  test("the Tavern: its size, its ways out and its seats", () => {
+    expect([MAPS.inn.width, MAPS.inn.height]).toEqual([28, 19]);
+    expect(
+      tilesWith(MAPS.inn, "portal")
+        .map((d) => d.ch)
+        .sort(),
+    ).toEqual(["S", "u", "x"]);
+    expect(tilesWith(MAPS.inn, "seat").length).toBeGreaterThan(20);
   });
 });
 

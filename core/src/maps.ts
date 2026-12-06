@@ -365,43 +365,6 @@ export class GameMap {
 }
 
 /**
- * What a 3D builder needs of a room, read off its tiles: the size, every portal (a door or stairs), every
- * seat and every tile that says something when you press E (a board, a display, the counter).
- */
-export interface RoomLayout {
-  id: MapId;
-  width: number;
-  height: number;
-  doors: { ch: string; x: number; y: number }[];
-  seats: { ch: string; kind: SeatKind; x: number; y: number }[];
-  /** Shops' displays and counters. */
-  displays: { ch: string; shop: ShopId | "counter"; x: number; y: number }[];
-}
-
-export function layoutOf(map: GameMap): RoomLayout {
-  const layout: RoomLayout = {
-    id: map.id,
-    width: map.width,
-    height: map.height,
-    doors: [],
-    seats: [],
-    displays: [],
-  };
-  map.rows.forEach((row, ry) => {
-    for (let rx = 0; rx < row.length; rx++) {
-      const ch = row[rx]!;
-      const kind = LEGEND[ch];
-      const [x, y] = [rx + map.x0, ry + map.y0];
-      if (kind?.portal) layout.doors.push({ ch, x, y });
-      if (kind?.seat) layout.seats.push({ ch, kind: kind.seat, x, y });
-      if (kind?.shop) layout.displays.push({ ch, shop: kind.shop, x, y });
-      else if (kind?.counter) layout.displays.push({ ch, shop: "counter", x, y });
-    }
-  });
-  return layout;
-}
-
-/**
  * The town is a grid of blocks. The square, the Inn and the pond are the core (2×2 blocks around
  * block (0, 0)); every company is one block, its plot, which it picks when it starts (any empty block
  * next to the town). The map is exactly the blocks in use, wrapped in trees: it grows as companies
@@ -542,8 +505,6 @@ const shopLot = (id: ShopId): string[] => {
   ];
 };
 /** Where the door is in a shop's block. */
-export const SHOP_DOOR: [number, number] = [5, 6];
-
 /**
  * How far block (bx, by) is from the middle of the core, the corner where its four blocks meet: what
  * "nearest the square" means for a new company (`frontier`) and for a shop that has been moved.

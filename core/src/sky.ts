@@ -248,9 +248,6 @@ const PRESETS: Record<string, Weather> = {
   pollen: { ...CALM, windMs: 3, windDir: 220, cloud: 0.2, tempC: 21, pollen: 2.5 },
 };
 
-/** Every name `presetWeather` knows: the kinds, and `frost` and `pollen` (clear days, freezing or sneezy). */
-export const PRESET_NAMES: readonly string[] = Object.keys(PRESETS);
-
 /** Presets for `SKY_WEATHER=rain` and `?weather=rain`. */
 export const presetWeather = (name: string): Weather | null =>
   Object.hasOwn(PRESETS, name) ? { ...PRESETS[name]! } : null;

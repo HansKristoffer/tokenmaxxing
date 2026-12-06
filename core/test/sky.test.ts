@@ -9,7 +9,6 @@ import {
   lightAt,
   moonPhase,
   nightDepth,
-  PRESET_NAMES,
   pollenFrom,
   pollenLevel,
   presetWeather,
@@ -131,8 +130,8 @@ describe("weather", () => {
   test("presets", () => {
     expect(presetWeather("storm")?.kind).toBe("storm");
     expect(presetWeather("lava")).toBeNull();
-    expect(PRESET_NAMES).toContain("frost");
-    expect(PRESET_NAMES).toContain("pollen");
+    expect(presetWeather("frost")).not.toBeNull();
+    expect(presetWeather("pollen")).not.toBeNull();
   });
 
   test("temperature and visibility are read, with calm defaults when missing", () => {

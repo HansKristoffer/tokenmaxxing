@@ -8,7 +8,6 @@ import {
   settle,
   skipNeeded,
   start,
-  trackIds,
   trackMs,
   voteSkip,
   votesOf,
@@ -81,8 +80,8 @@ describe("jukebox rules", () => {
 
 describe("tunes", () => {
   test("six tunes, each voice a whole loop and every note readable", () => {
-    expect(trackIds().length).toBe(6);
-    expect(new Set(trackIds()).size).toBe(6);
+    expect(TUNES.length).toBe(6);
+    expect(new Set(TUNES.map((t) => t.id)).size).toBe(6);
     for (const t of TUNES) {
       expect(voiceSteps(t.lead)).toBe(STEPS);
       expect(voiceSteps(t.bass)).toBe(STEPS);
