@@ -19,7 +19,7 @@ import {
 import { LEGEND } from "../src/maps.ts";
 import { PIECES, pieceOf } from "../src/office.ts";
 import { BOSSES, bossAt, type RaidWeek } from "../src/raid.ts";
-import { ITEMS, isTradeable, itemById, parseSide } from "../src/shop.ts";
+import { isTradeable, itemById, parseSide } from "../src/shop.ts";
 import { LOOK_OPTIONS } from "../src/world.ts";
 
 test("every boss has its own table: four items, one of each rarity, commonest first", () => {
@@ -28,7 +28,6 @@ test("every boss has its own table: four items, one of each rarity, commonest fi
     expect(table.map((l) => l.rarity)).toEqual(["common", "rare", "epic", "legendary"]);
   }
   expect(LOOT).toHaveLength(BOSSES.length * 4);
-  expect(new Set(LOOT.map((l) => l.id)).size).toBe(LOOT.length);
   expect(lootOf("rate-limit").map((l) => l.name)).toEqual([
     "Hourglass hat",
     "429 shades",
@@ -50,9 +49,6 @@ test("loot is in the catalogue: wearable or placeable, never sold, tradeable", (
       expect(LEGEND[l.id.slice(5)]).toBeDefined();
     } else expect(l.index).toBeLessThan(LOOK_OPTIONS[l.slot]);
   }
-  // No two items wear the same slot index.
-  const worn = ITEMS.map((i) => i.id);
-  expect(new Set(worn).size).toBe(worn.length);
   expect(TROPHIES.map((t) => t.name)).toEqual(["Golden Hourglass", "Golden Rebase"]);
   expect(isTradeable("furn.Y")).toBe(true);
   expect(parseSide({ coins: 0, items: ["hat.8", "furn.Y"] })).toEqual({

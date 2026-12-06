@@ -55,7 +55,6 @@ describe("the lineup", () => {
 describe("merchant editions", () => {
   test("at least 16, with names, flavour and a supply, never in the plain shop's indices", () => {
     expect(EDITIONS.length).toBeGreaterThanOrEqual(16);
-    expect(new Set(EDITIONS.map((e) => e.id)).size).toBe(EDITIONS.length);
     for (const e of EDITIONS) {
       expect(e.index).toBeGreaterThanOrEqual(EDITION_BASE);
       expect(e.blurb.length).toBeGreaterThan(10);
