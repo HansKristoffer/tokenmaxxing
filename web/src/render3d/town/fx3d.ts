@@ -9,7 +9,7 @@ import { type Festive, festiveFog } from "@tokenmaxxing/core/festive.ts";
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { CALM, fogOf, iceOver, type Light, moonPhase, type Weather } from "@tokenmaxxing/core/sky.ts";
 import * as THREE from "three";
-import { festiveGrade, SKY } from "../../game/festive-palette.ts";
+import { festiveGrade, festiveSky } from "../../game/festive-palette.ts";
 import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
 import { snowOn } from "./snow3d.ts";
@@ -530,7 +530,7 @@ export class Fx {
       if (fest) {
         // Violet-orange or candle and snow-blue, mostly at dusk and in the dark.
         const g = festiveGrade(fest, dark, warm);
-        const sk = SKY[fest.id];
+        const sk = festiveSky(fest.id);
         const kk = clamp01(g.k * 1.1);
         const dk = dark ** 0.8;
         top.lerp(mixTo(tmpColC, fixed(sk.duskTop), fixed(sk.nightTop), dk), kk);

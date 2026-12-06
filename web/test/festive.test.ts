@@ -1,7 +1,7 @@
 import { beforeAll, expect, test } from "bun:test";
 import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { copenhagenToMs } from "@tokenmaxxing/core/sky.ts";
-import { festiveGrade, festiveGreeting, SKY } from "../src/game/festive-palette.ts";
+import { festiveGrade, festiveGreeting, festiveSky } from "../src/game/festive-palette.ts";
 import { resolveSettings, sanitizeOverrides } from "../src/settings/graphics.ts";
 
 test("seasonal effects are on unless the player turns them off", () => {
@@ -49,7 +49,8 @@ test("the grade grows with the intensity and the dark, and stays a colour", () =
         expect(c).toBeLessThanOrEqual(255);
       }
     }
-  expect(Object.keys(SKY).sort()).toEqual(Object.keys(FESTIVE).sort());
+  for (const id of Object.keys(FESTIVE) as (keyof typeof FESTIVE)[])
+    expect(festiveSky(id).nightTop).toMatch(/^#[0-9a-f]{6}$/);
 });
 
 // The wrapper reads the page URL once, on load: stub a page before importing it.
