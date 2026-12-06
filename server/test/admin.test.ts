@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
+import type { Keynote, KeynoteInput } from "@tokenmaxxing/core/keynote.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import { RANKING, type Statue } from "@tokenmaxxing/core/statue.ts";
-import { route } from "@tokenmaxxing/core/world.ts";
+import { type Notice, route } from "@tokenmaxxing/core/world.ts";
 import { eventually } from "./eventually.ts";
-import { admin, admit, as, client, event, origin, questCoins, rich, signUp } from "./rivet.ts";
+import { admin, admit, as, client, event, HOUR, MIN, origin, questCoins, rich, signUp } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";
 
 describe("the admin page", () => {
@@ -159,4 +160,46 @@ describe("the admin page", () => {
     await admin().adminDeleteUser(newest.userId);
     expect((await signUp("adnext")).userId).toBe(newest.userId + 1);
   });
+});
+
+test("an admin schedules a keynote: the Tavern hears at once, and whoever is in it gets the badge", async () => {
+  const input = (over: Partial<KeynoteInput> = {}): KeynoteInput => ({
+    title: "OpenAI DevDay",
+    host: "OpenAI",
+    startsAt: Date.now() + 2 * HOUR,
+    endsAt: Date.now() + 4 * HOUR,
+    url: "https://www.youtube.com/watch?v=abc",
+    ...over,
+  });
+  // Admin only.
+  const nobody = await signUp("kn");
+  await expect(nobody.town.adminSaveKeynote(null, input())).rejects.toThrow();
+  await expect(nobody.town.adminKeynotes()).rejects.toThrow();
+
+  const now = Date.now();
+  const u = await signUp("kn");
+  const c = await connect(u.token);
+  // New players start in the Tavern.
+  expect(c.snap.room).toBe("inn");
+  const heard: Keynote[][] = [];
+  const notices: Notice[] = [];
+  c.conn.on("keynotes", (k: Keynote[]) => heard.push(k));
+  c.conn.on("notice", (n: Notice) => notices.push(n));
+
+  const on = { startsAt: now - MIN, endsAt: now + HOUR };
+  await expect(admin().adminSaveKeynote(null, input({ ...on, url: "ftp://x" }))).rejects.toThrow("https");
+  const k = await admin().adminSaveKeynote(null, input({ ...on, title: "Watch Party Test" }));
+  expect((await admin().adminKeynotes()).some((x) => x.id === k.id)).toBe(true);
+  await eventually(() => expect(heard.at(-1)?.some((x) => x.id === k.id)).toBe(true));
+  // It's on, and they're in the Tavern: the badge, once.
+  await eventually(() => expect(notices.some((n) => n.text.includes("Watch Party Test"))).toBe(true), 15_000);
+  const profile = await u.town.profile(u.userId, "30d");
+  expect(profile.badges.find((b) => b.id === "keynote")?.value).toBe(1);
+
+  // Taken off the schedule: the screen goes up again, and the log says who did what.
+  await admin().adminRemoveKeynote(k.id);
+  await eventually(() => expect(heard.at(-1)?.some((x) => x.id === k.id)).toBe(false));
+  const log = await admin().adminLog();
+  expect(log.slice(0, 2).map((e) => e.action)).toEqual(["remove keynote", "schedule keynote"]);
+  await c.conn.dispose();
 });
