@@ -11,7 +11,6 @@ import { chunkArray, sumBy } from "hanzio";
 import { actor, UserError } from "rivetkit";
 import type { Client } from "rivetkit/client";
 import { db } from "rivetkit/db";
-import { sha256 } from "../crypto.ts";
 import { reconcileCursorUsage } from "../cursor-usage.ts";
 import { RateLimiter } from "../rate-limit.ts";
 import { AGENT_BUCKET_MS } from "../stats.ts";
@@ -39,6 +38,7 @@ import {
   requireInternal,
   type Sql,
   serial,
+  sha256,
   splitToken,
   unauthorized,
   type Via,

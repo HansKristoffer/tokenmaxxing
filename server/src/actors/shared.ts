@@ -1,13 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Notice } from "@tokenmaxxing/core/world.ts";
 import { omit, promiseTimeout, withTimeout } from "hanzio";
 import { randomToken } from "hanzio/crypto";
 import { RivetError, UserError } from "rivetkit";
 import type { Client } from "rivetkit/client";
-import { sha256 } from "../crypto.ts";
 import { PricingCache } from "../pricing.ts";
 import { CLIENT_IP_HEADER } from "../proxy.ts";
 import type { registry } from "./registry.ts";
+
+export const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
 
 /**
  * Actors call each other with this in their connection params. Every actor runs

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createClient } from "rivetkit/client";
 import type { registry as Registry } from "../src/actors/registry.ts";
-import { sha256 } from "../src/crypto.ts";
+import { sha256 } from "../src/actors/shared.ts";
 import { ADMIN_TOKEN, admin, as, client, event, from, origin, signUp } from "./rivet.ts";
 
 // The gateway's and /install.sh's tests are here too, so `bun test --parallel` (a server for each
