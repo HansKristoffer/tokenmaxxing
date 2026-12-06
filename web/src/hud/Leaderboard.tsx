@@ -16,7 +16,6 @@ import { town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { ranges } from "./format.ts";
 import { PrestigeMini } from "./PrestigeMini.tsx";
-import { prestigeOf } from "./prestige-badge.ts";
 import { TrendChart, type TrendMode, type TrendSeries } from "./TrendChart.tsx";
 import { AvatarImage, House, Modal, Pills, useLoad } from "./ui.tsx";
 
@@ -162,7 +161,7 @@ export function Leaderboard() {
                     )}
                     <strong className="lb-name">
                       {r.name}
-                      {"userId" in r && <PrestigeMini rank={prestigeOf(r).rank} />}
+                      {"userId" in r && <PrestigeMini rank={r.prestige?.rank ?? 0} />}
                     </strong>
                     <span className="lb-sub">
                       {"userId" in r ? (r.company ?? `Lv${r.level}`) : members(r.members)}
@@ -187,7 +186,7 @@ export function Leaderboard() {
                       name={
                         <>
                           {r.name}
-                          {"userId" in r && <PrestigeMini rank={prestigeOf(r).rank} />}
+                          {"userId" in r && <PrestigeMini rank={r.prestige?.rank ?? 0} />}
                         </>
                       }
                       sub={subOf(r)}

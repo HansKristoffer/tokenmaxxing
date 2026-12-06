@@ -1,7 +1,7 @@
 import { COP_ID } from "@tokenmaxxing/core/cop.ts";
 import { auraOf } from "@tokenmaxxing/core/dances.ts";
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
-import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { SNEEZE_MS } from "@tokenmaxxing/core/sky.ts";
 import { hasPolse } from "@tokenmaxxing/core/street.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
@@ -28,7 +28,6 @@ import {
   WARP_MS,
   world,
 } from "../../game/world.ts";
-import { prestigeOf } from "../../hud/prestige-badge.ts";
 import { town } from "../../net.ts";
 import { hud } from "../../store.ts";
 import { RAID_SEAT_Y } from "../dungeon/raidfx.ts";
@@ -771,7 +770,7 @@ export class Entities {
     // The name tag: name, level, rarity ring, company; yours is left off, you know who you are.
     const company = info.companyId === null ? undefined : world.companies.get(info.companyId);
     const isMe = info.id === world.selfId;
-    const prestige = prestigeOf(info);
+    const prestige = info.prestige ?? NO_PRESTIGE;
     if (close && !isMe) void this.showcase.want(info.id, now);
     const pins = isMe ? null : this.showcase.get(info.id);
     const from = r.tagFrom;

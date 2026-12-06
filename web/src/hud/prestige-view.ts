@@ -10,20 +10,7 @@ import {
   RUN_LEVELS,
   runLevelCoins,
 } from "@tokenmaxxing/core/prestige.ts";
-import {
-  claimableBetween,
-  NO_PRESTIGE,
-  type PrestigeBadge,
-  type RunReward,
-} from "@tokenmaxxing/core/prestige-run.ts";
-
-/** The badge on a server payload that may not carry one yet (older server, a bot): missing is NO_PRESTIGE. */
-export const badgeOf = (x: unknown): PrestigeBadge => {
-  const b = (x as { prestige?: Partial<PrestigeBadge> } | null | undefined)?.prestige;
-  const rank = b?.rank;
-  if (rank === undefined || !Number.isInteger(rank) || rank < 1) return NO_PRESTIGE;
-  return { rank, runLevel: Math.min(RUN_LEVELS, Math.max(0, Math.floor(b?.runLevel ?? 0))) };
-};
+import { claimableBetween, type PrestigeBadge, type RunReward } from "@tokenmaxxing/core/prestige-run.ts";
 
 export interface CardPrestige {
   /** Another prestige can be taken now: at the cap of the first journey or of this run, and a track exists. */
@@ -44,13 +31,6 @@ export const cardPrestige = (level: number, badge: PrestigeBadge): CardPrestige 
     next,
   };
 };
-
-/** The prestige tag and the run level out of the run's cap, e.g. "Prestige II · Cosmic" at level 12 of 50. */
-export const runLine = (badge: PrestigeBadge): string =>
-  badge.rank > 0 ? `${prestigeTag(badge.rank)} — run level ${badge.runLevel}/${RUN_LEVELS}` : "";
-
-/** Share of the run done, 0..1, for the bar. */
-export const runShare = (runLevel: number): number => Math.min(1, Math.max(0, runLevel / RUN_LEVELS));
 
 export interface PlanRow {
   kind: "hat" | "outfit" | "petwear" | "back" | "aura" | "trophy";

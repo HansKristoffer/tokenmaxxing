@@ -1,5 +1,5 @@
 import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { prestigeState, takePrestige } from "../net.ts";
@@ -7,7 +7,6 @@ import { storage } from "../storage.ts";
 import { hud, useHud } from "../store.ts";
 import { PrestigeTag } from "./PrestigeTag.tsx";
 import {
-  badgeOf,
   type CardPrestige,
   cardPrestige,
   coinSchedule,
@@ -166,7 +165,7 @@ export function PrestigePanel() {
 const useMine = (): { badge: PrestigeBadge; level: number } => {
   const me = useHud((s) => s.me);
   const level = useHud((s) => s.stats?.level ?? 0);
-  return { badge: badgeOf(me), level };
+  return { badge: me?.prestige ?? NO_PRESTIGE, level };
 };
 
 /** Run level, coin and unlock toasts as my run climbs, and the one-time callout at the cap. */

@@ -11,6 +11,7 @@ import {
   nextMilestone,
 } from "@tokenmaxxing/core/milestones.ts";
 import { PRESTIGE_TRACKS, RUN_LEVELS, TOKENS_PER_LEVEL } from "@tokenmaxxing/core/prestige.ts";
+import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
 import { dayKey, type RangeKey } from "@tokenmaxxing/core/range.ts";
 import { ITEMS } from "@tokenmaxxing/core/shop.ts";
 import { BIO_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
@@ -27,8 +28,6 @@ import { dayText, ranges } from "./format.ts";
 import { daysAgoText, sourceName } from "./heat.ts";
 import { PrestigeButton } from "./Prestige.tsx";
 import { PrestigeTag } from "./PrestigeTag.tsx";
-import { prestigeOf } from "./prestige-badge.ts";
-import { badgeOf } from "./prestige-view.ts";
 import { Shelf, ShelfPicker } from "./Showcase.tsx";
 import { Tickets } from "./Tickets.tsx";
 import { AvatarImage, Modal, Pills, useLoad, useRun } from "./ui.tsx";
@@ -100,7 +99,7 @@ export function PlayerCard({ userId }: { userId: number }) {
   const reward = sortBy(rewardsAhead, "level")[0];
 
   // Once prestiged, the card's level is the run's: the first journey's 50 is long behind them.
-  const pres = prestigeOf(p);
+  const pres = p.prestige ?? NO_PRESTIGE;
   const run = pres.rank > 0;
   const shownLevel = run ? pres.runLevel : p.level;
   const atMax = run ? pres.runLevel >= RUN_LEVELS : p.level >= MAX_LEVEL;
@@ -199,7 +198,7 @@ export function PlayerCard({ userId }: { userId: number }) {
             <Shelf pins={shelf ?? p.showcase ?? []} mine={mine} onEdit={() => setPicking(true)} />
           )}
           <p className="company-actions">
-            {mine && <PrestigeButton level={p.level} badge={badgeOf(p)} />}
+            {mine && <PrestigeButton level={p.level} badge={pres} />}
             {p.office && (
               <button type="button" onClick={visit}>
                 🚪 {mine ? "My office" : "Visit office"}

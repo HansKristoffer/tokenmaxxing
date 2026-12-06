@@ -1,23 +1,7 @@
 import { expect, test } from "bun:test";
 import { PRESTIGE_TRACKS, runLevelCoins } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE, runCoinsPaid } from "@tokenmaxxing/core/prestige-run.ts";
-import {
-  badgeOf,
-  cardPrestige,
-  coinSchedule,
-  rewardPlan,
-  runLine,
-  runShare,
-  runToasts,
-} from "../src/hud/prestige-view.ts";
-
-test("a payload without a badge, or with junk, is no prestige", () => {
-  expect(badgeOf(undefined)).toBe(NO_PRESTIGE);
-  expect(badgeOf({})).toBe(NO_PRESTIGE);
-  expect(badgeOf({ prestige: { rank: "x" } })).toBe(NO_PRESTIGE);
-  expect(badgeOf({ prestige: { rank: 2, runLevel: 99 } })).toEqual({ rank: 2, runLevel: 50 });
-  expect(badgeOf({ prestige: { rank: 2, runLevel: 12 } })).toEqual({ rank: 2, runLevel: 12 });
-});
+import { cardPrestige, coinSchedule, rewardPlan, runToasts } from "../src/hud/prestige-view.ts";
 
 test("the button shows at the cap of the first journey or a run, never mid-run or past the last track", () => {
   expect(cardPrestige(49, NO_PRESTIGE)).toEqual({ can: false, midRun: false, next: 1 });
@@ -25,13 +9,6 @@ test("the button shows at the cap of the first journey or a run, never mid-run o
   expect(cardPrestige(50, { rank: 2, runLevel: 12 })).toEqual({ can: false, midRun: true, next: 3 });
   expect(cardPrestige(50, { rank: 2, runLevel: 50 }).can).toBe(true);
   expect(cardPrestige(50, { rank: PRESTIGE_TRACKS.length, runLevel: 50 }).can).toBe(false);
-});
-
-test("the run line and bar", () => {
-  expect(runLine({ rank: 2, runLevel: 12 })).toBe("Prestige II · Cosmic — run level 12/50");
-  expect(runLine(NO_PRESTIGE)).toBe("");
-  expect(runShare(25)).toBe(0.5);
-  expect(runShare(80)).toBe(1);
 });
 
 test("every track plans its six rewards in unlock order, with art for the wearables", () => {
