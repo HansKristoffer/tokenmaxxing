@@ -9,9 +9,12 @@ import { itemById } from "@tokenmaxxing/core/shop.ts";
 import type { Weather } from "@tokenmaxxing/core/sky.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
 import {
+  baseMap,
   type CompanyInfo,
   companyOfRoom,
   cupsLeft,
+  type Drop,
+  dropTiles,
   type Facing,
   houseTier,
   JUMP_MS,
@@ -32,7 +35,7 @@ import { C } from "../art/palette.ts";
 import { SLEEP_H, SLEEP_W, sleepingFrame } from "../art/pet-sleep.ts";
 import { PET_H, PET_W, petFrame } from "../art/pets.ts";
 import { initialsOf, perObject } from "../art/pixels.ts";
-import { drawWaterGlints } from "../art/tiles.ts";
+import { bakeGround, drawWaterGlints, repaintGround } from "../art/tiles.ts";
 import { graphics } from "../settings/graphics.ts";
 import { drawAgustusan } from "./agustusan.ts";
 import { drawBasement, lightBasement } from "./basement.ts";
@@ -130,6 +133,43 @@ const LABEL_REACH = 160;
 /** A pet's costume, once per look. */
 const outfitOf = perObject(petOutfit);
 
+/** Each map's ground, baked the first time it is drawn. */
+const grounds = new WeakMap<GameMap, HTMLCanvasElement>();
+/** The ground drawn last: a drop gives the room a new map (`mapOf`), and this one is patched to fit it. */
+let drawn: {
+  map: GameMap;
+  room: string;
+  base: GameMap;
+  drops: readonly Drop[];
+  canvas: HTMLCanvasElement;
+} | null = null;
+
+function groundOf(map: GameMap): HTMLCanvasElement {
+  if (drawn?.map === map) return drawn.canvas;
+  const base = baseMap(world.room);
+  let canvas = grounds.get(map);
+  if (!canvas && drawn && drawn.room === world.room && drawn.base === base) {
+    // Furniture came or went: only the tiles around each piece that did, as the ground looks at neighbours.
+    const tiles: [number, number][] = [];
+    for (const d of [...drawn.drops, ...world.drops]) {
+      if (!pieceOfDrop(d) || (drawn.drops.includes(d) && world.drops.includes(d))) continue;
+      for (const [tx, ty] of dropTiles(d)) {
+        for (let y = ty - 1; y <= ty + 1; y++) {
+          for (let x = tx - 1; x <= tx + 1; x++) tiles.push([x, y]);
+        }
+      }
+    }
+    canvas = drawn.canvas;
+    repaintGround(canvas, map, tiles);
+    // Patched in place: the old map's ground is gone (an empty office's map is every empty office's).
+    grounds.delete(drawn.map);
+  }
+  canvas ??= bakeGround(map);
+  grounds.set(map, canvas);
+  drawn = { map, room: world.room, base, drops: world.drops, canvas };
+  return canvas;
+}
+
 export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devicePixelRatio || 1): void {
   const g = canvas.getContext("2d")!;
   const w = Math.floor(window.innerWidth * dpr);
@@ -213,10 +253,11 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     }
     g.globalAlpha = 1;
   };
-  if (world.ground) snowy(world.ground, map.x0 * TILE, map.y0 * TILE, "", true);
-  if (world.ground && ice > 0.01) {
+  const ground = groundOf(map);
+  snowy(ground, map.x0 * TILE, map.y0 * TILE, "", true);
+  if (ice > 0.01) {
     g.globalAlpha = ice;
-    g.drawImage(iceLayer(world.ground), map.x0 * TILE, map.y0 * TILE);
+    g.drawImage(iceLayer(ground), map.x0 * TILE, map.y0 * TILE);
     g.globalAlpha = 1;
   }
   if (snow < 0.7 && ice < 0.5) drawWaterGlints(g, map, now);
