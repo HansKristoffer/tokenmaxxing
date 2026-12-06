@@ -14,7 +14,7 @@ import { world } from "../game/world.ts";
 import { conn, refreshMe, refreshWallet, town } from "../net.ts";
 import type { IconStage } from "../render3d/icons.ts";
 import { graphics } from "../settings/graphics.ts";
-import { useHud } from "../store.ts";
+import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
 import { ItemIcon, loadIcons } from "./ItemIcon.tsx";
 import { ItemTag, rarityRing } from "./ItemTag.tsx";
@@ -427,7 +427,8 @@ function Things(props: {
       const r = await town.drop(id);
       setDropped(r.notice);
       if (r.drop) {
-        // One fewer in the bag.
+        // One fewer on 🎒 now, and the bag's rows with the wallet.
+        hud.set((s) => ({ wallet: s.wallet && { ...s.wallet, items: s.wallet.items - 1 } }));
         void refreshWallet();
         // The last one takes its Drop button with it: focus goes back to the dialog, not the page.
         if (held.find((h) => h.item.id === id)?.row.count === 1)
