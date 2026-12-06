@@ -28,7 +28,7 @@ export interface Renderer {
 }
 
 /** The canvas renderer (`render.ts`). It sizes itself to the window. */
-export class Renderer2D implements Renderer {
+class Renderer2D implements Renderer {
   readonly kind = "2d";
   private canvas = document.createElement("canvas");
   private dpr = window.devicePixelRatio || 1;

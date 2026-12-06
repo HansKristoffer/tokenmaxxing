@@ -10,7 +10,7 @@ import { bake, cached, once, type Palette } from "./pixels.ts";
 
 /** The big screen: a run of `SCREEN_TILES` tiles, bezel and a dark glass `SCREEN_GLASS` the feed goes on. */
 export const SCREEN_TILES = 6;
-export const SCREEN_W = SCREEN_TILES * TILE;
+const SCREEN_W = SCREEN_TILES * TILE;
 export const SCREEN_H = 44;
 export const SCREEN_GLASS = { x: 4, y: 4, w: SCREEN_W - 8, h: 32 } as const;
 
