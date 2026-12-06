@@ -2,7 +2,6 @@ import type { Frame } from "@tokenmaxxing/core/badges.ts";
 import type { PinView } from "@tokenmaxxing/core/collection.ts";
 import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
 import type { Edition } from "@tokenmaxxing/core/editions.ts";
-import { onBlanket, PICNIC_SEATS } from "@tokenmaxxing/core/picnic.ts";
 import type { Rarity } from "@tokenmaxxing/core/rarity.ts";
 
 /**
@@ -84,10 +83,6 @@ export function snailSign(phase: SnailPhase): string {
 export function crossed(last: number | null, now: number, at: number): boolean {
   return last !== null && last < at && now >= at && now - last < 5;
 }
-
-/** Where the picnic's grass patch sprouts for someone who sat on a blanket: the first of its seats. */
-export const grassSpot = (x: number, y: number): boolean =>
-  onBlanket(x, y) || PICNIC_SEATS.some(([sx, sy]) => sx === x && sy === y);
 
 /** Whether a notice is the picnic badge's (the server sends it the first time you sit on a blanket in an outage). */
 export const isGrassNotice = (text: string | undefined): boolean => !!text && text.includes("Touched grass");

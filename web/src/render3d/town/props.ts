@@ -398,6 +398,15 @@ export function setStreetLampDim(k: number): void {
   if (streetPool) streetPool.opacity = STREET_POOL * k;
 }
 
+/** Strips the point lights from a model: lamps dotted round the town only glow (a light costs every material). */
+export function stripLights(m: THREE.Object3D): void {
+  const lights: THREE.Object3D[] = [];
+  m.traverse((o) => {
+    if (o instanceof THREE.PointLight) lights.push(o);
+  });
+  for (const light of lights) light.parent?.remove(light);
+}
+
 /** A modern street lamp with a warm, feathered pool under its head. */
 export function streetLamp(): Model {
   const m = new Model();

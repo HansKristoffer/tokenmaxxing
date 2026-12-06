@@ -52,6 +52,7 @@ import {
   type Species,
   seasonalTree,
   streetLamp,
+  stripLights,
   TREE_PLANTER_H,
   treePlanter,
 } from "./props.ts";
@@ -138,15 +139,6 @@ function hedgeColour(look: SeasonLook): string {
 
 /** The town's trees, picked by tile: two in six blossom in spring, two are evergreen. */
 const SPECIES: Species[] = ["round", "cherry", "pine", "oak", "apple", "pine"];
-
-/** Strips the point lights from a model: lamps dotted round the town only glow. */
-function dim(m: THREE.Object3D): void {
-  const lights: THREE.Object3D[] = [];
-  m.traverse((o) => {
-    if (o instanceof THREE.PointLight) lights.push(o);
-  });
-  for (const light of lights) light.parent?.remove(light);
-}
 
 /** Aarhus's wall clock, in minutes since midnight (`?clock=HH:MM` moves it). */
 function aarhusMinutes(): number {
@@ -604,7 +596,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       if (CORE_BLOCKS.some(([cx, cy]) => cx === bx && cy === by)) continue;
       if (!map.contains(bx * BLOCK_W + 1, by * BLOCK_H + 1)) continue;
       const lamp = streetLamp();
-      dim(lamp);
+      stripLights(lamp);
       add(lamp, wx(bx * BLOCK_W) + 0.5, wz(by * BLOCK_H + 1) + 0.5, Math.PI);
     }
   }

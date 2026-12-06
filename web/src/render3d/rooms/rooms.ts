@@ -17,6 +17,8 @@ export interface Sign {
   own?: boolean;
   /** A colour for a `label` (`gold`, `green`, `cyan`, a loot rarity): see overlay.ts. */
   cls?: string;
+  /** A `label`'s own background (the statue's sign, in its maker's colour). */
+  bg?: string;
   /** Makes the label a button. */
   onClick?: () => void;
   /** Screen pixels down from `at` (negative: up), to stack labels over one place. */

@@ -26,7 +26,7 @@ import { FallingLeaves } from "./leaves3d.ts";
 import { Midsommer3d } from "./midsommer3d.ts";
 import { Nytar3d } from "./nytar3d.ts";
 import { Paaske3d } from "./paaske3d.ts";
-import { dropPropsNight, setPropsNight } from "./props.ts";
+import { setPropsNight } from "./props.ts";
 import { Pumpkins } from "./pumpkins3d.ts";
 import { StatueLayer } from "./statue3d.ts";
 import { TownEvents } from "./town-events.ts";
@@ -223,6 +223,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     },
     signs,
     liveSigns: () => [
+      ...statue.signs(),
       ...truck.signs(),
       ...nytar.signs(),
       ...paaske.signs(),
@@ -249,7 +250,6 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       games.dispose();
       graveyard.dispose();
       gateLive?.dispose();
-      dropPropsNight(group);
       group.removeFromParent();
       disposeObject(group);
     },

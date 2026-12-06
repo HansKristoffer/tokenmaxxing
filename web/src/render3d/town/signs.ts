@@ -24,6 +24,7 @@ interface Shown {
   chips: HTMLDivElement | null;
   chipsKey: string;
   cls: string;
+  bg: string;
   click: (() => void) | undefined;
 }
 
@@ -83,7 +84,7 @@ export class Signs {
           el.addEventListener("click", () => hud.set({ panel: { kind: "companyCard", companyId: id } }));
         }
         if (s.own || s.kind === "company" || s.kind === "inn") el.classList.add("own");
-        e = { el, text: "", chips: null, chipsKey: "", cls: "", click: undefined };
+        e = { el, text: "", chips: null, chipsKey: "", cls: "", bg: "", click: undefined };
         this.shown.set(s.key, e);
         // A label's click is read from `shown` each time, so the handler follows the sign's latest `onClick`.
         if (s.kind === "label")
@@ -97,6 +98,10 @@ export class Signs {
         if (e.cls !== cls) {
           e.cls = cls;
           e.el.className = `label r3-sign ${cls}`.trim();
+        }
+        if (s.bg !== undefined && e.bg !== s.bg) {
+          e.bg = s.bg;
+          e.el.style.background = s.bg;
         }
         e.click = s.onClick;
       }
