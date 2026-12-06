@@ -20,7 +20,6 @@ import {
   paperboyAt,
   paperRides,
   paperSpot,
-  parseClock,
   type Ride,
   SNAIL,
   snailAt,
@@ -44,12 +43,12 @@ import { hud } from "../store.ts";
 import { camera } from "./camera.ts";
 import type { Frame } from "./frame.ts";
 import { burst, FONT, nearPill, pill } from "./labels.ts";
+import { clockPin } from "./sky.ts";
 import { world } from "./world.ts";
 import { polseSign, snailSign } from "./world-logic.ts";
 
-const forced = parseClock(new URLSearchParams(location.search).get("clock") ?? "");
 /** How far the dev clock (`?clock=`) is from the real one. */
-const offset = forced === null ? 0 : (forced - clockMinutes(Date.now())) * 60_000;
+const offset = clockPin === null ? 0 : (clockPin - clockMinutes(Date.now())) * 60_000;
 
 /** Now, on the street's clock: the real one, unless `?clock=` moved it. */
 const streetNow = (): number => Date.now() + offset;

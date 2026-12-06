@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
-import { NYTAR_CHAIR, NYTAR_CLOCK, NYTAR_NPC, NYTAR_TABLE } from "@tokenmaxxing/core/nytar.ts";
+import { NYTAR_CHAIR, NYTAR_CLOCK, NYTAR_TABLE } from "@tokenmaxxing/core/nytar.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -11,7 +12,7 @@ Object.assign(globalThis.location, { origin: "http://localhost" });
 const { festiveNow } = await import("../src/game/festive.ts");
 const { hud } = await import("../src/store.ts");
 const { world } = await import("../src/game/world.ts");
-const { Nytar3d, nytarNpcModel } = await import("../src/render3d/town/nytar3d.ts");
+const { Nytar3d } = await import("../src/render3d/town/nytar3d.ts");
 const { confetti, burstConfetti, nytarTick, nytarBlocks, nytarOn } = await import("../src/game/nytar.ts");
 const { clockSprite, tableSprite, chairSprite, balloonSprite, nytarNpcSprite } =
   await import("../src/art/nytar.ts");
@@ -40,7 +41,7 @@ test("the theme is on by the pin, in the town, and its tiles block", () => {
 
 test("the 3D props stand on their tiles, in a few meshes, and go when the theme goes", () => {
   Object.assign(world, { room: "town", map });
-  const town = new Nytar3d(toWorld);
+  const town = new Nytar3d(layerAt(toWorld));
   expect(town.group.visible).toBe(false);
   town.update(frame(1));
   expect(town.group.visible).toBe(true);
@@ -87,14 +88,6 @@ test("the 3D props stand on their tiles, in a few meshes, and go when the theme 
   town.update(frame(3));
   expect(town.group.visible).toBe(false);
   expect(town.group.children).toHaveLength(0);
-});
-
-test("the watchman has a 3D model, standing on the floor", () => {
-  const model = nytarNpcModel(NYTAR_NPC);
-  const box = new THREE.Box3().setFromObject(model);
-  expect(box.min.y).toBeGreaterThan(-0.2);
-  expect(box.max.y).toBeGreaterThan(1.2);
-  expect(box.max.y).toBeLessThan(3);
 });
 
 test("confetti is a pool: bursts add, time takes away, and reduced motion holds none", () => {

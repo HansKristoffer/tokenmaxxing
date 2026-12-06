@@ -4,12 +4,13 @@ import { pumpkinSpots } from "@tokenmaxxing/core/halloween.ts";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
-const { drawPumpkins } = await import("../src/game/halloween.ts");
+const { pumpkins } = await import("../src/game/halloween.ts");
 const { graphics } = await import("../src/settings/graphics.ts");
 const { world } = await import("../src/game/world.ts");
 const { Pumpkins } = await import("../src/render3d/town/pumpkins3d.ts");
@@ -34,7 +35,7 @@ function drawn2D(): [number, number][] {
   const items: { y: number; draw: () => void }[] = [];
   const at: [number, number][] = [];
   const g = { drawImage: (_s: unknown, x: number, y: number) => at.push([x, y]) };
-  drawPumpkins({ g, items, now: 0 } as never);
+  pumpkins.draw?.({ g, items, now: 0 } as never);
   for (const i of items) i.draw();
   return at.map(([x, y]) => [Math.floor(x / TILE), Math.floor(y / TILE)]);
 }
@@ -43,22 +44,22 @@ test("the 2D and the 3D town put the same pumpkins on the same tiles, only round
   Object.assign(world, { room: "town", map });
   const spots = pumpkinSpots(map);
   const tiles = spots.map((s): [number, number] => [s.x, s.y]);
-  const town = new Pumpkins(map, toWorld);
+  const town = new Pumpkins(layerAt(toWorld, map));
   expect(town.pumpkins).toEqual(spots);
 
   setSystemTime(HALLOWEEN);
   expect(drawn2D().sort()).toEqual([...tiles].sort());
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
 
   setSystemTime(JUNE);
   expect(drawn2D()).toEqual([]);
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(false);
 });
 
 test("however many pumpkins, the 3D ones are a handful of meshes", () => {
-  const town = new Pumpkins(map, toWorld);
+  const town = new Pumpkins(layerAt(toWorld, map));
   let meshes = 0;
   town.group.traverse((o) => {
     if ((o as { isMesh?: boolean }).isMesh) meshes++;

@@ -46,12 +46,14 @@ import {
   TUMPENG_PX,
   tumpengSprite,
 } from "../art/agustusan.ts";
+import { perObject } from "../art/pixels.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
-import { festiveNow } from "./festive.ts";
+import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { sign } from "./labels.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
 
 /** What stands in town now: the stage of the build-up, the flags that are up. Null outside Agustusan and the town. */
@@ -64,15 +66,13 @@ interface AgustusanNow {
   up: number;
 }
 
-let spots: { map: GameMap; flags: Spot[] } | null = null;
+const flagsOf = perObject((map: GameMap) => flagSpots(map));
 
 /** Agustusan in town now, or null. Cheap: `festiveNow` is cached per minute, the flag list per map. */
 export function agustusanNow(): AgustusanNow | null {
-  if (world.room !== "town") return null;
-  const f = festiveNow();
-  if (f?.id !== "agustusan") return null;
-  if (spots?.map !== world.map) spots = { map: world.map, flags: flagSpots(world.map) };
-  const flags = spots.flags;
+  const f = festiveInTown("agustusan");
+  if (!f) return null;
+  const flags = flagsOf(world.map);
   return {
     days: f.days,
     intensity: f.intensity,
@@ -184,9 +184,8 @@ function watchRace(now: number): void {
 
 /** Whether the step onto (x, y) is blocked by a prop: they take their tile. */
 export const blocksAgustusan = (x: number, y: number): boolean => {
-  if (world.room !== "town") return false;
-  const f = festiveNow();
-  return f?.id === "agustusan" && isBlocked(x, y, f.days);
+  const f = festiveInTown("agustusan");
+  return f !== null && isBlocked(x, y, f.days);
 };
 
 const at = (s: Spot, x: number, y: number) => s.x === x && s.y === y;
@@ -246,7 +245,7 @@ const floorOf = (y: number): number => (y + 1) * TILE;
 /** The tile a prop of width `w` sits in, left aligned to centre it on the tile. */
 const leftOf = (x: number, w: number): number => x * TILE + (TILE - w) / 2;
 
-export function drawAgustusan(f: Frame): void {
+function drawAgustusan(f: Frame): void {
   const a = agustusanNow();
   if (!a) return;
   const { g, items, now } = f;
@@ -380,3 +379,10 @@ if (storage.getItem("tokenmaxxing.qa"))
       medals: medalsWon,
     },
   });
+
+export const agustusan: TownEvent = {
+  draw: drawAgustusan,
+  blocks: blocksAgustusan,
+  avoid: "always",
+  interact: agustusanInteract,
+};

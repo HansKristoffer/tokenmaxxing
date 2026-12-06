@@ -16,10 +16,12 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { befrielsenOn, memorialCandles } from "../../game/befrielsen.ts";
 import { candlesLit } from "../../game/halloween.ts";
 import { lightsNow } from "../../game/sky.ts";
-import { disposeObject } from "../engine/dispose.ts";
+
 import { mergeStill } from "../engine/merge3d.ts";
 import { canvasTexture, glow, Model } from "../kit/kit.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
 import { henningModel } from "./henning3d.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const GRANITE = "#8d8f98";
 const GRANITE_LIGHT = "#b3b5bd";
@@ -28,8 +30,6 @@ const CREAM = "#f4efe4";
 const FLAME = "#ffd45a";
 const WHITE = "#fbf7ef";
 const RED = "#c8102e";
-
-type ToWorld = (tx: number, ty: number) => [number, number];
 
 /** A window to put a candle in: where its sill is, and which way the wall faces. */
 interface Sill {
@@ -102,26 +102,22 @@ function hingedCloth(material: THREE.Material, width: number, height: number, cl
   return hinge;
 }
 
-export class Befrielsen3d {
-  readonly group = new THREE.Group();
-  private built: {
-    root: THREE.Group;
-    windowFlames: THREE.Mesh | null;
-    windowHalos: THREE.Mesh | null;
-    flames: THREE.Mesh[];
-    pool: THREE.Mesh;
-    flags: THREE.Object3D[];
-  } | null = null;
-  private readonly sills: Sill[] = [];
+interface Built {
+  windowFlames: THREE.Mesh | null;
+  windowHalos: THREE.Mesh | null;
+  flames: THREE.Mesh[];
+  pool: THREE.Mesh;
+  flags: THREE.Object3D[];
+}
 
-  /** `scene` is the town's group: its windows are found now, while they are still separate meshes. */
-  constructor(
-    scene: THREE.Object3D,
-    private readonly toWorld: ToWorld,
-  ) {
-    this.group.name = "befrielsen";
-    this.group.userData.nobatch = true;
-    this.group.visible = false;
+export class Befrielsen3d extends Seasonal<Built> {
+  private readonly sills: Sill[] = [];
+  private readonly toWorld: LayerCtx["toWorld"];
+
+  /** The town's windows are found now, in `scene`, while they are still separate meshes. */
+  constructor({ scene, toWorld }: LayerCtx) {
+    super("befrielsen");
+    this.toWorld = toWorld;
     scene.updateMatrixWorld(true);
     const q = new THREE.Quaternion();
     scene.traverse((o) => {
@@ -133,13 +129,11 @@ export class Befrielsen3d {
     });
   }
 
-  update(t: number, now: number): void {
-    const on = befrielsenOn();
-    if (on && !this.built) this.build();
-    if (!on && this.built) this.clear();
-    this.group.visible = on;
-    const b = this.built;
-    if (!b || !on) return;
+  protected on(): boolean {
+    return befrielsenOn();
+  }
+
+  protected show(b: Built, { t, now }: LiveFrame): void {
     const dark = candlesLit(now);
     const glowK = Math.min(1, lightsNow(now) * 1.4);
     if (b.windowFlames) b.windowFlames.visible = dark;
@@ -159,7 +153,7 @@ export class Befrielsen3d {
     }
   }
 
-  private build(): void {
+  protected build(): Built {
     const root = new THREE.Group();
     const still = new Model();
     const flames: THREE.Mesh[] = [];
@@ -323,17 +317,6 @@ export class Befrielsen3d {
       o.userData.noBlock = true;
     });
     this.group.add(root);
-    this.built = { root, windowFlames, windowHalos, flames, pool, flags };
-  }
-
-  private clear(): void {
-    if (!this.built) return;
-    this.group.remove(this.built.root);
-    disposeObject(this.built.root);
-    this.built = null;
-  }
-
-  dispose(): void {
-    this.clear();
+    return { windowFlames, windowHalos, flames, pool, flags };
   }
 }

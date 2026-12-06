@@ -1,7 +1,7 @@
 /**
  * December in town, all on the world's clock: the julekalender (one door a day, 1 to 24 December, each with
  * the same gift for everyone: coins or something to wear), julefrokost in the Tavern on Friday and Saturday
- * evenings up to Christmas, and snow over the whole town all month, whatever the real weather does. The
+ * evenings up to Christmas (the snow over the whole town all month is `townSnow`, `sky.ts`). The
  * doors opened are the server's (`server/src/town/julekalender.ts`); everything else here needs no state.
  */
 

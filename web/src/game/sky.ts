@@ -9,6 +9,7 @@ import {
   townSnow,
   type Weather,
 } from "@tokenmaxxing/core/sky.ts";
+import { parseClock } from "@tokenmaxxing/core/street.ts";
 import { cached, hash } from "../art/pixels.ts";
 import { hud } from "../store.ts";
 import { festiveNow } from "./festive.ts";
@@ -20,9 +21,9 @@ import { bakeGlow } from "./glow.ts";
  * its lamps and windows glow at night, and the weather the server shares falls on it. Cheap by design:
  * one multiply fill for the light, a few baked glow sprites, and capped particles drawn in one path.
  *
- * Dev overrides in the page URL: `?sky=2026-10-21T22:30` (Copenhagen time, keeps ticking) and
+ * Dev overrides in the page URL: `?sky=2026-10-21T22:30` (Copenhagen time, keeps ticking),
  * `?weather=rain` (clear, cloudy, fog, drizzle, rain, storm, snow, and `frost` or `pollen` for a freezing or
- * sneezy clear day).
+ * sneezy clear day) and `?clock=12:30` (`clockPin`).
  */
 
 const query = new URLSearchParams(location.search);
@@ -32,6 +33,23 @@ const weatherOverride = presetWeather(query.get("weather") ?? "");
 
 /** The world's time: real, unless `?sky=` moved it. */
 export const skyNow = (): number => (skyAt === null ? Date.now() : skyAt + (Date.now() - skyFrom));
+
+/**
+ * `?clock=12:30` (or `07:00:05`): a time of day, in minutes since midnight, that the street, the Tavern's band and
+ * the 3D town's clocks start from instead of the world's. Null without one.
+ */
+export const clockPin: number | null = parseClock(query.get("clock") ?? "");
+
+/** `f` of the world's time, worked out again only when the minute turns: for what changes on the minute. */
+export function perMinute<T>(f: (ms: number) => T): () => T {
+  let seen: { minute: number; value: T } | null = null;
+  return () => {
+    const at = skyNow();
+    const minute = Math.floor(at / 60_000);
+    if (seen?.minute !== minute) seen = { minute, value: f(at) };
+    return seen.value;
+  };
+}
 
 /** The weather last worked out, what from, and when. */
 let shown: { from: Weather; minute: number; weather: Weather } | null = null;

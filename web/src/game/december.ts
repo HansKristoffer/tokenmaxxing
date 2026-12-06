@@ -9,16 +9,11 @@ import { TILE } from "@tokenmaxxing/core/world.ts";
 import { placeSetting } from "../art/december.ts";
 import { sortY } from "../art/objects.ts";
 import type { Frame } from "./frame.ts";
-import { skyNow } from "./sky.ts";
+import { perMinute } from "./sky.ts";
 import { world } from "./world.ts";
 
 /** Whether it's julefrokost, asked once a minute (it starts on the hour). */
-let tonight = { minute: Number.NaN, on: false };
-export function julefrokostNow(): boolean {
-  const minute = Math.floor(skyNow() / 60_000);
-  if (minute !== tonight.minute) tonight = { minute, on: julefrokostOn(skyNow()) };
-  return tonight.on;
-}
+export const julefrokostNow = perMinute(julefrokostOn);
 
 /** A place setting on every tile of every table in the Tavern, at julefrokost. */
 export function drawJulefrokost({ g, items }: Frame): void {

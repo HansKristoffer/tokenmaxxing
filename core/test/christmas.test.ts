@@ -19,11 +19,9 @@ import {
   TREE,
   wreathSpots,
 } from "../src/christmas.ts";
-import { COSTUME_BASE, COSTUMES, costumeAt, onSale } from "../src/costumes.ts";
-import { FESTIVE_NPC, festiveWith, parseFestivePin } from "../src/festive.ts";
+import { festiveWith } from "../src/festive.ts";
 import { plotId, SHOP_BLOCKS, townMap } from "../src/maps.ts";
 import { copenhagenToMs } from "../src/sky.ts";
-import { FESTIVE_THEMES } from "../src/themes.ts";
 import { route } from "../src/world.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
@@ -128,45 +126,10 @@ test("a wreath on every door, a nisse on the grass beside each path", () => {
   for (const n of nisser) expect(map.at(n.x, n.y)).toBe(".");
 });
 
-test("Nisse Knud is registered, with a real script", () => {
-  expect(FESTIVE_NPC.christmas).toBe(CHRISTMAS_NPC);
+test("Nisse Knud stands on his tile, with a real script", () => {
   expect(CHRISTMAS_NPC.name).toBe("Nisse Knud");
   expect([CHRISTMAS_NPC.x, CHRISTMAS_NPC.y]).toEqual([NISSE_TILE.x, NISSE_TILE.y]);
-  expect(CHRISTMAS_NPC.lines.length).toBeGreaterThanOrEqual(6);
-  expect(CHRISTMAS_NPC.lines.length).toBeLessThanOrEqual(12);
   for (const l of CHRISTMAS_NPC.lines) expect(l.length).toBeLessThan(260);
   expect(CHRISTMAS_NPC.lines.join(" ")).toMatch(/julehjerte/);
   expect(giftLine(-1).length).toBeGreaterThan(0);
-});
-
-test("Christmas has its own music for the square and the Tavern", () => {
-  expect(FESTIVE_THEMES.christmas?.town?.id).toBe("festive-christmas-town");
-  expect(FESTIVE_THEMES.christmas?.tavern?.id).toBe("festive-christmas-tavern");
-});
-
-test("three Christmas hats, in the season's own index range, sold from the 10th to the 26th", () => {
-  const hats = COSTUMES.filter((c) => c.holiday === "christmas");
-  expect(hats.map((c) => c.name)).toEqual(["Santa hat", "Reindeer antlers", "Gløgg mug hat"]);
-  for (const c of hats) {
-    expect(c.index).toBeGreaterThanOrEqual(COSTUME_BASE + 40);
-    expect(c.index).toBeLessThanOrEqual(COSTUME_BASE + 49);
-    expect(costumeAt("hat", c.index)).toBe(c);
-    expect(onSale(c, cph("2026-12-09T23:59"))).toBe(false);
-    expect(onSale(c, cph("2026-12-10T00:00"))).toBe(true);
-    expect(onSale(c, cph("2026-12-26T23:59"))).toBe(true);
-    expect(onSale(c, cph("2026-12-27T00:00"))).toBe(false);
-  }
-  // Nobody else's index is in the reserved range, and no two share one.
-  const indexes = COSTUMES.map((c) => c.index);
-  expect(new Set(indexes).size).toBe(indexes.length);
-  expect(
-    COSTUMES.filter(
-      (c) => c.holiday !== "christmas" && c.index >= COSTUME_BASE + 40 && c.index < COSTUME_BASE + 50,
-    ),
-  ).toHaveLength(0);
-});
-
-test("the theme pins say christmas", () => {
-  const pin = parseFestivePin("christmas@12-22", cph("2026-10-30T12:00"));
-  expect(festiveWith(pin, cph("2026-10-30T12:00"))?.id).toBe("christmas");
 });

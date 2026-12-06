@@ -14,7 +14,7 @@ import {
 import { fireworksOn, rocketsAt } from "../src/fireworks.ts";
 import { minutesFrom } from "../src/holidays.ts";
 import { townMap } from "../src/maps.ts";
-import { NEW_YEAR_MS, newYearShow } from "../src/newyear.ts";
+import { NEW_YEAR_MS, newYearShow } from "../src/nytar.ts";
 import { BONFIRE, bonfireAt, isBonfire } from "../src/sankthans.ts";
 import { itemById } from "../src/shop.ts";
 import { copenhagenToMs } from "../src/sky.ts";

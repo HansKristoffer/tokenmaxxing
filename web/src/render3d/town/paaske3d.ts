@@ -20,14 +20,15 @@ import {
   shown,
 } from "@tokenmaxxing/core/paaske.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 import { eggsLeft, followerNow, paaskeLayout, paaskeNow, paaskeTick } from "../../game/paaske.ts";
 import { skyNow } from "../../game/sky.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
-import { Model, toon } from "../kit/kit.ts";
-import type { Sign } from "../rooms/rooms.ts";
+import { Model } from "../kit/kit.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import { type BuntingStyle, buntingMeshes } from "./bunting3d.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 /**
  * Påske in the 3D town (`core/src/paaske.ts`; the 2D one is `game/paaske.ts`, and both ask it what is out and
@@ -228,80 +229,13 @@ function frokostModel(): Model {
   return m;
 }
 
-/** Strings of pastel bunting: a cord that sags, and a pennant on it about every 0.34 units. One mesh per kind. */
-function buntingModel(strings: { a: THREE.Vector3; b: THREE.Vector3; sag: number }[]): THREE.Group {
-  const cords: THREE.BufferGeometry[] = [];
-  const flags: THREE.BufferGeometry[] = [];
-  const tri = new THREE.Shape();
-  tri.moveTo(-0.11, 0);
-  tri.lineTo(0.11, 0);
-  tri.lineTo(0, -0.3);
-  const flag = new THREE.ShapeGeometry(tri);
-  const matrix = new THREE.Matrix4();
-  const quaternion = new THREE.Quaternion();
-  const euler = new THREE.Euler();
-  const one = new THREE.Vector3(1, 1, 1);
-  const colour = new THREE.Color();
-  for (const s of strings) {
-    const len = s.a.distanceTo(s.b);
-    const at = (f: number): THREE.Vector3 =>
-      s.a
-        .clone()
-        .lerp(s.b, f)
-        .setY(s.a.y + (s.b.y - s.a.y) * f - 4 * s.sag * f * (1 - f));
-    const segs = Math.max(6, Math.round(len * 3));
-    for (let i = 0; i < segs; i++) {
-      const p = at(i / segs);
-      const n = at((i + 1) / segs);
-      const g = new THREE.BoxGeometry(p.distanceTo(n), 0.025, 0.025);
-      euler.set(
-        0,
-        -Math.atan2(n.z - p.z, n.x - p.x),
-        Math.atan2(n.y - p.y, Math.hypot(n.x - p.x, n.z - p.z)),
-        "YXZ",
-      );
-      matrix.compose(p.clone().add(n).multiplyScalar(0.5), quaternion.setFromEuler(euler), one);
-      g.applyMatrix4(matrix);
-      cords.push(g);
-    }
-    const yaw = Math.atan2(s.b.x - s.a.x, s.b.z - s.a.z);
-    const count = Math.max(2, Math.round(len / 0.34));
-    for (let i = 1; i < count; i++) {
-      const g = flag.clone();
-      // Each pennant is one pastel, painted onto every vertex.
-      colour.set(PASTEL[i % PASTEL.length]!);
-      const colours = new Float32Array(g.attributes.position!.count * 3);
-      for (let k = 0; k < colours.length; k += 3) {
-        colours.set([colour.r, colour.g, colour.b], k);
-      }
-      g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-
-      matrix.compose(at(i / count), quaternion.setFromEuler(euler.set(0, yaw, 0)), one);
-      g.applyMatrix4(matrix);
-      flags.push(g);
-    }
-  }
-  flag.dispose();
-  const group = new THREE.Group();
-  const cord = mergeGeometries(cords);
-  const pennants = mergeGeometries(flags);
-  for (const g of [...cords, ...flags]) g.dispose();
-
-  if (cord) group.add(new THREE.Mesh(cord, toon("#7a5a40")));
-  if (pennants) {
-    const mesh = new THREE.Mesh(
-      pennants,
-      new THREE.MeshToonMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        gradientMap: toon("#fff").gradientMap,
-      }),
-    );
-    mesh.castShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
+/** Påske's pastel bunting between the square's lamps. */
+const PASTEL_BUNTING: BuntingStyle = {
+  colours: PASTEL,
+  every: 0.34,
+  pennant: [0.11, 0.3],
+  cord: { thick: 0.025, colour: "#7a5a40" },
+};
 
 const CHICK = "#ffe36a";
 
@@ -379,29 +313,24 @@ interface Built {
 /** Flowers come up in this many waves. */
 const WAVES = 8;
 
-export class Paaske3d {
-  readonly group = new THREE.Group();
-  private built: Built | null = null;
+export class Paaske3d extends Seasonal<Built> {
+  /** Built after the room is batched, outside its group. */
+  static readonly afterBatch = true;
+  private readonly map: GameMap;
+  private readonly toWorld: LayerCtx["toWorld"];
 
-  constructor(
-    private readonly map: GameMap,
-    private readonly toWorld: (tx: number, ty: number) => [number, number],
-  ) {
-    this.group.name = "paaske";
-    this.group.userData.nobatch = true;
-    this.group.visible = false;
+  constructor({ map, toWorld }: LayerCtx) {
+    super("paaske");
+    this.map = map;
+    this.toWorld = toWorld;
   }
 
-  update(t: number): void {
-    const intensity = paaskeNow();
-    if (intensity === null) {
-      if (this.built) this.clear();
-      this.group.visible = false;
-      return;
-    }
-    this.built ??= this.build();
-    const built = this.built;
-    this.group.visible = true;
+  protected on(): boolean {
+    return paaskeNow() !== null;
+  }
+
+  protected show(built: Built, { t }: LiveFrame): void {
+    const intensity = paaskeNow()!;
     paaskeTick();
 
     // Flowers come up wave by wave.
@@ -475,7 +404,7 @@ export class Paaske3d {
     for (const [k, o] of b.eggs.items) o.visible = left.has(k);
   }
 
-  private build(): Built {
+  protected build(): Built {
     const { map, toWorld } = this;
     const group = new THREE.Group();
     group.name = "paaske-scene";
@@ -509,10 +438,10 @@ export class Paaske3d {
     const strings = buntingStrings(map).map((s: Bunting) => {
       const [ax, az] = toWorld(s.ax, s.ay);
       const [bx, bz] = toWorld(s.bx, s.by);
-      return { a: new THREE.Vector3(ax, LAMP_TOP, az), b: new THREE.Vector3(bx, LAMP_TOP, bz), sag: 0.5 };
+      return { a: [ax, LAMP_TOP, az] as const, b: [bx, LAMP_TOP, bz] as const, sag: 0.5 };
     });
-    const buntingLong = buntingModel(strings.slice(0, 2));
-    const buntingShort = buntingModel(strings.slice(2));
+    const buntingLong = buntingMeshes(strings.slice(0, 2), PASTEL_BUNTING);
+    const buntingShort = buntingMeshes(strings.slice(2), PASTEL_BUNTING);
     group.add(buntingLong, buntingShort);
     // The wanderers, and the follower.
     const walkers: Walker[] = CRITTERS.map((c) => {
@@ -540,21 +469,5 @@ export class Paaske3d {
       walkers,
       follower,
     };
-  }
-
-  private clear(): void {
-    const b = this.built;
-    if (!b) return;
-    this.group.remove(b.group);
-    disposeObject(b.group);
-    if (b.eggs) {
-      this.group.remove(b.eggs.root);
-      disposeObject(b.eggs.root);
-    }
-    this.built = null;
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }

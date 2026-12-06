@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { BUDGETS, budgetFor } from "../src/render3d/perf/budgets.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
@@ -6,10 +6,13 @@ installHeadlessGlobals();
 
 type Mod = typeof import("../src/render3d/perf/headless.ts");
 let h: Mod;
+// An evening: rooms light their lamps and candles after dark, their most expensive hour.
 beforeAll(async () => {
+  setSystemTime(new Date("2026-12-06T21:00:00Z"));
   h = await import("../src/render3d/perf/headless.ts");
   await h.loadSampleWorld();
 });
+afterAll(() => setSystemTime());
 
 // Building and batching the town is several seconds headless, the first time.
 for (const room of Object.keys(BUDGETS.high)) {

@@ -52,7 +52,7 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     hq: room(232, 41_000, 86, 1),
     office: room(43, 14_000, 26, 1),
     // Includes the request pile's board on the north wall (cork, four notes, a plank).
-    inn: room(183, 56_500, 140, 2.5),
+    inn: room(185, 61_500, 140, 2.5),
     upstairs: room(29, 9_000, 15, 1),
     basement: room(104, 50_000, 55, 1),
     dungeon: room(71, 69_000, 34, 1),

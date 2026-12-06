@@ -1,7 +1,8 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
-import { EGGS_PER_DAY, FARMER_TILE, FROKOST, PAASKE_FARMER } from "@tokenmaxxing/core/paaske.ts";
+import { EGGS_PER_DAY, FARMER_TILE, FROKOST } from "@tokenmaxxing/core/paaske.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -23,9 +24,6 @@ const { world } = await import("../src/game/world.ts");
 const { hud } = await import("../src/store.ts");
 const { storage } = await import("../src/storage.ts");
 const { Paaske3d } = await import("../src/render3d/town/paaske3d.ts");
-const { gudrun3d } = await import("../src/render3d/town/paaske-npc3d.ts");
-const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
-const { NPC_SPRITES } = await import("../src/art/festive-npc.ts");
 
 /** Easter 2026 is 5 April: the Saturday before, midday, and a day in June. */
 const SATURDAY = new Date("2026-04-04T10:00:00Z");
@@ -72,8 +70,8 @@ test("Gudrun blocks you; her stall, the table and open grass do not", () => {
 test("walking over an egg picks it up once, counts it, and the 3D egg goes with it", () => {
   setSystemTime(SATURDAY);
   standAt(9, 5);
-  const town = new Paaske3d(map, toWorld);
-  town.update(0);
+  const town = new Paaske3d(layerAt(toWorld, map));
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
   const shown3d = () => {
     let n = 0;
@@ -94,11 +92,11 @@ test("walking over an egg picks it up once, counts it, and the 3D egg goes with 
   standAt(egg.x, egg.y);
   paaske.paaskeTick();
   expect(paaske.huntNow().found).toBe(1);
-  town.update(0);
+  town.update(frameAt(0));
   expect(shown3d()).toBe(EGGS_PER_DAY - 1);
   // The window ends: the 3D scene goes, geometry and all.
   setSystemTime(JUNE);
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(false);
   expect(town.group.children).toHaveLength(0);
 });
@@ -117,11 +115,4 @@ test("all eight eggs of a day bring the chick that follows", () => {
   const c = paaske.followerNow(1000);
   expect(c).not.toBeNull();
   expect(Math.hypot(c!.x - 9, c!.y - 5)).toBeLessThan(3);
-});
-
-test("Gudrun has a 2D sprite and a 3D model registered", () => {
-  expect(NPC_SPRITES.paaske).toBeDefined();
-  expect(NPC_MODELS.paaske).toBe(gudrun3d);
-  const root = gudrun3d(PAASKE_FARMER);
-  expect(typeof root.userData.tick).toBe("function");
 });

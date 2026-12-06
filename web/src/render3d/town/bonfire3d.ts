@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { bonfireNow } from "../../game/sankthans.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { glow, Model } from "../kit/kit.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
+import type { LayerCtx } from "./seasonal3d.ts";
 
 const LOG = "#7a4f2b";
 const LOG_DARK = "#4f321b";
@@ -33,7 +35,7 @@ export class Bonfire3d {
   readonly group = new THREE.Group();
   private readonly flames: Model[] = [];
 
-  constructor(toWorld: (tx: number, ty: number) => [number, number]) {
+  constructor({ toWorld }: LayerCtx) {
     this.group.name = "sankthans";
     const [x0, z] = toWorld(BONFIRE.x, BONFIRE.y);
     this.group.position.set(x0 + (BONFIRE.w - 1) / 2, 0, z);
@@ -64,7 +66,7 @@ export class Bonfire3d {
     this.group.visible = false;
   }
 
-  update(t: number): void {
+  update({ t }: LiveFrame): void {
     const state = bonfireNow();
     this.group.visible = state !== null;
     const lit = state === "lit";

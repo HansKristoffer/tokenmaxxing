@@ -15,10 +15,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { festiveNow } from "../../game/festive.ts";
 import { talkToFestiveNpc } from "../../game/festive-npc.ts";
-import { disposeObject } from "../engine/dispose.ts";
+
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
-import type { Sign } from "../rooms/rooms.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import {
   type BatRig,
   batModel,
@@ -30,6 +30,7 @@ import {
   type GhostRig,
   ghostModel,
 } from "./halloween3d-models.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 /** Bats at the peak. */
 const MAX_BATS = 8;
@@ -38,7 +39,6 @@ const MAX_BATS = 8;
 const WEB = { dx: 0.5, y: 2.05, dz: 0.3, size: 0.55 } as const;
 
 interface Built {
-  root: THREE.Group;
   bats: BatRig[];
   ghosts: { rig: GhostRig; i: number }[];
   cauldron: CauldronRig;
@@ -51,19 +51,15 @@ interface Built {
  * down (geometry and all) when it ends while the page stays open. Scenery: nothing is pickable, and Gerda's tile
  * and the cauldron block through the input (`blocksSpooky`).
  */
-export class HalloweenTown3d {
-  readonly group = new THREE.Group();
-  private built: Built | null = null;
+export class HalloweenTown3d extends Seasonal<Built> {
   private readonly origin: [number, number];
+  private readonly map: GameMap;
+  private readonly toWorld: LayerCtx["toWorld"];
 
-  constructor(
-    private readonly map: GameMap,
-    private readonly toWorld: (tx: number, ty: number) => [number, number],
-  ) {
-    this.group.name = "halloween";
-    // Built after the town is batched. An empty group would be put to sleep, hidden and all, so the batching skips it.
-    this.group.userData.live = true;
-    this.group.userData.nobatch = true;
+  constructor({ map, toWorld }: LayerCtx) {
+    super("halloween");
+    this.map = map;
+    this.toWorld = toWorld;
     const [x, z] = toWorld(0, 0);
     // The corner of tile (0, 0): a fractional tile position passed to `at` lands inside its tile.
     this.origin = [x - 0.5, z - 0.5];
@@ -73,15 +69,11 @@ export class HalloweenTown3d {
     return [this.origin[0] + x, this.origin[1] + y];
   }
 
-  update(t: number, me: readonly [number, number] | null): void {
-    const on = festiveNow()?.id === "halloween";
-    if (on && !this.built) this.build();
-    if (!on && this.built) this.teardown();
-    // Shown or hidden with the theme, like the pumpkins.
-    this.group.visible = on;
-    const built = this.built;
-    if (!built) return;
+  protected on(): boolean {
+    return festiveNow()?.id === "halloween";
+  }
 
+  protected show(built: Built, { t, me }: LiveFrame): void {
     const intensity = festiveNow()?.intensity ?? 0.5;
     const n = Math.min(MAX_BATS, batCount(intensity));
     built.bats.forEach((bat, i) => {
@@ -133,7 +125,7 @@ export class HalloweenTown3d {
     return [{ key: "gerda", at: [x, 1.95, z], kind: "label", text: GERDA.name, onClick: talkToFestiveNpc }];
   }
 
-  private build(): void {
+  protected build(): Built {
     const root = new THREE.Group();
     const still = new Model();
 
@@ -192,18 +184,6 @@ export class HalloweenTown3d {
       o.userData.noBlock = true;
     });
     this.group.add(root);
-    this.built = { root, bats, ghosts, cauldron };
-  }
-
-  private teardown(): void {
-    if (this.built) {
-      this.group.remove(this.built.root);
-      disposeObject(this.built.root);
-    }
-    this.built = null;
-  }
-
-  dispose(): void {
-    this.teardown();
+    return { bats, ghosts, cauldron };
   }
 }
