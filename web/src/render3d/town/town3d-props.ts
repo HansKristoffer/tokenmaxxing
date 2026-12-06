@@ -172,54 +172,6 @@ export function starCounter(): StarCounter {
   return m;
 }
 
-/** The open-offices board (`w`): offices open for visitors, a door icon per office. */
-export function openOfficesBoard(): Board {
-  const m = new Model() as Board;
-  const paint = (rows: readonly BoardRow[]) => (g: CanvasRenderingContext2D, w: number, h: number) => {
-    g.fillStyle = "#2a3a34";
-    g.fillRect(0, 0, w, h);
-    g.fillStyle = "#3d5a4a";
-    g.fillRect(0, 0, w, 34);
-    g.fillStyle = "#a5d977";
-    g.font = "900 22px system-ui, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText("OPEN OFFICES", w / 2, 18);
-    rows.slice(0, 4).forEach((r, i) => {
-      const y = 42 + i * 30;
-      g.fillStyle = "#3d5a4a";
-      g.fillRect(8, y, 16, 22);
-      g.fillStyle = "#a5d977";
-      g.fillRect(10, y + 2, 12, 18);
-      g.fillStyle = "#2a3a34";
-      g.fillRect(18, y + 11, 2, 2);
-      g.fillStyle = "#e4f5fd";
-      g.font = "700 16px system-ui, sans-serif";
-      g.textAlign = "left";
-      g.fillText(r.name, 34, y + 12);
-      g.fillStyle = "#a5d977";
-      g.textAlign = "right";
-      g.fillText(r.value, w - 12, y + 12);
-    });
-  };
-  for (const x of [-0.5, 0.5]) m.box([0.08, 1.4, 0.08], C.woodDark, [x, 0, -0.04], 0.02);
-  const face = panel(
-    1.2,
-    1.0,
-    paint([
-      { name: "Ada", value: "knock" },
-      { name: "Linus", value: "knock" },
-      { name: "Grace", value: "knock" },
-    ]),
-    { frame: "#4a3a26", lift: 0.35, px: 130, smooth: true },
-  );
-  face.position.z = 0.02;
-  m.add(face);
-  m.face = face;
-  m.show = (rows) => face.redraw(paint(rows));
-  return m;
-}
-
 export interface Chalkboard extends Model {
   /** Writes today's special on the board. */
   write: (lines: readonly string[]) => void;
@@ -422,7 +374,7 @@ export function polseCart(): Cart {
   return m;
 }
 
-export interface Snail extends Model {
+interface Snail extends Model {
   /** 0 to 1 along the run. */
   inch: (t: number) => void;
 }

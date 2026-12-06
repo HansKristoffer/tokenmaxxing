@@ -14,8 +14,6 @@ import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
 import { snowOn } from "./snow3d.ts";
 
-export { FX_ASSETS } from "./fx3d-town.ts";
-
 export interface FxStageRef {
   name: string;
   scene: THREE.Scene;

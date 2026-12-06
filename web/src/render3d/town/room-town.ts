@@ -41,7 +41,7 @@ const TOWN_VIEW = 12;
  * the game's clock, and the windmill turns with its weather.
  */
 export function buildTownView(id: string, ctx: RoomCtx): RoomView {
-  const built = withTicks(() => buildTown3d([...ctx.companies], { arcade: false }));
+  const built = withTicks(() => buildTown3d([...ctx.companies]));
   const town: Town3d = built.value;
   town.setClock(ctx.minutes);
   town.setWeather(weatherNow);
