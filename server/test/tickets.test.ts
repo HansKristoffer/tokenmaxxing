@@ -2,16 +2,14 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { writeTicket } from "@tokenmaxxing/core/cop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { grantRewards } from "../src/town/coins.ts";
-import { migrate } from "../src/town/schema.ts";
 import { giveTicket, ticketsOf } from "../src/town/tickets.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (1, 'ada', '{}', 0)");
+  sql = (await townDb()).sql;
+  await addUser(sql, 1, { name: "ada" });
 });
 
 describe("the 429 cop's tickets", () => {

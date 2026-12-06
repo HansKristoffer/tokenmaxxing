@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { PET_COOLDOWN_MS, TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { treatPet, wallet } from "../src/town/coins.ts";
-import { migrate } from "../src/town/schema.ts";
 import { eventually } from "./eventually.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 import { admin, rich } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
@@ -13,12 +12,8 @@ describe("treats", () => {
   const noon = (day: string) => Date.parse(`${day}T12:00:00Z`);
   const balance = async (day: string) => (await wallet(sql, 1, noon(day))).balance;
   beforeEach(async () => {
-    ({ sql } = memorySql());
-    await migrate(sql);
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at) VALUES (1, 'ada', '{}', ?)",
-      noon("2026-09-01"),
-    );
+    ({ sql } = await townDb());
+    await addUser(sql, 1, { name: "ada", createdAt: noon("2026-09-01") });
     await sql.execute(
       "INSERT INTO ledger (user_id, amount, kind, ref, at) VALUES (1, 100, 'admin', 'admin', 1)",
     );

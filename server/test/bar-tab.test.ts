@@ -3,21 +3,19 @@ import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { lastWeekOf } from "@tokenmaxxing/core/regulars.ts";
 import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
-import { migrate } from "../src/town/schema.ts";
 import { eventually } from "./eventually.ts";
 import { connOf } from "./fake-actor.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 // The bar tab chalkboard reads `town.regulars`: this week's top five, and last week's winner for the crown.
 test("the regulars board carries last week's winner next to this week's top", async () => {
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   for (const [id, name] of [
     [1, "ada"],
     [2, "bob"],
     [3, "cy"],
   ] as const)
-    await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', 0)", id, name);
+    await addUser(sql, id, { name });
   const today = dayKey(Date.now());
   const lastWeek = lastWeekOf(today).from;
   const actions = town.config.actions!;

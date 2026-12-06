@@ -6,30 +6,20 @@ import { coinsForTokens, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { balances, wallet } from "../src/town/coins.ts";
 import { recordLaunches } from "../src/town/launch-bonus.ts";
-import { migrate } from "../src/town/schema.ts";
 import { trophyStep } from "../src/town/trophy-awards.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
 const NOW = at("2026-12-10");
 
 async function usage(userId: number, day: string, tokens: number) {
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
-    userId,
-    day,
-    tokens,
-  );
+  await addUsage(sql, userId, day, tokens);
 }
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  await sql.execute(
-    "INSERT INTO users (id, name, company_id, joined_at, look, created_at) VALUES (1, 'a', NULL, NULL, '{}', ?)",
-    at("2026-01-01"),
-  );
+  sql = (await townDb()).sql;
+  await addUser(sql, 1, { name: "a", createdAt: at("2026-01-01") });
 });
 
 describe("the new ways to earn", () => {
@@ -104,13 +94,7 @@ describe("the new ways to earn", () => {
       tagline: "",
       at,
     });
-    const used = (userId: number, day: string, model: string) =>
-      sql.execute(
-        "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, ?, 1000, 0, 0, 0, 1)",
-        userId,
-        day,
-        model,
-      );
+    const used = (userId: number, day: string, model: string) => addUsage(sql, userId, day, 1000, model);
     const bonus = async (userId = 1) => (await wallet(sql, userId, NOW)).launches;
 
     test("using the model on its launch day pays once, and the wallet and the admin page agree", async () => {
@@ -138,10 +122,7 @@ describe("the new ways to earn", () => {
     });
 
     test("a launch from before someone signed up doesn't pay them", async () => {
-      await sql.execute(
-        "INSERT INTO users (id, name, company_id, joined_at, look, created_at) VALUES (2, 'b', NULL, NULL, '{}', ?)",
-        at("2026-12-10"),
-      );
+      await addUser(sql, 2, { name: "b", createdAt: at("2026-12-10") });
       await used(2, "2026-12-09", "claude-opus-5-5");
       await recordLaunches(sql, [launch(at("2026-12-09"))]);
       expect(await bonus(2)).toEqual([]);

@@ -2,14 +2,12 @@ import { expect, test } from "bun:test";
 import { serial } from "../src/actors/shared.ts";
 import { town } from "../src/actors/town.ts";
 import { RateLimiter } from "../src/rate-limit.ts";
-import { migrate } from "../src/town/schema.ts";
 import { connOf } from "./fake-actor.ts";
-import { memorySql } from "./memory-sql.ts";
+import { townDb } from "./memory-sql.ts";
 
 test("a sign-up whose player timed out never hands its id on: that actor may exist", async () => {
   // `town` in this process, on an in-memory database: the engine can't be made to time out on the server.
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   const made = new Set<string>();
   let timeout = true;
   const world = { setPlayer: async () => [] };

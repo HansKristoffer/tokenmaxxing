@@ -6,10 +6,9 @@ import { town } from "../src/actors/town.ts";
 import { world } from "../src/actors/world.ts";
 import { migrateGraveyard } from "../src/graveyard.ts";
 import { bag, grantRewards, placed, takeOut } from "../src/town/coins.ts";
-import { migrate } from "../src/town/schema.ts";
 import { eventually } from "./eventually.ts";
 import { connOf } from "./fake-actor.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, memorySql, townDb } from "./memory-sql.ts";
 import { admit, HOUR, rich, signUp, veteran } from "./rivet.ts";
 import { connect, drop, walk } from "./world-client.ts";
 
@@ -119,9 +118,8 @@ describe("drops", () => {
   test("a world starting up lays every floor again from `town`: an office's furniture, a drop in the Inn", async () => {
     // `town` and `world` in this process, on an in-memory database: the world's restart can't be driven
     // on the server.
-    const { sql } = memorySql();
-    await migrate(sql);
-    await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (7, 'ada', '{}', 0)");
+    const { sql } = await townDb();
+    await addUser(sql, 7, { name: "ada" });
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (7, 'pet.1', 0)");
     await grantRewards(sql, 7, 10, 0);
     const id = await takeOut(sql, 7, "pet.1", 0);
@@ -161,9 +159,8 @@ describe("drops", () => {
 
   test("the sweeper takes an hour-old drop off the world's floor and back to its dropper", async () => {
     // In this process, like the one above: the sweeper's alarm is every 10 minutes.
-    const { sql } = memorySql();
-    await migrate(sql);
-    await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (7, 'ada', '{}', 0)");
+    const { sql } = await townDb();
+    await addUser(sql, 7, { name: "ada" });
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (7, 'pet.1', 0), (7, 'pet.2', 0)");
     const at = [Date.now() - 2 * HOUR, Date.now()];
     const drops: Drop[] = [];

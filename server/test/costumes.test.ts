@@ -1,9 +1,9 @@
 import { beforeEach, expect, test } from "bun:test";
 import { COSTUMES } from "@tokenmaxxing/core/costumes.ts";
+import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { bag, buy, wallet } from "../src/town/coins.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const hat = COSTUMES[0]!;
@@ -13,19 +13,10 @@ const IN_SEASON = Date.UTC(2026, 9, 27, 11);
 const AFTER = Date.UTC(2026, 11, 1, 11);
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  await sql.execute(
-    "INSERT INTO users (id, name, look, created_at) VALUES (1, 'u1', '{}', ?)",
-    Date.UTC(2026, 0, 1),
-  );
+  sql = (await townDb()).sql;
+  await addUser(sql, 1, { createdAt: Date.UTC(2026, 0, 1) });
   // 10B tokens a day for 400 days: plenty of coins.
-  for (let d = 0; d < 400; d++)
-    await sql.execute(
-      "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (1, date('2026-01-02', ?), 'm', ?, 0, 0, 0, 1)",
-      `+${d} days`,
-      1e10,
-    );
+  for (let d = 0; d < 400; d++) await addUsage(sql, 1, addDays("2026-01-02", d), 1e10);
 });
 
 test("a costume is sold round its holiday and refused the rest of the year, for no coins", async () => {

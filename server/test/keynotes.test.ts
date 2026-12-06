@@ -8,9 +8,8 @@ import {
   removeKeynote,
   saveKeynote,
 } from "../src/town/keynotes.ts";
-import { migrate } from "../src/town/schema.ts";
 import { parseKeynote } from "../src/validate.ts";
-import { memorySql } from "./memory-sql.ts";
+import { townDb } from "./memory-sql.ts";
 
 const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 9, 21, 12);
@@ -56,8 +55,7 @@ describe("parseKeynote", () => {
 
 describe("the keynotes table", () => {
   test("schedules, changes and removes; the world gets what's to come, soonest first", async () => {
-    const { sql } = memorySql();
-    await migrate(sql);
+    const { sql } = await townDb();
     const later = await saveKeynote(sql, null, input({ title: "Google I/O", host: "Google" }), NOW);
     const sooner = await saveKeynote(
       sql,
@@ -81,8 +79,7 @@ describe("the keynotes table", () => {
   });
 
   test("the badge comes once per keynote, and counts keynotes", async () => {
-    const { sql } = memorySql();
-    await migrate(sql);
+    const { sql } = await townDb();
     expect(await markKeynote(sql, 1, 7)).toBe(true);
     expect(await markKeynote(sql, 1, 7)).toBe(false);
     expect(await markKeynote(sql, 1, 8)).toBe(true);
