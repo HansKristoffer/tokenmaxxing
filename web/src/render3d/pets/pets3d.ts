@@ -22,18 +22,17 @@ import { Freezer, TINY_PX, view } from "../perf/freeze.ts";
 import { JULEMARKED_PETS } from "./pets3d-julemarked.ts";
 import { JULEMARKED_STALL_PETS } from "./pets3d-julemarked-stall.ts";
 import { dragon, duck, ghost, goldfish, golem, orb, piggy } from "./pets3d-misc.ts";
-import { type Built, crane, kitsune, koi, maneki, tanuki, tengu } from "./pets3d-night.ts";
+import { crane, kitsune, koi, maneki, tanuki, tengu } from "./pets3d-night.ts";
 import { fenrir, hildisvini, huginn, ratatoskr, sleipnir, tanngrisnir } from "./pets3d-norse.ts";
 import { NUSANTARA_PETS } from "./pets3d-nusantara.ts";
 import { POND_PETS } from "./pets3d-pond.ts";
 import { quad } from "./pets3d-quad.ts";
-import type { Rig } from "./petvox.ts";
+import { type Built, type Rig, SIDES } from "./petvox.ts";
 import { neckScale, PETWEAR_AT, type Petwear3D, petwear3d } from "./prestige-petwear3d.ts";
 
 export type PetPose = "stand" | "sit" | "sleep";
 
 type Mesh = THREE.Mesh;
-const SIDES = [-1, 1] as const;
 
 // MARK: Pet gear and the crown
 

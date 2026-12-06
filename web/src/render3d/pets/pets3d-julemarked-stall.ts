@@ -1,25 +1,21 @@
-/**
- * The Julemarked stall pets (core/src/julemarked-shop.ts, pet.900 and pet.901), sharp and blocky: boxes only, no round
- * helpers. Gråspurv is a house sparrow in a tiny red scarf; Snehare is a white snow hare with long ears and a tiny tail.
- */
-import type * as THREE from "three";
 import { Model } from "../kit/kit.ts";
-import { type Built, DARK, GLINT, joint, put, SIDES, speckle, U } from "./pets3d-night.ts";
-import { type Cell, eye, Grid } from "./petvox.ts";
+import {
+  type Built,
+  type Cell,
+  DARK,
+  eyePair,
+  GLINT,
+  Grid,
+  joint,
+  put,
+  SIDES,
+  speckle,
+  U,
+} from "./petvox.ts";
 
 const SCARF = "#b8302c";
 const SCARF_D = "#8e2422";
 const CREAM = "#f4ecd8";
-
-function eyePair(head: Model, x: number, y: number, z: number): THREE.Mesh[] {
-  return SIDES.map((s) => {
-    const e = eye([[DARK, GLINT]]);
-    e.rotation.y = s * 0.9;
-    e.position.set(U(s * x), U(y), U(z));
-    head.add(e);
-    return e;
-  });
-}
 
 // MARK: Gråspurv
 
@@ -78,7 +74,7 @@ export function graaspurv(): Built {
   sc.box(1, 2, -4, -1, 3, 3, SCARF_D);
   sc.box(-3, -3, 0, 0, -3, 3, CREAM);
   put(head, sc, [0, -3, 0], 3);
-  const eyeMeshes = eyePair(head, 3.2, 0.6, 1.4);
+  const eyeMeshes = eyePair(head, 3.2, 0.6, 1.4, [[DARK, GLINT]], 0.9);
   return {
     rig: {
       head,
@@ -150,7 +146,7 @@ export function snehare(): Built {
     hg.box(innerX, innerX, 4, 8, -1, -1, "#eab4b8");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyeMeshes = eyePair(head, 2.1, 0.8, 1.4);
+  const eyeMeshes = eyePair(head, 2.1, 0.8, 1.4, [[DARK, GLINT]], 0.9);
   return {
     rig: {
       head,
@@ -220,7 +216,7 @@ export function pindsvin(): Built {
     hg.box(x, x, 2, 3, -1, 0, "#caa57a");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyeMeshes = eyePair(head, 3.7, 0.2, 1.6);
+  const eyeMeshes = eyePair(head, 3.7, 0.2, 1.6, [[DARK, GLINT]], 0.9);
   return {
     rig: {
       head,
@@ -294,7 +290,7 @@ export function egern(): Built {
     hg.box(x0, x0 + 1, 6, 8, -1, 0, "#3e2418");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyeMeshes = eyePair(head, 3.7, 0.8, 1.6);
+  const eyeMeshes = eyePair(head, 3.7, 0.8, 1.6, [[DARK, GLINT]], 0.9);
   return {
     rig: {
       head,
@@ -367,7 +363,7 @@ export function saelunge(): Built {
     hg.box(x, x, 0, 0, 4, 4, "#c9ced4");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyeMeshes = eyePair(head, 4.7, 1.2, 1.8);
+  const eyeMeshes = eyePair(head, 4.7, 1.2, 1.8, [[DARK, GLINT]], 0.9);
   return {
     rig: {
       head,

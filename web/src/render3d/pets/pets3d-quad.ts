@@ -7,7 +7,22 @@
 import * as THREE from "three";
 import { light } from "../furniture/furniture.ts";
 import { Model, type V3 } from "../kit/kit.ts";
-import { bake, type Cell, darken, eye, Grid, hash, lighten, mix, noise, type Rig, VOX } from "./petvox.ts";
+import {
+  bake,
+  type Cell,
+  DARK,
+  darken,
+  eye,
+  GLINT,
+  Grid,
+  hash,
+  lighten,
+  mix,
+  noise,
+  type Rig,
+  SIDES,
+  U,
+} from "./petvox.ts";
 
 export type Part = "body" | "neck" | "leg" | "paw" | "head" | "snout" | "ear" | "earIn" | "tail";
 export type Coat = (part: Part, c: Cell) => string;
@@ -98,9 +113,6 @@ export interface Extras {
   lit?: typeof light;
 }
 
-const SIDES = [-1, 1] as const;
-const DARK = "#14101c";
-const GLINT = "#f4f6ff";
 export const dogEye = (c = DARK): string[][] => [
   [c, GLINT],
   [c, c],
@@ -170,9 +182,6 @@ function tailGrid(t: TailSpec, coat: Coat): Grid {
 
 /** The four-legged pets this file draws. */
 export type QuadSpecies = "cat" | "dog" | "panda" | "forkedcat";
-
-/** Cells to units. */
-const U = (n: number) => n * VOX;
 
 export function buildQuad(
   s: QSpec,

@@ -6,40 +6,22 @@
 import type * as THREE from "three";
 import { light } from "../furniture/furniture.ts";
 import { Model, type V3 } from "../kit/kit.ts";
-import { bake, type Cell, eye, Grid, hash, mix, noise, type Rig, VOX } from "./petvox.ts";
-
-export const SIDES = [-1, 1] as const;
-export const U = (n: number) => n * VOX;
-export const DARK = "#14101c";
-export const GLINT = "#f4f6ff";
-export type Built = { rig: Rig; body: Model; fore: Model };
-
-/** A mesh from a grid, placed at `at` (cells). Its origin is the grid's own (0, 0, 0). */
-export function put(
-  parent: THREE.Object3D,
-  g: Grid,
-  at: V3 = [0, 0, 0],
-  seed = 0,
-  opacity = 1,
-  flat = false,
-): THREE.Mesh {
-  const m = bake(g, { seed, opacity, flat });
-  m.position.set(U(at[0]), U(at[1]), U(at[2]));
-  parent.add(m);
-  return m;
-}
-
-/** An empty group at `at` (cells), for a part that swings from its own joint. */
-export function joint(parent: THREE.Object3D, at: V3, rotY = 0): Model {
-  const m = new Model();
-  m.position.set(U(at[0]), U(at[1]), U(at[2]));
-  m.rotation.y = rotY;
-  parent.add(m);
-  return m;
-}
-
-export const speckle = (c: Cell, a: string, b: string, seed: number, k = 0.3) =>
-  hash(c.x, c.y, c.z, seed) < k * 0.8 ? mix(a, b, 0.55) : a;
+import {
+  type Built,
+  type Cell,
+  DARK,
+  eye,
+  eyePair,
+  GLINT,
+  Grid,
+  hash,
+  joint,
+  noise,
+  put,
+  SIDES,
+  speckle,
+  U,
+} from "./petvox.ts";
 
 // MARK: Koi
 
@@ -80,16 +62,19 @@ export function koi(): Built {
   });
   const head = joint(body, [0, 0, 6]);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.rotation.y = s * 1.15;
-    e.position.set(U(s * 3.3), U(1.6), U(1.2));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      3.3,
+      1.6,
+      1.2,
+      [
+        [DARK, DARK],
+        [DARK, GLINT],
+      ],
+      1.15,
+    ),
+  );
   // The tail: a fan of fin, white at the root and orange at the edge.
   const tail = joint(body, [0, 0, -9.5]);
   const tg = new Grid();

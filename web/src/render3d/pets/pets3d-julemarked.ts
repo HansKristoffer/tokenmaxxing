@@ -15,8 +15,20 @@ import * as THREE from "three";
 import { Model } from "../kit/kit.ts";
 import { CUBE, flatMaterials } from "../people/voxgear.ts";
 import { duck } from "./pets3d-misc.ts";
-import { type Built, DARK, GLINT, joint, put, SIDES, speckle, U } from "./pets3d-night.ts";
-import { type Cell, eye, Grid, hash } from "./petvox.ts";
+import {
+  type Built,
+  type Cell,
+  DARK,
+  eyePair,
+  GLINT,
+  Grid,
+  hash,
+  joint,
+  put,
+  SIDES,
+  speckle,
+  U,
+} from "./petvox.ts";
 
 const basic = flatMaterials();
 
@@ -93,17 +105,6 @@ function leg(
 const stride = (legs: { j: Model; phase: number }[], t: number, moving: boolean, amp = 0.7) => {
   for (const l of legs) l.j.rotation.x = moving ? Math.sin(t * 13 + l.phase) * amp : 0;
 };
-
-/** The two eyes of a head, round and glinting, on its sides. */
-function eyes(head: Model, x: number, y: number, z: number, rows: string[][], turn = 0.55): THREE.Mesh[] {
-  return SIDES.map((s) => {
-    const e = eye(rows);
-    e.rotation.y = s * turn;
-    e.position.set(U(s * x), U(y), U(z));
-    head.add(e);
-    return e;
-  });
-}
 
 /** A holly sprig: two dark leaves with stepped points and a cluster of glowing berries; `at` is the berries' centre. */
 function holly(parent: THREE.Object3D, at: [number, number, number], seed: number, k = 1): Model {
@@ -238,7 +239,7 @@ export function roedkaelk(): Built {
   hg.box(-1, 1, 1, 1, 3, 3, "#f4f7fa");
   put(head, hg, [0, 0, 0], 2);
   const berry = holly(head, [0, -1.4, 6.2], 13, 0.9);
-  const eyeMeshes = eyes(head, 2.9, 0.8, 1.2, [[DARK, GLINT]], 0.9);
+  const eyeMeshes = eyePair(head, 2.9, 0.8, 1.2, [[DARK, GLINT]], 0.9);
   // Snow falling past it, and a glint off the berry.
   const snow = motes(body, 5, "#ffffff", 0.011, 21, false);
   const glint = bit(head, "#fff0e8", 0.011, 0.9, true);
@@ -384,7 +385,7 @@ export function marcipangris(): Built {
   bg2.box(-1, 0, -1, -4, 0, 0, NISSE_RED);
   bg2.box(1, 2, -1, -3, 0, 0, NISSE_RED_D);
   put(bow, bg2, [0, 0, 1], 11);
-  const eyeMeshes = eyes(head, 3.5, 0.9, 1.9, [[DARK, GLINT]], 0.7);
+  const eyeMeshes = eyePair(head, 3.5, 0.9, 1.9, [[DARK, GLINT]], 0.7);
   // Sugar twinkles round it.
   const spark = motes(body, 4, "#fff2d8", 0.012, 41);
   return {
@@ -506,7 +507,7 @@ export function nissekat(): Built {
   bgr.set(1, -1, 2, "#a8791c");
   bgr.set(0, 1, 1, "#a8791c");
   put(bell, bgr, [0, 0, 0], 23);
-  const eyeMeshes = eyes(
+  const eyeMeshes = eyePair(
     head,
     2.7,
     0.5,
@@ -793,7 +794,7 @@ export function julebuk(): Built {
     put(j, tl, [0, 0, 0], 16);
     return j;
   });
-  const eyeMeshes = eyes(
+  const eyeMeshes = eyePair(
     head,
     2.6,
     0.9,
@@ -932,7 +933,7 @@ export function lygtenisse(): Built {
   put(head, hg, [0, 0, 0], 2);
   // The cap: long, slumped over to one side, with a cream fold and a pompom that swings.
   const { cap, tip } = nisseCap(head, [0, 2.2, -0.2], 3.3, 8, 5, 40);
-  const eyeMeshes = eyes(head, 2.5, 1.4, 1.5, [[DARK, GLINT]], 0.5);
+  const eyeMeshes = eyePair(head, 2.5, 1.4, 1.5, [[DARK, GLINT]], 0.5);
   // The trail: sparks that fly off the lantern behind it as it walks, and hang about it when it stands.
   const trail = motes(body, 14, "#ffc84a", 0.016, 81);
   let mv = 0;
