@@ -6,7 +6,12 @@ import { formatPhoneCode, parsePhoneCode, phoneSecret } from "@tokenmaxxing/core
 import type { TodayBySource } from "@tokenmaxxing/core/protocol.ts";
 import { dayKey, worldClock } from "@tokenmaxxing/core/range.ts";
 import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
-import type { IngestResponse, Source, TokenEvent } from "@tokenmaxxing/core/types.ts";
+import {
+  type IngestResponse,
+  MAX_EVENTS_PER_REQUEST,
+  type Source,
+  type TokenEvent,
+} from "@tokenmaxxing/core/types.ts";
 import { chunkArray, sumBy } from "hanzio";
 import { actor, UserError } from "rivetkit";
 import type { Client } from "rivetkit/client";
@@ -22,7 +27,7 @@ import {
   trophyHoursChanged,
 } from "../trophies.ts";
 import { coalesceBattleUpdates, drainUsageReports, reportUsageDays } from "../usage-reports.ts";
-import { MAX_EVENTS_PER_REQUEST, parseEvent } from "../validate.ts";
+import { parseEvent } from "../validate.ts";
 import { KEPT_TABLE, Kept, saveAfterActions } from "./kept.ts";
 import type { registry } from "./registry.ts";
 import {

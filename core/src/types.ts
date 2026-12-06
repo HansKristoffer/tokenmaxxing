@@ -42,6 +42,9 @@ export interface TokenEvent extends Omit<Extracted, "source" | "messageType"> {
   messageType: MessageType;
 }
 
+/** Events per sync request: the server refuses more, and the client sends batches of this size. */
+export const MAX_EVENTS_PER_REQUEST = 1000;
+
 export interface IngestResponse {
   inserted: number;
   duplicates: number;
