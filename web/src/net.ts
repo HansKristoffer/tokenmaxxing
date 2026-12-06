@@ -62,6 +62,7 @@ import {
   setCompanies,
   world,
 } from "./game/world.ts";
+import { toastLoot, toastMention, toastNotice, toastSales } from "./hud/Toasts.tsx";
 import { storage } from "./storage.ts";
 import { hud } from "./store.ts";
 
@@ -197,6 +198,7 @@ export function connect(token: string): void {
   conn.on("petPlay", (e: { userId: number; act: PetAct }) => reactPet(e.userId, e.act));
   conn.on("notice", (n: Notice) => {
     hud.set({ notice: { ...n, at: Date.now() } });
+    toastNotice(n);
     if (n.open === "tournament") void refreshTournament(true);
     // A sale of mine: the notice is the toast, so the sale is only recorded.
     if (n.open === "market") void refreshMarket(false).catch(() => {});
@@ -204,10 +206,10 @@ export function connect(token: string): void {
     // A trade I offered settled: my coins and 🎒 moved.
     void refreshWallet();
   });
-  conn.on("mention", (line: ChatLine) => hud.set({ mention: { line, at: Date.now() } }));
+  conn.on("mention", (line: ChatLine) => toastMention(line));
   // A kill dropped loot: it flies out of the boss, so the kill should show now, not at the next poll.
   conn.on("loot", (news: LootNews[]) => {
-    hud.set({ lootNews: { news, at: Date.now() } });
+    toastLoot(news);
     noteLoot(news);
     void town.raid().then((raid) => {
       noteRaid(hud.get().raid, raid);
@@ -250,9 +252,12 @@ export function connect(token: string): void {
   document.addEventListener("visibilitychange", () => {
     if (hud.get().status === "ready" && !document.hidden) void refreshStats();
   });
-  // Torvehallen's shelves change as people buy and list: read them again while I'm in the hall.
+  // Torvehallen's shelves change as people buy and list: read them again while I'm in the hall. An open
+  // market panel reads them itself (`useHall`).
   setInterval(() => {
-    if (hud.get().status === "ready" && !document.hidden && world.room === "shop-market")
+    const { status, panel } = hud.get();
+    const panelReads = panel?.kind === "market" || panel?.kind === "marketSlot";
+    if (status === "ready" && !document.hidden && world.room === "shop-market" && !panelReads)
       void refreshMarket(false).catch(() => {});
   }, MARKET_POLL_MS);
   // Every (re)connect: join the world again and take a fresh snapshot.
@@ -326,7 +331,8 @@ async function hearSales(sold: Sale[], toast: boolean): Promise<void> {
   if (fresh.length > 0) {
     const next = [...fresh].reverse().concat(log).slice(0, SALES_KEPT);
     storage.setItem(salesKey(), JSON.stringify(next));
-    hud.set({ marketLog: next, ...(toast ? { marketSold: { sales: fresh, at: Date.now() } } : {}) });
+    hud.set({ marketLog: next });
+    if (toast) toastSales(fresh);
   }
   await town.marketSaw(sold.at(-1)!.id);
 }

@@ -5,21 +5,16 @@ import {
   type RequestEntry,
   STATUS_LABEL,
 } from "@tokenmaxxing/core/requests.ts";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { world } from "../game/world.ts";
 import { town } from "../net.ts";
 import { hud } from "../store.ts";
-import { Modal, useRun } from "./ui.tsx";
+import { Modal, useLoad, useRun } from "./ui.tsx";
 
 /** The Tavern's request pile: write what you'd like in the game, 👍 what others wrote. The builders read it here. */
 export function Requests() {
-  const [pile, setPile] = useState<RequestEntry[] | null>(null);
-  const load = useCallback(async () => setPile(await town.requests().catch(() => null)), []);
-  useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 15_000);
-    return () => clearInterval(t);
-  }, [load]);
+  const { data: pile, setData: setPile } = useLoad(() => town.requests(), [], 15_000);
+  const load = async () => setPile(await town.requests().catch(() => null));
   const { error, busy, run } = useRun();
   const [text, setText] = useState("");
   // The ones I have on the pile that are still waiting, which the cap counts.

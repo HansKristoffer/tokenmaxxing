@@ -1,28 +1,25 @@
 import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { prestigeState, takePrestige } from "../net.ts";
 import { storage } from "../storage.ts";
-import { hud, useHud } from "../store.ts";
+import { hud, toast, useHud } from "../store.ts";
 import { PrestigeTag } from "./PrestigeTag.tsx";
 import {
-  badgeOf,
   type CardPrestige,
   cardPrestige,
   coinSchedule,
   KEEP,
   type PlanRow,
   RESTART,
-  type RunToast,
   rewardPlan,
   runToasts,
 } from "./prestige-view.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Modal, ToastButton, useFresh, useLoad, useRun } from "./ui.tsx";
+import { Modal, useLoad, useRun } from "./ui.tsx";
 
 const LOOK = defaultLook(1);
-const TOAST_MS = 8000;
 const calloutKey = (rank: number) => `tokenmaxxing.prestigeCallout.${rank}`;
 
 /** Prestige on my own card: the button when the current journey is complete. */
@@ -166,16 +163,13 @@ export function PrestigePanel() {
 const useMine = (): { badge: PrestigeBadge; level: number } => {
   const me = useHud((s) => s.me);
   const level = useHud((s) => s.stats?.level ?? 0);
-  return { badge: badgeOf(me), level };
+  return { badge: me?.prestige ?? NO_PRESTIGE, level };
 };
 
-/** Run level, coin and unlock toasts as my run climbs, and the one-time callout at the cap. */
-export function PrestigeToasts() {
-  const { badge, level } = useMine();
+/** Run level, coin and unlock toasts as my run climbs. */
+export function usePrestigeNews(): void {
+  const { rank, runLevel } = useMine().badge;
   const prev = useRef<PrestigeBadge | null>(null);
-  const [fresh, setFresh] = useState<{ toasts: RunToast[]; at: number } | null>(null);
-  const [gone, setGone] = useState(0);
-  const { rank, runLevel } = badge;
   useEffect(() => {
     const before = prev.current;
     prev.current = { rank, runLevel };
@@ -188,10 +182,19 @@ export function PrestigeToasts() {
     const enteredTrack = rank > before.rank;
     const from = enteredTrack ? -1 : before.runLevel;
     const toasts = runToasts(rank, from, runLevel);
-    if (toasts.length > 0) setFresh({ toasts, at: Date.now() });
+    if (toasts.length > 0)
+      toast(
+        "prestige",
+        toasts.map((t) => t.text),
+      );
   }, [rank, runLevel]);
+}
+
+/** The one-time callout at the cap: prestige is open. */
+export function PrestigeCallout() {
+  const { badge, level } = useMine();
+  const [gone, setGone] = useState(0);
   const open = useHud((s) => s.panel !== null);
-  const shown = useFresh(fresh?.at, TOAST_MS);
   const c: CardPrestige = cardPrestige(level, badge);
 
   // Dismissed for this track, by either button and in an earlier visit.
@@ -201,37 +204,23 @@ export function PrestigeToasts() {
     storage.setItem(calloutKey(c.next), "1");
     setGone(c.next);
   };
+  if (!callout) return null;
   return (
-    <>
-      {shown &&
-        fresh?.toasts.map((t) => (
-          <ToastButton key={t.key} dismiss={() => setFresh(null)}>
-            {t.text}
-          </ToastButton>
-        ))}
-      {callout && (
-        <div className="toast prestige-callout" role="status">
-          <button
-            type="button"
-            className="prestige-callout-open"
-            onClick={() => {
-              dismissCallout();
-              hud.set({ panel: { kind: "prestige" } });
-            }}
-          >
-            ✨ <strong>You reached the top.</strong> Prestige is open: a new tag, wearables and coins. Tap to
-            see what it gives.
-          </button>
-          <button
-            type="button"
-            className="prestige-callout-close"
-            aria-label="Dismiss"
-            onClick={dismissCallout}
-          >
-            ×
-          </button>
-        </div>
-      )}
-    </>
+    <div className="toast prestige-callout" role="status">
+      <button
+        type="button"
+        className="prestige-callout-open"
+        onClick={() => {
+          dismissCallout();
+          hud.set({ panel: { kind: "prestige" } });
+        }}
+      >
+        ✨ <strong>You reached the top.</strong> Prestige is open: a new tag, wearables and coins. Tap to see
+        what it gives.
+      </button>
+      <button type="button" className="prestige-callout-close" aria-label="Dismiss" onClick={dismissCallout}>
+        ×
+      </button>
+    </div>
   );
 }

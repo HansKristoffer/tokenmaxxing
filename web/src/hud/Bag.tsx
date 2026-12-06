@@ -24,7 +24,7 @@ import { merchName } from "./Merch.tsx";
 import { ItemImage } from "./Shop.tsx";
 import { TakeMeThere } from "./ShopDirectory.tsx";
 import { buyHint, SLOT_NOUN } from "./shops.ts";
-import { AvatarImage, Modal, Pills, Pixels, useRun } from "./ui.tsx";
+import { AvatarImage, Modal, Pills, Pixels, useLoad, useRun } from "./ui.tsx";
 
 export type BagTab = "you" | "pet" | "things";
 
@@ -44,9 +44,7 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   const me = useHud((s) => s.me);
   const wallet = useHud((s) => s.wallet);
   const notice = useHud((s) => s.notice);
-  const [bag, setBag] = useState<BagRow[] | null>(null);
-  // Merchant editions' numbers (`Merchant.tsx`).
-  const [copies, setCopies] = useState<Copy[]>([]);
+  const bag = wallet?.bag;
   const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<BagTab>(wanted ?? "you");
   // What's being tried on, and the name typed: null while it's still what's saved.
@@ -54,11 +52,11 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   const [name, setName] = useState<string | null>(null);
   const [petName, setPetName] = useState<string | null>(null);
   const { error, run } = useRun();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a trade settling (a notice) or a changed wallet (a drop) can mean a new bag
   useEffect(() => {
-    void town.bag().then(setBag, (e) => setFailed(errorText(e)));
-    void town.copies().then(setCopies, () => {});
-  }, [wallet, notice]);
+    void refreshWallet().catch((e) => setFailed(errorText(e)));
+  }, []);
+  // Merchant editions' numbers (`Merchant.tsx`), again when a trade settles (a notice) or the bag changes.
+  const { data: copies } = useLoad(() => town.copies(), [wallet, notice]);
   useEffect(() => {
     if (wanted) setTab(wanted);
   }, [wanted]);
@@ -124,7 +122,7 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
           {tab === "things" && (
             <Things
               held={held}
-              copies={copies}
+              copies={copies ?? []}
               look={look}
               tryOn={(item) => {
                 setDraft(withItem(item, look, true));
@@ -429,8 +427,9 @@ function Things(props: {
       const r = await town.drop(id);
       setDropped(r.notice);
       if (r.drop) {
-        // One fewer on 🎒, and the new wallet refetches the bag.
+        // One fewer on 🎒 now, and the bag's rows with the wallet.
         hud.set((s) => ({ wallet: s.wallet && { ...s.wallet, items: s.wallet.items - 1 } }));
+        void refreshWallet();
         // The last one takes its Drop button with it: focus goes back to the dialog, not the page.
         if (held.find((h) => h.item.id === id)?.row.count === 1)
           grid.current?.closest<HTMLElement>("[role=dialog]")?.focus();

@@ -14,7 +14,6 @@ import { ITEMS, type Item, type MerchKind } from "@tokenmaxxing/core/shop.ts";
 import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOP_TABS, SHOPS, type ShopId, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
-import type { BagRow } from "@tokenmaxxing/server/registry";
 import { type ReactNode, useEffect, useState } from "react";
 import { itemFrame } from "../art/characters.ts";
 import { posterSprite } from "../art/furniture-posters.ts";
@@ -95,7 +94,6 @@ function ShopPage({
   useEffect(() => {
     if (known && wanted) setTab(wanted);
   }, [known, wanted]);
-  const [bag, setBag] = useState<BagRow[]>([]);
   const [failed, setFailed] = useState<string | null>(null);
   // The goods this page lists: a stall's own, or a shop's, which never lists a stall's.
   const goods = ITEMS.filter(
@@ -112,7 +110,6 @@ function ShopPage({
   useEffect(() => {
     const fail = (e: unknown) => setFailed(errorText(e));
     void refreshWallet().catch(fail);
-    void town.bag().then(setBag, fail);
   }, []);
   if (!me || !wallet) return <Modal title={`🛍 ${name}`}>{failed ?? "Loading…"}</Modal>;
 
@@ -120,7 +117,6 @@ function ShopPage({
   const buy = (item: Item) =>
     run(async () => {
       hud.set({ wallet: await town.buy(item.id) });
-      setBag(await town.bag());
       if (!wallet.owned.includes(item.id)) await wearIt(item, me.look, true);
     });
 
@@ -134,7 +130,7 @@ function ShopPage({
         {goods.map((item) => {
           const owned = wallet.owned.includes(item.id);
           const wearing = isWorn(item, me.look);
-          const n = bag.find((b) => b.item === item.id)?.count ?? 0;
+          const n = wallet.bag.find((b) => b.item === item.id)?.count ?? 0;
           const rowClass = `${wearing ? "wearing" : ""}${rarityClass(item)}`.trim() || undefined;
           return (
             <li key={item.id} className={rowClass} title={lootLine(item) ?? undefined}>

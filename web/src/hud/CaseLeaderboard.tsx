@@ -1,35 +1,15 @@
 import { CASES } from "@tokenmaxxing/core/cases.ts";
 import { SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
-import { useEffect, useState } from "react";
-import { errorText } from "../errors.ts";
 import { town } from "../net.ts";
 import { useHud } from "../store.ts";
 import { coins } from "./format.ts";
-import { Modal } from "./ui.tsx";
-
-type Leaders = Awaited<ReturnType<typeof town.caseLeaderboard>>;
+import { Modal, useLoad } from "./ui.tsx";
 
 /** Refetched on each visit, including after returning from a case opening. */
 export function CaseLeaderboard() {
   const inShop = useHud((s) => s.room === SHOP_ROOM.natmarked);
   const me = useHud((s) => s.me);
-  const [leaders, setLeaders] = useState<Leaders | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [version, setVersion] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: version is the explicit refresh trigger.
-  useEffect(() => {
-    if (!inShop) return;
-    let live = true;
-    setLeaders(null);
-    setError(null);
-    void town.caseLeaderboard().then(
-      (rows) => live && setLeaders(rows),
-      (e) => live && setError(errorText(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [version, inShop]);
+  const { data: leaders, error, reload } = useLoad(() => (inShop ? town.caseLeaderboard() : null), [inShop]);
 
   if (!inShop) {
     return (
@@ -49,7 +29,7 @@ export function CaseLeaderboard() {
               All time · Top 100 by coins spent on keys. Counts include rewards sold or traded.
             </p>
           </div>
-          <button type="button" disabled={!leaders && !error} onClick={() => setVersion((n) => n + 1)}>
+          <button type="button" disabled={!leaders && !error} onClick={reload}>
             {error ? "Try again" : "Refresh"}
           </button>
         </div>

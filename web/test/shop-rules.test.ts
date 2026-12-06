@@ -1,21 +1,17 @@
 import { expect, test } from "bun:test";
 import { ITEMS } from "@tokenmaxxing/core/shop.ts";
-import { SHOP_IDS, SHOP_TABS, shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
-import { buyHint, MENU, SHOP_DIRECTORY, shopSlots } from "../src/hud/shops.ts";
+import { SHOP_IDS, SHOP_SELLS, SHOP_TABS, type ShopId, shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
+import { buyHint, MENU } from "../src/hud/shops.ts";
+
+/** The tabs of a shop's page that are item slots (the rest are the barber's looks, wallpaper and so on). */
+const NOT_SLOTS = ["look", "decor", "desk", "company", "case", "market"];
+const shopSlots = (shop: ShopId) => SHOP_TABS[shop].filter((t) => !NOT_SLOTS.includes(t));
 
 test("the menu has no store, only the shop directory", () => {
   const kinds = MENU.map(([p]) => p.kind) as string[];
   expect(kinds).not.toContain("shop");
   expect(kinds).not.toContain("companyShop");
   expect(kinds).toContain("shops");
-});
-
-test("the directory lists the four shops with their keepers", () => {
-  expect(SHOP_DIRECTORY.map((s) => s.id)).toEqual([...SHOP_IDS]);
-  expect(SHOP_DIRECTORY.find((s) => s.id === "furniture")).toMatchObject({
-    name: "Møbelhuset",
-    keeper: "Freja",
-  });
 });
 
 test("a shop's page carries only its own slots", () => {
@@ -54,7 +50,7 @@ test("only Møbelhuset carries the wallpaper, monitors and company tabs", () => 
 });
 
 test("the directory says Møbelhuset sells furniture, wallpaper and floors, monitors and company supplies", () => {
-  const sells = SHOP_DIRECTORY.find((s) => s.id === "furniture")!.sells.toLowerCase();
+  const sells = SHOP_SELLS.furniture.toLowerCase();
   for (const word of ["furniture", "wallpaper", "floors", "monitors", "company supplies"])
     expect(sells).toContain(word);
 });

@@ -11,7 +11,6 @@ import { DanceBar } from "./DanceBar.tsx";
 import { chatRuns } from "./format.ts";
 import { MentionInput } from "./MentionInput.tsx";
 import { PrestigeMini } from "./PrestigeMini.tsx";
-import { prestigeOf } from "./prestige-badge.ts";
 import { QuickReplies } from "./QuickReplies.tsx";
 import { AvatarImage, Pills } from "./ui.tsx";
 
@@ -71,7 +70,7 @@ function WhosHere({ count }: { count: number }) {
                 <small className="muted">{companyName(p.companyId)}</small>
               </span>
               <span className="muted small">
-                <PrestigeMini rank={prestigeOf(p).rank} /> Lv{p.level}
+                <PrestigeMini rank={p.prestige?.rank ?? 0} /> Lv{p.level}
               </span>
             </button>
           </li>

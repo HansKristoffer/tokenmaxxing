@@ -1,10 +1,9 @@
 import { isTradeable, itemById, type Side, TRADE_COINS_CAP } from "@tokenmaxxing/core/shop.ts";
 import type { Trade } from "@tokenmaxxing/server/registry";
-import { useEffect, useState } from "react";
-import { errorText } from "../errors.ts";
+import { useMemo, useState } from "react";
 import { refreshMe, refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
-import { Balance, Modal, useRun } from "./ui.tsx";
+import { Balance, Modal, useLoad, useRun } from "./ui.tsx";
 
 /** "🪙 50 + Shades", or "nothing". */
 const sideText = (s: Side): string => {
@@ -17,28 +16,23 @@ const sideText = (s: Side): string => {
 export function TradePanel({ userId }: { userId: number }) {
   const wallet = useHud((s) => s.wallet);
   /** What I could give: my bag, less rewards. */
-  const [mine, setMine] = useState<Record<string, number> | null>(null);
-  const [them, setThem] = useState<{ name: string; owned: string[] } | null>(null);
+  const mine = useMemo(
+    () =>
+      wallet &&
+      Object.fromEntries(wallet.bag.filter((r) => isTradeable(r.item)).map((r) => [r.item, r.count])),
+    [wallet],
+  );
   const [give, setGive] = useState<Side>({ coins: 0, items: [] });
   const [want, setWant] = useState<Side>({ coins: 0, items: [] });
   const [sent, setSent] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
   const { error, busy, run } = useRun();
-  useEffect(() => {
-    void refreshWallet();
-    const load = (onError: (e: unknown) => void) => {
-      void town.bag().then((b) => {
-        const tradeable = b.filter((r) => isTradeable(r.item));
-        setMine(Object.fromEntries(tradeable.map((r) => [r.item, r.count])));
-      }, onError);
-      void town.tradeables(userId).then(setThem, onError);
-    };
-    load((e) => setFailed(errorText(e)));
-    // ponytail: a poll, like `TradesPanel`'s, so a trade settled meanwhile shows here too.
-    const id = setInterval(() => load(() => {}), 10_000);
-    return () => clearInterval(id);
-  }, [userId]);
-  if (failed) return <Modal title="🔁 Trade">{failed}</Modal>;
+  // ponytail: a poll, like `TradesPanel`'s, so a trade settled meanwhile shows here too (my bag is in the wallet).
+  const { data: them, error: failed } = useLoad(
+    () => Promise.all([town.tradeables(userId), refreshWallet()]).then(([t]) => t),
+    [userId],
+    10_000,
+  );
+  if (!them && failed) return <Modal title="🔁 Trade">{failed}</Modal>;
   if (!wallet || !mine || !them) return <Modal title="🔁 Trade">Loading…</Modal>;
 
   const offer = run(async () => {
@@ -132,16 +126,15 @@ function SideFields({
   );
 }
 
+const NO_TRADES: { incoming: Trade[]; outgoing: Trade | null } = { incoming: [], outgoing: null };
+
 /** Offers to me, to accept or decline, and my own, to withdraw. */
 export function TradesPanel() {
-  const [list, setList] = useState<{ incoming: Trade[]; outgoing: Trade | null } | null>(null);
+  // ponytail: a poll, not an event; an offer withdrawn under you is rare.
+  const { data, error: failed, setData: setList } = useLoad(() => town.trades(), [], 10_000);
+  // Unreadable from the start: nothing open, rather than loading for ever.
+  const list = data ?? (failed ? NO_TRADES : null);
   const { error, run: call } = useRun();
-  useEffect(() => {
-    void town.trades().then(setList, () => setList({ incoming: [], outgoing: null }));
-    // ponytail: a poll, not an event; an offer withdrawn under you is rare.
-    const id = setInterval(() => void town.trades().then(setList, () => {}), 10_000);
-    return () => clearInterval(id);
-  }, []);
   // Whatever happened, show what's open now, and whether the trades icon stays.
   const run = (fn: () => Promise<unknown>) =>
     call(async () => {

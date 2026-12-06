@@ -39,11 +39,11 @@ if (typeof navigator !== "undefined") {
 }
 
 /** Unplugged and under 20%. */
-export const lowBattery = (): boolean => !!battery && !battery.charging && battery.level < 0.2;
+const lowBattery = (): boolean => !!battery && !battery.charging && battery.level < 0.2;
 /** Unplugged with under half left. */
 const powerSaver = (): boolean => !!battery && !battery.charging && battery.level < 0.5;
 
-export function collectSignals(benchMs: number | null = null): Signals {
+function collectSignals(benchMs: number | null = null): Signals {
   const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
   return {
     webgl2: hasWebGL2(),
@@ -143,10 +143,10 @@ export async function benchmark(): Promise<number | null> {
 }
 
 /** A guess from what is known without running anything. */
-export const quickTier = (): Tier => scoreTier(collectSignals()).tier;
+const quickTier = (): Tier => scoreTier(collectSignals()).tier;
 
 /** The full detection, benchmark included. */
-export async function detectTier(): Promise<Detected> {
+async function detectTier(): Promise<Detected> {
   const signals = collectSignals(hasWebGL2() ? await benchmark() : null);
   const { tier, reasons } = scoreTier(signals);
   return { tier, gpu: signals.gpu, reasons, at: Date.now() };

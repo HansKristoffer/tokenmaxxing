@@ -29,6 +29,7 @@ const wallet = (balance: number, owned: string[] = []): Wallet => ({
   wins: [],
   owned,
   items: owned.length,
+  bag: owned.map((item) => ({ item, count: 1 })),
   quests: [],
   trading: false,
 });

@@ -1,6 +1,15 @@
 /** "🪙 1,234". */
 export const coins = (n: number): string => `🪙 ${n.toLocaleString()}`;
 
+/** "3d 4h", "5h 12m", "40m", "12s". */
+export function durationText(ms: number): string {
+  const m = Math.max(0, Math.floor(ms / 60_000));
+  if (m >= 24 * 60) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
+  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
+  if (m === 0 && ms > 0) return `${Math.ceil(ms / 1000)}s`;
+  return `${m}m`;
+}
+
 /**
  * A world day (`2026-10-20`) in words, in British English unless `locale` says otherwise. Noon UTC read
  * in UTC, so no time zone moves it to the day before or after.
