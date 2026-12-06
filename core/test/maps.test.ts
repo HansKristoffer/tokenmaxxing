@@ -9,7 +9,6 @@ import {
   doorOf,
   frontier,
   type GameMap,
-  julemarkedBlock,
   LEGEND,
   MAPS,
   PLAZA,
@@ -296,7 +295,7 @@ describe("the shops", () => {
     const placed = shopBlocks(old);
     expect(placed.natmarked).not.toEqual(SHOP_BLOCKS.natmarked);
     expect(old).not.toContain(plotId(...placed.natmarked));
-    expect(new Set(Object.values(placed).map(([x, y]) => plotId(x, y))).size).toBe(SHOP_IDS.length);
+    expect(new Set(Object.values(placed).map(([x, y]) => plotId(x, y))).size).toBe(SHOP_IDS.length + 1);
     expect(frontier(old)).not.toContain(plotId(...placed.natmarked));
     expect(frontier(old)).not.toContain(held);
     const town = townMap(old);
@@ -555,11 +554,10 @@ describe("the Julemarked", () => {
 
   test("a company that held the gate's block keeps it, and the gate moves", () => {
     const held = plotId(...JULEMARKED_BLOCK);
-    const moved = julemarkedBlock([held]);
+    const { julemarked: moved, ...shops } = shopBlocks([held]);
     expect(plotId(...moved)).not.toBe(held);
     expect(frontier([held])).not.toContain(plotId(...moved));
-    const shops = Object.values(shopBlocks([held])).map(([x, y]) => plotId(x, y));
-    expect(shops).not.toContain(plotId(...moved));
+    expect(Object.values(shops).map(([x, y]) => plotId(x, y))).not.toContain(plotId(...moved));
     expect(townMap([held]).find(JULE_GATE_DOOR)).toHaveLength(3);
   });
 
