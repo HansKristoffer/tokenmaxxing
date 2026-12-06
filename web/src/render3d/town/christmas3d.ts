@@ -21,13 +21,13 @@ import {
 import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ownHearts } from "../../game/christmas.ts";
 import { festiveInTown } from "../../game/festive.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { glow, liveModel, Model, toon } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
+import { cordGeometry } from "./bunting3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#b3262e";
@@ -64,32 +64,6 @@ function hang(m: Model, color: string, size: number, at: [number, number, number
   mesh.rotation.y = a;
   mesh.castShadow = true;
   m.add(mesh);
-}
-
-/** A string through `points` as a chain of thin boxes (one merged geometry), world space. */
-function cord(points: THREE.Vector3[], thick = 0.02): THREE.BufferGeometry {
-  const out: THREE.BufferGeometry[] = [];
-  const e = new THREE.Euler();
-  const q = new THREE.Quaternion();
-  const mat = new THREE.Matrix4();
-  const one = new THREE.Vector3(1, 1, 1);
-  for (let i = 0; i + 1 < points.length; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const g = new THREE.BoxGeometry(a.distanceTo(b), thick, thick);
-    e.set(
-      0,
-      -Math.atan2(b.z - a.z, b.x - a.x),
-      Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)),
-      "YXZ",
-    );
-    mat.compose(a.clone().add(b).multiplyScalar(0.5), q.setFromEuler(e), one);
-    g.applyMatrix4(mat);
-    out.push(g);
-  }
-  const merged = mergeGeometries(out);
-  for (const g of out) g.dispose();
-  return merged;
 }
 
 /** The tree's foliage radius at fraction `h` (0 bottom .. 1 top) of its height, for hanging things on. */
@@ -511,7 +485,7 @@ export class Christmas3d extends Seasonal<true> {
         for (const [gi, g] of GARLANDS.entries()) {
           const bulbs = this.garlandBulbs(g, gi);
           const path = bulbs.map((b) => b.at);
-          const mesh = new THREE.Mesh(cord(path), toon(INK));
+          const mesh = new THREE.Mesh(cordGeometry(path, 0.02), toon(INK));
           m.add(mesh);
           for (const [k, b] of bulbs.entries()) {
             const on = bulbHash(b.i) < lit;

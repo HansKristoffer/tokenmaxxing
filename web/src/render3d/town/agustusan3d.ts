@@ -12,13 +12,13 @@ import {
   TUMPENG,
 } from "@tokenmaxxing/core/agustusan.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { agustusanNow, climberHeight, kerupukBites } from "../../game/agustusan.ts";
 import { skyNow } from "../../game/sky.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, Model, toon } from "../kit/kit.ts";
+import { canvasTexture, Model } from "../kit/kit.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import { type BuntingStyle, buntingMeshes } from "./bunting3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#d8283a";
@@ -64,82 +64,13 @@ function umbul(m: Model, at: [number, number], turn: number): void {
   }
 }
 
-/** Red and white bunting along the tie points (world units): a cord mesh and a pennant mesh. */
-function bunting(strings: readonly { a: THREE.Vector3; b: THREE.Vector3; sag: number }[]): THREE.Group {
-  const cords: THREE.BufferGeometry[] = [];
-  const flags: THREE.BufferGeometry[] = [];
-  const tri = new THREE.Shape();
-  tri.moveTo(-0.1, 0);
-  tri.lineTo(0.1, 0);
-  tri.lineTo(0, -0.28);
-  const flag = new THREE.ShapeGeometry(tri);
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
-  const one = new THREE.Vector3(1, 1, 1);
-  const m = new THREE.Matrix4();
-  for (const s of strings) {
-    const len = s.a.distanceTo(s.b);
-    // Point `f` of the string: a straight line from `a` to `b`, dipped by the sag.
-    const at = (f: number, out = new THREE.Vector3()) =>
-      out
-        .copy(s.a)
-        .lerp(s.b, f)
-        .setY(s.a.y + (s.b.y - s.a.y) * f - 4 * s.sag * f * (1 - f));
-    const segs = Math.max(6, Math.round(len * 3));
-    const p = new THREE.Vector3();
-    const n = new THREE.Vector3();
-
-    for (let i = 0; i < segs; i++) {
-      at(i / segs, p);
-      at((i + 1) / segs, n);
-      const g = new THREE.BoxGeometry(p.distanceTo(n), 0.025, 0.025);
-      e.set(
-        0,
-        -Math.atan2(n.z - p.z, n.x - p.x),
-        Math.atan2(n.y - p.y, Math.hypot(n.x - p.x, n.z - p.z)),
-        "YXZ",
-      );
-      m.compose(p.clone().add(n).multiplyScalar(0.5), q.setFromEuler(e), one);
-      g.applyMatrix4(m);
-      cords.push(g);
-    }
-
-    // One pennant per 0.32 units, alternating red and white, hung from the string's yaw.
-    const count = Math.max(2, Math.round(len / 0.32));
-    const yaw = Math.atan2(s.b.x - s.a.x, s.b.z - s.a.z);
-    for (let i = 1; i < count; i++) {
-      const g = flag.clone();
-      const isRed = i % 2 === 1;
-      const colours = new Float32Array(g.attributes.position!.count * 3);
-      const c = new THREE.Color(isRed ? RED : WHITE);
-      for (let k = 0; k < colours.length; k += 3) colours.set([c.r, c.g, c.b], k);
-      g.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-      m.compose(at(i / count), q.setFromEuler(e.set(0, yaw, 0)), one);
-      g.applyMatrix4(m);
-      flags.push(g);
-    }
-  }
-
-  flag.dispose();
-  const group = new THREE.Group();
-  const cord = mergeGeometries(cords);
-  const pennants = mergeGeometries(flags);
-  for (const g of [...cords, ...flags]) g.dispose();
-  if (cord) group.add(new THREE.Mesh(cord, toon("#5e3d28")));
-  if (pennants) {
-    const mesh = new THREE.Mesh(
-      pennants,
-      new THREE.MeshToonMaterial({
-        vertexColors: true,
-        side: THREE.DoubleSide,
-        gradientMap: toon("#fff").gradientMap,
-      }),
-    );
-    mesh.castShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
+/** Red and white bunting along the gate's tie points. */
+const MERAH_PUTIH: BuntingStyle = {
+  colours: [WHITE, RED],
+  every: 0.32,
+  pennant: [0.1, 0.28],
+  cord: { thick: 0.025, colour: "#5e3d28" },
+};
 
 /** The gate's plaque: DIRGAHAYU RI KE-N over 17 AGUSTUS 1945, white on red and red on white. */
 function plaque(years: number): THREE.MeshBasicMaterial {
@@ -442,7 +373,12 @@ export class Agustusan3d extends Seasonal<Built> {
       const outward = s.x === GAPURA.left.x ? 0.3 : -0.3;
       return new THREE.Vector3(x + outward, 2.45, z);
     };
-    gate.add(bunting(BUNTING_ROWS.map(([p, q]) => ({ a: tie(p), b: tie(q), sag: 0.28 }))));
+    gate.add(
+      buntingMeshes(
+        BUNTING_ROWS.map(([p, q]) => ({ a: tie(p).toArray(), b: tie(q).toArray(), sag: 0.28 })),
+        MERAH_PUTIH,
+      ),
+    );
     root.add(gate);
 
     // The lomba: pole, kerupuk string, the sack race.
