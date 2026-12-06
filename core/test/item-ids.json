@@ -484,5 +484,26 @@
     "17": "powerup",
     "18": "domain",
     "19": "levitate"
+  },
+  "fish": {
+    "perch": "Pond perch",
+    "carp": "Copper carp",
+    "tench": "Sleepy tench",
+    "pike": "Mossy pike",
+    "duck": "Rubber duck",
+    "golden": "Golden koi",
+    "bug": "Water bug",
+    "boot": "Legacy boot",
+    "herring": "Red herring",
+    "spaghetti": "Spaghetti code",
+    "offbyone": "Off-by-one bass",
+    "eel": "Memory leak eel",
+    "float": "Floating-point fish",
+    "kraken": "Tech-debt kraken",
+    "trout": "Rain trout",
+    "ghost": "Ghost carp",
+    "puffer": "Friday-deploy puffer",
+    "leet": "1337 bass",
+    "notfound": "404 fish"
   }
 }

@@ -59,7 +59,7 @@ export interface Fish {
   hint?: string;
 }
 
-/** Never reorder ids or reuse them: they are in journals. The first six are the pond's originals. */
+/** The ids are in journals: `core/test/item-ids.test.ts` pins them. The first six are the pond's originals. */
 // A catalog reads best one fish a line.
 // prettier-ignore
 export const FISH: readonly Fish[] = [
