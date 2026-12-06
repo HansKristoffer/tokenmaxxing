@@ -18,7 +18,7 @@
 import { drawJulemarkedBox } from "./case-julemarked-box.ts";
 import { drawRagnarokBox } from "./case-ragnarok-box.ts";
 import { C } from "./palette.ts";
-import { bake, type Pen } from "./pixels.ts";
+import { bake, cached, type Pen } from "./pixels.ts";
 
 export type CaseBoxKind = "closed" | "open" | "key";
 
@@ -448,8 +448,6 @@ function drawNusKey(p: Pen): void {
   p.rect(11, 22, 2, 1, T.brassDark);
 }
 
-const cache = new Map<string, HTMLCanvasElement>();
-
 type CaseDraw = (p: Pen, kind: CaseBoxKind, frame: number) => void;
 
 function drawNightMarket(p: Pen, kind: CaseBoxKind, frame: number): void {
@@ -477,15 +475,18 @@ const OTHER_CASES: Record<string, CaseDraw> = {
  */
 export function caseBoxSprite(kind: CaseBoxKind, frame = 0, caseId = "night-market"): HTMLCanvasElement {
   // The Julemarked box has four open frames; every other case has two.
-  const f = kind === "open" ? frame % (caseId === "julemarked" ? 4 : 2) : 0;
-  const other = OTHER_CASES[caseId];
-  const k = `${other ? caseId : ""}${kind}${f}`;
-  let c = cache.get(k);
-  if (!c) {
-    const { w, h } = CASE_BOX_SIZE[kind];
-    const draw = other ?? drawNightMarket;
-    c = bake(w, h, (p) => draw(p, kind, f));
-    cache.set(k, c);
-  }
-  return c;
+  return boxSprite(
+    kind,
+    kind === "open" ? frame % (caseId === "julemarked" ? 4 : 2) : 0,
+    OTHER_CASES[caseId] ? caseId : "",
+  );
 }
+
+const boxSprite = cached(
+  (kind: CaseBoxKind, f: number, other: string) => `${other}${kind}${f}`,
+  (kind: CaseBoxKind, f: number, other: string) => {
+    const { w, h } = CASE_BOX_SIZE[kind];
+    const draw = OTHER_CASES[other] ?? drawNightMarket;
+    return bake(w, h, (p) => draw(p, kind, f));
+  },
+);
