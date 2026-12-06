@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { CHAIR_CHAR, chairAt, pokerChairs, pokerTable } from "../src/basement.ts";
 import { LEGEND, MAPS } from "../src/maps.ts";
 import {
   act,
@@ -32,7 +33,6 @@ import {
   view,
   wire,
 } from "../src/poker.ts";
-import { CHAIR_CHAR, chairAt, pokerChairs, pokerTable } from "../src/pokertable.ts";
 import { DIRS, route } from "../src/world.ts";
 
 /** `As`, `Td`, `2c`: rank then suit, as the cards are written. */

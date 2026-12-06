@@ -1,4 +1,4 @@
-import { canSit, ownSeatAt } from "@tokenmaxxing/core/raidseat.ts";
+import { canSit, ownSeatAt } from "@tokenmaxxing/core/raid.ts";
 import type { Facing, StepResult } from "@tokenmaxxing/core/world.ts";
 import { conn } from "../net.ts";
 import { hud } from "../store.ts";

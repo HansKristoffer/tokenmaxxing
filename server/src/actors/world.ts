@@ -1,4 +1,5 @@
 import { BARKEEP, mayRemark } from "@tokenmaxxing/core/barkeep.ts";
+import { chairAt, pokerChairs, rouletteSpots, rouletteTable, spotAt } from "@tokenmaxxing/core/basement.ts";
 import { BOTS, between, chase, isBot, lineFor, pick, toCoffee, wander } from "@tokenmaxxing/core/bots.ts";
 import {
   BURN_FRESH_MS,
@@ -96,7 +97,6 @@ import {
   type Table,
   tick,
 } from "@tokenmaxxing/core/poker.ts";
-import { chairAt, pokerChairs } from "@tokenmaxxing/core/pokertable.ts";
 import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import {
@@ -113,7 +113,6 @@ import {
   SPIN_MS,
   SPOTS,
 } from "@tokenmaxxing/core/roulette.ts";
-import { rouletteSpots, rouletteTable, spotAt } from "@tokenmaxxing/core/roulettetable.ts";
 import { isBonfire } from "@tokenmaxxing/core/sankthans.ts";
 import { canDropIn, itemById } from "@tokenmaxxing/core/shop.ts";
 import { shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { rouletteSpots, rouletteTable } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import type { PokerState } from "@tokenmaxxing/core/poker.ts";
 import { MAX_SPIN, type RouletteState, SPOTS } from "@tokenmaxxing/core/roulette.ts";
-import { rouletteSpots, rouletteTable } from "@tokenmaxxing/core/roulettetable.ts";
 import { DIRS, type Facing, roomEntry, route } from "@tokenmaxxing/core/world.ts";
 import { eventually, rich } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";

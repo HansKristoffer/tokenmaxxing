@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
+import { pokerChairs, pokerTable } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { type PokerState, SEATS } from "@tokenmaxxing/core/poker.ts";
-import { pokerChairs, pokerTable } from "@tokenmaxxing/core/pokertable.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { sceneOf } from "../src/render3d/rooms/poker-events.ts";
