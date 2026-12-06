@@ -43,7 +43,7 @@ function keptRows(value: object, byEntry: readonly string[] = []): Map<string, s
 export class Kept<T extends object> {
   /** Each row's JSON as last written. */
   private readonly written: Map<string, string>;
-  /** Keys written directly (not under a dirty-tracked `byEntry` bucket), for fast deletion checks. */
+  /** Rows not under a dirty-tracked `byEntry` key: each save looks for every one of them. */
   private readonly scannedWritten = new Set<string>();
   /** `byEntry` keys opted into incremental dirty tracking (`trackDirty`). */
   private readonly tracked = new Set<string>();
@@ -161,30 +161,6 @@ export class Kept<T extends object> {
   }
 
   private async write(): Promise<void> {
-    if (this.tracked.size === 0) {
-      const rows = keptRows(this.value, this.byEntry);
-
-      const changed: [string, string][] = [];
-      for (const [name, json] of rows) {
-        if (this.written.get(name) !== json) changed.push([name, json]);
-      }
-      const gone = [...this.written.keys()].filter((name) => !rows.has(name));
-      if (changed.length === 0 && gone.length === 0) return;
-
-      await this.persist(changed, gone);
-
-      // What is on disk is recorded only after the transaction commits, so a failed write is retried in full.
-      for (const [name, json] of changed) {
-        this.written.set(name, json);
-        this.scannedWritten.add(name);
-      }
-      for (const name of gone) {
-        this.written.delete(name);
-        this.scannedWritten.delete(name);
-      }
-      return;
-    }
-
     const changed: [string, string][] = [];
     const gone: string[] = [];
     const scannedSeen = new Set<string>();
