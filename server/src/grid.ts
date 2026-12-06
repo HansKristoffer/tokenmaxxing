@@ -1,5 +1,4 @@
 import {
-  type Co2Reading,
   co2From,
   ENERGI_DATA,
   GRID_AREA,
@@ -8,8 +7,8 @@ import {
   HOUR_MS,
   NO_GRID,
   pricesFrom,
-  type Quarter,
 } from "@tokenmaxxing/core/grid.ts";
+import { feedOff, readJson } from "./feeds.ts";
 
 /**
  * One read for the whole world: the CO₂ readings every 15 minutes (they come every 5), the prices
@@ -25,26 +24,6 @@ const CO2_URL = `${ENERGI_DATA}/CO2Emis?start=now-PT26H&filter=${area}&columns=M
 // `StartOfDay` is Danish midnight: today's quarters and tomorrow's, once they're out.
 const PRICES_URL = `${ENERGI_DATA}/DayAheadPrices?start=StartOfDay&end=StartOfDay%2BP2D&filter=${area}&columns=TimeUTC,DayAheadPriceDKK&limit=0`;
 
-async function read<T>(
-  url: string,
-  parse: (b: unknown) => T | null,
-  fetcher: typeof fetch,
-): Promise<T | null> {
-  try {
-    const res = await fetcher(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    return res.ok ? parse(await res.json()) : null;
-  } catch {
-    // A feed that is down or slow leaves the caller with what it had.
-    return null;
-  }
-}
-
-export const fetchCo2 = (fetcher: typeof fetch = fetch): Promise<Co2Reading[] | null> =>
-  read(CO2_URL, co2From, fetcher);
-
-export const fetchPrices = (fetcher: typeof fetch = fetch): Promise<Quarter[] | null> =>
-  read(PRICES_URL, pricesFrom, fetcher);
-
 /** What `world` keeps between reads: the grid, and when the prices were last read. */
 export interface GridState {
   grid: Grid;
@@ -58,17 +37,12 @@ export const initialGrid = (): GridState => ({ grid: NO_GRID, pricesAt: 0 });
  * and the green hours already worked out stay (the newest 26 hours of them). Nothing is ever made up.
  * `GRID_FEED=off` is the kill switch: no grid at all, so no banner, no bonus and lamps at full.
  */
-export async function checkGrid(
-  prev: GridState,
-  now: number,
-  fetcher: typeof fetch = fetch,
-  env: Record<string, string | undefined> = process.env,
-): Promise<GridState> {
-  if (env.GRID_FEED?.trim().toLowerCase() === "off") return initialGrid();
+export async function checkGrid(prev: GridState, now: number): Promise<GridState> {
+  if (feedOff("GRID_FEED")) return initialGrid();
   const wantPrices = now - prev.pricesAt >= PRICES_EVERY_MS;
   const [readings, prices] = await Promise.all([
-    fetchCo2(fetcher),
-    wantPrices ? fetchPrices(fetcher) : Promise.resolve(null),
+    readJson(CO2_URL, co2From, TIMEOUT_MS),
+    wantPrices ? readJson(PRICES_URL, pricesFrom, TIMEOUT_MS) : Promise.resolve(null),
   ]);
   const since = now - 26 * HOUR_MS;
   const newGreen = readings ? greenHours(readings) : [];

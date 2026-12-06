@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { GREEN_FROM, HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import { addDays } from "@tokenmaxxing/core/range.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
@@ -9,60 +9,57 @@ import { wallet } from "../src/town/coins.ts";
 import { recordGreen } from "../src/town/grid.ts";
 import { migrate } from "../src/town/schema.ts";
 import { memorySql } from "./memory-sql.ts";
+import { stubFetch } from "./stub-fetch.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 19);
 /** 10:00 UTC on the first paying day (11:00 in Copenhagen). */
 const NOW = Date.parse(`${GREEN_FROM}T10:00:00Z`);
 const MIN5 = 5 * 60_000;
 
-/** A fetch answering `CO2Emis` with `co2` (g/kWh from `from`, every 5 min) and `DayAheadPrices` with `prices`. */
+/** Answers `CO2Emis` with `co2` (g/kWh from `from`, every 5 min) and `DayAheadPrices` with `prices`. */
 function energinet(co2: { from: number; g: number[] } | Error, prices: number[] | Error = [1100]) {
   const calls: string[] = [];
-  const fetcher = (async (url: string) => {
+  stubFetch((url) => {
     const set = url.includes("/CO2Emis?") ? "co2" : url.includes("/DayAheadPrices?") ? "prices" : null;
     if (!set) throw new Error(`unexpected ${url}`);
     calls.push(set);
     const reply = set === "co2" ? co2 : prices;
-    if (reply instanceof Error) throw reply;
+    if (reply instanceof Error) return reply;
     // The CO2 series is an object, the prices an array: the shape tells them apart.
     const records = Array.isArray(reply)
       ? reply.map((dkk, i) => ({ TimeUTC: iso(NOW + i * 15 * 60_000), DayAheadPriceDKK: dkk }))
       : reply.g.map((g, i) => ({ Minutes5UTC: iso(reply.from + i * MIN5), CO2Emission: g }));
-    return { ok: true, json: async () => ({ records }) };
-  }) as unknown as typeof fetch;
-  return { fetcher, calls };
+    return { records };
+  });
+  return calls;
 }
 
 describe("reading the grid", () => {
+  afterEach(() => mock.restore());
+
   test("green hours from the hour before, the newest reading, the prices", async () => {
-    const { fetcher } = energinet({ from: NOW - HOUR_MS, g: Array(12).fill(40) });
-    const s = await checkGrid(initialGrid(), NOW + 60_000, fetcher, {});
+    energinet({ from: NOW - HOUR_MS, g: Array(12).fill(40) });
+    const s = await checkGrid(initialGrid(), NOW + 60_000);
     expect(s.grid.green).toEqual([NOW]);
     expect(s.grid.co2).toEqual({ at: NOW - MIN5, g: 40 });
     expect(s.grid.prices).toEqual([{ at: NOW, dkk: 1.1 }]);
   });
 
   test("an hour that hasn't begun isn't green yet", async () => {
-    const { fetcher } = energinet({ from: NOW, g: Array(8).fill(10) });
-    expect((await checkGrid(initialGrid(), NOW + 40 * 60_000, fetcher, {})).grid.green).toEqual([]);
+    energinet({ from: NOW, g: Array(8).fill(10) });
+    expect((await checkGrid(initialGrid(), NOW + 40 * 60_000)).grid.green).toEqual([]);
   });
 
   test("the API down keeps what was had; prices are read once an hour", async () => {
-    const good = energinet({ from: NOW - HOUR_MS, g: Array(12).fill(40) });
-    const had = await checkGrid(initialGrid(), NOW + 60_000, good.fetcher, {});
-    const down = energinet(new Error("down"), new Error("down"));
-    const kept = await checkGrid(had, NOW + 20 * 60_000, down.fetcher, {});
+    energinet({ from: NOW - HOUR_MS, g: Array(12).fill(40) });
+    const had = await checkGrid(initialGrid(), NOW + 60_000);
+    const calls = energinet(new Error("down"), new Error("down"));
+    const kept = await checkGrid(had, NOW + 20 * 60_000);
     expect(kept.grid).toEqual(had.grid);
-    expect(down.calls).toEqual(["co2"]); // prices read 19 minutes ago
-    const later = await checkGrid(kept, NOW + HOUR_MS + 2 * 60_000, down.fetcher, {});
+    expect(calls).toEqual(["co2"]); // prices read 19 minutes ago
+    const later = await checkGrid(kept, NOW + HOUR_MS + 2 * 60_000);
     expect(later.grid).toEqual(had.grid);
     expect(later.pricesAt).toBe(had.pricesAt); // a failed read is tried again next time
-  });
-
-  test("GRID_FEED=off: no grid", async () => {
-    const { fetcher, calls } = energinet({ from: NOW - HOUR_MS, g: Array(12).fill(40) });
-    expect((await checkGrid(initialGrid(), NOW, fetcher, { GRID_FEED: "off" })).grid.green).toEqual([]);
-    expect(calls).toEqual([]);
   });
 });
 

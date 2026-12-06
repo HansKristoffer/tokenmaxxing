@@ -1,9 +1,10 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, mock, test } from "bun:test";
 import { GRACE_MS, stonesOf, tend } from "@tokenmaxxing/core/graveyard.ts";
 import { OPENROUTER_MODELS } from "@tokenmaxxing/core/launch.ts";
 import { loadPlots, migrateGraveyard, savePlots } from "../src/graveyard.ts";
 import { checkModels } from "../src/launch.ts";
 import { memorySql } from "./memory-sql.ts";
+import { stubFetch } from "./stub-fetch.ts";
 
 const now = Date.UTC(2026, 9, 27, 6, 0);
 const entry = (id: string, name: string) => ({
@@ -16,15 +17,12 @@ const FULL = {
   data: [entry("openai/gpt-4-turbo", "OpenAI: GPT-4 Turbo"), entry("openai/gpt-5", "OpenAI: GPT-5")],
 };
 const LESS = { data: [entry("openai/gpt-5", "OpenAI: GPT-5")] };
-const answer = (reply: unknown) =>
-  (async (url: string) => {
-    if (url !== OPENROUTER_MODELS) throw new Error(`unexpected ${url}`);
-    return { ok: true, json: async () => reply };
-  }) as unknown as typeof fetch;
+afterEach(() => mock.restore());
 
 /** One of `world`'s reads, from its plots in SQL, as after a restart every time. */
 async function read(sql: ReturnType<typeof memorySql>["sql"], list: unknown, at: number) {
-  const { pool } = await checkModels([], at, answer(list), {});
+  stubFetch((url) => (url === OPENROUTER_MODELS ? list : new Error(`unexpected ${url}`)));
+  const { pool } = await checkModels([], at);
   await savePlots(sql, tend(await loadPlots(sql), pool!, at));
 }
 

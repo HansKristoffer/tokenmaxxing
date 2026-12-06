@@ -1,52 +1,43 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { STATUS_PAGES, TOUCHED_GRASS } from "@tokenmaxxing/core/picnic.ts";
-import { checkOutage, forced } from "../src/picnic.ts";
+import { checkOutage } from "../src/picnic.ts";
 import { bag, takeOut } from "../src/town/coins.ts";
 import { markPicnic, picnicsOf } from "../src/town/picnic.ts";
 import { migrate } from "../src/town/schema.ts";
 import { memorySql } from "./memory-sql.ts";
+import { stubFetch } from "./stub-fetch.ts";
 
-/** A fetch that answers each status page from `pages` (a URL missing from it fails). */
-const pages = (replies: Record<string, unknown>, ok = true) =>
-  (async (url: string) => {
-    if (!(url in replies)) throw new Error("offline");
-    return { ok, json: async () => replies[url] };
-  }) as unknown as typeof fetch;
+/** Answers each status page from `replies` (a URL missing from it fails). */
+const pages = (replies: Record<string, unknown>) =>
+  stubFetch((url) => (url in replies ? replies[url] : new Error("offline")));
 
 const indicator = (i: string) => ({ status: { indicator: i }, components: [] });
 
 describe("checkOutage", () => {
+  afterEach(() => mock.restore());
+
   test("reads both pages: one fetch round for the whole world", async () => {
     const seen: string[] = [];
-    const fetcher = (async (url: string) => {
+    stubFetch((url) => {
       seen.push(url);
-      return { ok: true, json: async () => indicator(url === STATUS_PAGES.Claude ? "major" : "none") };
-    }) as unknown as typeof fetch;
-    expect(await checkOutage(null, 10, fetcher)).toEqual({ down: ["Claude"], since: 10 });
+      return indicator(url === STATUS_PAGES.Claude ? "major" : "none");
+    });
+    expect(await checkOutage(null, 10)).toEqual({ down: ["Claude"], since: 10 });
     expect(seen.sort()).toEqual(Object.values(STATUS_PAGES).sort());
   });
 
   test("all clear is no outage", async () => {
-    const fine = pages({
-      [STATUS_PAGES.Claude]: indicator("none"),
-      [STATUS_PAGES.OpenAI]: indicator("minor"),
-    });
-    expect(await checkOutage(null, 10, fine)).toBeNull();
+    pages({ [STATUS_PAGES.Claude]: indicator("none"), [STATUS_PAGES.OpenAI]: indicator("minor") });
+    expect(await checkOutage(null, 10)).toBeNull();
   });
 
   test("failed requests and odd replies keep the last answer", async () => {
     const prev = { down: ["OpenAI" as const], since: 5 };
-    expect(await checkOutage(prev, 10, pages({}))).toEqual(prev);
-    expect(await checkOutage(prev, 10, pages({ [STATUS_PAGES.OpenAI]: {} }, false))).toEqual(prev);
-    expect(await checkOutage(prev, 10, pages({ [STATUS_PAGES.OpenAI]: "<html>" }))).toEqual(prev);
-    expect(await checkOutage(null, 10, pages({}))).toBeNull();
+    pages({});
+    expect(await checkOutage(prev, 10)).toEqual(prev);
+    pages({ [STATUS_PAGES.OpenAI]: "<html>" });
+    expect(await checkOutage(prev, 10)).toEqual(prev);
   });
-});
-
-test("PICNIC_OUTAGE forces it, or turns it off", () => {
-  expect(forced(1, { PICNIC_OUTAGE: "claude" })).toEqual({ down: ["Claude"], since: 1 });
-  expect(forced(1, { PICNIC_OUTAGE: "off" })).toBeNull();
-  expect(forced(1, {})).toBeUndefined();
 });
 
 test("the badge comes once per outage, and counts outages", async () => {

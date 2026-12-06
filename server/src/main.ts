@@ -4,6 +4,7 @@ import pkg from "../../package.json" with { type: "json" };
 import { LOGO_DIR, LOGO_FILE } from "./brand.ts";
 import { loadConfig } from "./config.ts";
 import { stopEngine } from "./engine.ts";
+import { feedOff } from "./feeds.ts";
 import { type Page, pageHeaders } from "./headers.ts";
 import { healthCheck } from "./health.ts";
 import { installScript } from "./install.ts";
@@ -70,8 +71,11 @@ const refreshPricing = async () => {
   if (!r.failed) boardsChanged();
   console.log(`[pricing] ${r.failed ? "refresh failed, keeping" : "refreshed"} ${r.updated} models`);
 };
-void refreshPricing();
-setInterval(refreshPricing, 86_400_000);
+// `FEEDS=off` (tests, QA) keeps the vendored snapshot.
+if (!feedOff()) {
+  void refreshPricing();
+  setInterval(refreshPricing, 86_400_000);
+}
 
 // Serve only once actors can run, so the healthcheck means the whole thing is up.
 registry.start();
