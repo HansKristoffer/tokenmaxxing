@@ -3,8 +3,7 @@ import { STATUS_PAGES, TOUCHED_GRASS } from "@tokenmaxxing/core/picnic.ts";
 import { checkOutage, forced } from "../src/picnic.ts";
 import { bag, takeOut } from "../src/town/coins.ts";
 import { markPicnic, picnicsOf } from "../src/town/picnic.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { townDb } from "./memory-sql.ts";
 
 /** A fetch that answers each status page from `pages` (a URL missing from it fails). */
 const pages = (replies: Record<string, unknown>, ok = true) =>
@@ -50,8 +49,7 @@ test("PICNIC_OUTAGE forces it, or turns it off", () => {
 });
 
 test("the badge comes once per outage, and counts outages", async () => {
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   expect(await markPicnic(sql, 1, 1000)).toBe(true);
   expect(await markPicnic(sql, 1, 1000)).toBe(false);
   expect(await markPicnic(sql, 2, 1000)).toBe(true);
@@ -61,8 +59,7 @@ test("the badge comes once per outage, and counts outages", async () => {
 });
 
 test("each outage's badge brings a patch of Touched grass, once, and it can go down in an office", async () => {
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   expect(await markPicnic(sql, 1, 1000, 5)).toBe(true);
   // Sitting down again (or on the other blanket) in the same outage: no second patch.
   expect(await markPicnic(sql, 1, 1000, 6)).toBe(false);

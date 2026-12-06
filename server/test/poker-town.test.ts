@@ -3,8 +3,7 @@ import { BUY_IN, DAILY_LOSS_CAP } from "@tokenmaxxing/core/poker.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { setBalance, wallet } from "../src/town/coins.ts";
 import { POKER_REF, pokerLoss, pokerRelease, pokerSettle, pokerSit } from "../src/town/poker.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Noon UTC on a day. */
@@ -25,8 +24,7 @@ const refSum = async () =>
   )[0].n ?? 0;
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await setBalance(sql, 1, 5000, NOON);
   await setBalance(sql, 2, 5000, NOON);
 });

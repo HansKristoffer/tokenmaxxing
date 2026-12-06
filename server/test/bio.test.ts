@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { BIO_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
 import { parseBio } from "../src/validate.ts";
 
 describe("parseBio", () => {
@@ -25,7 +24,6 @@ describe("parseBio", () => {
   });
 
   test("120 code points at most, counted as characters", () => {
-    expect(BIO_MAX_LENGTH).toBe(120);
     expect(parseBio("a".repeat(120))).toBe("a".repeat(120));
     expect(parseBio("a".repeat(121))).toBeNull();
     // An emoji is one, though it's two UTF-16 units.

@@ -37,3 +37,36 @@ export const countMeshes = (o: THREE.Object3D): number => {
   });
   return n;
 };
+
+/** A canvas `recordingDocument` made: its size, every rect painted on it, and those off it or off whole pixels. */
+export interface RecordedCanvas {
+  width: number;
+  height: number;
+  paints: string[];
+  bad: string[];
+}
+
+/** Puts a `document` in place whose canvases record what is painted on them; returns the canvases it makes. */
+export function recordingDocument(): RecordedCanvas[] {
+  const made: RecordedCanvas[] = [];
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => {
+      const canvas: RecordedCanvas = { width: 0, height: 0, paints: [], bad: [] };
+      const g = {
+        fillStyle: "",
+        fillRect(x: number, y: number, w: number, h: number) {
+          if (w <= 0 || h <= 0) return;
+          canvas.paints.push(`${g.fillStyle}@${x},${y},${w},${h}`);
+          const off = x < 0 || y < 0 || x + w > canvas.width || y + h > canvas.height;
+          if (off || ![x, y, w, h].every(Number.isInteger))
+            canvas.bad.push(`${x},${y} ${w}x${h} in ${canvas.width}x${canvas.height}`);
+        },
+        clearRect() {},
+        drawImage() {},
+      };
+      made.push(canvas);
+      return Object.assign(canvas, { getContext: () => g });
+    },
+  };
+  return made;
+}

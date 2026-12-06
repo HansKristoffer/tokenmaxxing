@@ -3,14 +3,12 @@ import { PAYS } from "@tokenmaxxing/core/roulette.ts";
 import { UserError } from "rivetkit";
 import { wallet } from "../src/town/coins.ts";
 import { rouletteBet, rouletteRefund, rouletteResolve } from "../src/town/roulette.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 const now = Date.now();
 
 async function setup(coins: Record<number, number>) {
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   const look = JSON.stringify({
     style: 0,
     skin: 0,
@@ -22,13 +20,7 @@ async function setup(coins: Record<number, number>) {
     petVariant: 0,
   });
   for (const [id, n] of Object.entries(coins)) {
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, ?, ?)",
-      Number(id),
-      `u${id}`,
-      look,
-      now,
-    );
+    await addUser(sql, Number(id), { look, createdAt: now });
     await sql.execute(
       "INSERT INTO ledger (user_id, amount, kind, ref, at) VALUES (?, ?, 'admin', 'admin', 0)",
       Number(id),

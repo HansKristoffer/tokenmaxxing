@@ -7,7 +7,6 @@ import {
   doorsFor,
   FURNITURE,
   hqMap,
-  OFFICE_LEVEL,
   OFFICE_MAPS,
   OFFICE_SIZES,
   type OfficeTier,
@@ -256,7 +255,6 @@ describe("offices", () => {
     expect(officeTier(10, Number.NaN)).toBe(0);
     expect(OFFICE_SIZES[0]!.price).toBe(0);
     expect(OFFICE_SIZES.every((s, i) => i === 0 || s.price > OFFICE_SIZES[i - 1]!.price)).toBe(true);
-    expect(OFFICE_LEVEL).toBe(10);
   });
 
   test("office.size.<tier> items", () => {

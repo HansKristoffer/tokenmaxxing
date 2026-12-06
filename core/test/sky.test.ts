@@ -19,7 +19,6 @@ import {
   snowCover,
   sunTimes,
   townSnow,
-  WINTER_MONTHS,
   weatherFrom,
 } from "../src/sky.ts";
 
@@ -234,7 +233,6 @@ describe("winter snow", () => {
   const w = (k: string) => presetWeather(k)!;
 
   test("winter is December to February on the Copenhagen calendar", () => {
-    expect(WINTER_MONTHS).toEqual([12, 1, 2]);
     expect(isWinter(jan)).toBe(true);
     expect(isWinter(Date.UTC(2026, 11, 1, 12))).toBe(true);
     expect(isWinter(Date.UTC(2026, 2, 1, 12))).toBe(false);

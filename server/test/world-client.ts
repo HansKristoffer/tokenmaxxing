@@ -18,7 +18,8 @@ import {
   STEP_BURST,
   setDrops,
 } from "@tokenmaxxing/core/world.ts";
-import { admit, as, eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admit, as, rich } from "./rivet.ts";
 
 type Conn = ReturnType<ReturnType<typeof as>["world"]["connect"]>;
 

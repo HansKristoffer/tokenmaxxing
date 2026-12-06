@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
 
@@ -15,11 +16,19 @@ test("touched grass has a voxel model that fits its two-tile footprint", async (
   expect(box.max.x - box.min.x).toBeLessThanOrEqual(2);
   expect(box.max.z - box.min.z).toBeLessThanOrEqual(1);
   expect(box.max.y).toBeLessThan(0.7);
-  let meshes = 0;
-  model.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) meshes++;
-  });
-  expect(meshes).toBeGreaterThan(20); // sod, tufts and flowers
+  expect(countMeshes(model)).toBeGreaterThan(20); // sod, tufts and flowers
+});
+
+test("each Nusantara case piece has a model that fits its footprint", async () => {
+  const { extraAssetById } = await import("../src/render3d/furniture/furniture3d.ts");
+  const { NUSANTARA_PIECES } = await import("@tokenmaxxing/core/case-nusantara.ts");
+  for (const p of NUSANTARA_PIECES) {
+    const model = extraAssetById.get(p.art)!.build();
+    const box = new THREE.Box3().setFromObject(model);
+    expect(box.max.x - box.min.x, `${p.name}: width`).toBeLessThanOrEqual((p.w ?? 1) + 0.35);
+    expect(box.max.z - box.min.z, `${p.name}: depth`).toBeLessThanOrEqual(1.2);
+    expect(countMeshes(model), p.name).toBeGreaterThan(5);
+  }
 });
 
 test("wall furniture outside the floor inset is hung once on the inner wall face", async () => {

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { PET_COOLDOWN_MS, TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
+import { TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { treatPet, wallet } from "../src/town/coins.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
-import { admin, eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { addUser, townDb } from "./memory-sql.ts";
+import { admin, rich } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
 describe("treats", () => {
@@ -12,12 +12,8 @@ describe("treats", () => {
   const noon = (day: string) => Date.parse(`${day}T12:00:00Z`);
   const balance = async (day: string) => (await wallet(sql, 1, noon(day))).balance;
   beforeEach(async () => {
-    ({ sql } = memorySql());
-    await migrate(sql);
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at) VALUES (1, 'ada', '{}', ?)",
-      noon("2026-09-01"),
-    );
+    ({ sql } = await townDb());
+    await addUser(sql, 1, { name: "ada", createdAt: noon("2026-09-01") });
     await sql.execute(
       "INSERT INTO ledger (user_id, amount, kind, ref, at) VALUES (1, 100, 'admin', 'admin', 1)",
     );
@@ -76,17 +72,22 @@ describe("playing with a pet", () => {
     await theirs.conn.dispose();
   });
 
-  test("a treat costs coins out of the wallet and shows; an empty wallet gets none", async () => {
+  test("a treat costs coins out of the wallet and shows", async () => {
     const { owner, mine, theirs, plays } = await pair();
     const before = (await owner.town.wallet()).balance;
     expect(await mine.conn.petPlay("treat")).toBeNull();
     await eventually(() => expect(plays.theirs).toEqual([{ userId: owner.userId, act: "treat" }]));
     expect((await owner.town.wallet()).balance).toBe(before - TREAT_COST);
+    await mine.conn.dispose();
+    await theirs.conn.dispose();
+  });
+
+  test("an empty wallet gets no treat, and the room sees none", async () => {
+    const { owner, mine, theirs, plays } = await pair();
     await admin().adminSetCoins(owner.userId, 0);
-    await Bun.sleep(PET_COOLDOWN_MS.treat + 50);
     expect(await mine.conn.petPlay("treat")).toBe(`A treat is 🪙 ${TREAT_COST}.`);
     await Bun.sleep(150);
-    expect(plays.theirs.length).toBe(1);
+    expect(plays.theirs).toEqual([]);
     await mine.conn.dispose();
     await theirs.conn.dispose();
   });

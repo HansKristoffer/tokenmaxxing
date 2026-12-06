@@ -1,22 +1,10 @@
 import { expect, test } from "bun:test";
 import { forcedStones, GRAVES } from "@tokenmaxxing/core/graveyard.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
-const pixels = () => ({ data: new Uint8ClampedArray(1 << 22), width: 1024, height: 1024 });
-const ctx = new Proxy(
-  {},
-  {
-    get: (_t, k) => (k === "canvas" ? {} : k === "getImageData" ? pixels : () => ({ addColorStop() {} })),
-    set: () => true,
-  },
-);
-const fake = { width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener() {} };
-Object.assign(globalThis, {
-  document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
-  window: globalThis,
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  location: { search: "", origin: "http://localhost:1", href: "http://localhost:1/" },
-  navigator: { userAgent: "bun" },
-});
+installHeadlessGlobals();
+// Modules that reach the network client read the page origin on import.
+Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 /** Past `Graveyard3D`'s once-a-second look at the stones. */
 const CHECK_AFTER = 5000;

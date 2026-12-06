@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { CAST_COOLDOWN_MS } from "@tokenmaxxing/core/fishing.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { outsideDoor, route } from "@tokenmaxxing/core/world.ts";
-import { eventually, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { signUp } from "./rivet.ts";
 import { connect, step, walk } from "./world-client.ts";
 
 test("pond casts require the bank; early reels, movement and duplicate claims do not award fish", async () => {
@@ -44,7 +45,7 @@ test("pond casts require the bank; early reels, movement and duplicate claims do
   } finally {
     await v.conn.dispose();
   }
-}, 60_000);
+});
 
 test("everyone in town sees an angler's line, their catch held up, and the rod put away when they walk", async () => {
   const a = await signUp("caster");
@@ -92,4 +93,4 @@ test("everyone in town sees an angler's line, their catch held up, and the rod p
     await v.conn.dispose();
     await w.conn.dispose();
   }
-}, 60_000);
+});

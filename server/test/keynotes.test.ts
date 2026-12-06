@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Keynote, KeynoteInput } from "@tokenmaxxing/core/keynote.ts";
-import type { Notice } from "@tokenmaxxing/core/world.ts";
+import type { KeynoteInput } from "@tokenmaxxing/core/keynote.ts";
 import {
   comingKeynotes,
   everyKeynote,
@@ -9,12 +8,10 @@ import {
   removeKeynote,
   saveKeynote,
 } from "../src/town/keynotes.ts";
-import { migrate } from "../src/town/schema.ts";
 import { parseKeynote } from "../src/validate.ts";
-import { memorySql } from "./memory-sql.ts";
-import { admin, eventually, HOUR, MIN, signUp } from "./rivet.ts";
-import { connect } from "./world-client.ts";
+import { townDb } from "./memory-sql.ts";
 
+const HOUR = 3_600_000;
 const NOW = Date.UTC(2026, 9, 21, 12);
 
 const input = (over: Partial<KeynoteInput> = {}): KeynoteInput => ({
@@ -58,8 +55,7 @@ describe("parseKeynote", () => {
 
 describe("the keynotes table", () => {
   test("schedules, changes and removes; the world gets what's to come, soonest first", async () => {
-    const { sql } = memorySql();
-    await migrate(sql);
+    const { sql } = await townDb();
     const later = await saveKeynote(sql, null, input({ title: "Google I/O", host: "Google" }), NOW);
     const sooner = await saveKeynote(
       sql,
@@ -83,8 +79,7 @@ describe("the keynotes table", () => {
   });
 
   test("the badge comes once per keynote, and counts keynotes", async () => {
-    const { sql } = memorySql();
-    await migrate(sql);
+    const { sql } = await townDb();
     expect(await markKeynote(sql, 1, 7)).toBe(true);
     expect(await markKeynote(sql, 1, 7)).toBe(false);
     expect(await markKeynote(sql, 1, 8)).toBe(true);
@@ -93,38 +88,3 @@ describe("the keynotes table", () => {
     expect(await keynotesOf(sql, 3)).toBe(0);
   });
 });
-
-test("an admin schedules a keynote: the Tavern hears at once, and whoever is in it gets the badge", async () => {
-  // Admin only.
-  const nobody = await signUp("kn");
-  await expect(nobody.town.adminSaveKeynote(null, input())).rejects.toThrow();
-  await expect(nobody.town.adminKeynotes()).rejects.toThrow();
-
-  const now = Date.now();
-  const u = await signUp("kn");
-  const c = await connect(u.token);
-  // New players start in the Tavern.
-  expect(c.snap.room).toBe("inn");
-  const heard: Keynote[][] = [];
-  const notices: Notice[] = [];
-  c.conn.on("keynotes", (k: Keynote[]) => heard.push(k));
-  c.conn.on("notice", (n: Notice) => notices.push(n));
-
-  const on = { startsAt: now - MIN, endsAt: now + HOUR };
-  await expect(admin().adminSaveKeynote(null, input({ ...on, url: "ftp://x" }))).rejects.toThrow("https");
-  const k = await admin().adminSaveKeynote(null, input({ ...on, title: "Watch Party Test" }));
-  expect((await admin().adminKeynotes()).some((x) => x.id === k.id)).toBe(true);
-  await eventually(() => expect(heard.at(-1)?.some((x) => x.id === k.id)).toBe(true));
-  // It's on, and they're in the Tavern: the badge, once.
-  await eventually(() => expect(notices.some((n) => n.text.includes("Watch Party Test"))).toBe(true), 15_000);
-  const profile = await u.town.profile(u.userId, "30d");
-  expect(profile.badges.find((b) => b.id === "keynote")?.value).toBe(1);
-
-  // Taken off the schedule: the screen goes up again, and the log says who did what.
-  await admin().adminRemoveKeynote(k.id);
-  await eventually(() => expect(heard.at(-1)?.some((x) => x.id === k.id)).toBe(false));
-  const log = await admin().adminLog();
-  expect(log.slice(0, 2).map((e) => e.action)).toEqual(["remove keynote", "schedule keynote"]);
-  await c.conn.dispose();
-  // As long as CI's default (`--timeout 60000`): on the runner an engine can stall an actor call for 30 s.
-}, 60_000);

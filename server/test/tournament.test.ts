@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { waiting } from "@tokenmaxxing/core/tournament.ts";
-import { eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { rich } from "./rivet.ts";
 
 type Rich = Awaited<ReturnType<typeof rich>>;
 

@@ -7,8 +7,7 @@ import { loadConfig } from "../src/config.ts";
 import { bag, settleTrade, takeOut, wallet } from "../src/town/coins.ts";
 import { grantLoot, lootBoost, lootNotice, raidLoot } from "../src/town/loot.ts";
 import { raid, raidHistory } from "../src/town/raid.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 /** The Rate Limit's common drop: the first loot hat. */
 const HOURGLASS_HAT = `hat.${LOOT_FIRST.hat}`;
@@ -24,31 +23,20 @@ const RATE_LIMIT = lootOf("rate-limit").map((l) => l.id);
 const CONTEXT: string[] = lootOf("context-window").map((l) => l.id);
 
 async function use(userId: number, on: string, tokens: number) {
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
-    userId,
-    on,
-    tokens,
-  );
+  await addUsage(sql, userId, on, tokens);
 }
 
 const items = async (userId: number) =>
   (await bag(sql, userId)).flatMap((b) => Array<string>(b.count).fill(b.item)).sort();
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   for (const [id, name] of [
     [1, "ada"],
     [2, "bo"],
     [3, "cy"],
   ] as const)
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-      id,
-      name,
-      dayStart(day(-30)),
-    );
+    await addUser(sql, id, { name, createdAt: dayStart(day(-30)) });
   await sql.execute("INSERT INTO raid_meta (key, value) VALUES ('start', ?)", RAID_START);
   // Rung 1 (2B) falls on Tuesday with ada and bo its raiders; cy only does 5M, under the 10M a raider needs.
   await use(1, day(0), 1.5e9);

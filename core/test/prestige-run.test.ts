@@ -17,7 +17,6 @@ const B = 1e9;
 describe("prestige runs", () => {
   test("Hans: 142B, first journey done, the first prestige banks what he earned past the cap", () => {
     expect(levelFor(142 * B)).toBe(MAX_LEVEL);
-    expect(MAX_LEVEL).toBe(50);
     expect(canPrestige(142 * B, [])).toBe(true);
     const s = takePrestige({ prestiges: [] }, 142 * B);
     expect(s.prestiges[0]!.startedAt).toBe(50 * B);

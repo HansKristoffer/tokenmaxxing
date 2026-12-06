@@ -26,8 +26,7 @@ import {
 } from "../src/town/coins.ts";
 import { browse, buy, cancel, expire, list, mine, sawSales } from "../src/town/market.ts";
 import { buyEdition, copiesOf } from "../src/town/merchant.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the merchant's cart is in. */
@@ -42,18 +41,8 @@ const TOP_HAT = "hat.4";
 const LEVEL = { 9: 6e9, 10: 1e10, 25: 25e9, 40: 55e9 } as const;
 
 async function user(id: number, name: string, tokens = 0, age = 30 * DAY) {
-  await sql.execute(
-    "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-    id,
-    name,
-    NOW - age,
-  );
-  if (tokens > 0)
-    await sql.execute(
-      "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, '2026-01-02', 'm', ?, 0, 0, 0, 1)",
-      id,
-      tokens,
-    );
+  await addUser(sql, id, { name, createdAt: NOW - age });
+  if (tokens > 0) await addUsage(sql, id, "2026-01-02", tokens);
 }
 
 /** `coins` more in a wallet, from outside (the admin's kind), so what a sale does shows against it. */
@@ -75,8 +64,7 @@ const held = async (userId: number, item: string) =>
   (await bag(sql, userId)).find((r) => r.item === item)?.count ?? 0;
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await user(1, "ada", LEVEL[10]);
   await user(2, "bo");
   await gift(2, 20_000);

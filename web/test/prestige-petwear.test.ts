@@ -3,6 +3,7 @@ import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import { PETWEAR, petwearRise } from "../src/art/prestige-petwear.ts";
 import { geometryDetail, setGeometryDetail } from "../src/render3d/kit/kit.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
 
@@ -35,10 +36,7 @@ test("every 3D accessory builds in both detail levels, ticks, and says where it 
       for (const rank of [1, 2, 3, 4, 5]) {
         for (const neckR of [0.05, 0.09, 0.16]) {
           const g = petwear3d(rank, neckR);
-          let meshes = 0;
-          g.traverse((c) => {
-            if ((c as { isMesh?: boolean }).isMesh) meshes++;
-          });
+          const meshes = countMeshes(g);
           expect(meshes, `rank ${rank}`).toBeGreaterThan(2);
           expect(meshes, `rank ${rank} stays small`).toBeLessThan(40);
           expect(g.userData.at).toBe(PETWEAR_AT[rank - 1]!);

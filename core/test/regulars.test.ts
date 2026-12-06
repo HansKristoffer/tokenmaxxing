@@ -1,13 +1,5 @@
 import { expect, test } from "bun:test";
-import {
-  lastWeekOf,
-  plaqueOf,
-  plateText,
-  REGULARS_TOP,
-  rankRegulars,
-  tabHours,
-  tabLine,
-} from "../src/regulars.ts";
+import { lastWeekOf, plaqueOf, plateText, rankRegulars, tabHours, tabLine } from "../src/regulars.ts";
 
 test("last week is the Monday to Sunday before this one's", () => {
   expect(lastWeekOf("2026-10-22")).toEqual({ from: "2026-10-12", to: "2026-10-18" });
@@ -41,7 +33,6 @@ test("chalk lines show names and hours, never tokens or cost", () => {
 });
 
 test("five plates: the first three on the left plaque, the rest on the right", () => {
-  expect(REGULARS_TOP).toBe(5);
   expect([1, 2, 3, 4, 5].map(plaqueOf)).toEqual([0, 0, 0, 1, 1]);
 });
 

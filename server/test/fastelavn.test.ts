@@ -3,8 +3,7 @@ import { CROWN, HITS, KING_COINS, lootFor } from "@tokenmaxxing/core/fastelavn.t
 import type { TxSql } from "../src/actors/shared.ts";
 import { bag, wallet } from "../src/town/coins.ts";
 import { barrel, whack } from "../src/town/fastelavn.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Fastelavn Sunday 2027, noon in Copenhagen (UTC+1), and the Monday after. */
@@ -12,15 +11,8 @@ const SUNDAY = Date.UTC(2027, 1, 7, 11);
 const MONDAY = Date.UTC(2027, 1, 8, 11);
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  for (const id of [1, 2])
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-      id,
-      `u${id}`,
-      Date.UTC(2026, 0, 1),
-    );
+  sql = (await townDb()).sql;
+  for (const id of [1, 2]) await addUser(sql, id, { createdAt: Date.UTC(2026, 0, 1) });
 });
 
 test("whacks add up town-wide; the last one makes its player kattekonge and pays everyone, once", async () => {

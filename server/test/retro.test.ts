@@ -1,16 +1,14 @@
 import { expect, test } from "bun:test";
 import { recordRetro, retroBoard } from "../src/town/retro.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 test("cabinet boards keep each player's best, sorted with stable ties and separated by game", async () => {
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   for (const [id, name] of [
     [1, "Ada"],
     [2, "Bo"],
   ] as const)
-    await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', 0)", id, name);
+    await addUser(sql, id, { name });
   await recordRetro(sql, 1, 0, 100, 2, 1);
   await recordRetro(sql, 2, 0, 100, 3, 2);
   await recordRetro(sql, 1, 0, 50, 1, 3);

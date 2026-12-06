@@ -3,17 +3,14 @@ import { BADGES } from "@tokenmaxxing/core/badges.ts";
 import { levelAt } from "@tokenmaxxing/core/format.ts";
 import { awardStep, awardSweep, backfillDone, backfillStep, collectionOf } from "../src/town/awards.ts";
 import { hallOfFame } from "../src/town/hall.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 const now = Date.parse("2026-10-21T12:00:00Z");
 const kept = { top: [], raids: [] };
 
 async function town(names: string[]) {
-  const { db, sql } = memorySql();
-  await migrate(sql);
-  for (const [i, name] of names.entries())
-    db.run("INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', 0)", [i + 1, name]);
+  const { db, sql } = await townDb();
+  for (const [i, name] of names.entries()) await addUser(sql, i + 1, { name });
   /** Sets someone's PR count: all on one day. */
   const prs = (id: number, n: number) =>
     db.run(
@@ -64,10 +61,7 @@ describe("awardSweep", () => {
     // Something already recorded, so this isn't their first look.
     db.run("INSERT INTO badge_awards VALUES (1, 'shipper', 1, 0, 1)");
     // Level 30 needs this many tokens in all: far past level 20's.
-    db.run(
-      "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (1, '2026-10-01', 'm', ?, 0, 0, 0, 1)",
-      [levelAt(30)],
-    );
+    await addUsage(sql, 1, "2026-10-01", levelAt(30));
     const fresh = await awardSweep(sql, 1, now, kept);
     const levels = fresh.filter((a) => a.badge === "level");
     expect(levels.map((a) => [a.tier, a.announce])).toEqual([

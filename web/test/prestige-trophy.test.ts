@@ -3,7 +3,7 @@ import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
 import { PRESTIGE_TROPHIES, prestigeTrophy } from "../src/art/prestige-trophy.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { recorder } from "./support.ts";
+import { countMeshes, recorder } from "./support.ts";
 
 installHeadlessGlobals();
 
@@ -47,10 +47,7 @@ test("every 3D trophy builds, fits its footprint, stays small and animates", asy
     expect(box.max.x - box.min.x, t.name).toBeLessThanOrEqual(t.trophy.w + 0.2);
     expect(box.max.z - box.min.z, t.name).toBeLessThanOrEqual(1.2);
     expect(box.min.y).toBeGreaterThan(-0.05);
-    let meshes = 0;
-    model.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes++;
-    });
+    const meshes = countMeshes(model);
     expect(meshes).toBeGreaterThan(8);
     expect(meshes).toBeLessThan(400);
     const asset = PRESTIGE_TROPHY_ASSETS[t.rank - 1]!;

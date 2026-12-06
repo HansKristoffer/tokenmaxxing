@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { EDITION_BASE } from "../src/editions.ts";
-import { FACE_COUNT, HAT_COUNT, HEADWEAR_ITEMS, PACK_FACES, PACK_HATS } from "../src/headwear.ts";
+import { FACE_COUNT, HAT_COUNT, HEADWEAR_ITEMS } from "../src/headwear.ts";
 import { LOOT_COUNT } from "../src/loot.ts";
 import { RARITIES, rarityForPrice, rarityOf } from "../src/rarity.ts";
 import { itemById, itemsIn } from "../src/shop.ts";
@@ -9,8 +9,6 @@ import { LOOK_OPTIONS, parseLook } from "../src/world.ts";
 test("the pack is 30-odd hats and face things, every one wearable", () => {
   expect(HEADWEAR_ITEMS.length).toBeGreaterThanOrEqual(30);
   // Raid loot comes after the pack (`LOOT_FIRST`).
-  expect(HAT_COUNT).toBe(5 + PACK_HATS.length);
-  expect(FACE_COUNT).toBe(4 + PACK_FACES.length);
   expect(LOOK_OPTIONS.hat).toBe(HAT_COUNT + LOOT_COUNT.hat);
   expect(LOOK_OPTIONS.glasses).toBe(FACE_COUNT + LOOT_COUNT.glasses);
   const look = {

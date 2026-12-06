@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { JukeboxNow } from "@tokenmaxxing/core/jukebox.ts";
-import { eventually, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { signUp } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
 /** What a tab has heard from the jukebox, newest last. */

@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { hqMap, OFFICE_SIZES, slotSpot } from "@tokenmaxxing/core/office.ts";
 import { roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { admin, admit, eventually, rich, signUp, veteran } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, admit, rich, signUp, veteran } from "./rivet.ts";
 import { asleep, connect, step, walk } from "./world-client.ts";
 
 // Offices and their doors.
@@ -49,7 +50,7 @@ describe("world", () => {
     const { x, y } = roomEntry(`hq:${co.id}`);
     expect(after.players.find((p) => p.id === mate.userId)).toMatchObject({ x, y });
     await m.conn.dispose();
-  }, 30_000);
+  });
 
   test("a door keeps its slot when an owner before it leaves; a later joiner takes the free one", async () => {
     const a = await signUp("slot");
@@ -168,7 +169,7 @@ describe("world", () => {
     }, 8_000);
     expect(row.inside).toBeGreaterThanOrEqual(1);
     for (const c of [g, o]) await c.conn.dispose();
-  }, 30_000);
+  });
 
   test("a bigger office is bought in order, and the room grows for whoever is inside", async () => {
     const owner = await signUp("space");
@@ -193,7 +194,7 @@ describe("world", () => {
     expect(await owner.town.officeSize()).toBe(OFFICE_SIZES.length - 1);
     await expect(owner.town.buyOfficeSize()).rejects.toMatchObject({ code: "owned" });
     await g.conn.dispose();
-  }, 30_000);
+  });
 
   test("a bigger office is not for the poor", async () => {
     const owner = await signUp("space");

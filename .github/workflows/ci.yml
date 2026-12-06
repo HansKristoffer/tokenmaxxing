@@ -31,7 +31,7 @@ jobs:
       - run: bun run lint
       # `bun run test`'s 12 workers each start a server and an engine. On the runner, more than two at
       # once stall the engines (an actor's creation or a room's events wait 30 s), so two here.
-      - run: bun test --timeout 60000 --parallel=2
+      - run: bun test --parallel=2
 
   desktop:
     runs-on: macos-15

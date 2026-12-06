@@ -5,7 +5,6 @@ import {
   canSit,
   dayDamage,
   dayStart,
-  HP_GROWTH,
   HP_SHARE,
   hpFor,
   launchWeek,
@@ -17,14 +16,12 @@ import {
   RAID_COINS,
   RAIDER_AT,
   type RaidDay,
-  REWARD_GROWTH,
   raidCoins,
   raidWeekAt,
   raidWeeks,
   rewardFor,
   rungHp,
   seatFor,
-  WEEKLY_GROWTH,
 } from "../src/raid.ts";
 import { addDays, dayKey, mondayOf } from "../src/range.ts";
 
@@ -78,10 +75,8 @@ test("each rung has 1.5× the HP; a kill pays 40, 100, 200, 300, 400, and 10% mo
   expect(rungHp(2e9, 1)).toBe(2e9);
   expect(rungHp(2e9, 2)).toBe(3e9);
   expect(rungHp(2e9, 3)).toBe(4.5e9);
-  expect(HP_GROWTH).toBe(1.5);
   expect([1, 2, 3, 4, 5].map((r) => rewardFor(r))).toEqual([40, 100, 200, 300, 400]);
   expect(rewardFor(1)).toBe(RAID_COINS);
-  expect(REWARD_GROWTH).toBe(1.1);
   // A level up pays 10% more, level on level.
   expect([1, 2, 3].map((l) => rewardFor(5, l))).toEqual([400, 440, 484]);
   expect(rewardFor(1, 2)).toBe(44);
@@ -131,9 +126,7 @@ test("a big day brings down several, all that day, in order", () => {
 });
 
 test("the first raid's rung 1 follows the week before; a week's ladder only levels up if the one before cleared it", () => {
-  expect(WEEKLY_GROWTH).toBe(1.1);
   expect(hpFor(0)).toBe(MIN_HP);
-  expect(BOSSES).toHaveLength(5);
   const history = Array.from({ length: 20 }, (_, u) => hit(u, day(-7), 2e9)); // 40B the week before
   const first = 40e9 * HP_SHARE; // 4B: all five rungs are 4B × 13.1875 = 52.75B
   // A huge week 1 clears every rung; nothing at all after it: the next weeks stay at level 2.

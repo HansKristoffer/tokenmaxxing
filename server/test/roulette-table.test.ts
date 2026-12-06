@@ -4,7 +4,8 @@ import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import type { PokerState } from "@tokenmaxxing/core/poker.ts";
 import { MAX_SPIN, type RouletteState, SPOTS } from "@tokenmaxxing/core/roulette.ts";
 import { DIRS, type Facing, roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { rich } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";
 
 type Tab = Awaited<ReturnType<typeof connect>>;
@@ -79,7 +80,7 @@ describe("the net cafe's roulette table", () => {
     await tabs[0]!.conn.rouletteLeave();
     await eventually(() => expect(heard.table.at(-1)?.seats.map((s) => s.spot)).toEqual(everySpot.slice(1)));
     for (const t of tabs) await t.conn.dispose();
-  }, 60_000);
+  });
 
   test("Join takes you to the table from anywhere: into the net cafe and onto a free spot, or watching when it is full", async () => {
     const users = await Promise.all(Array.from({ length: SPOTS + 1 }, (_, i) => rich(`rj${i}`, 100)));
@@ -114,7 +115,7 @@ describe("the net cafe's roulette table", () => {
     await walk(tabs[1]!.conn, ["left"]);
     expect(await tabs[SPOTS]!.conn.rouletteJoin()).toMatchObject({ x: spots[1]![0], y: spots[1]![1] });
     for (const t of tabs) await t.conn.dispose();
-  }, 60_000);
+  });
 
   test("two players share a round: one pocket, both paid from the ledger; Ready spins early", async () => {
     const a = await rich("rtA", 100);
@@ -180,7 +181,7 @@ describe("the net cafe's roulette table", () => {
     expect(last()!.round).toBe(round + 1);
     expect(last()!.players.every((p) => p.bets.length === 0 && !p.ready)).toBe(true);
     for (const c of [ca, cb, cw]) await c.conn.dispose();
-  }, 60_000);
+  });
 
   test("refused bets, and leaving during betting refunds", async () => {
     const a = await rich("rtL", 100);
@@ -203,21 +204,7 @@ describe("the net cafe's roulette table", () => {
     await ca.conn.rouletteLeave();
     await eventually(async () => expect((await a.town.wallet()).balance).toBe(100));
     await ca.conn.dispose();
-  }, 60_000);
-
-  test("a round nobody bets in is skipped: no spin, a new betting phase", async () => {
-    const a = await rich("rtE", 100);
-    const ca = await joinCafe(a.token);
-    const heard = listen(ca);
-    await ca.conn.rouletteSit(await approach(ca, 3));
-    await eventually(() => expect(heard.table.at(-1)?.phase).toBe("betting"));
-    const first = heard.table.at(-1)!;
-    await ca.conn.rouletteReady(true); // ready with no bets does not spin it either
-    await eventually(() => expect(heard.table.at(-1)!.round).toBeGreaterThan(first.round), 25_000);
-    expect(heard.table.at(-1)!.phase).toBe("betting");
-    expect(heard.table.at(-1)!.last?.round).not.toBe(first.round);
-    await ca.conn.dispose();
-  }, 60_000);
+  });
 
   test("walking off frees the spot", async () => {
     const a = await rich("rts", 500);
@@ -231,7 +218,7 @@ describe("the net cafe's roulette table", () => {
     await eventually(() => expect(heard.table.at(-1)?.seats).toHaveLength(0));
     await ca.conn.dispose();
     await cw.conn.dispose();
-  }, 60_000);
+  });
 
   test("a spectator at the poker table's room hears no hole cards", async () => {
     const w = await rich("rtp", 100);

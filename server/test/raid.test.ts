@@ -12,8 +12,7 @@ import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { balances, wallet } from "../src/town/coins.ts";
 import { raid, raidHistory, raidStart } from "../src/town/raid.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** The first raid's week in these tests. */
@@ -32,12 +31,7 @@ const launch = (week: string) =>
 const NOW = dayStart(day(3)) + 12 * 3_600_000;
 
 async function use(userId: number, on: string, tokens: number) {
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
-    userId,
-    on,
-    tokens,
-  );
+  await addUsage(sql, userId, on, tokens);
 }
 
 async function prs(userId: number, on: string, n: number) {
@@ -50,8 +44,7 @@ async function prs(userId: number, on: string, n: number) {
 }
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await sql.execute(
     "INSERT INTO companies (id, name, owner_id, plot, created_at) VALUES (1, 'Acme', 1, 1, 0)",
   );
@@ -60,13 +53,7 @@ beforeEach(async () => {
     [2, "bo", 1],
     [3, "cy", null],
   ] as const)
-    await sql.execute(
-      "INSERT INTO users (id, name, company_id, look, created_at) VALUES (?, ?, ?, '{}', ?)",
-      id,
-      name,
-      company,
-      dayStart(day(-30)),
-    );
+    await addUser(sql, id, { name, companyId: company, createdAt: dayStart(day(-30)) });
   await launch(RAID_START);
 });
 

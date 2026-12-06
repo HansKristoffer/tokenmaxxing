@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
+import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { deleteUser } from "../src/town/admin.ts";
 import { wallet } from "../src/town/coins.ts";
@@ -6,33 +7,21 @@ import { type CompanyRow, companyById, companyInfos, companyWallet } from "../sr
 import { buyDesk, buyDeskFleet, migrateDesks, myDesk, setDesk } from "../src/town/desks.ts";
 import { migrate } from "../src/town/schema.ts";
 import { playerCores } from "../src/town/users.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const NOW = Date.UTC(2026, 9, 24, 10);
 
 /** User 1 has years of tokens (a high level, plenty of coins); 2 and 3 none. 1 and 2 are in company 1. */
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   for (const id of [1, 2, 3])
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at, company_id) VALUES (?, ?, '{}', ?, ?)",
-      id,
-      `u${id}`,
-      Date.UTC(2026, 0, 1),
-      id === 3 ? null : 1,
-    );
+    await addUser(sql, id, { createdAt: Date.UTC(2026, 0, 1), companyId: id === 3 ? null : 1 });
   await sql.execute(
     "INSERT INTO companies (id, name, owner_id, plot, created_at) VALUES (1, 'Co', 1, 1, ?)",
     NOW,
   );
-  for (let d = 0; d < 250; d++)
-    await sql.execute(
-      "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (1, date('2026-01-02', ?), 'm', ?, 0, 0, 0, 1)",
-      `+${d} days`,
-      1e10,
-    );
+  for (let d = 0; d < 250; d++) await addUsage(sql, 1, addDays("2026-01-02", d), 1e10);
 });
 
 const company = async () => (await companyById(sql, 1)) as CompanyRow;

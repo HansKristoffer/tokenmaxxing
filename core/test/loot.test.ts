@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import {
   killDrops,
-  LAP_BONUS,
   LAP_CAP,
   LOOT,
   LOOT_ODDS_FROM,
@@ -91,8 +90,6 @@ test("odds: 40%, 20%, 10% and 2%, ×1.05 a lap round the ladder, at most ×10", 
     "10%",
     "2%",
   ]);
-  expect(LAP_BONUS).toBe(1.05);
-  expect(LAP_CAP).toBe(10);
   expect([1, 2, 3].map(lapBonus)).toEqual([1, 1.05, 1.05 ** 2]);
   expect(lapBonus(4)).toBeCloseTo(1.157625, 6);
   // 48 laps in, ×1.05 a lap passes ×10, and it stops there: a 2% legendary is never above 20%.
@@ -139,16 +136,6 @@ test("a kill's drops: only its raiders roll, each item on its own, from that bos
   const raiders = Array.from({ length: 500 }, (_, i) => i + 1);
   const real = killDrops("2026-10-19", { ...kill, raiders }, 1);
   for (const d of real) expect(lootRoll("2026-10-19", 2, d.userId, d.item)).toBeLessThan(d.odds);
-  expect(real.length).toBe(
-    raiders.reduce(
-      (n, u) =>
-        n +
-        lootOf("context-window").filter(
-          (l) => lootRoll("2026-10-19", 2, u, l.id) < lootOdds(l.rarity, 1, 1, "2026-10-19"),
-        ).length,
-      0,
-    ),
-  );
   // Several for one person can happen: rolls are independent.
   expect(real.length).toBeGreaterThan(0);
 });

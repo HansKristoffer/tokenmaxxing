@@ -7,8 +7,7 @@ import { checkGrid, initialGrid } from "../src/grid.ts";
 import { writeActivity } from "../src/town/card.ts";
 import { balances, wallet } from "../src/town/coins.ts";
 import { recordGreen } from "../src/town/grid.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 19);
 /** 10:00 UTC on the first paying day (11:00 in Copenhagen). */
@@ -74,8 +73,8 @@ describe("green hours pay", () => {
     const hours = Array<number>(24).fill(0);
     for (const [h, n] of Object.entries(byHour)) hours[Number(h)] = n;
     await sql.execute("DELETE FROM usage_daily WHERE user_id = ? AND day = ?", user, d);
-    await sql.execute(
-      "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
+    await addUsage(
+      sql,
       user,
       d,
       hours.reduce((a, b) => a + b, 0),
@@ -97,15 +96,8 @@ describe("green hours pay", () => {
   const balance = async (user = 1) => (await wallet(sql, user, NOW + 3 * HOUR_MS)).balance;
 
   beforeEach(async () => {
-    ({ sql } = memorySql());
-    await migrate(sql);
-    for (const id of [1, 2])
-      await sql.execute(
-        "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-        id,
-        `p${id}`,
-        Date.parse("2026-09-01T12:00:00Z"),
-      );
+    ({ sql } = await townDb());
+    for (const id of [1, 2]) await addUser(sql, id, { createdAt: Date.parse("2026-09-01T12:00:00Z") });
   });
 
   test("a quarter of what the green tokens pay, on top, and today's shows", async () => {
