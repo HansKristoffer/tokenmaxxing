@@ -1,28 +1,18 @@
 // bun scripts/qa/seasons.mjs [tier]: screenshots of the town in each season (`?season=`), by day, in clear weather, stood
 // near a tree. OUT=dir saves them (default /tmp/seasons). Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync } from "node:fs";
-import { openGame, playwright, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
+import { launch, openGame, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
 const out = process.env.OUT ?? "/tmp/seasons";
 mkdirSync(out, { recursive: true });
-const pw = await playwright();
-const browser = await pw.chromium.launch({ headless: true, args: ["--ignore-gpu-blocklist"] });
+const browser = await launch();
 const user = await signUp("s");
 const page = await openGame(browser, user, tier, { viewport: { width: 1100, height: 700 } });
 await ready(page);
-const go = async (ch) => {
-  const p = (await portals(page)).find((q) => q.ch === ch);
-  if (p) await through(page, p.x, p.y);
-};
 for (const season of (process.env.SEASONS ?? "summer,spring,autumn,11-15,winter").split(",")) {
-  await page.goto(
-    `${page.url().split("#")[0].split("?")[0]}?sky=2026-10-26T13:30&weather=clear&season=${season}`,
-  );
-  await ready(page);
-  if ((await room(page)) === "upstairs") await go("d");
-  if ((await room(page)) === "inn") await go("x");
-  if ((await room(page)) !== "town") throw new Error(`in ${await room(page)}, wanted the town`);
+  await reopen(page, `?sky=2026-10-26T13:30&weather=clear&season=${season}`);
+  await toTown(page);
   // Next to the tree nearest the square's middle.
   const spot = await page.evaluate(() => {
     const m = window.__tm.world.map;

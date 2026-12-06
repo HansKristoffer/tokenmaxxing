@@ -15,7 +15,7 @@ import { C, shade } from "./palette.ts";
 import { bake, box, cached, dots, glyphPixels, oval, type Pen, shadow } from "./pixels.ts";
 import { PRESTIGE_TROPHIES } from "./prestige-trophy.ts";
 
-export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
+type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 /** Where a piece goes: on the floor, against the top wall, hanging from the ceiling, or flat (walk over it). */
 type Placement = "floor" | "wall" | "ceiling" | "flat";
 

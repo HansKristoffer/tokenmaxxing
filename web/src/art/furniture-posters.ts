@@ -13,7 +13,7 @@ export const POSTER_H = 24;
 /** The picture: rows 2 to 14 of the frame. The title band is rows 15 to 21. */
 const BAND = 15;
 
-export interface PosterArt {
+interface PosterArt {
   id: string;
   /** Tiles wide. */
   w: number;

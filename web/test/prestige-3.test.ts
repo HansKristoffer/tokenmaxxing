@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PRESTIGE_BASE, PRESTIGE_ITEMS, PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import type * as THREE from "three";
-import { CASE_HATS } from "../src/art/case.ts";
+import { HATS } from "../src/art/editions.ts";
 import { Pen } from "../src/art/pixels.ts";
 import { PRESTIGE_AURAS, PRESTIGE_BACKS, PRESTIGE_HATS, PRESTIGE_OUTFITS } from "../src/art/prestige.ts";
 import { TRACK } from "../src/art/prestige-3.ts";
@@ -18,7 +18,7 @@ test("track 3 is the Voidwalker, with art in all four slots filed at its look in
   expect(PRESTIGE_TRACKS[2]!.key).toBe("voidwalker");
   expect(items.map((i) => i.slot).sort()).toEqual(["aura", "back", "hat", "outfit"]);
   expect(PRESTIGE_HATS[`hat.${INDEX}`]).toBe(TRACK.hat!);
-  expect(CASE_HATS[`hat.${INDEX}`]).toBe(TRACK.hat!);
+  expect(HATS[`hat.${INDEX}`]).toBe(TRACK.hat!);
   expect(PRESTIGE_OUTFITS[INDEX]).toBe(TRACK.outfit!);
   expect(PRESTIGE_BACKS[INDEX]).toBe(TRACK.back!);
   expect(PRESTIGE_AURAS[INDEX]).toBe(TRACK.aura!);

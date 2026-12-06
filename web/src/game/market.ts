@@ -3,19 +3,11 @@
  * shelf, with a price tag on the front (gold for mine); a free slot is left as the room draws it. What you
  * are facing says what it is. The listings come from `net.ts` `refreshMarket`, every few seconds in the hall.
  */
-import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
-import { homePieceOf } from "@tokenmaxxing/core/home.ts";
-import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { type Listing, slotAt, slotTile } from "@tokenmaxxing/core/market.ts";
-import { withPieces } from "@tokenmaxxing/core/office.ts";
-import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { DIRS, TILE } from "@tokenmaxxing/core/world.ts";
-import { itemFrame } from "../art/characters.ts";
-import { posterSprite } from "../art/furniture-posters.ts";
 import { caseGlass, casePart, priceTag, SLOT_LOOK } from "../art/market.ts";
-import { objectAt } from "../art/objects.ts";
-import { petFrame } from "../art/pets.ts";
+import { itemSprite } from "../art/objects.ts";
 import { hud } from "../store.ts";
 import { type Frame, inView } from "./frame.ts";
 import { pill } from "./labels.ts";
@@ -23,28 +15,6 @@ import { self, world } from "./world.ts";
 
 /** The listings are read again every 5 s while in the hall; older than this and the shelves are left bare. */
 const STALE_MS = 30_000;
-
-const sprites = new Map<string, HTMLCanvasElement | null>();
-
-/** An item's picture for a shelf: a pet as it sits, a piece as the world draws it, else the item's own sprite. */
-function spriteOf(id: string): HTMLCanvasElement | null {
-  if (sprites.has(id)) return sprites.get(id) ?? null;
-  const item = itemById(id);
-  let sprite: HTMLCanvasElement | null | undefined = null;
-  if (!item || item.slot === "dance") sprite = null;
-  else if (item.slot === "pet") sprite = petFrame(item.index, false, false);
-  else if (item.slot === "furniture") {
-    const ch = item.id.slice(5);
-    const poster = posterOf(ch);
-    // A frame or sign hangs on the office's top wall, the rest stands on its floor.
-    const row = (homePieceOf(ch) ?? casePieceOf(ch))?.wall ? 0 : 1;
-    sprite = poster
-      ? posterSprite(poster.art)
-      : objectAt(withPieces([{ ch, x: 1, y: row }], MAPS.office), 1, row)?.canvas;
-  } else sprite = itemFrame(item);
-  sprites.set(id, sprite ?? null);
-  return sprite ?? null;
-}
 
 /** What a listing says about itself in a line, for the one you face. */
 function listingLine(l: Listing): string {
@@ -69,7 +39,7 @@ export function drawMarket(f: Frame): void {
     if (!inView(f, px, py - TILE, TILE, TILE * 2)) continue;
     const shelf = map.at(x, y - 1) === "W";
     const look = shelf ? SLOT_LOOK.shelf : SLOT_LOOK.case;
-    const sprite = spriteOf(l.item);
+    const sprite = itemSprite(l.item);
     const part = casePart(map.at(x - 1, y) === map.at(x, y), map.at(x + 1, y) === map.at(x, y));
     const tag = priceTag(l.price, l.sellerId === world.selfId);
     // Whole fractions of the picture only (1, 1/2, 1/3), so no pixel is drawn twice as wide as its neighbour.

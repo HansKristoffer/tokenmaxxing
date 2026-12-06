@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { PRESTIGE_BASE, PRESTIGE_ITEMS, PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import type * as THREE from "three";
-import { CASE_HATS } from "../src/art/case.ts";
+import { HATS } from "../src/art/editions.ts";
 import { PRESTIGE_AURAS, PRESTIGE_BACKS, PRESTIGE_HATS, PRESTIGE_OUTFITS } from "../src/art/prestige.ts";
 import { TRACK } from "../src/art/prestige-5.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -15,7 +15,7 @@ const mine = PRESTIGE_ITEMS.filter((i) => i.index === INDEX);
 test("track V has its four wearables, filed under its look index", () => {
   expect(mine.map((i) => i.slot)).toEqual(["hat", "outfit", "back", "aura"]);
   expect(PRESTIGE_HATS[`hat.${INDEX}`]).toBe(TRACK.hat!);
-  expect(CASE_HATS[`hat.${INDEX}`]).toBe(TRACK.hat!);
+  expect(HATS[`hat.${INDEX}`]).toBe(TRACK.hat!);
   expect(PRESTIGE_OUTFITS[INDEX]).toBe(TRACK.outfit!);
   expect(PRESTIGE_BACKS[INDEX]).toBe(TRACK.back!);
   expect(PRESTIGE_AURAS[INDEX]).toBe(TRACK.aura!);

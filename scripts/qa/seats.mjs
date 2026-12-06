@@ -1,12 +1,8 @@
 // bun scripts/qa/seats.mjs <tier> <room> <portal char> <every nth seat>: sits on seats of a room and checks the player is on the seat's tile and drawn on it (screenshots of the first ones in /tmp/v2-qa-shots).
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tier = process.argv[2] ?? "high";
 const roomName = process.argv[3] ?? "inn";
 const user = await signUp("s");

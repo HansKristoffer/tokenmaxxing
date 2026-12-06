@@ -5,7 +5,7 @@ import { roundName } from "@tokenmaxxing/core/tournament.ts";
 import { TUNES } from "@tokenmaxxing/core/tunes.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import { clockFaces } from "../../game/clocks.ts";
-import { left } from "../../game/raid.ts";
+import { hpLeft } from "../../game/raidfx.ts";
 import { askRegulars, regularsBoard } from "../../game/regulars.ts";
 import { skyNow } from "../../game/sky.ts";
 import { world } from "../../game/world.ts";
@@ -213,6 +213,6 @@ export function liveBasement(b: BasementScene): (t: number) => void {
 
     const raid = hud.get().raid;
     const raidIsUp = raid && !raid.prelaunch && !raid.closed && raid.hp > 0;
-    showRaid(raidIsUp ? left(raid) / raid.hp : null);
+    showRaid(raidIsUp ? hpLeft(raid) / raid.hp : null);
   };
 }

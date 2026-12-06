@@ -4,16 +4,12 @@
 // few close-up frames of each, and a sheet of them all (`<tier>-sheet.png`) to look over. Exits 1 on a console
 // error or a dance the bar didn't start. Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, readFileSync } from "node:fs";
-import { ORIGIN, openGame, playwright, ready, signUp, walkTile } from "./lib.mjs";
+import { arg, launch, ORIGIN, openGame, ready, signUp, walkTile } from "./lib.mjs";
 import { qaAdminToken } from "./server.mjs";
 
 const { createClient } = await import(
   Bun.resolveSync("rivetkit/client", new URL("../../server/", import.meta.url).pathname)
 );
-const arg = (k, d) => {
-  const i = process.argv.indexOf(`--${k}`);
-  return i > 0 ? process.argv[i + 1] : d;
-};
 const tier = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "high";
 const out = arg("out", "/tmp/dance-shots");
 const only = arg("only", "")
@@ -27,11 +23,7 @@ const admin = createClient({ endpoint: `${ORIGIN}/api/rivet` }).town.getOrCreate
 });
 await admin.adminSetCoins(user.userId, 50_000);
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
-});
+const browser = await launch(["--enable-unsafe-swiftshader"]);
 const page = await openGame(browser, user, tier, { viewport: { width: 900, height: 700 }, dpr: 2 });
 await ready(page);
 // Out in the open: the walkable tile nearest the room's middle with all eight neighbours free.

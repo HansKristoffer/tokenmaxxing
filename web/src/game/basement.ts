@@ -11,7 +11,7 @@ import { gameHits } from "./games.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { FONT } from "./labels.ts";
 import { drawPoker } from "./poker.ts";
-import { left } from "./raid.ts";
+import { hpLeft } from "./raidfx.ts";
 import { drawRoulette } from "./roulette.ts";
 import { skyNow } from "./sky.ts";
 import { serverNow, world } from "./world.ts";
@@ -23,10 +23,10 @@ import { serverNow, world } from "./world.ts";
  */
 
 /** Matches the big screen lists. */
-export const FEED_ROWS = 3;
+const FEED_ROWS = 3;
 
 /** The matches on the screen: oldest first, so a row stays where it is while others come and go. */
-export const feed = (games: Iterable<WorldGame>): WorldGame[] =>
+const feed = (games: Iterable<WorldGame>): WorldGame[] =>
   [...games].sort((a, b) => a.id - b.id).slice(0, FEED_ROWS);
 
 /** Where the screen's glass is, in world pixels: the left of the run of `E` tiles. */
@@ -265,7 +265,7 @@ function terminals(f: Frame): void {
       }
       // The raid's boss HP, green to red as it falls.
       const raid = state.raid;
-      const share = raid && !raid.prelaunch && !raid.closed && raid.hp > 0 ? left(raid) / raid.hp : null;
+      const share = raid && !raid.prelaunch && !raid.closed && raid.hp > 0 ? hpLeft(raid) / raid.hp : null;
       g.fillStyle = "#12301f";
       g.fillRect(rx * TILE + x, ry * TILE + y + 1, w, 3);
       if (share !== null) {

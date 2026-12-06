@@ -2,32 +2,21 @@
 // and what the renderer did on the slow ones (static shadow bakes, live shadow redraws). OUT=file.json keeps them.
 // Needs a local server and Playwright (see lib.mjs).
 import { writeFileSync } from "node:fs";
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { enter, launch, openGame, ready, reopen, room, signUp, toTown } from "./lib.mjs";
 
 const [tier = "high", want = "town"] = process.argv.slice(2);
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const user = await signUp("j");
 const page = await openGame(browser, user, tier, {
   viewport: { width: 1280, height: 800 },
   dpr: 2,
 });
 await ready(page);
-await page.goto(`${page.url().split("#")[0].split("?")[0]}?sky=2026-10-26T13:30&weather=clear`);
-await ready(page);
-const go = async (ch) => {
-  const p = (await portals(page)).find((q) => q.ch === ch);
-  if (p) await through(page, p.x, p.y);
-};
-if (want === "town") {
-  if ((await room(page)) === "upstairs") await go("d");
-  if ((await room(page)) === "inn") await go("x");
-} else {
-  if ((await room(page)) === "town") await go("I");
-  if ((await room(page)) === "inn") await go("u");
+await reopen(page, "?sky=2026-10-26T13:30&weather=clear");
+if (want === "town") await toTown(page);
+else {
+  if ((await room(page)) === "town") await enter(page, "I");
+  if ((await room(page)) === "inn") await enter(page, "u");
 }
 if ((await room(page)) !== want) throw new Error(`in ${await room(page)}`);
 await page.waitForTimeout(3000);

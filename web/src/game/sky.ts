@@ -10,7 +10,7 @@ import {
   type Weather,
   winterSnow,
 } from "@tokenmaxxing/core/sky.ts";
-import { hash } from "../art/pixels.ts";
+import { cached, hash } from "../art/pixels.ts";
 import { hud } from "../store.ts";
 import { festiveNow } from "./festive.ts";
 import { festiveGrade } from "./festive-palette.ts";
@@ -99,16 +99,12 @@ function glowOf(l: Light, w: Weather): number {
 let glow: HTMLCanvasElement | undefined;
 let mistBlob: HTMLCanvasElement | undefined;
 let blob: HTMLCanvasElement | undefined;
-const moons = new Map<number, HTMLCanvasElement>();
-
 /** A pixel moon at its phase: the lit side bright with a few craters, the rest a faint disc. */
-function moonSprite(age: number): HTMLCanvasElement {
-  // The moon has 32 phases, and each one is drawn once and kept.
-  const key = Math.round(age * 32) % 32;
-  let c = moons.get(key);
-  if (c) return c;
+// The moon has 32 phases, and each one is drawn once and kept.
+const moonSprite = (age: number) => moonOfPhase(Math.round(age * 32) % 32);
+const moonOfPhase = cached(String, (key: number): HTMLCanvasElement => {
   const R = 9;
-  c = document.createElement("canvas");
+  const c = document.createElement("canvas");
   c.width = R * 2 + 1;
   c.height = R * 2 + 1;
   const g = c.getContext("2d")!;
@@ -123,9 +119,8 @@ function moonSprite(age: number): HTMLCanvasElement {
       g.fillRect(x + R, y + R, 1, 1);
     }
   }
-  moons.set(key, c);
   return c;
-}
+});
 
 const STARS = Array.from({ length: 60 }, (_, i) => ({
   x: hash(i, 1, 90),

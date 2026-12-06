@@ -3,32 +3,17 @@
 // WATCH=1 also brings a second player to watch, and screenshots their view of the line, the bite and the catch.
 // Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync } from "node:fs";
-import { openGame, playwright, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
+import { launch, openGame, ready, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
 const out = process.env.OUT ?? "/tmp/fishing-qa";
 mkdirSync(out, { recursive: true });
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
-async function toTown(p) {
-  await ready(p);
-  for (const [from, ch] of [
-    ["upstairs", "d"],
-    ["inn", "x"],
-  ]) {
-    if ((await room(p)) !== from) continue;
-
-    const q = (await portals(p)).find((r) => r.ch === ch);
-    await through(p, q.x, q.y);
-  }
-}
+const browser = await launch();
 const angler = await signUp("angler");
 const page = await openGame(browser, angler, tier, {
   viewport: { width: 1280, height: 860 },
 });
+await ready(page);
 await toTown(page);
 await walkTile(page, 2, 12);
 // WATCH=1: a second player stands nearby and screenshots what they see of the angler.
@@ -37,6 +22,7 @@ const watcher = watchUser
   ? await openGame(browser, watchUser, tier, { viewport: { width: 1280, height: 860 } })
   : null;
 if (watcher) {
+  await ready(watcher);
   await toTown(watcher);
   await walkTile(watcher, 2, 9);
   await watcher.evaluate(() => {

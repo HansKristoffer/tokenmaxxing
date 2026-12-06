@@ -1,5 +1,5 @@
-import { ALL_CASE_PIECES, isCasePiece } from "@tokenmaxxing/core/case-furniture.ts";
-import { HOME_PIECES, isHomePiece } from "@tokenmaxxing/core/home.ts";
+import { ALL_CASE_PIECES, casePieceOf, isCasePiece } from "@tokenmaxxing/core/case-furniture.ts";
+import { HOME_PIECES, homePieceOf, isHomePiece } from "@tokenmaxxing/core/home.ts";
 import {
   JULE_GATE_BODY,
   JULE_GATE_DOOR,
@@ -8,9 +8,10 @@ import {
   STALL_IDS,
   STALLS,
 } from "@tokenmaxxing/core/julemarked.ts";
-import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { COMPANY_FURNITURE, sideways, turnAt } from "@tokenmaxxing/core/office.ts";
+import { type GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
+import { COMPANY_FURNITURE, sideways, turnAt, withPieces } from "@tokenmaxxing/core/office.ts";
 import { isPoster, posterOf } from "@tokenmaxxing/core/posters.ts";
+import { itemById } from "@tokenmaxxing/core/shop.ts";
 import {
   CASE_BOARD_TILE,
   SHOP_DISPLAY_CHAR,
@@ -20,6 +21,7 @@ import {
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { bigScreen, SCREEN_H, SCREEN_TILES, tournamentBoard, wallTerminal } from "./basement.ts";
+import { itemFrame } from "./characters.ts";
 import { counter, windowPane, winsTile } from "./common.ts";
 import { type FancyPiece, fancyPiece, fancySprite } from "./furniture-fancy.ts";
 import { POSTER_H, posterSprite } from "./furniture-posters.ts";
@@ -28,6 +30,7 @@ import { trophyAt } from "./loot.ts";
 import { casePart, marketCase, marketCounter, marketFixture, marketShelf } from "./market.ts";
 import { natCaseBoard, natCounter, natFixture, natShelf } from "./natmarked.ts";
 import { C } from "./palette.ts";
+import { petFrame } from "./pets.ts";
 import { bake, cached, once, type Pen } from "./pixels.ts";
 import { coatStand, fixture, shopCounter, shopDisplay, storefront } from "./shops.ts";
 import {
@@ -579,6 +582,34 @@ export function objectAt(map: GameMap, x: number, y: number): Placed | null {
   const i = map.index(x, y);
   if (cells[i] === undefined) cells[i] = placeObject(map, x, y);
   return cells[i];
+}
+
+const pieces = new Map<string, HTMLCanvasElement | null>();
+
+/**
+ * A piece's sprite as the world draws it, put down once in an empty office: a poster is its own picture, a
+ * personal office's frame or sign hangs on the top wall, the rest stands on the floor. Null for a piece that is
+ * only floor (a rug).
+ */
+export function pieceSprite(ch: string): HTMLCanvasElement | null {
+  let sprite = pieces.get(ch);
+  if (sprite !== undefined) return sprite;
+  const poster = posterOf(ch);
+  const row = (homePieceOf(ch) ?? casePieceOf(ch))?.wall ? 0 : 1;
+  sprite = poster
+    ? posterSprite(poster.art)
+    : (objectAt(withPieces([{ ch, x: 1, y: row }], MAPS.office), 1, row)?.canvas ?? null);
+  pieces.set(ch, sprite);
+  return sprite;
+}
+
+/** An item as it lies in the bag or on a shelf: a pet as it sits, a piece as the world draws it, else its own sprite. */
+export function itemSprite(id: string): HTMLCanvasElement | null {
+  const item = itemById(id);
+  if (!item) return null;
+  if (item.slot === "pet") return petFrame(item.index, false, false);
+  if (item.slot === "furniture") return pieceSprite(item.id.slice(5));
+  return itemFrame(item);
 }
 
 /** How many tiles of the letter `ch` lie directly left of (x, y). */

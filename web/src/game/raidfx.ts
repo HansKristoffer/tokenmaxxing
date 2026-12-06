@@ -3,8 +3,8 @@ import type { RungBoss } from "@tokenmaxxing/core/raid.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 
 /**
- * The raid as the 3D dungeon and the town's gate show it: pure rules over the server's raid state (`Raid`), the
- * same numbers the 2D game uses (`game/raid.ts`), so a hit, a kill or a shut gate reads the same in either.
+ * The raid's pure rules over the server's raid state (`Raid`), for the dungeon and the town's gate in both
+ * renderers, so a hit, a kill or a shut gate reads the same in either.
  */
 
 /** HP left on the current rung. */
@@ -56,7 +56,7 @@ export interface RaidEvents {
   mine: number;
 }
 
-/** What `after` did since `before`, as the 2D game's `noteRaid` reads it. */
+/** What `after` did since `before`. `damage` starts again on each rung: the week's total is what landed. */
 export function raidEvents(before: Raid | null, after: Raid): RaidEvents {
   const none: RaidEvents = { launch: false, kill: null, hit: 0, mine: 0 };
   if (before?.prelaunch && !after.prelaunch) return { ...none, launch: true };
@@ -106,9 +106,9 @@ export function gateState(r: Pick<Raid, "prelaunch" | "closed"> | null): GateSta
 }
 
 /** "08:00": when a closed week's next ladder opens. */
-const opensAt = (r: Pick<Raid, "rules">): string => `${String(r.rules.opensHour).padStart(2, "0")}:00`;
+export const opensAt = (r: Pick<Raid, "rules">): string => `${String(r.rules.opensHour).padStart(2, "0")}:00`;
 
-/** The words over the gate (the 2D game's), or null when there is no raid yet. */
+/** The words over the gate, or null when there is no raid yet. A shut week reads as shut even when cleared. */
 export function gateText(r: Raid | null, now = Date.now()): string | null {
   if (!r) return null;
   if (r.prelaunch)
@@ -119,7 +119,7 @@ export function gateText(r: Raid | null, now = Date.now()): string | null {
   return `⚔️ Raid Dungeon · ${r.boss.emoji} ${r.boss.name} · rung ${r.boss.rung} · ${pct}%`;
 }
 
-/** The boss plate's line when the week is over (the 2D game's), else null. */
+/** The boss plate's line when the week is over, else null. */
 export function weekOverText(
   r: Pick<Raid, "closed" | "kills" | "rules"> & { cleared?: boolean },
 ): string | null {

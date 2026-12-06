@@ -1,12 +1,8 @@
 // bun scripts/qa/crowd.mjs [tiers, comma separated]: several clients on different tiers in one room, all talking at once; screenshots and bubble counts.
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, ready, signUp } from "./lib.mjs";
+import { launch, openGame, ready, signUp } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tiers = (process.argv[2] ?? "high,low,medium,high,medium,low").split(",");
 const pages = [];
 for (const t of tiers) {

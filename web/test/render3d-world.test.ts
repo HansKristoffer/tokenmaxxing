@@ -3,7 +3,6 @@ import type { PinView } from "@tokenmaxxing/core/collection.ts";
 import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
 import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
 import { BLANKETS } from "@tokenmaxxing/core/picnic.ts";
-import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
 import {
   burstCap,
   CART_SIGN_AWAY,
@@ -21,7 +20,8 @@ import {
   snailSign,
   tavernDim,
   tossLanded,
-} from "../src/render3d/town/world-logic.ts";
+} from "../src/game/world-logic.ts";
+import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
 
 test("the cop's siren starts with his pull-over line and goes out a minute later", () => {
   const w = new CopWatch();

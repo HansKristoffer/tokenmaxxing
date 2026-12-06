@@ -1,12 +1,8 @@
 // bun scripts/qa/interact.mjs <tier> [portal chars, comma separated]: E on one tile of each kind in a room (boards, bar, jukebox...) and what opens; run it on low and high and diff.
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tier = process.argv[2] ?? "medium";
 const user = await signUp("i");
 const page = await openGame(browser, user, tier);

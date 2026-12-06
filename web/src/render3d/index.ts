@@ -47,13 +47,13 @@ import { type InstalledShops, installShops, type ShopWorld } from "./shops/index
 import "./rooms/room-generic.ts";
 import "./rooms/room-loaders.ts";
 import "./town/room-town.ts";
+import { burstCap } from "../game/world-logic.ts";
 import { lightPipeline, RoomStage } from "./engine/stage3d.ts";
 import { signature as trophySignature, watchShelf } from "./furniture/trophies3d.ts";
 import { easeWalls } from "./rooms/walls.ts";
 import { warmNearShops } from "./rooms/warm.ts";
 import { Signs } from "./town/signs.ts";
 import { liftSnow } from "./town/snow3d.ts";
-import { burstCap } from "./town/world-logic.ts";
 
 /**
  * The 3D renderer's entry, loaded on demand (`loadRenderer`) so Three.js is never downloaded on the Low

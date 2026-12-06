@@ -19,7 +19,7 @@ import {
   resting,
   SPUTTER,
   weekOverText,
-} from "../src/render3d/dungeon/raidfx.ts";
+} from "../src/game/raidfx.ts";
 
 const raid = (o: Partial<Raid> = {}): Raid =>
   ({

@@ -4,17 +4,13 @@
 // and what the icon queue says it spent (`window.__tmIcons`, absent on builds without the icon queue). Screenshots each panel.
 // Needs a local server (`bun run qa:serve`; with QA_ORIGIN, that server's ADMIN_TOKEN too) and Playwright (lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
-import { ORIGIN, openGame, playwright, ready, signUp } from "./lib.mjs";
+import { arg, launch, ORIGIN, openGame, ready, signUp } from "./lib.mjs";
 import { qaAdminToken } from "./server.mjs";
 
 const { createClient } = await import(
   Bun.resolveSync("rivetkit/client", new URL("../../server/", import.meta.url).pathname)
 );
 
-const arg = (k, d) => {
-  const i = process.argv.indexOf(`--${k}`);
-  return i > 0 ? process.argv[i + 1] : d;
-};
 const tier = arg("tier", "high");
 const tag = arg("tag", "after");
 const out = arg("out", "/tmp/v2-icons/shots");
@@ -53,11 +49,7 @@ for (const id of items) {
 }
 console.log(`${bought.length} items bought`);
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
-});
+const browser = await launch(["--enable-unsafe-swiftshader"]);
 const page = await openGame(browser, user, tier, { viewport: { width: vw, height: vh } });
 await ready(page);
 await page.waitForTimeout(1500);

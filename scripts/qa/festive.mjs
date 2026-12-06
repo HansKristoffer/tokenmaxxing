@@ -16,10 +16,9 @@
 //   OUT=/tmp/seasonal-shots/framework bun scripts/qa/festive.mjs
 import { mkdirSync } from "node:fs";
 import { FESTIVE } from "../../core/src/festive.ts";
-import { openGame, playwright, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
+import { launch, openGame, ready, signUp, TIERS, toTown, walkTile } from "./lib.mjs";
 
 const args = process.argv.slice(2);
-const TIERS = ["low", "medium", "high", "ultra"];
 // A tier name picks one tier; `both` or nothing runs low and high. Whatever is left names the cases.
 let tiers = ["low", "high"];
 if (TIERS.includes(args[0])) tiers = [args.shift()];
@@ -64,18 +63,13 @@ for (const c of parsed) {
   if (parsed.filter((d) => d.kind === c.kind).length > 1) c.name = `${c.kind}-${c.iso.replace(/:/g, "")}`;
 }
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({ headless: true, args: ["--ignore-gpu-blocklist"] });
+const browser = await launch();
 let failed = 0;
 
 for (const tier of tiers) {
   const user = await signUp("f");
   const page = await openGame(browser, user, tier, { viewport: { width: 1100, height: 700 } });
   await ready(page);
-  const go = async (ch) => {
-    const p = (await portals(page)).find((q) => q.ch === ch);
-    if (p) await through(page, p.x, p.y);
-  };
   const fail = (name, why) => {
     failed++;
     console.error(`FAIL ${tier} ${name}: ${why}`);
@@ -110,9 +104,7 @@ for (const tier of tiers) {
     if ((c.want === "none") !== (toast === null)) fail(c.name, `toast is ${JSON.stringify(toast)}`);
     console.log(c.name, d, JSON.stringify(info.f), info.accent, toast);
     // Then in the square, a few seconds on.
-    if ((await room(page)) === "upstairs") await go("d");
-    if ((await room(page)) === "inn") await go("x");
-    if ((await room(page)) !== "town") throw new Error(`in ${await room(page)}, wanted the town`);
+    await toTown(page);
     const spot = await page.evaluate(() => {
       const m = window.__tm.world.map;
       let best = null;

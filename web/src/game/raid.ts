@@ -24,6 +24,7 @@ import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, FONT, nearPill, pill, sign } from "./labels.ts";
+import { gateText, hpLeft, minionRate, minionsOf, raidEvents, raiderRate, weekOverText } from "./raidfx.ts";
 import { world } from "./world.ts";
 
 const HURT_MS = 450;
@@ -60,11 +61,6 @@ const LURKING = [
   "I can hear your agents…",
   "Enjoy your tokens. While you can.",
 ];
-
-/** Missiles a second from a laptop burning `burn` tokens a minute: 1 at 100k, ~3 at 1M, at most 6. */
-const fireRate = (burn: number): number => (burn > 0 ? Math.min(6, Math.sqrt(burn / 1e5)) : 0);
-/** Agents running with nothing synced lately: the odd sputter. */
-const SPUTTER = 0.08;
 
 const map = MAPS.dungeon;
 const dais = map.find("Z");
@@ -176,35 +172,26 @@ export function setRaiders(r: Raiders | null): void {
 /** A fresh raid from the server: what it did since the last one, shown as hits, and any kill. */
 export function noteRaid(before: Raid | null, after: Raid): void {
   const now = performance.now();
-  if (before?.prelaunch && !after.prelaunch) {
+  const { launch, kill, hit, mine } = raidEvents(before, after);
+  if (launch) {
     // The launch: the boards burst off the gate and rung 1 drops onto its dais.
     fx.launch = now;
     fx.next = { boss: after.boss, at: now };
     spark(TARGET.x, TARGET.y, now, "#ffd35c", 40, 1400);
     return;
   }
-  if (!before || before.week !== after.week) return;
-  const kill = after.kills.slice(before.kills.length).at(-1);
   if (kill) {
-    fx.fell = { boss: kill.boss, at: now };
+    fx.fell = { boss: kill, at: now };
     // The last one stays down: there's no next rung till Monday.
     if (!after.cleared) fx.next = { boss: after.boss, at: now + FALL_MS };
     spark(TARGET.x, TARGET.y, now, "#ffd35c", 40, 1400);
   }
-  // `damage` starts again on each rung: the week's total is what landed.
-  const hit = after.totalDamage - before.totalDamage;
   if (hit <= 0) return;
   fx.hurtUntil = now + HURT_MS;
   fx.floats.push({ text: `-${compact(hit)}`, at: now, dx: (Math.random() - 0.5) * 30 });
   // Mine on its own, in gold, when I'm in it.
-  const mine = (after.me?.damage ?? 0) - (before.me?.damage ?? 0);
   if (mine > 0) fx.floats.push({ text: `-${compact(mine)} you`, at: now + 250, dx: 18 });
 }
-
-export const left = (r: Raid): number => Math.max(0, r.hp - r.damage);
-/** "08:00": when a closed week's next ladder opens. */
-export const opensAt = (r: Raid): string => `${String(r.rules.opensHour).padStart(2, "0")}:00`;
-const pct = (r: Raid) => (r.hp > 0 ? Math.ceil((left(r) / r.hp) * 100) : 0);
 
 const openRaid = () => hud.set({ panel: { kind: "raid" } });
 
@@ -261,7 +248,7 @@ export function drawRaid(f: Frame): void {
     if (!seat) continue;
     const px = seat[0] * TILE;
     const py = seat[1] * TILE;
-    const rate = down ? 0 : fireRate(p.burn) || SPUTTER;
+    const rate = raiderRate(p.burn, down);
     const firing = shoot(shooter(p.id), rate, dt, now, px + 8, py - TILE + 1, false);
     // The laptop lights up, brighter as it fires.
     items.push({
@@ -288,14 +275,12 @@ export function drawRaid(f: Frame): void {
     }
 
     // Minions: up to two rows of four behind the chair.
-    const minions = Math.min(MINIONS_SHOWN, p.agents - 1);
+    const minions = minionsOf(p.agents, MINIONS_SHOWN);
+    const minionShots = minionRate(p.burn, rate);
     for (let i = 0; i < minions; i++) {
       const mx = px - 8 + (i % 4) * MINION_W;
       const my = py + TILE - 2 + Math.floor(i / 4) * 5;
-      // A minion's gun is smaller: a third of its raider's rate while the raider fires (never below 0.25 a
-      // second), and half the rate when the raider only sputters. Zero while the week is down.
-      const minionRate = rate && (fireRate(p.burn) ? Math.max(0.25, rate / 3) : rate / 2);
-      const fired = shoot(shooter(p.id, i), minionRate, dt, now, mx + 7, my + 6, true);
+      const fired = shoot(shooter(p.id, i), minionShots, dt, now, mx + 7, my + 6, true);
 
       // The minion flaps its wings while it fires, and now and then on its own.
       const flapping = Math.floor((now + i * 137) / 400) % 4 === 0;
@@ -491,11 +476,9 @@ function drawBoss(f: Frame, r: Raid): void {
 
   const { sx, sy, x0: bx, y0: byTop, x1: bx2, y1: byBottom } = bossBox(f);
   labels.push(() => {
-    const share = fell ? 0 : r.hp > 0 ? left(r) / r.hp : 0;
+    const share = fell ? 0 : r.hp > 0 ? hpLeft(r) / r.hp : 0;
     let title = `${r.boss.emoji} ${r.boss.name} · Rung ${r.boss.rung}`;
-    if (closed) {
-      title = `🏁 ${r.cleared ? "Ladder cleared" : "Week over"} · ${r.kills.length} fell · opens ${opensAt(r)} Mon`;
-    }
+    if (closed) title = weekOverText(r)!;
     // A fallen boss takes the title over the week's closing line.
     if (fell) title = `🏆 ${fell.boss.name} fell!`;
     const top = sy - 14 * dpr;
@@ -523,7 +506,7 @@ function drawBoss(f: Frame, r: Raid): void {
     g.fillStyle = C.white;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText(fell ? "0 HP" : `${compact(left(r))} / ${compact(r.hp)}`, sx, by + bh / 2 + 0.5 * dpr);
+    g.fillText(fell ? "0 HP" : `${compact(hpLeft(r))} / ${compact(r.hp)}`, sx, by + bh / 2 + 0.5 * dpr);
     gameHits.push({ x: sx - bw / 2, y: top - h, w: bw, h: h + bh + 6 * dpr, open: openRaid });
     // Its body opens the raid too.
     gameHits.push({ x: bx, y: byTop, w: bx2 - bx, h: byBottom - byTop, open: openRaid });
@@ -617,10 +600,7 @@ function drawGate(f: Frame, r: Raid) {
     });
   }
   const [sx, sy] = toScreen((gx + 0.5) * TILE, gy * TILE - 12);
-  let text = `⚔️ Raid Dungeon · ${r.boss.emoji} ${r.boss.name} · rung ${r.boss.rung} · ${pct(r)}%`;
-  if (r.cleared) text = `⚔️ Raid Dungeon · cleared · back Monday ${opensAt(r)}`;
-  // A shut week reads as shut even when its ladder is cleared.
-  if (r.closed) text = `⚔️ Raid Dungeon · shut · opens ${opensAt(r)}`;
+  const text = gateText(r)!;
   labels.push(() => {
     const { w, h } = nearPill(g, sx, sy, text, dpr, "rgba(20, 24, 34, 0.9)", "#ffd35c");
     gameHits.push({ x: sx - w / 2, y: sy - h, w, h, open: openRaid });
@@ -677,10 +657,7 @@ function drawBoarded(
   const [bx, by] = toScreen(x, y);
   const [bx2, by2] = toScreen(x + 24, y + 28);
   labels.push(() => {
-    const text =
-      Date.now() < r.launchAt
-        ? `⚠️ Something is coming… ${countdown(r.launchAt)}`
-        : "⚔️ The gate is opening…";
+    const text = gateText(r)!;
     const { w, h } = pill(g, sx, sy, text, dpr, "rgba(20, 24, 34, 0.92)", "#f5d14a");
     gameHits.push({ x: sx - w / 2, y: sy - h, w, h, open: openRaid });
     gameHits.push({ x: bx, y: by, w: bx2 - bx, h: by2 - by, open: openRaid });

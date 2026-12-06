@@ -2,31 +2,17 @@
 // take single steps, against the same pauses standing still (animations alone). OUT=file.json keeps the frames.
 // Needs a local server and Playwright (see lib.mjs).
 import { writeFileSync } from "node:fs";
-import { openGame, playwright, portals, ready, signUp, through } from "./lib.mjs";
+import { launch, openGame, ready, reopen, signUp, toTown } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const VIEW = { width: 960, height: 600 };
 const user = await signUp("h");
 const page = await openGame(browser, user, tier, { viewport: VIEW });
 await ready(page);
 // SKY=2026-10-26T14:00: daylight (Copenhagen time) and clear weather, so the sun casts shadows.
-if (process.env.SKY) {
-  await page.goto(`${page.url().split("?")[0].split("#")[0]}?sky=${process.env.SKY}&weather=clear`);
-  await ready(page);
-}
-if ((await page.evaluate(() => window.__tm.world.room)) !== "town") {
-  const door = (await portals(page)).find((p) => p.ch === "x" || p.ch === "I");
-  if (door) await through(page, door.x, door.y);
-}
-if ((await page.evaluate(() => window.__tm.world.room)) === "inn") {
-  const door = (await portals(page)).find((p) => p.ch === "x");
-  await through(page, door.x, door.y);
-}
+if (process.env.SKY) await reopen(page, `?sky=${process.env.SKY}&weather=clear`);
+await toTown(page);
 await page.addStyleTag({
   content: "#hud{visibility:hidden !important} .r3d-labels,.labels{display:none !important}",
 });

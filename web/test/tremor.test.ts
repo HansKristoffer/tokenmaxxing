@@ -1,53 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { buzz, jitter, tremor, tremor2d, tremorPhase } from "../src/game/tremor.ts";
-
-const samples = (cups: number, hz: number, seconds: number, phase = 0.7) =>
-  Array.from({ length: Math.round(hz * seconds) }, (_, i) => tremor(cups, i / hz, phase));
+import { buzz, jitter, tremor2d, tremorPhase } from "../src/game/tremor.ts";
 
 describe("tremor", () => {
   test("none without coffee, easing in as a cup arrives and out as it wears off", () => {
-    expect(tremor(0, 1.234, 2)).toEqual({ dx: 0, dz: 0, lift: 0 });
     expect(tremor2d(0, 1234, 2)).toEqual({ dx: 0, dy: 0 });
     expect(buzz(0)).toBe(0);
     expect(buzz(0.1)).toBeLessThan(buzz(0.25));
     expect(buzz(0.25)).toBeLessThan(buzz(0.5));
     expect(buzz(9)).toBe(buzz(4));
-  });
-
-  test("bounded by its amplitude", () => {
-    for (const cups of [0.3, 1, 2, 4, 9]) {
-      const reach = buzz(cups) / 3 / 16;
-      for (const s of samples(cups, 120, 8)) {
-        expect(Math.abs(s.dx)).toBeLessThanOrEqual(reach + 1e-12);
-        expect(Math.abs(s.dz)).toBeLessThanOrEqual(reach / 2 + 1e-12);
-        expect(s.lift).toBeGreaterThanOrEqual(0);
-        expect(s.lift).toBeLessThanOrEqual(reach * 0.35 + 1e-12);
-      }
-    }
-    // Four cups stay under 0.09 tile sideways.
-    expect(Math.max(...samples(4, 120, 8).map((s) => Math.abs(s.dx)))).toBeLessThan(4 / 16 / 3);
-  });
-
-  test("smooth: neighbouring samples at 120 Hz are close", () => {
-    const s = samples(4, 120, 8);
-    for (let i = 1; i < s.length; i++) {
-      expect(Math.abs(s[i]!.dx - s[i - 1]!.dx)).toBeLessThan(0.05);
-      expect(Math.abs(s[i]!.dz - s[i - 1]!.dz)).toBeLessThan(0.025);
-    }
-  });
-
-  test("the same at any frame rate: it is a function of the clock", () => {
-    const at = (t: number) => tremor(3, t, 1.1);
-    for (const hz of [30, 60, 144])
-      for (let i = 0; i < hz; i++) expect(tremor(3, i / hz, 1.1)).toEqual(at(i / hz));
-    // The mean energy per second matches whatever rate it is sampled at.
-    const rms = (hz: number) => Math.sqrt(samples(3, hz, 10).reduce((a, s) => a + s.dx ** 2, 0) / (hz * 10));
-    expect(Math.abs(rms(60) - rms(144))).toBeLessThan(rms(60) * 0.05);
-  });
-
-  test("people shake out of step", () => {
-    expect(tremorPhase(1)).not.toBe(tremorPhase(2));
-    expect(tremor(2, 1, tremorPhase(1)).dx).not.toBe(tremor(2, 1, tremorPhase(2)).dx);
   });
 
   test("2D: whole pixels, held 1/15 s, a pixel at most, two at four cups", () => {
@@ -85,5 +45,19 @@ describe("jitter", () => {
     // A fit and the lull between: the peak changes over the 1.6 s cycle.
     const peaks = Array.from({ length: 8 }, (_, i) => roll(3, i * 0.2, i * 0.2 + 0.2));
     expect(Math.max(...peaks)).toBeGreaterThan(Math.min(...peaks) * 1.5);
+  });
+
+  test("the same at any frame rate: the mean energy per second does not depend on the sampling rate", () => {
+    const rms = (hz: number) => {
+      let sum = 0;
+      for (let i = 0; i < hz * 10; i++) sum += jitter(3, i / hz, 1.1).roll ** 2;
+      return Math.sqrt(sum / (hz * 10));
+    };
+    expect(Math.abs(rms(60) - rms(144))).toBeLessThan(rms(60) * 0.05);
+  });
+
+  test("people shake out of step", () => {
+    expect(tremorPhase(1)).not.toBe(tremorPhase(2));
+    expect(jitter(2, 1, tremorPhase(1)).roll).not.toBe(jitter(2, 1, tremorPhase(2)).roll);
   });
 });

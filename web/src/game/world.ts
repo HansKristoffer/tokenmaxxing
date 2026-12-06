@@ -10,7 +10,6 @@ import {
   type Drop,
   defaultLook,
   dropCovers,
-  dropTiles,
   type Facing,
   type Houses,
   JUMP_MS,
@@ -21,7 +20,6 @@ import {
   type PlayerPos,
   type PlayerState,
   type PlayerView,
-  pieceOfDrop,
   type RoomId,
   RUN_STEP_MS,
   type Snapshot,
@@ -31,7 +29,6 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { lerp } from "hanzio";
 import { setMerchCompanies } from "../art/merch.ts";
-import { bakeGround, repaintGround } from "../art/tiles.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { emojiOnly } from "./emoji.ts";
@@ -62,7 +59,6 @@ export const world = {
   room: "town" as RoomId,
   selfId: 0,
   map: mapOf("town") as GameMap,
-  ground: null as HTMLCanvasElement | null,
   avatars: new Map<number, Avatar>(),
   /** Avatars playing their warp-out before disappearing. */
   leaving: [] as Avatar[],
@@ -90,16 +86,6 @@ export const world = {
 
 /** Someone's look: as seen in the world, or their default while they're not in it. */
 export const lookOf = (userId: number) => world.avatars.get(userId)?.info.look ?? defaultLook(userId);
-
-const grounds = new WeakMap<GameMap, HTMLCanvasElement>();
-
-/** Shows `room`'s map (the town as it is now), its ground baked once. */
-function showMap(room: RoomId): void {
-  world.map = mapOf(room);
-  const ground = grounds.get(world.map) ?? bakeGround(world.map);
-  grounds.set(world.map, ground);
-  world.ground = ground;
-}
 
 const avatarOf = (v: PlayerView, now: number, warp: boolean): Avatar => ({
   info: v,
@@ -133,7 +119,7 @@ export function loadSnapshot(s: Snapshot): void {
   world.doors = s.doors;
   setDrops(s.room, s.drops);
   world.drops = s.drops;
-  showMap(s.room);
+  world.map = mapOf(s.room);
   const bubbles = new Map([...world.avatars].map(([id, a]) => [id, a.bubble]));
   world.avatars = new Map(
     s.players.map((p) => {
@@ -178,7 +164,7 @@ export function setCompanies(list: CompanyInfo[]): void {
   if (plots.join() !== townPlots) {
     townPlots = plots.join();
     setTown(plots);
-    if (world.room === "town") showMap("town");
+    if (world.room === "town") world.map = mapOf("town");
   }
   hud.set({ companies: list });
 }
@@ -330,31 +316,9 @@ export function applyPickup(id: number): void {
 }
 
 function showDrops(drops: Drop[]): void {
-  const was = { drops: world.drops, map: world.map, ground: world.ground };
   world.drops = drops;
   setDrops(world.room, drops);
-  if (!was.ground) {
-    showMap(world.room);
-    return;
-  }
-  // A parcel changes no ground, and the map stays the same (`mapOf`).
   world.map = mapOf(world.room);
-  if (world.map === was.map) return;
-  // Furniture: only the tiles around each piece that came or went, as the ground looks at neighbours.
-  const tiles: [number, number][] = [];
-  for (const d of [...was.drops, ...drops]) {
-    const piece = pieceOfDrop(d);
-    if (!piece || (was.drops.includes(d) && drops.includes(d))) continue;
-    for (const [tx, ty] of dropTiles(d)) {
-      for (let y = ty - 1; y <= ty + 1; y++) {
-        for (let x = tx - 1; x <= tx + 1; x++) tiles.push([x, y]);
-      }
-    }
-  }
-  repaintGround(was.ground, world.map, tiles);
-  // Patched in place: the old map's ground is gone (an empty office's map is every empty office's).
-  grounds.delete(was.map);
-  grounds.set(world.map, was.ground);
 }
 
 export function applyGame(g: WorldGame): void {

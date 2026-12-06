@@ -1,10 +1,10 @@
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import type { RoomId } from "@tokenmaxxing/core/world.ts";
+import { CAPS } from "../../game/raidfx.ts";
 import { geometryDetail } from "../kit/kit.ts";
 import { viewOf, worldRoom } from "../rooms/room-skin.ts";
 import { type RoomCtx, type RoomView, registerRoom, withTicks } from "../rooms/rooms.ts";
 import { DungeonLive } from "./dungeon-live.ts";
-import { CAPS } from "./raidfx.ts";
 
 /**
  * The raid dungeon: a stone room built from the core map tile by tile (dais, torches, war desks and seats), and

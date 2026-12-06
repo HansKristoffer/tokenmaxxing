@@ -29,7 +29,6 @@ import {
   WALK_STEP_MS,
 } from "@tokenmaxxing/core/world.ts";
 import { conn, refreshWallet } from "../net.ts";
-import { tossLanded } from "../render3d/town/world-logic.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
 import { agustusanInteract, blocksAgustusan } from "./agustusan.ts";
 import { basementInteract } from "./basement.ts";
@@ -66,6 +65,7 @@ import { openTrophies } from "./trophies.ts";
 import { type Turning, turnStep } from "./turn.ts";
 import { windmillInteract } from "./windmill.ts";
 import { avatarAt, beginStep, dropAt, self, showMyDance, stepping, world } from "./world.ts";
+import { tossLanded } from "./world-logic.ts";
 
 const KEYS: Record<string, Facing> = {
   ArrowUp: "up",
@@ -92,8 +92,6 @@ const carried = new Set<Facing>();
 let takeOnArrival = false;
 /** A held key's direction I've turned to and not yet walked (see `turnStep`). */
 let turning: Turning | null = null;
-/** Runs once the clicked path is walked (the 3D renderer's furniture placement drops a piece there). */
-let onArrival: (() => void) | null = null;
 /** "Take me there": the shop the auto-walk is heading for, replanned in each room it passes through. */
 let heading: ShopId | null = null;
 let greetings = 0;
@@ -131,7 +129,6 @@ export function bindInput(canvas: HTMLElement): void {
       path = [];
       interactOnArrival = false;
       takeOnArrival = false;
-      onArrival = null;
       return;
     }
     switch (e.key.toLowerCase()) {
@@ -310,25 +307,6 @@ export function walkTo(x: number, y: number): void {
   interactOnArrival = path.length > 0 && !world.map.walkable(x, y) && !world.map.kind(x, y).portal;
 }
 
-/**
- * Walks to (`x`, `y`) and ends facing `dir`, then runs `then`: the route to the tile behind it, and one more step
- * the way it looks. False when there is no way (nothing changes).
- */
-export function walkThen(x: number, y: number, dir: Facing, then: () => void): boolean {
-  const me = self();
-  if (!me) return false;
-  const [dx, dy] = DIRS[dir];
-  const behind: [number, number] = [x - dx, y - dy];
-  const there = world.map.walkable(...behind) ? route(world.map, [me.x, me.y], behind, avoidProps) : null;
-  const steps = there ? [...there, dir] : route(world.map, [me.x, me.y], [x, y], avoidProps);
-  if (!steps) return false;
-  path = steps;
-  interactOnArrival = false;
-  takeOnArrival = false;
-  onArrival = then;
-  return true;
-}
-
 /** The server's answer to a move: a notice, a correction, or another room (its snapshot follows). */
 export function send(result: Promise<StepResult>): void {
   result
@@ -415,7 +393,7 @@ export function updateSelf(now: number): void {
     lastRoom = world.room;
   }
   if (heading && (held.length > 0 || tapped)) heading = null;
-  if (heading && path.length === 0 && !onArrival) planTrip(me, heading);
+  if (heading && path.length === 0) planTrip(me, heading);
   // At a game table: stay put until the game is over. At the poker table: until you leave it.
   if (me.state === "playing" || atPoker() || atRoulette()) {
     tapped = null;
@@ -440,11 +418,6 @@ export function updateSelf(now: number): void {
     if (takeOnArrival) {
       takeOnArrival = false;
       take();
-    }
-    if (onArrival) {
-      const run = onArrival;
-      onArrival = null;
-      run();
     }
     return;
   }

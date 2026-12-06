@@ -1,25 +1,17 @@
 // bun scripts/qa/buy.mjs [tier]: buys a rug at the furniture shop in 3D, takes it to the player's Office and drops it there.
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { enter, launch, openGame, ready, room, signUp } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tier = process.argv[2] ?? "high";
 const user = await signUp("b", 8_000_000, true);
 const page = await openGame(browser, user, tier);
 await ready(page);
-const go = async (ch) => {
-  const p = (await portals(page)).find((q) => q.ch === ch);
-  return through(page, p.x, p.y);
-};
 const coins = () =>
   page.evaluate(() => ({ w: window.__tm.hud.get().wallet, items: window.__tm.hud.get().wallet?.items }));
 console.log("coins before", JSON.stringify(await coins()));
-await go("x");
-await go("ƒ");
+await enter(page, "x");
+await enter(page, "ƒ");
 const item = await page.evaluate(() => {
   const R = window.__r3d;
   const ds = R.stage.view.shop.displays.filter((d) => d.item.price > 0 && d.item.price <= 15);

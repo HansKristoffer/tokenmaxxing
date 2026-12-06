@@ -1,12 +1,8 @@
 // bun scripts/qa/governor.mjs: Auto tier with every animation frame slowed by 70 ms; prints the governor's steps (scale, then tier) and its toast each 6 s.
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, ready, signUp } from "./lib.mjs";
+import { launch, openGame, ready, signUp } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const user = await signUp("g");
 const page = await openGame(browser, user, "auto", {
   extra: async (ctx) => {

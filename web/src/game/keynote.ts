@@ -28,7 +28,7 @@ let fromServer: Keynote[] = [];
 const listeners = new Set<() => void>();
 
 /** The schedule: still to come or on, soonest first. */
-export const keynotesNow = (): Keynote[] => forced ?? fromServer;
+const keynotesNow = (): Keynote[] => forced ?? fromServer;
 
 export function setKeynotes(list: Keynote[]): void {
   fromServer = list;

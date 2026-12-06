@@ -12,7 +12,7 @@ import { petNeck } from "./wardrobe.ts";
  * a different colour with each step. Every grid in one wear has the same size.
  */
 
-export interface Petwear {
+interface Petwear {
   /** The frames of the loop, each a grid of `pal`'s characters (`.` is see-through). */
   frames: readonly (readonly string[])[];
   /** The colours at frame `f`; most are one palette for every frame. */

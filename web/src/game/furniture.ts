@@ -73,7 +73,7 @@ function begin(mode: GhostMode, first: Tile, text: string): void {
 }
 
 /** M on (or facing) a piece of mine: carry a ghost of it about until it is put down. */
-export function startMove(): void {
+function startMove(): void {
   const me = self();
   if (!me || me.state !== "idle" || ghost.mode) return;
   const drop = ownPieceAt(world.room, me, world.drops, world.selfId, me.info.companyId);
@@ -92,7 +92,7 @@ export function startMove(): void {
  * F: the piece you are moving turns a quarter, or else the piece of yours you are on or facing does, where it stands:
  * about its middle tile, so four turns bring it back. Wall pieces hang as they are.
  */
-export function rotate(): void {
+function rotate(): void {
   const m = ghost.mode;
   if (m) {
     if (!canTurn(itemOf(m).slice(5))) return;
@@ -148,7 +148,7 @@ export function startPlace(item: string, company = false): boolean {
   return true;
 }
 
-export function aim(tile: Tile): void {
+function aim(tile: Tile): void {
   const m = ghost.mode;
   if (!m) return;
   // A poster or a frame hangs on the wall row: pointing at the wall, or the floor in front of it (where a pointer
@@ -160,7 +160,7 @@ export function aim(tile: Tile): void {
   show();
 }
 
-export function cancel(say = false): void {
+function cancel(say = false): void {
   const was = ghost.mode;
   ghost.pending = null;
   if (!was) return;
@@ -173,7 +173,7 @@ export function cancel(say = false): void {
 }
 
 /** Puts it down where the ghost is green; the server decides (and keeps things as they were if not). */
-export function confirm(): void {
+function confirm(): void {
   const m = ghost.mode;
   const t = ghost.aim;
   if (!m || !t) return;
@@ -230,7 +230,7 @@ export function recordTake(d: Drop): void {
 let undoing = false;
 
 /** Ctrl/Cmd+Z: takes back the last furnishing step in this room. The server checks it all again. */
-export async function undo(): Promise<void> {
+async function undo(): Promise<void> {
   if (undoing) return;
   const step = undoStack.peek();
   if (!step) return void hud.set({ dialog: "Nothing to undo." });

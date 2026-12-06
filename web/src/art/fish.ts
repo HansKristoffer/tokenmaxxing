@@ -1,6 +1,6 @@
 import { FISH } from "@tokenmaxxing/core/fishing.ts";
 import { C } from "./palette.ts";
-import { bake, type Palette, type Pen } from "./pixels.ts";
+import { bake, cached, type Palette, type Pen } from "./pixels.ts";
 
 /**
  * The pond's fish (`core/src/fishing.ts`), side on and facing right, on a 16x10 grid: the journal draws them, the
@@ -141,21 +141,15 @@ export function drawFish(p: Pen, id: string, ox = 0, oy = 0, ghost = false): voi
 
 const silhouette = (pal: Palette): Palette => Object.fromEntries(Object.keys(pal).map((k) => [k, "#3b4556"]));
 
-const baked = new Map<string, HTMLCanvasElement>();
-
 /** A fish baked once at `scale`, for the HUD (`ghost`: the dark silhouette). One pixel of headroom for the shift. */
-export function fishCanvas(id: string, scale: number, ghost = false): HTMLCanvasElement {
-  const key = `${id}:${scale}:${ghost}`;
-  let c = baked.get(key);
-  if (!c) {
-    c = bake(FISH_W * scale, (FISH_H + 1) * scale, (p) => {
+export const fishCanvas = cached(
+  (id: string, scale: number, ghost: boolean = false) => `${id}:${scale}:${ghost}`,
+  (id: string, scale: number, ghost: boolean = false) =>
+    bake(FISH_W * scale, (FISH_H + 1) * scale, (p) => {
       p.g.scale(scale, scale);
       drawFish(p, id, 0, 0, ghost);
-    });
-    baked.set(key, c);
-  }
-  return c;
-}
+    }),
+);
 
 /** The ids of the pond's fish that have no art yet. An empty list means every fish is drawn. */
 export const missingFishArt = (): string[] => FISH.filter((f) => !FISH_ART[f.id]).map((f) => f.id);

@@ -9,10 +9,10 @@
 // OUT=dir keeps an overlay per room and turn (red: flickering pixels); JSON=file keeps the clusters.
 // Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
-import { openGame, playwright, portals, ready, room as roomOf, signUp, through } from "./lib.mjs";
+import { launch, openGame, portals, ready, reopen, room as roomOf, signUp, TIERS, through } from "./lib.mjs";
 
 const args = process.argv.slice(2);
-const tier = ["low", "medium", "high", "ultra"].includes(args[0]) ? args.shift() : "high";
+const tier = TIERS.includes(args[0]) ? args.shift() : "high";
 const ALL = [
   "town",
   "inn",
@@ -77,16 +77,11 @@ function roomPath(from, to) {
   return out;
 }
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const user = await signUp("z", 8_000_000, true);
 const page = await openGame(browser, user, tier, { viewport: { width: 1200, height: 750 }, dpr: 2 });
 await ready(page);
-await page.goto(`${page.url().split("#")[0].split("?")[0]}?sky=2026-10-26T13:30&weather=clear`);
-await ready(page);
+await reopen(page, "?sky=2026-10-26T13:30&weather=clear");
 await page.addStyleTag({ content: "#hud,.label,.r3-emoji{visibility:hidden !important}" });
 
 async function hop(to) {

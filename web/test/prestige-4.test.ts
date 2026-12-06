@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { PRESTIGE_BASE, PRESTIGE_ITEMS, PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
-import { CASE_HATS } from "../src/art/case.ts";
+import { HATS } from "../src/art/editions.ts";
 import { TRACK } from "../src/art/prestige-4.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { checkRows, countMeshes, recorder } from "./support.ts";
@@ -19,7 +19,7 @@ test("track 4 has all four wearables", () => {
 
 test("the hat has three views on 16 columns, merged into the case hats", () => {
   const hat = TRACK.hat!;
-  expect(CASE_HATS[named("hat").id]).toBe(hat);
+  expect(HATS[named("hat").id]).toBe(hat);
   for (const v of ["down", "side", "up"] as const) checkRows(`hat ${v}`, hat[v]!, hat.pal);
 });
 
