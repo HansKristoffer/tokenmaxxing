@@ -5,7 +5,7 @@ import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { checkGrid, initialGrid } from "../src/grid.ts";
 import { writeActivity } from "../src/town/card.ts";
-import { balances, wallet } from "../src/town/coins.ts";
+import { wallet } from "../src/town/coins.ts";
 import { recordGreen } from "../src/town/grid.ts";
 import { migrate } from "../src/town/schema.ts";
 import { memorySql } from "./memory-sql.ts";
@@ -154,14 +154,5 @@ describe("green hours pay", () => {
     await sync(old, { 10: 100e6 });
     expect(await recordGreen(sql, [at(old, 10)], NOW)).toBe(0);
     expect((await wallet(sql, 1, NOW)).green).toBe(0);
-  });
-
-  test("the admin page's balances add green hours like the wallet", async () => {
-    await sync(day, { 10: 400e6 });
-    await sync(day, { 10: 25e6, 11: 1e6 }, 2);
-    await recordGreen(sql, [at(day, 10)], NOW);
-    const all = await balances(sql, NOW + 3 * HOUR_MS);
-    expect(all.get(1)).toBe(await balance(1));
-    expect(all.get(2)).toBe(await balance(2));
   });
 });

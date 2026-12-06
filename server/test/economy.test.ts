@@ -4,7 +4,7 @@ import { levelFor } from "@tokenmaxxing/core/format.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
 import { coinsForTokens, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { balances, wallet } from "../src/town/coins.ts";
+import { wallet } from "../src/town/coins.ts";
 import { recordLaunches } from "../src/town/launch-bonus.ts";
 import { migrate } from "../src/town/schema.ts";
 import { trophyStep } from "../src/town/trophy-awards.ts";
@@ -41,7 +41,6 @@ describe("the new ways to earn", () => {
     const extra = [1, 1.5, 2, 2.5, 3].reduce((n, m) => n + streakExtra(c, m), 0);
     const expected = 5 * c + extra + 5 * PODIUM_COINS[0] + levelUpCoins(levelFor(500e6));
     expect((await wallet(sql, 1, NOW)).balance).toBe(expected);
-    expect((await balances(sql, NOW)).get(1)).toBe(expected);
     expect((await wallet(sql, 1, NOW)).streak).toBe(1);
   });
 
@@ -52,7 +51,7 @@ describe("the new ways to earn", () => {
     const c = coinsForTokens(100e6, "2026-12-01");
     const extra = [1, 1.5, 2, 2.5, 3, 1].reduce((n, m) => n + streakExtra(c, m), 0);
     const expected = 6 * c + extra + 6 * PODIUM_COINS[0] + levelUpCoins(levelFor(600e6));
-    expect((await balances(sql, NOW)).get(1)).toBe(expected);
+    expect((await wallet(sql, 1, NOW)).balance).toBe(expected);
   });
 
   test("badge tiers pay once each, and milestone levels' rows pay nothing here", async () => {
@@ -72,7 +71,6 @@ describe("the new ways to earn", () => {
       );
     // Streak to Gold: 40 + 100 + 200. A first Shipper: 40.
     expect((await wallet(sql, 1, NOW)).balance).toBe(base + 380);
-    expect((await balances(sql, NOW)).get(1)).toBe(base + 380);
   });
 
   test("trophies are paid once, from what a sweep recorded", async () => {
@@ -86,7 +84,6 @@ describe("the new ways to earn", () => {
     const dirty = new Set<number>();
     await trophyStep(sql, dirty, NOW, async () => trophies);
     expect((await wallet(sql, 1, NOW)).balance).toBe(base + 20 + 100);
-    expect((await balances(sql, NOW)).get(1)).toBe(base + 20 + 100);
     // A later look finds nothing new, and pays nothing again.
     dirty.add(1);
     await trophyStep(sql, dirty, NOW, async () => trophies);
@@ -117,7 +114,6 @@ describe("the new ways to earn", () => {
       await recordLaunches(sql, [launch(at("2026-12-09"))]);
       await recordLaunches(sql, [launch(at("2026-12-09"))]);
       expect((await wallet(sql, 1, NOW)).balance).toBe(before + LAUNCH_COINS);
-      expect((await balances(sql, NOW)).get(1)).toBe(before + LAUNCH_COINS);
       expect(await bonus()).toEqual([
         { id: "anthropic/claude-opus-5.5", model: "claude-opus-5-5", day: "2026-12-09", coins: LAUNCH_COINS },
       ]);

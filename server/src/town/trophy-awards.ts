@@ -1,6 +1,7 @@
 import { trophyCoins } from "@tokenmaxxing/core/economy.ts";
 import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
 import { all, one, type Sql } from "../actors/shared.ts";
+import { among, type Ids } from "./users.ts";
 
 /**
  * The trophies each player has earned, as the town saw them. They are worked out from a player's own
@@ -37,22 +38,14 @@ export async function recordTrophies(
   return fresh;
 }
 
-/** What `userId`'s recorded trophies pay. */
-export async function trophyAwardCoins(sql: Sql, userId: number): Promise<number> {
-  const rows = await all<{ trophy: string }>(
-    sql,
-    "SELECT trophy FROM trophy_awards WHERE user_id = ?",
-    userId,
-  );
-  return trophyCoins(rows.map((r) => r.trophy));
-}
-
-/** Every player's recorded trophies' coins, for the admin page. */
-export async function trophyAwardCoinsAll(sql: Sql): Promise<Map<number, number>> {
+/** What the recorded trophies of `userIds` pay, per player. */
+export async function trophyAwardCoins(sql: Sql, userIds: Ids): Promise<Map<number, number>> {
   const byUser = new Map<number, string[]>();
+  const [where, ...args] = among("user_id", userIds);
   const rows = await all<{ userId: number; trophy: string }>(
     sql,
-    "SELECT user_id AS userId, trophy FROM trophy_awards",
+    `SELECT user_id AS userId, trophy FROM trophy_awards WHERE ${where}`,
+    ...args,
   );
   for (const r of rows) {
     byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r.trophy]);

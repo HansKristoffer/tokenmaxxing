@@ -10,7 +10,7 @@ import {
 } from "@tokenmaxxing/core/raid.ts";
 import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { balances, wallet } from "../src/town/coins.ts";
+import { wallet } from "../src/town/coins.ts";
 import { raid, raidHistory, raidStart } from "../src/town/raid.ts";
 import { migrate } from "../src/town/schema.ts";
 import { memorySql } from "./memory-sql.ts";
@@ -117,8 +117,6 @@ test("a fallen boss brings on the next and pays its raiders, in the wallet and o
   expect((await wallet(sql, 1, NOW)).raids).toBe(OLD(1) + OLD(2));
   expect((await wallet(sql, 2, NOW)).raids).toBe(OLD(1) + OLD(2));
   expect((await wallet(sql, 3, NOW)).raids).toBe(OLD(2));
-  const all = await balances(sql, NOW);
-  for (const id of [1, 2, 3]) expect(all.get(id)).toBe((await wallet(sql, id, NOW)).balance);
 });
 
 test("until 08:00 on Monday it shows last week as it ended; then the new ladder, Monday included", async () => {
@@ -139,7 +137,6 @@ test("until 08:00 on Monday it shows last week as it ended; then the new ladder,
   expect(before.boss.rung).toBe(2);
   expect(before.damage).toBe(1e9);
   expect((await wallet(sql, 1, early)).raids).toBe(OLD(1));
-  expect((await balances(sql, early)).get(1)).toBe((await wallet(sql, 1, early)).balance);
 
   const after = await raid(sql, 1, await raidHistory(sql, gate), gate);
   expect(after.week).toBe(day(7));
@@ -154,7 +151,6 @@ test("until 08:00 on Monday it shows last week as it ended; then the new ladder,
   expect(after.last!.boss.name).toBe("The Rate Limit");
   expect(after.me).toMatchObject({ weekCoins: NEW(1), coins: OLD(1) + NEW(1) });
   expect((await wallet(sql, 1, gate)).raids).toBe(OLD(1) + NEW(1));
-  expect((await balances(sql, gate)).get(3)).toBe((await wallet(sql, 3, gate)).balance);
 });
 
 test("a first sync's backfill from before sign-up doesn't hit the boss", async () => {
@@ -202,7 +198,6 @@ for (const [season, start] of [
     });
     expect(before.boss).toMatchObject({ name: "The Rate Limit", rung: 1 });
     expect((await wallet(sql, 1, early)).raids).toBe(0);
-    expect((await balances(sql, early)).get(1)).toBe((await wallet(sql, 1, early)).balance);
 
     const after = await raid(sql, 1, await raidHistory(sql, gate), gate);
     expect(after).toMatchObject({ prelaunch: false, launchAt: gate, week: start, closed: false });
@@ -210,5 +205,4 @@ for (const [season, start] of [
     expect(after.kills.map((k) => k.rung)).toEqual([1, 2]);
     expect(after.damage).toBe(0.5e9);
     expect((await wallet(sql, 1, gate)).raids).toBe(rewardFor(1, 1, start) + rewardFor(2, 1, start));
-    expect((await balances(sql, gate)).get(1)).toBe((await wallet(sql, 1, gate)).balance);
   });

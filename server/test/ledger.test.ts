@@ -335,7 +335,6 @@ describe("milestones", () => {
     expect(await balance(4)).toBe(100 + 250 + 500);
     await earn(4, "2026-03-03", 100e9); // 130B: level 50, √100000 = 316, and 1st place
     expect(await balance(4)).toBe(100 + 250 + 500 + 1000 + 2500 + 316 + 25);
-    expect((await balances(sql, NOW)).get(4)).toBe(await balance(4));
   });
 });
 
@@ -360,7 +359,7 @@ describe("daily quests", () => {
 });
 
 describe("the admin page's balances", () => {
-  test("add up to what each wallet says", async () => {
+  test("add up every source of coins, as each wallet does", async () => {
     for (const id of [4, 5]) await signUpOn(id, "2026-03-03");
     await Promise.all([4e9, 3e9].map((tokens, i) => earn(4 + i, "2026-03-03", tokens)));
     await earn(4, "2026-03-02", 1e12); // before signing up: pays nothing
@@ -370,6 +369,13 @@ describe("the admin page's balances", () => {
     await sql.execute("INSERT INTO purchases VALUES (5, 'hat.1', 20, 0)");
     await hold(sql, "table:1", "stake", [{ userId: 1, amount: 40 }], names, NOW);
     const all = await balances(sql, NOW);
+    expect([...all]).toEqual([
+      [1, 89],
+      [2, 75],
+      [3, 35],
+      [4, 4443],
+      [5, 49],
+    ]);
     for (const id of [1, 2, 3, 4, 5]) expect(all.get(id)).toBe(await balance(id));
   });
 

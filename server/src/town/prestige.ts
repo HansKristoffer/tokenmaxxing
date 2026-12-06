@@ -40,8 +40,8 @@ export async function prestigesOf(sql: Sql, userId: number): Promise<PrestigeTak
   return rows.map((r) => ({ startedAt: runStart(r.rank) }));
 }
 
-/** Everyone's prestiges (only those who took one), for the admin page's coins. */
-async function prestigesAmong(sql: Sql, userIds: Ids): Promise<Map<number, PrestigeTaken[]>> {
+/** The prestiges of `userIds` (only those who took one). */
+export async function prestigesAmong(sql: Sql, userIds: Ids): Promise<Map<number, PrestigeTaken[]>> {
   const [where, ...args] = among("user_id", userIds);
   const rows = await all<{ userId: number; rank: number }>(
     sql,
@@ -100,14 +100,6 @@ export function prestigeCoins(taken: readonly PrestigeTaken[], lifetime: number)
   let sum = 0;
   for (const i of taken.keys()) sum += runCoinsPaid(levelOfRun(taken, i, lifetime));
   return sum;
-}
-
-/** Every user's prestige coins, for `balances`. */
-export async function prestigeCoinsAll(sql: Sql, lifetime: ReadonlyMap<number, number>) {
-  const out = new Map<number, number>();
-  for (const [id, taken] of await prestigesAmong(sql, "all"))
-    out.set(id, prestigeCoins(taken, lifetime.get(id) ?? 0));
-  return out;
 }
 
 export async function prestigeView(sql: Sql, userId: number): Promise<PrestigeView> {
