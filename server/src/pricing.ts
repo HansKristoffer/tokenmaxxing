@@ -5,7 +5,6 @@ export interface ModelPrice {
   output: number;
   cacheCreation: number;
   cacheRead: number;
-  reasoning: number | null;
 }
 
 const LITELLM_URL =
@@ -30,9 +29,6 @@ interface RawEntry {
   output_cost_per_token?: number;
   cache_creation_input_token_cost?: number;
   cache_read_input_token_cost?: number;
-  output_cost_per_reasoning_token?: number;
-  mode?: string;
-  litellm_provider?: string;
 }
 
 function normalizeEntry(raw: RawEntry): ModelPrice | null {
@@ -45,8 +41,6 @@ function normalizeEntry(raw: RawEntry): ModelPrice | null {
     output,
     cacheCreation: raw.cache_creation_input_token_cost ?? 0,
     cacheRead: raw.cache_read_input_token_cost ?? 0,
-    reasoning:
-      typeof raw.output_cost_per_reasoning_token === "number" ? raw.output_cost_per_reasoning_token : null,
   };
 }
 
