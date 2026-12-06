@@ -136,7 +136,7 @@ describe("drops", () => {
     const own = memorySql().sql;
     await migrateGraveyard(own);
     await world.config.onWake!({
-      vars: { ...(await worldVars()), state: { seeded: true, players: {}, companies: {} } },
+      vars: await worldVars({ seeded: true, players: {}, companies: {} }),
       db: own,
       conns: new Map(),
       // Asleep again at once: its loop is another test's.
@@ -182,7 +182,7 @@ describe("drops", () => {
     const inside = connOf({ kind: "internal" });
     const inWorld = {
       conn: inside.conn,
-      vars: { ...(await worldVars()), state: { players: {} }, callers: inside.callers },
+      vars: { ...(await worldVars({ players: {} })), callers: inside.callers },
     };
     const actor = {
       getOrCreate: () => ({

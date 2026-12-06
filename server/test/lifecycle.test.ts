@@ -159,7 +159,7 @@ test("a database error while the tick sends a snapshot is logged, not fatal", as
   const ctx = {
     vars: {
       ...vars,
-      state: { seeded: true, players: { 1: p }, companies: {} },
+      state: { ...(vars as { state: object }).state, seeded: true, players: { 1: p }, companies: {} },
       online: new Map([[1, 1]]),
       dirty: new Set([1]),
       loop: null as Promise<void> | null,

@@ -273,26 +273,38 @@ interface WorldState {
   seeded: boolean;
   players: Record<string, WorldPlayer>;
   companies: Record<string, CompanyInfo>;
-  /** Games on show in town. Optional: worlds from before games have none. */
-  games?: Record<string, WorldGame>;
-  /** Whether each office is open, by owner (optional, like games). No entry is open: `officeOf`. */
-  offices?: Record<string, Office>;
+  /** Games on show in town. */
+  games: Record<string, WorldGame>;
+  /** Whether each office is open, by owner: `town`'s, sent on wake (`seed`). No entry is open: `officeOf`. */
+  offices: Record<string, Office>;
   /**
-   * Each office owner's door slot in their company's building (`assignSlots`), by user id. Optional: a world
-   * from before slots has none, and its first rebuild packs them by id, which is where every door stood.
+   * Each office owner's door slot in their company's building (`assignSlots`), by user id. A world from
+   * before slots had none, and its first rebuild packed them by id, which is where every door stood.
    */
-  doorSlots?: Record<string, { company: number; slot: number }>;
+  doorSlots: Record<string, { company: number; slot: number }>;
   /**
    * The repo's GitHub stars and the last milestone celebrated (`core/stars.ts`), kept so a restart never
-   * sets off the same fireworks again. Optional: a world from before the counter reads them afresh.
+   * sets off the same fireworks again.
    */
-  stars?: StarsState;
+  stars: StarsState;
   /**
    * The statue of the #1 model (`core/statue.ts`): the last leader read and the admin's pin, kept here so a
-   * restart or a broken feed still has one on the plinth. Optional: worlds from before it have none.
+   * restart or a broken feed still has one on the plinth.
    */
-  statue?: StatueState;
+  statue: StatueState;
 }
+
+/** What a new world keeps; a world kept before some of these existed gets the rest on load. */
+const freshWorld = (): WorldState => ({
+  seeded: false,
+  players: {},
+  companies: {},
+  games: {},
+  offices: {},
+  doorSlots: {},
+  stars: NO_STARS,
+  statue: NO_STATUE,
+});
 
 /** A joined connection and its player. */
 interface Tab {
@@ -420,12 +432,10 @@ const pos = (p: WorldPlayer): PlayerPos => [p.id, p.x, p.y, p.facing, p.state];
 
 /** The world's memory (`c.vars`); its type is `Vars`. */
 async function makeVars(d: TxSql) {
-  const kept = await Kept.load<WorldState>(d, ["players"], () => ({
-    seeded: false,
-    players: {},
-    companies: {},
-  }));
+  const kept = await Kept.load<WorldState>(d, ["players"], freshWorld);
   kept.trackDirty("players");
+  const state = kept.value as Partial<WorldState>;
+  for (const [key, value] of Object.entries(freshWorld())) (state as Record<string, unknown>)[key] ??= value;
   return {
     /** Where everyone is, and what else outlives a restart: saved from the loop (`SAVE_EVERY`). */
     state: kept.value,
@@ -635,8 +645,8 @@ export const world = actor({
           void refreshLaunches(ctx, now).catch((err) => console.warn(`[launch] refresh: ${String(err)}`));
         }
         // When it's due (kept, so a restart doesn't read it again), and once at a time.
-        if (now >= (v.state.statue?.nextAt ?? 0)) {
-          v.state.statue = { ...(v.state.statue ?? NO_STATUE), nextAt: now + STATUE_RETRY_MS };
+        if (now >= v.state.statue.nextAt) {
+          v.state.statue = { ...v.state.statue, nextAt: now + STATUE_RETRY_MS };
           void refreshStatue(ctx, now);
         }
         if (now >= v.keynotesAt) {
@@ -766,7 +776,7 @@ export const world = actor({
       conn.send("statue", shownStatue(v.state.statue));
       conn.send("grid", v.grid.grid);
       conn.send("keynotes", v.keynotes);
-      conn.send("stars", starsOf(v.state.stars ?? NO_STARS));
+      conn.send("stars", starsOf(v.state.stars));
       conn.send("barrel", v.barrel);
       if (p.room === "inn") {
         sendJukebox(ctx, now, userId);
@@ -1587,7 +1597,6 @@ export const world = actor({
      */
     gather: (c, id: number, game: GameId, players: number[], hold: boolean): void => {
       requireInternal(callerOf(c));
-      c.vars.state.games ??= {};
       const games = c.vars.state.games;
       const kind = hold ? "table" : "arena";
       const { w, h } = spotSize(kind, players.length);
@@ -1636,9 +1645,9 @@ export const world = actor({
     /** A match ended: the table goes, the players are free, the town hears who won. */
     release: async (c, id: number, winners: number[], line: string): Promise<void> => {
       requireInternal(callerOf(c));
-      const g = c.vars.state.games?.[id];
+      const g = c.vars.state.games[id];
       if (!g) return;
-      delete c.vars.state.games![id];
+      delete c.vars.state.games[id];
       const now = Date.now();
       for (const userId of g.players) {
         const p = c.vars.state.players[userId];
@@ -1661,13 +1670,13 @@ export const world = actor({
     /** Something happened in a game, said out loud: a bubble over the player (or the table). */
     callout: (c, id: number, player: number | null, text: string): void => {
       requireInternal(callerOf(c));
-      if (c.vars.state.games?.[id]) sendToRoom(c, "town", "callout", { id, userId: player, text });
+      if (c.vars.state.games[id]) sendToRoom(c, "town", "callout", { id, userId: player, text });
     },
 
     /** The live status over each player's head, the scoreboard, and how many are watching. */
     gameStatus: (c, id: number, update: GameStatus): void => {
       requireInternal(callerOf(c));
-      const g = c.vars.state.games?.[id];
+      const g = c.vars.state.games[id];
       if (!g) return;
       Object.assign(g, update);
       sendToScreens(c, "game", g);
@@ -1676,14 +1685,14 @@ export const world = actor({
     /** From `town`, for the admin page: what the plinth shows, what was read, the pin, and the next read. */
     statue: (c): StatueAdmin => {
       requireInternal(callerOf(c));
-      const s = c.vars.state.statue ?? NO_STATUE;
+      const s = c.vars.state.statue;
       return { ...s, shown: shownStatue(s) };
     },
 
     /** From `town`, for the admin page: puts `leader` on the plinth over the ranking's, or (null) takes it off. */
     pinStatue: (c, leader: Leader | null): void => {
       requireInternal(callerOf(c));
-      setStatue(c, withPin(c.vars.state.statue ?? NO_STATUE, leader, Date.now()));
+      setStatue(c, withPin(c.vars.state.statue, leader, Date.now()));
     },
 
     /** From `town`. Returns drops a building that lost or gained a door had no place for, to give back. */
@@ -1743,7 +1752,7 @@ export const world = actor({
       for (const d of drops) lift(ctx, d);
       const ids = drops.map((d) => d.id);
       // Their office goes too; anyone inside stays until they leave.
-      delete v.state.offices?.[userId];
+      delete v.state.offices[userId];
       clearOffice(userId);
       const p = v.state.players[userId];
       if (!p) return ids;
@@ -1811,7 +1820,6 @@ export const world = actor({
       requireInternal(callerOf(c));
       const was = officeOf(c.vars.state, userId);
       if (JSON.stringify(was) === JSON.stringify(office)) return;
-      c.vars.state.offices ??= {};
       c.vars.state.offices[userId] = office;
       if (buildOffice(c.vars.state, userId)) await rebuildOffice(c, userId);
     },
@@ -1935,7 +1943,7 @@ export const world = actor({
         for (const o of people) taken.add(`${o.x},${o.y}`);
         for (const t of noFurniture(p.room, map)) taken.add(t);
       }
-      const games = p.room === "town" ? Object.values(c.vars.state.games ?? {}).map((g) => g.spot) : [];
+      const games = p.room === "town" ? Object.values(c.vars.state.games).map((g) => g.spot) : [];
       // Furniture: from the tile they face, so they choose where it goes. `findSpot` centres a TV on it:
       // facing right, that's one further, or it'd be over them.
       const [ax, ay] = piece ? DIRS[p.facing] : [0, 0];
@@ -2270,7 +2278,6 @@ function doorsOf(s: WorldState, companyId: number): Door[] {
   const members = Object.values(s.players).filter(
     (p) => p.companyId === companyId && p.level >= OFFICE_LEVEL,
   );
-  s.doorSlots ??= {};
   const slots = s.doorSlots;
   const kept = new Map<number, number>();
   for (const [id, v] of Object.entries(slots)) {
@@ -3083,7 +3090,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     chat: await chat,
     houses: townHouses ? townHouses.inside : {},
     officeLights: townHouses ? townHouses.lights : [],
-    games: Object.values(s.games ?? {}),
+    games: Object.values(s.games),
     owner:
       owner === null
         ? null
@@ -3135,7 +3142,7 @@ async function refreshLaunches(c: Broadcaster & { db: TxSql }, now: number): Pro
 async function refreshStatue(c: Sender & { broadcast(name: string, ...args: unknown[]): void }, now: number) {
   const leader = await readLeader();
   const next = afterRead(
-    c.vars.state.statue ?? NO_STATUE,
+    c.vars.state.statue,
     leader,
     now,
     now + (leader ? STATUE_EVERY_MS : STATUE_RETRY_MS),
@@ -3173,7 +3180,7 @@ async function refreshStars(
   now: number,
 ): Promise<void> {
   const count = await fetchStars();
-  const prev = c.vars.state.stars ?? NO_STARS;
+  const prev = c.vars.state.stars;
   const next = readStars(prev, count, now);
   if (next === prev) return;
   c.vars.state.stars = next;
@@ -3384,7 +3391,7 @@ async function rebuildOffice(c: Sender & { vars: Vars; db: Sql }, userId: number
 }
 
 /** Someone's office; plain while `town` has no row for it yet. */
-const officeOf = (s: WorldState, userId: number): Office => s.offices?.[userId] ?? {};
+const officeOf = (s: WorldState, userId: number): Office => s.offices[userId] ?? {};
 
 /** Everyone inside each company house, for drawing them through its walls from town. */
 function houses(v: IndexVars): Houses {

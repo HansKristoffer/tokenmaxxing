@@ -48,7 +48,13 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
   ) as Record<number, Record<string, unknown>>;
   for (const id of ids)
     Object.assign(players[id]!, { room: "town", x: 10 + id, y: 20, facing: "down", state: "idle" });
-  const state = { seeded: true, players, companies: {}, statue: { nextAt: Number.POSITIVE_INFINITY } };
+  const state = {
+    ...((await createVars({ db })).state as object),
+    seeded: true,
+    players,
+    companies: {},
+    statue: { nextAt: Number.POSITIVE_INFINITY },
+  };
 
   // Everyone has one tab.
   const heard = new Map<number, unknown[]>(ids.map((id) => [id, []]));
@@ -174,9 +180,10 @@ test("many joins at once read the room's chat from SQLite once, and a line said 
       return sql.startsWith("INSERT") ? [{ id: nextId++ }] : [];
     },
   };
+  const fresh = await createVars({ db });
   const vars = {
-    ...(await createVars({ db })),
-    state: { seeded: true, players, companies: {} },
+    ...fresh,
+    state: { ...(fresh.state as object), seeded: true, players, companies: {} },
     callers: new Map(ids.map((id) => [`conn-${id}`, { kind: "user", userId: id, via: "app" }])),
   };
   const ctx = (id: number) => ({

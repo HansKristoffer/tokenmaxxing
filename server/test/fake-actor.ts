@@ -15,11 +15,15 @@ export async function townVars(): Promise<Record<string, unknown>> {
   return (town.config as unknown as { createVars: () => Record<string, unknown> }).createVars();
 }
 
-/** A new `world`'s `c.vars`, as its `createVars` makes them over a database with nothing kept. */
-export async function worldVars(): Promise<Record<string, unknown>> {
+/**
+ * A new `world`'s `c.vars`, as its `createVars` makes them over a database with nothing kept, with `state`
+ * over a new world's.
+ */
+export async function worldVars(state: object = {}): Promise<Record<string, unknown>> {
   const { world } = await import("../src/actors/world.ts");
   const empty = { execute: async () => [], transaction: (fn: (tx: unknown) => unknown) => fn(empty) };
-  return (
+  const vars = await (
     world.config as unknown as { createVars: (c: object) => Promise<Record<string, unknown>> }
   ).createVars({ db: empty });
+  return { ...vars, state: { ...(vars.state as object), ...state } };
 }
