@@ -28,7 +28,7 @@ import {
   type UsageRow,
 } from "../stats.ts";
 import { bioOf, type Habits, habitsOf, lastActiveOf, tavernDaysOf, tavernSince } from "./card.ts";
-import type { Kept } from "./coins.ts";
+import type { WalletCache } from "./coins.ts";
 import {
   COMPANY_COLS,
   type CompanyRow,
@@ -297,7 +297,7 @@ export async function badgeFactsOf(
   sql: Sql,
   userId: number,
   now: number,
-  kept: Pick<Kept, "top" | "raids">,
+  kept: WalletCache,
   games?: GameStats | null,
   extra: Partial<BadgeFacts> = {},
 ): Promise<{ facts: BadgeFacts; lifetime: number; level: number }> {
@@ -366,7 +366,7 @@ export async function profile(
   userId: number,
   range: RangeKey,
   now: number,
-  kept: Pick<Kept, "top" | "raids">,
+  kept: WalletCache,
 ): Promise<Profile> {
   const u = await userById(sql, userId);
   const [from, to] = bounds(range, now);

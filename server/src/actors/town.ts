@@ -116,7 +116,6 @@ import {
   heldIn,
   hold,
   holds,
-  type Kept,
   type Office,
   offices,
   ownedItems,
@@ -138,6 +137,7 @@ import {
   unclaimed,
   unwear,
   type Wallet,
+  type WalletCache,
   wallet,
 } from "../town/coins.ts";
 import {
@@ -2022,7 +2022,7 @@ function podiumsOf(c: { db: Sql; vars: { podiums: Memo<null, Podium[]> } }, now:
 async function kept(
   c: Parameters<typeof raidsOf>[0] & Parameters<typeof podiumsOf>[0],
   now: number,
-): Promise<Kept> {
+): Promise<WalletCache> {
   const [top, raids] = await Promise.all([podiumsOf(c, now), raidsOf(c, now)]);
   return { top, raids };
 }

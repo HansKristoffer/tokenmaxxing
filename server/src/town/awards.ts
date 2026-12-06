@@ -4,7 +4,7 @@ import { type CollectionState, titlesAt } from "@tokenmaxxing/core/collection.ts
 import { MILESTONES } from "@tokenmaxxing/core/milestones.ts";
 import { all, one, type Sql } from "../actors/shared.ts";
 import { badgeFactsOf } from "./boards.ts";
-import type { Kept } from "./coins.ts";
+import type { WalletCache } from "./coins.ts";
 import { userById } from "./users.ts";
 
 /**
@@ -46,7 +46,7 @@ export async function awardSweep(
   sql: Sql,
   userId: number,
   now: number,
-  kept: Pick<Kept, "top" | "raids">,
+  kept: WalletCache,
   opts: { backfill?: boolean; extra?: Partial<BadgeFacts> } = {},
 ): Promise<Award[]> {
   const { facts, level } = await badgeFactsOf(sql, userId, now, kept, undefined, opts.extra);
@@ -124,7 +124,7 @@ export const backfillDone = async (sql: Sql, marker = MARKER): Promise<boolean> 
 export async function backfillStep(
   sql: Sql,
   now: number,
-  kept: Pick<Kept, "top" | "raids">,
+  kept: WalletCache,
   chunk = BACKFILL_CHUNK,
   marker = MARKER,
 ): Promise<boolean> {
@@ -170,7 +170,7 @@ export async function awardStep(
   dirty: Set<number>,
   swept: Map<number, number>,
   now: number,
-  kept: Pick<Kept, "top" | "raids">,
+  kept: WalletCache,
 ): Promise<{ awards: Award[]; backfilled: boolean }> {
   if (!(await backfillDone(sql))) {
     await backfillStep(sql, now, kept);
@@ -211,7 +211,7 @@ export async function collectionOf(
   sql: Sql,
   userId: number,
   now: number,
-  kept: Pick<Kept, "top" | "raids">,
+  kept: WalletCache,
   trophies: CollectionState["trophies"],
 ): Promise<CollectionState> {
   const { facts, level } = await badgeFactsOf(sql, userId, now, kept);

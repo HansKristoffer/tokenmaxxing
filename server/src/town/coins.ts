@@ -169,7 +169,7 @@ interface Earned {
  * each player to their first paying world day: only days from sign-up pay, and place on podiums, since a
  * first sync backfills months of logs that would otherwise pay out (and win podiums nobody else was on).
  * Milestone and level coins go by the level, which counts every day. `ids` limits the reads to these
- * players (`from`'s); `"all"` reads everyone's. `top` and `raids`: what the caller keeps (`Kept`), if it does.
+ * players (`from`'s); `"all"` reads everyone's. `top` and `raids`: what the caller keeps (`WalletCache`), if it does.
  * ponytail: a late sync can also knock someone off a past podium after they spent the bonus; the balance
  * then reads short until they earn it back. Settle days into a ledger if that ever matters.
  */
@@ -177,7 +177,7 @@ async function earnings(
   sql: Sql,
   now: number,
   from: Record<number, string>,
-  { top, raids }: Partial<Kept> = {},
+  { top, raids }: Partial<WalletCache> = {},
   ids: Ids = Object.keys(from).map(Number),
 ): Promise<Map<number, Earned>> {
   const [where, ...args] = among("user_id", ids);
@@ -273,7 +273,7 @@ export async function wallet(
   sql: Sql,
   userId: number,
   now: number,
-  kept: Partial<Kept> = {},
+  kept: Partial<WalletCache> = {},
 ): Promise<Wallet> {
   const today = dayKey(now);
   const me = await one<{ createdAt: number }>(
@@ -319,7 +319,7 @@ export async function wallet(
  * `podiums` and `raidHistory`, as `town` keeps them (`podiumsOf`, `raidsOf`): both go over all of usage,
  * so a coin write checks wallets against these rather than working them out again under `serial`.
  */
-export interface Kept {
+export interface WalletCache {
   top: Podium[];
   raids: RaidWeek[];
 }
@@ -358,13 +358,40 @@ export async function balances(sql: Sql, now: number): Promise<Map<number, numbe
   return new Map([...all].map(([id, e]) => [id, e.balance]));
 }
 
+/** The wallet, unless it holds less than `price`: then `too_poor`, with `message`. */
+export async function afford(
+  sql: Sql,
+  userId: number,
+  price: number,
+  now: number,
+  kept?: WalletCache,
+  message = "Not enough coins yet.",
+): Promise<Wallet> {
+  const w = await wallet(sql, userId, now, kept);
+  if (w.balance < price) throw new UserError(message, { code: "too_poor" });
+  return w;
+}
+
+/** `item` bought for `price` (a `purchases` row), if `userId` can afford it. Returns the wallet after. */
+export async function purchase(
+  sql: Sql,
+  userId: number,
+  item: string,
+  price: number,
+  now: number,
+  kept?: WalletCache,
+): Promise<Wallet> {
+  await afford(sql, userId, price, now, kept);
+  await addPurchase(sql, userId, item, price, now);
+  return wallet(sql, userId, now, kept);
+}
+
 /**
  * One coin into the fountain: a ledger line (kind `fountain`, ref `fountain:<day>:<n>`, never positive), and
  * the day's fountain quest counts it. Run it serialized with every other coin write.
  */
-export async function tossCoin(sql: Sql, userId: number, now: number, kept?: Kept): Promise<void> {
-  if ((await wallet(sql, userId, now, kept)).balance < 1)
-    throw new UserError("Not a coin to spare right now.", { code: "too_poor" });
+export async function tossCoin(sql: Sql, userId: number, now: number, kept?: WalletCache): Promise<void> {
+  await afford(sql, userId, 1, now, kept, "Not a coin to spare right now.");
   const day = dayKey(now);
   const n = await scalar(
     sql,
@@ -383,7 +410,7 @@ export async function tossCoin(sql: Sql, userId: number, now: number, kept?: Kep
  * nothing back: the pet's reaction is cosmetic, so the coins are a sink. Returns the treats left today. Run it
  * serialized with every other coin write, so two at once can't both pass the count or spend the same coins.
  */
-export async function treatPet(sql: Sql, userId: number, now: number, kept?: Kept): Promise<number> {
+export async function treatPet(sql: Sql, userId: number, now: number, kept?: WalletCache): Promise<number> {
   const day = dayKey(now);
   const given = await scalar(
     sql,
@@ -392,8 +419,7 @@ export async function treatPet(sql: Sql, userId: number, now: number, kept?: Kep
     `treat:${day}:%`,
   );
   if (given >= TREATS_PER_DAY) throw new UserError("That's plenty of treats for today.", { code: "limit" });
-  if ((await wallet(sql, userId, now, kept)).balance < TREAT_COST)
-    throw new UserError(`A treat is 🪙 ${TREAT_COST}.`, { code: "too_poor" });
+  await afford(sql, userId, TREAT_COST, now, kept, `A treat is 🪙 ${TREAT_COST}.`);
   await ledgerAdd(sql, userId, -TREAT_COST, "pet", `treat:${day}:${given + 1}`, now);
   return TREATS_PER_DAY - given - 1;
 }
@@ -407,7 +433,7 @@ export async function setBalance(
   userId: number,
   balance: number,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ before: number; balance: number }> {
   const before = (await wallet(sql, userId, now, kept)).balance;
   if (balance !== before) await ledgerAdd(sql, userId, balance - before, "admin", "admin", now);
@@ -418,14 +444,19 @@ export async function setBalance(
  * Pays for one more `item` from `userId`'s coins and puts it in their bag. Run it serialized, so two
  * buys can't both spend the same coins. A holiday costume is sold only round its holiday (`onSale`).
  */
-export async function buy(sql: Sql, userId: number, item: Item, now: number, kept?: Kept): Promise<Wallet> {
+export async function buy(
+  sql: Sql,
+  userId: number,
+  item: Item,
+  now: number,
+  kept?: WalletCache,
+): Promise<Wallet> {
   if (item.holiday && !onSale(item, now))
     throw new UserError(offSeason(item.holiday), { code: "not_for_sale" });
   // A dance is learned once: a second copy would do nothing, and it can't be traded on.
   if (item.slot === "dance" && (await holds(sql, userId, item.id)))
     throw new UserError("You know that dance already.", { code: "owned" });
-  const w = await wallet(sql, userId, now, kept);
-  if (w.balance < item.price) throw new UserError("Not enough coins yet.", { code: "too_poor" });
+  const w = await afford(sql, userId, item.price, now, kept);
   // The item first: if the purchase write fails, it was free rather than paid for and lost.
   await giveItem(sql, userId, item.id, now);
   await addPurchase(sql, userId, item.id, item.price, now);
@@ -447,7 +478,7 @@ export async function buyMerch(
   userId: number,
   item: Item,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<Wallet> {
   const company = await one<{ id: number }>(sql, "SELECT id FROM companies WHERE id = ?", item.companyId);
   if (!company) throw new UserError("That company is gone.", { code: "not_found" });
@@ -455,8 +486,7 @@ export async function buyMerch(
   const price = merchPrice(item.id.split(".")[2] as MerchKind, employee);
   if (price === 0 && (await holds(sql, userId, item.id)))
     throw new UserError("You have one already: the free one is one each.", { code: "owned" });
-  const w = await wallet(sql, userId, now, kept);
-  if (w.balance < price) throw new UserError("Not enough coins yet.", { code: "too_poor" });
+  const w = await afford(sql, userId, price, now, kept);
   await giveItem(sql, userId, item.id, now);
   if (price > 0) {
     await addPurchase(sql, userId, item.id, price, now);
@@ -577,7 +607,7 @@ export async function hold(
   entries: Entry[],
   names: Record<number, string>,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<void> {
   const paying = entries.filter((e) => e.amount > 0);
   for (const e of paying) {
@@ -660,7 +690,7 @@ export async function tradesWhere(sql: Sql, where: string, ...args: unknown[]): 
  * Throws unless each side holds what it gives (`not_owned`) and has the coins (`too_poor`). Items are
  * checked against the bag, not the office.
  */
-export async function checkTrade(sql: Sql, t: Trade, now: number, kept?: Kept): Promise<void> {
+export async function checkTrade(sql: Sql, t: Trade, now: number, kept?: WalletCache): Promise<void> {
   for (const d of directions(t)) {
     const has = await ownedItems(sql, d.giverId);
     for (const id of d.side.items) {
@@ -681,7 +711,7 @@ export async function checkTrade(sql: Sql, t: Trade, now: number, kept?: Kept): 
  * (the vendor sells the newest too). Run it serialized. Throws `too_poor` /
  * `not_owned` when something changed since the offer, and `not_found` when it's gone.
  */
-export async function settleTrade(sql: TxSql, t: Trade, now: number, kept?: Kept): Promise<void> {
+export async function settleTrade(sql: TxSql, t: Trade, now: number, kept?: WalletCache): Promise<void> {
   await sql.transaction(
     async (tx) => {
       await checkTrade(tx, t, now, kept);

@@ -17,7 +17,7 @@ import {
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { UserError } from "rivetkit";
 import { all, one, type Sql, scalar, type TxSql } from "../actors/shared.ts";
-import { type Kept, ledgerAdd, unwear, type Wallet, wallet } from "./coins.ts";
+import { afford, ledgerAdd, unwear, type Wallet, type WalletCache, wallet } from "./coins.ts";
 import { levelOf } from "./users.ts";
 
 /**
@@ -223,7 +223,7 @@ export async function buy(
   listingId: unknown,
   price: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
   minAge = MARKET_BUYER_AGE,
 ): Promise<{ wallet: Wallet; sale: Sale; sellerId: number }> {
   await expire(sql, now);
@@ -256,8 +256,7 @@ export async function buy(
         throw new UserError("You've bought a lot from them this week. Give it a few days.", {
           code: "pair_cap",
         });
-      if ((await wallet(tx, buyerId, now, kept)).balance < l.price)
-        throw new UserError("Not enough coins yet.", { code: "too_poor" });
+      await afford(tx, buyerId, l.price, now, kept);
 
       // The claim: whoever deletes the row is the buyer, so a second buy, or a take-down, finds it gone.
       const claimed = await all(tx, "DELETE FROM market_listings WHERE id = ? RETURNING id", l.id);

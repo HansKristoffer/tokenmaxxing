@@ -1,7 +1,7 @@
 import { DESKS, type DeskSetup, deskIndex, deskItem, nextFleet, ownsDesk } from "@tokenmaxxing/core/desks.ts";
 import { UserError } from "rivetkit";
 import { all, type Sql } from "../actors/shared.ts";
-import { addPurchase, type Kept, type Wallet, wallet } from "./coins.ts";
+import { purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { type CompanyRow, companyLedgerAdd, companyWallet } from "./companies.ts";
 import { levelOf } from "./users.ts";
 
@@ -62,16 +62,13 @@ export async function buyDesk(
   userId: number,
   id: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<Wallet> {
   const d = pick(id);
   if (d.price === 0) throw new UserError("That one isn't for sale.", { code: "not_for_sale" });
   if ((await myDesk(sql, userId)).owned.includes(d.id))
     throw new UserError("You have that already.", { code: "owned" });
-  if ((await wallet(sql, userId, now, kept)).balance < d.price)
-    throw new UserError("Not enough coins yet.", { code: "too_poor" });
-  await addPurchase(sql, userId, deskItem(d.id), d.price, now);
-  return wallet(sql, userId, now, kept);
+  return purchase(sql, userId, deskItem(d.id), d.price, now, kept);
 }
 
 /** Switches `userId` to a setup they own, free. The laptop is NULL. Returns the id now in use. */

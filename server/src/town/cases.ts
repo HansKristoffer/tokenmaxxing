@@ -3,7 +3,7 @@ import { rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
 import { UserError } from "rivetkit";
 import { all, one, type Sql, type TxSql } from "../actors/shared.ts";
-import { giveItem, type Kept, ledgerAdd, type Wallet, wallet } from "./coins.ts";
+import { afford, giveItem, ledgerAdd, type Wallet, type WalletCache, wallet } from "./coins.ts";
 
 /** Openings in a row below rare, per player per case: what the guarantee counts (`rollCase`). */
 export async function migrateCases(sql: Sql): Promise<void> {
@@ -59,7 +59,7 @@ export async function openCases(
   caseId: unknown,
   count: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
   rand: () => number = secureRandom,
 ): Promise<{ items: Item[]; wallet: Wallet }> {
   const def = caseById(caseId);
@@ -69,13 +69,16 @@ export async function openCases(
   const cost = def.keyPrice * count;
   const won = await sql.transaction(
     async (tx) => {
-      if ((await wallet(tx, userId, now, kept)).balance < cost)
-        throw new UserError(
-          count === 1
-            ? `A key is ${def.keyPrice} coins. Not enough coins yet.`
-            : `${count} keys are ${cost} coins. Not enough coins yet.`,
-          { code: "too_poor" },
-        );
+      await afford(
+        tx,
+        userId,
+        cost,
+        now,
+        kept,
+        count === 1
+          ? `A key is ${def.keyPrice} coins. Not enough coins yet.`
+          : `${count} keys are ${cost} coins. Not enough coins yet.`,
+      );
       await tx.execute(
         "INSERT INTO case_dry (user_id, case_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
         userId,
@@ -118,7 +121,7 @@ export async function sellDuplicates(
   userId: number,
   caseId: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ wallet: Wallet; sold: number }> {
   const def = caseById(caseId);
   if (!def) throw new UserError("There's no such case.", { code: "not_found" });
