@@ -1,3 +1,4 @@
+import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Palette } from "./pixels.ts";
 
@@ -5,23 +6,14 @@ import type { Palette } from "./pixels.ts";
  * Art for the head and face pack (`core/src/headwear.ts`), in its order. Hats are drawn from the
  * top of the 16×16 frame, face things from row `y` (5 is the row above the eyes, which are at
  * x 5 and 10 on row 6). Letters not in an item's palette fall back to the wearer's, so `h`/`H` is
- * their own hair colour: a beard or moustache matches. No `up` means it doesn't show from behind;
- * no `side` means it looks the same from the side.
+ * their own hair colour: a beard or moustache matches. A face thing given no `up` doesn't show from behind.
  */
-export interface Wear {
-  down: readonly string[];
-  side?: readonly string[];
-  up?: readonly string[];
-  y?: number;
-  pal: Palette;
-}
-
 const o = C.ink;
-const hat = (pal: Palette, down: string[], side = down, up = down): Wear => ({ down, side, up, pal });
+const hat = (pal: Palette, down: string[], side = down, up = down): Art => ({ down, side, up, pal });
 
 // Pixel art reads as a grid.
 // prettier-ignore
-export const HAT_ART: readonly Wear[] = [
+export const HAT_ART: readonly Art[] = [
   // Tinfoil hat: a crumpled silver cone.
   hat({ o, s: "#c9ced6", W: "#eef2f6", w: "#ffffff", d: "#8d95a3" }, [
     ".......oo.......",
@@ -267,17 +259,17 @@ export const HAT_ART: readonly Wear[] = [
   ]),
 ];
 
-const face = (pal: Palette, y: number, down: string[], side: string[], up?: string[]): Wear => ({
+const face = (pal: Palette, y: number, down: string[], side: string[], up: string[] = []): Art => ({
   down,
   side,
-  ...(up && { up }),
+  up,
   y,
   pal,
 });
 
 // Pixel art reads as a grid.
 // prettier-ignore
-export const FACE_ART: readonly Wear[] = [
+export const FACE_ART: readonly Art[] = [
   // Hallucination nose: a red clown nose with a shine.
   face({ r: "#e0302e", w: "#ffb3a8" }, 7, [
     ".......wr.......",

@@ -15,7 +15,7 @@ installHeadlessGlobals();
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { objectAt } = await import("../src/art/objects.ts");
-const { CASE_GLASSES, CASE_HATS } = await import("../src/art/case.ts");
+const { GLASSES, HATS } = await import("../src/art/editions.ts");
 const { JULEMARKED_BACKS, JULEMARKED_HELD, JULEMARKED_OUTFITS } =
   await import("../src/art/case-julemarked-body.ts");
 const { fancyPiece } = await import("../src/art/furniture-fancy.ts");
@@ -86,8 +86,8 @@ test("every case piece, of every case, has a 2D sprite (objectAt would throw wit
 
 test("every Julemarked hat, pair of glasses, outfit, held thing and back item has 2D art", () => {
   for (const it of ALL_CASE_ITEMS.filter((i) => i.index >= 800 && i.index < 900)) {
-    if (it.slot === "hat") expect(CASE_HATS[it.id], it.name).toBeDefined();
-    if (it.slot === "glasses") expect(CASE_GLASSES[it.id], it.name).toBeDefined();
+    if (it.slot === "hat") expect(HATS[it.id], it.name).toBeDefined();
+    if (it.slot === "glasses") expect(GLASSES[it.id], it.name).toBeDefined();
     if (it.slot === "outfit") expect(JULEMARKED_OUTFITS[it.index], it.name).toBeDefined();
     if (it.slot === "held") expect(JULEMARKED_HELD[it.index], it.name).toBeDefined();
     if (it.slot === "back") expect(JULEMARKED_BACKS[it.index], it.name).toBeDefined();

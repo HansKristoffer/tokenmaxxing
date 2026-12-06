@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { STALL_WEARABLES } from "@tokenmaxxing/core/julemarked-shop.ts";
-import { CASE_GLASSES, CASE_HATS } from "../src/art/case.ts";
+import { GLASSES, HATS } from "../src/art/editions.ts";
 import {
   STALL_BACKS,
   STALL_GLASSES,
@@ -16,7 +16,7 @@ test("the stall hat has art on 16 columns, merged into the case hats", () => {
   for (const it of of("hat")) {
     const art = STALL_HATS[it.id];
     expect(art, it.name).toBeDefined();
-    expect(CASE_HATS[it.id]).toBe(art!);
+    expect(HATS[it.id]).toBe(art!);
     for (const v of ["down", "side", "up"] as const) checkRows(`${it.name} ${v}`, art![v]!, art!.pal, 16);
   }
 });
@@ -64,7 +64,7 @@ test("the stall glasses and back items have art, merged in, on 16 columns", () =
   for (const it of of("glasses")) {
     const art = STALL_GLASSES[it.id];
     expect(art, it.name).toBeDefined();
-    expect(CASE_GLASSES[it.id]).toBe(art!);
+    expect(GLASSES[it.id]).toBe(art!);
     for (const v of ["down", "side"] as const) checkRows(`${it.name} ${v}`, art![v]!, art!.pal, 16);
   }
   for (const it of of("back")) {

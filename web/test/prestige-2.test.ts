@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { PRESTIGE_BASE, PRESTIGE_ITEMS } from "@tokenmaxxing/core/prestige.ts";
-import { CASE_HATS } from "../src/art/case.ts";
+import { HATS } from "../src/art/editions.ts";
 import { PRESTIGE_AURAS, PRESTIGE_BACKS, PRESTIGE_OUTFITS } from "../src/art/prestige.ts";
 import { TRACK } from "../src/art/prestige-2.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -13,7 +13,7 @@ const items = PRESTIGE_ITEMS.filter((i) => i.index === INDEX);
 const named = (slot: string) => items.find((i) => i.slot === slot)!;
 
 test("the Cosmic hat is 16 wide in all three views and filed under its id", () => {
-  const hat = CASE_HATS[named("hat").id]!;
+  const hat = HATS[named("hat").id]!;
   expect(hat).toBe(TRACK.hat!);
   for (const view of ["down", "side", "up"] as const) {
     expect(hat[view], view).toBeDefined();

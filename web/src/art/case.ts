@@ -1,10 +1,5 @@
-import { JULEMARKED_GLASSES, JULEMARKED_HATS } from "./case-julemarked.ts";
-import { RAGNAROK_GLASSES, RAGNAROK_HATS } from "./case-ragnarok.ts";
 import type { Art } from "./editions.ts";
-import { FISHING_HATS } from "./fishing-loot.ts";
-import { STALL_GLASSES, STALL_HATS } from "./julemarked-stall-wear.ts";
 import { C } from "./palette.ts";
-import { PRESTIGE_HATS } from "./prestige.ts";
 
 /**
  * The Night Market case's and the Nusantara case's hats and glasses (`core/src/case.ts`,
@@ -111,18 +106,3 @@ export const CASE_GLASSES: Record<string, Art> = {
     pal: { g: "#f2b632", k: "#1c1612", w: "#f1e3c2" },
   },
 };
-
-// Ragnarok Eve (`case-ragnarok.ts`) is filed beside the Night Market's; item ids never overlap.
-Object.assign(CASE_HATS, RAGNAROK_HATS);
-Object.assign(CASE_GLASSES, RAGNAROK_GLASSES);
-// The pond treasures (`fishing-loot.ts`, ids from `FISHING_BASE`) too.
-Object.assign(CASE_HATS, FISHING_HATS);
-// And the prestige tracks' (`prestige.ts`, ids from `PRESTIGE_BASE`).
-Object.assign(CASE_HATS, PRESTIGE_HATS);
-
-// So are the Julemarked's (`case-julemarked.ts`).
-Object.assign(CASE_HATS, JULEMARKED_HATS);
-Object.assign(CASE_GLASSES, JULEMARKED_GLASSES);
-// And the Julemarked coin stalls' (`julemarked-stall-wear.ts`, indices from `STALL_BASE`).
-Object.assign(CASE_HATS, STALL_HATS);
-Object.assign(CASE_GLASSES, STALL_GLASSES);

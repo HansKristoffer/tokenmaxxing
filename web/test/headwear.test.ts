@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import { PACK_FACES, PACK_HATS } from "@tokenmaxxing/core/headwear.ts";
-import { FACE_ART, HAT_ART, type Wear } from "../src/art/headwear.ts";
+import type { Art } from "../src/art/editions.ts";
+import { FACE_ART, HAT_ART } from "../src/art/headwear.ts";
 
 /** Letters an item may leave to the wearer: outline and hair. */
 const WEARER = new Set(["o", "h", "H"]);
 
-const check = (art: readonly Wear[], count: number) => {
+const check = (art: readonly Art[], count: number) => {
   expect(art).toHaveLength(count);
   for (const w of art)
     for (const rows of [w.down, w.side, w.up]) {

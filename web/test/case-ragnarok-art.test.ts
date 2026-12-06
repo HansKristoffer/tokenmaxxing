@@ -2,12 +2,12 @@ import { expect, test } from "bun:test";
 import { ALL_CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
 import { RAGNAROK_BASE, RAGNAROK_ITEMS } from "@tokenmaxxing/core/case-ragnarok.ts";
 import { CASES } from "@tokenmaxxing/core/cases.ts";
-import { CASE_GLASSES, CASE_HATS } from "../src/art/case.ts";
 import { CASE_BOX_SIZE } from "../src/art/case-box.ts";
 import { RAGNAROK_GLASSES, RAGNAROK_HATS } from "../src/art/case-ragnarok.ts";
 import { RAGNAROK_AURAS } from "../src/art/case-ragnarok-aura.ts";
 import { RAGNAROK_BACKS, RAGNAROK_HELD, RAGNAROK_OUTFITS } from "../src/art/case-ragnarok-body.ts";
 import { drawRagnarokBox } from "../src/art/case-ragnarok-box.ts";
+import { GLASSES, HATS } from "../src/art/editions.ts";
 import { PETS } from "../src/art/pet-base.ts";
 import { checkRows, recorder } from "./support.ts";
 
@@ -16,8 +16,8 @@ const of = (slot: string) => ragnarok.filter((i) => i.slot === slot);
 
 test("every Ragnarok hat and pair of glasses has art, on the character's 16 columns", () => {
   for (const [slot, table] of [
-    ["hat", CASE_HATS],
-    ["glasses", CASE_GLASSES],
+    ["hat", HATS],
+    ["glasses", GLASSES],
   ] as const)
     for (const it of of(slot)) {
       const art = table[it.id];

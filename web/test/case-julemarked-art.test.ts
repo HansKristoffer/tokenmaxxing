@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { JULEMARKED_BASE, JULEMARKED_ITEMS } from "@tokenmaxxing/core/case-julemarked.ts";
-import { CASE_GLASSES, CASE_HATS } from "../src/art/case.ts";
 import { JULEMARKED_GLASSES, JULEMARKED_HATS, JULEMARKED_WEAR_WALK } from "../src/art/case-julemarked.ts";
 import { JULEMARKED_BACKS, JULEMARKED_HELD, JULEMARKED_OUTFITS } from "../src/art/case-julemarked-body.ts";
+import { GLASSES, HATS } from "../src/art/editions.ts";
 import { checkRows } from "./support.ts";
 
 const julemarked = JULEMARKED_ITEMS;
@@ -10,8 +10,8 @@ const of = (slot: string) => julemarked.filter((i) => i.slot === slot);
 
 test("every Julemarked hat and pair of glasses has art, on the character's 16 columns", () => {
   for (const [slot, table] of [
-    ["hat", CASE_HATS],
-    ["glasses", CASE_GLASSES],
+    ["hat", HATS],
+    ["glasses", GLASSES],
   ] as const)
     for (const it of of(slot)) {
       const art = table[it.id];

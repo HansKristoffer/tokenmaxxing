@@ -2,8 +2,8 @@ import { LOOT_FIRST } from "@tokenmaxxing/core/loot.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
 import type { Facing, Look, PlayerState } from "@tokenmaxxing/core/world.ts";
 import { caseAuraIcon } from "./case-aura.ts";
-import { drawEditions, editionFrame } from "./editions.ts";
-import { FACE_ART, HAT_ART, type Wear } from "./headwear.ts";
+import { type Art, drawEditions, editionFrame } from "./editions.ts";
+import { FACE_ART, HAT_ART } from "./headwear.ts";
 import { LOOT_GLASSES, LOOT_HATS, LOOT_OUTFITS } from "./loot.ts";
 import { CAP, capPalette, coloursOf, drawMug, drawTop, merchFrame, merchKey, merchVersion } from "./merch.ts";
 import { C, HAIRS, OUTFITS, PANTS, SKINS, shade } from "./palette.ts";
@@ -350,24 +350,24 @@ const HAT_COLORS: Palette[] = [
 ];
 
 /** Raid loot hats and glasses (art/loot.ts) as `headwear.ts` draws them. */
-const LOOT_HAT_ART: Wear[] = LOOT_HATS.map((h) => ({ ...h.rows, pal: h.pal }));
-const LOOT_FACE_ART: Wear[] = LOOT_GLASSES.map((g) => ({ ...g.rows, y: 5, pal: g.pal }));
+const LOOT_HAT_ART: Art[] = LOOT_HATS.map((h) => ({ ...h.rows, pal: h.pal }));
+const LOOT_FACE_ART: Art[] = LOOT_GLASSES.map((g) => ({ ...g.rows, up: [], y: 5, pal: g.pal }));
 
 /** A hat or face thing as `headwear.ts` draws them: the first few here, the pack's after, then loot. */
-const hatArt = (i: number): Wear | undefined => {
+const hatArt = (i: number): Art | undefined => {
   if (i < HATS.length) return { ...HATS[i]!, pal: HAT_COLORS[i]! };
   if (i < LOOT_FIRST.hat) return HAT_ART[i - HATS.length];
   return LOOT_HAT_ART[i - LOOT_FIRST.hat];
 };
-const faceArt = (i: number): Wear | undefined => {
-  if (i < GLASSES.length) return { ...GLASSES[i]!, y: 5, pal: GLASSES_COLORS[i]! };
+const faceArt = (i: number): Art | undefined => {
+  if (i < GLASSES.length) return { ...GLASSES[i]!, up: [], y: 5, pal: GLASSES_COLORS[i]! };
   if (i < LOOT_FIRST.glasses) return FACE_ART[i - GLASSES.length];
   return LOOT_FACE_ART[i - LOOT_FIRST.glasses];
 };
 
 /** Over a head whose top is at `oy`; the wearer's own colours fill in what the item leaves out. */
-function wearOn(p: Pen, w: Wear | undefined, view: View, base: Palette, oy = 0, flip = false): void {
-  if (w) p.grid(w[view] ?? [], { ...base, ...w.pal }, 0, oy + (w.y ?? 0), flip);
+function wearOn(p: Pen, w: Art | undefined, view: View, base: Palette, oy = 0, flip = false): void {
+  if (w) p.grid(w[view] ?? w.down, { ...base, ...w.pal }, 0, oy + (w.y ?? 0), flip);
 }
 
 /** Server-rack armour (outfit 12): seams and blinking lights over the top of the body. */
