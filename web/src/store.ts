@@ -79,9 +79,7 @@ export type Panel =
   | { kind: "prestige" }
   | { kind: "graphics" }
   | { kind: "menu" }
-  | { kind: "changelog" }
-  /** Dev: the case-opening screen on mock data (QA flag, then `__tm.hud.set({ panel: { kind: "caseOpening" } })`). */
-  | { kind: "caseOpening" };
+  | { kind: "changelog" };
 
 /** The jukebox's mute and volume, kept on this device. */
 export interface JukeSettings {

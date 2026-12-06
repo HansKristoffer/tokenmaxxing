@@ -19,27 +19,20 @@ import { CaseOpening } from "./CaseOpening.tsx";
 import { itemChances, percent, spareCopies } from "./caseOdds.ts";
 import { coins } from "./format.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Balance, Modal, useRun } from "./ui.tsx";
+import { Balance, Modal, Pixels, useRun } from "./ui.tsx";
 
 const LOOK = defaultLook(1);
 
-/** The case `caseId`, drawn from its pixel art (`art/case-box.ts`), closed or open, scaled up. */
-function CaseSprite({ caseId, open, scale = 4 }: { caseId: string; open?: boolean; scale?: number }) {
-  const kind = open ? "open" : "closed";
-  const { w, h } = CASE_BOX_SIZE[kind];
+/** The case `caseId`, drawn from its pixel art (`art/case-box.ts`), closed, scaled up. */
+function CaseSprite({ caseId, scale = 4 }: { caseId: string; scale?: number }) {
+  const { w, h } = CASE_BOX_SIZE.closed;
   return (
     <span aria-hidden="true" className="cshop-art-wrap">
-      <canvas
-        className="cshop-art"
+      <Pixels
+        sprite={caseBoxSprite("closed", 0, caseId)}
         width={w * scale}
         height={h * scale}
-        ref={(c) => {
-          const g = c?.getContext("2d");
-          if (!g || !c) return;
-          g.imageSmoothingEnabled = false;
-          g.clearRect(0, 0, c.width, c.height);
-          g.drawImage(caseBoxSprite(kind, 0, caseId), 0, 0, w * scale, h * scale);
-        }}
+        className="cshop-art"
       />
     </span>
   );
@@ -146,7 +139,6 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
     return (
       <CaseOpening
         def={opening}
-        keyPrice={opening.keyPrice}
         onClose={() => setOpening(null)}
         roll={async (count) => {
           const r = await town.openCases(opening.id, count);

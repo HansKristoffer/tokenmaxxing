@@ -130,7 +130,10 @@ async function hero() {
 }
 
 const me = await hero();
-/** [file name, the panel as `hud.set({ panel })` takes it]. One per modal and, where they differ much, per tab. */
+/**
+ * [file name, the panel as `hud.set({ panel })` takes it, and a button to press in it first, if any]. One per modal
+ * and, where they differ much, per tab.
+ */
 const PANELS = [
   ["menu", { kind: "menu" }],
   ["bag-you", { kind: "bag", tab: "you" }],
@@ -148,7 +151,7 @@ const PANELS = [
   ["shops", { kind: "shops" }],
   ["caseShop", { kind: "caseShop" }],
   ["caseLeaderboard", { kind: "caseLeaderboard" }],
-  ["caseOpening", { kind: "caseOpening" }],
+  ["caseOpening", { kind: "caseShop" }, /^Open case/],
   ["market-display", { kind: "market", tab: "display" }],
   ["market-shelf", { kind: "market", tab: "shelf" }],
   ["marketSlot", { kind: "marketSlot", slot: 0 }],
@@ -214,13 +217,14 @@ for (const tier of tiers) {
   if (tier !== "low") await holdStill(page);
   if (!only) await page.screenshot({ path: join(out, "_hud.png") });
   let shot = 0;
-  for (const [name, panel] of PANELS) {
+  for (const [name, panel, press] of PANELS) {
     if (only && !only.includes(name)) continue;
     await page.evaluate((p) => window.__tm.hud.set({ panel: p, dialog: null }), panel);
     const dialog = page.locator("[role=dialog]").first();
     const path = join(out, `${name}.png`);
     try {
       await dialog.waitFor({ timeout: 5000 });
+      if (press) await dialog.getByRole("button", { name: press }).click();
     } catch {
       failed++;
       console.error(`FAIL ${tier} ${name}: no dialog opened`);

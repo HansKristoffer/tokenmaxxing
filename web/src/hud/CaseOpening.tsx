@@ -1,11 +1,9 @@
-import { CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
-import { CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
-import { type CaseDef, MAX_OPEN } from "@tokenmaxxing/core/cases.ts";
+import { type CaseDef, MAX_OPEN, tierOf } from "@tokenmaxxing/core/cases.ts";
 import { RARITIES, RARITY_COLOR, type Rarity } from "@tokenmaxxing/core/rarity.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CASE_BOX_SIZE, caseBoxSprite } from "../art/case-box.ts";
+import { caseBoxSprite } from "../art/case-box.ts";
 import { nissePointer } from "../art/case-julemarked-box.ts";
 import { ravenPointer } from "../art/case-ragnarok-box.ts";
 import { errorText } from "../errors.ts";
@@ -14,24 +12,7 @@ import { hud, useHud } from "../store.ts";
 import { itemChances, percent } from "./caseOdds.ts";
 import { coins } from "./format.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Modal } from "./ui.tsx";
-
-/**
- * The key price and the odds are undecided. These are stand-ins so the screen can be seen working, not a design.
- * The real roll comes from the server (`roll` prop), which is the one place the odds live; this table only drives
- * the mock roll and the look of the strip's filler.
- */
-const PLACEHOLDER_ODDS: Record<Rarity, number> = {
-  common: 0.6,
-  uncommon: 0.25,
-  rare: 0.1,
-  epic: 0.04,
-  legendary: 0.01,
-};
-const PLACEHOLDER_KEY_PRICE = 250;
-
-/** The case's name, when none is given (the dev preview). */
-const CASE_NAME = "Night Market Case";
+import { Modal, Pixels } from "./ui.tsx";
 
 /** What a case looks like on its opening screen: the emoji in its title, and the strip's own colours (case.css, `data-case`). */
 const THEME: Record<string, { emoji: string }> = {
@@ -40,39 +21,9 @@ const THEME: Record<string, { emoji: string }> = {
   "ragnarok-eve": { emoji: "❄️" },
   julemarked: { emoji: "🎄" },
 };
-const themeOf = (def?: CaseDef) => THEME[def?.id ?? "night-market"] ?? THEME["night-market"]!;
+const themeOf = (def: CaseDef) => THEME[def.id] ?? THEME["night-market"]!;
 
-/** Every item the case holds: wearables, pets and the six furniture pieces, as shop `Item`s. */
-const CASE_POOL: readonly Item[] = [
-  ...CASE_ITEMS,
-  ...CASE_PIECES.map((p): Item => ({
-    id: `furn.${p.ch}`,
-    slot: "furniture",
-    index: 0,
-    name: p.name,
-    price: 0,
-    tradeable: true,
-    rarity: p.rarity,
-    blurb: p.blurb,
-    case: true,
-  })),
-];
-
-const rarityIn = (i: Item): Rarity => i.rarity ?? "common";
 const pickFrom = (list: readonly Item[]): Item => list[Math.floor(Math.random() * list.length)]!;
-
-/** The mock roll: a rarity by `PLACEHOLDER_ODDS`, then an item of it. Falls back down a tier if a tier is empty. */
-function mockRoll(): Item {
-  let r = Math.random();
-  let tier: Rarity = "common";
-  for (const k of RARITIES) {
-    tier = k;
-    r -= PLACEHOLDER_ODDS[k];
-    if (r < 0) break;
-  }
-  const of = CASE_POOL.filter((i) => rarityIn(i) === tier);
-  return pickFrom(of.length ? of : CASE_POOL);
-}
 
 /**
  * Filler for the strip: what the odds would show, so the strip looks like the case and not a uniform shuffle.
@@ -86,7 +37,7 @@ const fillerOf = (pool: readonly Item[], odds: Record<Rarity, number>) => (): It
     r -= odds[k] * 1.6 + 0.02;
     if (r < 0) break;
   }
-  const of = pool.filter((i) => rarityIn(i) === tier);
+  const of = pool.filter((i) => tierOf(i) === tier);
   return pickFrom(of.length ? of : pool);
 };
 
@@ -135,29 +86,22 @@ const speedClass = (pxPerSecond: number): string => {
   return "slow";
 };
 
-/** The case `caseId` (the Night Market's if left out), drawn from its pixel art: lid down, then lid up while it opens (`art/case-box.ts`). */
-function CaseArt({ opening, caseId }: { opening: boolean; caseId?: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-
-    const kind = opening ? "open" : "closed";
-    const { w, h } = CASE_BOX_SIZE[kind];
-    ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(caseBoxSprite(kind, 0, caseId), 0, 0, w * 3, h * 3);
-  }, [opening, caseId]);
+/** The case drawn from its pixel art: lid down, then lid up while it opens (`art/case-box.ts`). */
+function CaseArt({ opening, caseId }: { opening: boolean; caseId: string }) {
   return (
     <span aria-hidden="true" className="cs-box-wrap">
-      <canvas ref={ref} width={72} height={84} className="cs-box-art" />
+      <Pixels
+        sprite={caseBoxSprite(opening ? "open" : "closed", 0, caseId)}
+        width={72}
+        height={84}
+        className="cs-box-art"
+      />
     </span>
   );
 }
 
 function Tile({ item, won }: { item: Item; won?: boolean }) {
-  const rarity = rarityIn(item);
+  const rarity = tierOf(item);
   // A legendary is never named on the strip, even when it lands: the reveal panel below shows it.
   const mystery = rarity === "legendary";
   return (
@@ -195,7 +139,7 @@ const rankOf = (r: Rarity): number => RARITIES.indexOf(r);
 
 /** The best rarity among `items` (common for none). */
 const bestOf = (items: readonly Item[]): Rarity =>
-  items.reduce<Rarity>((best, it) => (rankOf(rarityIn(it)) > rankOf(best) ? rarityIn(it) : best), "common");
+  items.reduce<Rarity>((best, it) => (rankOf(tierOf(it)) > rankOf(best) ? tierOf(it) : best), "common");
 
 /** The open button's words: one case or several, the first time or again. */
 const openLabel = (n: number, again: boolean): string => {
@@ -208,30 +152,21 @@ const openLabel = (n: number, again: boolean): string => {
  * `roll(count)` resolves to the `count` `Item`s (shop items, ids like `hat.203` / `furn.Ж`) the server has already
  * granted (the case shop passes the real `openCases`). It may reject (shown as an error, nothing spins). The player
  * picks 1 to `MAX_OPEN` at a time; each gets its own reel. `keyPrice` is one key, what the button multiplies.
- * The spin is cosmetic; the result never depends on it.
- *
- * With no `roll` it is the dev preview: the mock roll on the placeholder pool and odds, no coins spent. `def`
- * is the case being opened (its name, items and odds); `onClose` takes the Close button somewhere other than
- * out of the panel (the case shop, back to its list).
+ * The spin is cosmetic; the result never depends on it. `onClose` goes back to the case shop.
  */
 export function CaseOpening({
   roll,
-  keyPrice = PLACEHOLDER_KEY_PRICE,
   def,
   onClose,
 }: {
-  roll?: (count: number) => Item[] | Promise<Item[]>;
-  keyPrice?: number;
-  def?: CaseDef;
-  onClose?: () => void;
+  roll: (count: number) => Promise<Item[]>;
+  def: CaseDef;
+  onClose: () => void;
 }) {
-  const preview = !roll;
-  const pool = def?.items ?? CASE_POOL;
-  const filler = useMemo(() => fillerOf(pool, def?.odds ?? PLACEHOLDER_ODDS), [pool, def]);
-  const chances = useMemo(
-    () => (def ? new Map(itemChances(def).map((c) => [c.item.id, c.chance])) : null),
-    [def],
-  );
+  const pool = def.items;
+  const keyPrice = def.keyPrice;
+  const filler = useMemo(() => fillerOf(pool, def.odds), [pool, def]);
+  const chances = useMemo(() => new Map(itemChances(def).map((c) => [c.item.id, c.chance])), [def]);
   const wallet = useHud((s) => s.wallet);
   const [phase, setPhase] = useState<Phase>("idle");
   const [count, setCount] = useState(1);
@@ -254,7 +189,7 @@ export function CaseOpening({
     [filler],
   );
   const byRarity = useMemo(
-    () => [...RARITIES].reverse().map((r) => ({ r, items: pool.filter((i) => rarityIn(i) === r) })),
+    () => [...RARITIES].reverse().map((r) => ({ r, items: pool.filter((i) => tierOf(i) === r) })),
     [pool],
   );
 
@@ -314,7 +249,7 @@ export function CaseOpening({
     return () => cancelAnimationFrame(raf.current);
   }, [phase, runs, tick]);
 
-  const affordable = (n: number) => preview || !wallet || wallet.balance >= keyPrice * n;
+  const affordable = (n: number) => !wallet || wallet.balance >= keyPrice * n;
 
   const open = async () => {
     if (phase === "waiting" || phase === "spinning") return;
@@ -324,13 +259,10 @@ export function CaseOpening({
     for (const el of strips.current) if (el) el.style.transform = "translate3d(0,0,0)";
     let winners: Item[];
     try {
-      winners = roll ? await roll(count) : Array.from({ length: count }, mockRoll);
+      winners = await roll(count);
     } catch (e) {
       if (live.current) {
-        let message = "Couldn't open the case.";
-        if (roll) message = errorText(e);
-        else if (e instanceof Error) message = e.message;
-        setError(message);
+        setError(errorText(e));
         setPhase("idle");
       }
       return;
@@ -351,7 +283,7 @@ export function CaseOpening({
   const multi = reels.length > 1;
 
   // Julemarked: a soft bell triad when a rare or better item lands (a higher bell for each tier above rare).
-  const bellFor = wins.length > 0 && def?.id === "julemarked" ? bestOf(wins) : undefined;
+  const bellFor = wins.length > 0 && def.id === "julemarked" ? bestOf(wins) : undefined;
   useEffect(() => {
     if (!bellFor || bellFor === "common" || bellFor === "uncommon") return;
     if (hud.get().jukeSettings.muted) return;
@@ -368,12 +300,12 @@ export function CaseOpening({
   }, [bellFor]);
 
   return (
-    <Modal title={`${themeOf(def).emoji} ${def?.name ?? CASE_NAME}`} wide="xl">
+    <Modal title={`${themeOf(def).emoji} ${def.name}`} wide="xl">
       <div className="cs-top">
-        <CaseArt opening={busy} caseId={def?.id} />
+        <CaseArt opening={busy} caseId={def.id} />
         <div className="cs-info">
           <p>A key opens it. Everything inside is cosmetic, tradeable and found nowhere else.</p>
-          {!preview && wallet && (
+          {wallet && (
             <p className="muted small">
               You have <strong>{coins(wallet.balance)}</strong>
             </p>
@@ -397,9 +329,9 @@ export function CaseOpening({
             <button type="button" className="primary" disabled={busy} onClick={() => void open()}>
               {openLabel(count, phase === "reveal")} · {coins(keyPrice * count)}
             </button>
-            {!busy && (phase === "reveal" || onClose) && (
-              <button type="button" onClick={onClose ?? (() => hud.set({ panel: null }))}>
-                {onClose ? "Back to the shop" : "Close"}
+            {!busy && (
+              <button type="button" onClick={onClose}>
+                Back to the shop
               </button>
             )}
           </div>
@@ -413,8 +345,8 @@ export function CaseOpening({
             // biome-ignore lint/suspicious/noArrayIndexKey: one reel per case opened, in order
             key={r}
             className={`cs-roulette${busy ? " live" : ""}${reel.won ? " landed" : ""}`}
-            data-case={def?.id}
-            data-win={reel.won ? rarityIn(reel.won) : undefined}
+            data-case={def.id}
+            data-win={reel.won ? tierOf(reel.won) : undefined}
             ref={(el) => {
               viewports.current[r] = el;
             }}
@@ -433,11 +365,11 @@ export function CaseOpening({
               ))}
             </ul>
             <span className="cs-marker" aria-hidden="true" />
-            {def?.id === "ragnarok-eve" && <PerchedPointer sprite={ravenPointer} className="cs-raven" />}
-            {def?.id === "julemarked" && (
+            {def.id === "ragnarok-eve" && <PerchedPointer sprite={ravenPointer} className="cs-raven" />}
+            {def.id === "julemarked" && (
               <PerchedPointer sprite={nissePointer} className="cs-raven cs-nisse" />
             )}
-            {def?.id === "julemarked" && reel.won && rarityIn(reel.won) === "legendary" && (
+            {def.id === "julemarked" && reel.won && tierOf(reel.won) === "legendary" && (
               <span aria-hidden="true" className="cs-snowfall" />
             )}
             <span className="cs-fade l" />
@@ -462,15 +394,13 @@ export function CaseOpening({
                 // Like a CS knife: it says there is one in here, never which. You see it when you win it.
                 <li
                   title="Something rarer than the rest. You find out when you open it."
-                  className={`mystery${wins.some((w) => rarityIn(w) === "legendary") ? " got" : ""}`}
+                  className={`mystery${wins.some((w) => tierOf(w) === "legendary") ? " got" : ""}`}
                 >
                   <span className="cs-q">???</span>
                   <span className="cs-name">Legendary Item!</span>
-                  {chances && (
-                    <span className="cs-slot">
-                      {percent(items.reduce((a, it) => a + (chances.get(it.id) ?? 0), 0))}
-                    </span>
-                  )}
+                  <span className="cs-slot">
+                    {percent(items.reduce((a, it) => a + (chances.get(it.id) ?? 0), 0))}
+                  </span>
                 </li>
               ) : (
                 items.map((it) => (
@@ -479,7 +409,7 @@ export function CaseOpening({
                     <span className="cs-name">{it.name}</span>
                     <span className="cs-slot">
                       {it.slot}
-                      {chances && ` · ${percent(chances.get(it.id) ?? 0)}`}
+                      {` · ${percent(chances.get(it.id) ?? 0)}`}
                     </span>
                   </li>
                 ))
@@ -488,7 +418,6 @@ export function CaseOpening({
           </section>
         ))}
       </div>
-      {preview && <PlayerHint />}
     </Modal>
   );
 }
@@ -497,33 +426,17 @@ export function CaseOpening({
  * A small creature perched on the marker, drawn from its cached sprite (case.css): Ragnarok Eve's raven hops with
  * the strip while it spins, Julemarked's nisse tips his cap on each tick.
  */
-function PerchedPointer({ sprite, className }: { sprite: () => CanvasImageSource; className: string }) {
+function PerchedPointer({ sprite, className }: { sprite: () => HTMLCanvasElement; className: string }) {
   return (
     <span aria-hidden="true" className="cs-raven-wrap">
-      <canvas
-        className={className}
-        width={6}
-        height={6}
-        ref={(c) => {
-          const g = c?.getContext("2d");
-          if (!g) return;
-          g.clearRect(0, 0, 6, 6);
-          g.drawImage(sprite(), 0, 0);
-        }}
-      />
+      <Pixels sprite={sprite()} width={6} height={6} className={className} />
     </span>
   );
 }
 
-/** Who is opening, for the wallet; nothing to show yet because the key is not charged in this mock. */
-function PlayerHint() {
-  const me = useHud((s) => s.me);
-  return me ? null : <p className="muted small">Preview: no coins are spent.</p>;
-}
-
 /** Several cases at once: everything won, best first, each card in its rarity's colour. */
 function RevealAll({ items }: { items: readonly Item[] }) {
-  const sorted = [...items].sort((a, b) => rankOf(rarityIn(b)) - rankOf(rarityIn(a)));
+  const sorted = [...items].sort((a, b) => rankOf(tierOf(b)) - rankOf(tierOf(a)));
   const best = bestOf(items);
   return (
     <div className="cs-reveal-all" role="status">
@@ -535,7 +448,7 @@ function RevealAll({ items }: { items: readonly Item[] }) {
       </p>
       <ul>
         {sorted.map((item, i) => {
-          const rarity = rarityIn(item);
+          const rarity = tierOf(item);
           return (
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: the same item can be won twice
@@ -560,7 +473,7 @@ function RevealAll({ items }: { items: readonly Item[] }) {
 }
 
 function Reveal({ item }: { item: Item }) {
-  const rarity = rarityIn(item);
+  const rarity = tierOf(item);
   return (
     <div className="cs-reveal" style={{ "--r": RARITY_COLOR[rarity] } as CSSProperties} role="status">
       <div className="cs-big">

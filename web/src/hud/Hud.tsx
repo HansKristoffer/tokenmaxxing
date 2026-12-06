@@ -20,7 +20,6 @@ import { ArcadePanel, GamesBox, InviteToast, NewTable } from "./Arcade.tsx";
 import { Bag } from "./Bag.tsx";
 import { Bar } from "./Bar.tsx";
 import { CaseLeaderboard } from "./CaseLeaderboard.tsx";
-import { CaseOpening } from "./CaseOpening.tsx";
 import { CaseShop } from "./CaseShop.tsx";
 import { Chat } from "./Chat.tsx";
 import { Collection } from "./Collection.tsx";
@@ -500,7 +499,6 @@ function panelOf(panel: PanelState | null, inMyOffice: boolean) {
     decor: () => <DecorPanel />,
     desk: () => <DeskPanel />,
     changelog: () => <ChangelogPanel />,
-    caseOpening: () => <CaseOpening />,
     caseShop: (p) => <CaseShop shelf={p.shelf} shop={p.shop} />,
     caseLeaderboard: () => <CaseLeaderboard />,
     // A tab asked for is a new mount, so the counter opens on it.

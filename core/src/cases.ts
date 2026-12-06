@@ -138,7 +138,21 @@ export const caseById = (id: unknown): CaseDef | undefined => CASES.find((c) => 
 export const caseOfItem = (itemId: string): CaseDef | undefined =>
   CASES.find((c) => c.items.some((i) => i.id === itemId));
 
-const tierOf = (i: Item): Rarity => i.rarity ?? "common";
+export const tierOf = (i: Item): Rarity => i.rarity ?? "common";
+
+/**
+ * Where a roll that picked tier `at` (an index into `RARITIES`) lands: that tier if it has items, else the nearest
+ * lower tier with items, else the nearest higher one. Past the last tier (no items at all) is `RARITIES.length`.
+ */
+export function landingTier(def: CaseDef, at: number): number {
+  const has = (i: number) => def.items.some((it) => tierOf(it) === RARITIES[i]);
+  let below = at;
+  while (below >= 0 && !has(below)) below--;
+  if (below >= 0) return below;
+  let above = at;
+  while (above < RARITIES.length && !has(above)) above++;
+  return above;
+}
 
 /** Whether a tier counts as a hit for the guarantee: rare or better. */
 export const isHit = (tier: Rarity): boolean => RARITIES.indexOf(tier) >= RARITIES.indexOf("rare");
@@ -171,15 +185,7 @@ export function rollCase(
   // Rounding can leave the roll past every tier; the last tier with any weight takes it.
   if (at < 0) at = weights.findLastIndex((w) => w > 0);
 
-  const has = (i: number) => def.items.some((it) => tierOf(it) === RARITIES[i]);
-  // Down first, then up.
-  let tierAt = at;
-  while (tierAt >= 0 && !has(tierAt)) tierAt--;
-  if (tierAt < 0) {
-    tierAt = at;
-    while (tierAt < RARITIES.length && !has(tierAt)) tierAt++;
-  }
-  const tier = RARITIES[tierAt]!;
+  const tier = RARITIES[landingTier(def, at)]!;
 
   const pool = def.items.filter((it) => tierOf(it) === tier);
   const draw = () => pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;
