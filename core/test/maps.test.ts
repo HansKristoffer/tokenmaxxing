@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { BARKEEP, BARKEEP_HOME } from "../src/barkeep.ts";
 import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { julemarkedOn } from "../src/december.ts";
@@ -21,7 +21,7 @@ import {
   TOWN_SPAWN,
   townMap,
 } from "../src/maps.ts";
-import { COMPANY_FURNITURE } from "../src/office.ts";
+import { COMPANY_FURNITURE, hqMap } from "../src/office.ts";
 import { POSTERS } from "../src/posters.ts";
 import {
   displayTab,
@@ -32,7 +32,18 @@ import {
   SHOPS,
   SUPPLIES_DESK,
 } from "../src/shoprooms.ts";
-import { portal, RAIDERS_SHOWN, roomEntry } from "../src/world.ts";
+import {
+  baseMap,
+  commonOfRoom,
+  companyOfRoom,
+  mapOf,
+  memberRoomOf,
+  portal,
+  RAIDERS_SHOWN,
+  roomEntry,
+  route,
+  setDrops,
+} from "../src/world.ts";
 
 const AROUND = [
   [0, 1],
@@ -588,5 +599,128 @@ describe("the Julemarked", () => {
     expect(julemarkedOn(at("2024-12-27T12:00:00Z"))).toBe(false);
     expect(julemarkedOn(at("2025-11-06T12:00:00Z"))).toBe(false); // J-dag 2025 is the 7th
     expect(julemarkedOn(at("2025-11-07T12:00:00Z"))).toBe(true);
+  });
+});
+
+describe("the company common room", () => {
+  const plots = new Map([[1000, { id: 7, name: "Arox" }]]);
+  const map = MAPS.common;
+  afterEach(() => setDrops("common:7", []));
+
+  // `route` ends one step short of a blocked tile: a way to a neighbour of the tile means someone can face it.
+  const standable = (x: number, y: number) => {
+    const entry = roomEntry("common:7");
+    return [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ].some(([dx, dy]) => {
+      const [nx, ny] = [x + dx!, y + dy!];
+      return map.walkable(nx, ny) && route(map, [entry.x, entry.y], [nx, ny]) !== null;
+    });
+  };
+
+  test("24x14, one exit, rectangular, every tile in the legend", () => {
+    expect([map.width, map.height]).toEqual([24, 14]);
+    expect(map.name).toBe("Common room");
+    expect(map.find("x")).toEqual([[11, 13]]);
+    for (const row of map.rows) for (const ch of row) expect(LEGEND[ch]).toBeDefined();
+  });
+
+  test("room ids: common:<company> is its own room, owned by that company", () => {
+    expect(commonOfRoom("common:7")).toBe(7);
+    expect(companyOfRoom("common:7")).toBeNull();
+    expect(memberRoomOf("common:7")).toBe(7);
+    expect(memberRoomOf("hq:7")).toBe(7);
+    expect(memberRoomOf("inn")).toBeNull();
+    expect(baseMap("common:7")).toBe(MAPS.common);
+  });
+
+  test("stairs both ways: the house's `u` goes up, the common room's exit comes back below it", () => {
+    const [ux, uy] = MAPS.hq.find("u")[0]!;
+    expect(MAPS.hq.at(ux, uy)).toBe("u");
+    expect(hqMap([]).at(ux, uy)).toBe("u");
+    expect(MAPS.hq.walkable(ux, uy - 1)).toBe(true);
+    const up = portal("hq:7", { ch: "u", x: ux, y: uy }, 7, plots);
+    expect(up).toEqual(roomEntry("common:7"));
+    expect(up).toMatchObject({ room: "common:7", x: 11, y: 12, facing: "up" });
+    const [ex, ey] = map.find("x")[0]!;
+    const down = portal("common:7", { ch: "x", x: ex, y: ey }, 7, plots);
+    expect(down).toEqual({ room: "hq:7", x: ux, y: uy - 1, facing: "up" });
+    expect(mapOf("hq:7").walkable(ux, uy - 1)).toBe(true);
+  });
+
+  test("members only: another company's stairs and a freelancer's are locked", () => {
+    const [ux, uy] = MAPS.hq.find("u")[0]!;
+    expect(portal("hq:7", { ch: "u", x: ux, y: uy }, 8, plots)).toEqual({
+      notice: "🔒 The common room is for members only.",
+    });
+    expect("notice" in portal("hq:7", { ch: "u", x: ux, y: uy }, null, plots)).toBe(true);
+  });
+
+  test("the house's own exit still goes out the door", () => {
+    expect(
+      portal("hq:7", { ch: "x", x: 11, y: 13 }, 7, new Map([[1000, { id: 7, name: "Arox" }]])),
+    ).toMatchObject({
+      room: "town",
+    });
+  });
+
+  test("every seat can be walked up to from the stairs, and seats are proper sit anchors", () => {
+    const seats = map.rows.flatMap((row, y) =>
+      [...row].flatMap((ch, x) => (map.kind(x, y).seat ? [{ x, y, ch }] : [])),
+    );
+    expect(seats.length).toBeGreaterThanOrEqual(12);
+    // A long sofa, armchairs, beanbags and kitchen stools.
+    for (const ch of ["s", "μ", "ε", "v"]) expect(seats.some((s) => s.ch === ch)).toBe(true);
+    for (const seat of seats) {
+      expect(LEGEND[seat.ch]!.seat).toBeDefined();
+      expect(map.walkable(seat.x, seat.y)).toBe(false);
+      expect(standable(seat.x, seat.y)).toBe(true);
+    }
+  });
+
+  test("the zones hold what they say, and everything is reachable", () => {
+    const ZONES = {
+      stage: { x: 1, y: 4, w: 6, h: 2 },
+      lounge: { x: 8, y: 7, w: 8, h: 5 },
+      kitchen: { x: 15, y: 2, w: 8, h: 2 },
+      games: { x: 17, y: 7, w: 5, h: 3 },
+      petCorner: { x: 1, y: 11, w: 3, h: 2 },
+      wall: { x: 7, y: 1, w: 4, h: 1 },
+    };
+    const at = (z: { x: number; y: number; w: number; h: number }) =>
+      Array.from({ length: z.h }, (_, j) =>
+        Array.from({ length: z.w }, (_, i) => map.at(z.x + i, z.y + j)).join(""),
+      ).join("");
+    expect(at(ZONES.stage)).toContain("ξξ");
+    expect(at(ZONES.stage).split("e").length).toBeGreaterThan(8);
+    expect(at(ZONES.lounge)).toContain("tt");
+    expect(at(ZONES.lounge)).toContain("ssssss");
+    expect(at(ZONES.kitchen)).toContain("ψπππααo");
+    expect(at(ZONES.games)).toContain("θθθ");
+    expect(at(ZONES.games)).toContain("φφ");
+    expect(at(ZONES.petCorner)).toContain("Q");
+    expect(at(ZONES.wall)).toBe("ΘΘΘΘ");
+    expect(map.find("Θ")).toHaveLength(4);
+    expect(map.find("Ψ").length).toBeGreaterThanOrEqual(6);
+    // The stage is walkable; the coffee machine and the espresso bar pour.
+    expect(LEGEND.e!.walk).toBe(true);
+    expect(LEGEND.o!.pours && LEGEND.α!.pours).toBe(true);
+    for (const ch of ["e", "ψ", "π", "α", "o", "θ", "φ", "Q", "t", "ξ", "Θ", "k", "Ψ"])
+      expect(map.find(ch).some(([x, y]) => standable(x, y))).toBe(true);
+  });
+
+  test("company furniture put out here is drawn into the room; its legend chars exist", () => {
+    const sofa = COMPANY_FURNITURE.find((f) => f.art === "beanbag")!;
+    setDrops("common:7", [
+      { id: 1, item: `furn.${sofa.ch}`, room: "common:7", x: 3, y: 9, by: 1, at: 0, co: 7 },
+    ]);
+    expect(mapOf("common:7").at(3, 9)).toBe(sofa.ch);
+    expect(mapOf("common:7").kind(3, 9).seat).toBe("sofa");
+    // The same map object until something changes; the house stays untouched.
+    expect(mapOf("common:7")).toBe(mapOf("common:7"));
+    expect(mapOf("hq:7").at(3, 9)).not.toBe(sofa.ch);
   });
 });

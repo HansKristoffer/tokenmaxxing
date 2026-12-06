@@ -269,7 +269,7 @@ export const LEGEND: Record<string, TileKind> = {
   w: { name: "open offices", text: "Offices that are open for visitors." },
   // The company house's directory (`MAPS.hq`): E lists the building's offices, and walks you to a door.
   ς: { name: "office directory", text: "The office directory." },
-  // The company's common room upstairs (`MAPS.common`, `common.ts`): its own pieces, so nothing clashes.
+  // The company's common room upstairs (`MAPS.common`): its own pieces, so nothing clashes.
   Ψ: { name: "window", text: "A big window. The sky out there is somebody else's problem." },
   Θ: {
     name: "wall of wins",

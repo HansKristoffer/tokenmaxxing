@@ -1,6 +1,5 @@
 import { BARKEEP, mayRemark } from "@tokenmaxxing/core/barkeep.ts";
 import { BOTS, between, chase, isBot, lineFor, pick, toCoffee, wander } from "@tokenmaxxing/core/bots.ts";
-import { commonRoom } from "@tokenmaxxing/core/common.ts";
 import {
   BURN_FRESH_MS,
   type Burn,
@@ -1439,7 +1438,7 @@ export const world = actor({
       touch(c, p, Date.now());
       const office = ownerOfOffice(p.room) === userId;
       const building =
-        p.companyId !== null && (p.room === `hq:${p.companyId}` || p.room === commonRoom(p.companyId));
+        p.companyId !== null && (p.room === `hq:${p.companyId}` || p.room === `common:${p.companyId}`);
       if (!office && !building)
         return { notice: "Put things away in your own office or your company's building.", count: 0 };
       const mine = dropsIn(p.room).filter(
@@ -1817,7 +1816,7 @@ export const world = actor({
     removeCompany: async (c, id: number): Promise<number[]> => {
       requireInternal(callerOf(c));
       delete c.vars.state.companies[id];
-      const drops = [...dropsIn(`hq:${id}`), ...dropsIn(commonRoom(id))];
+      const drops = [...dropsIn(`hq:${id}`), ...dropsIn(`common:${id}`)];
       for (const d of drops) lift(c, d);
       buildTown(c.vars.state, c.vars.dirty);
       const ids = [...drops.map((d) => d.id), ...liftMisplaced(c, "town")];
@@ -1924,7 +1923,7 @@ export const world = actor({
       if (p && shopOfRoom(p.room))
         return { notice: "The shopkeeper shakes her head: not on the shop floor." };
       // Company furniture goes only in its own building, or its common room upstairs.
-      if (co !== undefined && p?.room !== `hq:${co}` && p?.room !== commonRoom(co))
+      if (co !== undefined && p?.room !== `hq:${co}` && p?.room !== `common:${co}`)
         return { notice: "Go into your building to put it out." };
       const here = p ? dropsIn(p.room) : [];
       const cap =

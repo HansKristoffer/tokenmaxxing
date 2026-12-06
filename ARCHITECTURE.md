@@ -894,8 +894,6 @@ building's outside art, not its map).
 - **Furniture.** Company pieces bought from the wallet go down in the common room as in the house (`placeDrop` accepts
   `hq:<co>` and `common:<co>`; drops are keyed by room string, each room with its own `OFFICE_PIECES` cap). Posters need the house's
   wall (`canHang`), so they stay downstairs.
-- **For other renderers.** `core/src/common.ts`: `commonRoom(id)`, `COMMON_ZONES`, `commonSeats()` (position, tile, kind, facing),
-  `commonWindows()`, `wallOfWins()`, `commonStairs()`, `houseStairs()`. The 2D art is `web/src/art/common.ts`.
 - Left out on purpose: a mood board showing the company's posters and merch (the room's snapshot has no house drops), and a night sky
   in the windows (they are a fixed daytime sky).
 
