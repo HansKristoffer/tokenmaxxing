@@ -4,7 +4,6 @@ import type { GameId } from "@tokenmaxxing/core/games/types.ts";
 import type { Frame, Lobby, MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
 import type { JukeboxNow } from "@tokenmaxxing/core/jukebox.ts";
 import type { ShopStallId } from "@tokenmaxxing/core/julemarked-shop.ts";
-import type { LootNews } from "@tokenmaxxing/core/loot.ts";
 import type { Listing, MyMarket, Sale } from "@tokenmaxxing/core/market.ts";
 import type { Card, PokerState } from "@tokenmaxxing/core/poker.ts";
 import type { QuestBoard } from "@tokenmaxxing/core/quests.ts";
@@ -15,7 +14,7 @@ import type { Stars } from "@tokenmaxxing/core/stars.ts";
 import type { TournamentBoard } from "@tokenmaxxing/core/tournament.ts";
 import type { ChatLine, CompanyInfo, Notice, RoomId } from "@tokenmaxxing/core/world.ts";
 import type { Me, Raid, Today, Wallet } from "@tokenmaxxing/server/registry";
-import { useSyncExternalStore } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { storage } from "./storage.ts";
 
 /** A tab of the Shop page: an item slot, or one of Møbelhuset's: wallpaper and floors, monitors, company supplies. */
@@ -148,8 +147,6 @@ interface HudState {
   clockSkew: number;
   /** The table of an invite that just came in, shown as a toast. */
   inviteTable: number | null;
-  /** The last time someone @-mentioned me from another room. */
-  mention: { line: ChatLine; at: number } | null;
   /** The weather over Copenhagen, from the server. */
   weather: Weather;
   /** The day of the year the server pins the town's season to (`SKY_SEASON`), or null for the date's own. */
@@ -160,8 +157,6 @@ interface HudState {
   stars: Stars;
   /** The fastelavn barrel on Fastelavn Sunday: its whacks and its king; null the rest of the year (`barrel`). */
   barrel: Barrel | null;
-  /** What the raid's last kills dropped, for everyone (`world` sends `loot`). */
-  lootNews: { news: LootNews[]; at: number } | null;
   /** What the Tavern's jukebox is playing for the room, or null (`world` sends `jukebox`). */
   jukebox: JukeboxNow | null;
   jukeSettings: JukeSettings;
@@ -178,10 +173,11 @@ interface HudState {
   market: { listings: Listing[]; mine: MyMarket | null; at: number } | null;
   /**
    * My sales in the hall that I have been told of, newest first and kept on this device (the server only keeps
-   * the ones I haven't heard of). `marketSold` is the batch I came back to, for one toast.
+   * the ones I haven't heard of).
    */
   marketLog: Sale[];
-  marketSold: { sales: Sale[]; at: number } | null;
+  /** The toasts up or lately gone (`toast`, `hud/Toasts.tsx`). */
+  toasts: Toast[];
 }
 
 let state: HudState = {
@@ -204,8 +200,6 @@ let state: HudState = {
   petMenu: false,
   banner: null,
   chatFocus: 0,
-  mention: null,
-  lootNews: null,
   jukebox: null,
   jukeSettings: loadJukeSettings(),
   poker: null,
@@ -213,7 +207,7 @@ let state: HudState = {
   roulette: null,
   market: null,
   marketLog: [],
-  marketSold: null,
+  toasts: [],
   notice: null,
   lobby: null,
   frame: null,
@@ -239,6 +233,47 @@ export const hud = {
     return () => listeners.delete(l);
   },
 };
+
+/** The kinds of toast in the queue, in the order they stack. */
+export const TOAST_ORDER = [
+  "mention",
+  "notice",
+  "market",
+  "quest",
+  "prestige",
+  "raid-open",
+  "raid-fell",
+  "loot",
+  "festive",
+] as const;
+
+interface Toast {
+  /** One of each kind at a time: a new one replaces the old. */
+  key: (typeof TOAST_ORDER)[number];
+  /** Each a button of its own; a click on any dismisses them all. */
+  lines: ReactNode[];
+  /** What a click opens. */
+  open?: Panel;
+  className?: string;
+  /** How long it stays up. */
+  ms: number;
+  at: number;
+}
+
+/** Shows a toast for `ms` (8 s unless said), in place of any of its kind still up. */
+export function toast(
+  key: Toast["key"],
+  lines: ReactNode[],
+  { open, className, ms = 8000 }: Pick<Partial<Toast>, "open" | "className" | "ms"> = {},
+): void {
+  const at = Date.now();
+  hud.set((s) => ({
+    toasts: [
+      ...s.toasts.filter((t) => t.key !== key && at - t.at <= t.ms),
+      { key, lines, open, className, ms, at },
+    ],
+  }));
+}
 
 export function useHud<T>(select: (s: HudState) => T): T {
   return useSyncExternalStore(hud.subscribe, () => select(state));

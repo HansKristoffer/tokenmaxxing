@@ -10,10 +10,10 @@ import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { jump } from "../game/input.ts";
 import { setSettings } from "../game/jukebox.ts";
 import { takePhoto } from "../game/stage.ts";
-import { roomName, world } from "../game/world.ts";
+import { world } from "../game/world.ts";
 import { redeem } from "../net.ts";
 import { storage } from "../storage.ts";
-import { chatBeside, FIRST_VISIT_KEY, hud, type Panel as PanelState, useHud } from "../store.ts";
+import { chatBeside, FIRST_VISIT_KEY, hud, type Panel as PanelState, toast, useHud } from "../store.ts";
 import { AppSignIn } from "./AppSignIn.tsx";
 import { AppUpdate, tauri } from "./AppUpdate.tsx";
 import { ArcadePanel, GamesBox, InviteToast, NewTable } from "./Arcade.tsx";
@@ -26,7 +26,7 @@ import { Collection } from "./Collection.tsx";
 import { CompanyCard } from "./CompanyCard.tsx";
 import { CompanyPanel } from "./CompanyPanel.tsx";
 import { CompanyShop } from "./CompanyShop.tsx";
-import { FestiveAccent, FestiveToast } from "./Festive.tsx";
+import { FestiveAccent, useFestiveNews } from "./Festive.tsx";
 import { Fishing } from "./Fishing.tsx";
 import { FpsMeter, GraphicsPanel, GraphicsToast } from "./Graphics.tsx";
 import { GreenBanner } from "./GreenHour.tsx";
@@ -37,7 +37,6 @@ import { Jukebox } from "./Jukebox.tsx";
 import { Julekalender } from "./Julekalender.tsx";
 import { KeynoteBanner, KeynotePanel } from "./Keynote.tsx";
 import { Leaderboard } from "./Leaderboard.tsx";
-import { LootToast } from "./Loot.tsx";
 import { Market, MarketSlot } from "./Market.tsx";
 import { MatchPanel } from "./Match.tsx";
 import { MerchShop } from "./Merch.tsx";
@@ -55,9 +54,9 @@ import { PicnicBanner } from "./Picnic.tsx";
 import { BotCard, PlayerCard } from "./PlayerCard.tsx";
 import { Poker } from "./Poker.tsx";
 import { PokerWatch } from "./PokerWatch.tsx";
-import { PrestigePanel, PrestigeToasts } from "./Prestige.tsx";
+import { PrestigeCallout, PrestigePanel, usePrestigeNews } from "./Prestige.tsx";
 import { Quests } from "./Quests.tsx";
-import { RaidBox, RaidPanel, RaidToast } from "./Raid.tsx";
+import { RaidBox, RaidPanel, useRaidNews } from "./Raid.tsx";
 import { Regulars } from "./Regulars.tsx";
 import { Requests } from "./Requests.tsx";
 import { Retro } from "./Retro.tsx";
@@ -68,6 +67,7 @@ import { ShopDirectory } from "./ShopDirectory.tsx";
 import { Sky } from "./Sky.tsx";
 import { StarButton, StarsPanel } from "./Stars.tsx";
 import { MENU } from "./shops.ts";
+import { Toasts } from "./Toasts.tsx";
 import { TombstonePanel } from "./Tombstone.tsx";
 import { Tournament } from "./Tournament.tsx";
 import { TradePanel, TradesPanel } from "./Trades.tsx";
@@ -135,18 +135,13 @@ export function Hud() {
         </div>
       )}
       <div className={room === "dungeon" ? "toasts low" : "toasts"}>
-        <MentionToast />
-        <NoticeToast />
-        <MarketToast />
-        <QuestToast />
+        <Toasts />
         <InviteToast />
         <LevelToast />
-        <PrestigeToasts />
-        <RaidToast />
-        <LootToast />
+        <PrestigeCallout />
         <GraphicsToast />
-        <FestiveToast />
       </div>
+      <News />
       <FestiveAccent />
       <HalloweenCandy />
       <PaaskeEggs />
@@ -598,48 +593,6 @@ function FirstVisit() {
   return null;
 }
 
-const NOTICE_ICONS = {
-  company: "🏢",
-  trades: "🔁",
-  bag: "🎒",
-  quests: "🧾",
-  hallOfFame: "🏆",
-  tournament: "🏆",
-  collection: "📖",
-  market: "🧺",
-} as const;
-
-/** A line for me from the server (a company application, a trade); a click opens what it's about. */
-function NoticeToast() {
-  const notice = useHud((s) => s.notice);
-  const isFresh = useFresh(notice?.at, TOAST_MS);
-  if (!isFresh || !notice) return null;
-  const { open } = notice;
-  return (
-    <ToastButton
-      open={open && (open === "market" ? { kind: "market", tab: "shelf" } : { kind: open })}
-      dismiss={() => hud.set({ notice: null })}
-    >
-      {open && `${NOTICE_ICONS[open]} `}
-      {notice.text}
-    </ToastButton>
-  );
-}
-
-/** Things of mine that sold in Torvehallen while I was away: one line, which opens my shelf. */
-function MarketToast() {
-  const sold = useHud((s) => s.marketSold);
-  const isFresh = useFresh(sold?.at, TOAST_MS);
-  if (!isFresh || !sold) return null;
-  const total = sold.sales.reduce((sum, s) => sum + s.price, 0);
-  return (
-    <ToastButton open={{ kind: "market", tab: "shelf" }} dismiss={() => hud.set({ marketSold: null })}>
-      🧺 {sold.sales.length === 1 ? "Your item sold" : `${sold.sales.length} of your items sold`} for 🪙{" "}
-      {total.toLocaleString()}
-    </ToastButton>
-  );
-}
-
 /** My level went up while I was here; the first level after load is just where I started. */
 function LevelToast() {
   const level = useHud((s) => s.stats?.level);
@@ -675,40 +628,32 @@ function LevelToast() {
   );
 }
 
-/** Someone @-mentioned me from another room. */
-function MentionToast() {
-  const mention = useHud((s) => s.mention);
-  const isFresh = useFresh(mention?.at, TOAST_MS);
-  if (!isFresh || !mention) return null;
-  const { line } = mention;
-  return (
-    <ToastButton open={{ kind: "card", userId: line.userId }} dismiss={() => hud.set({ mention: null })}>
-      💬 <strong>{line.name}</strong> mentioned you in {roomName(line.room)}: {line.text}
-    </ToastButton>
-  );
+/** News that comes as toasts: changes to what the store has, each against what it had before. */
+function News() {
+  useQuestNews();
+  useRaidNews();
+  usePrestigeNews();
+  useFestiveNews();
+  return null;
 }
 
 /**
  * Quests the last wallet has done that the one before didn't. The first wallet after load
  * is the baseline, so a reload doesn't toast what's already done.
  */
-function QuestToast() {
+function useQuestNews(): void {
   const quests = useHud((s) => s.wallet?.quests);
   const seen = useRef<Set<string> | null>(null);
-  const [fresh, setFresh] = useState<{ quests: NonNullable<typeof quests>; at: number } | null>(null);
   useEffect(() => {
     if (!quests) return;
     const done = quests.filter((q) => q.done);
     const before = seen.current;
     seen.current = new Set(done.map((q) => q.id));
     const now = before ? done.filter((q) => !before.has(q.id)) : [];
-    if (now.length > 0) setFresh({ quests: now, at: Date.now() });
+    if (now.length > 0) {
+      toast("quest", [now.map((q) => `✓ ${q.text} · 🪙 ${q.coins}`).join("  ")], {
+        open: { kind: "quests" },
+      });
+    }
   }, [quests]);
-  const isFresh = useFresh(fresh?.at, TOAST_MS);
-  if (!isFresh || !fresh) return null;
-  return (
-    <ToastButton open={{ kind: "quests" }} dismiss={() => setFresh(null)}>
-      {fresh.quests.map((q) => `✓ ${q.text} · 🪙 ${q.coins}`).join("  ")}
-    </ToastButton>
-  );
 }

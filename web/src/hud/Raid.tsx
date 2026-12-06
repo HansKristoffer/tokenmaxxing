@@ -7,11 +7,11 @@ import { send } from "../game/input.ts";
 import { left, opensAt } from "../game/raid.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
-import { hud, useHud } from "../store.ts";
+import { hud, toast, useHud } from "../store.ts";
 import { dayText } from "./format.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
 import { LootSection } from "./Loot.tsx";
-import { HowItWorks, Modal, Pills, Pixels, RankList, ToastButton, useFresh, useTicker } from "./ui.tsx";
+import { HowItWorks, Modal, Pills, Pixels, RankList, useTicker } from "./ui.tsx";
 
 /** "3d 4h", "5h 12m", "40m", "12s". */
 function timeLeft(ms: number): string {
@@ -346,36 +346,25 @@ export function RaidPanel() {
  * A toast for each boss that fell while I was here, and one when the first raid opens. The first raid
  * after load is just where things stood.
  */
-export function RaidToast() {
+export function useRaidNews(): void {
   const raid = useHud((s) => s.raid);
   const seen = useRef<{ week: string; kills: number; prelaunch: boolean } | null>(null);
-  const [fell, setFell] = useState<{ kills: Raid["kills"]; at: number } | null>(null);
-  const [opened, setOpened] = useState<{ boss: Raid["boss"]; at: number } | null>(null);
   useEffect(() => {
     if (!raid) return;
     const before = seen.current;
-    if (before?.prelaunch && !raid.prelaunch) setOpened({ boss: raid.boss, at: Date.now() });
+    if (before?.prelaunch && !raid.prelaunch) {
+      toast("raid-open", [`⚔️ The Raid Dungeon is open: ${raid.boss.name} awaits.`], {
+        open: { kind: "raid" },
+        className: "raid-launch-toast",
+        ms: 12_000,
+      });
+    }
     if (before && before.week === raid.week && raid.kills.length > before.kills) {
-      setFell({ kills: raid.kills.slice(before.kills), at: Date.now() });
+      const fell = raid.kills.slice(before.kills);
+      const lines = fell.map((k) => `🏆 ${k.boss.name} fell!${k.paid ? ` 🪙 ${k.coins} for you` : ""}`);
+      toast("raid-fell", lines, { open: { kind: "raid" }, ms: 10_000 });
     }
 
     seen.current = { week: raid.week, kills: raid.kills.length, prelaunch: raid.prelaunch };
   }, [raid]);
-  const showFell = useFresh(fell?.at, 10_000);
-  const showOpened = useFresh(opened?.at, 12_000);
-  return (
-    <>
-      {showOpened && opened && (
-        <ToastButton open={{ kind: "raid" }} dismiss={() => setOpened(null)} className="raid-launch-toast">
-          ⚔️ The Raid Dungeon is open: {opened.boss.name} awaits.
-        </ToastButton>
-      )}
-      {showFell &&
-        fell?.kills.map((k) => (
-          <ToastButton key={k.rung} open={{ kind: "raid" }} dismiss={() => setFell(null)}>
-            🏆 {k.boss.name} fell!{k.paid ? ` 🪙 ${k.coins} for you` : ""}
-          </ToastButton>
-        ))}
-    </>
-  );
 }
