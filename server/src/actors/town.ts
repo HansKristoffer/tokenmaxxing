@@ -342,6 +342,11 @@ function companyName(raw: unknown): string {
   return name;
 }
 
+/** Takes one from `limiter` for `key`, or refuses with `message`. */
+function limit(limiter: RateLimiter, key: string | number, message: string, now = Date.now()): void {
+  if (!limiter.take(String(key), now)) throw new UserError(message, { code: "rate_limited" });
+}
+
 export const town = actor({
   createVars: () => ({
     callers: new Map<string, TownConn>(),
@@ -421,8 +426,9 @@ export const town = actor({
     signUp: async (c, rawName: unknown): Promise<{ userId: number; name: string; token: string }> => {
       const name = userName(rawName);
       const now = Date.now();
-      if (!c.vars.signupsPerIp.take(callerOf(c).ip ?? "inside", now) || !c.vars.signups.take("all", now))
-        throw new UserError("Too many sign-ups right now. Try again in a bit.", { code: "rate_limited" });
+      const busy = "Too many sign-ups right now. Try again in a bit.";
+      limit(c.vars.signupsPerIp, callerOf(c).ip ?? "inside", busy, now);
+      limit(c.vars.signups, "all", busy, now);
       const client = c.client<typeof registry>();
       const userId = await c.vars.serial(async () => {
         if (await one(c.db, "SELECT 1 FROM users WHERE name = ?", name))
@@ -478,8 +484,7 @@ export const town = actor({
 
     rename: async (c, rawName: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      if (!c.vars.renames.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of new names. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.renames, userId, "That's a lot of new names. Try again in an hour.");
       await renameUser(c.db, c.vars.serial, c.client<typeof registry>(), userId, rawName);
     },
 
@@ -541,8 +546,7 @@ export const town = actor({
     apply: async (c, companyId: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
       if (typeof companyId !== "number") throw new UserError("That company is gone.", { code: "not_found" });
-      if (!c.vars.applications.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of applications. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.applications, userId, "That's a lot of applications. Try again in an hour.");
       const company = await c.vars.serial(() => apply(c.db, userId, companyId, Date.now()));
       const me = await userById(c.db, userId);
       await notify(c.client<typeof registry>(), company.ownerId, {
@@ -616,8 +620,8 @@ export const town = actor({
       const website = raw === "" ? null : parseWebsite(raw);
       if (website === null && raw !== "")
         throw new UserError("That doesn't look like a website. Try acme.com.", { code: "invalid_website" });
-      if (website && website !== company.website && !c.vars.brandings.take(String(company.id), Date.now()))
-        throw new UserError("That's a lot of websites. Try again in an hour.", { code: "rate_limited" });
+      if (website && website !== company.website)
+        limit(c.vars.brandings, company.id, "That's a lot of websites. Try again in an hour.");
       const client = c.client<typeof registry>();
       if (website !== company.website) {
         await c.db.execute(
@@ -868,8 +872,7 @@ export const town = actor({
       const userId = requireUser(callerOf(c));
       const w = (typeof want === "object" && want !== null ? want : {}) as Record<string, unknown>;
       await inMarket(c, userId);
-      if (!c.vars.listings.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of listings. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.listings, userId, "That's a lot of listings. Try again in an hour.");
       const { listing, unworn } = await c.vars.serial(() =>
         listItem(c.db, userId, { item: w.item, slot: w.slot, price: w.price, copy: w.copy }, Date.now()),
       );
@@ -888,8 +891,7 @@ export const town = actor({
       const userId = requireUser(callerOf(c));
       await inMarket(c, userId);
       const now = Date.now();
-      if (!c.vars.marketBuys.take(String(userId), now))
-        throw new UserError("That's a lot of buying. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.marketBuys, userId, "That's a lot of buying. Try again in an hour.", now);
       const k = await kept(c, now);
       const {
         wallet: after,
@@ -934,8 +936,7 @@ export const town = actor({
     drop: async (c, itemId: unknown, onto?: unknown): Promise<{ notice: string; drop?: Drop }> => {
       const userId = requireUser(callerOf(c));
       const at = tileArg(onto);
-      if (!c.vars.drops.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of drops. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.drops, userId, "That's a lot of drops. Try again in a minute.");
       const client = c.client<typeof registry>();
       const id = await c.vars.serial(() => takeOut(c.db, userId, itemId, Date.now()));
       // Not under `serial` while `world` places it, so a slow world holds up nobody else. The row is on
@@ -1222,8 +1223,7 @@ export const town = actor({
       const trade = { fromId: userId, from: me.name, toId, to: them.name, give, want, at: now };
       // Their coins are theirs to know: accepting checks them.
       await checkTrade(c.db, { ...trade, want: { ...want, coins: 0 } }, now, await kept(c, now));
-      if (!c.vars.trades.take(String(userId), now))
-        throw new UserError("That's a lot of offers. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.trades, userId, "That's a lot of offers. Try again in an hour.", now);
       await c.db.execute(
         "INSERT OR REPLACE INTO trades (from_id, to_id, give, want, at) VALUES (?, ?, ?, ?, ?)",
         userId,
@@ -1318,8 +1318,7 @@ export const town = actor({
     /** Puts a wallpaper or floor I own on my office, for free (`null`: the plain one). */
     setDecor: async (c, kind: unknown, id: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      if (!c.vars.offices.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of changes. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.offices, userId, "That's a lot of changes. Try again in a minute.");
       if (id !== null && typeof id !== "string") throw new UserError("Which one?", { code: "invalid_decor" });
       const client = c.client<typeof registry>();
       const { drops } = await c.vars.serial(() => applyDecor(c.db, userId, kind, id, Date.now()));
@@ -1333,8 +1332,7 @@ export const town = actor({
     /** Buys a desk setup (a `DESKS` id) for my coins; `setDesk` puts it on. */
     buyDesk: async (c, id: unknown): Promise<Wallet> => {
       const userId = requireUser(callerOf(c));
-      if (!c.vars.desks.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of changes. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.desks, userId, "That's a lot of changes. Try again in a minute.");
       await inShop(c, userId, "furniture");
       const now = Date.now();
       const k = await kept(c, now);
@@ -1344,8 +1342,7 @@ export const town = actor({
     /** Switches to a desk setup I own, free. Everyone sees it at once. */
     setDesk: async (c, id: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      if (!c.vars.desks.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of changes. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.desks, userId, "That's a lot of changes. Try again in a minute.");
       await c.vars.serial(() => setDesk(c.db, userId, id));
       await pushPlayers(c.db, c.client<typeof registry>(), [userId]);
     },
@@ -1353,8 +1350,7 @@ export const town = actor({
     /** The owner has the company buy its house the next desk tier from the wallet. */
     buyDeskFleet: async (c): Promise<MyCompany> => {
       const userId = requireUser(callerOf(c));
-      if (!c.vars.desks.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of changes. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.desks, userId, "That's a lot of changes. Try again in a minute.");
       const u = await userById(c.db, userId);
       if (u.companyId === null) throw new UserError("Join a company first.", { code: "not_member" });
       const company = await ownedCompany(c.db, userId);
@@ -1488,8 +1484,7 @@ export const town = actor({
         const message = `One line, up to ${BIO_MAX_LENGTH} characters, and no links.`;
         throw new UserError(message, { code: "invalid_bio" });
       }
-      if (!c.vars.bioEdits.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of edits. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.bioEdits, userId, "That's a lot of edits. Try again in an hour.");
       const text = bio === "clear" ? null : bio;
       await setBio(c.db, userId, text);
       return text;
@@ -1499,8 +1494,7 @@ export const town = actor({
     reportBio: async (c, targetId: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
       const target = playerId(targetId);
-      if (!c.vars.bioReports.take(String(userId), Date.now()))
-        throw new UserError("That's a lot of reports. Try again in an hour.", { code: "rate_limited" });
+      limit(c.vars.bioReports, userId, "That's a lot of reports. Try again in an hour.");
       await reportBio(c.db, userId, target, Date.now());
     },
 
