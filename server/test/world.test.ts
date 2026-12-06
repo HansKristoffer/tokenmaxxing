@@ -308,7 +308,7 @@ describe("world", () => {
       20_000,
     );
     await conn.dispose();
-  }, 30_000);
+  });
 
   test("chat reaches the room, and only the room", async () => {
     const a = await signUp("chat");
