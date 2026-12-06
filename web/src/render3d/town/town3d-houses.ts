@@ -4,9 +4,10 @@
  * `web/src/art/buildings.ts`. Every model faces +z with its origin on the ground at the middle of its
  * front wall, the door in the middle: the door tile lies just in front of it.
  */
+
+import { type Brand, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
-import { type Brand, HOUSE_TIER_NAMES } from "../data/town.ts";
 import { light } from "../furniture/furniture.ts";
 import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "../kit/kit.ts";
 import { bush, hedge, mailbox, nightGlow } from "./props.ts";
@@ -307,7 +308,7 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
   const base = HOUSE_STYLES[t]!;
   const s: Style = brand ? { wall: brand.wall, roof: brand.roof, trim: brand.trim } : base;
   const m = new Model();
-  m.name = `house:${HOUSE_TIER_NAMES[t]}`;
+  m.name = `house:${houseTierName(t)}`;
 
   if (t === 0) return basement(m, name, s, brand);
 

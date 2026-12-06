@@ -8,12 +8,15 @@
  * colour, a company tag, and badge and trophy chips.
  */
 
+import { LOOT_FIRST } from "@tokenmaxxing/core/loot.ts";
+import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import { RARITIES, RARITY_COLOR, type Rarity, rarityOf, TIER_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { ITEMS, type Item } from "@tokenmaxxing/core/shop.ts";
 import * as THREE from "three";
-import { knownColours } from "../../art/merch.ts";
+import { LOOT_OUTFITS } from "../../art/loot.ts";
+import { goneCompany, knownColours, merchColours } from "../../art/merch.ts";
 import { HAIRS, OUTFITS, PANTS, SKINS } from "../../art/palette.ts";
-import { EXTRA_OUTFITS, LEGENDARY_LEVEL, MERCH_PAIRS } from "../data/gear.ts";
+import { wardrobePalette } from "../../art/wardrobe.ts";
 import { Model, tint, toon } from "../kit/kit.ts";
 import { Avatar, type CharStyle, type Gear, type Look } from "./avatar.ts";
 import {
@@ -49,7 +52,6 @@ import { U, vpart } from "./voxgear.ts";
 
 export { BACK_BUILDERS, HELD_BUILDERS, OUTFIT_BUILDERS } from "./gear3dBody.ts";
 export { FACE_BUILDERS, HAT_BUILDERS } from "./gear3dHead.ts";
-export { LEGENDARY_LEVEL, RARITY_COLOR, TIER_COLOR };
 
 /** A saved 2D look: the fields of `core/src/world.ts` `Look` that dress a character. */
 export interface Look2D {
@@ -141,10 +143,42 @@ const FREE_OUTFIT_NAMES = [
 export const outfitName = (i: number): string =>
   FREE_OUTFIT_NAMES[i] ?? itemAt("outfit", i)?.name ?? `Outfit ${i}`;
 
-/** Every outfit's colours: [main, dark] and trousers. */
+/** The outfits whose 3D colours are not the 2D ones (`paletteOf` in `art/characters.ts`): [main, dark, trousers]. */
+const OWN_OUTFIT_COLOURS: Record<number, [string, string, string]> = {
+  28: ["#2a2150", "#5b3fbf", "#22223a"],
+  400: ["#6b4226", "#4d2f1a", "#2f3444"],
+  401: ["#243a73", "#1a2a58", "#c9b88c"],
+  402: ["#1f8a8a", "#16696b", "#6b4226"],
+  403: ["#1c1c22", "#101014", "#1c1c22"],
+  404: ["#a81f35", "#7a1426", "#8e1a2e"],
+  405: ["#d6343a", "#a6242a", "#6c8f2f"],
+  500: ["#7a6a58", "#5a4d3f", "#4a4038"],
+  501: ["#8a6a46", "#6b4e32", "#4a4038"],
+  502: ["#e8dfc8", "#c9bfa5", "#2b3a5a"],
+  503: ["#7e8794", "#5d6676", "#3f3a36"],
+  504: ["#6b4a2e", "#4a3320", "#3a2a1e"],
+  505: ["#aab4c2", "#7a8394", "#26324a"],
+  702: ["#2c2040", "#1a1127", "#120c1b"],
+  800: ["#f1e6cc", "#d9cdb0", "#3a3f4a"],
+  801: ["#b8302c", "#8f2421", "#4a4038"],
+  802: ["#8a8f98", "#6e737c", "#6e737c"],
+  803: ["#c8102e", "#a50c25", "#3a4252"],
+  804: ["#b8302c", "#8f2421", "#2a2226"],
+  805: ["#f4f0e6", "#e4ddcc", "#e8e2d4"],
+  900: ["#5f7f95", "#486577", "#3a3f4a"],
+  901: ["#a8794a", "#86603a", "#3a3a42"],
+  902: ["#f3c623", "#d19f12", "#2b3a52"],
+  903: ["#c93a34", "#1d1a1c", "#3a4a66"],
+};
+
+/** Every outfit's colours, as 2D draws them (`art/characters.ts` `paletteOf`): [main, dark] and trousers. */
 export function outfitColours(i: number): { outfit: [string, string]; pants: string } {
-  const extra = EXTRA_OUTFITS[i];
-  if (extra) return { outfit: [extra[0], extra[1]], pants: extra[2] };
+  const own = OWN_OUTFIT_COLOURS[i];
+  if (own) return { outfit: [own[0], own[1]], pants: own[2] };
+  const worn = wardrobePalette(i);
+  if (worn.c && worn.C && worn.p) return { outfit: [worn.c, worn.C], pants: worn.p };
+  const loot = i < LOOT_FIRST.outfit ? undefined : LOOT_OUTFITS[i - LOOT_FIRST.outfit];
+  if (loot) return { outfit: loot.colors, pants: loot.pants };
   return { outfit: OUTFITS[i] ?? OUTFITS[0]!, pants: PANTS[i] ?? PANTS[0]! };
 }
 
@@ -159,8 +193,8 @@ export function merchFor(companyId: number): MerchLook {
       initials: known.initials,
       design: known.design?.rows ?? null,
     };
-  const [main, accent] = MERCH_PAIRS[companyId % MERCH_PAIRS.length]!;
-  return { main, shade: tint(main, -0.25), accent, initials: "TM" };
+  const { main, accent, initials } = merchColours(goneCompany(companyId));
+  return { main, shade: tint(main, -0.25), accent, initials };
 }
 
 /** What a 2D look is wearing, by name, for galleries and tooltips. */

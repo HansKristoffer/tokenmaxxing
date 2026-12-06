@@ -5,9 +5,16 @@
  * (`art/pet-sleep.ts`) and the pet bed (tile Q). Additive to `avatar.ts`'s `Pet`: a `Pet3D` has the same
  * `root` / `moving` / `update(t)`, so it can stand in for one.
  */
+import { CASE_BASE } from "@tokenmaxxing/core/case.ts";
+import { JULEMARKED_BASE } from "@tokenmaxxing/core/case-julemarked.ts";
+import { NUSANTARA_BASE } from "@tokenmaxxing/core/case-nusantara.ts";
+import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
+import { FISHING_BASE } from "@tokenmaxxing/core/fishing-loot.ts";
+import { STALL_BASE } from "@tokenmaxxing/core/julemarked-shop.ts";
+import { PET_NAMED, PET_VARIANTS } from "@tokenmaxxing/core/pets.ts";
+import { WARDROBE_OPTIONS } from "@tokenmaxxing/core/wardrobe.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
-import { PET_NAME, PET_NAMED, PET_VARIANTS, PETWEAR, type Species, speciesAt } from "../data/pets.ts";
 import type { Asset } from "../furniture/furniture.ts";
 import { glow, liveModel, Model, toon } from "../kit/kit.ts";
 import { gaitSettled, newGait, stepGait, walkPose } from "../people/motion.ts";
@@ -23,10 +30,6 @@ import { quad } from "./pets3d-quad.ts";
 import type { Rig } from "./petvox.ts";
 import { neckScale, PETWEAR_AT, type Petwear3D, petwear3d } from "./prestige-petwear3d.ts";
 
-export type { Species } from "../data/pets.ts";
-
-/** The Ragnarok Eve case's pets (`pets3d-norse.ts`), by species. */
-const NORSE = { huginn, ratatoskr, tanngrisnir, hildisvini, sleipnir, fenrir };
 export type PetPose = "stand" | "sit" | "sleep";
 
 type Mesh = THREE.Mesh;
@@ -34,10 +37,12 @@ const SIDES = [-1, 1] as const;
 
 // MARK: Pet gear and the crown
 
+/** The pet gear (`Look.petwear`) worn on top of the head: the pink bow, the party hat and the propeller cap. */
+const ON_TOP = new Set([2, 4, 6]);
+
 /** Gear sits on the neck or the top of the head; sized by the pet's neck. */
 function gear(wear: number, rig: Rig): { group: Model; spin?: THREE.Object3D } | null {
-  const w = PETWEAR[wear - 1];
-  if (!w) return null;
+  if (wear < 1 || wear > WARDROBE_OPTIONS.petwear) return null;
   const g = new Model();
   const r = rig.neckR;
   const gs = Math.max(0.6, r / 0.09);
@@ -134,60 +139,76 @@ function zGlyph(): Model {
 
 // MARK: The pet
 
-/** The pets with a builder of their own (the case and pond pets), by species. A later spread wins a clash. */
-const OWN_BUILDERS: Partial<Record<Species, () => Built>> = {
-  ...JULEMARKED_STALL_PETS,
-  ...JULEMARKED_PETS,
-  ...NORSE,
-  ...POND_PETS,
+/** Every species' 3D builder, by the name the shops and `PET_SPECIES` use. */
+const BUILDERS = {
+  duck,
+  cat: (variant: string, outfit: string | null) => quad("cat", variant, outfit),
+  dog: (variant: string, outfit: string | null) => quad("dog", variant, outfit),
+  dragon,
+  panda: (variant: string, outfit: string | null) => quad("panda", variant, outfit),
+  orb,
+  golem,
+  goldfish,
+  forkedcat: (variant: string, outfit: string | null) => quad("forkedcat", variant, outfit),
+  ghost,
+  piggy,
+  koi,
+  crane,
+  tanuki,
+  maneki,
+  kitsune,
+  tengu,
+  huginn,
+  ratatoskr,
+  tanngrisnir,
+  hildisvini,
+  sleipnir,
+  fenrir,
   ...NUSANTARA_PETS,
-};
+  ...POND_PETS,
+  ...JULEMARKED_PETS,
+  ...JULEMARKED_STALL_PETS,
+} satisfies Record<string, (variant: string, outfit: string | null) => Built>;
+export type Species = keyof typeof BUILDERS;
 
-/** Builds a species' 3D pet: its own builder when it has one, else the builder for its kind. */
-function buildPet(species: Species, variant: string, outfit: string | null): Built {
-  const own = OWN_BUILDERS[species];
-  if (own) return own();
-  switch (species) {
-    case "duck":
-      return duck(variant);
-    case "dragon":
-      return dragon(variant);
-    case "golem":
-      return golem();
-    case "goldfish":
-      return goldfish();
-    case "ghost":
-      return ghost();
-    case "piggy":
-      return piggy();
-    case "koi":
-      return koi();
-    case "crane":
-      return crane();
-    case "tanuki":
-      return tanuki();
-    case "maneki":
-      return maneki();
-    case "kitsune":
-      return kitsune();
-    case "tengu":
-      return tengu();
-    case "cat":
-    case "dog":
-    case "panda":
-    case "forkedcat":
-      return quad(species, variant, outfit);
-    default:
-      return orb();
-  }
-}
+/** `Look.pet` 1 to 11: the shop's pets, the level-30 orb and the raid's loot. */
+const PET_SPECIES: readonly Species[] = [
+  "duck",
+  "cat",
+  "dog",
+  "dragon",
+  "panda",
+  "orb",
+  "golem",
+  "goldfish",
+  "forkedcat",
+  "ghost",
+  "piggy",
+];
+
+/** Each case's pets (and the pond's and the Julemarked stalls'), in order from its first `Look.pet`. */
+const CASE_SPECIES: readonly [number, readonly Species[]][] = [
+  [CASE_BASE, ["koi", "crane", "tanuki", "maneki", "kitsune", "tengu"]],
+  [NUSANTARA_BASE, ["komodo", "tarsier", "enggang", "rafflesia", "cenderawasih", "orangutan"]],
+  [RAGNAROK_BASE, ["huginn", "ratatoskr", "tanngrisnir", "hildisvini", "sleipnir", "fenrir"]],
+  [FISHING_BASE, ["axolotl", "kraken"]],
+  [JULEMARKED_BASE, ["roedkaelk", "marcipangris", "nissekat", "julesvaneand", "julebuk", "lygtenisse"]],
+  [STALL_BASE, ["graaspurv", "snehare", "pindsvin", "egern", "saelunge"]],
+];
+
+/** The species of `Look.pet` `n`, if it is a pet. */
+export const speciesAt = (n: number): Species | undefined => {
+  if (n < CASE_BASE) return PET_SPECIES[n - 1];
+  const range = CASE_SPECIES.findLast(([base]) => n >= base);
+  return range ? range[1][n - range[0]] : undefined;
+};
 
 /** A pet from the 2D game. Same `root` / `moving` / `update(t)` as `avatar.ts`'s `Pet`, plus poses and gear. */
 export class Pet3D {
   readonly root = liveModel();
   moving = false;
   pose: PetPose = "stand";
-  /** `Look.petwear`: 0 is none, 1 to 7 the gear (`PETWEAR`). */
+  /** `Look.petwear`: 0 is none, 1 to 7 the gear (`core/src/wardrobe.ts`). */
   wear = 0;
   /** An owner at Lv50 and above has their pet crowned. */
   crown = false;
@@ -223,7 +244,7 @@ export class Pet3D {
     /** The costume id when named like a 2D Easter egg. */
     readonly outfit: string | null = null,
   ) {
-    const built = buildPet(species, variant, outfit);
+    const built = BUILDERS[species](variant, outfit);
     this.root.userData.actor = true;
     const { body: b, fore: f } = built;
     this.rig = built.rig;
@@ -236,11 +257,6 @@ export class Pet3D {
     this.lift.add(b, f);
     this.lift.position.y = this.rig.float ?? 0;
     for (const z of this.zs) this.root.add(z);
-  }
-
-  /** The tag a pet is shown under. */
-  get label(): string {
-    return PET_NAME[this.species];
   }
 
   update(t: number, moved?: number): void {
@@ -344,7 +360,7 @@ export class Pet3D {
 
   private syncGear(): void {
     const r = this.rig;
-    const hat = PETWEAR[this.wear - 1]?.at === "top";
+    const hat = ON_TOP.has(this.wear);
     if (this.worn !== this.wear) {
       this.wornGroup?.removeFromParent();
       this.wornGroup = undefined;
@@ -397,15 +413,17 @@ export class Pet3D {
  * n-th of `PET_VARIANTS`) or the variation's id; `name` is the pet's name, which dresses Penny and Nemo.
  */
 export function petFrom2D(species: number | string, variant: number | string = 0, name = ""): Pet3D {
-  const sp: Species = (typeof species === "number" ? speciesAt(species) : (species as Species)) ?? "duck";
+  const asked = typeof species === "number" ? speciesAt(species) : species;
+  const sp: Species = asked && asked in BUILDERS ? (asked as Species) : "duck";
+  const pet = PET_SPECIES.indexOf(sp) + 1;
   // A number is the n-th variant of the species (0 is the original); a string is the variant's id.
   let id = typeof variant === "string" ? variant : "";
-  if (typeof variant === "number" && variant > 0) id = PET_VARIANTS[sp]?.[variant - 1] ?? "";
+  if (typeof variant === "number" && variant > 0) id = PET_VARIANTS[pet]?.[variant - 1] ?? "";
   const clean = name.trim().toLowerCase();
   const named = clean
-    ? PET_NAMED.find((n) => n.name.toLowerCase() === clean && n.species === sp && n.variant === id)
+    ? PET_NAMED.find((n) => n.name.toLowerCase() === clean && n.pet === pet && n.variant === id)
     : undefined;
-  return new Pet3D(sp === "none" ? "duck" : sp, id, named?.art ?? null);
+  return new Pet3D(sp, id, named?.art ?? null);
 }
 
 // MARK: Pet bed (tile Q)

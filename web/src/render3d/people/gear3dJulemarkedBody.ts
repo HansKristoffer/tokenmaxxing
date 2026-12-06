@@ -2,7 +2,7 @@
  * The Julemarked case's body gear in 3D (`core/src/case-julemarked.ts`): six outfits and two things worn on the back, in
  * the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dJulemarked.ts`, it adds its builders to
  * the shop's tables: outfits under their look index (`JULEMARKED_BASE + n`), back items under their names. Outfit colours
- * are in `data/gear.ts`. Sharp and blocky: boxes only. These are the case's showpieces: knit and fur you can see, ribbed
+ * are in `outfitColours` (gear3d.ts). Sharp and blocky: boxes only. These are the case's showpieces: knit and fur you can see, ribbed
  * hems, glints, flour, a train and a beard that sway, candles that glow. Brief: `docs/cases/julemarked.md`.
  */
 import { JULEMARKED_BASE } from "@tokenmaxxing/core/case-julemarked.ts";

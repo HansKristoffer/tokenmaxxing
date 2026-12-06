@@ -12,10 +12,10 @@
  * `ClocksModel.show()`, `FountainModel.toss()` (the tip jar's coin toss), `setTavernNight()`.
  */
 
+import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { bandPlaying } from "../../game/tavern-performance.ts";
-import { copenhagenDay, SPECIALS, STRIDE, type TabRow } from "../data/tavern.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import {
   canvasTexture,
@@ -704,7 +704,7 @@ const jukebox = (): Model => {
 
 /** Draws the bar tab: BAR TAB, five rows of `[name, hours]` best first, a chalk crown on `crown`. */
 export function barTabDraw(
-  rows: readonly TabRow[],
+  rows: readonly [string, string][],
   crown = -1,
 ): (g: CanvasRenderingContext2D, w: number, h: number) => void {
   return (g, w, h) => {
@@ -748,7 +748,7 @@ const barTab = (): Model => {
 };
 
 /** Replaces the bar tab (a `tile:J` model) with these rows; `crown` is the row of last week's winner. */
-export function setBarTab(model: Model, rows: readonly TabRow[], crown = -1): void {
+export function setBarTab(model: Model, rows: readonly [string, string][], crown = -1): void {
   (model as Panel).redraw(barTabDraw(rows, crown));
 }
 
@@ -1032,12 +1032,6 @@ export function setOfficeBoard(model: Model, open: OfficeBoardRows): void {
   (model as Panel).redraw(officeBoardDraw(open));
 }
 
-function specialToday(): string {
-  const day = copenhagenDay(new Date());
-  // The modulus keeps the index inside SPECIALS, which always has entries.
-  return SPECIALS[(day * STRIDE) % SPECIALS.length]!;
-}
-
 /** Draws the A-frame board: TODAY'S SPECIAL, a yellow underline, the special wrapped, a pink heart. */
 export function specialDraw(special: string): (g: CanvasRenderingContext2D, w: number, h: number) => void {
   return (g, w, h) => {
@@ -1083,7 +1077,7 @@ const easel = (): Model => {
   const tilt = 0.2;
   const front = m.part([0, 0, 0.06], 0);
   front.rotation.x = -tilt;
-  const board = panel(0.74, 1.0, specialDraw(specialToday()), {
+  const board = panel(0.74, 1.0, specialDraw(specialOn(new Date())), {
     frame: WOOD,
     lift: 0.25,
     px: 100,

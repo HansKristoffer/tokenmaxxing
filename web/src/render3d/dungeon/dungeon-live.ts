@@ -1,3 +1,4 @@
+import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, countdown } from "@tokenmaxxing/core/format.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
 import { lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
@@ -11,7 +12,6 @@ import { raidersNow, seatTile } from "../../game/raid.ts";
 import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
 import { world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
-import { DESKS } from "../data/town.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { Figures, Swarm } from "../engine/swarm.ts";
 import type { Model } from "../kit/kit.ts";

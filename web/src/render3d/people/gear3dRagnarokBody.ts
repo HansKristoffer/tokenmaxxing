@@ -2,7 +2,7 @@
  * The Ragnarok Eve case's body gear in 3D (`core/src/case-ragnarok.ts`): six outfits, five things held and two worn on
  * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dRagnarok.ts`, it adds its
  * builders to the shop's tables: outfits under their look index (`RAGNAROK_BASE + n`), held and back items under their
- * names. Outfit colours are in `data/gear.ts`. Design brief and sensitivity rules: `docs/cases/ragnarok-eve.md`
+ * names. Outfit colours are in `outfitColours` (gear3d.ts). Design brief and sensitivity rules: `docs/cases/ragnarok-eve.md`
  * (Mjölnir only ever as the foam toy, no wings on the plate, no runes on anything here).
  */
 import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";

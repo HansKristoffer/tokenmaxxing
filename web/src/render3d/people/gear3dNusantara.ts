@@ -2,7 +2,7 @@
  * The Nusantara case in 3D (`core/src/case-nusantara.ts`): its six outfits, four things held and three things worn on
  * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`, `gear3dCase.ts`). Loaded by `gear3d.ts`,
  * it adds its builders to the shop's tables: outfits under their look index (`NUSANTARA_BASE + n`, 400 and up),
- * held and back items under their names. Outfit colours are in `data/gear.ts`, the 2D art in `art/case-body.ts`.
+ * held and back items under their names. Outfit colours are in `outfitColours` (gear3d.ts), the 2D art in `art/case-body.ts`.
  * The mood is daylight: teak, batik indigo and cream, saffron, hibiscus red and leaf green, nothing that glows.
  */
 import { NUSANTARA_BASE } from "@tokenmaxxing/core/case-nusantara.ts";

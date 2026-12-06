@@ -1,6 +1,6 @@
 /**
  * The world: a graph of rooms (town, hq, office, inn, upstairs, basement, dungeon) built from the 2D tile
- * maps (`data/maps.ts`). Every tile character becomes a 3D prop through a registry: slices call
+ * maps (`core/src/maps.ts`). Every tile character becomes a 3D prop through a registry: slices call
  * `registerTile(ch, asset | builder)` (or export an `Asset` with id `tile:<ch>` from a `*_ASSETS` list, see
  * `registry.ts`); characters nobody has registered yet show as a labelled coloured box, so every room is
  * walkable and legible from day one. Walking is on the tile grid with collision, and stepping on a portal
@@ -8,9 +8,6 @@
  */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
-import * as THREE from "three";
-import { C } from "../../art/palette.ts";
 import {
   GameMap,
   LEGEND,
@@ -20,7 +17,10 @@ import {
   type SeatKind,
   TOWN_SPAWN,
   townMap,
-} from "../data/maps.ts";
+} from "@tokenmaxxing/core/maps.ts";
+import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
+import * as THREE from "three";
+import { C } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import type { Asset } from "../furniture/furniture.ts";
 import {

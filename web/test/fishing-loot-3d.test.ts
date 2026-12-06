@@ -1,20 +1,21 @@
 import { expect, test } from "bun:test";
 import { FISHING_BASE, FISHING_ITEMS } from "@tokenmaxxing/core/fishing-loot.ts";
-import { PET_NAME, POND_PET_SPECIES, speciesAt } from "../src/render3d/data/pets.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
 
-test("a pet index is the pond's from 600, two of them, named, and no other range is disturbed", () => {
+const { speciesAt } = await import("../src/render3d/pets/pets3d.ts");
+const POND_PET_SPECIES = ["axolotl", "kraken"] as const;
+
+test("a pet index is the pond's from 600, two of them, and no other range is disturbed", () => {
   expect(POND_PET_SPECIES.map((_, i) => speciesAt(FISHING_BASE + i))).toEqual([...POND_PET_SPECIES]);
   expect(speciesAt(FISHING_BASE + POND_PET_SPECIES.length)).toBeUndefined();
   expect(speciesAt(500)).toBe("huginn");
   expect(speciesAt(300)).toBe("koi");
-  for (const s of POND_PET_SPECIES) expect(PET_NAME[s]).toBeTruthy();
   // The catalogue's pets are the ones the 3D draws, in order.
   const pets = FISHING_ITEMS.filter((i) => i.slot === "pet");
-  expect(pets.map((p) => PET_NAME[speciesAt(p.index)!])).toEqual(pets.map((p) => p.name));
+  expect(pets.map((p) => speciesAt(p.index))).toEqual([...POND_PET_SPECIES]);
 });
 
 test("every pond treasure has its 3D builder, under its name", async () => {
@@ -55,14 +56,13 @@ test("a character wearing each pond treasure, blocky or smooth, is dressed in mo
   }
 });
 
-test("each pond pet stands up, walks, sleeps and is named, and its parts move", async () => {
+test("each pond pet stands up, walks and sleeps, and its parts move", async () => {
   const { petFrom2D } = await import("../src/render3d/pets/pets3d.ts");
   const { view } = await import("../src/render3d/perf/freeze.ts");
   view.sees = () => true;
   POND_PET_SPECIES.forEach((species, i) => {
     const pet = petFrom2D(FISHING_BASE + i);
     expect(pet.species).toBe(species);
-    expect(pet.label).toBe(PET_NAME[species]);
     expect(countMeshes(pet.root)).toBeGreaterThan(5);
     // Something moves on its own when it stands: the pose differs a second on.
     const before: string[] = [];

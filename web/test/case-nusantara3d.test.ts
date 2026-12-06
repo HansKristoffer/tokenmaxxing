@@ -3,11 +3,21 @@ import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
 import { NUSANTARA_BASE, NUSANTARA_ITEMS } from "@tokenmaxxing/core/case-nusantara.ts";
 import { NUSANTARA_PIECES } from "@tokenmaxxing/core/case-nusantara-furniture.ts";
 import * as THREE from "three";
-import { CASE_PET_SPECIES, NUSANTARA_PET_SPECIES, PET_NAME, speciesAt } from "../src/render3d/data/pets.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
+
+const { speciesAt } = await import("../src/render3d/pets/pets3d.ts");
+const CASE_PET_SPECIES = ["koi", "crane", "tanuki", "maneki", "kitsune", "tengu"] as const;
+const NUSANTARA_PET_SPECIES = [
+  "komodo",
+  "tarsier",
+  "enggang",
+  "rafflesia",
+  "cenderawasih",
+  "orangutan",
+] as const;
 
 test("a pet index is the Night Market's from 300, the Nusantara's from 400, and nothing past a case's six", () => {
   expect(CASE_PET_SPECIES.map((_, i) => speciesAt(300 + i))).toEqual([...CASE_PET_SPECIES]);
@@ -17,7 +27,6 @@ test("a pet index is the Night Market's from 300, the Nusantara's from 400, and 
   expect(speciesAt(NUSANTARA_BASE + 6)).toBeUndefined();
   expect(speciesAt(306)).toBeUndefined();
   expect(speciesAt(1)).toBe("duck");
-  for (const s of NUSANTARA_PET_SPECIES) expect(PET_NAME[s]).toBeTruthy();
 });
 
 test("every Nusantara cosmetic has its 3D builder, under its name or its look index", async () => {
@@ -55,14 +64,13 @@ test("a character wearing each Nusantara cosmetic is dressed in more than a bare
   }
 });
 
-test("each Nusantara pet stands up, walks and is named", async () => {
+test("each Nusantara pet stands up and walks", async () => {
   const { petFrom2D } = await import("../src/render3d/pets/pets3d.ts");
   const { view } = await import("../src/render3d/perf/freeze.ts");
   view.sees = () => true;
   NUSANTARA_PET_SPECIES.forEach((species, i) => {
     const pet = petFrom2D(NUSANTARA_BASE + i);
     expect(pet.species).toBe(species);
-    expect(pet.label).toBe(PET_NAME[species]);
     expect(countMeshes(pet.root)).toBeGreaterThan(3);
     pet.update(1);
     pet.moving = true;

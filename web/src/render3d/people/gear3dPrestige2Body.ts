@@ -2,7 +2,7 @@
  * Prestige track 2's outfit and back item in 3D (`core/src/prestige.ts`): the Nebula suit and the Orbital backpack,
  * in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dPrestige2.ts`, it adds its builders
  * to the shop's tables: the outfit under its look index (`PRESTIGE_BASE + 1`), the back item under its name. The suit
- * paints every cube it shows, so it needs no entry in `data/gear.ts` to be midnight.
+ * paints every cube it shows, so it needs no entry in `outfitColours` (gear3d.ts) to be midnight.
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import {

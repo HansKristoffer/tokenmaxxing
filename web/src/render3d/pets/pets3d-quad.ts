@@ -5,7 +5,6 @@
  * as well as colour. Colouring is a function of the part and of where the cell is on it.
  */
 import * as THREE from "three";
-import type { Species } from "../data/pets.ts";
 import { light } from "../furniture/furniture.ts";
 import { Model, type V3 } from "../kit/kit.ts";
 import { bake, type Cell, darken, eye, Grid, hash, lighten, mix, noise, type Rig, VOX } from "./petvox.ts";
@@ -169,12 +168,15 @@ function tailGrid(t: TailSpec, coat: Coat): Grid {
 
 // MARK: The builder
 
+/** The four-legged pets this file draws. */
+export type QuadSpecies = "cat" | "dog" | "panda" | "forkedcat";
+
 /** Cells to units. */
 const U = (n: number) => n * VOX;
 
 export function buildQuad(
   s: QSpec,
-  species: Species,
+  species: QuadSpecies,
   special?: Extras["lit"],
 ): { rig: Rig; body: Model; fore: Model } {
   const [ovB, ovF] = s.ov ?? [3, 3];
@@ -1478,7 +1480,7 @@ const OUTFITS: Record<string, (e: Extras) => void> = {
 
 // MARK: Public
 
-export function quadSpec(species: Species, variant: string, outfit: string | null): QSpec {
+export function quadSpec(species: QuadSpecies, variant: string, outfit: string | null): QSpec {
   let s: QSpec;
   if (species === "dog") s = (dogs[variant] ?? dogs[""]!)();
   else if (species === "panda") s = (pandas[variant] ?? pandas[""]!)();
@@ -1542,6 +1544,6 @@ export function quadSpec(species: Species, variant: string, outfit: string | nul
   return s;
 }
 
-export function quad(species: Species, variant: string, outfit: string | null) {
+export function quad(species: QuadSpecies, variant: string, outfit: string | null) {
   return buildQuad(quadSpec(species, variant, outfit), species, light);
 }

@@ -11,7 +11,7 @@
  * tests and the budget check build every room).
  */
 
-import { GameMap, MAPS, type MapId } from "../data/maps.ts";
+import { GameMap, MAPS, type MapId } from "@tokenmaxxing/core/maps.ts";
 import type { Asset } from "../furniture/furniture.ts";
 import type { Model } from "../kit/kit.ts";
 import { loadRoomCode, registerRoomLoader, registerRoomSkin, registerTile } from "./world.ts";

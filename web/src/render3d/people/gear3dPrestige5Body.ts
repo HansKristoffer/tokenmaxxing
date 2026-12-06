@@ -2,7 +2,7 @@
  * Prestige track 5's body gear in 3D (`core/src/prestige.ts`): the Prismatic regalia and the Aurora wings, in the same
  * cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dPrestige5.ts`, it adds its outfit to
  * `OUTFIT_BUILDERS` under the track's look index (`PRESTIGE_BASE + 4`) and its wings to `BACK_BUILDERS` by name. The
- * regalia paints its own pearl over the torso, so it does not depend on an entry in `data/gear.ts`.
+ * regalia paints its own pearl over the torso, so it does not depend on an entry in `outfitColours` (gear3d.ts).
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import type * as THREE from "three";
