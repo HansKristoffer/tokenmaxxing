@@ -10,7 +10,7 @@ import type { Ticket } from "@tokenmaxxing/core/cop.ts";
 import type { Gift } from "@tokenmaxxing/core/december.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
-import type { FishCatch, FishingEntry, FishingState } from "@tokenmaxxing/core/fishing.ts";
+import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { clockAt, dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
@@ -101,7 +101,7 @@ import {
   weeklyRegulars,
   writeActivity,
 } from "../town/card.ts";
-import { caseLeaderboard, openCase, openCases, sellDuplicates, sellItem } from "../town/cases.ts";
+import { caseLeaderboard, openCases, sellDuplicates } from "../town/cases.ts";
 import {
   type BagRow,
   bag,
@@ -162,7 +162,7 @@ import {
 } from "../town/companies.ts";
 import { buyDesk, buyDeskFleet, type MyDesk, myDesk, setDesk } from "../town/desks.ts";
 import { barrel, type Whack, whack } from "../town/fastelavn.ts";
-import { fishingJournal, fishingState, type Landed, recordFish } from "../town/fishing.ts";
+import { fishingState, type Landed, recordFish } from "../town/fishing.ts";
 import { type GamePlayer, gameBoard, type Placed, recordMatch } from "../town/games.ts";
 import { recordGreen } from "../town/grid.ts";
 import { type HallOfFame, hallOfFame } from "../town/hall.ts";
@@ -689,16 +689,6 @@ export const town = actor({
       return caseLeaderboard(c.db);
     },
 
-    /** One opening of `caseId`, in the case shop: the key's coins out, a rolled item into the bag. */
-    openCase: async (c, caseId: unknown): Promise<{ item: Item; wallet: Wallet }> => {
-      const userId = requireUser(callerOf(c));
-      const def = caseById(caseId);
-      if (!def) throw new UserError("There's no such case.", { code: "not_found" });
-      await inCaseShop(c, userId, def);
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => openCase(c.db, userId, caseId, Date.now(), k));
-    },
-
     /** `count` (1 to `MAX_OPEN`) openings of `caseId` at once, in the case shop: all the keys or none. */
     openCases: async (c, caseId: unknown, count: unknown): Promise<{ items: Item[]; wallet: Wallet }> => {
       const userId = requireUser(callerOf(c));
@@ -740,15 +730,6 @@ export const town = actor({
         if (userId === undefined && round === undefined) c.vars.rouletteClosed = 0; // a fresh world counts rounds from 1
         return rouletteRefund(c.db, Date.now(), userId, round);
       });
-    },
-
-    /** One case item to the vendor for coins by rarity. */
-    sellItem: async (c, itemId: unknown): Promise<Wallet> => {
-      const userId = requireUser(callerOf(c));
-      const k = await kept(c, Date.now());
-      const out = await c.vars.serial(() => sellItem(c.db, userId, itemId, Date.now(), k));
-      if (out.unworn) await pushPlayers(c.db, c.client<typeof registry>(), [userId]);
-      return out.wallet;
     },
 
     /** Every copy past the first of each item of `caseId`, sold. */
@@ -1091,9 +1072,6 @@ export const town = actor({
       requireInternal(callerOf(c));
       return barrel(c.db, Date.now());
     },
-
-    /** Your catch-and-release journal, shared across devices. */
-    fishingJournal: (c): Promise<FishingEntry[]> => fishingJournal(c.db, requireUser(callerOf(c))),
 
     /** The fishing panel: your journal, the day's lucky casts, the pond's records and your treasures. */
     fishingState: (c): Promise<FishingState> => fishingState(c.db, requireUser(callerOf(c)), Date.now()),

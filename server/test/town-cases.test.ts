@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { caseById, MAX_OPEN, VENDOR_COINS } from "@tokenmaxxing/core/cases.ts";
 import { rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { UserError } from "rivetkit";
-import { caseLeaderboard, openCase, openCases, sellDuplicates, sellItem } from "../src/town/cases.ts";
+import { caseLeaderboard, openCases, sellDuplicates } from "../src/town/cases.ts";
 import { bag, wallet } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
 import { memorySql } from "./memory-sql.ts";
@@ -39,15 +39,23 @@ async function setup(coins: number) {
 }
 type Db = Awaited<ReturnType<typeof setup>>;
 const balance = async (sql: Db) => (await wallet(sql, 7, now)).balance;
-/** Sets account 7's look to the defaults with `patch` worn on top. */
-const wear = (sql: Db, patch: Record<string, number>) =>
-  sql.execute("UPDATE users SET look = ? WHERE id = 7", JSON.stringify({ ...DEFAULT_LOOK, ...patch }));
 const give = (sql: Db, item: string, n = 1) =>
   Promise.all(
     Array.from({ length: n }, () =>
       sql.execute("INSERT INTO items (owner_id, item, at) VALUES (7, ?, 0)", item),
     ),
   );
+/** One opening: `openCases` with a count of one. */
+const openCase = async (sql: Db, userId: number, caseId: unknown, at: number, rand?: () => number) => {
+  const { items, wallet } = await openCases(sql, userId, caseId, 1, at, undefined, rand);
+  return { item: items[0]!, wallet };
+};
+/** Two copies of `item` in the bag, then the spare sold: the coins the vendor paid for one. */
+const vendorPays = async (sql: Db, item: { id: string }, caseId: string) => {
+  await give(sql, item.id, 2);
+  const before = await balance(sql);
+  return (await sellDuplicates(sql, 7, caseId, now)).wallet.balance - before;
+};
 const rejects = async (p: Promise<unknown>, code: string) => {
   const e = await p.then(
     () => null,
@@ -81,11 +89,11 @@ describe("openCase", () => {
     const sql = await setup(5000);
     const rand = () => 0; // always the commonest roll
     for (let i = 0; i < 9; i++)
-      expect(rarityOf((await openCase(sql, 7, "night-market", now, undefined, rand)).item)).toBe("common");
-    const tenth = await openCase(sql, 7, "night-market", now, undefined, rand);
+      expect(rarityOf((await openCase(sql, 7, "night-market", now, rand)).item)).toBe("common");
+    const tenth = await openCase(sql, 7, "night-market", now, rand);
     expect(["rare", "epic", "legendary"]).toContain(rarityOf(tenth.item));
     // And it starts over.
-    expect(rarityOf((await openCase(sql, 7, "night-market", now, undefined, rand)).item)).toBe("common");
+    expect(rarityOf((await openCase(sql, 7, "night-market", now, rand)).item)).toBe("common");
   });
 });
 
@@ -111,8 +119,7 @@ describe("openCases", () => {
     const rb = seededRand(11);
     for (let i = 0; i < 4; i++)
       batched.push(...(await openCases(a, 7, "night-market", 5, now, undefined, ra)).items.map((x) => x.id));
-    for (let i = 0; i < 20; i++)
-      single.push((await openCase(b, 7, "night-market", now, undefined, rb)).item.id);
+    for (let i = 0; i < 20; i++) single.push((await openCase(b, 7, "night-market", now, rb)).item.id);
     expect(batched).toEqual(single);
   });
 
@@ -141,36 +148,13 @@ describe("openCases", () => {
 });
 
 describe("selling", () => {
-  test("pays by rarity and removes exactly one row", async () => {
+  test("pays by rarity and keeps exactly one row", async () => {
     const sql = await setup(0);
     for (const rarity of ["common", "uncommon", "rare", "epic"] as const) {
       const item = night.items.find((i) => rarityOf(i) === rarity)!;
-      await give(sql, item.id, 2);
-      const before = await balance(sql);
-      const { wallet: after } = await sellItem(sql, 7, item.id, now);
-      expect(after.balance - before).toBe(VENDOR_COINS[rarity]);
+      expect(await vendorPays(sql, item, night.id)).toBe(VENDOR_COINS[rarity]);
       expect((await bag(sql, 7)).find((r) => r.item === item.id)?.count).toBe(1);
     }
-  });
-
-  test("refuses non-case items and items you do not hold", async () => {
-    const sql = await setup(0);
-    await give(sql, "glasses.1");
-    await rejects(sellItem(sql, 7, "glasses.1", now), "not_sellable");
-    await rejects(sellItem(sql, 7, "nope", now), "not_sellable");
-    await rejects(sellItem(sql, 7, night.items[0]!.id, now), "not_owned");
-    expect(await balance(sql)).toBe(0);
-    expect(await bag(sql, 7)).toEqual([{ item: "glasses.1", count: 1 }]);
-  });
-
-  test("selling the last worn copy takes it off the look", async () => {
-    const sql = await setup(0);
-    const hat = night.items.find((i) => i.slot === "hat")!;
-    await give(sql, hat.id);
-    await wear(sql, { hat: hat.index });
-    expect((await sellItem(sql, 7, hat.id, now)).unworn).toBe(true);
-    const [row] = await sql.execute("SELECT look FROM users WHERE id = 7");
-    expect(JSON.parse((row as { look: string }).look).hat).toBe(0);
   });
 
   test("sellDuplicates keeps one of each and pays for the rest", async () => {
@@ -196,7 +180,7 @@ describe("a second case", () => {
     const nightIds = new Set(night.items.map((i) => i.id));
     for (let i = 0; i < 12; i++) {
       const before = await balance(sql);
-      const out = await openCase(sql, 7, "nusantara", now, undefined, seededRand(i + 1));
+      const out = await openCase(sql, 7, "nusantara", now, seededRand(i + 1));
       expect(nus.items.some((it) => it.id === out.item.id)).toBe(true);
       expect(nightIds.has(out.item.id)).toBe(false);
       expect(before - out.wallet.balance).toBe(nus.keyPrice);
@@ -209,11 +193,11 @@ describe("a second case", () => {
     const low = () => 0; // always the commonest roll
     // Nine dry Nusantara openings, then a Night Market one: it is still on its own first, so common.
     for (let i = 0; i < 9; i++)
-      expect(rarityOf((await openCase(sql, 7, "nusantara", now, undefined, low)).item)).toBe("common");
-    expect(rarityOf((await openCase(sql, 7, "night-market", now, undefined, low)).item)).toBe("common");
+      expect(rarityOf((await openCase(sql, 7, "nusantara", now, low)).item)).toBe("common");
+    expect(rarityOf((await openCase(sql, 7, "night-market", now, low)).item)).toBe("common");
     // The Nusantara's tenth is the guaranteed hit.
     expect(["rare", "epic", "legendary"]).toContain(
-      rarityOf((await openCase(sql, 7, "nusantara", now, undefined, low)).item),
+      rarityOf((await openCase(sql, 7, "nusantara", now, low)).item),
     );
     const rows = (await sql.execute(
       "SELECT case_id, dry FROM case_dry WHERE user_id = 7 ORDER BY case_id",
@@ -234,26 +218,14 @@ describe("a second case", () => {
     expect(await bag(sql, 7)).toEqual([]);
   });
 
-  test("the vendor buys a Nusantara item by its rarity, furniture included, and takes a worn one off", async () => {
+  test("the vendor buys a Nusantara item by its rarity, furniture included", async () => {
     const sql = await setup(0);
     for (const rarity of ["common", "uncommon", "rare", "epic", "legendary"] as const) {
       const item = nus.items.find((i) => rarityOf(i) === rarity)!;
-      await give(sql, item.id, 2);
-      const before = await balance(sql);
-      expect((await sellItem(sql, 7, item.id, now)).wallet.balance - before).toBe(VENDOR_COINS[rarity]);
+      expect(await vendorPays(sql, item, nus.id)).toBe(VENDOR_COINS[rarity]);
     }
     const piece = nus.items.find((i) => i.slot === "furniture")!;
-    await give(sql, piece.id);
-    expect((await sellItem(sql, 7, piece.id, now)).wallet.balance).toBeGreaterThan(0);
-    const aura = nus.items.find((i) => i.slot === "aura")!;
-    await give(sql, aura.id);
-    await wear(sql, { aura: aura.index });
-    // Sell the copies down to one, then the last: the look drops the aura when its last copy goes.
-    const row = (await bag(sql, 7)).find((r) => r.item === aura.id)!;
-    for (let n = row.count; n > 1; n--) await sellItem(sql, 7, aura.id, now);
-    expect((await sellItem(sql, 7, aura.id, now)).unworn).toBe(true);
-    const [look] = (await sql.execute("SELECT look FROM users WHERE id = 7")) as { look: string }[];
-    expect(JSON.parse(look!.look).aura ?? 0).toBe(0);
+    expect(await vendorPays(sql, piece, nus.id)).toBe(VENDOR_COINS[rarityOf(piece)]);
   });
 
   test("sellDuplicates sells only the asked case's spares", async () => {
@@ -293,10 +265,10 @@ describe("a second case", () => {
     const sql = await setup(5000);
     const rand = () => 0;
     // Nine dry Night Market openings do not make the first Ragnarok one a hit.
-    for (let i = 0; i < 9; i++) await openCase(sql, 7, "night-market", now, undefined, rand);
-    expect(rarityOf((await openCase(sql, 7, "ragnarok-eve", now, undefined, rand)).item)).toBe("common");
+    for (let i = 0; i < 9; i++) await openCase(sql, 7, "night-market", now, rand);
+    expect(rarityOf((await openCase(sql, 7, "ragnarok-eve", now, rand)).item)).toBe("common");
     // The tenth Night Market opening is still the guaranteed one, whatever Ragnarok did in between.
-    const tenth = await openCase(sql, 7, "night-market", now, undefined, rand);
+    const tenth = await openCase(sql, 7, "night-market", now, rand);
     expect(["rare", "epic", "legendary"]).toContain(rarityOf(tenth.item));
     const rows = await sql.execute("SELECT case_id, dry FROM case_dry WHERE user_id = 7 ORDER BY case_id");
     expect(rows).toEqual([
@@ -305,8 +277,8 @@ describe("a second case", () => {
     ]);
     // And Ragnarok's own counter reaches its guarantee on its tenth.
     for (let i = 0; i < 8; i++)
-      expect(rarityOf((await openCase(sql, 7, "ragnarok-eve", now, undefined, rand)).item)).toBe("common");
-    const eveTenth = await openCase(sql, 7, "ragnarok-eve", now, undefined, rand);
+      expect(rarityOf((await openCase(sql, 7, "ragnarok-eve", now, rand)).item)).toBe("common");
+    const eveTenth = await openCase(sql, 7, "ragnarok-eve", now, rand);
     expect(["rare", "epic", "legendary"]).toContain(rarityOf(eveTenth.item));
   });
 
@@ -316,12 +288,8 @@ describe("a second case", () => {
       eve.items.find((i) => rarityOf(i) === "common" && i.slot === "hat")!,
       eve.items.find((i) => rarityOf(i) === "legendary")!,
       eve.items.find((i) => i.slot === "furniture")!,
-    ]) {
-      await give(sql, item.id, 2);
-      const before = await balance(sql);
-      const { wallet: after } = await sellItem(sql, 7, item.id, now);
-      expect(after.balance - before).toBe(VENDOR_COINS[rarityOf(item)]);
-    }
+    ])
+      expect(await vendorPays(sql, item, eve.id)).toBe(VENDOR_COINS[rarityOf(item)]);
   });
 
   test("sellDuplicates sells one case's spares only", async () => {
@@ -336,16 +304,6 @@ describe("a second case", () => {
     const held = Object.fromEntries((await bag(sql, 7)).map((r) => [r.item, r.count]));
     expect(held).toEqual({ [a!.id]: 1, [b!.id]: 1, [night.items[0]!.id]: 4 });
   });
-
-  test("selling the last worn Ragnarok copy takes it off the look", async () => {
-    const sql = await setup(0);
-    const pet = eve.items.find((i) => i.slot === "pet")!;
-    await give(sql, pet.id);
-    await wear(sql, { pet: pet.index });
-    expect((await sellItem(sql, 7, pet.id, now)).unworn).toBe(true);
-    const [row] = await sql.execute("SELECT look FROM users WHERE id = 7");
-    expect(JSON.parse((row as { look: string }).look).pet).toBe(0);
-  });
 });
 
 describe("case leaderboard", () => {
@@ -356,7 +314,8 @@ describe("case leaderboard", () => {
     await openCase(sql, 7, night.id, now);
     await openCase(sql, 7, nus.id, now);
     await openCase(sql, 7, eve.id, now);
-    await sellItem(sql, 7, won.item.id, now);
+    await give(sql, won.item.id);
+    await sellDuplicates(sql, 7, night.id, now);
     await rejects(openCase(sql, 7, "nope", now), "not_found");
     expect(await caseLeaderboard(sql)).toEqual([
       {
@@ -440,16 +399,16 @@ describe("a fourth case", () => {
   test("Julemarked keeps its own dry counter", async () => {
     const sql = await setup(5000);
     const rand = () => 0;
-    for (let i = 0; i < 9; i++) await openCase(sql, 7, "ragnarok-eve", now, undefined, rand);
-    expect(rarityOf((await openCase(sql, 7, "julemarked", now, undefined, rand)).item)).toBe("common");
+    for (let i = 0; i < 9; i++) await openCase(sql, 7, "ragnarok-eve", now, rand);
+    expect(rarityOf((await openCase(sql, 7, "julemarked", now, rand)).item)).toBe("common");
     const rows = await sql.execute("SELECT case_id, dry FROM case_dry WHERE user_id = 7 ORDER BY case_id");
     expect(rows).toEqual([
       { case_id: "julemarked", dry: 1 },
       { case_id: "ragnarok-eve", dry: 9 },
     ]);
     for (let i = 0; i < 8; i++)
-      expect(rarityOf((await openCase(sql, 7, "julemarked", now, undefined, rand)).item)).toBe("common");
-    const tenth = await openCase(sql, 7, "julemarked", now, undefined, rand);
+      expect(rarityOf((await openCase(sql, 7, "julemarked", now, rand)).item)).toBe("common");
+    const tenth = await openCase(sql, 7, "julemarked", now, rand);
     expect(["rare", "epic", "legendary"]).toContain(rarityOf(tenth.item));
   });
 
@@ -459,12 +418,8 @@ describe("a fourth case", () => {
       jul.items.find((i) => rarityOf(i) === "common" && i.slot === "hat")!,
       jul.items.find((i) => rarityOf(i) === "legendary")!,
       jul.items.find((i) => i.slot === "furniture")!,
-    ]) {
-      await give(sql, item.id, 2);
-      const before = await balance(sql);
-      const { wallet: after } = await sellItem(sql, 7, item.id, now);
-      expect(after.balance - before).toBe(VENDOR_COINS[rarityOf(item)]);
-    }
+    ])
+      expect(await vendorPays(sql, item, jul.id)).toBe(VENDOR_COINS[rarityOf(item)]);
   });
 
   test("sellDuplicates sells one case's spares only", async () => {
@@ -478,15 +433,5 @@ describe("a fourth case", () => {
     expect(out.wallet.balance).toBe(2 * VENDOR_COINS[rarityOf(a!)] + VENDOR_COINS[rarityOf(b!)]);
     const held = Object.fromEntries((await bag(sql, 7)).map((r) => [r.item, r.count]));
     expect(held).toEqual({ [a!.id]: 1, [b!.id]: 1, [eve.items[0]!.id]: 4 });
-  });
-
-  test("selling the last worn Julemarked copy takes it off the look", async () => {
-    const sql = await setup(0);
-    const pet = jul.items.find((i) => i.slot === "pet")!;
-    await give(sql, pet.id);
-    await wear(sql, { pet: pet.index });
-    expect((await sellItem(sql, 7, pet.id, now)).unworn).toBe(true);
-    const [row] = await sql.execute("SELECT look FROM users WHERE id = 7");
-    expect(JSON.parse((row as { look: string }).look).pet).toBe(0);
   });
 });
