@@ -414,7 +414,7 @@ export function sneezeAt(id: number, ms: number, pollen: number): number | null 
 
 /**
  * Winter on the Copenhagen calendar (1 is January). In these months the town is snowy by default:
- * delete this and `winterSnow` (and its one call in `web/src/game/sky.ts`) to switch it off.
+ * `winterSnow` (December snows all month on top).
  */
 export const WINTER_MONTHS: readonly number[] = [12, 1, 2];
 
@@ -423,19 +423,27 @@ export const isWinter = (ms: number): boolean => WINTER_MONTHS.includes(monthOf(
 
 /**
  * What the sky shows at `ms`: in winter, rain and storms fall as snow, and a dry day gets a light, gentle
- * snowfall (its cloud cover stays, so a clear day keeps its sun). Fog stays fog. Outside winter, as it is.
+ * snowfall (its cloud cover stays, so a clear day keeps its sun). Fog stays fog, except in December, when it
+ * snows over the whole town all month: at least a steady fall (0.4), fog included. The wind and the clouds stay
+ * real. Outside winter, as it is.
  */
 export function winterSnow(weather: Weather, ms: number): Weather {
   if (!isWinter(ms)) return weather;
   const snow = (intensity: number): Weather => ({ ...weather, kind: "snow", intensity });
   const { kind } = weather;
-  return typedSwitch(kind, {
+  const winter = typedSwitch(kind, {
     ...typedSwitchGroup(kind, ["drizzle", "rain", "storm"], () =>
       snow(Math.max(0.3, weather.intensity * 0.8)),
     ),
     ...typedSwitchGroup(kind, ["clear", "cloudy"], () => snow(0.25)),
     ...typedSwitchGroup(kind, ["fog", "snow"], () => weather),
   });
+  if (monthOf(ms) !== 12) return winter;
+  return {
+    ...winter,
+    kind: "snow",
+    intensity: winter.kind === "snow" ? Math.max(0.4, winter.intensity) : 0.4,
+  };
 }
 
 /** Whether the ground should be white: while it snows, and all winter (fog included). */

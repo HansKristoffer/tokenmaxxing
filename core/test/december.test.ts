@@ -1,15 +1,7 @@
 import { expect, test } from "bun:test";
-import {
-  DOORS,
-  decemberSnow,
-  doorDay,
-  doorOn,
-  giftLabel,
-  JULEFROKOST_MENU,
-  julefrokostOn,
-} from "../src/december.ts";
+import { DOORS, doorDay, doorOn, giftLabel, JULEFROKOST_MENU, julefrokostOn } from "../src/december.ts";
 import { itemById } from "../src/shop.ts";
-import { CALM, copenhagenToMs } from "../src/sky.ts";
+import { CALM, copenhagenToMs, winterSnow } from "../src/sky.ts";
 import { buffAt, SPECIALS, specialOn } from "../src/tavern.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
@@ -54,10 +46,11 @@ test("julefrokost is Friday and Saturday evenings in December, until Christmas",
 test("in December it snows whatever the real weather; not before", () => {
   const dec = cph("2026-12-10T12:00");
   for (const kind of ["clear", "cloudy", "fog", "drizzle", "rain", "storm"] as const) {
-    const w = decemberSnow({ ...CALM, kind, intensity: 0.2, windMs: 7 }, dec);
+    const w = winterSnow({ ...CALM, kind, intensity: 0.2, windMs: 7 }, dec);
     expect(w).toMatchObject({ kind: "snow", intensity: 0.4, windMs: 7 });
   }
-  expect(decemberSnow({ ...CALM, kind: "snow", intensity: 0.9 }, dec).intensity).toBe(0.9);
-  expect(decemberSnow({ ...CALM, kind: "fog", intensity: 0.5 }, cph("2026-11-30T12:00")).kind).toBe("fog");
-  expect(decemberSnow(CALM, cph("2027-01-02T12:00")).kind).toBe("clear");
+  expect(winterSnow({ ...CALM, kind: "snow", intensity: 0.9 }, dec).intensity).toBe(0.9);
+  expect(winterSnow({ ...CALM, kind: "fog", intensity: 0.5 }, cph("2026-11-30T12:00")).kind).toBe("fog");
+  // January is winter, but fog stays fog: the all-month snow is December's.
+  expect(winterSnow({ ...CALM, kind: "fog", intensity: 0.5 }, cph("2027-01-02T12:00")).kind).toBe("fog");
 });

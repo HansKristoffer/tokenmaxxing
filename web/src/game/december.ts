@@ -1,7 +1,7 @@
 /**
  * December in the 2D game (`core/src/december.ts`): julefrokost in the Tavern, its tables laid with a red runner,
  * plates and snaps, on Friday and Saturday evenings. The calendar is the HUD's (`hud/Julekalender.tsx`), the snow
- * is `decemberSnow` in `weatherNow`. On `skyNow()`, so `?sky=2026-12-11T19:00` shows the julefrokost. The 3D
+ * is `winterSnow` in `weatherNow`. On `skyNow()`, so `?sky=2026-12-11T19:00` shows the julefrokost. The 3D
  * spread is `render3d/rooms/julefrokost3d.ts`.
  */
 import { julefrokostOn } from "@tokenmaxxing/core/december.ts";

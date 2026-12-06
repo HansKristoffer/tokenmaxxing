@@ -1,4 +1,3 @@
-import { decemberSnow } from "@tokenmaxxing/core/december.ts";
 import { festiveFog } from "@tokenmaxxing/core/festive.ts";
 import {
   copenhagenToMs,
@@ -56,8 +55,8 @@ export function perMinute<T>(f: (ms: number) => T): () => T {
 let shown: { from: Weather; minute: number; weather: Weather } | null = null;
 
 /**
- * The weather on screen: the server's (or `?weather=`), with winter's snow rule applied (`winterSnow`), and
- * December's on top: snow all month, whatever the real weather (`decemberSnow`).
+ * The weather on screen: the server's (or `?weather=`), with winter's snow rule applied (`winterSnow`): snow all
+ * December, whatever the real weather.
  * Worked out again only when the server's changes, or the minute does (winter starts on a day).
  */
 export function weatherNow(): Weather {
@@ -65,7 +64,7 @@ export function weatherNow(): Weather {
   const at = skyNow();
   const minute = Math.floor(at / 60_000);
   if (shown?.from === from && shown.minute === minute) return shown.weather;
-  shown = { from, minute, weather: decemberSnow(winterSnow(from, at), at) };
+  shown = { from, minute, weather: winterSnow(from, at) };
   return shown.weather;
 }
 

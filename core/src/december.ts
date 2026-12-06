@@ -1,13 +1,12 @@
 /**
  * December in town, all on the world's clock: the julekalender (one door a day, 1 to 24 December, each with
  * the same gift for everyone: coins or something to wear), julefrokost in the Tavern on Friday and Saturday
- * evenings up to Christmas, and snow over the whole town all month, whatever the real weather does. The
+ * evenings up to Christmas (the snow over the whole town all month is `winterSnow`, `sky.ts`). The
  * doors opened are the server's (`server/src/town/julekalender.ts`); everything else here needs no state.
  */
 
 import { daysFrom, near } from "./holidays.ts";
 import { worldWall } from "./range.ts";
-import type { Weather } from "./sky.ts";
 
 // MARK: The julekalender
 
@@ -76,18 +75,6 @@ export function julefrokostOn(ms: number): boolean {
 /** Tonight's dish: the menu walked by the day of the month. */
 export const julefrokostDish = (ms: number): string =>
   JULEFROKOST_MENU[worldWall(ms).d % JULEFROKOST_MENU.length]!;
-
-// MARK: Snow
-
-/**
- * December's sky: snow over the whole town all month, whatever the real weather. A fall that's already
- * heavier stays as it is; fog, rain and dry days become a steady fall. The wind and the clouds stay real.
- */
-export function decemberSnow(weather: Weather, ms: number): Weather {
-  if (worldWall(ms).m !== 12) return weather;
-  const intensity = weather.kind === "snow" ? Math.max(0.4, weather.intensity) : 0.4;
-  return { ...weather, kind: "snow", intensity };
-}
 
 // MARK: Julemarked
 
