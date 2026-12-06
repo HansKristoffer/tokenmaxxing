@@ -672,28 +672,19 @@ const BACKS: (Back | null)[] = [
   },
 ];
 
-// The cases (indices from `CASE_BASE` and `NUSANTARA_BASE`) live in `case-body.ts`; sparse slots, looked up by index like the rest.
-Object.assign(OUTFITS, CASE_OUTFITS);
-Object.assign(HELD, CASE_HELD);
-Object.assign(BACKS, CASE_BACKS);
-// Ragnarok Eve (`case-ragnarok-body.ts`, indices from `RAGNAROK_BASE`) is merged the same way.
-Object.assign(OUTFITS, RAGNAROK_OUTFITS);
-Object.assign(HELD, RAGNAROK_HELD);
-Object.assign(BACKS, RAGNAROK_BACKS);
-// And the Julemarked (`case-julemarked-body.ts`, indices from `JULEMARKED_BASE`).
-Object.assign(OUTFITS, JULEMARKED_OUTFITS);
-Object.assign(HELD, JULEMARKED_HELD);
-Object.assign(BACKS, JULEMARKED_BACKS);
-// The Julemarked coin stalls' (`julemarked-stall-wear.ts`, indices from `STALL_BASE`).
-Object.assign(OUTFITS, STALL_OUTFITS);
-Object.assign(HELD, STALL_HELD);
-Object.assign(BACKS, STALL_BACKS);
-// The pond treasures (`fishing-loot.ts`, indices from `FISHING_BASE`) too.
-Object.assign(HELD, FISHING_HELD);
-Object.assign(BACKS, FISHING_BACKS);
-// And the prestige tracks' (`prestige.ts`, indices from `PRESTIGE_BASE`).
-Object.assign(OUTFITS, PRESTIGE_OUTFITS);
-Object.assign(BACKS, PRESTIGE_BACKS);
+// The packs, each from its own base index: the cases (`case-body.ts`), Ragnarok Eve, the Julemarked, its coin
+// stalls, the pond treasures and the prestige tracks. Sparse slots, looked up by index like the rest.
+Object.assign(OUTFITS, CASE_OUTFITS, RAGNAROK_OUTFITS, JULEMARKED_OUTFITS, STALL_OUTFITS, PRESTIGE_OUTFITS);
+Object.assign(HELD, CASE_HELD, RAGNAROK_HELD, JULEMARKED_HELD, STALL_HELD, FISHING_HELD);
+Object.assign(
+  BACKS,
+  CASE_BACKS,
+  RAGNAROK_BACKS,
+  JULEMARKED_BACKS,
+  STALL_BACKS,
+  FISHING_BACKS,
+  PRESTIGE_BACKS,
+);
 
 function drawBack(p: Pen, i: number, view: View, pose: Pose, layer: "behind" | "front", flip: boolean): void {
   const b = BACKS[i];
