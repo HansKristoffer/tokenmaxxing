@@ -56,12 +56,11 @@ test("the Cosmic aura draws something on every frame, inside its 28x28 canvas, a
 });
 
 test("every Cosmic wearable has its 3D builder under the right key", async () => {
-  const { HAT_BUILDERS, BACK_BUILDERS, OUTFIT_BUILDERS } = await import("../src/render3d/people/gear3d.ts");
-  const { AURA_BUILDERS } = await import("../src/render3d/people/gear3dAura.ts");
-  expect(HAT_BUILDERS[named("hat").name]).toBeTypeOf("function");
-  expect(BACK_BUILDERS[named("back").name]).toBeTypeOf("function");
-  expect(AURA_BUILDERS[named("aura").name]).toBeTypeOf("function");
-  expect(OUTFIT_BUILDERS[INDEX]).toBeTypeOf("function");
+  const { hatModel, backModel, outfitModel, auraModel } = await import("../src/render3d/people/gear3d.ts");
+  expect(hatModel(named("hat").index)?.build).toBeTypeOf("function");
+  expect(backModel(named("back").index)).toBeTypeOf("function");
+  expect(auraModel(named("aura").index)).toBeTypeOf("function");
+  expect(outfitModel(INDEX)).toBeTypeOf("function");
 });
 
 test("a character in the whole Cosmic set builds and animates", async () => {

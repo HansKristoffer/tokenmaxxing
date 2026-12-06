@@ -18,21 +18,19 @@ test("a pet index is the pond's from 600, two of them, and no other range is dis
   expect(pets.map((p) => speciesAt(p.index))).toEqual([...POND_PET_SPECIES]);
 });
 
-test("every pond treasure has its 3D builder, under its name", async () => {
-  const { HAT_BUILDERS, FACE_BUILDERS, HELD_BUILDERS, BACK_BUILDERS } =
+test("every pond treasure has its 3D builder", async () => {
+  const { hatModel, faceModel, heldModel, backModel, auraModel } =
     await import("../src/render3d/people/gear3d.ts");
-  const { AURA_BUILDERS } = await import("../src/render3d/people/gear3dAura.ts");
-  const { COVERS_HAIR } = await import("../src/render3d/people/gear3dHead.ts");
   for (const item of FISHING_ITEMS) {
     const where = `${item.slot}: ${item.name}`;
     if (item.slot === "hat") {
-      expect(HAT_BUILDERS[item.name], where).toBeTypeOf("function");
-      expect(COVERS_HAIR.has(item.name), `${where} covers the hair`).toBe(true);
+      expect(hatModel(item.index)?.build, where).toBeTypeOf("function");
+      expect(hatModel(item.index)?.coversHair === true, `${where} covers the hair`).toBe(true);
     }
-    if (item.slot === "glasses") expect(FACE_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "held") expect(HELD_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "back") expect(BACK_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "aura") expect(AURA_BUILDERS[item.name], where).toBeTypeOf("function");
+    if (item.slot === "glasses") expect(faceModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "held") expect(heldModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "back") expect(backModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "aura") expect(auraModel(item.index), where).toBeTypeOf("function");
     if (item.slot === "pet") expect(speciesAt(item.index), where).toBeDefined();
   }
 });

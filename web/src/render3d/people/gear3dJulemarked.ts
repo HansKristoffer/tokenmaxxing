@@ -1,7 +1,7 @@
 /**
  * The Julemarked case's hats, glasses and held things in 3D (`core/src/case-julemarked.ts`: four hats, three glasses,
- * five things held). Loaded by `gear3d.ts`, it adds its builders to the shop's `HAT_BUILDERS` / `FACE_BUILDERS` /
- * `HELD_BUILDERS` by item name and pulls in the body half (`gear3dJulemarkedBody.ts`: outfits and back items). Frames are
+ * five things held), added to `GEAR` by item id; the body half (`gear3dJulemarkedBody.ts`: outfits and back items)
+ * adds its own. Frames are
  * those of `gear3dHead.ts` (origin at the skull's centre, +z the face, +y up) and `gear3dBody.ts` (held: origin at the
  * hand, +z away from the body). Sharp and blocky: boxes and stepped boxes only. Wool, paper and candlelight, with glowing
  * bulbs and flames, and things that move (a tip that sways, a flame that flickers, steam, breath). These are the case's
@@ -10,9 +10,8 @@
  */
 import * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";
-import "./gear3dJulemarkedBody.ts";
-import { HELD_BUILDERS, type HeldBuilder } from "./gear3dBody.ts";
-import { COVERS_HAIR, EYE_Y, eyeAt, FACE_BUILDERS, HAT_BUILDERS, lit, see, sign } from "./gear3dHead.ts";
+import { EYE_Y, eyeAt, lit, see, sign } from "./gear3dHead.ts";
+import { addGear, type GearTable } from "./gearModels.ts";
 import { boxRing, isVox, roundAt } from "./voxgear.ts";
 
 const RED = "#b8302c";
@@ -236,13 +235,16 @@ function luciaKrone(m: Model, c: Ticker): void {
   );
 }
 
-Object.assign(HAT_BUILDERS, {
-  Nissehue: nissehue,
-  Pomponhue: pomponhue,
-  Grankrans: grankrans,
-  "Lucia-krone": luciaKrone,
+addGear({
+  // Nissehue
+  "hat.800": { coversHair: true, build: nissehue },
+  // Pomponhue
+  "hat.801": { coversHair: true, build: pomponhue },
+  // Grankrans
+  "hat.802": grankrans,
+  // Lucia-krone
+  "hat.803": luciaKrone,
 });
-for (const n of ["Nissehue", "Pomponhue"]) COVERS_HAIR.add(n);
 
 /** A square frame, `w` by `h`, of bars `t` thick, round the middle of `e`. */
 function frame(e: Model, w: number, h: number, t: number, color: Paint, z = 0): void {
@@ -258,9 +260,10 @@ function arms(m: Model, color: string, y = EYE_Y): void {
   for (const s of [-1, 1]) bx(m, s * x, y + 0.005, 0.1, 0.014, 0.014, 0.2, color);
 }
 
-Object.assign(FACE_BUILDERS, {
+addGear({
   // Rosy cheeks and a puff of cold breath that drifts off the mouth.
-  "Kolde kinder": (m: Model, c: Ticker) => {
+  // Kolde kinder
+  "glasses.800": (m: Model, c: Ticker) => {
     const z = isVox(m) ? 0.25 : 0.268;
     sign(
       m,
@@ -301,7 +304,8 @@ Object.assign(FACE_BUILDERS, {
     });
   },
   // Square frames made of a string of bulbs that chase one another in red, gold, blue and green.
-  "Julelys-briller": (m: Model, c: Ticker) => {
+  // Julelys-briller
+  "glasses.801": (m: Model, c: Ticker) => {
     const cols = ["#ff4a3a", "#ffd24a", "#4aa8ff", "#5cff7a"];
     const bulbs: { mat: THREE.MeshBasicMaterial; mesh: THREE.Mesh; i: number }[] = [];
     for (const s of [-1, 1] as const) {
@@ -331,7 +335,8 @@ Object.assign(FACE_BUILDERS, {
     });
   },
   // Gold rims, a pair of huge fluffy white brows that wiggle.
-  Nissebriller: (m: Model, c: Ticker) => {
+  // Nissebriller
+  "glasses.802": (m: Model, c: Ticker) => {
     const brows: Model[] = [];
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
@@ -404,9 +409,10 @@ const held = (h: Model, z: number, scale = 1.3): Model => {
 };
 
 // biome-ignore format: a catalogue reads best one to a line
-const HELD: Record<string, HeldBuilder> = {
+const HELD: GearTable = {
   // A cream mug with a red band and a handle, wine-dark gløgg, a cinnamon stick, an orange slice and rising steam.
-  "Gløgg mug": (h, tick) => {
+  // Gløgg mug
+  "held.800": (h, tick) => {
     const g = held(h, 0.06);
     bx(g, 0, 0.05, 0, 0.1, 0.1, 0.1, CREAM);
     bx(g, 0, 0.035, 0, 0.104, 0.032, 0.104, RED);
@@ -435,7 +441,8 @@ const HELD: Record<string, HeldBuilder> = {
     tick((t) => spark.scale.setScalar(Math.max(0.1, Math.sin(t * 3.4) ** 3 * 1.5)));
   },
   // A paper cone with a red stripe, a heap of glazed almonds with sugar glints.
-  "Brændte mandler": (h, tick) => {
+  // Brændte mandler
+  "held.801": (h, tick) => {
     const g = held(h, 0.06);
     const bag = g.part([0, 0, 0]);
     bag.rotation.z = 0.08;
@@ -488,7 +495,8 @@ const HELD: Record<string, HeldBuilder> = {
     );
   },
   // A big plate of golden puffs dusted with sugar, a dollop of jam and drifting powdered sugar.
-  Æbleskiver: (h, tick) => {
+  // Æbleskiver
+  "held.802": (h, tick) => {
     const g = held(h, 0.11);
     bx(g, 0, 0.006, 0, 0.27, 0.012, 0.27, RED);
     bx(g, 0, 0.016, 0, 0.24, 0.012, 0.24, CREAM);
@@ -513,7 +521,8 @@ const HELD: Record<string, HeldBuilder> = {
     tick((t) => gl.scale.setScalar(Math.max(0.1, Math.sin(t * 2.6) ** 3 * 1.4)));
   },
   // A red tin with a heart band, its lid ajar, pepper nuts spilling out and rolling down its front.
-  "Pebernød tin": (h, tick) => {
+  // Pebernød tin
+  "held.803": (h, tick) => {
     const g = held(h, 0.06);
     bx(g, 0, 0.055, 0, 0.13, 0.11, 0.13, RED);
     bx(g, 0, 0.01, 0, 0.136, 0.02, 0.136, CREAM_DARK);
@@ -547,7 +556,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // A bun of roast pork with a glistening amber crackling, in a torn paper sleeve.
-  Flæskestegssandwich: (h, tick) => {
+  // Flæskestegssandwich
+  "held.804": (h, tick) => {
     const g = held(h, 0.08);
     const s = g.part([0, 0, 0]);
     s.rotation.x = -0.15;
@@ -585,4 +595,4 @@ const HELD: Record<string, HeldBuilder> = {
     );
   },
 };
-Object.assign(HELD_BUILDERS, HELD);
+addGear(HELD);

@@ -37,7 +37,7 @@ const { Agustusan3d } = await import("../src/render3d/town/agustusan3d.ts");
 const { NPC_SPRITES } = await import("../src/art/festive-npc.ts");
 const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
 const { itemFrame } = await import("../src/art/characters.ts");
-const { COVERS_HAIR, HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
+const { hatModel } = await import("../src/render3d/people/gear3d.ts");
 const { festiveNpcAt } = await import("../src/game/festive-npc.ts");
 
 const map = world.map;
@@ -67,8 +67,8 @@ test("pak budi has a sprite and a model, and a peci hat the shop sells", () => {
   expect(hats.length).toBe(2);
   for (const c of hats) {
     expect(itemFrame(c), c.name).not.toBeNull();
-    expect(HAT_BUILDERS[c.name], c.name).toBeDefined();
-    expect(COVERS_HAIR.has(c.name), c.name).toBe(true);
+    expect(hatModel(c.index)?.build, c.name).toBeDefined();
+    expect(hatModel(c.index)?.coversHair === true, c.name).toBe(true);
   }
 });
 

@@ -29,19 +29,19 @@ test("a pet index is the Night Market's from 300, the Nusantara's from 400, and 
   expect(speciesAt(1)).toBe("duck");
 });
 
-test("every Nusantara cosmetic has its 3D builder, under its name or its look index", async () => {
-  const { HAT_BUILDERS, FACE_BUILDERS, HELD_BUILDERS, BACK_BUILDERS, OUTFIT_BUILDERS, outfitColours } =
+test("every Nusantara cosmetic has its 3D builder", async () => {
+  const { hatModel, faceModel, heldModel, backModel, outfitModel, outfitColours } =
     await import("../src/render3d/people/gear3d.ts");
-  const { AURA_BUILDERS } = await import("../src/render3d/people/gear3dAura.ts");
+  const { auraModel } = await import("../src/render3d/people/gear3d.ts");
   for (const item of NUSANTARA_ITEMS) {
     const where = `${item.slot}: ${item.name}`;
-    if (item.slot === "hat") expect(HAT_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "glasses") expect(FACE_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "held") expect(HELD_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "back") expect(BACK_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "aura") expect(AURA_BUILDERS[item.name], where).toBeTypeOf("function");
+    if (item.slot === "hat") expect(hatModel(item.index)?.build, where).toBeTypeOf("function");
+    if (item.slot === "glasses") expect(faceModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "held") expect(heldModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "back") expect(backModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "aura") expect(auraModel(item.index), where).toBeTypeOf("function");
     if (item.slot === "outfit") {
-      expect(OUTFIT_BUILDERS[item.index], where).toBeTypeOf("function");
+      expect(outfitModel(item.index), where).toBeTypeOf("function");
       // Not the shop's default colours: the outfit has its own.
       expect(outfitColours(item.index).outfit[0]).not.toBe(outfitColours(0).outfit[0]);
     }

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { lootById } from "@tokenmaxxing/core/loot.ts";
 import { LOOT_HATS as pixelHats } from "../src/art/loot.ts";
 import { Model } from "../src/render3d/kit/kit.ts";
-import { HAT_BUILDERS } from "../src/render3d/people/gear3dHead.ts";
+import { hatModel } from "../src/render3d/people/gear3d.ts";
 import { vpart } from "../src/render3d/people/voxgear.ts";
 import { CLOTHES } from "../src/render3d/shops/clothes-items.ts";
 
@@ -34,7 +34,7 @@ test("the crown fits smooth and voxel heads and its golden sparks orbit", () => 
   for (const voxel of [false, true]) {
     const root = voxel ? vpart(new Model()) : new Model();
     const ticks: ((t: number) => void)[] = [];
-    HAT_BUILDERS["Mirage Crown"]!(root, {
+    hatModel(lootById("hat.31")!.index)!.build!(root, {
       skin: "#f0c49c",
       hair: "#754b34",
       outfit: ["#fff", "#ddd"],

@@ -63,19 +63,17 @@ test("the aura draws something on every frame, inside its 28x28 canvas, and move
   expect(new Set(seen).size).toBeGreaterThan(1);
 });
 
-test("every wearable has its 3D builder, under its name or look index", async () => {
-  const { HAT_BUILDERS, BACK_BUILDERS, OUTFIT_BUILDERS } = await import("../src/render3d/people/gear3d.ts");
-  const { AURA_BUILDERS } = await import("../src/render3d/people/gear3dAura.ts");
-  const { COVERS_HAIR } = await import("../src/render3d/people/gear3dHead.ts");
+test("every wearable has its 3D builder", async () => {
+  const { hatModel, backModel, outfitModel, auraModel } = await import("../src/render3d/people/gear3d.ts");
   for (const item of mine) {
     const where = `${item.slot}: ${item.name}`;
     if (item.slot === "hat") {
-      expect(HAT_BUILDERS[item.name], where).toBeTypeOf("function");
-      expect(COVERS_HAIR.has(item.name), `${where} covers the hair`).toBe(true);
+      expect(hatModel(item.index)?.build, where).toBeTypeOf("function");
+      expect(hatModel(item.index)?.coversHair === true, `${where} covers the hair`).toBe(true);
     }
-    if (item.slot === "outfit") expect(OUTFIT_BUILDERS[item.index], where).toBeTypeOf("function");
-    if (item.slot === "back") expect(BACK_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "aura") expect(AURA_BUILDERS[item.name], where).toBeTypeOf("function");
+    if (item.slot === "outfit") expect(outfitModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "back") expect(backModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "aura") expect(auraModel(item.index), where).toBeTypeOf("function");
   }
 });
 

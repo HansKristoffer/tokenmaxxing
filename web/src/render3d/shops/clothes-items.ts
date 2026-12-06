@@ -10,14 +10,17 @@ import { FREE_OUTFITS, ITEMS, itemById, MERCH } from "@tokenmaxxing/core/shop.ts
 import { type Model, ticks } from "../kit/kit.ts";
 import { Avatar, type Look } from "../people/avatar.ts";
 import {
+  backModel,
   FREE_OUTFIT_NAMES,
+  faceModel,
+  hatModel,
+  heldModel,
   type Look2D,
   type LookOptions,
   lookFrom2D,
   voxelHatLift,
 } from "../people/gear3d.ts";
-import { BACK_BUILDERS, HELD_BUILDERS } from "../people/gear3dBody.ts";
-import { band, FACE_BUILDERS, HAT_BUILDERS } from "../people/gear3dHead.ts";
+import { band } from "../people/gear3dHead.ts";
 import { merchProp } from "../people/merch3d.ts";
 import { VoxModel } from "../people/voxgear.ts";
 
@@ -133,13 +136,15 @@ const previewContext = (m: Model) => ({
 });
 
 /** The three hats the avatar draws itself, redrawn for a display head. */
-const OWN_HATS: Record<string, (h: Model) => void> = {
-  Beanie: (h) => {
+const OWN_HATS: Record<number, (h: Model) => void> = {
+  // Beanie
+  1: (h) => {
     h.ball(0.27, "#d8553f", [0, 0.06, 0], [1, 0.85, 1], 16);
     h.cyl(0.275, 0.07, "#a8402f", [0, -0.01, 0], 0.275, 16);
     h.ball(0.05, "#f4efe4", [0, 0.28, 0]);
   },
-  Headphones: (h) => {
+  // Headphones
+  2: (h) => {
     for (let step = 0; step <= 8; step++) {
       const angle = (step / 8) * Math.PI;
       h.box(
@@ -155,7 +160,8 @@ const OWN_HATS: Record<string, (h: Model) => void> = {
       cup.rotation.z = Math.PI / 2;
     }
   },
-  Crown: (h) => {
+  // Crown
+  3: (h) => {
     band(h, "#f5c842", 0.2, 0.1, 0.2);
     for (let point = 0; point < 5; point++) {
       const angle = (point / 5) * Math.PI * 2;
@@ -165,40 +171,42 @@ const OWN_HATS: Record<string, (h: Model) => void> = {
   },
 };
 
-export function hatPreview(name: string): Model {
+/** `hat.240`, Santa's, whose low band needs a little more room on the solid display head. */
+const SANTA_HAT = 240;
+
+export function hatPreview(index: number): Model {
   const m = new VoxModel();
   const head = bust(m);
   // Match the worn voxel hat's position relative to the top of the head. The mannequin head is larger than an
   // avatar head and the builder frame here is unscaled. The constants are the voxel head fit in `headFit`
   // (gear3d.ts): 0.1575 plus 0.025, the top at 0.36 and a scale of 0.63.
-  const lift = voxelHatLift(name);
-  // Santa's low band needs a little more room on the solid display head.
-  const santaRoom = name === "Santa hat" ? 0.025 : 0;
+  const lift = voxelHatLift(index);
+  const santaRoom = index === SANTA_HAT ? 0.025 : 0;
   const previewLift = lift ? Math.max(0, 0.239 + (0.1825 + lift - 0.36) / 0.63) + santaRoom : 0;
   const hat = head.part([0, previewLift, 0]);
   hat.name = "hat-preview-gear";
-  (OWN_HATS[name] ?? HAT_BUILDERS[name])?.(hat, previewContext(m));
+  (OWN_HATS[index] ?? hatModel(index)?.build)?.(hat, previewContext(m));
   return m;
 }
 
-function facePreview(name: string): Model {
+function facePreview(index: number): Model {
   const m = new VoxModel();
   const head = bust(m);
-  FACE_BUILDERS[name]?.(head.part(), previewContext(m));
+  faceModel(index)?.(head.part(), previewContext(m));
   return m;
 }
 
-function heldPreview(name: string): Model {
+function heldPreview(index: number): Model {
   const m = new VoxModel();
   m.cyl(0.14, 0.04, "#3a3040", [0, 0, 0], 0.14, 12);
   const h = m.part([0, 0.1, 0]);
   h.scale.setScalar(2.6);
-  HELD_BUILDERS[name]?.(h, (fn) => alive(m, fn));
+  heldModel(index)?.(h, (fn) => alive(m, fn));
   return m;
 }
 
 /** A torso seen from behind with the item on its back (the builders draw on the back face, `z = -0.1`). */
-function backPreview(name: string): Model {
+function backPreview(index: number): Model {
   const m = new VoxModel();
   const turn = m.part([0, 0, 0], Math.PI);
   turn.cyl(0.16, 0.03, "#3a3040", [0, 0, 0], 0.16, 12);
@@ -206,7 +214,7 @@ function backPreview(name: string): Model {
   const frame = turn.part([0, 0.1, 0]);
   frame.scale.set(1.05, 1.2, 0.9);
   frame.box([0.3, 0.26, 0.2], MANNEQUIN.skin, [0, 0.22, 0], 0.03);
-  BACK_BUILDERS[name]?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false)));
+  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false)));
   return m;
 }
 
@@ -264,13 +272,13 @@ function previewOf(r: ClothesRow): () => Model {
     case "outfit":
       return () => outfitPreview(r.index);
     case "hat":
-      return () => hatPreview(r.name);
+      return () => hatPreview(r.index);
     case "glasses":
-      return () => facePreview(r.name);
+      return () => facePreview(r.index);
     case "held":
-      return () => heldPreview(r.name);
+      return () => heldPreview(r.index);
     case "back":
-      return () => backPreview(r.name);
+      return () => backPreview(r.index);
   }
 }
 

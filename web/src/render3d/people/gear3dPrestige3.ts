@@ -1,14 +1,13 @@
 /**
  * Prestige track 3's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Voidwalker, obsidian and magenta.
- * Loaded by `gear3dPrestige.ts`, it adds the hat to `HAT_BUILDERS` by item name and pulls in the body
- * (`gear3dPrestige3Body.ts`: the armour and the Rift mantle) and aura (`gear3dPrestige3Aura.ts`) halves. Same frames as
+ * This file adds the hat to `GEAR`; the body (`gear3dPrestige3Body.ts`: the armour and the Rift mantle) and aura
+ * (`gear3dPrestige3Aura.ts`) halves add theirs. Same frames as
  * `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel head draws
  * every ball as a cube.
  */
 import type { Model } from "../kit/kit.ts";
-import "./gear3dPrestige3Aura.ts";
-import "./gear3dPrestige3Body.ts";
-import { band, COVERS_HAIR, type Ctx, dome, HAT_BUILDERS, lit, ring, see } from "./gear3dHead.ts";
+import { band, type Ctx, dome, lit, ring, see } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox } from "./voxgear.ts";
 
 const OBSIDIAN = "#241a33";
@@ -68,5 +67,7 @@ function visorHat(m: Model, c: Ctx): void {
   });
 }
 
-Object.assign(HAT_BUILDERS, { "Event-horizon visor": visorHat });
-COVERS_HAIR.add("Event-horizon visor");
+addGear({
+  // Event-horizon visor
+  "hat.702": { coversHair: true, build: visorHat },
+});

@@ -1,10 +1,5 @@
-/**
- * The pond treasures' body gear in 3D (`core/src/fishing-loot.ts`): the golden rod held in the hand and the tackle box
- * worn on the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dFishing.ts`, it
- * adds its builders to the shop's `HELD_BUILDERS` / `BACK_BUILDERS` under their names.
- */
-import { BACK_BUILDERS, type BackBuilder, HELD_BUILDERS, type HeldBuilder } from "./gear3dBody.ts";
 import { lit, ring } from "./gear3dHead.ts";
+import { addGear, type GearTable } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const GOLD = "#f2c230";
@@ -23,10 +18,11 @@ const BRASS = "#d9a441";
 const BLACK = "#2b2f36";
 
 // biome-ignore format: a catalogue reads best one to a line
-const HELD: Record<string, HeldBuilder> = {
+const HELD: GearTable = {
   // Golden rod: a gold rod held at a slant, a cork grip, a reel with a crank, gold guides and a thin line hanging off the
   // tip to a small red and white bobber. The line sways, the bobber bobs and a glint runs up the blank.
-  "Golden rod": (h, tick) => {
+  // Golden rod
+  "held.600": (h, tick) => {
     // The rod leans forward and up from the hand; each section of the blank bends a little more, so it arcs.
     const lean = 0.9;
     const bends = [0, 0.1, 0.14];
@@ -92,7 +88,7 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
 };
-Object.assign(HELD_BUILDERS, HELD);
+addGear(HELD);
 
 /** A lure on a short line, hung from the pivot of `p` (cube units: down is negative). */
 function hung(p: VoxModel, kind: "spoon" | "jig"): void {
@@ -111,11 +107,12 @@ function hung(p: VoxModel, kind: "spoon" | "jig"): void {
 }
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Tackle box pack: a green-teal metal tackle box on the back, ribbed, with brass corners, two steel latches, a black
   // carrying handle across the top and a fish sticker on the lid. Two lures dangle off its sides; walking sets them
   // swinging and rattles the lid.
-  "Tackle box pack": (b, tick) => {
+  // Tackle box pack
+  "back.600": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders, down the chest.
     for (const s of [-1, 1]) {
@@ -178,4 +175,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

@@ -19,37 +19,55 @@ import { HAIRS, OUTFITS, PANTS, SKINS } from "../../art/palette.ts";
 import { wardrobePalette } from "../../art/wardrobe.ts";
 import { Model, tint } from "../kit/kit.ts";
 import { Avatar, type Gear, type Look } from "./avatar.ts";
-import {
-  BACK_BUILDERS,
-  type BodyCtx,
-  HELD_BUILDERS,
-  type MerchLook,
-  merchCap,
-  merchTop,
-  OUTFIT_BUILDERS,
-} from "./gear3dBody.ts";
-// The Night Market case adds its builders to the tables above when it loads.
+import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
+import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
+import { GEAR, type HatModel } from "./gearModels.ts";
+// Every file that adds models to `GEAR` (`addGear`), so a look finds them all.
+import "./gear3dAura.ts";
 import "./gear3dCase.ts";
-// So does the Nusantara case.
-import "./gear3dNusantara.ts";
-// The Ragnarok Eve case (look indices 500 and up) does the same.
-import "./gear3dRagnarok.ts";
-// The Julemarked case (look indices 800 and up) does the same.
-import "./gear3dJulemarked.ts";
-// And the Julemarked's coin stalls (look indices 900 and up).
-import "./gear3dJulemarkedStall.ts";
-// The pond treasures (look indices 600 and up, only fishing turns them up) too.
 import "./gear3dFishing.ts";
-// And the prestige tracks' (look indices 700 and up, earned in a prestige run).
-import "./gear3dPrestige.ts";
-import { AURA_BUILDERS } from "./gear3dAura.ts";
-import { COVERS_HAIR, type Ctx, FACE_BUILDERS, HAT_BUILDERS, lit, ring, see } from "./gear3dHead.ts";
+import "./gear3dFishingAura.ts";
+import "./gear3dFishingBody.ts";
+import "./gear3dJulemarked.ts";
+import "./gear3dJulemarkedAura.ts";
+import "./gear3dJulemarkedBody.ts";
+import "./gear3dJulemarkedStall.ts";
+import "./gear3dNusantara.ts";
+import "./gear3dPrestige1.ts";
+import "./gear3dPrestige1Aura.ts";
+import "./gear3dPrestige1Body.ts";
+import "./gear3dPrestige2.ts";
+import "./gear3dPrestige2Aura.ts";
+import "./gear3dPrestige2Body.ts";
+import "./gear3dPrestige3.ts";
+import "./gear3dPrestige3Aura.ts";
+import "./gear3dPrestige3Body.ts";
+import "./gear3dPrestige4.ts";
+import "./gear3dPrestige4Aura.ts";
+import "./gear3dPrestige4Body.ts";
+import "./gear3dPrestige5.ts";
+import "./gear3dPrestige5Aura.ts";
+import "./gear3dPrestige5Body.ts";
+import "./gear3dRagnarok.ts";
+import "./gear3dRagnarokAura.ts";
+import "./gear3dRagnarokBody.ts";
+import "./halloween-hats.ts";
+import "./midsommerHats.ts";
+import "./paaske-hats3d.ts";
 import { prestigeLabelHtml } from "./prestige-label.ts";
 import type { Hat, Look as VLook } from "./voxel.ts";
 import { U, vpart } from "./voxgear.ts";
 
-export { BACK_BUILDERS, HELD_BUILDERS, OUTFIT_BUILDERS } from "./gear3dBody.ts";
-export { FACE_BUILDERS, HAT_BUILDERS } from "./gear3dHead.ts";
+/** A worn item's 3D model, by its slot's index (`GEAR` in `gearModels.ts`). A hat's bare builder is a `HatModel`. */
+export const hatModel = (index: number): HatModel | undefined => {
+  const model = GEAR[`hat.${index}`];
+  return typeof model === "function" ? { build: model } : model;
+};
+export const faceModel = (index: number) => GEAR[`glasses.${index}`];
+export const heldModel = (index: number) => GEAR[`held.${index}`];
+export const backModel = (index: number) => GEAR[`back.${index}`];
+export const auraModel = (index: number) => GEAR[`aura.${index}`];
+export const outfitModel = (index: number) => GEAR[`outfit.${index}`];
 
 /** A saved 2D look: the fields of `core/src/world.ts` `Look` that dress a character. */
 export interface Look2D {
@@ -89,43 +107,8 @@ const BUILT_HEIGHT = 0.95;
 /** Hats the avatar already draws itself. */
 const BASE_HATS: Record<number, Hat> = { 1: "beanie", 2: "headphones", 3: "crown" };
 
-// These builders put a narrow crown or a flat brim partway down the round head. On a voxel head the
-// hair is a full-width cube, so it otherwise protrudes through the brim and hides the crown's base.
-// Helmets, headbands and crowns wrap the head instead and must keep their original fit.
-const VOXEL_HAT_LIFT: Record<string, number> = {
-  "Top hat": 0.09,
-  "Tinfoil hat": 0.11,
-  "Ship-it party hat": 0.11,
-  "Danish flag cap": 0.12,
-  Julehue: 0.19,
-  "Prompt chef toque": 0.11,
-  "Cowboy coder hat": 0.1,
-  "Pirate tricorn": 0.12,
-  "Borrowed-token tricorn": 0.12,
-  "Smørrebrød hat": 0.05,
-  "PhD mortarboard": 0.06,
-  "Archmage hat": 0.1,
-  "Prompt wizard hat": 0.1,
-  "Release party hat": 0.11,
-  Nytårshat: 0.11,
-  "Spaghetti chef's toque": 0.11,
-  "Friday deploy stetson": 0.1,
-  "Santa hat": 0.17,
-  "Midnight top hat": 0.09,
-  "Kransekage hat": 0.15,
-  "429 bucket hat": 0.13,
-  "Lucky lure hat": 0.19,
-  "Hourglass hat": 0.12,
-  "Lego brick hat": 0.05,
-  "Gløgg mug hat": 0.05,
-  "Straw kasa": 0.09,
-  "Witch hat": 0.08,
-  Heksehat: 0.11,
-  "Strå-hat": 0.11,
-};
-
-/** Extra head-local height used by a named hat on a voxel avatar. */
-export const voxelHatLift = (name: string): number => VOXEL_HAT_LIFT[name] ?? 0;
+/** Extra head-local height for hat `index` on a voxel avatar (`HatModel.lift`). */
+export const voxelHatLift = (index: number): number => hatModel(index)?.lift ?? 0;
 
 /** The names the 2D game gives outfits that are only colours (0-7 are free; the rest are named in the catalogue). */
 export const FREE_OUTFIT_NAMES = [
@@ -261,7 +244,7 @@ class Dress implements Gear {
     // The head: a hat (or the company cap), then the face piece. Builders draw for a round head 0.5 across
     // with its centre at the origin; `VOXEL_FIT` scales and moves that frame onto the voxel head. The frames draw
     // blocks (`voxgear.ts`) however the builder asks for a ball or a cone.
-    const hatLift = !(merch && worn.merch.cap) && worn.hat ? voxelHatLift(worn.hat.name) : 0;
+    const hatLift = !(merch && worn.merch.cap) && worn.hat ? voxelHatLift(worn.hat.index) : 0;
     const hat = vpart(a.head, [0, fit.y + fit.lift + hatLift, 0]);
     hat.name = "hat-gear";
     hat.scale.setScalar(fit.scale);
@@ -269,12 +252,12 @@ class Dress implements Gear {
     face.scale.set(fit.scale * fit.wide, fit.scale, fit.scale);
     if (merch && worn.merch.cap) merchCap(hat, merch);
     else {
-      const build = worn.hat && !BASE_HATS[l.hat ?? 0] ? HAT_BUILDERS[worn.hat.name] : undefined;
+      const build = worn.hat && !BASE_HATS[l.hat ?? 0] ? hatModel(worn.hat.index)?.build : undefined;
       build?.(hat, ctx);
     }
     // Voxel folk wear these two drawn in cubes (`lookFrom2D` sets them on the look).
     const own = worn.glasses && VOXEL_FACE[worn.glasses.name];
-    if (worn.glasses && !own) FACE_BUILDERS[worn.glasses.name]?.(face, ctx);
+    if (worn.glasses && !own) faceModel(worn.glasses.index)?.(face, ctx);
 
     // The body, in the frame the builders know (a torso 0.3 wide, floor-up 0.22 to 0.48), stretched over the
     // blocky torso.
@@ -290,11 +273,11 @@ class Dress implements Gear {
         tick,
       };
       if (merch && worn.merch.top) merchTop(body, merch, worn.merch.hoodie);
-      else OUTFIT_BUILDERS[l.outfit]?.(body);
+      else outfitModel(l.outfit)?.(body);
       if (worn.back) {
         const back = vpart(chest, [0, 8 * U, -2 * U]);
         back.name = "back";
-        BACK_BUILDERS[worn.back.name]?.(back, tick);
+        backModel(worn.back.index)?.(back, tick);
       }
     }
 
@@ -306,11 +289,11 @@ class Dress implements Gear {
       hand.name = "held";
       return hand;
     };
-    if (worn.held) HELD_BUILDERS[worn.held.name]?.(heldIn(), (fn) => tick((t) => fn(t)));
+    if (worn.held) heldModel(worn.held.index)?.(heldIn(), (fn) => tick((t) => fn(t)));
     else if (merch && worn.merch.mug) mug(heldIn(), merch);
 
     // A case aura circles the middle of the body, scaled with the person.
-    const wornAura = worn.aura && AURA_BUILDERS[worn.aura.name];
+    const wornAura = worn.aura && auraModel(worn.aura.index);
     if (wornAura) {
       const k = a.height / BUILT_HEIGHT;
       const around = vpart(a.root, [0, a.height * 0.5, 0]);
@@ -445,7 +428,7 @@ export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
     beard: 0,
     glasses: false,
     // Under a hat that covers the crown, the hair's fringe, spikes and bun are tucked away.
-    covered: !!(bits & 4 || (worn.hat && COVERS_HAIR.has(worn.hat.name))),
+    covered: !!(bits & 4 || (worn.hat && hatModel(worn.hat.index)?.coversHair)),
   };
   const own = worn.glasses ? VOXEL_FACE[worn.glasses.name] : undefined;
   if (own) Object.assign(out, own);

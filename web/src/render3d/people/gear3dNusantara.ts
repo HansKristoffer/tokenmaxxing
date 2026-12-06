@@ -1,25 +1,13 @@
 /**
  * The Nusantara case in 3D (`core/src/case-nusantara.ts`): its six outfits, four things held and three things worn on
- * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`, `gear3dCase.ts`). Loaded by `gear3d.ts`,
- * it adds its builders to the shop's tables: outfits under their look index (`NUSANTARA_BASE + n`, 400 and up),
- * held and back items under their names. Outfit colours are in `outfitColours` (gear3d.ts), the 2D art in `art/case-body.ts`.
+ * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`, `gear3dCase.ts`), added to `GEAR` by item id
+ * (outfits from `NUSANTARA_BASE`, 400 and up). Outfit colours are in `outfitColours` (gear3d.ts), the 2D art in `art/case-body.ts`.
  * The mood is daylight: teak, batik indigo and cream, saffron, hibiscus red and leaf green, nothing that glows.
  */
 import { NUSANTARA_BASE } from "@tokenmaxxing/core/case-nusantara.ts";
-import {
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  HELD_BUILDERS,
-  type HeldBuilder,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-  sleeveStripes,
-} from "./gear3dBody.ts";
+import { type BodyCtx, grid, marks, px, roll, sleeveStripes } from "./gear3dBody.ts";
 import { see, sign } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { pixelPatch, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 // The palette of the brief (docs/cases/nusantara.md).
@@ -273,14 +261,13 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   },
 };
 // The looks start at NUSANTARA_BASE (core/src/case-nusantara.ts), so each outfit registers under that offset index.
-for (const [n, build] of Object.entries(OUTFITS)) {
-  OUTFIT_BUILDERS[NUSANTARA_BASE + Number(n)] = build;
-}
+addGear(outfitsFrom(NUSANTARA_BASE, OUTFITS));
 
 // biome-ignore format: a catalogue reads best one to a line
-const HELD: Record<string, HeldBuilder> = {
+const HELD: GearTable = {
   // Es teh: sweet iced tea in a knotted plastic bag, a red and white straw standing in it, ice cubes inside. Hung from the knot.
-  "Es teh": (h, tick) => {
+  // Es teh
+  "held.400": (h, tick) => {
     const bag = h.part([0, 0.01, 0.07]);
     bag.box([0.026, 0.026, 0.026], "#e4a042", [0, -0.012, 0], 0.006);
     bag.box([0.014, 0.03, 0.014], "#e4a042", [0, 0.012, 0], 0.003);
@@ -303,7 +290,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // Angklung: a bamboo frame on a bar with three tuned tubes of falling length, shaken in short bursts.
-  Angklung: (h, tick) => {
+  // Angklung
+  "held.401": (h, tick) => {
     const a = h.part([0, -0.02, 0.075]);
     const frame = a.part([0, 0, 0]);
     frame.box([0.17, 0.02, 0.022], BAMBOO_DARK, [0, -0.01, 0], 0.004);
@@ -332,7 +320,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // Layang-layang: a red and yellow diamond kite flying a little above the hand, string to the wrist, stepped tail.
-  "Layang-layang": (h, tick) => {
+  // Layang-layang
+  "held.402": (h, tick) => {
     // A loop of string on the wrist and the line up to the kite.
     h.box([0.05, 0.012, 0.05], "#f4efe4", [0, 0.0, 0.02], 0.003);
     const line = h.part([0, 0.01, 0.045]);
@@ -419,7 +408,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // Takraw ball: a woven rattan ball, tan with darker strands in a hex weave; it bounces a hair.
-  "Takraw ball": (h, tick) => {
+  // Takraw ball
+  "held.403": (h, tick) => {
     const ball = h.part([0, 0.07, 0.075]);
     // A round ball of woven rattan: three crossed slabs make the chamfered round of a voxel ball, and three thin darker
     // strands wrap it, one each way, for the hex weave.
@@ -444,7 +434,7 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
 };
-Object.assign(HELD_BUILDERS, HELD);
+addGear(HELD);
 
 /** A raised pixel picture on a flat plane at `at` in a body frame (the puppets, the fan). */
 function picture(
@@ -470,9 +460,10 @@ function picture(
 }
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Fruit bakul: a rattan basket cone on the back with rambutan, mangosteen and salak piled on top, on a batik sling.
-  "Fruit bakul": (b, tick) => {
+  // Fruit bakul
+  "back.400": (b, tick) => {
     const root = vpart(b, [0, 0, 0]);
     const v = new Vx(root);
     // The basket, woven in rows: narrow at the foot, wide at the mouth, a dark rim.
@@ -517,7 +508,8 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
   // Wayang bundle: a bamboo case on the back with leather puppets standing up out of it: a gunungan and a long-nosed clown.
-  "Wayang bundle": (b, tick) => {
+  // Wayang bundle
+  "back.401": (b, tick) => {
     const root = vpart(b, [0, 0, 0]);
     const v = new Vx(root);
     // The case: bamboo canes bound together, with two cords round it.
@@ -603,7 +595,8 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
   // Dadak merak: a great fan of peacock-eye feathers rising behind, a red medallion at the hub, swaying slowly. Fabric and feather.
-  "Dadak merak": (b, tick) => {
+  // Dadak merak
+  "back.402": (b, tick) => {
     const pivot = vpart(b, [0, -1.5 * U, -3.2 * U]);
     const fanWidth = 1.12;
     const fanHeight = 0.92;
@@ -690,4 +683,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

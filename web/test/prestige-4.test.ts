@@ -53,21 +53,16 @@ test("the aura draws on every frame, inside its 28x28 canvas", () => {
 });
 
 test("the 3D builders are registered under the right keys", async () => {
-  const { HAT_BUILDERS, BACK_BUILDERS } = await import("../src/render3d/people/gear3d.ts");
-  const { OUTFIT_BUILDERS } = await import("../src/render3d/people/gear3dBody.ts");
-  const { AURA_BUILDERS } = await import("../src/render3d/people/gear3dAura.ts");
-  const { COVERS_HAIR } = await import("../src/render3d/people/gear3dHead.ts");
-  await import("../src/render3d/people/gear3dPrestige.ts");
-  expect(HAT_BUILDERS[named("hat").name]).toBeTypeOf("function");
-  expect(COVERS_HAIR.has(named("hat").name)).toBe(true);
-  expect(BACK_BUILDERS[named("back").name]).toBeTypeOf("function");
-  expect(AURA_BUILDERS[named("aura").name]).toBeTypeOf("function");
-  expect(OUTFIT_BUILDERS[index]).toBeTypeOf("function");
+  const { hatModel, backModel, outfitModel, auraModel } = await import("../src/render3d/people/gear3d.ts");
+  expect(hatModel(named("hat").index)?.build).toBeTypeOf("function");
+  expect(hatModel(named("hat").index)?.coversHair === true).toBe(true);
+  expect(backModel(named("back").index)).toBeTypeOf("function");
+  expect(auraModel(named("aura").index)).toBeTypeOf("function");
+  expect(outfitModel(index)).toBeTypeOf("function");
 });
 
 test("dressed in the set a character has more parts than a bare one and animates", async () => {
   const { avatarFor } = await import("../src/render3d/people/gear3d.ts");
-  await import("../src/render3d/people/gear3dPrestige.ts");
   const bare = { style: 0, skin: 1, hair: 2, outfit: 1 };
   const base = countMeshes(avatarFor(bare).root);
   const a = avatarFor({ ...bare, outfit: index, hat: index, back: index, aura: index });

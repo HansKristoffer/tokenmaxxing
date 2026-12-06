@@ -7,20 +7,9 @@
 import { STALL_BASE } from "@tokenmaxxing/core/julemarked-shop.ts";
 import type * as THREE from "three";
 import type { Model } from "../kit/kit.ts";
-import {
-  armBand,
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  HELD_BUILDERS,
-  type HeldBuilder,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-} from "./gear3dBody.ts";
-import { COVERS_HAIR, EYE_Y, eyeAt, FACE_BUILDERS, HAT_BUILDERS, lit, see } from "./gear3dHead.ts";
+import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
+import { EYE_Y, eyeAt, lit, see } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { isVox, U, Vx, vpart } from "./voxgear.ts";
 
 const RED = "#b8302c";
@@ -138,12 +127,14 @@ function sixpence(m: Model): void {
   m.box([w + 0.005, 0.008, d + 0.005], TWEED_LIGHT, [0, top - 0.07, 0], 0.001);
 }
 
-Object.assign(HAT_BUILDERS, {
-  Øreværmere: oreVaermere,
-  Pelshue: pelshue,
-  Sixpence: sixpence,
+addGear({
+  // Øreværmere
+  "hat.900": oreVaermere,
+  // Pelshue
+  "hat.901": { coversHair: true, build: pelshue },
+  // Sixpence
+  "hat.902": { coversHair: true, build: sixpence },
 });
-for (const n of ["Pelshue", "Sixpence"]) COVERS_HAIR.add(n);
 
 const SHELL = "#8a4b1e";
 const SHELL_DARK = "#3d2210";
@@ -223,15 +214,18 @@ function hyggebriller(m: Model): void {
   }
 }
 
-Object.assign(FACE_BUILDERS, {
-  Skibriller: skibriller,
-  Hyggebriller: hyggebriller,
+addGear({
+  // Skibriller
+  "glasses.900": skibriller,
+  // Hyggebriller
+  "glasses.901": hyggebriller,
 });
 
 // biome-ignore format: a catalogue reads best one to a line
-const HELD: Record<string, HeldBuilder> = {
+const HELD: GearTable = {
   // A red mug with a cream band, thick cocoa topped with stepped whipped cream, a chocolate dust, steam.
-  "Varm kakao": (h, tick) => {
+  // Varm kakao
+  "held.900": (h, tick) => {
     const z = 0.06;
     h.box([0.085, 0.09, 0.085], RED, [0, 0.0, z], CORNER);
     h.box([0.088, 0.022, 0.088], CREAM, [0, 0.028, z], CORNER);
@@ -259,7 +253,8 @@ const HELD: Record<string, HeldBuilder> = {
     );
   },
   // A cream paper plate with two sugar-dusted knots of fried dough, each a stepped diamond with a hole.
-  Klejner: (h) => {
+  // Klejner
+  "held.901": (h) => {
     const z = 0.08;
     h.box([0.16, 0.012, 0.13], CREAM, [0, 0.0, z], CORNER);
     h.box([0.16, 0.014, 0.012], RED, [0, 0.002, z + 0.062], CORNER);
@@ -293,7 +288,8 @@ const HELD: Record<string, HeldBuilder> = {
     }
   },
   // A cream bowl with a red band, white porridge heaped in steps, a pat of butter, cinnamon dots, a wooden spoon.
-  "Risengrød med smør": (h, tick) => {
+  // Risengrød med smør
+  "held.902": (h, tick) => {
     const z = 0.06;
     h.box([0.06, 0.012, 0.06], CREAM_DARK, [0, -0.04, z], CORNER);
     h.box([0.09, 0.04, 0.09], CREAM, [0, -0.016, z], CORNER);
@@ -323,7 +319,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // A loaf of pale marzipan under a slab of dark chocolate, one thin slice cut off and a gold ribbon of leaf.
-  Marcipanbrød: (h) => {
+  // Marcipanbrød
+  "held.903": (h) => {
     const z = 0.07;
     h.box([0.15, 0.052, 0.07], "#e6c9a0", [0, 0.0, z], CORNER);
     h.box([0.154, 0.024, 0.074], "#4a2a1a", [0, 0.036, z], CORNER);
@@ -335,7 +332,8 @@ const HELD: Record<string, HeldBuilder> = {
     h.box([0.014, 0.022, 0.074], "#4a2a1a", [0.086, 0.036, z], CORNER);
   },
   // A candy cane: a straight shaft of red and white bands and a squared hook at the top.
-  Sukkerstang: (h) => {
+  // Sukkerstang
+  "held.904": (h) => {
     const z = 0.06;
     const w = 0.026;
     for (let i = 0; i < 8; i++) {
@@ -347,7 +345,8 @@ const HELD: Record<string, HeldBuilder> = {
     h.box([w, w, w], RED, [-2 * w, 0.098, z], 0.002);
   },
   // A dented steel flask: a stepped body with a dark band, a red cup-lid, a screw collar, a side handle and steam.
-  Termokande: (h, tick) => {
+  // Termokande
+  "held.905": (h, tick) => {
     const z = 0.06;
     h.box([0.07, 0.17, 0.07], STEEL, [0, 0.0, z], CORNER);
     h.box([0.074, 0.012, 0.074], STEEL_DARK, [0, -0.06, z], CORNER);
@@ -374,7 +373,8 @@ const HELD: Record<string, HeldBuilder> = {
     );
   },
   // A tea light in a little glass: a clear tumbler, a white wax cup, a wick and a small stepped flame that flickers.
-  Fyrfadslys: (h, tick) => {
+  // Fyrfadslys
+  "held.906": (h, tick) => {
     const z = 0.06;
     const glass = see("#cfe6f0", 0.38);
     h.box([0.078, 0.01, 0.078], "#9fb8c4", [0, -0.012, z], CORNER);
@@ -398,7 +398,7 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
 };
-Object.assign(HELD_BUILDERS, HELD);
+addGear(HELD);
 
 /** A hem of panels that swing a little when walking: front and back, from the belt. */
 function skirt(c: BodyCtx, color: string, trim: string, len: number): void {
@@ -570,18 +570,17 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   },
 };
 // The looks start at STALL_BASE (core/src/julemarked-shop.ts), so each outfit registers under that offset index.
-for (const [n, build] of Object.entries(OUTFITS)) {
-  OUTFIT_BUILDERS[STALL_BASE + Number(n)] = build;
-}
+addGear(outfitsFrom(STALL_BASE, OUTFITS));
 
 const BLANKET = "#b8302c";
 const BLANKET_DARK = "#7e1f1d";
 const BLANKET_GREEN = "#2f5d3a";
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Hyggetæppe: a wide plaid blanket over the shoulders, a deep stepped drape that sways, a cream fringe at the hem.
-  Hyggetæppe: (b, tick) => {
+  // Hyggetæppe
+  "back.900": (b, tick) => {
     // Seven slabs hung one below the other, each a child of the one above so the hem lags and ripples. Each slab is
     // five plaid columns, red and green, with a cream and a dark pinstripe.
     const steps: ReturnType<typeof vpart>[] = [];
@@ -629,7 +628,8 @@ const BACKS: Record<string, BackBuilder> = {
     v.b(-0.6, -1.0, 3.7, 1.2, 1.6, 0.5, WOOD);
   },
   // Ski: two skis crossed on the back, tips up beside the head, bindings and a stripe on each.
-  Ski: (b, tick) => {
+  // Ski
+  "back.901": (b, tick) => {
     const skis: ReturnType<typeof vpart>[] = [];
     for (const [i, s] of ([-1, 1] as const).entries()) {
       const p = vpart(b, [0, -3.2 * U, -1.6 * U - i * 0.45 * U]);
@@ -656,4 +656,4 @@ const BACKS: Record<string, BackBuilder> = {
     );
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

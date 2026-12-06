@@ -6,16 +6,16 @@ import { countMeshes } from "./support.ts";
 installHeadlessGlobals();
 
 test("every Julemarked hat, glasses, held, back and outfit has its 3D builder", async () => {
-  const { HAT_BUILDERS, FACE_BUILDERS, HELD_BUILDERS, BACK_BUILDERS, OUTFIT_BUILDERS, outfitColours } =
+  const { hatModel, faceModel, heldModel, backModel, outfitModel, outfitColours } =
     await import("../src/render3d/people/gear3d.ts");
   for (const item of JULEMARKED_ITEMS) {
     const where = `${item.slot}: ${item.name}`;
-    if (item.slot === "hat") expect(HAT_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "glasses") expect(FACE_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "held") expect(HELD_BUILDERS[item.name], where).toBeTypeOf("function");
-    if (item.slot === "back") expect(BACK_BUILDERS[item.name], where).toBeTypeOf("function");
+    if (item.slot === "hat") expect(hatModel(item.index)?.build, where).toBeTypeOf("function");
+    if (item.slot === "glasses") expect(faceModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "held") expect(heldModel(item.index), where).toBeTypeOf("function");
+    if (item.slot === "back") expect(backModel(item.index), where).toBeTypeOf("function");
     if (item.slot === "outfit") {
-      expect(OUTFIT_BUILDERS[item.index], where).toBeTypeOf("function");
+      expect(outfitModel(item.index), where).toBeTypeOf("function");
       expect(outfitColours(item.index).outfit[0]).not.toBe(outfitColours(0).outfit[0]);
     }
   }

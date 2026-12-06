@@ -19,7 +19,7 @@ const { hud } = await import("../src/store.ts");
 const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
 const { Christmas3d, knudModel } = await import("../src/render3d/town/christmas3d.ts");
 const { itemFrame } = await import("../src/art/characters.ts");
-const { COVERS_HAIR, HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
+const { hatModel } = await import("../src/render3d/people/gear3d.ts");
 
 const map = townMap([plotId(-2, 0), plotId(0, 2), plotId(1, -1)]);
 const toWorld = (tx: number, ty: number): [number, number] => [tx - map.x0 + 1.5, ty - map.y0 + 1.5];
@@ -133,7 +133,7 @@ test("Knud's model has an idle tick that runs", () => {
 test("every Christmas hat has 2D art, a 3D builder and is worn over the hair", () => {
   for (const c of COSTUMES.filter((c) => c.holiday === "christmas")) {
     expect(itemFrame(c), c.name).not.toBeNull();
-    expect(HAT_BUILDERS[c.name], c.name).toBeDefined();
-    expect(COVERS_HAIR.has(c.name), c.name).toBe(true);
+    expect(hatModel(c.index)?.build, c.name).toBeDefined();
+    expect(hatModel(c.index)?.coversHair === true, c.name).toBe(true);
   }
 });

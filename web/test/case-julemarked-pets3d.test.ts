@@ -15,12 +15,12 @@ const JULEMARKED_PET_SPECIES = [
 ] as const;
 
 test("every Julemarked aura has its 3D builder and it animates", async () => {
-  const { AURA_BUILDERS } = await import("../src/render3d/people/gear3dAura.ts");
+  const { auraModel } = await import("../src/render3d/people/gear3d.ts");
   const THREE = await import("three");
   const auras = JULEMARKED_ITEMS.filter((i) => i.slot === "aura");
   expect(auras.length).toBe(4);
   for (const item of auras) {
-    const build = AURA_BUILDERS[item.name];
+    const build = auraModel(item.index);
     expect(build, item.name).toBeTypeOf("function");
     const root = new THREE.Group();
     const ticks: ((t: number, walking: boolean) => void)[] = [];

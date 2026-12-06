@@ -1,28 +1,15 @@
 /**
  * The Night Market case in 3D (`core/src/case.ts`): its six outfits, four things held and three things worn on the
- * back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3d.ts`, it adds its builders
- * to the shop's tables: outfits under their look index (`CASE_BASE + n`), held and back items under their names.
+ * back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`), added to `GEAR` by item id (outfits from
+ * `CASE_BASE`).
  * Outfit colours are in `outfitColours` (gear3d.ts), the 2D art in `art/case-body.ts`.
  */
 import { CASE_BASE } from "@tokenmaxxing/core/case.ts";
 import type * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
-import {
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  HELD_BUILDERS,
-  type HeldBuilder,
-  hood,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-  sleeveStripes,
-  tails,
-} from "./gear3dBody.ts";
+import { type BodyCtx, grid, hood, marks, px, roll, sleeveStripes, tails } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const GOLD = "#f2c230";
@@ -343,14 +330,13 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   },
 };
 // The case's looks start at CASE_BASE (core/src/case.ts), so each outfit registers under that offset index.
-for (const [n, build] of Object.entries(OUTFITS)) {
-  OUTFIT_BUILDERS[CASE_BASE + Number(n)] = build;
-}
+addGear(outfitsFrom(CASE_BASE, OUTFITS));
 
 // biome-ignore format: a catalogue reads best one to a line
-const HELD: Record<string, HeldBuilder> = {
+const HELD: GearTable = {
   // Ramen bowl: blue bowl, red rim, broth and noodles with an egg, a fish cake, nori and spring onion; steam, chopsticks.
-  "Ramen bowl": (h, tick) => {
+  // Ramen bowl
+  "held.300": (h, tick) => {
     h.cyl(0.04, 0.07, "#3a6fb8", [0, 0, 0.07], 0.07, 14);
     h.cyl(0.0705, 0.014, RED, [0, 0.056, 0.07], 0.0705, 14);
     h.cyl(0.064, 0.006, "#c9741f", [0, 0.066, 0.07], 0.064, 14);
@@ -380,7 +366,8 @@ const HELD: Record<string, HeldBuilder> = {
   },
   // Paper umbrella: an open oil-paper wagasa, a shallow cone of red and cream panels with bamboo ribs between them,
   // on a long bamboo pole, tilted out from the hand and slowly turning.
-  "Paper umbrella": (h, tick) => {
+  // Paper umbrella
+  "held.301": (h, tick) => {
     const u = vpart(h, [0, 0, 0.05]);
     u.rotation.z = -0.75;
     u.rotation.x = -0.1;
@@ -433,7 +420,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // Boombox: a silver handle, two speakers that thump, a cassette window and a neon equaliser.
-  Boombox: (h, tick) => {
+  // Boombox
+  "held.302": (h, tick) => {
     const b = h.part([0, 0, 0.07]);
     for (const s of [-1, 1]) b.box([0.012, 0.035, 0.012], "#aab3bf", [s * 0.055, -0.035, 0], 0.003);
     b.box([0.122, 0.012, 0.012], "#aab3bf", [0, -0.003, 0], 0.003);
@@ -462,7 +450,8 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
   // Skateboard: stood on its tail, pink deck to the front with a neon stripe, trucks and yellow wheels.
-  Skateboard: (h) => {
+  // Skateboard
+  "held.303": (h) => {
     const s = h.part([0, 0, 0.06]);
     s.rotation.z = 0.16;
     s.rotation.x = -0.08;
@@ -476,12 +465,13 @@ const HELD: Record<string, HeldBuilder> = {
     }
   },
 };
-Object.assign(HELD_BUILDERS, HELD);
+addGear(HELD);
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Neon drone: a chunky quad-drone over the right shoulder: four lit rotor rings, a pink eye, a pink and cyan underlight.
-  "Neon drone": (b, tick) => {
+  // Neon drone
+  "back.300": (b, tick) => {
     const drone = vpart(b, [11 * U, 4 * U, -1.5 * U]);
     const v = new Vx(drone);
     v.b(-2.6, 0, -2.6, 5.2, 2.2, 5.2, "#2b2f3a");
@@ -535,7 +525,8 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
   // Paper lantern pack: a bamboo frame and a big lantern hanging out behind on a bracket, swaying as they walk.
-  "Paper lantern pack": (b, tick) => {
+  // Paper lantern pack
+  "back.301": (b, tick) => {
     const v = new Vx(b);
     for (const x of [-2.6, 2.1]) v.b(x, -8.4, -0.7, 0.5, 8.8, 0.7, "#a8743a");
     v.b(-3.0, -1.4, -0.7, 6.0, 0.5, 0.7, "#c9a36a");
@@ -551,7 +542,8 @@ const BACKS: Record<string, BackBuilder> = {
   },
   // Neon rain: a small storm cloud hovering over the head, flashing, with bright pink and cyan streaks falling in a
   // column round the head that fade out before the shoulders.
-  "Neon rain": (b, tick) => {
+  // Neon rain
+  "back.302": (b, tick) => {
     const top = 14.5;
     const cloud = vpart(b, [0, top * U, 0]);
     cloud.scale.setScalar(1.2);
@@ -602,4 +594,4 @@ const BACKS: Record<string, BackBuilder> = {
     tick(fall);
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

@@ -2,8 +2,7 @@
  * The Julemarked case's four legendary auras in 3D (`core/src/case-julemarked.ts`, slot "aura"): Julestjerne,
  * Adventskrans, Snefnug and Nordlys. Like the other cases' (`gear3dAura.ts`, `gear3dRagnarokAura.ts`) each builder
  * gets a frame at the middle of the body, scaled to the avatar's height (one unit is one metre of a 0.95 m person)
- * and registers a tick that moves its parts. Registered by `gear3dAura.ts`, which calls `registerJulemarkedAuras`
- * (this file never imports it back, so the two cannot form a cycle).
+ * and registers a tick that moves its parts.
  *
  * These are the case's top prize, so they are the biggest auras in the game: radius 0.5 to 0.9 m (the other cases stop
  * at 0.45), three to four layers each, and every one has an emissive (unlit, additive) part, a slow ground glow and
@@ -14,6 +13,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import type { AuraBuilder } from "./gear3dAura.ts";
+import { addGear } from "./gearModels.ts";
 
 const CUBE = new THREE.BoxGeometry(1, 1, 1);
 const TAU = Math.PI * 2;
@@ -683,10 +683,4 @@ const nordlys: AuraBuilder = (m, tick) => {
   });
 };
 
-/** Adds the four auras to `into` (the builders table of `gear3dAura.ts`), keyed by the item's name. */
-export function registerJulemarkedAuras(into: Record<string, AuraBuilder>): void {
-  into.Julestjerne = julestjerne;
-  into.Adventskrans = adventskrans;
-  into.Snefnug = snefnug;
-  into.Nordlys = nordlys;
-}
+addGear({ "aura.800": julestjerne, "aura.801": adventskrans, "aura.802": snefnug, "aura.803": nordlys });
