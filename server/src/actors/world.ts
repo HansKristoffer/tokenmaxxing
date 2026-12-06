@@ -902,8 +902,7 @@ export const world = actor({
       touch(c, p, now);
       if (index === 0) {
         if (stopDance(p)) {
-          c.vars.kept.markDirty("players", p.id);
-          sendInfo(c, p, info(p, true));
+          changed(c, p);
         }
         return;
       }
@@ -920,8 +919,7 @@ export const world = actor({
       standing();
       p.dance = d.index;
       p.danceSince = now;
-      c.vars.kept.markDirty("players", p.id);
-      sendInfo(c, p, info(p, true));
+      changed(c, p);
     },
 
     /** E while facing a free seat: sits you on it (beds lie you down). */
@@ -1065,8 +1063,7 @@ export const world = actor({
       const at = mapOf(p.room).kind(ahead.x, ahead.y);
       if (!at.pours && !at.orders) return null;
       p.coffeeUntil = drinkCoffee(p.coffeeUntil ?? 0, now);
-      c.vars.kept.markDirty("players", p.id);
-      sendInfo(c, p, info(p, c.vars.online.has(p.id)));
+      changed(c, p, c.vars.online.has(p.id));
       if (TAVERN && p.room === "inn") questEvent(c, p.id, "coffee", `coffee:${now}`);
       const cups = Math.round(cupsLeft(p.coffeeUntil, now));
       return { notice: COFFEE_LINES[Math.min(cups, COFFEE_LINES.length) - 1]! };
@@ -1083,8 +1080,7 @@ export const world = actor({
       if (!cartOpen(now)) return { notice: "🌭 Lukket. The pølsevogn opens 11:00 to 14:00." };
       if (hasPolse(p.polseUntil ?? 0, now)) return { notice: "🌭 You're still full from the last one." };
       p.polseUntil = now + POLSE.ms;
-      c.vars.kept.markDirty("players", p.id);
-      sendInfo(c, p, info(p, c.vars.online.has(p.id)));
+      changed(c, p, c.vars.online.has(p.id));
       return { notice: `🌭 One rød pølse, med det hele. You walk quicker for ${POLSE.ms / 60_000} minutes.` };
     },
 
@@ -1099,8 +1095,7 @@ export const world = actor({
       if (!at.serves && !at.orders) return null;
       if (hasSpecial(p.specialUntil ?? 0, now)) return { notice: "🍽 You've still got the last one in you." };
       p.specialUntil = serveUntil(now);
-      c.vars.kept.markDirty("players", p.id);
-      sendInfo(c, p, info(p, c.vars.online.has(p.id)));
+      changed(c, p, c.vars.online.has(p.id));
       const how = specialBuff(p.specialUntil) === "glow" ? "You glow" : "You buzz";
       return {
         notice: `${specialOn(new Date(now))}. On the house. ${how} for ${SPECIAL.ms / 60_000} minutes.`,
@@ -1139,8 +1134,7 @@ export const world = actor({
       // Consume before awaiting the journal write: two tabs cannot claim the same fish.
       c.vars.fishing.delete(p.id);
       if (stopFishing(p)) {
-        c.vars.kept.markDirty("players", p.id);
-        sendInfo(c, p, info(p, true));
+        changed(c, p);
       }
       const now = Date.now();
       if (
@@ -1164,8 +1158,7 @@ export const world = actor({
       // Held up for the room to see, if they're still on the bank.
       if (p.x === cast.x && p.y === cast.y && p.state === "idle") {
         p.landing = { fish: caught.fish, waterX: cast.waterX, waterY: cast.waterY, at: Date.now() };
-        c.vars.kept.markDirty("players", p.id);
-        sendInfo(c, p, info(p, true));
+        changed(c, p);
       }
       return { ok: true, catch: caught, ...landed };
     },
@@ -1177,8 +1170,7 @@ export const world = actor({
       // The rod goes away with the panel; a catch still being held up stays up for its moment.
       if (p?.angling) {
         p.angling = null;
-        c.vars.kept.markDirty("players", p.id);
-        sendInfo(c, p, info(p, true));
+        changed(c, p);
       }
     },
 
@@ -1240,12 +1232,7 @@ export const world = actor({
       const chairs = pokerChairs();
       const at = chairs.findIndex((ch, i) => !t.seats[i] && !roomHasPlayerAt(c.vars, "basement", ch.x, ch.y));
       if (at < 0) return { notice: "🃏 The poker table is full." };
-      if (p.room !== "basement") {
-        Object.assign(p, roomEntry("basement"), { state: "idle" });
-        syncPlayerRoom(c.vars, p);
-        c.vars.dirty.add(p.id);
-        countVisit(c, p);
-      }
+      toNetCafe(c, p);
       const sat = await pokerSitDown(c, p, at);
       if (sat && "notice" in sat) {
         c.conn.send("notice", { text: sat.notice } satisfies Notice);
@@ -1285,12 +1272,7 @@ export const world = actor({
       if (r.seats.some((s) => s.userId === p.id)) return { notice: "You're at the table already." };
       const spots = rouletteSpots();
       const spot = spots.findIndex((_, i) => !rouletteTaken(c, p, i));
-      if (p.room !== "basement") {
-        Object.assign(p, roomEntry("basement"), { state: "idle" });
-        syncPlayerRoom(c.vars, p);
-        c.vars.dirty.add(p.id);
-        countVisit(c, p);
-      }
+      toNetCafe(c, p);
       if (spot < 0 || r.seats.length >= SPOTS) {
         c.conn.send("notice", { text: "The roulette table is full. You can watch." } satisfies Notice);
         return correction(p);
@@ -2071,6 +2053,11 @@ const hasOffice = (p: PlayerCore) => p.companyId !== null && p.level >= OFFICE_L
 
 type Vars = Awaited<ReturnType<typeof makeVars>>;
 
+/** What the plain functions use of the actor's context: its memory and the other actors. */
+type Ctx = { vars: Vars; client: () => Parameters<typeof main>[0] };
+/** A context that also reaches every tab at once (the feeds' news). */
+type Broadcaster = Ctx & { broadcast(name: string, ...args: unknown[]): void };
+
 type IndexVars = Pick<
   Vars,
   | "state"
@@ -2275,11 +2262,7 @@ const MINUTE_TICKS = 600;
 const FLUSH_TICKS = 5 * MINUTE_TICKS;
 
 /** Once a minute, whoever is awake in the Tavern earns a minute; every five, `town` hears of them in one call. */
-function tavernBeat(
-  c: { vars: Vars; client: () => Parameters<typeof main>[0] },
-  n: number,
-  now: number,
-): void {
+function tavernBeat(c: Ctx, n: number, now: number): void {
   const clock = c.vars.tavern;
   if (n % MINUTE_TICKS === 0) {
     const present = [...c.vars.online.keys()].filter((id) => {
@@ -2534,8 +2517,7 @@ function touch(c: Sender & { vars: Vars }, p: WorldPlayer, now: number): void {
   v.lastInput.set(p.id, now);
   if (!p.dozing) return;
   p.dozing = false;
-  v.kept.markDirty("players", p.id);
-  sendInfo(c, p, info(p, true));
+  changed(c, p);
 }
 
 /**
@@ -2843,11 +2825,7 @@ function cheerBots(c: Sender & { vars: Vars }, now: number): void {
 }
 
 /** Asks `town` for the keynote schedule (a failed call keeps what we had: `town` pushes changes anyway). */
-async function refreshKeynotes(c: {
-  vars: Vars;
-  client: () => Parameters<typeof main>[0];
-  broadcast(name: string, ...args: unknown[]): void;
-}): Promise<void> {
+async function refreshKeynotes(c: Broadcaster): Promise<void> {
   try {
     const pushed = c.vars.keynotesPushed;
     const list = await main(c.client()).town.keynotes();
@@ -2869,14 +2847,7 @@ const lootLine = (l: { coins: number; items: string[] }): string =>
   `🪅 In the barrel: 🪙 ${l.coins}${l.items.map((i) => ` and ${itemById(i)?.name ?? i}`).join("")}.`;
 
 /** The barrel off the day is nothing; on it, `town`'s (a failed call keeps what we had). */
-async function refreshBarrel(
-  c: {
-    vars: Vars;
-    client: () => Parameters<typeof main>[0];
-    broadcast(name: string, ...args: unknown[]): void;
-  },
-  now: number,
-): Promise<void> {
+async function refreshBarrel(c: Broadcaster, now: number): Promise<void> {
   if (!barrelUp(now)) return keepBarrel(c, null);
   try {
     keepBarrel(c, await main(c.client()).town.barrel());
@@ -2908,7 +2879,7 @@ function keepKeynotes(
 }
 
 /** While a keynote is on, whoever is awake in the Tavern gets its badge (once: `town` keeps the row). */
-function watchBeat(c: Sender & { vars: Vars; client: () => Parameters<typeof main>[0] }, now: number): void {
+function watchBeat(c: Ctx, now: number): void {
   const live = liveKeynote(c.vars.keynotes, now);
   if (!live) {
     c.vars.watched.clear();
@@ -2986,13 +2957,7 @@ interface CopVars {
  * stroll (`walkBots` leaves him be while `restUntil` is ahead) and runs to them; next to them, he writes
  * the ticket. Nothing is taken.
  */
-function copBeat(
-  c: Sender & {
-    vars: Vars;
-    client: () => Parameters<typeof main>[0];
-  },
-  now: number,
-): void {
+function copBeat(c: Ctx, now: number): void {
   const cop = c.vars.state.players[COP.id];
   const run = c.vars.bots.get(COP.id);
   const v = c.vars.cop;
@@ -3075,7 +3040,7 @@ function copBeat(
 }
 
 /** Someone stepped into another player's office: `town` counts them once a day for the open offices list. */
-function countVisit(c: { vars: Vars; client: () => Parameters<typeof main>[0] }, p: WorldPlayer): void {
+function countVisit(c: Ctx, p: WorldPlayer): void {
   const owner = ownerOfOffice(p.room);
   if (owner === null || owner === p.id) return;
   const now = Date.now();
@@ -3109,6 +3074,13 @@ function questEvent(
   void main(c.client())
     .town.questEvent(userId, kind, key)
     .catch((err) => console.warn(`[quests] ${userId}: ${String(err)}`));
+}
+
+/** Into the net cafe from wherever `p` is, for its tables. */
+function toNetCafe(c: Parameters<typeof countVisit>[0], p: WorldPlayer): void {
+  if (p.room === "basement") return;
+  enter(c, p, "basement");
+  countVisit(c, p);
 }
 
 /** In through `room`'s entry, on their feet. */
@@ -3220,15 +3192,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
  * Reads OpenRouter's model list, and tells everyone when the launches change (a stand going up or down)
  * or the graveyard does (someone buried, or dug up again).
  */
-async function refreshLaunches(
-  c: {
-    vars: Vars;
-    db: TxSql;
-    client: () => Parameters<typeof main>[0];
-    broadcast(name: string, ...args: unknown[]): void;
-  },
-  now: number,
-): Promise<void> {
+async function refreshLaunches(c: Broadcaster & { db: TxSql }, now: number): Promise<void> {
   const { launches, pool } = await checkModels(c.vars.launches, now);
   if (!sameLaunches(launches, c.vars.launches)) {
     // The town keeps which launches there were; a read it misses is sent again with the next change.
@@ -3352,24 +3316,22 @@ function raiders(s: WorldState, now: number): Raiders {
   return { top: ranked.slice(0, RAIDERS_SHOWN), more: Math.max(0, ranked.length - RAIDERS_SHOWN) };
 }
 
-type WeatherHost = { vars: Vars; broadcast(name: string, ...args: unknown[]): void };
-
 /** Sets the weather and tells everyone, if it changed. */
-function setWeather(c: WeatherHost, next: Weather): void {
+function setWeather(c: Broadcaster, next: Weather): void {
   if (sameWeather(next, c.vars.weather)) return;
   c.vars.weather = next;
   c.broadcast("weather", next);
 }
 
 /** Asks for the weather (keeping the pollen it has); a failed fetch keeps the last one. */
-async function refreshWeather(c: WeatherHost): Promise<void> {
+async function refreshWeather(c: Broadcaster): Promise<void> {
   const pinned = pinnedWeather();
   const next = pinned ?? (await fetchWeather());
   if (next) setWeather(c, pinned ?? { ...next, pollen: c.vars.weather.pollen });
 }
 
 /** Asks for the pollen, its own fetch once an hour; a failed one keeps the last count. A pinned sky has its own. */
-async function refreshPollen(c: WeatherHost): Promise<void> {
+async function refreshPollen(c: Broadcaster): Promise<void> {
   if (pinnedWeather()) return;
   const pollen = await fetchPollen();
   if (pollen !== null) setWeather(c, { ...c.vars.weather, pollen });
@@ -3379,14 +3341,7 @@ async function refreshPollen(c: WeatherHost): Promise<void> {
  * Reads the grid, tells everyone if it changed, and hands `town` the green hours it hasn't had yet
  * (they pay: `town/grid.ts`). A failed read keeps the last grid; a failed hand-over is tried again next read.
  */
-async function refreshGrid(
-  c: {
-    vars: Vars;
-    client: () => Parameters<typeof main>[0];
-    broadcast(name: string, ...args: unknown[]): void;
-  },
-  now: number,
-): Promise<void> {
+async function refreshGrid(c: Broadcaster, now: number): Promise<void> {
   const next = await checkGrid(c.vars.grid, now);
   const changed = JSON.stringify(next.grid) !== JSON.stringify(c.vars.grid.grid);
   c.vars.grid = next;
@@ -3438,7 +3393,7 @@ type TileAt = { x: number; y: number };
  * members'), then off the floor before asking `town`, so nobody takes it twice meanwhile.
  */
 async function takeDrop(
-  c: Sender & { vars: Vars; client: () => Parameters<typeof main>[0] },
+  c: Ctx,
   p: WorldPlayer,
   userId: number,
   d: Drop,
@@ -3598,6 +3553,16 @@ function sendToScreens(c: Sender, event: "game" | "gameOver", payload: unknown):
  * of each player (tokens today, agents) went to every tab, and a burst of joins cost joins × tabs.
  * Visitors to their office also need the info so empty desks keep up with the owner's setup.
  */
+/** `p` changed: kept with the next save, and everyone who sees them told. */
+function changed(
+  c: Sender & { vars: Pick<Vars, "announced" | "kept"> },
+  p: WorldPlayer,
+  online = true,
+): void {
+  c.vars.kept.markDirty("players", p.id);
+  sendInfo(c, p, info(p, online));
+}
+
 function sendInfo(
   c: Sender & { vars: Pick<Vars, "announced"> },
   p: WorldPlayer,
@@ -3746,7 +3711,8 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
               sendPoker(c, Date.now(), id);
               sendRoulette(c, id);
             }
-            if (was === "basement" && p.room !== "basement") sendToUser(c, id, "roulette", emptyRoulette());
+            if (was === "basement" && p.room !== "basement")
+              sendToUser(c, id, "roulette", rouletteWire(newRoulette()));
             if (p.room !== "inn") return;
             sendJukebox(c, Date.now(), id);
           })
@@ -3866,18 +3832,7 @@ const newRoulette = (): RouletteMem => ({
   refunds: [],
 });
 
-/** What someone outside the net cafe is told: an idle, empty table. */
-const emptyRoulette = (): RouletteState => ({
-  seats: [],
-  last: null,
-  history: [],
-  phase: "idle",
-  round: 0,
-  phaseEndsAt: 0,
-  now: Date.now(),
-  players: [],
-});
-
+/** The table as it is sent; someone outside the net cafe is told a new one (`newRoulette`): idle and empty. */
 const rouletteWire = (r: RouletteMem): RouletteState => ({
   seats: r.seats,
   last: r.last,
@@ -3912,7 +3867,7 @@ function rouletteLeave(c: Sender & { vars: Vars }, userId: number): void {
 }
 
 /** Each tick: moves the table to its next phase (see `nextPhase`). */
-function rouletteBeat(c: PokerCtx, now: number): void {
+function rouletteBeat(c: Ctx, now: number): void {
   const r = c.vars.roulette;
   for (const f of r.refunds.splice(0))
     main(c.client())
@@ -3976,13 +3931,8 @@ function rouletteCheckSeat(c: Sender & { vars: Vars }, p: WorldPlayer): void {
   const on = p.room === "basement" && spotAt(p.x, p.y) === seat.spot;
   if (on) return;
   rouletteLeave(c, p.id);
-  if (p.room !== "basement") sendToUser(c, p.id, "roulette", emptyRoulette());
+  if (p.room !== "basement") sendToUser(c, p.id, "roulette", rouletteWire(newRoulette()));
 }
-
-type PokerCtx = Sender & {
-  vars: Vars;
-  client: () => Parameters<typeof main>[0];
-};
 
 /** Whether `userId` has a seat at the table and hasn't stood up (a leaver waits for their hand to end). */
 function pokerSeated(c: { vars: Vars }, userId: number): boolean {
@@ -4035,7 +3985,7 @@ function rouletteSeat(c: Sender & { vars: Vars }, p: WorldPlayer, spot: number):
  * `p` sits at chair `at`: the seat is held while the town takes the buy-in, then dealt in from the
  * next hand. If the town says no, or they left meanwhile, nothing moves.
  */
-async function pokerSitDown(c: PokerCtx, p: WorldPlayer, at: number): Promise<StepResult> {
+async function pokerSitDown(c: Ctx, p: WorldPlayer, at: number): Promise<StepResult> {
   const t = c.vars.poker;
   const chair = pokerChairs()[at]!;
   if (seatOf(t, p.id) >= 0 || c.vars.pokerBusy.has(p.id))
@@ -4069,7 +4019,7 @@ async function pokerSitDown(c: PokerCtx, p: WorldPlayer, at: number): Promise<St
 }
 
 /** Stands `userId` up, if they sit at the table. */
-function pokerStandUp(c: PokerCtx, userId: number): void {
+function pokerStandUp(c: Ctx, userId: number): void {
   const t = c.vars.poker;
   const at = seatOf(t, userId);
   if (at < 0) return;
@@ -4109,7 +4059,7 @@ function sendHoles(c: Sender & { vars: Vars }): void {
 }
 
 /** After a change to the table: tell the room and the players, and the town about any coins that moved. */
-function pokerSync(c: PokerCtx, now: number): void {
+function pokerSync(c: Ctx, now: number): void {
   const t = c.vars.poker;
   if (t.v !== c.vars.pokerSent) sendPoker(c, now);
   sendHoles(c);
@@ -4120,7 +4070,7 @@ function pokerSync(c: PokerCtx, now: number): void {
  * Tells the town the stacks after a hand and pays the seats that left (their stacks go back to their wallets).
  * Only between hands, when the stacks are all in the seats; a call that fails is tried again next tick.
  */
-function pokerFlush(c: PokerCtx): void {
+function pokerFlush(c: Ctx): void {
   const t = c.vars.poker;
   if (c.vars.pokerFlushing || t.street !== null || (!t.dirty && t.owed.length === 0)) return;
   const sent = [...t.owed];
@@ -4137,7 +4087,7 @@ function pokerFlush(c: PokerCtx): void {
 }
 
 /** Each tick: anyone who left the net cafe or went offline stands up, the clock runs, changes go out. */
-function pokerBeat(c: PokerCtx, now: number): void {
+function pokerBeat(c: Ctx, now: number): void {
   const t = c.vars.poker;
   if (t.seats.every((s) => s === null) && t.owed.length === 0 && t.v === c.vars.pokerSent) return;
   for (const [at, s] of t.seats.entries()) {
