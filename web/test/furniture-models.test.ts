@@ -5,8 +5,8 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 installHeadlessGlobals();
 
 test("touched grass has a voxel model that fits its two-tile footprint", async () => {
-  const { extraAssetById } = await import("../src/render3d/furniture/furniture3d.ts");
-  const asset = extraAssetById.get("touched-grass")!;
+  const { furnitureAsset } = await import("../src/render3d/furniture/furniture3d.ts");
+  const asset = furnitureAsset("touched-grass")!;
   expect(asset.w).toBe(2);
   expect(asset.d).toBe(1);
   const model = asset.build();
@@ -39,10 +39,10 @@ test("wall furniture outside the floor inset is hung once on the inner wall face
 
 test("company chandelier uses the preview model and centres on a rotated footprint", async () => {
   const { buildHq } = await import("../src/render3d/rooms/hq3d.ts");
-  const { extraAssetById } = await import("../src/render3d/furniture/furniture3d.ts");
+  const { furnitureAsset } = await import("../src/render3d/furniture/furniture3d.ts");
   const { room } = buildHq({ placed: [{ ch: "λ", x: 19, y: 8, rot: 1 }] });
   const placed = room.placed.find((p) => p.asset.id === "chandelier")!;
-  expect(placed.asset).toBe(extraAssetById.get("chandelier")!);
+  expect(placed.asset).toBe(furnitureAsset("chandelier")!);
   expect(placed.model.position.toArray()).toEqual([18.5, 0, 7]);
   const box = new THREE.Box3().setFromObject(placed.model);
   expect(box.max.y).toBeGreaterThan(2.5);

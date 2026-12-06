@@ -15,7 +15,7 @@ import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { Pen } from "../../art/pixels.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { extraAssetById } from "../furniture/furniture3d.ts";
+import { furnitureAsset } from "../furniture/furniture3d.ts";
 import { canvasTexture, codeScreen, glow, Model, painted, seeded, ticks } from "../kit/kit.ts";
 import { type Panel, panel } from "../kit/panel.ts";
 import { exitDoorway } from "./exits3d.ts";
@@ -374,7 +374,7 @@ export const HQ_ASSETS: readonly Asset[] = [
   ...POSTERS.map(wallAsset),
   { id: "globe", name: "Desk globe", price: 90, w: 1, d: 1, build: globe },
   { id: "plant-wall", name: "Plant wall", price: 300, w: 2, d: 1, build: plantWall },
-  extraAssetById.get("chandelier")!,
+  furnitureAsset("chandelier")!,
   { id: "rug-persian", name: "Persian rug", price: 60, w: 3, d: 2, build: persianRug(3, 2) },
 ];
 

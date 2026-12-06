@@ -83,9 +83,9 @@ test("each Nusantara pet stands up and walks", async () => {
 });
 
 test("each Nusantara piece has a model that fits its footprint, and the wall piece hangs", async () => {
-  const { extraAssetById, WALL_ASSET_IDS } = await import("../src/render3d/furniture/furniture3d.ts");
+  const { furnitureAsset, WALL_ASSET_IDS } = await import("../src/render3d/furniture/furniture3d.ts");
   for (const p of NUSANTARA_PIECES) {
-    const asset = extraAssetById.get(p.art);
+    const asset = furnitureAsset(p.art);
     expect(asset, p.name).toBeTruthy();
     expect(asset!.name).toBe(p.name);
     expect(asset!.w).toBe(p.w ?? 1);

@@ -8,29 +8,6 @@ import { C } from "../../art/palette.ts";
 import { codeScreen, glow, Model, seeded, ticks, type V3 } from "../kit/kit.ts";
 import { light } from "./furniture.ts";
 
-/** Snapshot of `DESKS` in core/src/desks.ts. `price` is the personal one, `fleet` the company wallet's step. */
-export const DESK_TIERS = [
-  { id: "laptop", name: "Laptop", price: 0, fleet: 0, blurb: "One screen, covered in stickers." },
-  { id: "dual", name: "Dual monitors", price: 60, fleet: 300, blurb: "Code on one, docs on the other." },
-  { id: "triple", name: "Triple monitors", price: 180, fleet: 700, blurb: "Agents, logs and a dashboard." },
-  {
-    id: "ultrawide",
-    name: "Ultrawide",
-    price: 450,
-    fleet: 1400,
-    level: 25,
-    blurb: "One long curved screen, edge to edge.",
-  },
-  {
-    id: "battlestation",
-    name: "Battlestation",
-    price: 900,
-    fleet: 2500,
-    level: 40,
-    blurb: "Three screens, a glowing tower and RGB everywhere.",
-  },
-] as const;
-
 const TOP = 0.62;
 const BEZEL = "#2b2433";
 
@@ -168,7 +145,7 @@ function battlestation(m: Model): void {
 const BUILDERS = [laptop, dual, triple, ultrawide, battlestation] as const;
 
 /**
- * The desk at tier `tier` (an index in `DESK_TIERS`; anything unknown is the laptop), with its screens
+ * The desk at tier `tier` (an index in core `DESKS`; anything unknown is the laptop), with its screens
  * showing agents at work. Same footprint as the shop's desk (2x1); the chair goes on the left tile.
  */
 export function deskTier(tier: number): Model {
