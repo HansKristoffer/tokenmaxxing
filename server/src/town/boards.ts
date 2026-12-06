@@ -15,7 +15,7 @@ import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { addDays, dayKey, type RangeKey, rangeDays } from "@tokenmaxxing/core/range.ts";
 import { type Brand, houseTier, type Look } from "@tokenmaxxing/core/world.ts";
 import { sortBy, sumBy } from "hanzio";
-import { all, one, pricing, type Sql, scalar } from "../actors/shared.ts";
+import { all, Memo, one, pricing, type Sql, scalar } from "../actors/shared.ts";
 import {
   type ActivityRow,
   companyTotals,
@@ -250,10 +250,11 @@ async function buildBoard(
  * (`town/sync.ts`), which drops them (`boardsChanged`). Keyed by the range's days, so a new day starts
  * afresh. Shared by every caller: never change what's in them.
  */
-const byRange = new Map<string, ReturnType<typeof buildBoard>>();
+// A few ranges a day: yesterday's go with the next change.
+const byRange = new Memo<string, Awaited<ReturnType<typeof buildBoard>>>({ max: 17 });
 
 /** Every player's tokens per day over the last 30 days, kept like `byRange`. */
-const dailyByDays = new Map<string, Promise<Map<number, number[]>>>();
+const dailyByDays = new Memo<string, Map<number, number[]>>({ max: 5 });
 
 interface TodayEntry {
   rank: number;
@@ -267,30 +268,18 @@ interface TodayCache {
   count: number;
 }
 /** Today's ranked totals per database instance, cleared by `boardsChanged` and on day rollover. */
-let boardsVersion = 0;
-const todayCache = new WeakMap<Sql, { ver: number; day: string; data: Promise<TodayCache> }>();
+const todayCache = new Memo<Sql, TodayCache>();
 
 /** Something on the boards changed: a sync, a sign-up, a new name or look, someone joining or leaving. */
 export function boardsChanged(): void {
-  boardsVersion++;
+  todayCache.clear();
   byRange.clear();
   dailyByDays.clear();
 }
 
 function boardOf(sql: Sql, range: RangeKey, now: number): ReturnType<typeof buildBoard> {
   const [from, to] = bounds(range, now);
-  const key = `${from} ${to}`;
-  const hit = byRange.get(key);
-  if (hit) return hit;
-  // A few ranges a day: yesterday's go with the next change.
-  if (byRange.size > 16) byRange.clear();
-  const board = buildBoard(sql, from, to);
-  byRange.set(key, board);
-  // A failed one isn't kept.
-  board.catch(() => {
-    if (byRange.get(key) === board) byRange.delete(key);
-  });
-  return board;
+  return byRange.get(`${from} ${to}`, () => buildBoard(sql, from, to));
 }
 
 /** Every player and company in the range, ranked by `sort`. */
@@ -540,16 +529,7 @@ async function dailyTokens(sql: Sql, days: string[]): Promise<Map<number, number
 }
 
 function dailyOf(sql: Sql, days: string[]): Promise<Map<number, number[]>> {
-  const key = `${days[0]} ${days.at(-1)}`;
-  const hit = dailyByDays.get(key);
-  if (hit) return hit;
-  if (dailyByDays.size > 4) dailyByDays.clear();
-  const daily = dailyTokens(sql, days);
-  dailyByDays.set(key, daily);
-  daily.catch(() => {
-    if (dailyByDays.get(key) === daily) dailyByDays.delete(key);
-  });
-  return daily;
+  return dailyByDays.get(`${days[0]} ${days.at(-1)}`, () => dailyTokens(sql, days));
 }
 
 /** The leaderboard's chart: everyone with tokens in the last 30 days (and me), a line each, busiest first. */
@@ -617,16 +597,7 @@ async function loadToday(sql: Sql, day: string): Promise<TodayCache> {
 }
 
 function todayOf(sql: Sql, day: string): Promise<TodayCache> {
-  const hit = todayCache.get(sql);
-  if (hit && hit.ver === boardsVersion && hit.day === day) return hit.data;
-  const ver = boardsVersion;
-  const data = loadToday(sql, day);
-  const entry = { ver, day, data };
-  todayCache.set(sql, entry);
-  data.catch(() => {
-    if (todayCache.get(sql) === entry) todayCache.delete(sql);
-  });
-  return data;
+  return todayCache.get(sql, () => loadToday(sql, day), Date.now(), day);
 }
 
 /**

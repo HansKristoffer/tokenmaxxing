@@ -298,3 +298,47 @@ export const one = async <T>(sql: Sql, query: string, ...args: unknown[]): Promi
 /** The one number `query` selects, as `n`: a count or a sum, 0 for none. */
 export const scalar = async (sql: Sql, query: string, ...args: unknown[]): Promise<number> =>
   (await one<{ n: number | null }>(sql, query, ...args))?.n ?? 0;
+
+/**
+ * Promises kept by key and shared by everyone who asks meanwhile. An entry is made again once it is
+ * older than `ttlMs`, or when its `stamp` (a day, a week) differs from the caller's. A failed one is
+ * forgotten, so the next call asks again; so is one `keep` refuses. At `max` entries a miss drops them all.
+ */
+export class Memo<K, V> {
+  readonly #entries = new Map<K, { at: number; stamp: unknown; value: Promise<V> }>();
+  constructor(private readonly opts: { ttlMs?: number; max?: number; keep?: (value: V) => boolean } = {}) {}
+
+  get(key: K, make: () => Promise<V>, now = Date.now(), stamp?: unknown): Promise<V> {
+    const hit = this.#entries.get(key);
+    if (hit && hit.stamp === stamp && now - hit.at < (this.opts.ttlMs ?? Number.POSITIVE_INFINITY))
+      return hit.value;
+    if (this.#entries.size >= (this.opts.max ?? Number.POSITIVE_INFINITY)) this.#entries.clear();
+    return this.set(key, make(), now, stamp);
+  }
+
+  /** What is kept for `key`, fresh or not. */
+  peek(key: K): Promise<V> | undefined {
+    return this.#entries.get(key)?.value;
+  }
+
+  set(key: K, value: Promise<V>, now = Date.now(), stamp?: unknown): Promise<V> {
+    const entry = { at: now, stamp, value };
+    this.#entries.set(key, entry);
+    const forget = () => {
+      if (this.#entries.get(key) === entry) this.#entries.delete(key);
+    };
+    const keep = this.opts.keep;
+    value.then((v) => {
+      if (keep && !keep(v)) forget();
+    }, forget);
+    return value;
+  }
+
+  delete(key: K): void {
+    this.#entries.delete(key);
+  }
+
+  clear(): void {
+    this.#entries.clear();
+  }
+}

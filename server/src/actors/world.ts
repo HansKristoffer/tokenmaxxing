@@ -232,6 +232,7 @@ import {
   type ConnParams,
   callerFrom,
   callerOf,
+  Memo,
   main,
   requireInternal,
   requireMain,
@@ -485,7 +486,7 @@ async function makeVars(d: TxSql) {
     barrelAt: 0,
     chat: new RateLimiter(CHAT_PER_MIN, 60_000),
     /** Each room's recent chat, once a snapshot has asked for it (`chatOf`). */
-    chatLines: new Map<RoomId, Promise<ChatLine[]>>(),
+    chatLines: new Memo<RoomId, ChatLine[]>(),
     dances: new RateLimiter(DANCES_PER_MIN, 60_000),
     occupancy: "",
     /** The last `houses` sent to town, as JSON. */
@@ -2634,10 +2635,9 @@ async function announce(
   await c.db.execute("DELETE FROM chat WHERE room = ? AND id <= ?", room, id - CHAT_KEEP);
   const line: ChatLine = { id, room, userId, name, text, at };
   // A room whose chat is in memory gets the line there too (one that is not reads it from SQLite when asked).
-  const kept = c.vars.chatLines.get(room);
+  const kept = c.vars.chatLines.peek(room);
   if (kept)
-    keepChat(
-      c.vars.chatLines,
+    c.vars.chatLines.set(
       room,
       kept.then((lines) => withLine(lines, line)),
     );
@@ -3551,28 +3551,14 @@ function officeLights(s: WorldState): number[] {
  * deploy) overflow SQLite's queue, and those players are left without a room.
  */
 function chatOf(c: { vars: Pick<Vars, "chatLines">; db: Sql }, room: RoomId): Promise<ChatLine[]> {
-  return (
-    c.vars.chatLines.get(room) ??
-    keepChat(
-      c.vars.chatLines,
+  return c.vars.chatLines.get(room, () =>
+    all<ChatLine>(
+      c.db,
+      "SELECT id, room, user_id AS userId, name, text, at FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
       room,
-      all<ChatLine>(
-        c.db,
-        "SELECT id, room, user_id AS userId, name, text, at FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
-        room,
-        CHAT_HISTORY,
-      ).then((rows) => rows.reverse()),
-    )
+      CHAT_HISTORY,
+    ).then((rows) => rows.reverse()),
   );
-}
-
-/** Keeps `lines` as `room`'s chat; if they fail to come, the next snapshot asks SQLite again. */
-function keepChat(chat: Vars["chatLines"], room: RoomId, lines: Promise<ChatLine[]>): Promise<ChatLine[]> {
-  chat.set(room, lines);
-  lines.catch(() => {
-    if (chat.get(room) === lines) chat.delete(room);
-  });
-  return lines;
 }
 
 /** `lines` with `line` in its place by id (two lines said at once may land here in either order), newest last. */

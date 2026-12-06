@@ -220,6 +220,7 @@ import {
   clientIpOf,
   INTERNAL_KEY,
   internal,
+  Memo,
   main,
   makeToken,
   notify,
@@ -360,27 +361,34 @@ export const town = actor({
     /** Test servers sell anywhere (`SHOPS_ANYWHERE`); these players are held to the shop rule anyway. */
     strictShops: new Set<number>(),
     /** The open offices, read by everyone for a few seconds. */
-    openOffices: null as { at: number; rows: Promise<OpenOfficeRow[]> } | null,
+    openOffices: new Memo<null, OpenOfficeRow[]>({ ttlMs: OPEN_OFFICES_TTL }),
     renames: new RateLimiter(RENAMES_PER_HOUR, HOUR),
     bioEdits: new RateLimiter(BIO_EDITS_PER_HOUR, HOUR),
     bioReports: new RateLimiter(BIO_REPORTS_PER_HOUR, HOUR),
     /** The weekly plaques, a minute at most (the Monday boundary is the decay: no cron). */
-    regulars: null as { at: number; day: string; rows: Promise<Pick<Regulars, "top" | "last">> } | null,
+    regulars: new Memo<null, Pick<Regulars, "top" | "last">>({ ttlMs: REGULARS_TTL }),
     /** `podiums` for a world day, for wallets and cards; a late sync or a wiped account drops it. */
-    podiums: null as { day: string; rows: Promise<Podium[]> } | null,
+    podiums: new Memo<null, Podium[]>(),
     /** Today's paper (about yesterday): built on the first read of the day, then kept. */
-    paper: null as { day: string; paper: Promise<Paper> } | null,
+    paper: new Memo<null, Paper>(),
     /** `raidHistory`, shared by everyone polling the raid for a few seconds. */
-    raids: null as { at: number; rows: Promise<RaidWeek[]> } | null,
+    raids: new Memo<null, RaidWeek[]>({ ttlMs: RAID_TTL }),
     /** Who synced since their badges were last looked at (`awardStep`), and when each last was. */
     dirty: new Set<number>(),
     swept: new Map<number, number>(),
     /** Who synced since their trophies were last read (`trophyStep`). */
     trophyDirty: new Set<number>(),
-    /** `collectionOf` per player for a minute: opened from cards and the log, which poll nothing. */
-    collections: new Map<number, { at: number; state: Promise<CollectionState> }>(),
+    /**
+     * `collectionOf` per player for a minute: opened from cards and the log, which poll nothing. One made
+     * while the player's trophies couldn't be read is shown but not kept: the next look asks again.
+     */
+    collections: new Memo<number, CollectionState>({
+      ttlMs: COLLECTION_TTL,
+      max: COLLECTION_MAX,
+      keep: (s) => !withoutTrophies.has(s),
+    }),
     /** The Hall of Fame, a minute at most, gone with a fresh award. */
-    hall: null as { at: number; hall: Promise<HallOfFame> } | null,
+    hall: new Memo<null, HallOfFame>({ ttlMs: HALL_TTL }),
   }),
   db: db({ onMigrate: migrate }),
   onCreate: (c) => requireMain(c),
@@ -823,13 +831,7 @@ export const town = actor({
       void c.vars
         .serial(() => questEvent(c.db, userId, "paper", `paper:${dayKey(now)}`, now))
         .catch((err) => console.warn(`[quests] ${userId}: ${String(err)}`));
-      if (c.vars.paper?.day !== day) c.vars.paper = { day, paper: paperFacts(c.db, day).then(buildPaper) };
-      const paper = c.vars.paper.paper;
-      // A failed build is tried again on the next read.
-      paper.catch(() => {
-        if (c.vars.paper?.paper === paper) c.vars.paper = null;
-      });
-      return paper;
+      return c.vars.paper.get(null, () => paperFacts(c.db, day).then(buildPaper), now, day);
     },
 
     /** What's on the cart this week, and how many of each are gone. */
@@ -1173,7 +1175,7 @@ export const town = actor({
           now,
           await kept(c, now),
         );
-        if (backfilled) c.vars.hall = null;
+        if (backfilled) c.vars.hall.clear();
         await told(c, awards);
       } catch (err) {
         console.warn(`[sweep] awards: ${String(err)}`);
@@ -1366,23 +1368,22 @@ export const town = actor({
     openOffices: (c): Promise<OpenOfficeRow[]> => {
       requireUser(callerOf(c));
       const now = Date.now();
-      const cached = c.vars.openOffices;
-      if (cached && now - cached.at < OPEN_OFFICES_TTL) return cached.rows;
-      const rows = (async () => {
-        const [live, visitors] = await Promise.all([
-          main(c.client<typeof registry>()).world.openOffices(),
-          visitorCounts(c.db, now),
-        ]);
-        return live
-          .map((o) => ({ ...o, visitors: visitors[o.id] ?? 0 }))
-          .sort((a, b) => b.visitors - a.visitors || b.inside - a.inside || b.level - a.level || a.id - b.id)
-          .slice(0, OPEN_OFFICES_LIMIT);
-      })();
-      c.vars.openOffices = { at: now, rows };
-      rows.catch(() => {
-        if (c.vars.openOffices?.rows === rows) c.vars.openOffices = null;
-      });
-      return rows;
+      return c.vars.openOffices.get(
+        null,
+        async () => {
+          const [live, visitors] = await Promise.all([
+            main(c.client<typeof registry>()).world.openOffices(),
+            visitorCounts(c.db, now),
+          ]);
+          return live
+            .map((o) => ({ ...o, visitors: visitors[o.id] ?? 0 }))
+            .sort(
+              (a, b) => b.visitors - a.visitors || b.inside - a.inside || b.level - a.level || a.id - b.id,
+            )
+            .slice(0, OPEN_OFFICES_LIMIT);
+        },
+        now,
+      );
     },
 
     /** From `world`: `visitorId` stepped into `ownerId`'s office today. */
@@ -1439,7 +1440,7 @@ export const town = actor({
         ),
       );
       // A finished day changed: its podium may have too.
-      if (days.some((d) => d < dayKey(Date.now()))) c.vars.podiums = null;
+      if (days.some((d) => d < dayKey(Date.now()))) c.vars.podiums.clear();
       // Their badges are looked at in the next sweep, not here: a sync is busy enough.
       c.vars.dirty.add(userId);
       c.vars.trophyDirty.add(userId);
@@ -1533,21 +1534,17 @@ export const town = actor({
       const userId = requireUser(callerOf(c));
       const now = Date.now();
       const day = dayKey(now);
-      let hit = c.vars.regulars;
-      if (!hit || hit.day !== day || now - hit.at >= REGULARS_TTL) {
-        const rows = Promise.all([weeklyRegulars(c.db, day), lastWeekWinner(c.db, day)]).then(
-          ([top, last]) => ({ top, last }),
-        );
-        const entry = { at: now, day, rows };
-        c.vars.regulars = entry;
-        hit = entry;
-        // A failed one isn't kept.
-        rows.catch(() => {
-          if (c.vars.regulars === entry) c.vars.regulars = null;
-        });
-      }
+      const board = c.vars.regulars.get(
+        null,
+        async () => {
+          const [top, last] = await Promise.all([weeklyRegulars(c.db, day), lastWeekWinner(c.db, day)]);
+          return { top, last };
+        },
+        now,
+        day,
+      );
       const minutes = await minutesThisWeek(c.db, userId, day);
-      return { ...(await hit.rows), me: minutes === null ? null : { minutes } };
+      return { ...(await board), me: minutes === null ? null : { minutes } };
     },
 
     /**
@@ -1595,15 +1592,7 @@ export const town = actor({
     hallOfFame: (c): Promise<HallOfFame> => {
       requireUser(callerOf(c));
       const now = Date.now();
-      if (c.vars.hall && now - c.vars.hall.at < HALL_TTL) return c.vars.hall.hall;
-      const hall = raidsOf(c, now).then((weeks) => hallOfFame(c.db, now, weeks));
-      const entry = { at: now, hall };
-      c.vars.hall = entry;
-      // A failed one isn't kept.
-      hall.catch(() => {
-        if (c.vars.hall === entry) c.vars.hall = null;
-      });
-      return hall;
+      return c.vars.hall.get(null, () => raidsOf(c, now).then((weeks) => hallOfFame(c.db, now, weeks)), now);
     },
 
     /** The trophies on someone's office shelf: anyone may look, like their badges. */
@@ -1882,7 +1871,7 @@ export const town = actor({
       const client = c.client<typeof registry>();
       const days = await client.player.get([String(user.id)], internal).wipe();
       await c.vars.serial(() => wipeUsage(c.db, user.id));
-      c.vars.podiums = null;
+      c.vars.podiums.clear();
       await push(c.db, client, {
         users: [user.id],
         companies: user.companyId === null ? [] : [user.companyId],
@@ -1896,8 +1885,8 @@ export const town = actor({
       const user = await userOf(c.db, userId);
       const now = Date.now();
       const changed = await c.vars.serial(() => deleteUser(c.db, user.id, now));
-      c.vars.podiums = null;
-      c.vars.hall = null;
+      c.vars.podiums.clear();
+      c.vars.hall.clear();
       c.vars.collections.delete(user.id);
       await logAdmin(c.db, "delete user", who(user), null, now);
       const client = c.client<typeof registry>();
@@ -2022,20 +2011,8 @@ async function renameCompany(sql: Sql, client: Client, companyId: number, rawNam
 }
 
 /** Every finished day's top 3, worked out once a world day (or after something changed them). */
-function podiumsOf(
-  c: { db: Sql; vars: { podiums: { day: string; rows: Promise<Podium[]> } | null } },
-  now: number,
-): Promise<Podium[]> {
-  const day = dayKey(now);
-  if (c.vars.podiums?.day !== day) {
-    const rows = podiums(c.db, now);
-    c.vars.podiums = { day, rows };
-    // A failed one isn't kept.
-    rows.catch(() => {
-      if (c.vars.podiums?.rows === rows) c.vars.podiums = null;
-    });
-  }
-  return c.vars.podiums.rows;
+function podiumsOf(c: { db: Sql; vars: { podiums: Memo<null, Podium[]> } }, now: number): Promise<Podium[]> {
+  return c.vars.podiums.get(null, () => podiums(c.db, now), now, dayKey(now));
 }
 
 /**
@@ -2059,38 +2036,27 @@ const withoutTrophies = new WeakSet<CollectionState>();
 
 /** `collectionOf` for a player, kept a minute (and until they sync or earn something). */
 function collectionFor(
-  c: Parameters<typeof kept>[0] & {
-    vars: { collections: Map<number, { at: number; state: Promise<CollectionState> }> };
-  },
+  c: Parameters<typeof kept>[0] & { vars: { collections: Memo<number, CollectionState> } },
   userId: number,
 ): Promise<CollectionState> {
   const now = Date.now();
-  const hit = c.vars.collections.get(userId);
-  if (hit && now - hit.at < COLLECTION_TTL) return hit.state;
-  if (c.vars.collections.size >= COLLECTION_MAX) c.vars.collections.clear();
-  const state = (async () => {
-    const u = await userById(c.db, userId);
-    // Trophies are the player's own events, kept in their actor; a sleeping or busy one just shows
-    // none yet.
-    const trophies = await c
-      .client()
-      .player.get([String(u.id)], internal)
-      .trophies()
-      .catch(() => null);
-    const collection = await collectionOf(c.db, userId, now, await kept(c, now), trophies ?? []);
-    if (!trophies) withoutTrophies.add(collection);
-    return collection;
-  })();
-  const entry = { at: now, state };
-  c.vars.collections.set(userId, entry);
-  const forget = () => {
-    if (c.vars.collections.get(userId) === entry) c.vars.collections.delete(userId);
-  };
-  // A failed one isn't kept, nor one without trophies: the next look asks again.
-  state.then((s) => {
-    if (withoutTrophies.has(s)) forget();
-  }, forget);
-  return state;
+  return c.vars.collections.get(
+    userId,
+    async () => {
+      const u = await userById(c.db, userId);
+      // Trophies are the player's own events, kept in their actor; a sleeping or busy one just shows
+      // none yet.
+      const trophies = await c
+        .client()
+        .player.get([String(u.id)], internal)
+        .trophies()
+        .catch(() => null);
+      const collection = await collectionOf(c.db, userId, now, await kept(c, now), trophies ?? []);
+      if (!trophies) withoutTrophies.add(collection);
+      return collection;
+    },
+    now,
+  );
 }
 
 /**
@@ -2116,14 +2082,14 @@ async function shelfOf(
 
 /** Tells the town of each award worth it (gold, diamond, level 30 and up), and drops what they changed. */
 async function told(
-  c: { vars: { collections: Map<number, unknown>; hall: unknown }; client(): Client },
+  c: { vars: { collections: Memo<number, CollectionState>; hall: Memo<null, HallOfFame> }; client(): Client },
   awards: Award[],
 ): Promise<void> {
   for (const a of awards) {
     c.vars.collections.delete(a.userId);
     if (a.announce) await announceTown(c.client(), a.announce, "collection", a.remark);
   }
-  if (awards.length > 0) c.vars.hall = null;
+  if (awards.length > 0) c.vars.hall.clear();
 }
 
 /**
@@ -2134,29 +2100,28 @@ async function told(
 function raidsOf(
   c: {
     db: TxSql;
-    vars: { raids: { at: number; rows: Promise<RaidWeek[]> } | null; serial: ReturnType<typeof serial> };
+    vars: { raids: Memo<null, RaidWeek[]>; serial: ReturnType<typeof serial> };
     client(): Client;
   },
   now: number,
 ): Promise<RaidWeek[]> {
-  const cached = c.vars.raids;
-  if (cached && now - cached.at < RAID_TTL && raidWeekAt(cached.at) === raidWeekAt(now)) return cached.rows;
-  const rows = raidHistory(c.db, now).then(async (weeks) => {
-    const fresh = await c.vars
-      .serial(() => grantLoot(c.db, weeks, now))
-      .catch((err) => {
-        // The raid still shows; the next one tries again.
-        console.warn(`[loot] ${String(err)}`);
-        return [];
-      });
-    if (fresh.length > 0) void announceLoot(c.db, c.client(), fresh, now);
-    return weeks;
-  });
-  c.vars.raids = { at: now, rows };
-  rows.catch(() => {
-    if (c.vars.raids?.rows === rows) c.vars.raids = null;
-  });
-  return rows;
+  return c.vars.raids.get(
+    null,
+    () =>
+      raidHistory(c.db, now).then(async (weeks) => {
+        const fresh = await c.vars
+          .serial(() => grantLoot(c.db, weeks, now))
+          .catch((err) => {
+            // The raid still shows; the next one tries again.
+            console.warn(`[loot] ${String(err)}`);
+            return [];
+          });
+        if (fresh.length > 0) void announceLoot(c.db, c.client(), fresh, now);
+        return weeks;
+      }),
+    now,
+    raidWeekAt(now),
+  );
 }
 
 /** A new office's desk and chair onto its floor. If `world` misses them, its next start lays them (`seed`). */
