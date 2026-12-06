@@ -1,5 +1,5 @@
 // bun scripts/perf/game.mjs [--tiers medium,high,ultra] [--walkers 40] [--ms 6000] [--throttle 4] [--profile] [--alloc] [--nodes] [--meshes] [--heap] [--gpu] [--warmup 8000] [--out file.json]
-// The real game (/play), not the demo: starts its own server (or uses QA_ORIGIN), signs up `walkers` players who connect to
+// The real game (/play): starts its own server (or uses QA_ORIGIN), signs up `walkers` players who connect to
 // `world` and wander the town over the wire, and opens one observer per tier in headless Chromium with no fps cap. Records
 // the 3D renderer's own CPU time per frame (`__r3d.frame`), rAF frame gaps, long tasks, draw calls, triangles, JS heap, and
 // with --profile the top self-time functions, with --heap the heap by constructor. Times compare runs on one machine only.

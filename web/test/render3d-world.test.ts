@@ -1,19 +1,15 @@
 import { expect, test } from "bun:test";
 import type { PinView } from "@tokenmaxxing/core/collection.ts";
 import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
-import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
-import { BLANKETS } from "@tokenmaxxing/core/picnic.ts";
-import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
+import { lineup } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import {
   burstCap,
-  CART_SIGN_AWAY,
-  CART_SIGN_HERE,
   CHASE_MS,
   CopWatch,
   chipsOf,
   crossed,
   goodsColors,
-  grassSpot,
   isGrassNotice,
   jukeboxSign,
   polseSign,
@@ -21,7 +17,9 @@ import {
   snailSign,
   tavernDim,
   tossLanded,
-} from "../src/render3d/town/world-logic.ts";
+} from "../src/game/world-logic.ts";
+import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
+import { countMeshes } from "./support.ts";
 
 test("the cop's siren starts with his pull-over line and goes out a minute later", () => {
   const w = new CopWatch();
@@ -45,11 +43,10 @@ test("writing the ticket keeps the siren on and shows the pad, and ends the chas
 });
 
 test("the cart's goods are four colours from this week's editions", () => {
-  const colours = goodsColors(lineup(weekOf(Date.UTC(2026, 9, 23, 12))));
+  const colours = goodsColors(lineup(raidWeekAt(Date.UTC(2026, 9, 23, 12))));
   expect(colours).toHaveLength(4);
   for (const c of colours) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   expect(goodsColors([])).toHaveLength(4);
-  expect(CART_SIGN_HERE).not.toBe(CART_SIGN_AWAY);
 });
 
 test("street signs and the snail's finish", () => {
@@ -64,7 +61,7 @@ test("street signs and the snail's finish", () => {
   expect(crossed(600, 1100, 1020)).toBe(false);
 });
 
-test("the picnic's grass notice and blankets", () => {
+test("the picnic's grass notice", () => {
   expect(
     isGrassNotice(
       "🧺 I was there. The outage picnic is on your card now, and 🌱 Touched grass is in your bag for your office.",
@@ -72,9 +69,6 @@ test("the picnic's grass notice and blankets", () => {
   ).toBe(true);
   expect(isGrassNotice("Someone's already there.")).toBe(false);
   expect(isGrassNotice(undefined)).toBe(false);
-  const b = BLANKETS[0]!;
-  expect(grassSpot(b.x, b.y)).toBe(true);
-  expect(grassSpot(0, 0)).toBe(false);
 });
 
 test("a toss only lands when the server says plink", () => {
@@ -185,11 +179,7 @@ test("bunting is two meshes whatever its length", async () => {
     { a: [0, 2, 0], b: [10, 2, 0], sag: 0.5 },
     { a: [0, 2, 4], b: [10, 2, 4], sag: 0.5 },
   ]);
-  const meshes: unknown[] = [];
-  g.traverse((o) => {
-    if ((o as { isMesh?: boolean }).isMesh) meshes.push(o);
-  });
-  expect(meshes).toHaveLength(2);
+  expect(countMeshes(g)).toBe(2);
 });
 
 test("emoji bursts are capped by the tier's particle density", () => {

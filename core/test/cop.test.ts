@@ -40,7 +40,6 @@ describe("the 429 cop", () => {
   });
 
   test("the limit is 200M tokens an hour", () => {
-    expect(SPEED_LIMIT).toBe(200_000_000);
     // A heavy but ordinary hour (150M) isn't speeding.
     expect(speeder([{ id: 1, tokens: 150_000_000, at: now }], now)).toBeNull();
     expect(speeder([{ id: 1, tokens: 200_000_000, at: now }], now)?.id).toBe(1);

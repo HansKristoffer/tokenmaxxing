@@ -13,7 +13,7 @@ export interface TagSlot {
   thide: boolean;
 }
 
-export const TAG_W = 116;
+const TAG_W = 116;
 export const TAG_H = 22;
 /** How many lifts a tag may take to clear the ones below it. */
 const LIFTS = 3;

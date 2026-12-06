@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { COSTUME_BASE, COSTUMES, onSale } from "../src/costumes.ts";
-import { FESTIVE_NPC, festiveAt } from "../src/festive.ts";
+import { festiveAt } from "../src/festive.ts";
 import { fireworksOn } from "../src/fireworks.ts";
 import { PLAZA, townMap } from "../src/maps.ts";
 import { CART_H, CART_SPOT, CART_W } from "../src/merchant.ts";
 import {
   HOP_WINDOW_MS,
   hopsIntoYear,
+  isNytarProp,
   midnightOf,
   NYTAR_BLOCKS,
   NYTAR_NPC,
@@ -14,11 +14,7 @@ import {
   nytarShow,
   toMidnight,
 } from "../src/nytar.ts";
-import { isNytarProp } from "../src/nytar-props.ts";
-import { itemById } from "../src/shop.ts";
 import { copenhagenToMs } from "../src/sky.ts";
-import { FESTIVE_THEMES, THEME_STEPS, themeOf } from "../src/themes.ts";
-import { drumSteps, notes, voiceSteps } from "../src/tunes.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 
@@ -69,10 +65,7 @@ describe("the evening's shows", () => {
 });
 
 describe("the watchman and the things he stands among", () => {
-  test("is the theme's NPC, with a few lines of the day", () => {
-    expect(FESTIVE_NPC.nytar).toBe(NYTAR_NPC);
-    expect(NYTAR_NPC.lines.length).toBeGreaterThanOrEqual(6);
-    expect(NYTAR_NPC.lines.length).toBeLessThanOrEqual(12);
+  test("tells you to hop with Space", () => {
     expect(NYTAR_NPC.lines.some((l) => /Space/.test(l))).toBe(true);
   });
 
@@ -130,52 +123,11 @@ describe("the watchman and the things he stands among", () => {
 describe("the server's rule", () => {
   test("the props block their tiles on the real clock, and only in the window", () => {
     for (const b of NYTAR_BLOCKS) {
-      expect(isNytarProp(b.x, b.y, cph("2026-12-31T21:00"))).toBe(true);
-      expect(isNytarProp(b.x, b.y, cph("2027-01-01T23:59"))).toBe(true);
-      expect(isNytarProp(b.x, b.y, cph("2027-01-02T00:00"))).toBe(false);
-      expect(isNytarProp(b.x, b.y, cph("2026-06-01T12:00"))).toBe(false);
+      expect(isNytarProp(b.x, b.y, festiveAt(cph("2026-12-31T21:00")))).toBe(true);
+      expect(isNytarProp(b.x, b.y, festiveAt(cph("2027-01-01T23:59")))).toBe(true);
+      expect(isNytarProp(b.x, b.y, festiveAt(cph("2027-01-02T00:00")))).toBe(false);
+      expect(isNytarProp(b.x, b.y, festiveAt(cph("2026-06-01T12:00")))).toBe(false);
     }
-    expect(isNytarProp(9, 5, cph("2026-12-31T21:00"))).toBe(false);
-  });
-});
-
-describe("the music", () => {
-  test("two whole-loop tracks, in the town and the Tavern, only while the theme is on", () => {
-    const rooms = FESTIVE_THEMES.nytar!;
-    for (const [room, t] of Object.entries(rooms)) {
-      expect(String(t.id)).toBe(`festive-nytar-${room}`);
-      expect(voiceSteps(t.lead)).toBe(THEME_STEPS);
-      expect(voiceSteps(t.bass)).toBe(THEME_STEPS);
-      expect(drumSteps(t.drums)).toBe(THEME_STEPS);
-      expect(notes(t.lead).length).toBeGreaterThan(30);
-    }
-    expect(themeOf("town", "nytar").id).toBe("festive-nytar-town");
-    expect(themeOf("inn", "nytar").id).toBe("festive-nytar-tavern");
-    expect(themeOf("town", null).id).toBe("town");
-    expect(themeOf("dungeon", "nytar").id).toBe("raid");
-  });
-});
-
-describe("the party hats", () => {
-  const hats = COSTUMES.filter((c) => c.holiday === "newYear");
-
-  test("three, in the reserved range, sold round New Year's", () => {
-    expect(hats.map((h) => h.index)).toEqual([55, 56, 57].map((n) => COSTUME_BASE + n));
-    for (const h of hats) {
-      expect(itemById(h.id)).toBe(h);
-      expect(h.slot).toBe("hat");
-      expect(onSale(h, cph("2026-12-16T23:59"))).toBe(false);
-      expect(onSale(h, cph("2026-12-17T00:00"))).toBe(true);
-      expect(onSale(h, cph("2027-01-02T23:59"))).toBe(true);
-      expect(onSale(h, cph("2027-01-03T00:00"))).toBe(false);
-    }
-    expect(new Set(COSTUMES.map((c) => c.index)).size).toBe(COSTUMES.length);
-  });
-
-  test("the theme is on for its three days", () => {
-    expect(festiveAt(cph("2026-12-29T23:59"))).toBeNull();
-    expect(festiveAt(cph("2026-12-30T00:00"))?.id).toBe("nytar");
-    expect(festiveAt(cph("2027-01-01T23:59"))?.id).toBe("nytar");
-    expect(festiveAt(cph("2027-01-02T00:00"))).toBeNull();
+    expect(isNytarProp(9, 5, festiveAt(cph("2026-12-31T21:00")))).toBe(false);
   });
 });

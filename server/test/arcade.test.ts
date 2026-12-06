@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { SprView } from "@tokenmaxxing/core/games/spr.ts";
 import type { Snapshot } from "@tokenmaxxing/core/world.ts";
-import { as, eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { as, rich } from "./rivet.ts";
 
 type Rich = Awaited<ReturnType<typeof rich>>;
 const balance = async (u: Rich) => (await u.town.wallet()).balance;

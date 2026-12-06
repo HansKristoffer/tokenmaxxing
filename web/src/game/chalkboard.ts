@@ -1,4 +1,5 @@
-import { buffAt, copenhagenDay, SPECIAL, specialOn } from "@tokenmaxxing/core/tavern.ts";
+import { worldDayNumber } from "@tokenmaxxing/core/holidays.ts";
+import { buffAt, SPECIAL, specialOn } from "@tokenmaxxing/core/tavern.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { C } from "../art/palette.ts";
 import { bake, cached, hash } from "../art/pixels.ts";
@@ -79,7 +80,7 @@ let today = { minute: Number.NaN, day: 0, special: "" };
 function todayNow() {
   const at = new Date();
   const minute = Math.floor(at.getTime() / 60_000);
-  if (minute !== today.minute) today = { minute, day: copenhagenDay(at), special: specialOn(at) };
+  if (minute !== today.minute) today = { minute, day: worldDayNumber(at.getTime()), special: specialOn(at) };
   return today;
 }
 

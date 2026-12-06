@@ -373,41 +373,8 @@ export function counter(w: number): Model {
   return m;
 }
 
-export interface Shopkeeper {
-  avatar: Avatar;
-  /** The name tag and greeting sprites, on the avatar's root. */
-  tag: THREE.Sprite;
-  bubble: THREE.Sprite;
-}
-
-const GREETINGS = [
-  "Welcome in! Measure twice, buy once.",
-  "Looking for a sofa? A very good question.",
-  "That rug ties the whole room together.",
-  "Wallpaper samples are free to touch.",
-  "Mind the tape. It bites.",
-  "Everything here is real oak. Mostly.",
-];
-
-function spriteOf(
-  w: number,
-  h: number,
-  draw: (ctx: CanvasRenderingContext2D, cw: number, ch: number) => void,
-): THREE.Sprite {
-  const cw = Math.round(w * 160);
-  const ch = Math.round(h * 160);
-  const tex = canvasTexture(cw, ch, (ctx) => draw(ctx, cw, ch), true);
-
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }),
-  );
-  sprite.scale.set(w, h, 1);
-  sprite.renderOrder = 10;
-  return sprite;
-}
-
 /** Freja, the shopkeeper: a work apron with a pencil pocket, a measuring tape round her neck and in her hand. */
-export function makeShopkeeper(): Shopkeeper {
+export function makeShopkeeper(): Avatar {
   const look = personLook({
     skin: SKINS[1]!,
     hair: HAIRS[2]!,
@@ -457,63 +424,8 @@ export function makeShopkeeper(): Shopkeeper {
   strip.scale.z = 0.01;
   for (let mark = 0; mark < 12; mark++) blade.box([0.031, 0.013, 0.01], INK, [0, 0, 0.04 + mark * 0.06]);
 
-  const nameTag = spriteOf(1.5, 0.42, (ctx, w, h) => {
-    ctx.fillStyle = "rgba(43,36,51,0.92)";
-    ctx.beginPath();
-    ctx.roundRect(2, 2, w - 4, h - 4, 14);
-    ctx.fill();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#c98a3a";
-    ctx.font = "700 22px system-ui, sans-serif";
-    ctx.fillText("MØBELHUSET", w / 2, h * 0.28);
-    ctx.fillStyle = "#fff4d6";
-    ctx.font = "800 30px system-ui, sans-serif";
-    ctx.fillText("Freja Lv 24", w / 2, h * 0.66);
-  });
-  nameTag.position.set(0, avatar.height + 0.22, 0);
-  avatar.root.add(nameTag);
-
-  let greeting = 0;
-  const bubble = spriteOf(2.6, 0.5, () => {});
-  const paint = (text: string) => {
-    const mat = bubble.material;
-    const tex = canvasTexture(
-      416,
-      80,
-      (ctx) => {
-        ctx.fillStyle = "#fffdf6";
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.roundRect(3, 3, 410, 60, 16);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = INK;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        fit(ctx, text, 208, 34, 390, 25, 700);
-
-        ctx.fillStyle = "#fffdf6";
-        ctx.beginPath();
-        ctx.moveTo(190, 62);
-        ctx.lineTo(208, 78);
-        ctx.lineTo(224, 62);
-        ctx.fill();
-      },
-      true,
-    );
-    mat.map = tex;
-    mat.needsUpdate = true;
-  };
-  paint(GREETINGS[0]!);
-  bubble.position.set(0, avatar.height + 0.72, 0);
-  avatar.root.add(bubble);
-
-  // Idle: she measures the air in each nine-second cycle, and a new line starts at the top of a cycle.
+  // Idle: she measures the air in each nine-second cycle.
   const baseUpdate = avatar.update.bind(avatar);
-  let shownCycle = -1;
   avatar.update = (dt, t) => {
     baseUpdate(dt, t);
 
@@ -525,16 +437,8 @@ export function makeShopkeeper(): Shopkeeper {
     strip.scale.z = Math.max(0.01, raise * 1.0);
     strip.position.z = strip.scale.z * 0.5;
     avatar.head.rotation.y = Math.sin(t * 0.45) * 0.3;
-
-    const cycleNumber = Math.floor(t / 9);
-    if (cycleNumber !== shownCycle && cycle < 0.04) {
-      shownCycle = cycleNumber;
-      greeting = (greeting + 1) % GREETINGS.length;
-      paint(GREETINGS[greeting]!);
-    }
-    bubble.visible = cycle < 0.5;
   };
-  return { avatar, tag: nameTag, bubble };
+  return avatar;
 }
 
 /** A rack of rolled wallpaper in a crate: for the wall behind the counter. */

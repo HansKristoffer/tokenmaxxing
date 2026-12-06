@@ -6,8 +6,24 @@
  */
 import type * as THREE from "three";
 import { Model } from "../kit/kit.ts";
-import { type Built, DARK, GLINT, joint, put, SIDES, speckle, U } from "./pets3d-night.ts";
-import { darken, eye, Grid, hash, lighten, noise, slab } from "./petvox.ts";
+import {
+  type Built,
+  DARK,
+  darken,
+  eye,
+  eyePair,
+  GLINT,
+  Grid,
+  hash,
+  joint,
+  lighten,
+  noise,
+  put,
+  SIDES,
+  slab,
+  speckle,
+  U,
+} from "./petvox.ts";
 
 /** Swings a limb joint about x as a trot: `i` picks its phase (diagonal pairs move together). */
 function trot(l: THREE.Object3D, t: number, moving: boolean, i: number, amp = 0.7, rate = 13): void {
@@ -65,16 +81,19 @@ export function komodo(): Built {
   }
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      ["#e3b53a", DARK],
-      [DARK, DARK],
-    ]);
-    e.rotation.y = s * 1.1;
-    e.position.set(U(s * 2.85), U(1.3), U(1.9));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      2.85,
+      1.3,
+      1.9,
+      [
+        ["#e3b53a", DARK],
+        [DARK, DARK],
+      ],
+      1.1,
+    ),
+  );
   // The tongue: a long yellow fork that shoots out and pulls back in.
   const tongue = joint(head, [0, -1.6, 8]);
   const tg = new Grid();
@@ -332,16 +351,19 @@ export function enggang(): Built {
   hg.box(0, 0, 4, 5, 4, 4, "#2a1a14");
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      ["#e8d9a0", "#e8d9a0"],
-      [DARK, "#c8322a"],
-    ]);
-    e.rotation.y = s * 1.2;
-    e.position.set(U(s * 3.2), U(0.7), U(1.7));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      3.2,
+      0.7,
+      1.7,
+      [
+        ["#e8d9a0", "#e8d9a0"],
+        [DARK, "#c8322a"],
+      ],
+      1.2,
+    ),
+  );
   return {
     rig: {
       head,
@@ -562,16 +584,19 @@ export function cenderawasih(): Built {
   );
   put(head, hg, [0, 0, 0], 2);
   const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.rotation.y = s * 1.0;
-    e.position.set(U(s * 2.7), U(0.8), U(1.2));
-    head.add(e);
-    eyes.push(e);
-  }
+  eyes.push(
+    ...eyePair(
+      head,
+      2.7,
+      0.8,
+      1.2,
+      [
+        [DARK, DARK],
+        [DARK, GLINT],
+      ],
+      1.0,
+    ),
+  );
   return {
     rig: {
       head,

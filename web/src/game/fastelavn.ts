@@ -12,6 +12,7 @@ import { conn } from "../net.ts";
 import { hud } from "../store.ts";
 import { type Frame, inView } from "./frame.ts";
 import { sign } from "./labels.ts";
+import type { TownEvent } from "./town-events.ts";
 import { serverNow, world } from "./world.ts";
 
 /** What the sign over it says: whacks to go, or the king. */
@@ -51,17 +52,18 @@ export function drawBarrel(f: Frame): void {
 }
 
 /** The barrel's tile on its day: a step onto it is no step. */
-export const blocksBarrel = (x: number, y: number): boolean =>
-  world.room === "town" && isBarrel(x, y, serverNow());
+const blocksBarrel = (x: number, y: number): boolean => world.room === "town" && isBarrel(x, y, serverNow());
 
 /** E facing the barrel: a whack. False when it isn't there. */
-export function barrelInteract(
-  facing: Facing,
+function barrelInteract(
   x: number,
   y: number,
+  facing: Facing,
   send: (r: Promise<StepResult>) => void,
 ): boolean {
   if (!blocksBarrel(x, y)) return false;
   send(conn.whack(facing));
   return true;
 }
+
+export const fastelavn: TownEvent = { draw: drawBarrel, blocks: blocksBarrel, interact: barrelInteract };

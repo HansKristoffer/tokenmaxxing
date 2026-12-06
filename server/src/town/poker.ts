@@ -2,7 +2,7 @@ import { BUY_IN, DAILY_LOSS_CAP, POKER_GAME } from "@tokenmaxxing/core/poker.ts"
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { UserError } from "rivetkit";
 import { all, one, type Sql, scalar, type TxSql } from "../actors/shared.ts";
-import { type Kept, ledgerAdd, wallet } from "./coins.ts";
+import { ledgerAdd, type WalletCache, wallet } from "./coins.ts";
 
 /**
  * The Tavern's poker table, from the wallet's side (`core/poker.ts` has the rules, `world` the table). Sitting
@@ -48,7 +48,7 @@ export async function pokerLoss(sql: Sql, userId: number, now: number): Promise<
  * Takes the buy-in from `userId`'s wallet for a seat. Throws a `UserError` if they are already at the
  * table, have hit the day's loss limit or can't cover it. Run it serialized with every other coin write.
  */
-export async function pokerSit(sql: TxSql, userId: number, now: number, kept?: Kept): Promise<void> {
+export async function pokerSit(sql: TxSql, userId: number, now: number, kept?: WalletCache): Promise<void> {
   await sql.transaction(
     async (tx) => {
       if (await one(tx, "SELECT 1 FROM poker_seats WHERE user_id = ?", userId))

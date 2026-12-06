@@ -33,8 +33,8 @@ import {
 } from "../town/julemarked-parts.ts";
 import { lanternPillar, nightGlow } from "../town/props.ts";
 import { floorSlab } from "./room.ts";
+import type { RoomSkin } from "./rooms.ts";
 import { wallEase } from "./walls.ts";
-import type { RoomSkin } from "./world.ts";
 
 /**
  * The Julemarked's courtyard (`core/src/julemarked.ts`), outdoors: cobbles under a dusting of snow, a low red-brick
@@ -464,6 +464,5 @@ export function buildJulemarkedRoom(): RoomSkin {
         s.model.visible = s.model.scale.y > 0.02;
       }
     },
-    extra: null,
   };
 }

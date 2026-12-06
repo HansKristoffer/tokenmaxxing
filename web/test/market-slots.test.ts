@@ -48,7 +48,7 @@ test("every slot has a place inside the hall, on a different spot", () => {
 
 test("the hall blocks the tiles the server blocks, and every slot is on a blocked tile", async () => {
   // Its animation callbacks are taken out of the kit's global list, as a room does, so other tests do not see them.
-  const { withTicks } = await import("../src/render3d/rooms/rooms.ts");
+  const { withTicks } = await import("../src/render3d/kit/kit.ts");
   const built = withTicks(() => shops.shopRoom("market")).value;
   const core = MAPS["shop-market"];
   expect(built.map.width).toBe(core.width);

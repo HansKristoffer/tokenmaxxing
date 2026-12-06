@@ -1,5 +1,5 @@
+import { clockTime } from "@tokenmaxxing/core/range.ts";
 import {
-  clockTime,
   compass,
   fogOf,
   iceOver,

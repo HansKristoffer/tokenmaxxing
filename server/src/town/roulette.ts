@@ -8,7 +8,8 @@ import {
 import { UserError } from "rivetkit";
 import { all, one, type Sql, type TxSql } from "../actors/shared.ts";
 import { secureRandom } from "./cases.ts";
-import { type Kept, ledgerAdd, wallet } from "./coins.ts";
+import { afford, ledgerAdd, type WalletCache } from "./coins.ts";
+import { namesOf } from "./users.ts";
 
 /**
  * The stakes of a round, taken from the wallet when placed. One row per player per round; the world
@@ -32,7 +33,7 @@ export async function rouletteBet(
   round: number,
   rawBets: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ bets: Bet[]; total: number }> {
   let bets: Bet[] = [];
   const clearing = Array.isArray(rawBets) && rawBets.length === 0;
@@ -52,8 +53,7 @@ export async function rouletteBet(
       );
       const had = held?.total ?? 0;
       const more = total - had;
-      if (more > 0 && (await wallet(tx, userId, now, kept)).balance < more)
-        throw new UserError("Not enough coins for that bet.", { code: "too_poor" });
+      if (more > 0) await afford(tx, userId, more, now, kept, "Not enough coins for that bet.");
       if (more !== 0) await ledgerAdd(tx, userId, -more, "roulette", "roulette:bet", now);
       if (total === 0)
         await tx.execute("DELETE FROM roulette_bets WHERE round = ? AND user_id = ?", round, userId);
@@ -96,14 +96,17 @@ export async function rouletteResolve(
         round,
       );
       const pocket = spinPocket(rand);
+      const names = await namesOf(
+        tx,
+        rows.map((r) => r.userId),
+      );
       const results: RouletteOutcome[] = [];
       for (const r of rows) {
         const s = settle(JSON.parse(r.bets) as Bet[], pocket);
         if (s.payout > 0) await ledgerAdd(tx, r.userId, s.payout, "roulette", "roulette:win", now);
-        const player = await one<{ name: string }>(tx, "SELECT name FROM users WHERE id = ?", r.userId);
         results.push({
           userId: r.userId,
-          name: player?.name ?? "Someone",
+          name: names[r.userId] ?? "Someone",
           staked: s.staked,
           payout: s.payout,
         });

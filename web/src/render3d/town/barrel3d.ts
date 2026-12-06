@@ -4,7 +4,8 @@ import { barrelNow, barrelSign } from "../../game/fastelavn.ts";
 import { hud } from "../../store.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
-import type { Sign } from "../rooms/rooms.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import type { LayerCtx } from "./seasonal3d.ts";
 
 const WOOD = "#a0703f";
 const WOOD_DARK = "#6e4a26";
@@ -61,7 +62,7 @@ export class Barrel3d {
   private readonly broken = brokenModel();
   private readonly sign: Sign = { key: "fastelavn-barrel", at: [0, 2.6, 0], kind: "door", text: "" };
 
-  constructor(toWorld: (tx: number, ty: number) => [number, number]) {
+  constructor({ toWorld }: LayerCtx) {
     this.group.name = "fastelavn";
     const [x, z] = toWorld(BARREL.x, BARREL.y);
     this.group.position.set(x, 0, z);
@@ -88,7 +89,7 @@ export class Barrel3d {
     this.group.visible = false;
   }
 
-  update(t: number): void {
+  update({ t }: LiveFrame): void {
     this.group.visible = barrelNow();
     if (!this.group.visible) return;
 

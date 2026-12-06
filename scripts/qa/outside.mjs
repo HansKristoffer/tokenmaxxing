@@ -5,15 +5,11 @@
 // programs compiled meanwhile, and WebGL errors. OUT=file.json saves the raw frame times; CAST=dir saves the frames.
 // Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
 const mode = process.argv[3] ?? "cold";
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-gpu"],
-});
+const browser = await launch(["--enable-gpu"]);
 const user = await signUp("o");
 const page = await openGame(browser, user, tier);
 let glErrors = 0;

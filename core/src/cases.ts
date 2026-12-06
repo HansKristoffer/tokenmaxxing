@@ -3,20 +3,64 @@
  * client) and grants the item; this file is the data and the pure roll. Everything is keyed by case id,
  * so a later case is one more `CaseDef`.
  */
-import { CASE_ITEMS } from "./case.ts";
-import { CASE_PIECES } from "./case-furniture.ts";
-import { JULEMARKED_ITEMS } from "./case-julemarked.ts";
-import { JULEMARKED_PIECES } from "./case-julemarked-furniture.ts";
-import { NUSANTARA_ITEMS } from "./case-nusantara.ts";
-import { NUSANTARA_PIECES } from "./case-nusantara-furniture.ts";
-import { RAGNAROK_ITEMS } from "./case-ragnarok.ts";
-import { RAGNAROK_PIECES } from "./case-ragnarok-furniture.ts";
+import { CASE_ITEMS, CASE_PIECES, type CaseItem, type CasePiece } from "./case.ts";
+import { JULEMARKED_ITEMS, JULEMARKED_PIECES } from "./case-julemarked.ts";
+import { NUSANTARA_ITEMS, NUSANTARA_PIECES } from "./case-nusantara.ts";
+import { RAGNAROK_ITEMS, RAGNAROK_PIECES } from "./case-ragnarok.ts";
+import { FISHING_ITEMS } from "./fishing-loot.ts";
+import { PRESTIGE_ITEMS, PRESTIGE_PIECES } from "./prestige.ts";
 import { RARITIES, type Rarity } from "./rarity.ts";
-import { type Item, itemById } from "./shop.ts";
+import type { Item } from "./shop.ts";
 
 /**
- * The building where cases are sold (registered in `shoprooms.ts`). Every case is sold here for now. The
- * Nusantara's own harbour shop, Pelabuhan, comes later (docs/cases/nusantara.md).
+ * Every case's furniture, then the prestige trophies (earned by a run, not opened, but put down and drawn the
+ * same way). A piece's place here is its item's `index`. A new case adds its own list before the trophies.
+ */
+export const ALL_CASE_PIECES: readonly CasePiece[] = [
+  ...CASE_PIECES,
+  ...NUSANTARA_PIECES,
+  ...RAGNAROK_PIECES,
+  ...JULEMARKED_PIECES,
+  ...PRESTIGE_PIECES,
+];
+
+/** The furniture as items: given, tradeable and put down only in your own office; a prestige trophy is never traded. */
+const PIECE_ITEMS = new Map<CasePiece, Item>(
+  ALL_CASE_PIECES.map((f, index) => [
+    f,
+    {
+      id: `furn.${f.ch}`,
+      slot: "furniture",
+      index,
+      name: f.name,
+      price: 0,
+      ...(PRESTIGE_PIECES.includes(f)
+        ? { tradeable: false, earned: "Reach level 50 of a prestige run" }
+        : { tradeable: true, case: true }),
+      home: true,
+      rarity: f.rarity,
+      blurb: f.blurb,
+    },
+  ]),
+);
+
+/**
+ * Every case's cosmetics (indices 300 to 599 and 800 to 899), the pond's treasures (`fishing-loot.ts`, 600 to
+ * 699) and the prestige rewards (700 to 799), which no case sells but which are worn and drawn the same way,
+ * then all of their furniture. In `ITEMS` (`shop.ts`).
+ */
+export const ALL_CASE_ITEMS: readonly Item[] = [
+  ...CASE_ITEMS,
+  ...NUSANTARA_ITEMS,
+  ...RAGNAROK_ITEMS,
+  ...JULEMARKED_ITEMS,
+  ...FISHING_ITEMS,
+  ...PRESTIGE_ITEMS,
+  ...PIECE_ITEMS.values(),
+];
+
+/**
+ * The building where every case is sold (registered in `shoprooms.ts`).
  */
 export const CASE_SHOP_ID = "natmarked";
 
@@ -52,10 +96,7 @@ export const VENDOR_COINS: Record<Rarity, number> = {
   legendary: 50,
 };
 
-const poolItems = (ids: readonly string[]): Item[] =>
-  ids.map((id) => itemById(id)).filter((i): i is Item => i !== undefined);
-
-/** Every case so far rolls the same: the odds, the guarantee and the dupe rerolls. A later case can differ. */
+/** Every case so far rolls the same (`caseDef`): the odds, the guarantee and the dupe rerolls. A later case can differ. */
 const STANDARD_ODDS: Record<Rarity, number> = {
   common: 0.475,
   uncommon: 0.25,
@@ -67,59 +108,69 @@ const STANDARD_ODDS: Record<Rarity, number> = {
 /** The lit shelf units on Natmarked's back wall: how many cases the hall can show before it needs more shelves. */
 export const CASE_SHELVES = 6;
 
+const caseDef = (
+  def: Pick<CaseDef, "id" | "shop" | "name" | "blurb" | "keyPrice">,
+  items: readonly CaseItem[],
+  pieces: readonly CasePiece[],
+): CaseDef => ({
+  ...def,
+  odds: STANDARD_ODDS,
+  rareWithin: 10,
+  dupeRerolls: 1,
+  items: [...items, ...pieces.map((p) => PIECE_ITEMS.get(p)!)],
+});
+
 export const CASES: readonly CaseDef[] = [
-  {
-    id: "night-market",
-    shop: "natmarked",
-    name: "Night Market case",
-    blurb: "Hats, pets, outfits and lanterns from the stalls after dark.",
-    keyPrice: 75,
-    odds: STANDARD_ODDS,
-    rareWithin: 10,
-    dupeRerolls: 1,
-    items: poolItems([...CASE_ITEMS.map((i) => i.id), ...CASE_PIECES.map((p) => `furn.${p.ch}`)]),
-  },
-  {
-    id: "nusantara",
-    shop: "natmarked",
-    name: "Nusantara case",
-    blurb: "Hats, pets, outfits and instruments from the islands, loaded off the morning boat.",
-    keyPrice: 100,
-    odds: STANDARD_ODDS,
-    rareWithin: 10,
-    dupeRerolls: 1,
-    items: poolItems([...NUSANTARA_ITEMS.map((i) => i.id), ...NUSANTARA_PIECES.map((p) => `furn.${p.ch}`)]),
-  },
-  {
-    id: "ragnarok-eve",
-    shop: "natmarked",
-    name: "Ragnarok Eve case",
-    blurb: "Furs, horns, ravens and runes from the last feast before the end of the world.",
-    keyPrice: 100,
-    odds: STANDARD_ODDS,
-    rareWithin: 10,
-    dupeRerolls: 1,
-    items: poolItems([...RAGNAROK_ITEMS.map((i) => i.id), ...RAGNAROK_PIECES.map((p) => `furn.${p.ch}`)]),
-  },
-  {
-    id: "julemarked",
-    shop: "julemarked",
-    name: "Julemarked case",
-    blurb: "Nisser, gløgg, paper hearts and candles from a Danish Christmas market.",
-    keyPrice: 100,
-    odds: STANDARD_ODDS,
-    rareWithin: 10,
-    dupeRerolls: 1,
-    items: poolItems([...JULEMARKED_ITEMS.map((i) => i.id), ...JULEMARKED_PIECES.map((p) => `furn.${p.ch}`)]),
-  },
+  caseDef(
+    {
+      id: "night-market",
+      shop: "natmarked",
+      name: "Night Market case",
+      blurb: "Hats, pets, outfits and lanterns from the stalls after dark.",
+      keyPrice: 75,
+    },
+    CASE_ITEMS,
+    CASE_PIECES,
+  ),
+  caseDef(
+    {
+      id: "nusantara",
+      shop: "natmarked",
+      name: "Nusantara case",
+      blurb: "Hats, pets, outfits and instruments from the islands, loaded off the morning boat.",
+      keyPrice: 100,
+    },
+    NUSANTARA_ITEMS,
+    NUSANTARA_PIECES,
+  ),
+  caseDef(
+    {
+      id: "ragnarok-eve",
+      shop: "natmarked",
+      name: "Ragnarok Eve case",
+      blurb: "Furs, horns, ravens and runes from the last feast before the end of the world.",
+      keyPrice: 100,
+    },
+    RAGNAROK_ITEMS,
+    RAGNAROK_PIECES,
+  ),
+  caseDef(
+    {
+      id: "julemarked",
+      shop: "julemarked",
+      name: "Julemarked case",
+      blurb: "Nisser, gløgg, paper hearts and candles from a Danish Christmas market.",
+      keyPrice: 100,
+    },
+    JULEMARKED_ITEMS,
+    JULEMARKED_PIECES,
+  ),
 ];
 
 /** The cases one shop sells, in `CASES` order. */
 export const casesOfShop = (shop: CaseShopId): readonly CaseDef[] => CASES.filter((c) => c.shop === shop);
 /** What Natmarked's shelves show (the Julemarked case is not here). */
 export const NATMARKED_CASES: readonly CaseDef[] = casesOfShop("natmarked");
-/** What the Julemarked's Nissens bod shows. */
-export const JULEMARKED_CASES: readonly CaseDef[] = casesOfShop("julemarked");
 
 /**
  * The slide the case shop opens on for a shelf on Natmarked's back wall (`shelfAt`): that shelf's case, or the
@@ -138,7 +189,21 @@ export const caseById = (id: unknown): CaseDef | undefined => CASES.find((c) => 
 export const caseOfItem = (itemId: string): CaseDef | undefined =>
   CASES.find((c) => c.items.some((i) => i.id === itemId));
 
-const tierOf = (i: Item): Rarity => i.rarity ?? "common";
+export const tierOf = (i: Item): Rarity => i.rarity ?? "common";
+
+/**
+ * Where a roll that picked tier `at` (an index into `RARITIES`) lands: that tier if it has items, else the nearest
+ * lower tier with items, else the nearest higher one. Past the last tier (no items at all) is `RARITIES.length`.
+ */
+export function landingTier(def: CaseDef, at: number): number {
+  const has = (i: number) => def.items.some((it) => tierOf(it) === RARITIES[i]);
+  let below = at;
+  while (below >= 0 && !has(below)) below--;
+  if (below >= 0) return below;
+  let above = at;
+  while (above < RARITIES.length && !has(above)) above++;
+  return above;
+}
 
 /** Whether a tier counts as a hit for the guarantee: rare or better. */
 export const isHit = (tier: Rarity): boolean => RARITIES.indexOf(tier) >= RARITIES.indexOf("rare");
@@ -171,15 +236,7 @@ export function rollCase(
   // Rounding can leave the roll past every tier; the last tier with any weight takes it.
   if (at < 0) at = weights.findLastIndex((w) => w > 0);
 
-  const has = (i: number) => def.items.some((it) => tierOf(it) === RARITIES[i]);
-  // Down first, then up.
-  let tierAt = at;
-  while (tierAt >= 0 && !has(tierAt)) tierAt--;
-  if (tierAt < 0) {
-    tierAt = at;
-    while (tierAt < RARITIES.length && !has(tierAt)) tierAt++;
-  }
-  const tier = RARITIES[tierAt]!;
+  const tier = RARITIES[landingTier(def, at)]!;
 
   const pool = def.items.filter((it) => tierOf(it) === tier);
   const draw = () => pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;

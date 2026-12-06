@@ -3,6 +3,7 @@
  * pieces of pet gear, the Lv30 Singularity orb and the Lv50 crown stand on display, alive. Catalog from
  * `shops/data/pets.ts`; the pets are the real `petFrom2D` models.
  */
+import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
@@ -14,7 +15,7 @@ import { PETS_ASSETS, petFrom2D } from "../pets/pets3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { nightGlow } from "../town/props.ts";
-import { CATALOG_PETS, CROWN_LEVEL, SHOP_PETWEAR, SHOP_VARIANTS } from "./data/pets.ts";
+import { CATALOG_PETS, SHOP_PETWEAR } from "./data/pets.ts";
 import {
   catCondo,
   counter,
@@ -30,7 +31,7 @@ import {
   toyShelf,
   wearRack,
 } from "./pets-fixtures.ts";
-import { animate, bowl, bubble, crownProp, cushion, live, nameChip, sparkles } from "./pets-parts.ts";
+import { animate, bowl, crownProp, cushion, live, sparkles } from "./pets-parts.ts";
 
 /** The item and shop shapes the pet store builds. `furniture.ts` declares the shared ones. */
 interface ShopItem {
@@ -138,7 +139,7 @@ for (const p of CATALOG_PETS) {
     p.species === "orb" ? "Orb" : `${p.name}`,
   );
   if (p.species === "orb") continue;
-  for (const v of SHOP_VARIANTS[p.species]) {
+  for (const v of p.variants) {
     add(
       {
         id: `${p.id}.${v}`,
@@ -170,7 +171,7 @@ ITEMS.push({
   id: "crown.lv50",
   name: "Pet crown",
   price: 0,
-  level: CROWN_LEVEL,
+  level: LEGENDARY_LEVEL,
   group: "Rewards",
   preview: crownPreview,
 });
@@ -216,18 +217,6 @@ function makeKeeper(): Avatar {
   cat.root.rotation.y = -0.3;
   b.add(cat.root);
   animate(cat, 5, "sit");
-  // A name chip and a bubble.
-  const chip = nameChip("Wren", "Pet keeper");
-  chip.position.set(0, avatar.height + 0.22, 0);
-  avatar.root.add(chip);
-  const say = bubble([
-    "Welcome in! Pet anyone you like.",
-    "Every look comes with its pet.",
-    "Ask me about the gear!",
-    "Mind the dragons, they sneeze.",
-  ]);
-  say.position.set(0, avatar.height + 0.6, 0);
-  avatar.root.add(say);
   let last = 0;
   live(avatar.root, (t) => {
     const dt = Math.min(0.1, Math.max(0, t - last));

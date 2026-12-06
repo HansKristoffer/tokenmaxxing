@@ -1,27 +1,14 @@
+import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, countdown } from "@tokenmaxxing/core/format.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
 import { lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { canSit } from "@tokenmaxxing/core/raidseat.ts";
+import { canSit } from "@tokenmaxxing/core/raid.ts";
 import type { Raiders } from "@tokenmaxxing/core/world.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import * as THREE from "three";
 import { onLoot } from "../../game/loot.ts";
 import { raidersNow, seatTile } from "../../game/raid.ts";
-import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
-import { world } from "../../game/world.ts";
-import { hud } from "../../store.ts";
-import { DESKS } from "../data/town.ts";
-import { disposeObject } from "../engine/dispose.ts";
-import { Figures, Swarm } from "../engine/swarm.ts";
-import type { Model } from "../kit/kit.ts";
-import { Avatar } from "../people/avatar.ts";
-import { lookFrom2D } from "../people/gear3d.ts";
-import { fleetDesk } from "../rooms/hq3d.ts";
-import type { Sign } from "../rooms/rooms.ts";
-import { withTicks } from "../rooms/rooms.ts";
-import { BossActor, bossIndexOf, DUNGEON_ASSETS, lootModel, plaque, type Terminal } from "./dungeon3d.ts";
-import { Minions } from "./minions.ts";
 import {
   arc,
   beamWidth,
@@ -42,7 +29,19 @@ import {
   raiderRate,
   resting,
   weekOverText,
-} from "./raidfx.ts";
+} from "../../game/raidfx.ts";
+import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
+import { world } from "../../game/world.ts";
+import { hud } from "../../store.ts";
+import { disposeObject } from "../engine/dispose.ts";
+import { Figures, Swarm } from "../engine/swarm.ts";
+import { type Model, withTicks } from "../kit/kit.ts";
+import { Avatar } from "../people/avatar.ts";
+import { lookFrom2D } from "../people/gear3d.ts";
+import { fleetDesk } from "../rooms/hq3d.ts";
+import type { Sign } from "../rooms/rooms.ts";
+import { BossActor, bossIndexOf, DUNGEON_ASSETS, lootModel, plaque, type Terminal } from "./dungeon3d.ts";
+import { Minions } from "./minions.ts";
 
 /**
  * The raid dungeon's cast, driven by the real raid (`hud.raid`) and the raiders the server says have agents running
@@ -477,7 +476,7 @@ export class DungeonLive {
       const x = s.seat[0] - this.map.x0 + 0.5;
       const z = s.seat[1] - this.map.y0 + 0.5;
       if (!s.avatar) {
-        const av = new Avatar(lookFrom2D(s.raider.look as never, { level: 1 }), "voxel");
+        const av = new Avatar(lookFrom2D(s.raider.look as never, { level: 1 }));
         av.pose = "type";
         av.root.position.set(x, RAID_SEAT_Y, z);
         av.root.rotation.y = Math.PI;

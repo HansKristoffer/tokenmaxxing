@@ -46,14 +46,9 @@ async function flushUsageBatch(sql: Sql, report: (days: string[]) => Promise<voi
   return true;
 }
 
-/** Retry days until town and world have acknowledged their derived totals. */
-export async function flushUsageReports(sql: Sql, report: (days: string[]) => Promise<void>): Promise<void> {
-  while (await flushUsageBatch(sql, report));
-}
-
 /**
- * Like `flushUsageReports`, but a batch per turn of `run` (the player's lock): a long backlog, like
- * the one-time repair of a big history, mustn't hold up syncs.
+ * Reports pending days until town and world have acknowledged them all, a batch per turn of `run` (the
+ * player's lock): a long backlog, like the one-time repair of a big history, mustn't hold up syncs.
  */
 export async function drainUsageReports(
   sql: Sql,

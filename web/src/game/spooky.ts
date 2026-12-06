@@ -1,7 +1,7 @@
 /**
  * Halloween's spooky night in 2D (`core/src/spooky.ts`), on the 30th and 31st: bats, ghosts, cobwebs on the doors,
- * the cauldron, the lawn's extra tombstones, sweets, and trick-or-treat at the doorsteps. Drawn from
- * `drawPumpkins` and lit from `lightPumpkins` (`halloween.ts`), so `render.ts` needs nothing. The 3D town is
+ * the cauldron, the lawn's extra tombstones, sweets, and trick-or-treat at the doorsteps: one of the
+ * `TOWN_EVENTS`, before the pumpkins (`halloween.ts`). The 3D town is
  * `render3d/town/halloween3d.ts`. Both ask `spookyOn()`, which is the festive theme being Halloween.
  *
  * Trick-or-treat: what a door gives is a hash of the door and the day (`treatAt`). The server keeps every knock
@@ -10,12 +10,12 @@
  */
 import { doorSteps } from "@tokenmaxxing/core/halloween.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
+import { dayKey } from "@tokenmaxxing/core/range.ts";
 import {
   batAt,
   batCount,
   CANDY_SPOTS,
   CAULDRON,
-  dayKey,
   doorKey,
   EXTRA_STONES,
   GERDA_TILE,
@@ -28,6 +28,7 @@ import {
   treatSays,
 } from "@tokenmaxxing/core/spooky.ts";
 import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
+import { perObject } from "../art/pixels.ts";
 import {
   batSprite,
   candySprite,
@@ -40,14 +41,15 @@ import {
 import { conn } from "../net.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
-import { festiveNow } from "./festive.ts";
+import { festiveInTown, festiveNow } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
 
 /** Whether the spooky layer is on: the town, and the festive theme being Halloween (the setting and pins count). */
-export const spookyOn = (): boolean => world.room === "town" && festiveNow()?.id === "halloween";
+export const spookyOn = (): boolean => festiveInTown("halloween") !== null;
 
 const CANDY_KEY = "halloween:candy";
 const listeners = new Set<() => void>();
@@ -150,11 +152,8 @@ function knocked(r: Knock, day: string): void {
 export const blocksSpooky = (x: number, y: number): boolean => spookyOn() && spookyBlocks(x, y);
 
 /** The doors in the town, for the cobwebs: asked per map. */
-let doors: { map: GameMap; list: ReturnType<typeof doorSteps> } | null = null;
-const doorsNow = (): ReturnType<typeof doorSteps> => {
-  if (doors?.map !== world.map) doors = { map: world.map, list: doorSteps(world.map) };
-  return doors.list;
-};
+const doorsOf = perObject((map: GameMap) => doorSteps(map));
+const doorsNow = () => doorsOf(world.map);
 
 export function drawSpooky(f: Frame): void {
   if (!spookyOn()) return;
@@ -232,10 +231,10 @@ export function drawSpooky(f: Frame): void {
 }
 
 /**
- * The glows over the night's tint (`lightPumpkins`, `halloween.ts`), in world space: the brew, Gerda's
+ * The glows over the night's tint (`drawLight`), in world space: the brew, Gerda's
  * lantern and the ghosts.
  */
-export function lightSpooky(g: CanvasRenderingContext2D, strength: number, now: number): void {
+function lightSpooky(g: CanvasRenderingContext2D, strength: number, now: number): void {
   if (!spookyOn()) return;
   const k = flicker(now, 3);
   drawGlow(g, CAULDRON.x * TILE + 8, CAULDRON.y * TILE + 5, 18 * k, "124,252,90", (0.3 + 0.6 * strength) * k);
@@ -260,3 +259,11 @@ export function lightSpooky(g: CanvasRenderingContext2D, strength: number, now: 
     );
   }
 }
+
+export const spooky: TownEvent = {
+  draw: drawSpooky,
+  light: lightSpooky,
+  blocks: blocksSpooky,
+  interact: spookyInteract,
+  early: true,
+};

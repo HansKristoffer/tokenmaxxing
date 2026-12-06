@@ -24,8 +24,6 @@ import {
   TREASURE_TIERS,
 } from "../src/fishing-loot.ts";
 import { MAPS } from "../src/maps.ts";
-import { itemById } from "../src/shop.ts";
-import { parseLook } from "../src/world.ts";
 
 const NOON: PondTime = { minute: 12 * 60, weekday: 2, weather: "clear" };
 
@@ -137,18 +135,12 @@ test("pond treasures are wearable items at their own indices, never sold", () =>
   for (const t of FISHING_ITEMS) {
     expect(t.index).toBeGreaterThanOrEqual(FISHING_BASE);
     expect(t.index).toBeLessThan(FISHING_BASE + 100);
-    expect(itemById(t.id)).toBe(t);
     expect(t.tradeable).toBe(true);
     expect(t.case).toBe(true);
   }
   // Every tier with odds has something in it.
   for (const tier of Object.keys(TREASURE_TIERS))
     expect(FISHING_ITEMS.some((i) => i.rarity === tier)).toBe(true);
-  const kraken = FISHING_ITEMS.find((i) => i.name === "Pocket kraken")!;
-  const look = parseLook({ style: 0, outfit: 0, glasses: 0, hat: 0, pet: kraken.index, skin: 0, hair: 0 });
-  expect(look?.pet).toBe(kraken.index);
-  const bubbles = FISHING_ITEMS.find((i) => i.slot === "aura")!;
-  expect(parseLook({ ...look, aura: bubbles.index })?.aura).toBe(bubbles.index);
 });
 
 test("a treasure is a 1% roll, only on lucky casts, legendary a tenth of those", () => {

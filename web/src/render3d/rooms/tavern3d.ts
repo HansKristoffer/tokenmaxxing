@@ -12,10 +12,10 @@
  * `ClocksModel.show()`, `FountainModel.toss()` (the tip jar's coin toss), `setTavernNight()`.
  */
 
+import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { bandPlaying } from "../../game/tavern-performance.ts";
-import { copenhagenDay, SPECIALS, STRIDE, type TabRow } from "../data/tavern.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import {
   canvasTexture,
@@ -593,7 +593,7 @@ const barrel = (): Model => {
   return m;
 };
 
-export interface JukeboxModel extends Model {
+interface JukeboxModel extends Model {
   /** A track is on: the record spins, the bulbs chase, notes rise and the window lights up. */
   playing: boolean;
   /** Shown on the window while playing. */
@@ -703,8 +703,8 @@ const jukebox = (): Model => {
 };
 
 /** Draws the bar tab: BAR TAB, five rows of `[name, hours]` best first, a chalk crown on `crown`. */
-export function barTabDraw(
-  rows: readonly TabRow[],
+function barTabDraw(
+  rows: readonly [string, string][],
   crown = -1,
 ): (g: CanvasRenderingContext2D, w: number, h: number) => void {
   return (g, w, h) => {
@@ -748,14 +748,12 @@ const barTab = (): Model => {
 };
 
 /** Replaces the bar tab (a `tile:J` model) with these rows; `crown` is the row of last week's winner. */
-export function setBarTab(model: Model, rows: readonly TabRow[], crown = -1): void {
+export function setBarTab(model: Model, rows: readonly [string, string][], crown = -1): void {
   (model as Panel).redraw(barTabDraw(rows, crown));
 }
 
 /** Draws a regular's plaque: a brass board with a 3-letter name a row, best first; an empty one is a dash. */
-export function plaqueDraw(
-  names: readonly string[],
-): (g: CanvasRenderingContext2D, w: number, h: number) => void {
+function plaqueDraw(names: readonly string[]): (g: CanvasRenderingContext2D, w: number, h: number) => void {
   return (g, w, h) => {
     g.fillStyle = BRASS;
     g.fillRect(0, 0, w, h);
@@ -966,7 +964,7 @@ const hallOfFame = (): Model => {
 };
 
 /** What the open-offices board paints: the names of the offices left open (null until they are known). */
-export type OfficeBoardRows = readonly string[] | null;
+type OfficeBoardRows = readonly string[] | null;
 
 /** The big word on the open-offices sign: how many offices are open, or that the count is not known yet. */
 function officeHeadline(open: OfficeBoardRows): string {
@@ -979,9 +977,7 @@ function officeHeadline(open: OfficeBoardRows): string {
  * Draws the open-offices sign: a little house with a lit window, and under it how many are open and the first few
  * names.
  */
-export function officeBoardDraw(
-  open: OfficeBoardRows,
-): (g: CanvasRenderingContext2D, w: number, h: number) => void {
+function officeBoardDraw(open: OfficeBoardRows): (g: CanvasRenderingContext2D, w: number, h: number) => void {
   return (g, w, h) => {
     g.fillStyle = "#c89460";
     g.fillRect(0, 0, w, h);
@@ -1032,14 +1028,8 @@ export function setOfficeBoard(model: Model, open: OfficeBoardRows): void {
   (model as Panel).redraw(officeBoardDraw(open));
 }
 
-function specialToday(): string {
-  const day = copenhagenDay(new Date());
-  // The modulus keeps the index inside SPECIALS, which always has entries.
-  return SPECIALS[(day * STRIDE) % SPECIALS.length]!;
-}
-
 /** Draws the A-frame board: TODAY'S SPECIAL, a yellow underline, the special wrapped, a pink heart. */
-export function specialDraw(special: string): (g: CanvasRenderingContext2D, w: number, h: number) => void {
+function specialDraw(special: string): (g: CanvasRenderingContext2D, w: number, h: number) => void {
   return (g, w, h) => {
     g.fillStyle = "#2f3d36";
     g.fillRect(0, 0, w, h);
@@ -1083,7 +1073,7 @@ const easel = (): Model => {
   const tilt = 0.2;
   const front = m.part([0, 0, 0.06], 0);
   front.rotation.x = -tilt;
-  const board = panel(0.74, 1.0, specialDraw(specialToday()), {
+  const board = panel(0.74, 1.0, specialDraw(specialOn(new Date())), {
     frame: WOOD,
     lift: 0.25,
     px: 100,
@@ -1124,7 +1114,7 @@ const LAMP_ON = "#ff6a4a";
 const LAMP_OFF = "#6b2a2a";
 
 /** Draws the clocks' board: three brass-rimmed dials in a row, each with its city under it. */
-export function clocksDraw({
+function clocksDraw({
   hands,
   lit,
 }: ClocksShown): (g: CanvasRenderingContext2D, w: number, h: number) => void {
@@ -1222,7 +1212,7 @@ const exitDoor = (): Model => {
   return m;
 };
 
-export interface FountainModel extends Model {
+interface FountainModel extends Model {
   /** Throws a coin from the stools; it arcs into the jar on the bar and clinks. */
   toss: () => void;
   /** Throw a coin every few seconds by itself. */
@@ -1442,7 +1432,7 @@ export interface Barkeep {
 }
 
 /** Bent the Barkeep: short hair, a white tee, denim overalls for an apron, and a mug in hand. */
-export function makeBarkeep(): Barkeep {
+function makeBarkeep(): Barkeep {
   const look: Look = personLook({
     skin: SKINS[2]!,
     hair: HAIRS[3]!,
@@ -1784,7 +1774,7 @@ export function buildTavernRoom(): TavernRoom {
   };
 }
 
-export interface DormRoom {
+interface DormRoom {
   room: Room;
   beds: Placed[];
 }

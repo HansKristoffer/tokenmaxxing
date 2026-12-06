@@ -2,8 +2,8 @@
  * The sky over Aarhus: where the sun and moon are, and what the weather is doing. Pure maths and
  * tables, no network: the server fetches the weather (`server/src/weather.ts`), the client draws all of it.
  */
-import { clamp, typedSwitch, typedSwitchGroup } from "hanzio";
-import { dayKey, pad2, worldWall } from "./range.ts";
+import { clamp, isOneOf, typedSwitch, typedSwitchGroup } from "hanzio";
+import { worldWall } from "./range.ts";
 
 export const AARHUS = { lat: 56.1629, lon: 10.2039 } as const;
 
@@ -45,11 +45,8 @@ function solar(ms: number): { decl: number; eqTime: number } {
 }
 
 /** The sun's height above the horizon in degrees (negative below), and whether it's still morning. */
-function sunElevation(
-  ms: number,
-  lat = AARHUS.lat,
-  lon = AARHUS.lon,
-): { elevation: number; morning: boolean } {
+function sunElevation(ms: number): { elevation: number; morning: boolean } {
+  const { lat, lon } = AARHUS;
   const { decl, eqTime } = solar(ms);
   const utcMin = (((ms / 60_000) % 1440) + 1440) % 1440;
   const hourAngle = ((((utcMin + eqTime + 4 * lon) % 1440) + 1440) % 1440) / 4 - 180;
@@ -62,13 +59,10 @@ function sunElevation(
 const RISE_DEG = 90.833;
 
 /** Sunrise and sunset (ms) on the Copenhagen day `ms` falls in. */
-export function sunTimes(
-  ms: number,
-  lat = AARHUS.lat,
-  lon = AARHUS.lon,
-): { sunrise: number; sunset: number } {
-  const [y, m, d] = dayKey(ms).split("-").map(Number);
-  const midnight = Date.UTC(y!, m! - 1, d!);
+export function sunTimes(ms: number): { sunrise: number; sunset: number } {
+  const { lat, lon } = AARHUS;
+  const { y, m, d } = worldWall(ms);
+  const midnight = Date.UTC(y, m - 1, d);
   let rise = midnight + 6 * 3_600_000;
   let set = midnight + 18 * 3_600_000;
   // One pass at the day's own noon, then refined at the times it found.
@@ -112,8 +106,8 @@ const LIGHT_NIGHT = 0.28;
  * horizon, so the nights stay twilight blue (the light nights): this fades in from mid-May and out by mid-August,
  * with the depth of the sun's lowest point. From the sun's declination, so it is the same for every client.
  */
-export function nightDepth(ms: number, lat = AARHUS.lat): number {
-  const lowest = solar(ms).decl / RAD - (90 - lat);
+export function nightDepth(ms: number): number {
+  const lowest = solar(ms).decl / RAD - (90 - AARHUS.lat);
   return 1 - LIGHT_NIGHT * (1 - smooth((NIGHT_DEG - lowest) / 8));
 }
 
@@ -156,12 +150,6 @@ export function moonPhase(ms: number): { age: number; lit: number; waxing: boole
     waxing: age < 0.5,
     name: MOON_NAMES[Math.round(age * 8) % 8]!,
   };
-}
-
-/** `HH:MM` on the Copenhagen clock (DST-correct). */
-export function clockTime(ms: number): string {
-  const { hour, minute } = worldWall(ms);
-  return `${pad2(hour)}:${pad2(minute)}`;
 }
 
 export type WeatherKind = "clear" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow";
@@ -253,9 +241,6 @@ const PRESETS: Record<string, Weather> = {
   frost: { ...CALM, windMs: 1, windDir: 60, cloud: 0.05, tempC: -6 },
   pollen: { ...CALM, windMs: 3, windDir: 220, cloud: 0.2, tempC: 21, pollen: 2.5 },
 };
-
-/** Every name `presetWeather` knows: the kinds, and `frost` and `pollen` (clear days, freezing or sneezy). */
-export const PRESET_NAMES: readonly string[] = Object.keys(PRESETS);
 
 /** Presets for `SKY_WEATHER=rain` and `?weather=rain`. */
 export const presetWeather = (name: string): Weather | null =>
@@ -414,21 +399,25 @@ export function sneezeAt(id: number, ms: number, pollen: number): number | null 
 
 /**
  * Winter on the Copenhagen calendar (1 is January). In these months the town is snowy by default:
- * delete this and `winterSnow` (and its one call in `web/src/game/sky.ts`) to switch it off.
+ * delete this and `townSnow` (and its one call in `web/src/game/sky.ts`) to switch it off.
  */
 export const WINTER_MONTHS: readonly number[] = [12, 1, 2];
 
-const monthOf = (ms: number) => Number(dayKey(ms).slice(5, 7));
-export const isWinter = (ms: number): boolean => WINTER_MONTHS.includes(monthOf(ms));
+export const isWinter = (ms: number): boolean => WINTER_MONTHS.includes(worldWall(ms).m);
 
 /**
  * What the sky shows at `ms`: in winter, rain and storms fall as snow, and a dry day gets a light, gentle
- * snowfall (its cloud cover stays, so a clear day keeps its sun). Fog stays fog. Outside winter, as it is.
+ * snowfall (its cloud cover stays, so a clear day keeps its sun). Fog stays fog, but all December it snows
+ * whatever the real weather, at least a steady fall. Outside winter, as it is. The wind and clouds stay real.
  */
-export function winterSnow(weather: Weather, ms: number): Weather {
+export function townSnow(weather: Weather, ms: number): Weather {
   if (!isWinter(ms)) return weather;
   const snow = (intensity: number): Weather => ({ ...weather, kind: "snow", intensity });
   const { kind } = weather;
+  if (worldWall(ms).m === 12) {
+    const falling = isOneOf(["drizzle", "rain", "storm"] as const, kind) ? weather.intensity * 0.8 : 0;
+    return snow(Math.max(0.4, kind === "snow" ? weather.intensity : falling));
+  }
   return typedSwitch(kind, {
     ...typedSwitchGroup(kind, ["drizzle", "rain", "storm"], () =>
       snow(Math.max(0.3, weather.intensity * 0.8)),

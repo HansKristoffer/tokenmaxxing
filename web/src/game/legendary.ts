@@ -14,8 +14,7 @@ export function drawAura(g: CanvasRenderingContext2D, a: Avatar, x: number, y: n
 }
 
 /** The pet accessory of their prestige (`petwearRank`), or 0. */
-export const petwearOf = (a: Avatar): number =>
-  petwearRank((a.info as { prestige?: PrestigeBadge }).prestige);
+const petwearOf = (a: Avatar): number => petwearRank((a.info as { prestige?: PrestigeBadge }).prestige);
 
 /** Rows the pet accessory reaches above the pet's top row, for the cull to leave room (`petwearRise`). */
 export const petRise = (a: Avatar): number => {

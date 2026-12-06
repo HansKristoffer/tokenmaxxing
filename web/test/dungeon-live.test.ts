@@ -1,27 +1,14 @@
 import { beforeAll, expect, test } from "bun:test";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { bossAt } from "@tokenmaxxing/core/raid.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
-// A canvas that draws nothing: enough for the kit's painted textures to be "built" without a browser.
-const pixels = () => ({ data: new Uint8ClampedArray(1 << 22), width: 1024, height: 1024 });
-const ctx = new Proxy(
-  {},
-  {
-    get: (_t, k) => (k === "canvas" ? {} : k === "getImageData" ? pixels : () => ({ addColorStop() {} })),
-    set: () => true,
-  },
-);
-const fake = { width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener() {} };
-Object.assign(globalThis, {
-  document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
-  window: globalThis,
-  localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  location: { search: "", origin: "http://localhost:1", href: "http://localhost:1/" },
-  navigator: { userAgent: "bun" },
-});
+installHeadlessGlobals();
+// Modules that reach the network client read the page origin on import.
+Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Live = typeof import("../src/render3d/dungeon/dungeon-live.ts");
-type Fx = typeof import("../src/render3d/dungeon/raidfx.ts");
+type Fx = typeof import("../src/game/raidfx.ts");
 type Raid = typeof import("../src/game/raid.ts");
 type Store = typeof import("../src/store.ts");
 let live: Live;
@@ -32,10 +19,9 @@ let THREE: typeof import("three");
 beforeAll(async () => {
   THREE = await import("three");
   live = await import("../src/render3d/dungeon/dungeon-live.ts");
-  fx = await import("../src/render3d/dungeon/raidfx.ts");
+  fx = await import("../src/game/raidfx.ts");
   raidState = await import("../src/game/raid.ts");
   store = await import("../src/store.ts");
-  await (await import("../src/render3d/kit/registry.ts")).loadSlices();
 });
 
 const raid = (o: Record<string, unknown> = {}) =>

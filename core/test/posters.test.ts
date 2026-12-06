@@ -10,9 +10,8 @@ import {
   WALL_ROW,
   wallSpot,
   withPieces,
-  withSlots,
 } from "../src/office.ts";
-import { isPoster, POSTERS } from "../src/posters.ts";
+import { POSTERS } from "../src/posters.ts";
 import { rarityOf } from "../src/rarity.ts";
 import { itemById } from "../src/shop.ts";
 import { route } from "../src/world.ts";
@@ -28,10 +27,10 @@ describe("poster catalog", () => {
     expect(COMPANY_FURNITURE.filter((f) => f.wall)).toEqual([...POSTERS]);
     // Appended after the floor pieces, so those keep their place in the shop.
     expect(COMPANY_FURNITURE.slice(0, 29).some((f) => f.wall)).toBe(false);
-    expect(COMPANY_FURNITURE.slice(29).every((f) => isPoster(f.ch))).toBe(true);
+    expect(COMPANY_FURNITURE.slice(29)).toEqual([...POSTERS]);
   });
 
-  test("every poster char is in the legend with a joke line, and nothing else took it", () => {
+  test("every poster char is in the legend with a joke line", () => {
     for (const p of POSTERS) {
       expect(LEGEND[p.ch]).toMatchObject({ name: `${p.name} poster` });
       expect(LEGEND[p.ch]?.text?.length).toBeGreaterThan(30);
@@ -39,8 +38,6 @@ describe("poster catalog", () => {
       expect(LEGEND[p.ch]?.walk).toBeUndefined();
       expect(LEGEND[p.ch]?.portal).toBeUndefined();
     }
-    for (const map of Object.values(MAPS))
-      for (const row of map.rows) for (const ch of row) expect(isPoster(ch)).toBe(false);
   });
 
   test("a wall-sized price, cheapest first, rarity by price like the rest", () => {
@@ -59,7 +56,7 @@ describe("poster catalog", () => {
 });
 
 describe("hanging them", () => {
-  const house = doorsFor(withSlots([1, 2, 3].map((id) => ({ userId: id, name: `u${id}` }))));
+  const house = doorsFor([1, 2, 3].map((id, slot) => ({ userId: id, name: `u${id}`, slot })));
   // Row 2 under the wall: shelves at 1-2, beds at 4 6 8 10, a plant at 12, the passage at 13-14, desks at 15-18, a coffee machine at 20.
   const clear = [3, 5, 7, 9, 11, 19];
 

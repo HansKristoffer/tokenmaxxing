@@ -2,7 +2,7 @@ import { isModel, LAUNCH_COINS, modelKey } from "@tokenmaxxing/core/economy.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { all, type Sql } from "../actors/shared.ts";
-import { signupDays } from "./users.ts";
+import { among, type Ids } from "./users.ts";
 
 /**
  * The launches the town has seen, one row each: the world reads OpenRouter's list, the town keeps what it
@@ -44,32 +44,32 @@ export interface LaunchPaid {
 }
 
 /**
- * The launch bonus per player: who had tokens on a launched model that day, from the day they signed up.
- * `userId` limits it to one player.
+ * The launch bonus per player: who had tokens on a launched model that day, from their first paying day
+ * (`from`). `ids` limits the reads to these players.
  */
-async function paid(sql: Sql, userId?: number): Promise<Map<number, LaunchPaid[]>> {
+export async function launchesPaid(
+  sql: Sql,
+  from: Record<number, string>,
+  ids: Ids,
+): Promise<Map<number, LaunchPaid[]>> {
   const out = new Map<number, LaunchPaid[]>();
-  const signups = await signupDays(sql);
+  const [where, ...args] = among("user_id", ids);
   const launches = await all<{ id: string; day: string; models: string }>(
     sql,
     "SELECT id, day, models FROM launch_bonus ORDER BY at",
   );
   for (const l of launches) {
     const keys = JSON.parse(l.models) as string[];
-    const userFilter = userId === undefined ? "" : "AND user_id = ?";
-    const userParams = userId === undefined ? [] : [userId];
     const used = await all<{ userId: number; model: string }>(
       sql,
       `SELECT DISTINCT user_id AS userId, model FROM usage_daily
-       WHERE day = ? AND input + output + cache_creation + cache_read > 0
-       ${userFilter}`,
+       WHERE day = ? AND input + output + cache_creation + cache_read > 0 AND ${where}`,
       l.day,
-      ...userParams,
+      ...args,
     );
-
-    // A player with no sign-up day is never paid: the sentinel sorts after every day.
+    // A player with no first day is never paid: the sentinel sorts after every day.
     const users = used.filter(
-      (r) => l.day >= (signups[r.userId] ?? "9999") && keys.some((k) => isModel(r.model, k)),
+      (r) => l.day >= (from[r.userId] ?? "9999") && keys.some((k) => isModel(r.model, k)),
     );
     for (const id of new Set(users.map((r) => r.userId))) {
       const paidLaunch = { id: l.id, model: keys[0] ?? l.id, day: l.day, coins: LAUNCH_COINS };
@@ -77,14 +77,4 @@ async function paid(sql: Sql, userId?: number): Promise<Map<number, LaunchPaid[]
     }
   }
   return out;
-}
-
-/** What `userId` is paid for launches, with each launch for the wallet. */
-export async function launchBonus(sql: Sql, userId: number): Promise<LaunchPaid[]> {
-  return (await paid(sql, userId)).get(userId) ?? [];
-}
-
-/** Every player's launch bonus coins, for `balances`. */
-export async function launchBonusAll(sql: Sql): Promise<Map<number, number>> {
-  return new Map([...(await paid(sql))].map(([id, rows]) => [id, rows.length * LAUNCH_COINS]));
 }

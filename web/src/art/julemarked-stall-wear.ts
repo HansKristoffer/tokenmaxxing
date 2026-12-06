@@ -8,7 +8,7 @@ import type { Back, Held, Outfit } from "./wardrobe.ts";
  * The Julemarked coin stalls' wearables in 2D (`core/src/julemarked-shop.ts`, look indices from `STALL_BASE`): the
  * Øreværmere hat, the Strikket sæt and Uldfrakke outfits, and the five treats held in the hand. Same shapes as
  * the case's (`case-julemarked.ts`, `case-julemarked-body.ts`); `case.ts` and `wardrobe.ts` merge them in.
- * Hygge and wool: the palette is the case's (`docs/cases/julemarked.md`).
+ * Hygge and wool: the palette is the case's.
  */
 
 const at = (n: number) => STALL_BASE + n;

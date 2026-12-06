@@ -1,10 +1,11 @@
 /**
  * Small pieces the Clothes shop is dressed with: price tags with a rarity bar and a lock, the padlock itself,
- * the shop sign, and the speech bubble over the shopkeeper.
+ * and the shop sign.
  */
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
 import { canvasTexture, glow, Model, painted } from "../kit/kit.ts";
-import { isLocked, metaOf, RARITY_HEX, type ShopItem } from "./clothes-items.ts";
+import { isLocked, metaOf, type ShopItem } from "./clothes-items.ts";
 
 export const INK = "#2a2230";
 export const GOLD = "#f5c842";
@@ -53,7 +54,7 @@ export function priceLine(item: ShopItem): string {
 /** A tag `w` x `h` world units: the rarity bar, the name, the price (a coin) or the lock with its level or boss. */
 export function priceTag(item: ShopItem, w = 0.8, h = 0.3): Model {
   const px = 200;
-  const rarity = RARITY_HEX[metaOf.get(item.id)?.rarity ?? "common"];
+  const rarity = RARITY_COLOR[metaOf.get(item.id)?.rarity ?? "common"];
   const locked = isLocked(item.id);
   const tag = new Model();
   const cw = Math.round(w * px);
@@ -158,58 +159,4 @@ export function signBoard(
   board.box([w + 0.1, h + 0.1, 0.08], INK, [0, 0, 0], 0.02);
   board.plane(w, h, opts.lit ? glow("#fff", tex) : painted(tex), [0, (h + 0.1) / 2, 0.045]);
   return board;
-}
-
-/** A speech bubble that always faces the camera. */
-export function bubble(lines: string[], name: string): { sprite: THREE.Sprite; say: (line: string) => void } {
-  const cw = 360;
-  const ch = 110;
-  const canvas = document.createElement("canvas");
-  canvas.width = cw;
-  canvas.height = ch;
-  const ctx = canvas.getContext("2d")!;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-
-  const draw = (line: string) => {
-    ctx.clearRect(0, 0, cw, ch);
-
-    // The rounded body, then the tail pointing down at the shopkeeper.
-    ctx.fillStyle = "#fffaf0";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(4, 4, cw - 8, 78, 16);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cw / 2 - 12, 80);
-    ctx.lineTo(cw / 2, 106);
-    ctx.lineTo(cw / 2 + 12, 80);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#fffaf0";
-    ctx.fillRect(cw / 2 - 10, 78, 20, 6);
-
-    ctx.fillStyle = PINK;
-    ctx.font = "800 17px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(name, cw / 2, 28);
-
-    ctx.fillStyle = INK;
-    ctx.font = "700 22px system-ui, sans-serif";
-    ctx.fillText(line, cw / 2, 60, cw - 28);
-    tex.needsUpdate = true;
-  };
-
-  draw(lines[0] ?? "Welcome!");
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }),
-  );
-  sprite.scale.set(1.5, 1.5 * (ch / cw), 1);
-  sprite.center.set(0.5, 0);
-  sprite.renderOrder = 10;
-  return { sprite, say: draw };
 }

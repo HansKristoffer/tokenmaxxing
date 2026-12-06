@@ -1,14 +1,13 @@
 /**
  * The pond treasures' hat in 3D (`core/src/fishing-loot.ts`: one hat, one rod, one tackle box, two pets, one aura, all
- * only fishing turns up). Loaded by `gear3d.ts`, it adds its builder to the shop's `HAT_BUILDERS` by item name, and pulls
- * in the body (`gear3dFishingBody.ts`: the rod and the tackle box) and aura (`gear3dFishingAura.ts`) halves. Same
+ * only fishing turns up), added to `GEAR` by item id; the body (`gear3dFishingBody.ts`: the rod and the tackle box) and
+ * aura (`gear3dFishingAura.ts`) halves add theirs. Same
  * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
  * head draws every ball as a cube.
  */
 import type { Model } from "../kit/kit.ts";
-import "./gear3dFishingAura.ts";
-import "./gear3dFishingBody.ts";
-import { COVERS_HAIR, type Ctx, HAT_BUILDERS } from "./gear3dHead.ts";
+import type { Ctx } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox, roundAt } from "./voxgear.ts";
 
 const OLIVE = "#7d8248";
@@ -89,5 +88,7 @@ function lureHat(m: Model, c: Ctx): void {
   });
 }
 
-Object.assign(HAT_BUILDERS, { "Lucky lure hat": lureHat });
-COVERS_HAIR.add("Lucky lure hat");
+addGear({
+  // Lucky lure hat
+  "hat.600": { coversHair: true, lift: 0.19, build: lureHat },
+});

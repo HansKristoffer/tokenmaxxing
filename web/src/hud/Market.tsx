@@ -14,16 +14,16 @@ import { RARITIES, RARITY_COLOR, type Rarity, rarityOf } from "@tokenmaxxing/cor
 import { type Item, itemById } from "@tokenmaxxing/core/shop.ts";
 import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import type { BagRow, Copy } from "@tokenmaxxing/server/registry";
+import type { Copy } from "@tokenmaxxing/server/registry";
 import { type CSSProperties, useEffect, useState } from "react";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
-import { marketBuy, marketCancel, marketList, refreshMarket, town } from "../net.ts";
+import { marketBuy, marketCancel, marketList, refreshMarket, refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
-import { coins } from "./format.ts";
+import { coins, durationText } from "./format.ts";
 import { isWorn } from "./lookOps.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Balance, Modal, Pills, useRun, useTicker } from "./ui.tsx";
+import { Balance, Modal, Pills, useLoad, useRun, useTicker } from "./ui.tsx";
 
 /** How often an open market panel reads the hall again: others are buying and listing too. */
 const POLL_MS = 5_000;
@@ -72,13 +72,8 @@ const placeText = (slot: number): string => {
   return p.kind === "shelf" ? `Back wall, shelf ${p.n}` : `Case ${p.n}, spot ${p.spot} of ${p.of}`;
 };
 
-/** "6d 4h", "3h 20m", "12m". */
-function span(ms: number): string {
-  const m = Math.max(1, Math.floor(ms / 60_000));
-  if (m >= 1440) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
-  if (m >= 60) return `${Math.floor(m / 60)}h ${m % 60}m`;
-  return `${m}m`;
-}
+/** "6d 4h", "3h 20m", "12m": never under a minute. */
+const minutes = (ms: number): string => durationText(Math.max(ms, 60_000));
 
 const DAYS = MARKET_TTL / 86_400_000;
 
@@ -166,7 +161,7 @@ function ListingDetail({ listing, done }: { listing: Listing; done?: (said: stri
               .
             </>
           )}{" "}
-          Comes down in {span(listing.expiresAt - Date.now())} if nobody buys it.
+          Comes down in {minutes(listing.expiresAt - Date.now())} if nobody buys it.
         </p>
         <p className="muted small">{placeText(listing.slot)}</p>
         <div className="mk-actions">
@@ -201,17 +196,16 @@ function refusal(level: number, mine: MyMarket): string | null {
 function PutUp({ slot, mine }: { slot: number; mine: MyMarket | null }) {
   const me = useHud((s) => s.me);
   const level = useHud((s) => s.stats?.level);
-  const [bag, setBag] = useState<BagRow[] | null>(null);
-  const [copies, setCopies] = useState<NumberedCopy[]>([]);
+  const bag = useHud((s) => s.wallet?.bag);
   const [failed, setFailed] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [copy, setCopy] = useState<number | undefined>(undefined);
   const [price, setPrice] = useState("");
   const { error, busy, run } = useRun();
   useEffect(() => {
-    void town.bag().then(setBag, (e) => setFailed(errorText(e)));
-    void town.copies().then(setCopies, () => {});
+    void refreshWallet().catch((e) => setFailed(errorText(e)));
   }, []);
+  const copies: NumberedCopy[] = useLoad(() => town.copies(), []).data ?? [];
   if (level === undefined || !mine || !me || !bag) return <p className="muted">{failed ?? "Loading…"}</p>;
   const stopped = refusal(level, mine);
   if (stopped) return <p role="status">{stopped}</p>;
@@ -508,7 +502,7 @@ function MyShelf({ mine }: { mine: MyMarket | null }) {
               <li key={s.id}>
                 <span>{itemById(s.item)?.name ?? s.item}</span>
                 <span className="muted small">
-                  to {s.buyer} · {span(Date.now() - s.at)} ago
+                  to {s.buyer} · {minutes(Date.now() - s.at)} ago
                 </span>
                 <strong>{coins(s.price)}</strong>
               </li>

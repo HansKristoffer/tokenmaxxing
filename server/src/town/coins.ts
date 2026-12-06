@@ -11,7 +11,13 @@ import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { milestoneCoins } from "@tokenmaxxing/core/milestones.ts";
 import { OFFICE_LEVEL, rotOf, STARTER_OFFICE } from "@tokenmaxxing/core/office.ts";
 import { TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
-import { EMPTY_COUNTS, EMPTY_DAY, type Progress, questProgress } from "@tokenmaxxing/core/quests.ts";
+import {
+  EMPTY_COUNTS,
+  EMPTY_DAY,
+  LEGACY_FROM,
+  type Progress,
+  questProgress,
+} from "@tokenmaxxing/core/quests.ts";
 import { type RaidWeek, raidCoins } from "@tokenmaxxing/core/raid.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import {
@@ -33,12 +39,12 @@ import { UserError } from "rivetkit";
 import { all, one, type Sql, scalar, type TxSql } from "../actors/shared.ts";
 import { companyLedgerAdd } from "./companies.ts";
 import { greenPay } from "./grid.ts";
-import { type LaunchPaid, launchBonus, launchBonusAll } from "./launch-bonus.ts";
-import { grantPrestige, prestigeCoins, prestigeCoinsAll, prestigesOf } from "./prestige.ts";
-import { bumpCount, dayPicks, loadQuestData, noQuestData, paidFrom, questPay } from "./quests.ts";
+import { type LaunchPaid, launchesPaid } from "./launch-bonus.ts";
+import { grantPrestige, prestigeCoins, prestigesAmong } from "./prestige.ts";
+import { bumpCount, dayPicks, loadQuestData, noQuestData, type QuestData, questPay } from "./quests.ts";
 import { raidHistory } from "./raid.ts";
-import { trophyAwardCoins, trophyAwardCoinsAll } from "./trophy-awards.ts";
-import { lookOf, signupDays, TOKENS, tokensIn, userById } from "./users.ts";
+import { trophyAwardCoins } from "./trophy-awards.ts";
+import { among, type Ids, lookOf, signupDays, TOKENS, userById } from "./users.ts";
 
 export interface Wallet {
   balance: number;
@@ -58,6 +64,8 @@ export interface Wallet {
   owned: string[];
   /** How many things are in my bag, rewards included. */
   items: number;
+  /** My bag: each kind I hold and how many. */
+  bag: BagRow[];
   /** Today's quests, and how far each is. */
   quests: Progress[];
   /** An offer is open to or from me: the HUD shows the trades icon. */
@@ -142,34 +150,130 @@ export async function grantRewards(sql: Sql, userId: number, level: number, now:
   return drops;
 }
 
-/**
- * What a badge tier is worth: every tier `userId` has reached (`badge_awards`, which a sweep keeps and a
- * backfill filled in for everyone) pays once, by its number. Milestone levels are rows too, and pay elsewhere.
- */
-export async function badgeAwardCoins(sql: Sql, userId: number): Promise<number> {
-  const rows = await all<{ tier: number }>(
-    sql,
-    "SELECT tier FROM badge_awards WHERE user_id = ? AND badge != 'level'",
-    userId,
-  );
-  return sumBy(rows, (r) => badgeCoins(r.tier) - badgeCoins(r.tier - 1));
+/** What one player has earned, and the parts of it the wallet shows. */
+interface Earned {
+  balance: number;
+  /** Paying days with tokens. */
+  active: string[];
+  quests: QuestData;
+  questDaily: Map<string, number>;
+  green: Map<string, number>;
+  /** Days finished in the top 3, newest first. */
+  wins: Wallet["wins"];
+  raids: number;
+  launches: LaunchPaid[];
 }
 
 /**
- * Coins are worked out from usage every time rather than stored, so a late sync
- * still pays. Podium places count once a day is over. Only days from the world day
- * someone signed up count, for pay and for places: a first sync backfills months of
- * logs, and those days would otherwise pay out (and win podiums nobody else was on).
- * Milestone coins (`milestones.ts`) go by the level, which counts every day.
- * ponytail: a late sync can also knock someone off a past podium after they spent
- * the bonus; the balance then reads short until they earn it back. Settle days into
- * a ledger if that ever matters. `top` and `raids`: what the caller keeps (`Kept`), if it does.
+ * Coins are worked out from usage every time rather than stored, so a late sync still pays. `from` maps
+ * each player to their first paying world day: only days from sign-up pay, and place on podiums, since a
+ * first sync backfills months of logs that would otherwise pay out (and win podiums nobody else was on).
+ * Milestone and level coins go by the level, which counts every day. `ids` limits the reads to these
+ * players (`from`'s); `"all"` reads everyone's. `top` and `raids`: what the caller keeps (`WalletCache`), if it does.
+ * ponytail: a late sync can also knock someone off a past podium after they spent the bonus; the balance
+ * then reads short until they earn it back. Settle days into a ledger if that ever matters.
  */
+async function earnings(
+  sql: Sql,
+  now: number,
+  from: Record<number, string>,
+  { top, raids }: Partial<WalletCache> = {},
+  ids: Ids = Object.keys(from).map(Number),
+): Promise<Map<number, Earned>> {
+  const [where, ...args] = among("user_id", ids);
+  const grouped = async (query: string) => {
+    const rows = await all<{ userId: number; n: number }>(sql, query, ...args);
+    return new Map(rows.map((r) => [r.userId, r.n]));
+  };
+  // Every day, for the level; only those from sign-up pay.
+  const dayRows = await all<{ userId: number; day: string; tokens: number }>(
+    sql,
+    `SELECT user_id AS userId, day, SUM(${TOKENS}) AS tokens FROM usage_daily WHERE ${where} GROUP BY user_id, day`,
+    ...args,
+  );
+  const lifetime = new Map<number, number>();
+  const paying = new Map<number, Map<string, number>>();
+  for (const d of dayRows) {
+    lifetime.set(d.userId, (lifetime.get(d.userId) ?? 0) + d.tokens);
+    const first = from[d.userId];
+    if (first === undefined || d.day < first) continue;
+    const days = paying.get(d.userId) ?? new Map<string, number>();
+    days.set(d.day, d.tokens);
+    paying.set(d.userId, days);
+  }
+  const quests = await loadQuestData(sql, from);
+  const green = await greenPay(sql, from, (id, day) => paying.get(id)?.get(day) ?? 0);
+  const places = new Map<number, Wallet["wins"]>();
+  for (const p of top ?? (await podiums(sql, now))) {
+    const win = { day: p.day, place: p.place, coins: PODIUM_COINS[p.place - 1]! };
+    places.set(p.userId, [...(places.get(p.userId) ?? []), win]);
+  }
+  const weeks = raids ?? (await raidHistory(sql, now));
+  const prestiges = await prestigesAmong(sql, ids);
+  const badgeRows = await all<{ userId: number; tier: number }>(
+    sql,
+    `SELECT user_id AS userId, tier FROM badge_awards WHERE badge != 'level' AND ${where}`,
+    ...args,
+  );
+  const badgePay = new Map<number, number>();
+  for (const r of badgeRows)
+    badgePay.set(r.userId, (badgePay.get(r.userId) ?? 0) + badgeCoins(r.tier) - badgeCoins(r.tier - 1));
+  const trophies = await trophyAwardCoins(sql, ids);
+  const launched = await launchesPaid(sql, from, ids);
+  const spent = await grouped(
+    `SELECT user_id AS userId, SUM(price) AS n FROM purchases WHERE ${where} GROUP BY user_id`,
+  );
+  const ledger = await grouped(
+    `SELECT user_id AS userId, SUM(amount) AS n FROM ledger WHERE ${where} GROUP BY user_id`,
+  );
+
+  const out = new Map<number, Earned>();
+  for (const key of Object.keys(from)) {
+    const id = Number(key);
+    const byDay = paying.get(id) ?? new Map<string, number>();
+    const data = quests.get(id) ?? noQuestData();
+    const pay = questPay(data);
+    const dayCoins = (day: string) => coinsForTokens(byDay.get(day) ?? 0, day) + (pay.daily.get(day) ?? 0);
+    const active = [...byDay].filter(([, tokens]) => tokens > 0).map(([day]) => day);
+    const level = levelFor(lifetime.get(id) ?? 0);
+    const wins = places.get(id) ?? [];
+    const raided = raidCoins(weeks, id);
+    const greenDays = green.get(id) ?? new Map<string, number>();
+    const launches = launched.get(id) ?? [];
+    const earned =
+      sumBy([...byDay], ([day, tokens]) => coinsForTokens(tokens, day)) +
+      sumBy(wins, "coins") +
+      raided +
+      sumBy([...greenDays.values()], (n) => n) +
+      pay.total +
+      pay.weekly +
+      milestoneCoins(level) +
+      levelUpCoins(level) +
+      (badgePay.get(id) ?? 0) +
+      (trophies.get(id) ?? 0) +
+      sumBy(launches, "coins") +
+      prestigeCoins(prestiges.get(id) ?? [], lifetime.get(id) ?? 0) +
+      streakBonus(active, dayCoins);
+    out.set(id, {
+      balance: earned - (spent.get(id) ?? 0) + (ledger.get(id) ?? 0),
+      active,
+      quests: data,
+      questDaily: pay.daily,
+      green: greenDays,
+      wins,
+      raids: raided,
+      launches,
+    });
+  }
+  return out;
+}
+
+/** `userId`'s coins and what the HUD shows of them. A player with no row yet pays from today. */
 export async function wallet(
   sql: Sql,
   userId: number,
   now: number,
-  { top, raids }: Partial<Kept> = {},
+  kept: Partial<WalletCache> = {},
 ): Promise<Wallet> {
   const today = dayKey(now);
   const me = await one<{ createdAt: number }>(
@@ -178,62 +282,29 @@ export async function wallet(
     userId,
   );
   const from = me ? dayKey(me.createdAt) : today;
-  // Every day, for the level; only those from sign-up pay.
-  const everyDay = await all<{ day: string; tokens: number }>(
-    sql,
-    `SELECT day, SUM(${TOKENS}) AS tokens FROM usage_daily WHERE user_id = ? GROUP BY day`,
-    userId,
-  );
-  const days = everyDay.filter((d) => d.day >= from);
-  // ponytail: a few more queries per call for the quests, like the rest of the wallet.
-  const data = (await loadQuestData(sql, { [userId]: from })).get(userId) ?? noQuestData();
-  // Pay only counts frozen days (as `balances` does); today's unfrozen picks are shown, and paid once frozen.
-  const live = today >= paidFrom() ? (data.picks.get(today) ?? (await dayPicks(sql, userId, today))) : null;
-  const pay = questPay(data);
-  const lifetime = sumBy(everyDay, "tokens");
-  const level = levelFor(lifetime);
-  const byDay = new Map(days.map((d) => [d.day, d.tokens]));
-  const dayCoins = (day: string) => coinsForTokens(byDay.get(day) ?? 0, day) + (pay.daily.get(day) ?? 0);
-  const active = days.filter((d) => d.tokens > 0).map((d) => d.day);
-  const streak = streakBonus(active, dayCoins);
-  const launched = await launchBonus(sql, userId);
-  const places = (top ?? (await podiums(sql, now))).filter((p) => p.userId === userId);
-  const spent = await scalar(sql, "SELECT SUM(price) AS n FROM purchases WHERE user_id = ?", userId);
-  const wins = places.map((p) => ({ day: p.day, place: p.place, coins: PODIUM_COINS[p.place - 1]! }));
-  const raided = raidCoins(raids ?? (await raidHistory(sql, now)), userId);
-  const green = (await greenPay(sql, { [userId]: from }, (_, day) => byDay.get(day) ?? 0)).get(userId);
-  const earned =
-    sumBy(days, (d) => coinsForTokens(d.tokens, d.day)) +
-    sumBy(wins, "coins") +
-    raided +
-    sumBy([...(green?.values() ?? [])], (n) => n) +
-    pay.total +
-    pay.weekly +
-    milestoneCoins(level) +
-    levelUpCoins(level) +
-    (await badgeAwardCoins(sql, userId)) +
-    (await trophyAwardCoins(sql, userId)) +
-    sumBy(launched, "coins") +
-    prestigeCoins(await prestigesOf(sql, userId), lifetime) +
-    streak;
+  const e = (await earnings(sql, now, { [userId]: from }, kept)).get(userId)!;
+  const data = e.quests;
+  // Pay only counts frozen days; today's unfrozen picks are shown, and paid once frozen.
+  const live = today >= LEGACY_FROM ? (data.picks.get(today) ?? (await dayPicks(sql, userId, today))) : null;
   const since = addDays(today, -29);
   const todays = data.facts.get(today) ?? EMPTY_DAY;
   const counts = data.counts.get(today) ?? EMPTY_COUNTS;
-  const todayBase = coinsForTokens(todays.tokens, today) + (pay.daily.get(today) ?? 0);
-  const greenToday = green?.get(today) ?? 0;
+  const todayBase = coinsForTokens(todays.tokens, today) + (e.questDaily.get(today) ?? 0);
+  const greenToday = e.green.get(today) ?? 0;
   const held = await bag(sql, userId);
   const todayStreak =
-    today >= STREAK_FROM && todays.tokens > 0 ? streakExtra(todayBase, streakNow(active, today)) : 0;
+    today >= STREAK_FROM && todays.tokens > 0 ? streakExtra(todayBase, streakNow(e.active, today)) : 0;
   return {
-    balance: earned - spent + (await ledgerSum(sql, userId)),
+    balance: e.balance,
     today: todayBase + greenToday + todayStreak,
-    streak: streakNow(active, today),
-    launches: launched.filter((l) => l.day >= addDays(today, -1)),
-    raids: raided,
+    streak: streakNow(e.active, today),
+    launches: e.launches.filter((l) => l.day >= addDays(today, -1)),
+    raids: e.raids,
     green: greenToday,
-    wins: wins.filter((w) => w.day >= since),
+    wins: e.wins.filter((w) => w.day >= since),
     owned: held.map((r) => r.item),
     items: sumBy(held, "count"),
+    bag: held,
     quests: (live ?? []).map((q) => questProgress(q, todays, counts, today)),
     trading: !!(await one(
       sql,
@@ -249,7 +320,7 @@ export async function wallet(
  * `podiums` and `raidHistory`, as `town` keeps them (`podiumsOf`, `raidsOf`): both go over all of usage,
  * so a coin write checks wallets against these rather than working them out again under `serial`.
  */
-export interface Kept {
+export interface WalletCache {
   top: Podium[];
   raids: RaidWeek[];
 }
@@ -280,96 +351,48 @@ export async function podiums(sql: Sql, now: number): Promise<Podium[]> {
 }
 
 /**
- * Every user's balance, for the admin page: `wallet`'s sums over everyone at once.
+ * Every user's balance, for the admin page.
  * ponytail: all of `usage_daily` and `activity_daily` per call, like the leaderboards.
  */
 export async function balances(sql: Sql, now: number): Promise<Map<number, number>> {
-  const signups = await signupDays(sql);
-  const signupsJson = JSON.stringify(signups);
-  const out = new Map(Object.keys(signups).map((id) => [Number(id), 0]));
-  const add = (userId: number, n: number) => {
-    const had = out.get(userId);
-    if (had !== undefined) out.set(userId, had + n);
-  };
-  const days = await all<{ userId: number; day: string; tokens: number }>(
-    sql,
-    `SELECT user_id AS userId, day, SUM(${TOKENS}) AS tokens
-     FROM usage_daily JOIN json_each(?) s ON user_id = CAST(s.key AS INTEGER) AND day >= s.value
-     GROUP BY user_id, day`,
-    signupsJson,
-  );
-  const tokenDays = new Map<number, Map<string, number>>();
-  for (const d of days) {
-    add(d.userId, coinsForTokens(d.tokens, d.day));
-    if (d.tokens > 0) {
-      const dayTokens = tokenDays.get(d.userId) ?? new Map<string, number>();
-      dayTokens.set(d.day, d.tokens);
-      tokenDays.set(d.userId, dayTokens);
-    }
-  }
-  const dailies = new Map<number, Map<string, number>>();
-  for (const [userId, d] of await loadQuestData(sql, signups)) {
-    const pay = questPay(d);
-    add(userId, pay.total + pay.weekly);
-    dailies.set(userId, pay.daily);
-  }
-  // Every source of coins, added to each player's total in turn.
-  const green = await greenPay(sql, signups, (id, day) => tokenDays.get(id)?.get(day) ?? 0);
-  for (const [userId, byDay] of green) {
-    for (const n of byDay.values()) add(userId, n);
-  }
+  const all = await earnings(sql, now, await signupDays(sql), {}, "all");
+  return new Map([...all].map(([id, e]) => [id, e.balance]));
+}
 
-  for (const [userId, byDay] of tokenDays) {
-    const streak = streakBonus(
-      [...byDay.keys()],
-      (day) => coinsForTokens(byDay.get(day) ?? 0, day) + (dailies.get(userId)?.get(day) ?? 0),
-    );
-    add(userId, streak);
-  }
+/** The wallet, unless it holds less than `price`: then `too_poor`, with `message`. */
+export async function afford(
+  sql: Sql,
+  userId: number,
+  price: number,
+  now: number,
+  kept?: WalletCache,
+  message = "Not enough coins yet.",
+): Promise<Wallet> {
+  const w = await wallet(sql, userId, now, kept);
+  if (w.balance < price) throw new UserError(message, { code: "too_poor" });
+  return w;
+}
 
-  for (const p of await podiums(sql, now)) add(p.userId, PODIUM_COINS[p.place - 1]!);
-
-  const lifetime = await tokensIn(sql, "all");
-  for (const [userId, tokens] of lifetime) {
-    const level = levelFor(tokens);
-    add(userId, milestoneCoins(level) + levelUpCoins(level));
-  }
-  for (const [userId, n] of await prestigeCoinsAll(sql, lifetime)) add(userId, n);
-
-  const badgeTiers = await all<{ userId: number; tier: number }>(
-    sql,
-    "SELECT user_id AS userId, tier FROM badge_awards WHERE badge != 'level'",
-  );
-  for (const r of badgeTiers) add(r.userId, badgeCoins(r.tier) - badgeCoins(r.tier - 1));
-
-  for (const [userId, n] of await trophyAwardCoinsAll(sql)) add(userId, n);
-  for (const [userId, n] of await launchBonusAll(sql)) add(userId, n);
-
-  const raids = await raidHistory(sql, now);
-  for (const userId of out.keys()) add(userId, raidCoins(raids, userId));
-
-  // Purchases come off what was earned, and the ledger's moves between players go on top.
-  const purchases = await all<{ userId: number; n: number }>(
-    sql,
-    "SELECT user_id AS userId, -SUM(price) AS n FROM purchases GROUP BY user_id",
-  );
-  for (const r of purchases) add(r.userId, r.n);
-
-  const ledgerTotals = await all<{ userId: number; n: number }>(
-    sql,
-    "SELECT user_id AS userId, SUM(amount) AS n FROM ledger GROUP BY user_id",
-  );
-  for (const r of ledgerTotals) add(r.userId, r.n);
-  return out;
+/** `item` bought for `price` (a `purchases` row), if `userId` can afford it. Returns the wallet after. */
+export async function purchase(
+  sql: Sql,
+  userId: number,
+  item: string,
+  price: number,
+  now: number,
+  kept?: WalletCache,
+): Promise<Wallet> {
+  await afford(sql, userId, price, now, kept);
+  await addPurchase(sql, userId, item, price, now);
+  return wallet(sql, userId, now, kept);
 }
 
 /**
  * One coin into the fountain: a ledger line (kind `fountain`, ref `fountain:<day>:<n>`, never positive), and
  * the day's fountain quest counts it. Run it serialized with every other coin write.
  */
-export async function tossCoin(sql: Sql, userId: number, now: number, kept?: Kept): Promise<void> {
-  if ((await wallet(sql, userId, now, kept)).balance < 1)
-    throw new UserError("Not a coin to spare right now.", { code: "too_poor" });
+export async function tossCoin(sql: Sql, userId: number, now: number, kept?: WalletCache): Promise<void> {
+  await afford(sql, userId, 1, now, kept, "Not a coin to spare right now.");
   const day = dayKey(now);
   const n = await scalar(
     sql,
@@ -388,7 +411,7 @@ export async function tossCoin(sql: Sql, userId: number, now: number, kept?: Kep
  * nothing back: the pet's reaction is cosmetic, so the coins are a sink. Returns the treats left today. Run it
  * serialized with every other coin write, so two at once can't both pass the count or spend the same coins.
  */
-export async function treatPet(sql: Sql, userId: number, now: number, kept?: Kept): Promise<number> {
+export async function treatPet(sql: Sql, userId: number, now: number, kept?: WalletCache): Promise<number> {
   const day = dayKey(now);
   const given = await scalar(
     sql,
@@ -397,8 +420,7 @@ export async function treatPet(sql: Sql, userId: number, now: number, kept?: Kep
     `treat:${day}:%`,
   );
   if (given >= TREATS_PER_DAY) throw new UserError("That's plenty of treats for today.", { code: "limit" });
-  if ((await wallet(sql, userId, now, kept)).balance < TREAT_COST)
-    throw new UserError(`A treat is 🪙 ${TREAT_COST}.`, { code: "too_poor" });
+  await afford(sql, userId, TREAT_COST, now, kept, `A treat is 🪙 ${TREAT_COST}.`);
   await ledgerAdd(sql, userId, -TREAT_COST, "pet", `treat:${day}:${given + 1}`, now);
   return TREATS_PER_DAY - given - 1;
 }
@@ -412,7 +434,7 @@ export async function setBalance(
   userId: number,
   balance: number,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ before: number; balance: number }> {
   const before = (await wallet(sql, userId, now, kept)).balance;
   if (balance !== before) await ledgerAdd(sql, userId, balance - before, "admin", "admin", now);
@@ -423,22 +445,36 @@ export async function setBalance(
  * Pays for one more `item` from `userId`'s coins and puts it in their bag. Run it serialized, so two
  * buys can't both spend the same coins. A holiday costume is sold only round its holiday (`onSale`).
  */
-export async function buy(sql: Sql, userId: number, item: Item, now: number, kept?: Kept): Promise<Wallet> {
+export async function buy(
+  sql: Sql,
+  userId: number,
+  item: Item,
+  now: number,
+  kept?: WalletCache,
+): Promise<Wallet> {
   if (item.holiday && !onSale(item, now))
     throw new UserError(offSeason(item.holiday), { code: "not_for_sale" });
   // A dance is learned once: a second copy would do nothing, and it can't be traded on.
   if (item.slot === "dance" && (await holds(sql, userId, item.id)))
     throw new UserError("You know that dance already.", { code: "owned" });
-  const w = await wallet(sql, userId, now, kept);
-  if (w.balance < item.price) throw new UserError("Not enough coins yet.", { code: "too_poor" });
+  const w = await afford(sql, userId, item.price, now, kept);
   // The item first: if the purchase write fails, it was free rather than paid for and lost.
   await giveItem(sql, userId, item.id, now);
   await addPurchase(sql, userId, item.id, item.price, now);
+  return bought(w, item.id, item.price);
+}
+
+/** `w` after one `itemId` came into the bag for `price`, without reading it all again. */
+function bought(w: Wallet, itemId: string, price: number): Wallet {
+  const had = w.bag.some((r) => r.item === itemId);
   return {
     ...w,
-    balance: w.balance - item.price,
+    balance: w.balance - price,
     items: w.items + 1,
-    owned: w.owned.includes(item.id) ? w.owned : [...w.owned, item.id],
+    owned: had ? w.owned : [...w.owned, itemId],
+    bag: had
+      ? w.bag.map((r) => (r.item === itemId ? { ...r, count: r.count + 1 } : r))
+      : [...w.bag, { item: itemId, count: 1 }],
   };
 }
 
@@ -452,7 +488,7 @@ export async function buyMerch(
   userId: number,
   item: Item,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<Wallet> {
   const company = await one<{ id: number }>(sql, "SELECT id FROM companies WHERE id = ?", item.companyId);
   if (!company) throw new UserError("That company is gone.", { code: "not_found" });
@@ -460,19 +496,13 @@ export async function buyMerch(
   const price = merchPrice(item.id.split(".")[2] as MerchKind, employee);
   if (price === 0 && (await holds(sql, userId, item.id)))
     throw new UserError("You have one already: the free one is one each.", { code: "owned" });
-  const w = await wallet(sql, userId, now, kept);
-  if (w.balance < price) throw new UserError("Not enough coins yet.", { code: "too_poor" });
+  const w = await afford(sql, userId, price, now, kept);
   await giveItem(sql, userId, item.id, now);
   if (price > 0) {
     await addPurchase(sql, userId, item.id, price, now);
     await companyLedgerAdd(sql, company.id, userId, price, "merch", item.id, now);
   }
-  return {
-    ...w,
-    balance: w.balance - price,
-    items: w.items + 1,
-    owned: w.owned.includes(item.id) ? w.owned : [...w.owned, item.id],
-  };
+  return bought(w, item.id, price);
 }
 
 /** Someone's office. Every office is open: anyone can walk in. */
@@ -558,9 +588,6 @@ export interface Entry {
   amount: number;
 }
 
-const ledgerSum = (sql: Sql, userId: number): Promise<number> =>
-  scalar(sql, "SELECT SUM(amount) AS n FROM ledger WHERE user_id = ?", userId);
-
 /** What each player has in `ref` right now: held coins as positive numbers. */
 export async function heldIn(sql: Sql, ref: string): Promise<Map<number, number>> {
   const rows = await all<{ userId: number; n: number }>(
@@ -585,7 +612,7 @@ export async function hold(
   entries: Entry[],
   names: Record<number, string>,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<void> {
   const paying = entries.filter((e) => e.amount > 0);
   for (const e of paying) {
@@ -668,7 +695,7 @@ export async function tradesWhere(sql: Sql, where: string, ...args: unknown[]): 
  * Throws unless each side holds what it gives (`not_owned`) and has the coins (`too_poor`). Items are
  * checked against the bag, not the office.
  */
-export async function checkTrade(sql: Sql, t: Trade, now: number, kept?: Kept): Promise<void> {
+export async function checkTrade(sql: Sql, t: Trade, now: number, kept?: WalletCache): Promise<void> {
   for (const d of directions(t)) {
     const has = await ownedItems(sql, d.giverId);
     for (const id of d.side.items) {
@@ -689,7 +716,7 @@ export async function checkTrade(sql: Sql, t: Trade, now: number, kept?: Kept): 
  * (the vendor sells the newest too). Run it serialized. Throws `too_poor` /
  * `not_owned` when something changed since the offer, and `not_found` when it's gone.
  */
-export async function settleTrade(sql: TxSql, t: Trade, now: number, kept?: Kept): Promise<void> {
+export async function settleTrade(sql: TxSql, t: Trade, now: number, kept?: WalletCache): Promise<void> {
   await sql.transaction(
     async (tx) => {
       await checkTrade(tx, t, now, kept);

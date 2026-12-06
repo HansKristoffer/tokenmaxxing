@@ -1,35 +1,25 @@
 import { beforeEach, expect, test } from "bun:test";
 import type { TxSql } from "../src/actors/shared.ts";
-import { migrate } from "../src/town/schema.ts";
 import { paperFacts } from "../src/town/street.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const DAY = "2026-10-20";
 
 async function user(id: number, name: string, look: object, companyId: number | null = null) {
-  await sql.execute(
-    "INSERT INTO users (id, name, company_id, look, created_at) VALUES (?, ?, ?, ?, ?)",
-    id,
+  await addUser(sql, id, {
     name,
     companyId,
-    JSON.stringify({ style: 0, skin: 0, hair: 0, outfit: 0, glasses: 0, hat: 0, pet: 0, ...look }),
-    Date.UTC(2026, 0, 1),
-  );
+    look: JSON.stringify({ style: 0, skin: 0, hair: 0, outfit: 0, glasses: 0, hat: 0, pet: 0, ...look }),
+    createdAt: Date.UTC(2026, 0, 1),
+  });
 }
 async function usage(id: number, day: string, model: string, tokens: number) {
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, ?, ?, 0, 0, 0, 1)",
-    id,
-    day,
-    model,
-    tokens,
-  );
+  await addUsage(sql, id, day, tokens, model);
 }
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await sql.execute(
     "INSERT INTO companies (id, name, owner_id, plot, created_at) VALUES (1, 'ACME', 1, 1, 0)",
   );

@@ -2,15 +2,9 @@ import { fishingWater } from "@tokenmaxxing/core/fishing.ts";
 import { PRICE_LAMP, priceSign } from "@tokenmaxxing/core/grid.ts";
 import { STAND, standOf } from "@tokenmaxxing/core/launch.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
-import {
-  CART_H,
-  CART_SPOT,
-  CART_W,
-  lineup,
-  cartOpen as merchantIn,
-  weekOf,
-} from "@tokenmaxxing/core/merchant.ts";
+import { CART_H, CART_SPOT, CART_W, lineup, cartOpen as merchantIn } from "@tokenmaxxing/core/merchant.ts";
 import { BASKET, BLANKETS } from "@tokenmaxxing/core/picnic.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import {
   CART,
   clockMinutes,
@@ -30,6 +24,16 @@ import { lane, live as raceLive } from "../../game/race.ts";
 import { lightsNow, skyNow } from "../../game/sky.ts";
 import { animalMotion, catPetted, townAnimals } from "../../game/town-life.ts";
 import { self, serverNow, world } from "../../game/world.ts";
+import {
+  burstCap,
+  CART_SIGN_AWAY,
+  CART_SIGN_HERE,
+  crossed,
+  goodsColors,
+  isGrassNotice,
+  polseSign,
+  snailSign,
+} from "../../game/world-logic.ts";
 import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
@@ -49,16 +53,7 @@ import {
   pamphletModel,
   signpost,
 } from "./fx3d-town.ts";
-import {
-  burstCap,
-  CART_SIGN_AWAY,
-  CART_SIGN_HERE,
-  crossed,
-  goodsColors,
-  isGrassNotice,
-  polseSign,
-  snailSign,
-} from "./world-logic.ts";
+import { stripLights } from "./props.ts";
 
 /** The merchant's calls to anyone close (`CALLS` in `game/merchant.ts`). */
 const CALLS = [
@@ -78,13 +73,6 @@ const STREET_EVERY_MS = 250;
 const COIN_MS = 800;
 
 const v3 = new THREE.Vector3();
-const stripLights = (o: THREE.Object3D): void => {
-  const lights: THREE.Object3D[] = [];
-  o.traverse((c) => {
-    if (c instanceof THREE.PointLight) lights.push(c);
-  });
-  for (const light of lights) light.parent?.remove(light);
-};
 
 /**
  * The cart as the town wants it: no real lights, and the lantern's flame and halo kept out of any batch. The halo
@@ -198,7 +186,7 @@ export class TownEvents {
 
     // The merchant's cart, stocked for this week. The lantern's flame and halo change colour, so they stay out of
     // any batch.
-    this.weekShown = weekOf(serverNow());
+    this.weekShown = raidWeekAt(serverNow());
     this.cart = merchantCart(goodsColors(lineup(this.weekShown)));
     prep(this.cart);
     mergeStill(this.cart.model);
@@ -215,7 +203,6 @@ export class TownEvents {
         age: "senior",
         beard: 1,
       }),
-      "voxel",
     );
     this.merchant.root.visible = false;
     this.merchant.root.position.set(this.stand[0], 0, this.stand[1]);
@@ -238,7 +225,6 @@ export class TownEvents {
         pants: "#3c4454",
         hat: "none",
       }),
-      "voxel",
     );
     // Beside the counter's front corner, square-side: behind it, the awning and the counter hide them from
     // the camera. Like the merchant, a person of the events group's own (not part of the stand).
@@ -495,7 +481,7 @@ export class TownEvents {
     const minute = Math.floor(serverNow() / 60_000);
     if (minute !== this.editionsMinute) {
       this.editionsMinute = minute;
-      const week = weekOf(serverNow());
+      const week = raidWeekAt(serverNow());
       if (week !== this.weekShown) {
         // A new week, a new lineup on the counter: only the goods' colours change, so the cart is built again.
         this.weekShown = week;

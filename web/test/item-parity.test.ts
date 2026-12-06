@@ -1,8 +1,6 @@
 import { expect, test } from "bun:test";
-import { ALL_CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
-import { ALL_CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { ALL_CASE_ITEMS, ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { DECORS } from "@tokenmaxxing/core/decor.ts";
-import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { COMPANY_FURNITURE, PIECES, type Piece } from "@tokenmaxxing/core/office.ts";
@@ -15,14 +13,14 @@ installHeadlessGlobals();
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { objectAt } = await import("../src/art/objects.ts");
-const { CASE_GLASSES, CASE_HATS } = await import("../src/art/case.ts");
+const { GLASSES, HATS } = await import("../src/art/editions.ts");
 const { JULEMARKED_BACKS, JULEMARKED_HELD, JULEMARKED_OUTFITS } =
   await import("../src/art/case-julemarked-body.ts");
 const { fancyPiece } = await import("../src/art/furniture-fancy.ts");
 const { posterArt } = await import("../src/art/furniture-posters.ts");
 const { FLOOR_ART, WALL_ART } = await import("../src/art/tiles.ts");
-const { CEILING_ASSET_IDS, DESK_TIERS, WALL_ASSET_IDS, merchProp } =
-  await import("../src/render3d/furniture/furniture3d.ts");
+const { CEILING_ASSET_IDS, WALL_ASSET_IDS } = await import("../src/render3d/furniture/furniture3d.ts");
+const { merchProp } = await import("../src/render3d/people/merch3d.ts");
 const { FLOORS, WALLPAPERS } = await import("../src/render3d/furniture/decor3d.ts");
 const { assetOfChar, turnOfChar } = await import("../src/render3d/rooms/room-furnished.ts");
 
@@ -86,8 +84,8 @@ test("every case piece, of every case, has a 2D sprite (objectAt would throw wit
 
 test("every Julemarked hat, pair of glasses, outfit, held thing and back item has 2D art", () => {
   for (const it of ALL_CASE_ITEMS.filter((i) => i.index >= 800 && i.index < 900)) {
-    if (it.slot === "hat") expect(CASE_HATS[it.id], it.name).toBeDefined();
-    if (it.slot === "glasses") expect(CASE_GLASSES[it.id], it.name).toBeDefined();
+    if (it.slot === "hat") expect(HATS[it.id], it.name).toBeDefined();
+    if (it.slot === "glasses") expect(GLASSES[it.id], it.name).toBeDefined();
     if (it.slot === "outfit") expect(JULEMARKED_OUTFITS[it.index], it.name).toBeDefined();
     if (it.slot === "held") expect(JULEMARKED_HELD[it.index], it.name).toBeDefined();
     if (it.slot === "back") expect(JULEMARKED_BACKS[it.index], it.name).toBeDefined();
@@ -141,27 +139,17 @@ test("the ten posters have art of the catalog's width", () => {
   for (const p of POSTERS) expect(posterArt(p.art)?.w, p.name).toBe(p.w ?? 1);
 });
 
-test("wallpapers and floors: the same ids, names, prices and levels in core, 2D and 3D", () => {
+test("every wallpaper and floor in core has a 3D look and 2D art", () => {
   const three = { wall: WALLPAPERS, floor: FLOORS };
   const two: Record<string, Record<string, unknown>> = { wall: WALL_ART, floor: FLOOR_ART };
   for (const kind of ["wall", "floor"] as const) {
     expect(three[kind].map((d) => d.id)).toEqual(DECORS[kind].map((d) => d.id));
     for (const d of DECORS[kind]) {
-      const look = three[kind].find((l) => l.id === d.id)!;
-      expect(look.name).toBe(d.name);
-      expect(look.price).toBe(d.price);
-      expect(look.level).toBe(d.level);
       // The plain ones (cream panels, boards) are the base tile; every other id has art of its own.
       if (d.id !== "plain" && d.id !== "boards")
         expect(two[kind]![d.id], `${kind} ${d.id} 2D art`).toBeDefined();
     }
   }
-});
-
-test("desk setups match the core tiers", () => {
-  const row = (t: { id: string; name: string; price: number; fleet: number; level?: number }) =>
-    [t.id, t.name, t.price, t.fleet, t.level].join("|");
-  expect(DESK_TIERS.map(row)).toEqual(DESKS.map(row));
 });
 
 test("every merch kind has a 3D prop", () => {

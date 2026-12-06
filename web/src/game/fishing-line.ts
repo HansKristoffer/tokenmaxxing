@@ -7,7 +7,7 @@ export const setFishingLine = (cast: FishingCast | null): void => {
   line = cast;
 };
 /** My own line, while the panel is open and I'm still on the bank I cast from. */
-export function fishingLine(): FishingCast | null {
+function fishingLine(): FishingCast | null {
   const me = self();
   if (!line || world.room !== "town" || !me) return null;
   if (me.x !== line.x || me.y !== line.y) return null;
@@ -15,7 +15,7 @@ export function fishingLine(): FishingCast | null {
 }
 
 /** A catch on its way out of the water: which fish, from where, and when it left (`performance.now()`, the frames' clock). */
-export interface Landed {
+interface Landed {
   fish: string;
   cast: FishingCast;
   at: number;
@@ -30,7 +30,7 @@ export const setLanded = (l: Landed | null): void => {
  * My catch being held up at `now` (a frame's `performance.now()`), and how far along (0 out of the water, 1 back
  * in), while I'm still on the bank I cast from.
  */
-export function landedAt(now: number): { landed: Landed; t: number } | null {
+function landedAt(now: number): { landed: Landed; t: number } | null {
   if (!landed) return null;
   const t = (now - landed.at) / LANDED_MS;
   const me = self();
@@ -53,7 +53,7 @@ export interface Line {
 }
 
 /** Someone's catch being held up: who, where they stand, where it came from, and how far along (0 to 1). */
-export interface Held {
+interface Held {
   id: number;
   fish: string;
   x: number;

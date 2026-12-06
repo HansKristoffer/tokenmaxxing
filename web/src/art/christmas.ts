@@ -420,7 +420,7 @@ function knudSide(p: Pen, breath: 0 | 1): void {
   p.rect(2, 2 + breath, 2, 2, CREAM);
 }
 
-/** Nisse Knud (`FESTIVE_NPC.christmas`): grey coat, a red cap down over his eyes, a great white beard, a bowl of rice pudding. */
+/** Nisse Knud (`FESTIVE.christmas.npc`): grey coat, a red cap down over his eyes, a great white beard, a bowl of rice pudding. */
 export const knudSprite = cached(
   (facing: Facing, breath: 0 | 1) => `${facing}:${breath}`,
   (facing: Facing, breath: 0 | 1) =>

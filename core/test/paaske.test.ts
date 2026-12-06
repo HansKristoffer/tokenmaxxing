@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { COSTUME_BASE, COSTUMES, costumeAt, onSale } from "../src/costumes.ts";
-import { FESTIVE_NPC, festiveAt, festiveNpcOf } from "../src/festive.ts";
+import { festiveAt, festiveNpcOf } from "../src/festive.ts";
 import { plotId, townMap } from "../src/maps.ts";
 import {
   buntingStrings,
@@ -19,8 +18,6 @@ import {
   shown,
 } from "../src/paaske.ts";
 import { copenhagenToMs } from "../src/sky.ts";
-import { FESTIVE_THEMES, THEME_STEPS, themeOf } from "../src/themes.ts";
-import { drumSteps, notes, voiceSteps } from "../src/tunes.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 /** Easter 2026 is 5 April: Palm Sunday 29 March, Easter Monday 6 April. */
@@ -41,11 +38,8 @@ test("Påske runs from Palm Sunday to Easter Monday and builds to Easter Sunday 
   expect(festiveAt(cph("2027-03-28T12:00"))?.id).toBe("paaske");
 });
 
-test("Gudrun is registered, has six to twelve lines, and stands on grass beside nothing in the way", () => {
-  expect(FESTIVE_NPC.paaske).toBe(PAASKE_FARMER);
+test("Gudrun stands on grass beside nothing in the way", () => {
   expect(festiveNpcOf(festiveAt(cph("2026-04-04T12:00")))?.name).toBe("Farmer Gudrun");
-  expect(PAASKE_FARMER.lines.length).toBeGreaterThanOrEqual(6);
-  expect(PAASKE_FARMER.lines.length).toBeLessThanOrEqual(12);
   expect([PAASKE_FARMER.x, PAASKE_FARMER.y]).toEqual([FARMER_TILE.x, FARMER_TILE.y]);
   for (const map of maps) {
     expect(map.at(FARMER_TILE.x, FARMER_TILE.y)).toBe(".");
@@ -115,36 +109,4 @@ test("lambs, bunnies and chicks start and wander on grass", () => {
       for (const map of maps) expect(map.at(Math.round(p.x), Math.round(p.y))).toBe(".");
     }
   }
-});
-
-test("the costumes sit in the reserved range, are sold round Easter and not in October", () => {
-  const mine = COSTUMES.filter((c) => c.holiday === "paaske");
-  expect(mine.map((c) => c.index)).toEqual([COSTUME_BASE + 60, COSTUME_BASE + 61, COSTUME_BASE + 62]);
-  expect(new Set(COSTUMES.map((c) => c.id)).size).toBe(COSTUMES.length);
-  expect(new Set(COSTUMES.map((c) => c.name)).size).toBe(COSTUMES.length);
-  for (const c of mine) {
-    expect(costumeAt("hat", c.index)).toBe(c);
-    expect(onSale(c, cph("2026-03-21T12:00"))).toBe(false);
-    expect(onSale(c, cph("2026-03-22T12:00"))).toBe(true);
-    expect(onSale(c, cph("2026-04-07T12:00"))).toBe(true);
-    expect(onSale(c, cph("2026-04-08T12:00"))).toBe(false);
-    expect(onSale(c, cph("2026-10-30T12:00"))).toBe(false);
-  }
-  // Costumes already on sale keep their ids.
-  expect(COSTUMES[0]!.id).toBe("hat.200");
-  expect(COSTUMES[1]!.id).toBe("hat.201");
-});
-
-test("the town and Tavern tracks are whole loops, and play only while Påske is on", () => {
-  const { town, tavern } = FESTIVE_THEMES.paaske!;
-  for (const t of [town!, tavern!]) {
-    expect(voiceSteps(t.lead)).toBe(THEME_STEPS);
-    expect(voiceSteps(t.bass)).toBe(THEME_STEPS);
-    expect(drumSteps(t.drums)).toBe(THEME_STEPS);
-    expect(notes(t.lead).length).toBeGreaterThan(20);
-    expect(notes(t.bass).length).toBeGreaterThan(20);
-  }
-  expect(themeOf("town", "paaske").id).toBe("festive-paaske-town");
-  expect(themeOf("inn", "paaske").id).toBe("festive-paaske-tavern");
-  expect(themeOf("town", null).id).toBe("town");
 });

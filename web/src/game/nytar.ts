@@ -12,15 +12,14 @@
  */
 import {
   hopsIntoYear,
+  isNytarProp,
   midnightOf,
-  NYTAR_BLOCKS,
   NYTAR_CHAIR,
   NYTAR_CLOCK,
   NYTAR_LAMPS,
   NYTAR_TABLE,
   nytarCaption,
   nytarShow,
-  toMidnight,
 } from "@tokenmaxxing/core/nytar.ts";
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
@@ -36,16 +35,17 @@ import {
 import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
-import { festiveNow } from "./festive.ts";
-import { addFireworks, rocketsNow } from "./fireworks.ts";
+import { festiveInTown, festiveNow } from "./festive.ts";
+import { addFireworks } from "./fireworks.ts";
 import type { Frame } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { pill } from "./labels.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
 
 /** Whether the New Year's theme is on and we are in the town. */
-export const nytarOn = (): boolean => world.room === "town" && festiveNow()?.id === "nytar";
+export const nytarOn = (): boolean => festiveInTown("nytar") !== null;
 
 /** Reduced motion and the particle density, worked out once a second (the settings object is rebuilt on each ask). */
 let calmAt = -Infinity;
@@ -60,13 +60,12 @@ export function motion(now: number): { calm: boolean; density: number } {
 }
 
 /** Whether a tile is one of the theme's (the watchman, the clock, the buffet, the chair): nothing walks onto it. */
-export const nytarBlocks = (x: number, y: number): boolean =>
-  nytarOn() && NYTAR_BLOCKS.some((b) => b.x === x && b.y === y);
+export const nytarBlocks = (x: number, y: number): boolean => isNytarProp(x, y, festiveInTown("nytar"));
 
 const at = (t: { x: number; y: number }, x: number, y: number) => t.x === x && t.y === y;
 
 /** E on the clock, the buffet or the chair says what it is. (The watchman is `festive-npc.ts`.) */
-export function nytarInteract(x: number, y: number): boolean {
+function nytarInteract(x: number, y: number): boolean {
   if (!nytarOn()) return false;
   const year = midnightOf(skyNow()).year;
   let text: string | null = null;
@@ -283,7 +282,7 @@ function hand(
   }
 }
 
-export function drawNytar(f: Frame): void {
+function drawNytar(f: Frame): void {
   if (!nytarOn()) return;
   const { g, items, labels, toScreen, now, dpr, scale } = f;
   nytarTick(now);
@@ -386,7 +385,7 @@ export function drawNytar(f: Frame): void {
 }
 
 /** The lights' glow, over the night's tint (in `drawLight`'s world space), at `strength` (the lamps'). */
-export function lightNytar(g: CanvasRenderingContext2D, strength: number, now: number): void {
+function lightNytar(g: CanvasRenderingContext2D, strength: number, now: number): void {
   if (!nytarOn()) return;
   const clock = clockBox();
   // The clock's face is lit from inside.
@@ -401,15 +400,9 @@ export function lightNytar(g: CanvasRenderingContext2D, strength: number, now: n
   }
 }
 
-// The QA handle for `scripts/qa/festive-nytar.mjs`, on when `tokenmaxxing.qa` is set, as in `qa.ts`.
-if (typeof window !== "undefined" && storage.getItem("tokenmaxxing.qa"))
-  Object.assign(window, {
-    __nytar: {
-      blocks: nytarBlocks,
-      on: nytarOn,
-      confetti,
-      /** Ms to the stroke of midnight on the page's clock, and the rockets in the air. */
-      left: () => toMidnight(skyNow()),
-      rockets: () => rocketsNow().length,
-    },
-  });
+export const nytar: TownEvent = {
+  draw: drawNytar,
+  light: lightNytar,
+  blocks: nytarBlocks,
+  interact: nytarInteract,
+};

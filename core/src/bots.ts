@@ -12,7 +12,7 @@ import type { GameMap } from "./maps.ts";
 import { worldClock } from "./range.ts";
 import { SHOPKEEPERS } from "./shopkeepers.ts";
 import type { WeatherKind } from "./sky.ts";
-import { specialOn, TAVERN } from "./tavern.ts";
+import { specialOn } from "./tavern.ts";
 import { type Facing, type Look, lookWith, type Place, route } from "./world.ts";
 
 export interface BotDef {
@@ -248,7 +248,7 @@ export const BOTS: BotDef[] = [
     ],
   },
   COP,
-  ...(TAVERN ? [BARKEEP] : []),
+  BARKEEP,
   ...SHOPKEEPERS,
 ];
 

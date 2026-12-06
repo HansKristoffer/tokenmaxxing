@@ -18,9 +18,6 @@ export const view = {
  */
 export const TINY_PX = 20;
 
-/** `?nofreeze` turns freezing off (to compare pictures). */
-const disabled = typeof location !== "undefined" && new URLSearchParams(location.search).has("nofreeze");
-
 const freezers = new Set<Freezer>();
 
 /**
@@ -74,7 +71,6 @@ export class Freezer {
 
   settle(key: string | null): void {
     this.touched = true;
-    if (disabled) return;
     if (this.active !== null && this.active !== key) this.thaw();
     if (key === null) {
       this.rest = 0;
@@ -141,6 +137,3 @@ export function sweep(): void {
     else if (f.seen) f.dispose();
   }
 }
-const debug = globalThis as unknown as Record<string, unknown>;
-debug.__freezers = freezers;
-debug.__view = view;

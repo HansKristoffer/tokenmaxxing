@@ -5,6 +5,7 @@ import { skyNow } from "../../game/sky.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { canvasTexture, glow, Model } from "../kit/kit.ts";
 import type { Sign } from "../rooms/rooms.ts";
+import type { LayerCtx } from "./seasonal3d.ts";
 
 const RED = "#b3262e";
 const RED_DARK = "#8c1d24";
@@ -78,7 +79,7 @@ export class Truck3d {
   private readonly sign: Sign = { key: "jdag-truck", at: [0, 0, 0], kind: "door", text: TRUCK_SIGN };
   private parked = false;
 
-  constructor(toWorld: (tx: number, ty: number) => [number, number]) {
+  constructor({ toWorld }: LayerCtx) {
     this.toWorld = toWorld;
     this.group.name = "jdag-truck";
     const model = truckModel();

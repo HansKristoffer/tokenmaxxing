@@ -5,7 +5,7 @@
  * the row in front of it and the presenter flicks you a pamphlet with everything that's out (again whenever
  * something new turns up, remembered in this browser); E in front of it hands you another.
  * `?launch=grok` (or `?launch=Z AI:GLM 5,claude` for several) puts it up for screenshots,
- * `?launch=off` takes it down; `?clock=` moves the clock like it does for the street.
+ * `?launch=off` takes it down.
  */
 import {
   activeLaunches,

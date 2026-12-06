@@ -5,8 +5,7 @@
  * (`office.ts`) and dances (`dances.ts`). Everything bought or earned is a row in the bag.
  */
 import { isRecord } from "hanzio";
-import { ALL_CASE_ITEMS } from "./case.ts";
-import { ALL_CASE_PIECES } from "./case-furniture.ts";
+import { ALL_CASE_ITEMS } from "./cases.ts";
 import { COSTUMES } from "./costumes.ts";
 import { DANCE_ITEMS } from "./dances.ts";
 import { EDITIONS } from "./editions.ts";
@@ -15,8 +14,7 @@ import type { HolidayId } from "./holidays.ts";
 import { HOME_PIECES } from "./home.ts";
 import { type ShopStallId, STALL_WEARABLES } from "./julemarked-shop.ts";
 import { LOOT, type Rarity as LootRarity } from "./loot.ts";
-import { COMPANY_FURNITURE, FURNITURE } from "./office.ts";
-import { isPrestigePiece } from "./prestige-furniture.ts";
+import { COMPANY_FURNITURE, FURNITURE, type Piece } from "./office.ts";
 import type { Rarity } from "./rarity.ts";
 import { WARDROBE, type WardrobeSlot } from "./wardrobe.ts";
 import type { Look } from "./world.ts";
@@ -30,7 +28,6 @@ export const legacyTokenCoins = (tokens: number): number => Math.floor(Math.sqrt
 /**
  * The first world day on today's curve. Days before it keep `legacyTokenCoins`, so nobody's balance
  * moves at deploy: a wallet is worked out again from every day, and a raised rate would pay them all.
- * ponytail: set to the deploy day when shipping, like `STREAK_FROM`.
  */
 export const TOKEN_COINS_FROM = "2026-10-27";
 /**
@@ -116,6 +113,13 @@ const reward = (slot: Slot, index: number, name: string, level: number): Item =>
   tradeable: false,
 });
 
+/** A piece of furniture as an item: `furn.<ch>`, at its place in its own list. */
+const furniture = (
+  f: Piece,
+  index: number,
+  rest: Omit<Item, "id" | "slot" | "index" | "name" | "price">,
+): Item => ({ id: `furn.${f.ch}`, slot: "furniture", index, name: f.name, price: f.price, ...rest });
+
 export const ITEMS: readonly Item[] = [
   item("outfit", 8, "Hacker hoodie", 150),
   item("outfit", 9, "Sharp suit", 250),
@@ -141,26 +145,13 @@ export const ITEMS: readonly Item[] = [
   // Sold only round their holiday (`costumes.ts`).
   ...COSTUMES,
   ...WARDROBE,
-  ...FURNITURE.map((f, index): Item => ({
-    id: `furn.${f.ch}`,
-    slot: "furniture",
-    index,
-    name: f.name,
-    price: f.price,
-    tradeable: !f.earned,
-    ...(f.earned && { earned: f.earned }),
-  })),
+  ...FURNITURE.map((f, i) =>
+    furniture(f, i, { tradeable: !f.earned, ...(f.earned && { earned: f.earned }) }),
+  ),
   // For personal offices only (`home.ts`): bought with coins, put down only in your own office.
-  ...HOME_PIECES.map((f, index): Item => ({
-    id: `furn.${f.ch}`,
-    slot: "furniture",
-    index,
-    name: f.name,
-    price: f.price,
-    tradeable: true,
-    home: true,
-    ...(f.stall && { stall: f.stall }),
-  })),
+  ...HOME_PIECES.map((f, i) =>
+    furniture(f, i, { tradeable: true, home: true, ...(f.stall && { stall: f.stall }) }),
+  ),
   // The Julemarked's three coin stalls: wearables here, Julepynt's furniture above (`julemarked-shop.ts`).
   ...STALL_WEARABLES,
   // Raid loot: dropped by the bosses, never sold, and tradeable.
@@ -175,33 +166,9 @@ export const ITEMS: readonly Item[] = [
     blurb: l.blurb,
     loot: { boss: l.boss, rarity: l.rarity },
   })),
-  // The case's own: given by an opening, never sold, and tradeable as soon as it is opened (`case.ts`).
+  // The cases' own, and the pond's and prestige's (`cases.ts`): never sold.
   ...ALL_CASE_ITEMS,
-  // The case's furniture (`case-furniture.ts`): given by an opening, tradeable, and put down only in your
-  // own office.
-  ...ALL_CASE_PIECES.map((f, index): Item => ({
-    id: `furn.${f.ch}`,
-    slot: "furniture",
-    index,
-    name: f.name,
-    price: 0,
-    // A prestige trophy is earned by a run, not opened: never traded, never a case item.
-    ...(isPrestigePiece(f.ch)
-      ? { tradeable: false, earned: "Reach level 50 of a prestige run" }
-      : { tradeable: true, case: true }),
-    home: true,
-    rarity: f.rarity,
-    blurb: f.blurb,
-  })),
-  ...COMPANY_FURNITURE.map((f, index): Item => ({
-    id: `furn.${f.ch}`,
-    slot: "furniture",
-    index,
-    name: f.name,
-    price: f.price,
-    tradeable: false,
-    company: true,
-  })),
+  ...COMPANY_FURNITURE.map((f, i) => furniture(f, i, { tradeable: false, company: true })),
   // Learned once, never traded: the dance bar's (`dances.ts`).
   ...DANCE_ITEMS,
 ];
@@ -223,6 +190,16 @@ ITEMS.forEach((item, at) => {
   BY_SLOT.set(item.slot, values);
   if (!values.has(item.index)) values.set(item.index, { item: item as Item & { slot: Slot }, at });
 });
+
+/**
+ * The item a look's `slot` holds at `index`, if any. Each catalog has its own range of indices, so none ever
+ * meets another: the shop's, the head pack's, the wardrobe's and the raid's loot below 100 (`LOOK_OPTIONS`), the
+ * merchant's editions from 100, the holiday costumes from 200, the cases from 300 (Night Market), 400
+ * (Nusantara), 500 (Ragnarok Eve) and 800 (Julemarked), the pond's treasures from 600, prestige from 700 and the
+ * Julemarked's stalls from 900.
+ */
+export const itemAt = (slot: string, index: number): Item | undefined =>
+  BY_SLOT.get(slot as Slot)?.get(index)?.item;
 
 export const itemById = (id: unknown): Item | undefined => {
   const known = typeof id === "string" ? BY_ID.get(id) : undefined;

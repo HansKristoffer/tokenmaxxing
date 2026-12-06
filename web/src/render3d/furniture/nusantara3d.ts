@@ -1,5 +1,5 @@
 /**
- * The Nusantara case's furniture in 3D (`NUSANTARA_PIECES` in core/src/case-nusantara-furniture.ts), the same pieces as
+ * The Nusantara case's furniture in 3D (`NUSANTARA_PIECES` in core/src/case-nusantara.ts), the same pieces as
  * `furniture-home.ts` draws in 2D: a batik hanging, a sawah rug, a warung stool, an angkringan cart, a bonang rack and a
  * pinisi on its stand. Built like the rest of `furniture3d.ts`: bottom centre at the origin, front along +z. The batik
  * hanging hangs on a wall, so (as the Night Market's lantern string) it is built against the wall at its own height.

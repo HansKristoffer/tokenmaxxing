@@ -149,35 +149,6 @@ export function flowerBed(seed: number, dormant = 0): Model {
   return m;
 }
 
-/** A palm in a terracotta pot, its fronds drooping all round. */
-export function palm(seed = 1): Model {
-  const m = new Model();
-  m.cyl(0.18, 0.36, "#c8734a", [0, 0, 0], 0.24, 14);
-  m.cyl(0.26, 0.05, tint("#c8734a", -0.15), [0, 0.34, 0], 0.26, 14);
-  const rnd = seeded(seed);
-  let top = new THREE.Vector3(0, 0.38, 0);
-  for (let i = 0; i < 6; i++) {
-    const seg = m.cyl(
-      0.055 - i * 0.004,
-      0.24,
-      i % 2 ? "#9a7650" : "#8a6640",
-      [top.x, top.y, top.z],
-      0.05 - i * 0.004,
-      8,
-    );
-    seg.rotation.z = 0.05 * i;
-    top = top.add(new THREE.Vector3(-Math.sin(seg.rotation.z) * 0.23, 0.23, 0));
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + rnd() * 0.3;
-    const frond = m.part([top.x, top.y, top.z], a);
-    const leaf = frond.ball(0.36, i % 2 ? "#4f9b3d" : "#3f8a35", [0, 0, 0.3], [0.32, 0.06, 1], 10);
-    leaf.rotation.x = 0.45 + rnd() * 0.2;
-    leaf.position.y = -0.1;
-  }
-  return m;
-}
-
 type TreeKind = "round" | "pine" | "pink" | "white" | "orange" | "yellow" | "red" | "oak";
 const CANOPY: Record<Exclude<TreeKind, "pine">, string[]> = {
   round: ["#4fa544", "#5fb84f", "#3f8f3a"],
@@ -427,6 +398,15 @@ export function setStreetLampDim(k: number): void {
   if (streetPool) streetPool.opacity = STREET_POOL * k;
 }
 
+/** Strips the point lights from a model: lamps dotted round the town only glow (a light costs every material). */
+export function stripLights(m: THREE.Object3D): void {
+  const lights: THREE.Object3D[] = [];
+  m.traverse((o) => {
+    if (o instanceof THREE.PointLight) lights.push(o);
+  });
+  for (const light of lights) light.parent?.remove(light);
+}
+
 /** A modern street lamp with a warm, feathered pool under its head. */
 export function streetLamp(): Model {
   const m = new Model();
@@ -541,126 +521,6 @@ export function grandFountain(): Model {
   return m;
 }
 
-/** The arcade: a neon front with its name in lights, glass doors onto the machines, a red carpet. */
-export function arcadeBuilding(): Model {
-  const m = new Model();
-  const [w, d, h] = [6.5, 4.2, 3.2];
-  m.box([w + 0.2, 0.18, d + 0.2], "#cfc6b4", [0, 0, 0], 0.02);
-  m.box([w, h, d], "#efe6d6", [0, 0.18, 0], 0.03);
-  m.box([w + 0.12, 0.22, d + 0.12], "#5b3fbf", [0, h + 0.1, 0], 0.03);
-  m.box([w - 0.4, 0.1, d - 0.4], "#3c4454", [0, h + 0.32, 0], 0.02);
-  for (const x of [-1.8, 1.6]) {
-    m.box([0.8, 0.45, 0.6], "#cfd3da", [x, h + 0.42, -0.6], 0.04);
-    m.cyl(0.18, 0.04, "#5d6470", [x, h + 0.87, -0.6], 0.18, 12);
-  }
-  // Corner columns, lit in purple.
-  for (const x of [-w / 2 + 0.25, w / 2 - 0.25]) {
-    m.box([0.52, h + 0.2, 0.5], "#f4efe4", [x, 0.18, d / 2 - 0.1], 0.03);
-    m.box([0.08, h - 0.4, 0.04], glow("#b47cff"), [x, 0.4, d / 2 + 0.16]);
-  }
-  // The shopfront: windows onto the machines, and the doors.
-  const inside = canvasTexture(
-    192,
-    64,
-    (g) => {
-      g.fillStyle = "#3a2a6a";
-      g.fillRect(0, 0, 192, 64);
-      for (let i = 0; i < 6; i++) {
-        const x = 8 + i * 31;
-        g.fillStyle = ["#5b3fbf", "#e25d5d", "#4f8fe0"][i % 3]!;
-        g.fillRect(x, 18, 20, 46);
-        g.fillStyle = ["#8fe3ff", "#ffe28a", "#ff7ab6"][i % 3]!;
-        g.fillRect(x + 3, 22, 14, 12);
-      }
-      g.fillStyle = "rgba(255,255,255,0.18)";
-      for (let i = 0; i < 4; i++) g.fillRect(i * 52, 0, 14, 64);
-    },
-    true,
-  );
-  m.plane(w - 1.4, 1.5, glow("#fff", inside), [0, 0.95, d / 2 + 0.01]);
-  m.box([w - 1.3, 0.1, 0.1], "#f4efe4", [0, 0.18, d / 2], 0.02);
-  for (const x of [-0.45, 0.45]) m.box([0.06, 1.55, 0.08], "#f4efe4", [x, 0.18, d / 2 + 0.02]);
-  m.box([1.0, 0.08, 0.08], "#f4efe4", [0, 1.7, d / 2 + 0.02]);
-  // Awning and sign.
-  const awning = m.box([w - 1.1, 0.12, 0.7], "#5b3fbf", [0, 1.95, d / 2 + 0.3], 0.03);
-  awning.rotation.x = 0.18;
-  for (let i = 0; i < 9; i++) {
-    m.ball(0.04, glow(i % 2 ? "#ffe28a" : "#8fe3ff"), [-2.4 + i * 0.6, 1.9, d / 2 + 0.66]);
-  }
-  const sign = canvasTexture(
-    512,
-    160,
-    (g) => {
-      const bg = g.createLinearGradient(0, 0, 0, 160);
-      bg.addColorStop(0, "#2a1f5c");
-      bg.addColorStop(1, "#4a2f9a");
-      g.fillStyle = bg;
-      g.beginPath();
-      g.roundRect(6, 6, 500, 148, 34);
-      g.fill();
-      g.lineWidth = 8;
-      g.strokeStyle = "#f2c23a";
-      g.stroke();
-      g.font = "900 92px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.lineWidth = 14;
-      g.strokeStyle = "#2b2433";
-      g.strokeText("ARCADE", 256, 88);
-      const letters = g.createLinearGradient(0, 40, 0, 130);
-      letters.addColorStop(0, "#ffe28a");
-      letters.addColorStop(1, "#ff9a3c");
-      g.fillStyle = letters;
-      g.fillText("ARCADE", 256, 88);
-      g.fillStyle = "#8fe3ff";
-      for (let i = 0; i < 16; i++) {
-        g.beginPath();
-        g.arc(40 + i * 29, 22, 5, 0, Math.PI * 2);
-        g.arc(40 + i * 29, 140, 5, 0, Math.PI * 2);
-        g.fill();
-      }
-    },
-    true,
-  );
-  m.box([4.1, 1.3, 0.12], "#2a1f5c", [0, 2.15, d / 2 + 0.1], 0.06);
-  m.plane(4.0, 1.25, glow("#fff", sign), [0, 2.8, d / 2 + 0.17]);
-  // A joystick over the sign.
-  m.box([0.5, 0.18, 0.4], "#2b2433", [0, h + 0.25, d / 2 - 0.1], 0.05);
-  m.cyl(0.04, 0.4, "#cfd3da", [0, h + 0.43, d / 2 - 0.1], 0.04, 8);
-  m.ball(0.17, "#e2443a", [0, h + 0.88, d / 2 - 0.1]);
-  // Red carpet and palms.
-  m.box([1.2, 0.025, 1.6], "#c4283a", [0, 0, d / 2 + 0.9], 0.01);
-  m.box([0.5, 0.03, 0.5], "#f2c23a", [0, 0.01, d / 2 + 1.1], 0.01).rotation.y = Math.PI / 4;
-  for (const x of [-1.2, 1.2]) m.part([x, 0, d / 2 + 1.1]).add(palm(x > 0 ? 3 : 4));
-  light(m, [0, 2.4, d / 2 + 1.2], "#b47cff", 6, 7);
-  return m;
-}
-
-/** A bar counter, `w` long, with bottles behind and stools in front. */
-export function bar(w: number): Model {
-  const m = new Model();
-  m.box([w, 1.0, 0.55], "#b98a52", [0, 0, 0], 0.03);
-  for (let i = 0; i < Math.round(w / 0.5); i++) {
-    m.box([0.4, 0.8, 0.02], tint("#b98a52", (i % 2) * 0.08), [-w / 2 + 0.3 + i * 0.5, 0.1, 0.28]);
-  }
-  m.box([w + 0.1, 0.07, 0.65], "#e8e0cc", [0, 1.0, 0], 0.02);
-  const rnd = seeded(77);
-  for (let i = 0; i < 9; i++) {
-    const x = -w / 2 + 0.3 + i * ((w - 0.6) / 8);
-    m.cyl(
-      0.04,
-      0.22,
-      glass(["#58b36a", "#c4544b", "#f0b53c", "#8fe3ff"][i % 4]!, 0.85),
-      [x, 1.07, -0.18],
-      0.04,
-      8,
-    );
-    m.cyl(0.015, 0.08, "#3c4454", [x, 1.29, -0.18], 0.015, 6);
-    if (rnd() < 0.4) m.cyl(0.035, 0.09, "#fbf7ef", [x + 0.1, 1.07, 0.12], 0.04, 8);
-  }
-  return m;
-}
-
 export function stool(seat = "#e8b0a0"): Model {
   const m = new Model();
   for (let i = 0; i < 3; i++) {
@@ -678,98 +538,5 @@ export function mailbox(color = "#4f8fe0"): Model {
   m.box([0.06, 0.75, 0.06], C.woodDark, [0, 0, 0]);
   m.box([0.2, 0.2, 0.32], color, [0, 0.72, 0], 0.08);
   m.box([0.02, 0.14, 0.06], "#e2443a", [0.11, 0.86, -0.06]);
-  return m;
-}
-
-/** A gingham picnic blanket with a basket. */
-export function picnic(color = "#e2443a"): Model {
-  const m = new Model();
-  const cloth = canvasTexture(
-    64,
-    64,
-    (g) => {
-      g.fillStyle = "#fbf7ef";
-      g.fillRect(0, 0, 64, 64);
-      g.fillStyle = `${color}99`;
-      for (let i = 0; i < 64; i += 16) {
-        g.fillRect(i, 0, 8, 64);
-        g.fillRect(0, i, 64, 8);
-      }
-    },
-    true,
-  );
-  m.box(
-    [1.6, 0.02, 1.3],
-    new THREE.MeshToonMaterial({ map: cloth, gradientMap: toon("#fff").gradientMap }),
-    [0, 0, 0],
-    0.005,
-  );
-  m.box([0.4, 0.26, 0.28], "#c9a36a", [0.45, 0.02, -0.3], 0.04);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.015, 6, 12, Math.PI), toon("#a87648"));
-  handle.position.set(0.45, 0.28, -0.3);
-  m.add(handle);
-  m.ball(0.06, "#e2443a", [-0.3, 0.06, 0.2]);
-  m.ball(0.06, "#58b36a", [-0.15, 0.06, 0.28]);
-  m.cyl(0.04, 0.12, "#8fe3ff", [-0.45, 0.02, -0.2], 0.04, 8);
-  return m;
-}
-
-/** A pond: an irregular stone rim, water, lily pads, reeds. */
-export function pond(rx: number, rz: number): Model {
-  const m = new Model();
-  const rnd = seeded(12);
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2;
-    m.ball(
-      0.2 + rnd() * 0.08,
-      i % 3 ? C.stoneLight : C.stone,
-      [Math.cos(a) * rx, 0.05, Math.sin(a) * rz],
-      [1.3, 0.6, 1],
-      8,
-    );
-  }
-  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 40), glass("#4fb4e8", 0.85));
-  water.rotation.x = -Math.PI / 2;
-  water.scale.set(rx, rz, 1);
-  water.position.y = 0.04;
-  m.add(water);
-  const bottom = new THREE.Mesh(new THREE.CircleGeometry(1, 40), toon("#2f6f9a"));
-  bottom.rotation.x = -Math.PI / 2;
-  bottom.scale.set(rx, rz, 1);
-  bottom.position.y = 0.01;
-  m.add(bottom);
-  for (let i = 0; i < 6; i++) {
-    const a = rnd() * Math.PI * 2;
-    const r = 0.3 + rnd() * 0.5;
-    const pad = m.cyl(0.16, 0.01, "#58b36a", [Math.cos(a) * rx * r, 0.05, Math.sin(a) * rz * r], 0.16, 12);
-    pad.rotation.y = a;
-    if (i % 2) m.ball(0.05, "#ff9ac4", [Math.cos(a) * rx * r, 0.08, Math.sin(a) * rz * r]);
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = Math.PI * 0.9 + rnd() * 0.8;
-    m.cyl(0.015, 0.5 + rnd() * 0.3, "#6aa84a", [Math.cos(a) * rx * 0.9, 0, Math.sin(a) * rz * 0.9], 0.008, 4);
-  }
-  return m;
-}
-
-/** A little rounded car facing +x, headlights and all. */
-export function car(color: string): Model {
-  const m = new Model();
-  m.box([1.35, 0.36, 0.72], color, [0, 0.14, 0], 0.14);
-  m.box([0.78, 0.32, 0.64], tint(color, 0.15), [-0.08, 0.46, 0], 0.12);
-  const win = glass("#bfe6ff", 0.85);
-  m.box([0.8, 0.22, 0.66], win, [-0.08, 0.5, 0], 0.08);
-  for (const x of [-0.42, 0.42]) {
-    for (const z of [-0.34, 0.34]) {
-      const wheel = m.cyl(0.15, 0.1, "#2b2433", [x, 0.15, z - 0.05 * Math.sign(z)], 0.15, 14);
-      wheel.rotation.x = Math.PI / 2;
-      wheel.position.y = 0.15;
-    }
-  }
-  for (const z of [-0.22, 0.22]) {
-    m.ball(0.055, glow("#fff6d0"), [0.67, 0.32, z], [0.5, 1, 1]);
-    m.ball(0.045, glow("#ff5a4a"), [-0.67, 0.32, z], [0.5, 1, 1]);
-  }
-  m.box([0.1, 0.06, 0.6], "#cfd3da", [0.7, 0.18, 0], 0.03);
   return m;
 }

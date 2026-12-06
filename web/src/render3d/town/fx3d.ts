@@ -9,14 +9,12 @@ import { type Festive, festiveFog } from "@tokenmaxxing/core/festive.ts";
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { CALM, fogOf, iceOver, type Light, moonPhase, type Weather } from "@tokenmaxxing/core/sky.ts";
 import * as THREE from "three";
-import { festiveGrade, SKY } from "../../game/festive-palette.ts";
+import { festiveGrade, festiveSky } from "../../game/festive-palette.ts";
 import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
 import { snowOn } from "./snow3d.ts";
 
-export { FX_ASSETS } from "./fx3d-town.ts";
-
-export interface FxStageRef {
+interface FxStageRef {
   name: string;
   scene: THREE.Scene;
   sun: THREE.DirectionalLight;
@@ -25,7 +23,7 @@ export interface FxStageRef {
 }
 
 /** What the stage lends the effects: its stages and its lamps. */
-export interface FxHost {
+interface FxHost {
   stages: FxStageRef[];
   town: FxStageRef;
   /** The stage being shown. */
@@ -35,7 +33,7 @@ export interface FxHost {
 }
 
 /** The game's side of the sky: its clock, the server's weather and its sun. */
-export interface FxOptions {
+interface FxOptions {
   /** Now, in ms: the game's sky clock. */
   clock: () => number;
   /** The weather to show (already with winter's snow rule). */
@@ -530,7 +528,7 @@ export class Fx {
       if (fest) {
         // Violet-orange or candle and snow-blue, mostly at dusk and in the dark.
         const g = festiveGrade(fest, dark, warm);
-        const sk = SKY[fest.id];
+        const sk = festiveSky(fest.id);
         const kk = clamp01(g.k * 1.1);
         const dk = dark ** 0.8;
         top.lerp(mixTo(tmpColC, fixed(sk.duskTop), fixed(sk.nightTop), dk), kk);

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
-import { EMPLOYEE_MERCH_DISCOUNT, itemById, merchId, merchPrice } from "@tokenmaxxing/core/shop.ts";
+import { itemById, merchId, merchPrice } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { buyMerch, floors, giveBack, pickUp, placed, unclaimed, wallet } from "../src/town/coins.ts";
 import {
@@ -18,7 +18,7 @@ import {
   unstore,
 } from "../src/town/companies.ts";
 import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const NOW = Date.UTC(2026, 8, 29, 12);
@@ -27,22 +27,10 @@ const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
 /** `userId`'s tokens for `day`, as a sync leaves them (replacing the day). */
 async function usage(userId: number, day: string, tokens: number) {
   await sql.execute("DELETE FROM usage_daily WHERE user_id = ? AND day = ?", userId, day);
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
-    userId,
-    day,
-    tokens,
-  );
+  await addUsage(sql, userId, day, tokens);
 }
 async function user(id: number, companyId: number | null, joined: string | null) {
-  await sql.execute(
-    "INSERT INTO users (id, name, company_id, joined_at, look, created_at) VALUES (?, ?, ?, ?, '{}', ?)",
-    id,
-    `u${id}`,
-    companyId,
-    joined && at(joined),
-    at("2026-01-01"),
-  );
+  await addUser(sql, id, { companyId, joinedAt: joined ? at(joined) : null, createdAt: at("2026-01-01") });
 }
 async function company(id: number, ownerId: number) {
   await sql.execute(
@@ -65,8 +53,7 @@ const fund = (id: number, coins: number) =>
   );
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await company(1, 1);
   await company(2, 4);
   await user(1, 1, "2026-02-01"); // owner of Co1
@@ -197,7 +184,6 @@ describe("merch", () => {
     expect(itemById("merch.0.tee")).toBeUndefined();
     expect(itemById("merch.1.sock")).toBeUndefined();
     expect(merchPrice("tee", false)).toBe(120);
-    expect(EMPLOYEE_MERCH_DISCOUNT).toBe(1);
     expect(merchPrice("hoodie", true)).toBe(0);
   });
 

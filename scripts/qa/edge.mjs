@@ -2,13 +2,9 @@
 // visible tab; switching tiers live (also in a burst); a lost WebGL context falling back to 2D. Prints the canvas
 // count, renderer and size after each.
 // Needs a local server and Playwright (see lib.mjs).
-import { canvasInk, openGame, playwright, ready, signUp } from "./lib.mjs";
+import { canvasInk, launch, openGame, ready, signUp } from "./lib.mjs";
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const log = (...a) => console.log(...a);
 const tier = process.argv[2] ?? "medium";
 const user = await signUp("e");

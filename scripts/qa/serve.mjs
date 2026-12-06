@@ -28,9 +28,11 @@ const allFree = async (port, offsets) => {
   for (const o of offsets) if (!(await canListen(port + o))) return false;
   return true;
 };
-/** The first port from `from` on that is free, with each `port + offset` free too. */
+// Chromium refuses to open these (ERR_UNSAFE_PORT), so the page could never load from them.
+const UNSAFE = new Set([5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
+/** The first port from `from` on that is free and Chromium will open, with each `port + offset` free too. */
 const freeFrom = async (from, offsets = [0]) => {
-  for (let port = from; ; port++) if (await allFree(port, offsets)) return port;
+  for (let port = from; ; port++) if (!UNSAFE.has(port) && (await allFree(port, offsets))) return port;
 };
 
 // A checkout starts looking at a port of its own (from its path), so it tends to keep one origin for life.
@@ -67,10 +69,7 @@ for (let attempt = 1; ; attempt++) {
       RIVET__GUARD__TCP_NODELAY: "true",
       GATEWAY_REQUESTS_PER_MIN: "1000000",
       GATEWAY_SOCKETS_PER_MIN: "1000000",
-      GRID_FEED: "off",
-      STATUE_FEED: "off",
-      LAUNCH_FEED: "off",
-      PICNIC_OUTAGE: "off",
+      FEEDS: "off",
       GITHUB_STARS: "480",
       SKY_WEATHER: "clear",
       RAID_START_WEEK: monday.toISOString().slice(0, 10),

@@ -7,39 +7,32 @@
  * centre, front towards +z; a footprint is `w` by `d` tiles.
  *
  * `WALL_ASSET_IDS` are the ones that hang (`room.hang(model, x, y)`: they build on y = 0 facing +z),
- * `CEILING_ASSET_IDS` hang from the ceiling (built to reach a 2.6 high wall). Also exported here:
- * `deskTier` (desk setups, `desks3d.ts`) and the merch helpers (`merch3d.ts`).
+ * `CEILING_ASSET_IDS` hang from the ceiling (built to reach a 2.6 high wall).
  */
+import { DESKS } from "@tokenmaxxing/core/desks.ts";
 
-import { JULEPYNT_PIECES } from "@tokenmaxxing/core/julemarked-shop.ts";
+import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { glyphPixels, Pen } from "../../art/pixels.ts";
 import { canvasTexture, glass, glow, Model, painted, seeded, ticks, tint, type V3 } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
-import { merchColours, merchPrintTexture, merchProp, merchShirtTexture } from "../people/merch3d.ts";
-import { DESK_TIERS, deskTier } from "./desks3d.ts";
-import { type Asset, bed, desk, light, sofa } from "./furniture.ts";
+import { deskTier } from "./desks3d.ts";
+import { type Asset, assetById, bed, desk, light, sofa } from "./furniture.ts";
 import { JST_ASSETS } from "./jst3d.ts";
 import { JUL_ASSETS } from "./jul3d.ts";
 import { NIGHT_ASSETS } from "./night3d.ts";
 import { NORSE_ASSETS } from "./norse3d.ts";
 import { NUSANTARA_ASSETS } from "./nusantara3d.ts";
-import { POSTER_ASSETS, POSTER_TEXT } from "./posters3d.ts";
+import { POSTER_ASSETS } from "./posters3d.ts";
 import { PRESTIGE_TROPHY_ASSETS } from "./prestige3d.ts";
 
-export type { MerchCompany, MerchKind } from "../people/merch3d.ts";
-export { DESK_TIERS, deskTier, merchColours, merchPrintTexture, merchProp, merchShirtTexture, POSTER_TEXT };
-
-const GOLD = "#f5c842";
 const GOLD_DARK = "#c9971f";
-const GOLD_LIGHT = "#fff1a8";
 const BRASS = "#e9b73d";
 const TEAK = "#a8683a";
 const TEAK_DARK = "#7c4a28";
 const TEAK_LIGHT = "#c98a55";
 const CREAM = "#efe6d2";
-const PLINTH = "#3a3546";
 
 // MARK: Helpers
 
@@ -354,60 +347,6 @@ const bookshelfLibrary = (): Model => {
   for (const x of [-0.12, 0.12]) ladder.box([0.03, 1.65, 0.03], C.woodLight, [x, 0, 0]);
   for (let y = 0.2; y < 1.6; y += 0.3) ladder.box([0.24, 0.025, 0.04], C.woodLight, [0, y, 0]);
   m.box([w - 0.1, 0.02, 0.025], BRASS, [0, h - 0.02, d / 2 - 0.01]);
-  return m;
-};
-
-// MARK: Trophies
-
-const goldenHourglass = (): Model => {
-  const m = new Model();
-  m.box([0.5, 0.26, 0.4], PLINTH, [0, 0, 0], 0.03);
-  m.box([0.46, 0.02, 0.36], tint(PLINTH, 0.25), [0, 0.26, 0]);
-  const y0 = 0.28;
-  m.cyl(0.2, 0.05, GOLD, [0, y0, 0], 0.2, 20);
-  m.cyl(0.2, 0.05, GOLD, [0, y0 + 0.58, 0], 0.2, 20);
-  for (const a of [0, 1, 2]) {
-    const t = (a / 3) * Math.PI * 2 + 0.5;
-    m.cyl(0.012, 0.55, GOLD_DARK, [Math.cos(t) * 0.17, y0 + 0.05, Math.sin(t) * 0.17], 0.012, 6);
-  }
-  // The glass: wide, pinched, wide, with sand in it.
-  const g = glass("#e9f6fb", 0.55);
-  m.cyl(0.04, 0.26, g, [0, y0 + 0.05, 0], 0.15, 16);
-  m.cyl(0.15, 0.26, g, [0, y0 + 0.31, 0], 0.04, 16);
-  const sand = "#f2c46b";
-  m.cyl(0.14, 0.01, sand, [0, y0 + 0.31, 0], 0.14, 16).position.y = y0 + 0.55;
-  m.cyl(0.032, 0.14, sand, [0, y0 + 0.05, 0], 0.13, 14);
-  m.cyl(0.006, 0.24, sand, [0, y0 + 0.2, 0], 0.006, 4);
-  light(m, [0, 0.7, 0.4], "#ffd36a", 1.0, 2.5);
-  return m;
-};
-
-const goldenRebase = (): Model => {
-  const m = new Model();
-  m.box([0.5, 0.26, 0.4], PLINTH, [0, 0, 0], 0.03);
-  m.box([0.46, 0.02, 0.36], tint(PLINTH, 0.25), [0, 0.26, 0]);
-  m.cyl(0.07, 0.04, GOLD_DARK, [0, 0.28, 0], 0.09, 12);
-  m.cyl(0.025, 0.14, GOLD_DARK, [0, 0.32, 0], 0.025, 8);
-  // The cup and its handles.
-  m.cyl(0.07, 0.04, GOLD, [0, 0.45, 0], 0.07, 12);
-  m.cyl(0.1, 0.3, GOLD, [0, 0.49, 0], 0.18, 18);
-  m.cyl(0.18, 0.02, GOLD_LIGHT, [0, 0.79, 0], 0.18, 18);
-  for (const s of [-1, 1]) {
-    const handle = new THREE.Mesh(
-      new THREE.TorusGeometry(0.075, 0.016, 6, 14, Math.PI),
-      new THREE.MeshToonMaterial({ color: GOLD_DARK }),
-    );
-    handle.position.set(s * 0.17, 0.66, 0);
-    handle.rotation.z = s > 0 ? -Math.PI / 2 : Math.PI / 2;
-    handle.castShadow = true;
-    m.add(handle);
-  }
-  // A straight history: four commits on one line.
-  m.box([0.2, 0.012, 0.012], C.ink, [0, 0.64, 0.148]);
-  for (const x of [-0.09, -0.03, 0.04, 0.09]) m.ball(0.017, C.ink, [x, 0.64, 0.15], [1, 1, 0.5], 8);
-  m.ball(0.012, "#5aa8ff", [-0.09, 0.64, 0.163], [1, 1, 0.4], 6);
-  m.ball(0.012, "#5aa8ff", [0.09, 0.64, 0.163], [1, 1, 0.4], 6);
-  light(m, [0, 0.7, 0.4], "#ffd36a", 1.0, 2.5);
   return m;
 };
 
@@ -754,8 +693,6 @@ export const FURNITURE_EXTRA_ASSETS: readonly Asset[] = [
   asset("office-sofa", "Sofa", 150, 1, 1, sofa(C.fabric, 1), { seat: { at: [0, 0.38, 0.05], turn: 0 } }),
   asset("office-bed", "Bed", 120, 1, 1, bed(1), { bed: [0, 0.3, -0.05] }),
   asset("touched-grass", "Touched grass", 0, 2, 1, touchedGrass),
-  asset("golden-hourglass", "Golden Hourglass", 0, 1, 1, goldenHourglass),
-  asset("golden-rebase", "Golden Rebase", 0, 1, 1, goldenRebase),
   asset("rug-persian", "Persian rug", 60, 3, 2, rugPersian),
   asset("globe", "Desk globe", 90, 1, 1, globe),
   asset("bookshelf-library", "Library bookshelf", 140, 2, 1, bookshelfLibrary),
@@ -805,10 +742,13 @@ export const WALL_ASSET_IDS: ReadonlySet<string> = new Set([
 /** The pieces that hang from the ceiling: built to reach a wall 2.6 high. */
 export const CEILING_ASSET_IDS: ReadonlySet<string> = new Set(["chandelier"]);
 
-export const extraAssetById = new Map(FURNITURE_EXTRA_ASSETS.map((a) => [a.id, a]));
+const extraAssetById = new Map(FURNITURE_EXTRA_ASSETS.map((a) => [a.id, a]));
+
+/** A furniture model by id: `furniture.ts`'s, else one of this file's. */
+export const furnitureAsset = (id: string): Asset | undefined => assetById.get(id) ?? extraAssetById.get(id);
 
 /** The five desk setups as catalog entries (`desk.<id>`, the 2D purchase item names), laptop to battlestation. */
-export const DESK_TIER_ASSETS: readonly Asset[] = DESK_TIERS.map((t, i) => ({
+export const DESK_TIER_ASSETS: readonly Asset[] = DESKS.map((t, i) => ({
   id: `desk.${t.id}`,
   name: t.name,
   price: t.price,

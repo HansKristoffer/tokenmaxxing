@@ -1,4 +1,4 @@
-import { hash } from "../art/pixels.ts";
+import { cached, hash } from "../art/pixels.ts";
 
 /**
  * Soft light to add over a scene: one baked radial gradient per colour, drawn "lighter" so it adds up.
@@ -20,16 +20,11 @@ export function bakeGlow(size: number, rgb: string): HTMLCanvasElement {
   return c;
 }
 
-const baked = new Map<string, HTMLCanvasElement>();
-
 /** The glow sprite for a colour, baked once. */
-function glowSprite(rgb: string): HTMLCanvasElement {
-  const hit = baked.get(rgb);
-  if (hit) return hit;
-  const c = bakeGlow(64, rgb);
-  baked.set(rgb, c);
-  return c;
-}
+const glowSprite = cached(
+  (rgb: string) => rgb,
+  (rgb: string) => bakeGlow(64, rgb),
+);
 
 /**
  * A glow of `radius` world pixels around (x, y), at `alpha`, added to what's there. Call it in world

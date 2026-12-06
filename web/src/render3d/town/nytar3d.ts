@@ -23,11 +23,12 @@ import {
   nytarTick,
 } from "../../game/nytar.ts";
 import { skyNow } from "../../game/sky.ts";
-import { disposeObject } from "../engine/dispose.ts";
+
 import { mergeStill } from "../engine/merge3d.ts";
 import { canvasTexture, glass, glow, Model } from "../kit/kit.ts";
 import { avatarFor } from "../people/gear3d.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 /**
  * Nytårsaften in the 3D town (2D: `game/nytar.ts`, `art/nytar.ts`; the numbers are `core/src/nytar.ts`): the
@@ -265,7 +266,6 @@ function lights(toWorld: ToWorld): { group: THREE.Group; bulbs: THREE.MeshBasicM
 
 /** What is built while the theme is on, so it can be torn down whole. */
 interface Built {
-  root: THREE.Group;
   hands: Hands[];
   year: number;
   bulbs: THREE.MeshBasicMaterial[];
@@ -277,23 +277,28 @@ interface Built {
 
 const BASE_BULB = BULB_COLOURS.map((c) => new THREE.Color(c));
 
-export class Nytar3d {
-  readonly group = new THREE.Group();
-  private built: Built | null = null;
+export class Nytar3d extends Seasonal<Built> {
   private readonly dummy = new THREE.Object3D();
   private readonly tint = new THREE.Color();
   private readonly hex = CONFETTI_COLOURS.map((c) => new THREE.Color(c));
+  private readonly toWorld: ToWorld;
 
-  constructor(private readonly toWorld: ToWorld) {
-    this.group.name = "nytar";
-    // It comes and goes with the calendar: the room's batching leaves it as it is.
-    this.group.userData.nobatch = true;
-    // Built after the town is baked: the bake must not put it to sleep (`perf/bake.ts`).
-    this.group.userData.live = true;
-    this.group.visible = false;
+  constructor({ toWorld }: LayerCtx) {
+    super("nytar");
+    this.toWorld = toWorld;
   }
 
-  private build(year: number): Built {
+  protected on(): boolean {
+    return nytarOn();
+  }
+
+  /** Built for the coming New Year: the next one's is built afresh. */
+  protected stale(built: Built): boolean {
+    return built.year !== midnightOf(skyNow()).year;
+  }
+
+  protected build(): Built {
+    const year = midnightOf(skyNow()).year;
     const { toWorld } = this;
     const root = new THREE.Group();
     const stills: Model[] = [];
@@ -359,7 +364,6 @@ export class Nytar3d {
     });
     this.group.add(root);
     return {
-      root,
       hands,
       year,
       bulbs: strung.bulbs,
@@ -370,26 +374,8 @@ export class Nytar3d {
     };
   }
 
-  private clear(): void {
-    if (this.built) {
-      this.group.remove(this.built.root);
-      disposeObject(this.built.root);
-    }
-    this.built = null;
-    this.group.visible = false;
-  }
-
-  update(f: LiveFrame): void {
-    if (!nytarOn()) {
-      if (this.built) this.clear();
-      return;
-    }
+  protected show(built: Built, f: LiveFrame): void {
     const sky = skyNow();
-    const year = midnightOf(sky).year;
-    if (this.built && this.built.year !== year) this.clear();
-    if (!this.built) this.built = this.build(year);
-    const built = this.built;
-    this.group.visible = true;
     nytarTick(f.now);
 
     // The hands on the real time. The milliseconds in `sky` make the second hand move smoothly.
@@ -461,10 +447,6 @@ export class Nytar3d {
       });
     }
     return out;
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }
 

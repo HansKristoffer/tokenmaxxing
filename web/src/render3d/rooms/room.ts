@@ -19,7 +19,7 @@ export interface Placed {
   model: Model;
 }
 
-const WALL_H = 2.6;
+export const WALL_H = 2.6;
 /** How thick a room's walls are: they stand just outside its floor, their inner face on its edge. */
 export const WALL_T = 0.15;
 

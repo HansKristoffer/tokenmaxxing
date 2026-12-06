@@ -1,24 +1,13 @@
 /**
  * Prestige track 5's body gear in 3D (`core/src/prestige.ts`): the Prismatic regalia and the Aurora wings, in the same
- * cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dPrestige5.ts`, it adds its outfit to
- * `OUTFIT_BUILDERS` under the track's look index (`PRESTIGE_BASE + 4`) and its wings to `BACK_BUILDERS` by name. The
- * regalia paints its own pearl over the torso, so it does not depend on an entry in `data/gear.ts`.
+ * cubes as the rest of the wardrobe (`gear3dBody.ts`), added to `GEAR` by item id. The regalia paints its own pearl over the torso, so it does not depend on an entry in `outfitColours` (gear3d.ts).
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import type * as THREE from "three";
-import {
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-  tails,
-} from "./gear3dBody.ts";
+import { type BodyCtx, grid, marks, px, roll, tails } from "./gear3dBody.ts";
 import { lit } from "./gear3dHead.ts";
 import { shimmer } from "./gear3dPrestige5Aura.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const PEARL = "#f4f0ff";
@@ -67,7 +56,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     v.b(-3.55, 0, -2.05, 7.1, 8, 4.1, PEARL);
     v.b(-3.6, 7.3, -2.1, 7.2, 0.7, 4.2, PEARL_SHADE);
     roll(c, LILAC, 0.8, 0.5);
-    c.sleeves(PEARL);
     c.arms.forEach((arm) => {
       const a = new Vx(vpart(arm));
       a.b(-1.3, -6.2, -1.3, 2.6, 1.0, 2.6, LILAC);
@@ -100,7 +88,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     c.tick((t) => shimmer(stone, 0, t * 1.5, 0.7));
   },
 };
-for (const [n, build] of Object.entries(OUTFITS)) OUTFIT_BUILDERS[PRESTIGE_BASE + Number(n)] = build;
+addGear(outfitsFrom(PRESTIGE_BASE, OUTFITS));
 
 /** Feather colours, top of the wing to the tip: green, cyan, blue, violet, pink and a pearl tip. */
 const FEATHERS = ["#5df0a0", "#5fe0ff", "#6f9bff", "#a78bfa", "#ff7ad9", "#f4f0ff"];
@@ -141,11 +129,12 @@ function wing(b: VoxModel, side: 1 | -1, glints: THREE.Material[]): { root: VoxM
 }
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Aurora wings: a pair of wings of folded light, a feather to a colour from green at the top through cyan, blue and violet
   // to pink at the tips, with pearl coverts and a glint at each tip that runs the spectrum. Pearl straps and a mount at the
   // shoulder blades hold them. At rest they breathe; walking, they beat.
-  "Aurora wings": (b, tick) => {
+  // Aurora wings
+  "back.704": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders down the chest, and the mount between the blades.
     for (const s of [-1, 1]) {
@@ -180,4 +169,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

@@ -6,12 +6,6 @@ import { useState } from "react";
 import { world } from "../game/world.ts";
 import { hud, useHud } from "../store.ts";
 import { ItemImage } from "./Shop.tsx";
-import { ToastButton, useFresh } from "./ui.tsx";
-
-/** How long a drop's toast stays up. */
-const NEWS_MS = 10_000;
-/** Toasts at once; the rest are "and N more". */
-const NEWS_SHOWN = 3;
 
 /** `rarity-legendary` and so on, for a frame in its colour (hud.css); nothing for shop items. */
 export const rarityClass = (item: Item | undefined): string =>
@@ -134,31 +128,5 @@ export function LootSection({ raid }: { raid: Raid }) {
         </>
       )}
     </>
-  );
-}
-
-/** What the last kill dropped, for everyone outside the dungeon: someone else's luck. Mine comes as a notice. */
-export function LootToast() {
-  const news = useHud((s) => s.lootNews);
-  // In the dungeon it flies to their desk with their name on it instead.
-  const inDungeon = useHud((s) => s.room === "dungeon");
-  const isFresh = useFresh(news?.at, NEWS_MS);
-  if (!isFresh || !news || inDungeon) return null;
-  const theirs = news.news.filter((n) => n.userId !== world.selfId);
-  if (theirs.length === 0) return null;
-  const shown = theirs.slice(0, NEWS_SHOWN);
-  const more = theirs.length - shown.length;
-  return (
-    <ToastButton open={{ kind: "raid" }} dismiss={() => hud.set({ lootNews: null })} className="loot-toast">
-      {shown.map((n) => {
-        const item = lootById(n.item);
-        return (
-          <span key={`${n.userId} ${n.item}`} className={`rarity-text-${item?.rarity ?? "common"}`}>
-            ✨ {n.name} got the {item?.name ?? n.item} ({oddsText(n.odds)})!
-          </span>
-        );
-      })}
-      {more > 0 && <span className="muted">…and {more} more</span>}
-    </ToastButton>
   );
 }

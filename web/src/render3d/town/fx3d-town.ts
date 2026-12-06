@@ -9,7 +9,6 @@ import * as THREE from "three";
 import { light } from "../furniture/furniture.ts";
 import { canvasTexture, glow, Model, painted, seeded, ticks, toon, type V3 } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
-import { car } from "./props.ts";
 
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -343,108 +342,6 @@ export function signpost(): Model {
   return m;
 }
 
-/** The build snail, facing +x, with a sign stick out of its shell. */
-export function snailModel(): { model: Model; body: Model; sign: Model } {
-  const m = new Model();
-  const body = m.part();
-  body.ball(0.13, "#b9c7a3", [0.02, 0.1, 0], [2.3, 0.55, 0.9]);
-  body.ball(0.09, "#b9c7a3", [0.3, 0.16, 0], [1, 1.1, 0.9]);
-  for (const z of [-0.04, 0.04]) {
-    body.cyl(0.008, 0.12, "#b9c7a3", [0.34, 0.22, z], 0.008, 4);
-    body.ball(0.022, ink, [0.34, 0.35, z]);
-  }
-  const shell = body.part([-0.05, 0.22, 0]);
-  shell.ball(0.17, "#d98b45", [0, 0.05, 0], [1, 1, 0.9], 12);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 14), toon("#f3c27a"));
-  ring.position.set(0, 0.05, 0.14);
-  shell.add(ring);
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.02, 6, 12), toon("#f3c27a"));
-  ring2.position.set(0, 0.05, 0.16);
-  shell.add(ring2);
-  const sign = m.part([-0.05, 0.38, 0]);
-  sign.cyl(0.012, 0.4, "#5e3d28", [0, 0, 0], 0.012, 5);
-  return { model: m, body, sign };
-}
-
-/** The goal flag at the end of the snail's run: chequered, on a pole. */
-export function goalFlag(): Model {
-  const m = new Model();
-  m.cyl(0.03, 1.5, "#cfd3da", [0, 0, 0], 0.03, 8);
-  m.ball(0.05, "#cfd3da", [0, 1.5, 0]);
-  const flag = m.part([0.28, 1.2, 0]);
-  const tex = canvasTexture(8, 6, (g) => {
-    for (let y = 0; y < 6; y++) {
-      for (let x = 0; x < 8; x++) {
-        g.fillStyle = (x + y) % 2 ? ink : "#fbf7ef";
-        g.fillRect(x, y, 1, 1);
-      }
-    }
-  });
-  const cloth = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.52, 0.36),
-    new THREE.MeshToonMaterial({ map: tex, side: THREE.DoubleSide, gradientMap: toon("#fff").gradientMap }),
-  );
-  cloth.castShadow = true;
-  flag.add(cloth);
-  ticks.push((t) => {
-    cloth.rotation.y = Math.sin(t * 2.4) * 0.25;
-  });
-  return m;
-}
-
-export function bikeModel(): { model: Model; wheels: THREE.Object3D[] } {
-  const m = new Model();
-  const wheels: THREE.Object3D[] = [];
-  for (const x of [-0.34, 0.34]) {
-    const w = new THREE.Group();
-    w.position.set(x, 0.22, 0);
-    const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 20), toon(ink));
-    tyre.castShadow = true;
-    w.add(tyre);
-    const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.012, 0.012), toon("#cfd3da"));
-    w.add(spoke);
-    const spoke2 = spoke.clone();
-    spoke2.rotation.z = Math.PI / 2;
-    w.add(spoke2);
-    // The wheels turn about z: the bike is seen side-on.
-    m.add(w);
-    wheels.push(w);
-  }
-  const red = "#d8343c";
-  const bar = (a: V3, b: V3, c = red) => {
-    const start = v3(...a);
-    const end = v3(...b);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(start.distanceTo(end), 0.03, 0.03), toon(c));
-    mesh.position.copy(start.clone().add(end).multiplyScalar(0.5));
-    mesh.rotation.z = Math.atan2(end.y - start.y, end.x - start.x);
-    mesh.castShadow = true;
-    m.add(mesh);
-  };
-  bar([-0.34, 0.22, 0], [-0.04, 0.22, 0]);
-  bar([-0.04, 0.22, 0], [-0.12, 0.5, 0]);
-  bar([-0.12, 0.5, 0], [0.26, 0.48, 0]);
-  bar([0.26, 0.48, 0], [0.34, 0.22, 0]);
-  bar([-0.04, 0.22, 0], [0.26, 0.48, 0]);
-  bar([0.26, 0.48, 0], [0.22, 0.62, 0], "#cfd3da");
-  m.box([0.04, 0.03, 0.28], "#cfd3da", [0.22, 0.62, 0], 0.01);
-  m.box([0.18, 0.04, 0.1], ink, [-0.14, 0.52, 0], 0.02);
-  // Sack of papers on the rack.
-  m.box([0.16, 0.2, 0.2], "#c9b48a", [-0.42, 0.34, 0.14], 0.04);
-  m.box([0.1, 0.06, 0.1], "#fbf7ef", [-0.42, 0.54, 0.14], 0.01);
-  return { model: m, wheels };
-}
-
-/** A rolled paper held with a red rubber band. */
-export function paperModel(): Model {
-  const m = new Model();
-  const roll = m.cyl(0.05, 0.3, "#fbf7ef", [0, 0.05, 0], 0.05, 10);
-  roll.rotation.z = Math.PI / 2;
-  roll.position.x = -0.15;
-  m.cyl(0.056, 0.05, "#d8343c", [0, 0.05, 0], 0.056, 10).rotation.z = Math.PI / 2;
-  m.box([0.1, 0.012, 0.05], "#8a8d99", [-0.1, 0.1, 0]);
-  return m;
-}
-
 /** The rainbow awning's stripes, when more than one provider has something out (2D: `art/launch.ts`). */
 const RAINBOW = ["#e8434b", "#f28c28", "#f5d14a", "#58b36a", "#3f89c9", "#8e63d8"];
 
@@ -603,15 +500,6 @@ export function tombstoneModel(accent: string): Model {
   return m;
 }
 
-const asset = (id: string, name: string, w: number, d: number, build: () => Model) => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-});
-
 const STONE = "#aeaaa5";
 const STONE_DARK = "#8a8682";
 const STONE_LIGHT = "#cfccc7";
@@ -668,26 +556,3 @@ export function drapeModel(): Model {
   m.cyl(0.44, 0.05, GOLD, [0.04, 0.5, 0], 0.44, 14);
   return m;
 }
-
-/** The street-life pieces as assets, for the catalogue. */
-export const FX_ASSETS = [
-  asset("fx:merchant-cart", "Merchant cart", 2, 1, () => merchantCart().model),
-  asset("fx:launch-stand", "Launch stand", 2, 2, () => launchStand("#d97757")),
-  asset("fx:launch-stand-rainbow", "Launch stand (several providers)", 2, 2, () => launchStand(null)),
-  asset("fx:statue", "Statue of the #1 model", 1, 1, () => statueModel("#d97757")),
-  asset("fx:statue-draped", "Statue of the #1 model (draped)", 1, 1, () => {
-    const m = statueModel("#9a6a3a", true);
-    m.part([0, STATUE_TOP, 0]).add(drapeModel());
-    return m;
-  }),
-  asset("fx:signpost", "Merchant signpost", 1, 1, signpost),
-  asset("fx:picnic-blanket", "Picnic blanket", 3, 2, () => blanketModel(2.4, 1.5, 0)),
-  asset("fx:picnic-basket", "Picnic basket", 1, 1, basketModel),
-  asset("furn.g", "Touched grass", 2, 1, grassPatch),
-  asset("fx:snail", "Build snail", 1, 1, () => snailModel().model),
-  asset("fx:goal-flag", "Goal flag", 1, 1, goalFlag),
-  asset("fx:paperboy-bike", "Paperboy's bike", 1, 1, () => bikeModel().model),
-  asset("fx:paper", "Morning paper", 1, 1, paperModel),
-  asset("fx:cop-car", "Patrol car", 2, 1, () => car("#2f4f9f")),
-  asset("fx:tombstone", "Tombstone", 1, 1, () => tombstoneModel("#d97757")),
-] as const;

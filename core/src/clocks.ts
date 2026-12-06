@@ -7,7 +7,7 @@
  * saving is Intl's too, never a fixed offset, so the weeks the US and the EU are out of step (from the second
  * Sunday of March to the last, and from the last Sunday of October to the first of November) come out right.
  */
-import { pad2, WORLD_TZ } from "./range.ts";
+import { pad2, WEEKDAYS, WORLD_TZ } from "./range.ts";
 
 /** The clocks, west to east as they hang. */
 export const CLOCKS = [
@@ -34,7 +34,6 @@ export interface CityTime {
   offset: number;
 }
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 const formatOf = (tz: string): Intl.DateTimeFormat => {

@@ -1,16 +1,18 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import { COSTUMES, onSale } from "../src/costumes.ts";
 import {
   FESTIVE,
-  FESTIVE_NPC,
   type FestiveId,
   festiveAt,
   festiveFog,
-  festiveKey,
   festiveNpcOf,
   festiveWith,
   parseFestivePin,
 } from "../src/festive.ts";
+import { HOLIDAYS } from "../src/holidays.ts";
 import { copenhagenToMs } from "../src/sky.ts";
+import { THEME_STEPS, themeOf } from "../src/themes.ts";
+import { drumSteps, notes, voiceSteps } from "../src/tunes.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 const idAt = (at: string) => festiveAt(cph(at))?.id ?? null;
@@ -139,17 +141,6 @@ test("intensity is continuous across midnight", () => {
   }
 });
 
-test("the bake key takes at most five values a window", () => {
-  for (const [from, to] of WINDOWS) {
-    const keys = new Set<string>();
-    for (let t = cph(from); t <= cph(to); t += 5 * 60_000) keys.add(festiveKey(festiveAt(t)));
-    expect(keys.size).toBeLessThanOrEqual(5);
-    expect(keys.has("")).toBe(false);
-  }
-  expect(festiveKey(null)).toBe("");
-  expect(festiveKey({ id: "halloween", intensity: 0.5, days: 0 })).toBe("halloween.2");
-});
-
 test("only Halloween brings mist, scaled by intensity", () => {
   expect(festiveFog(null)).toBe(0);
   expect(festiveFog({ id: "christmas", intensity: 1, days: 0 })).toBe(0);
@@ -229,22 +220,106 @@ test("a pin beats the clock, off beats a theme, no pin follows the clock", () =>
   );
 });
 
-test("every def's ramp starts above zero and ends at one", () => {
-  for (const id of Object.keys(FESTIVE) as FestiveId[]) {
-    const d = FESTIVE[id];
-    expect(d.ramp(-1e9)).toBeGreaterThan(0);
-    expect(d.ramp(1e9)).toBe(1);
-  }
+const IDS = Object.keys(FESTIVE) as FestiveId[];
+const DAY = 86_400_000;
+/** Noon on a theme's anchor day in `year`. */
+const anchor = (id: FestiveId, year: number): number => {
+  const [m, d] = HOLIDAYS[FESTIVE[id].holiday].date(year);
+  return cph(`${year}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T12:00`);
+};
+
+describe("every festive theme", () => {
+  test("is keyed by its own id, and ramps from above zero to one", () => {
+    for (const id of IDS) {
+      const d = FESTIVE[id];
+      expect(d.id).toBe(id);
+      expect(d.ramp(-1e9)).toBeGreaterThan(0);
+      expect(d.ramp(1e9)).toBe(1);
+    }
+  });
+
+  test("an NPC, where a theme has one, is named, has 6 to 12 lines and a tile of its own", () => {
+    const tiles = new Set<string>();
+    const withNpc = IDS.filter((id) => FESTIVE[id].npc);
+    for (const id of withNpc) {
+      const npc = FESTIVE[id].npc!;
+      expect(npc.name.length).toBeGreaterThan(0);
+      expect(npc.lines.length).toBeGreaterThanOrEqual(6);
+      expect(npc.lines.length).toBeLessThanOrEqual(12);
+      expect(Number.isInteger(npc.x) && Number.isInteger(npc.y)).toBe(true);
+      expect(["up", "down", "left", "right"]).toContain(npc.facing);
+      expect(festiveNpcOf({ id, intensity: 1, days: 0 })).toBe(npc);
+      tiles.add(`${npc.x},${npc.y}`);
+    }
+    expect(tiles.size).toBe(withNpc.length);
+    expect(festiveNpcOf(null)).toBeNull();
+  });
+
+  test("re-scores the town and the Tavern with whole loops while it is on, and nothing else", () => {
+    const rooms = [
+      ["town", "town"],
+      ["inn", "tavern"],
+      ["basement", "tavern"],
+    ] as const;
+    for (const id of IDS) {
+      for (const [room, own] of rooms) {
+        const t = themeOf(room, id);
+        expect(t.id).toBe(`festive-${id}-${own}`);
+        expect(voiceSteps(t.lead)).toBe(THEME_STEPS);
+        expect(voiceSteps(t.bass)).toBe(THEME_STEPS);
+        expect(drumSteps(t.drums)).toBe(THEME_STEPS);
+        expect(notes(t.lead).length).toBeGreaterThan(20);
+        expect(notes(t.bass).length).toBeGreaterThan(0);
+      }
+      expect(themeOf("dungeon", id).id).toBe("raid");
+      expect(themeOf("hq:3", id).id).toBe("company");
+      expect(themeOf("office:7", id).id).toBe("office");
+    }
+    expect(themeOf("town", null).id).toBe("town");
+    expect(themeOf("town", "nonesuch" as never).id).toBe("town");
+  });
+
+  test("has costumes on sale from 14 days before its holiday to 2 after, and not otherwise", () => {
+    for (const id of IDS) {
+      const sold = COSTUMES.filter((c) => c.holiday === FESTIVE[id].holiday && !c.earned);
+      expect(sold.length).toBeGreaterThan(0);
+      const day = anchor(id, 2027);
+      for (const c of sold) {
+        expect(onSale(c, day)).toBe(true);
+        expect(onSale(c, day - 14 * DAY)).toBe(true);
+        expect(onSale(c, day + 2 * DAY)).toBe(true);
+        expect(onSale(c, day - 15 * DAY)).toBe(false);
+        expect(onSale(c, day + 3 * DAY)).toBe(false);
+        expect(onSale(c, day + 150 * DAY)).toBe(false);
+      }
+    }
+  });
 });
 
-test("every theme has an NPC slot, and a filled one is a whole person", () => {
-  expect(Object.keys(FESTIVE_NPC).sort()).toEqual(Object.keys(FESTIVE).sort());
-  for (const npc of Object.values(FESTIVE_NPC)) {
-    if (!npc) continue;
-    expect(npc.name.length).toBeGreaterThan(0);
-    expect(npc.lines.length).toBeGreaterThan(1);
-    expect(Number.isInteger(npc.x) && Number.isInteger(npc.y)).toBe(true);
-    expect(["up", "down", "left", "right"]).toContain(npc.facing);
-  }
-  expect(festiveNpcOf(null)).toBeNull();
+test("costume ids are in bags: each keeps its look index and its name", () => {
+  expect(COSTUMES.map((c) => `${c.id} ${c.name}`)).toEqual([
+    "hat.200 Jack-o'-lantern",
+    "hat.201 Kattekonge crown",
+    "hat.230 Witch hat",
+    "hat.231 Ghost sheet",
+    "hat.232 Bat ears",
+    "hat.233 Candy bucket",
+    "hat.240 Santa hat",
+    "hat.241 Reindeer antlers",
+    "hat.242 Gløgg mug hat",
+    "hat.250 Midsommerkrans",
+    "hat.251 Heksehat",
+    "hat.252 Strå-hat",
+    "hat.255 Nytårshat",
+    "hat.256 Midnight top hat",
+    "hat.257 Kransekage hat",
+    "hat.260 Bunny ears",
+    "hat.261 Chick hat",
+    "hat.262 Påskelilje crown",
+    "hat.265 Veteran's flat cap",
+    "hat.266 Window candle",
+    "hat.270 Peci hitam",
+    "hat.271 Ikat kepala merah putih",
+  ]);
+  for (const c of COSTUMES) expect(c.id).toBe(`hat.${c.index}`);
 });

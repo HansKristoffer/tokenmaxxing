@@ -1,23 +1,12 @@
 /**
  * Prestige track 1's body gear in 3D (`core/src/prestige.ts`): the Ascendant robes and the Runic cape, in the same
- * cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dPrestige1.ts`, it adds its builders to
- * `OUTFIT_BUILDERS` by look index and `BACK_BUILDERS` by name. Like every outfit and back they dress the blocky
- * torso only.
+ * cubes as the rest of the wardrobe (`gear3dBody.ts`), added to `GEAR` by item id.
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
-import {
-  armBand,
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-} from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const VIOLET = "#8b5cf6";
@@ -132,7 +121,7 @@ const ROBES = (c: BodyCtx): void => {
       : 0.02 + Math.sin(t * 1.5) * 0.012;
   });
 };
-OUTFIT_BUILDERS[PRESTIGE_BASE] = ROBES;
+addGear(outfitsFrom(PRESTIGE_BASE, { 0: ROBES }));
 
 /** A rune on the cape's outer face: bars as [x, y, w, h] from its centre line, in cubes, three shapes. */
 // biome-ignore format: a catalogue reads best one to a line
@@ -154,11 +143,12 @@ const RUNES: readonly (readonly (readonly [number, number, number, number])[])[]
 ];
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Runic cape: a long violet cape hung from silver shoulder clasps, each row of it hanging off the one above so it
   // ripples; a silver lining shows down both edges and a silver hem finishes it. A rune sits on each lower row and
   // glows brighter the faster the wearer goes.
-  "Runic cape": (b, tick) => {
+  // Runic cape
+  "back.700": (b, tick) => {
     const v = new Vx(b);
     // The clasps on the shoulders, a silver chain across the chest and a stone at its middle.
     for (const s of [-1, 1]) {
@@ -214,4 +204,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

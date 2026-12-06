@@ -3,7 +3,7 @@ import { type TokenmaxxingState, tokenmaxxing } from "@tokenmaxxing/core/games/t
 import type { Frame } from "@tokenmaxxing/core/games/wire.ts";
 import { KEPT_TABLE, Kept } from "../src/actors/kept.ts";
 import { match } from "../src/actors/match.ts";
-import { connOf } from "./fake-actor.ts";
+import { connOf, fakeClient } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
 
 const actions = match.config.actions!;
@@ -48,19 +48,16 @@ async function battle() {
       return sql.transaction(fn);
     },
   });
-  const client = {
-    player: { get: () => ({ tokensBetween: () => used() }) },
+  const client = fakeClient({
+    player: { tokensBetween: () => used() },
     world: {
-      getOrCreate: () => ({
-        callout: async () => {},
-        gameStatus: async () => {
-          statusUpdates++;
-        },
-      }),
+      callout: async () => {},
+      gameStatus: async () => {
+        statusUpdates++;
+      },
     },
-    arcade: { getOrCreate: () => ({ finished: async () => {}, moved: async () => {} }) },
-    town: { getOrCreate: () => ({}) },
-  };
+    arcade: { finished: async () => {}, moved: async () => {} },
+  });
   const controller = new AbortController();
   const inside = connOf({ kind: "internal" });
   const vars = {

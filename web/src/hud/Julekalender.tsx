@@ -1,10 +1,8 @@
 import { DOORS, giftLabel } from "@tokenmaxxing/core/december.ts";
-import type { Calendar } from "@tokenmaxxing/server/registry";
-import { useEffect, useState } from "react";
-import { errorText } from "../errors.ts";
+import { useState } from "react";
 import { town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
-import { Balance, Modal, useRun } from "./ui.tsx";
+import { Balance, Modal, useLoad, useRun } from "./ui.tsx";
 
 /** A door's class: opened ones show their gift, today's waits to be opened, and a day gone by stays shut. */
 function doorClass(opened: boolean, today: boolean, missed: boolean): string {
@@ -20,13 +18,9 @@ function doorClass(opened: boolean, today: boolean, missed: boolean): string {
  */
 export function Julekalender() {
   const wallet = useHud((s) => s.wallet);
-  const [cal, setCal] = useState<Calendar | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { data: cal, error: failed, setData: setCal } = useLoad(() => town.julekalender(), []);
   const [got, setGot] = useState<string | null>(null);
   const { error, run } = useRun();
-  useEffect(() => {
-    void town.julekalender().then(setCal, (e: unknown) => setFailed(errorText(e)));
-  }, []);
   if (!cal || !wallet) return <Modal title="🎄 Julekalender">{failed ?? "Loading…"}</Modal>;
 
   const open = run(async () => {

@@ -30,8 +30,6 @@ export interface JukeboxNow {
   need: number;
 }
 
-export const trackIds = (): string[] => TUNES.map((t) => t.id);
-
 /** How long a track plays: its loop, repeated until it has run about `TRACK_MS`. */
 export function trackMs(id: string): number {
   const tune = TUNES.find((t) => t.id === id);

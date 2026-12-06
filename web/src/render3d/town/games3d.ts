@@ -1,8 +1,10 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
+import { propTiles } from "@tokenmaxxing/core/games/gather.ts";
 import { GAMES } from "@tokenmaxxing/core/games/index.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
+import { arenaGlow, rankOf, type ScoreLine, scoreLines, startLineSpan } from "../../game/gamefx.ts";
 import { banner } from "../../game/games.ts";
 import { lane, live as raceLive } from "../../game/race.ts";
 import { serverNow, world } from "../../game/world.ts";
@@ -12,7 +14,6 @@ import { disposeObject } from "../engine/dispose.ts";
 import { canvasTexture } from "../kit/kit.ts";
 import { type LiveScreen, liveScreen } from "../kit/livescreen.ts";
 import type { Sign } from "../rooms/rooms.ts";
-import { arenaGlow, propTilesOf, rankOf, type ScoreLine, scoreLines, startLineSpan } from "./gamefx.ts";
 import { type ArenaDesk, arenaDesk, type GameTable, gameTable, seatStool } from "./tables3d.ts";
 
 /**
@@ -159,7 +160,7 @@ export class GamesLayer {
   private build(s: Shown, game: WorldGame): void {
     const { spot } = game;
     if (spot.kind === "table") {
-      const [tx, ty] = propTilesOf(spot)[0]!;
+      const [tx, ty] = propTiles(spot)[0]!;
       const [x, z] = this.toWorld(tx, ty);
       const table = gameTable(game.game, false)();
       table.position.set(x, 0, z);

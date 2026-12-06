@@ -40,7 +40,7 @@ const LOOK = defaultLook(1);
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 
 /** A fish's sprite, crisp at `scale`; `ghost` is the journal's dark silhouette of one not caught yet. */
-export function FishPic({ id, scale = 3, ghost = false }: { id: string; scale?: number; ghost?: boolean }) {
+function FishPic({ id, scale = 3, ghost = false }: { id: string; scale?: number; ghost?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;

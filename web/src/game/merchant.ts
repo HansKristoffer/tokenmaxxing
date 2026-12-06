@@ -3,15 +3,8 @@
  * the merchant beside it calling out to anyone near, and a signpost while it's away. Clicking the
  * cart, its sign or the merchant (or E in front of them) opens the cart.
  */
-import {
-  CART_H,
-  CART_SPOT,
-  CART_W,
-  cartOpen,
-  lineup,
-  underCart,
-  weekOf,
-} from "@tokenmaxxing/core/merchant.ts";
+import { CART_H, CART_SPOT, CART_W, cartOpen, lineup, underCart } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { CART_PX, cartSprite, glow, lantern, merchantFrame, signpost } from "../art/cart.ts";
 import { C } from "../art/palette.ts";
@@ -20,6 +13,7 @@ import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, sign } from "./labels.ts";
 import { self, serverNow, world } from "./world.ts";
+import { CART_SIGN_AWAY, CART_SIGN_HERE } from "./world-logic.ts";
 
 /** Where the merchant stands: by the cart's back wheel, on the edge of the square. */
 const MERCHANT = { x: CART_SPOT.x - 1, y: CART_SPOT.y };
@@ -49,7 +43,8 @@ export const merchantAt = (x: number, y: number): boolean =>
 let shown: { minute: number; cart: HTMLCanvasElement | null } = { minute: Number.NaN, cart: null };
 function cartNow(at: number): HTMLCanvasElement | null {
   const minute = Math.floor(at / 60_000);
-  if (minute !== shown.minute) shown = { minute, cart: cartOpen(at) ? cartSprite(lineup(weekOf(at))) : null };
+  if (minute !== shown.minute)
+    shown = { minute, cart: cartOpen(at) ? cartSprite(lineup(raidWeekAt(at))) : null };
   return shown.cart;
 }
 
@@ -65,7 +60,7 @@ export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): v
     const [sx, sy] = toScreen(px + TILE / 2, bottom - post.height);
     labels.push(() => {
       const y = sy - 4 * dpr;
-      const { w, h } = sign(g, sx, y, "🛒 Back Thursday", dpr, false);
+      const { w, h } = sign(g, sx, y, CART_SIGN_AWAY, dpr, false);
       gameHits.push({ x: sx - w / 2, y: y - h, w, h, open: openCart });
     });
     return;
@@ -105,7 +100,7 @@ export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): v
   const near = me && Math.abs(me.x - MERCHANT.x) + Math.abs(me.y - MERCHANT.y) <= 4;
   labels.push(() => {
     const y = cy - 4 * dpr;
-    const { w, h } = sign(g, cx, y, "🛒 Traveling merchant · editions", dpr, true);
+    const { w, h } = sign(g, cx, y, CART_SIGN_HERE, dpr, true);
     gameHits.push({ x: cx - w / 2, y: y - h, w, h, open: openCart });
     gameHits.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, open: openCart });
     gameHits.push({ x: 2 * hx - mx1, y: hy, w: 2 * (mx1 - hx), h: my1 - hy, open: openCart });

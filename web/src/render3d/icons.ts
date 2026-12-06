@@ -8,10 +8,7 @@
  * Loaded on demand by `hud/ItemIcon.tsx`, so the 2D tier never pays for three.
  */
 
-import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
-import { homePieceOf } from "@tokenmaxxing/core/home.ts";
-import { COMPANY_FURNITURE } from "@tokenmaxxing/core/office.ts";
-import { posterOf } from "@tokenmaxxing/core/posters.ts";
+import { pieceOf } from "@tokenmaxxing/core/office.ts";
 import * as THREE from "three";
 import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
@@ -19,21 +16,15 @@ import { buildCaseBox, buildCaseKey } from "./case-box3d.ts";
 import { buildBoss } from "./dungeon/bossvox.ts";
 import { trophy } from "./dungeon/dungeon3d.ts";
 import { disposeObject } from "./engine/dispose.ts";
-import { type Asset, assetById } from "./furniture/furniture.ts";
-import {
-  CEILING_ASSET_IDS,
-  deskTier,
-  extraAssetById,
-  type MerchCompany,
-  type MerchKind,
-  merchProp,
-  WALL_ASSET_IDS,
-} from "./furniture/furniture3d.ts";
+import { deskTier } from "./furniture/desks3d.ts";
+import type { Asset } from "./furniture/furniture.ts";
+import { CEILING_ASSET_IDS, furnitureAsset, WALL_ASSET_IDS } from "./furniture/furniture3d.ts";
 import { iconKey } from "./icon-key.ts";
 import { IconQueue, LruCache } from "./icon-queue.ts";
 import { blockify } from "./kit/blocky.ts";
-import { beginTickScope, dropTickScope, endTickScope, setSmoothBands } from "./kit/kit.ts";
+import { setSmoothBands, withTicks } from "./kit/kit.ts";
 import { avatarFor, type Look2D } from "./people/gear3d.ts";
+import { type MerchCompany, type MerchKind, merchProp } from "./people/merch3d.ts";
 import { view } from "./perf/freeze.ts";
 import { MAX_PIXEL_RATIO } from "./perf/tiers.ts";
 import { petFrom2D } from "./pets/pets3d.ts";
@@ -71,18 +62,10 @@ interface Built {
   dispose: () => void;
 }
 
-/** The art a piece of furniture, a poster or a company's furniture is drawn from, by its character. */
-const artOfChar = (ch: string): string | undefined => {
-  const posterArt = posterOf(ch)?.art;
-  const pieceArt = (homePieceOf(ch) ?? casePieceOf(ch))?.art;
-  const companyArt = COMPANY_FURNITURE.find((p) => p.ch === ch)?.art;
-  return posterArt ?? pieceArt ?? companyArt;
-};
-
 const pieceAsset = (ch: string): Asset | undefined => {
   if (ch === "=" || ch === "e") return flat(ch);
-  const art = artOfChar(ch);
-  return assetOfChar(ch) ?? (art ? (assetById.get(art) ?? extraAssetById.get(art)) : undefined);
+  const art = pieceOf(ch)?.art;
+  return assetOfChar(ch) ?? (art ? furnitureAsset(art) : undefined);
 };
 
 /** Faces the model towards the camera (which looks along the azimuth π/4): +z turns to (+x, +z). */
@@ -346,10 +329,8 @@ class IconRenderer {
   }
 
   draw(spec: IconSpec, px: number, voxel: boolean, shadow: boolean): HTMLCanvasElement {
-    const scope = beginTickScope();
-    const built = build(spec);
-    endTickScope(scope, built.root);
-    dropTickScope(scope);
+    // A still picture: what would animate the model is dropped.
+    const built = withTicks(() => build(spec)).value;
     const { scene, renderer } = this;
     try {
       scene.add(built.root);
@@ -409,7 +390,7 @@ class IconRenderer {
 const MAX_ENTRIES = 240;
 const MAX_PIXELS = 12_000_000;
 /** Milliseconds of a frame the queue may spend. */
-export const FRAME_BUDGET_MS = 4;
+const FRAME_BUDGET_MS = 4;
 
 let renderer: IconRenderer | null | undefined;
 
@@ -478,7 +459,7 @@ export function requestIcon(spec: IconSpec, size: IconSize) {
 }
 
 /** Frees the renderer and every cached icon (a tier change to 2D, tests). */
-export function disposeIcons(): void {
+function disposeIcons(): void {
   cache.clear();
   specs.clear();
   renderer?.dispose();
@@ -558,19 +539,20 @@ export class IconStage {
     this.clear();
     if (!renderer) return;
     const root = new THREE.Group();
-    const scope = beginTickScope();
-    const avatar = avatarFor(look);
-    root.add(avatar.root);
-    let p: Pet | null = null;
-    if (pet && pet.pet > 0) {
-      p = petFrom2D(pet.pet, pet.variant, pet.name);
-      p.wear = pet.wear;
-      p.root.position.copy(PET_AT);
-      p.root.rotation.y = TO_CAMERA;
-      root.add(p.root);
-    }
-    endTickScope(scope, root);
-    dropTickScope(scope);
+    // The stage poses the model itself (`pose`): what the kit would animate it with is dropped.
+    const { avatar, p } = withTicks(() => {
+      const avatar = avatarFor(look);
+      root.add(avatar.root);
+      let p: Pet | null = null;
+      if (pet && pet.pet > 0) {
+        p = petFrom2D(pet.pet, pet.variant, pet.name);
+        p.wear = pet.wear;
+        p.root.position.copy(PET_AT);
+        p.root.rotation.y = TO_CAMERA;
+        root.add(p.root);
+      }
+      return { avatar, p };
+    }).value;
     removeLights(root);
     if (iconsVoxel()) blockify(root);
     this.pose(avatar, p, 0, 1 / 60);
@@ -622,7 +604,7 @@ export class IconStage {
 }
 
 /** What the queue did, for the QA scripts and the perf harness. */
-export const iconStats = () => ({
+const iconStats = () => ({
   ...queue.stats,
   cached: cache.size,
   pixels: cache.cost,

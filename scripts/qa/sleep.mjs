@@ -1,15 +1,11 @@
 // bun scripts/qa/sleep.mjs [tier]: a company member goes offline (asleep in a bed of the company house) after dropping a hat in the town; another member checks both are drawn in 3D (screenshots in /tmp/v2-qa-shots).
 // Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync } from "node:fs";
-import { openGame, playwright, ready, signUp } from "./lib.mjs";
+import { launch, openGame, ready, signUp, toTown } from "./lib.mjs";
 
 const { ITEMS } = await import("../../core/src/shop.ts");
 const { doorOf } = await import("../../core/src/maps.ts");
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tier = process.argv[2] ?? "high";
 mkdirSync("/tmp/v2-qa-shots", { recursive: true });
 const hat = ITEMS.filter((i) => i.slot === "hat" && i.tradeable && i.price > 0).sort(
@@ -33,18 +29,6 @@ await b.evaluate((id) => window.__tmTown.apply(id), company.id);
 await a.evaluate((id) => window.__tmTown.approve(id), bId);
 await b.waitForTimeout(1500);
 // Walk into the town and drop a hat there.
-const toTown = async (page) => {
-  await page.evaluate(() => {
-    const m = window.__tm.world.map;
-    for (let y = m.y0; y < m.y0 + m.height; y++) {
-      for (let x = m.x0; x < m.x0 + m.width; x++) {
-        if (m.at(x, y) === "x") window.__tm.walkTo(x, y);
-      }
-    }
-  });
-  await page.waitForFunction(() => window.__tm.world.room === "town", null, { timeout: 20000 });
-  await page.waitForTimeout(1200);
-};
 await toTown(b);
 const out = await b.evaluate(async (id) => {
   await window.__tmTown.buy(id);

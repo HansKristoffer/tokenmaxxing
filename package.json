@@ -36,7 +36,7 @@
     "desktop:dev": "cd app/desktop && tauri dev",
     "desktop:build": "cd app/desktop && tauri build",
     "helper:once": "bun app/helper/src/main.ts --once",
-    "test": "bun test --timeout 60000 --parallel=12",
+    "test": "bun test --parallel=12",
     "typecheck": "bun check --no-script -p core && bun check --no-script -p server && bun check --no-script -p web && bun check --no-script -p app/helper",
     "lint": "biome ci . && bun fmt --no-script --check '**/*.{ts,tsx,mjs,json,css}'",
     "fmt": "bun fmt --no-script '**/*.{ts,tsx,mjs,json,css}'",
@@ -47,10 +47,7 @@
     "site:build": "bun run --cwd site build",
     "qa:serve": "bun scripts/qa/serve.mjs",
     "qa:stop": "bun scripts/qa/stop.mjs",
-    "qa:modals": "bun scripts/qa/modals.mjs",
-    "qa:tour": "bun scripts/qa/tour.mjs",
-    "qa:sleep": "bun scripts/qa/sleep.mjs",
-    "qa:hitch": "bun scripts/qa/hitch.mjs"
+    "qa:modals": "bun scripts/qa/modals.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",

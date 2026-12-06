@@ -17,25 +17,15 @@ import {
   standing,
   TUMPENG,
 } from "../src/agustusan.ts";
-import { COSTUME_BASE, COSTUMES, onSale } from "../src/costumes.ts";
-import { FESTIVE, FESTIVE_NPC, festiveAt, festiveNpcOf } from "../src/festive.ts";
+import { festiveAt, festiveNpcOf } from "../src/festive.ts";
 import { MAPS } from "../src/maps.ts";
 import { copenhagenToMs } from "../src/sky.ts";
-import { FESTIVE_THEMES, festiveTheme, THEME_STEPS, themeOf } from "../src/themes.ts";
-import { drumSteps, notes, voiceSteps } from "../src/tunes.ts";
 import { route } from "../src/world.ts";
 
 const town = MAPS.town;
 const cph = (iso: string) => copenhagenToMs(iso)!;
 
 describe("agustusan: the build-up", () => {
-  test("it is on 10 to 17 August only, and off on the 9th and the 18th", () => {
-    expect(festiveAt(cph("2026-08-09T23:59"))).toBeNull();
-    expect(festiveAt(cph("2026-08-10T00:00"))?.id).toBe("agustusan");
-    expect(festiveAt(cph("2026-08-17T23:59"))?.id).toBe("agustusan");
-    expect(festiveAt(cph("2026-08-18T00:00"))).toBeNull();
-  });
-
   test("the gate, the lomba and the tumpeng come out on their days", () => {
     expect(standing(-7)).toEqual({ flags: true, gapura: false, lomba: false, play: false, tumpeng: false });
     expect(standing(-5).gapura).toBe(true);
@@ -133,12 +123,9 @@ describe("agustusan: walking round the props", () => {
 });
 
 describe("agustusan: the NPC", () => {
-  test("Pak Budi is registered, named, on his tile, with a good run of lines", () => {
-    expect(FESTIVE_NPC.agustusan).toBe(AGUSTUSAN_NPC);
+  test("Pak Budi is named, on his tile, and tells the day", () => {
     expect(festiveNpcOf({ id: "agustusan", intensity: 1, days: 0 })?.name).toContain("Budi");
     expect(AGUSTUSAN_NPC).toMatchObject({ x: NPC_TILE.x, y: NPC_TILE.y });
-    expect(AGUSTUSAN_NPC.lines.length).toBeGreaterThanOrEqual(6);
-    expect(AGUSTUSAN_NPC.lines.length).toBeLessThanOrEqual(12);
     const all = AGUSTUSAN_NPC.lines.join(" ").toLowerCase();
     for (const word of ["sukarno", "hatta", "1945", "panjat pinang", "kerupuk", "karung", "tumpeng"])
       expect(all).toContain(word);
@@ -151,52 +138,5 @@ describe("agustusan: the lomba rules", () => {
     expect(climb(3, 0.9)).toBe(2);
     expect(climb(0, 0.9)).toBe(0);
     expect(climb(PANJAT_TOP, 0.1)).toBe(PANJAT_TOP);
-  });
-});
-
-describe("agustusan: the music", () => {
-  test("both tracks are registered, whole loops, and parse", () => {
-    for (const room of ["town", "tavern"] as const) {
-      const t = FESTIVE_THEMES.agustusan?.[room];
-      expect(t).toBeDefined();
-      expect(t!.id).toBe(`festive-agustusan-${room}`);
-      expect(voiceSteps(t!.lead)).toBe(THEME_STEPS);
-      expect(voiceSteps(t!.bass)).toBe(THEME_STEPS);
-      expect(drumSteps(t!.drums)).toBe(THEME_STEPS);
-      expect(() => notes(t!.lead)).not.toThrow();
-      expect(() => notes(t!.bass)).not.toThrow();
-    }
-  });
-
-  test("the town plays it while the theme is on, the Tavern too, and nothing else is touched", () => {
-    expect(themeOf("town", "agustusan").id).toBe("festive-agustusan-town");
-    expect(themeOf("inn", "agustusan").id).toBe("festive-agustusan-tavern");
-    expect(themeOf("town", null).id).toBe("town");
-    expect(themeOf("dungeon", "agustusan").id).toBe("raid");
-    expect(festiveTheme("agustusan", "town")).not.toBeNull();
-  });
-});
-
-describe("agustusan: the hats", () => {
-  const mine = COSTUMES.filter((c) => c.holiday === "agustusan");
-
-  test("two hats in the reserved range 70 to 79, ids unique across the catalogue", () => {
-    expect(mine.map((c) => c.id)).toEqual([`hat.${COSTUME_BASE + 70}`, `hat.${COSTUME_BASE + 71}`]);
-    for (const c of mine) expect(c.index - COSTUME_BASE).toBeGreaterThanOrEqual(70);
-    for (const c of mine) expect(c.index - COSTUME_BASE).toBeLessThanOrEqual(79);
-    expect(new Set(COSTUMES.map((c) => c.id)).size).toBe(COSTUMES.length);
-    expect(new Set(COSTUMES.map((c) => c.index)).size).toBe(COSTUMES.length);
-  });
-
-  test("they are sold round the 17th and not in the winter", () => {
-    for (const c of mine) {
-      expect(onSale(c, cph("2026-08-12T12:00"))).toBe(true);
-      expect(onSale(c, cph("2026-08-19T12:00"))).toBe(true);
-      expect(onSale(c, cph("2026-12-01T12:00"))).toBe(false);
-    }
-  });
-
-  test("the window the theme uses is whole days before the 17th", () => {
-    expect(FESTIVE.agustusan).toMatchObject({ holiday: "agustusan", before: 7, after: 0 });
   });
 });

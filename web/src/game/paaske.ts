@@ -2,7 +2,7 @@
  * Påske in the 2D town (`core/src/paaske.ts`; the 3D one is `render3d/town/paaske3d.ts`, and both ask this file what is
  * out and what has been found): the flowers, bunting, the påskeris, the stall and the påskefrokost table, the lambs,
  * bunnies and chicks, the eight eggs hidden in the grass each day, and the chick that follows whoever finds them all.
- * On `skyNow()` and the festive theme (`festiveNow`), so `?theme=paaske&day=04-04` shows it all, build-up and all.
+ * On `skyNow()` and the festive theme (`festiveInTown`), so `?theme=paaske&day=04-04` shows it all, build-up and all.
  *
  * What a player has found is theirs alone, in `localStorage`; nothing goes to the server and nothing is for sale.
  */
@@ -40,16 +40,14 @@ import {
 } from "../art/paaske.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
-import { festiveNow } from "./festive.ts";
+import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
 
 /** The build-up now (0..1) while Påske is on and we are in the town; null otherwise. Both renderers ask. */
-export function paaskeNow(): number | null {
-  const f = festiveNow();
-  return f?.id === "paaske" && world.room === "town" ? f.intensity : null;
-}
+export const paaskeNow = (): number | null => festiveInTown("paaske")?.intensity ?? null;
 
 interface Layout {
   map: GameMap;
@@ -182,7 +180,7 @@ export function followerNow(now: number): { x: number; y: number; right: boolean
 export const blocksPaaske = (x: number, y: number): boolean => paaskeNow() !== null && isPaaskeSolid(x, y);
 
 /** E on the stall, the tree or the table says what it is. False when it is none of them. */
-export function paaskeInteract(x: number, y: number): boolean {
+function paaskeInteract(x: number, y: number): boolean {
   if (paaskeNow() === null) return false;
   let text = "";
   if (x === STALL.x && y === STALL.y)
@@ -223,7 +221,7 @@ function critterDraw(f: Frame, c: Critter, ms: number): void {
   standing(f, s, px, base, lift);
 }
 
-export function drawPaaske(f: Frame): void {
+function drawPaaske(f: Frame): void {
   const intensity = paaskeNow();
   if (intensity === null) return;
   paaskeTick();
@@ -297,3 +295,5 @@ export function drawPaaske(f: Frame): void {
     standing(f, s, px, base, fol.hop * 3);
   }
 }
+
+export const paaske: TownEvent = { draw: drawPaaske, blocks: blocksPaaske, interact: paaskeInteract };

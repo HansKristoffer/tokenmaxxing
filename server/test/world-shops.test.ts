@@ -5,7 +5,8 @@ import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { SHOPKEEPERS } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOP_DOOR_CHAR, SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { outsideDoor, roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { admin, eventually, rich, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, rich, signUp } from "./rivet.ts";
 import { connect, walk, walkToDoor } from "./world-client.ts";
 
 describe("the shops", () => {
@@ -24,7 +25,7 @@ describe("the shops", () => {
     await expect(u.town.caseLeaderboard()).rejects.toMatchObject({ code: "not_in_shop" });
     const { c } = await toShop("natmarked", u);
     await eventually(() => expect(c.events.snapshots.at(-1)!.room).toBe(SHOP_ROOM.natmarked));
-    await u.town.openCase("night-market");
+    await u.town.openCases("night-market", 1);
     expect(await u.town.caseLeaderboard()).toContainEqual({
       userId: u.userId,
       name: u.name,
@@ -41,7 +42,7 @@ describe("the shops", () => {
   test("Nissens bod sells the Julemarked case inside the market, and nowhere else outside Natmarked", async () => {
     const u = await rich("jule", 1000);
     await admin().adminStrictShops(u.userId);
-    await expect(u.town.openCase("julemarked")).rejects.toMatchObject({ code: "not_in_shop" });
+    await expect(u.town.openCases("julemarked", 1)).rejects.toMatchObject({ code: "not_in_shop" });
     // The gate takes you in only while the market is open (J-dag to 26 December).
     if (!julemarkedOn(Date.now())) return;
     const c = await connect(u.token);
@@ -49,10 +50,10 @@ describe("the shops", () => {
     const steps = await walkToDoor(c, u.userId, gate);
     expect(steps.at(-1)).toMatchObject({ room: "julemarked" });
     await eventually(() => expect(c.events.snapshots.at(-1)!.room).toBe("julemarked"));
-    const opened = await u.town.openCase("julemarked");
+    const opened = await u.town.openCases("julemarked", 1);
     expect(opened.wallet.balance).toBe(900);
     // The market sells only its own case: the Night Market's is opened at Natmarked.
-    await expect(u.town.openCase("night-market")).rejects.toMatchObject({ code: "not_in_shop" });
+    await expect(u.town.openCases("night-market", 1)).rejects.toMatchObject({ code: "not_in_shop" });
     await c.conn.dispose();
   });
 

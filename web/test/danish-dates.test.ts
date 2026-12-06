@@ -4,6 +4,7 @@ import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
@@ -53,7 +54,7 @@ function drawn2D(draw: (f: never) => void): { tiles: [number, number][]; labels:
 
 test("the fastelavn barrel: up on its day in 2D and 3D, cracked by the whacks, staves and a king once broken", () => {
   Object.assign(world, { room: "town", map });
-  const barrel3d = new Barrel3d(toWorld);
+  const barrel3d = new Barrel3d(layerAt(toWorld));
   expect(barrel3d.group.position.x).toBeCloseTo(toWorld(BARREL.x, BARREL.y)[0]);
 
   setSystemTime(FASTELAVN);
@@ -63,26 +64,26 @@ test("the fastelavn barrel: up on its day in 2D and 3D, cracked by the whacks, s
   expect(up.tiles[0]).toEqual([BARREL.x - 1, BARREL.y]);
   expect(up.tiles).toHaveLength(2);
   expect(up.labels).toBe(1);
-  barrel3d.update(0);
+  barrel3d.update(frameAt(0));
   expect(barrel3d.group.visible).toBe(true);
   expect(barrel3d.signs().map((s) => s.text)).toEqual([`🪅 Fastelavn barrel · ${HITS - 12} whacks to go`]);
 
   hud.set({ barrel: { year: 2027, hits: HITS, king: { id: 2, name: "Ada" } } });
   expect(barrelSign()).toBe("🐱 Kattekonge: Ada");
-  barrel3d.update(0);
+  barrel3d.update(frameAt(0));
   expect(barrel3d.signs().map((s) => s.text)).toEqual(["🐱 Kattekonge: Ada"]);
 
   setSystemTime(JUNE);
   hud.set({ barrel: null });
   expect(drawn2D(drawBarrel).tiles).toEqual([]);
-  barrel3d.update(0);
+  barrel3d.update(frameAt(0));
   expect(barrel3d.group.visible).toBe(false);
   expect(barrel3d.signs()).toEqual([]);
 });
 
 test("the Sankt Hans bonfire burns in both renderers on its evening only", () => {
   Object.assign(world, { room: "town", map });
-  const bonfire3d = new Bonfire3d(toWorld);
+  const bonfire3d = new Bonfire3d(layerAt(toWorld));
   expect(bonfire3d.group.position.x).toBeCloseTo(toWorld(BONFIRE.x, BONFIRE.y)[0] + (BONFIRE.w - 1) / 2);
   setSystemTime(SANKT_HANS);
   // The pile and its fire, from the bonfire's own tile.
@@ -90,11 +91,11 @@ test("the Sankt Hans bonfire burns in both renderers on its evening only", () =>
     [BONFIRE.x, BONFIRE.y],
     [BONFIRE.x, BONFIRE.y],
   ]);
-  bonfire3d.update(0);
+  bonfire3d.update(frameAt(0));
   expect(bonfire3d.group.visible).toBe(true);
   setSystemTime(JUNE);
   expect(drawn2D(drawBonfire).tiles).toEqual([]);
-  bonfire3d.update(0);
+  bonfire3d.update(frameAt(0));
   expect(bonfire3d.group.visible).toBe(false);
 });
 

@@ -7,7 +7,8 @@
  * sync still lands its hits. Pure functions, shared by server and client.
  */
 import { groupBy, sumBy } from "hanzio";
-import { addDays, dayKey } from "./range.ts";
+import { addDays, dayKey, mondayOf } from "./range.ts";
+import type { PlayerState } from "./world.ts";
 
 interface Boss {
   id: string;
@@ -92,7 +93,6 @@ export const RAID_REWARDS: readonly number[] = [40, 100, 200, 300, 400];
 export const OLD_RAID_REWARDS: readonly number[] = [10, 25, 50, 75, 100];
 /**
  * The first raid week (its Monday) on `RAID_REWARDS`, this week's included.
- * ponytail: set to the deploy week when shipping, like `LOOT_ODDS_FROM`.
  */
 export const RAID_REWARDS_FROM = "2026-10-26";
 /** What rung 1 pays. */
@@ -177,20 +177,7 @@ export const dayDamage = (d: { tokens: number; prs: number }): number => d.token
  * the first ladder opens at its 08:00. Earlier weeks only set its HP, so nobody is paid for bosses
  * that were never there.
  */
-export const launchWeek = (now: number): string => addDays(weekOf(dayKey(now)), 7);
-
-const mondays = new Map<string, string>();
-
-/** The Monday (`YYYY-MM-DD`) of the world week that `day` is in. Kept: every poll asks it of every row. */
-export function weekOf(day: string): string {
-  let monday = mondays.get(day);
-  if (monday === undefined) {
-    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
-    monday = addDays(day, -((weekday + 6) % 7));
-    mondays.set(day, monday);
-  }
-  return monday;
-}
+export const launchWeek = (now: number): string => addDays(mondayOf(dayKey(now)), 7);
 
 /** When world day `day` starts, in ms. The world's clock is one or two hours ahead of UTC. */
 export function dayStart(day: string): number {
@@ -216,7 +203,7 @@ export const opensAt = (week: string): number => dayStart(week) + OPENS_AT_HOUR 
  * too, so nobody is paid for a kill before the gate opens and shows it.
  */
 export function raidWeekAt(now: number): string {
-  const week = weekOf(dayKey(now));
+  const week = mondayOf(dayKey(now));
   return now < opensAt(week) ? addDays(week, -7) : week;
 }
 
@@ -311,7 +298,7 @@ const totalDamage = (days: readonly RaidDay[]): number => sumBy(days, dayDamage)
 /** The first raid's rung 1 HP so far: from the damage the week before `start` (`hpFor`). */
 export const firstHp = (days: readonly RaidDay[], start: string): number => {
   const before = addDays(start, -7);
-  return hpFor(totalDamage(days.filter((d) => weekOf(d.day) === before)));
+  return hpFor(totalDamage(days.filter((d) => mondayOf(d.day) === before)));
 };
 
 /**
@@ -322,7 +309,7 @@ export const firstHp = (days: readonly RaidDay[], start: string): number => {
  */
 export function raidWeeks(days: readonly RaidDay[], now: number, start: string): RaidWeek[] {
   const current = raidWeekAt(now);
-  const byWeek = groupBy(days, (d) => weekOf(d.day));
+  const byWeek = groupBy(days, (d) => mondayOf(d.day));
   const first = firstHp(days, start);
   const out: RaidWeek[] = [];
   let hp = first;
@@ -352,4 +339,25 @@ export function seatFor(userId: number, taken: ReadonlySet<number>, seats: numbe
   let seat = ((h ^ (h >>> 13)) >>> 0) % seats;
   while (taken.has(seat)) seat = (seat + 1) % seats;
   return seat;
+}
+
+// MARK: Seats
+
+/**
+ * Taking your own seat in the Raid Dungeon: the pure rules. The dungeon seats everyone with agents running at a
+ * war desk (`web/src/game/raid.ts`, `seatFor`); the seat `r` is the tile you'd stand on and the desk `l` is the
+ * tile north of it. E on your own clone (its seat tile) or its laptop (the desk) sits you there.
+ */
+
+/** Whether the tile (`x`, `y`) is `seat`'s seat or its desk: what E has to be facing to take that seat. */
+export function ownSeatAt(seat: readonly [number, number] | null, x: number, y: number): boolean {
+  return seat !== null && x === seat[0] && (y === seat[1] || y === seat[1] - 1);
+}
+
+/**
+ * Whether someone may take their seat: in the dungeon, with a seat of their own (someone else's is never theirs to
+ * take, and without one, nothing is offered), and standing about, not asleep or at a game.
+ */
+export function canSit(room: string, seat: readonly [number, number] | null, state: PlayerState): boolean {
+  return room === "dungeon" && seat !== null && state === "idle";
 }

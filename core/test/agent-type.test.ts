@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { type AgentFacts, agentTypeOf, workHours } from "../src/agentType.ts";
 import { badgeStates } from "../src/badges.ts";
-import { mondayOf } from "../src/regulars.ts";
+import { mondayOf } from "../src/range.ts";
 import { isTavernRoom } from "../src/tavern.ts";
 
 const base: AgentFacts = {

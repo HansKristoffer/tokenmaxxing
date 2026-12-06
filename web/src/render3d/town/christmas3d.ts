@@ -21,11 +21,14 @@ import {
 import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { christmasNow, ownHearts } from "../../game/christmas.ts";
+import { ownHearts } from "../../game/christmas.ts";
+import { festiveInTown } from "../../game/festive.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { glow, liveModel, Model, toon } from "../kit/kit.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
+import { cordGeometry } from "./bunting3d.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#b3262e";
 const RED_DARK = "#8c1d24";
@@ -61,32 +64,6 @@ function hang(m: Model, color: string, size: number, at: [number, number, number
   mesh.rotation.y = a;
   mesh.castShadow = true;
   m.add(mesh);
-}
-
-/** A string through `points` as a chain of thin boxes (one merged geometry), world space. */
-function cord(points: THREE.Vector3[], thick = 0.02): THREE.BufferGeometry {
-  const out: THREE.BufferGeometry[] = [];
-  const e = new THREE.Euler();
-  const q = new THREE.Quaternion();
-  const mat = new THREE.Matrix4();
-  const one = new THREE.Vector3(1, 1, 1);
-  for (let i = 0; i + 1 < points.length; i++) {
-    const a = points[i]!;
-    const b = points[i + 1]!;
-    const g = new THREE.BoxGeometry(a.distanceTo(b), thick, thick);
-    e.set(
-      0,
-      -Math.atan2(b.z - a.z, b.x - a.x),
-      Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)),
-      "YXZ",
-    );
-    mat.compose(a.clone().add(b).multiplyScalar(0.5), q.setFromEuler(e), one);
-    g.applyMatrix4(mat);
-    out.push(g);
-  }
-  const merged = mergeGeometries(out);
-  for (const g of out) g.dispose();
-  return merged;
 }
 
 /** The tree's foliage radius at fraction `h` (0 bottom .. 1 top) of its height, for hanging things on. */
@@ -291,9 +268,7 @@ type Keys = { orn: string; gifts: number; snow: number; lights: string };
  * is on, merged into a few meshes. The parts that change through the days (ornaments, gifts, snowmen, lit bulbs)
  * are rebuilt when their count does, a handful of times a window. Everything is taken down when the window closes.
  */
-export class Christmas3d {
-  readonly group = new THREE.Group();
-  private built = false;
+export class Christmas3d extends Seasonal<true> {
   private parts = new Map<string, Model>();
   private keys: Keys = { orn: "", gifts: -1, snow: -1, lights: "" };
   private readonly bulbs = BULB_HEX.map((c) => ({ mat: glow(c), base: new THREE.Color(c) }));
@@ -304,27 +279,21 @@ export class Christmas3d {
   private lastF: object | null = null;
   private ownSeen = -1;
   private p = 0;
+  private readonly map: GameMap;
+  private readonly toWorld: LayerCtx["toWorld"];
 
-  constructor(
-    private readonly map: GameMap,
-    private readonly toWorld: (tx: number, ty: number) => [number, number],
-  ) {
-    this.group.name = "christmas";
-    // It comes and goes with the calendar: the room's batching leaves it as it is.
-    this.group.userData.nobatch = true;
-    this.group.userData.noBake = true;
-    this.group.visible = false;
+  constructor({ map, toWorld }: LayerCtx) {
+    super("christmas");
+    this.map = map;
+    this.toWorld = toWorld;
   }
 
-  update(t: number): void {
-    const f = christmasNow();
-    if (!f) {
-      if (this.built) this.clear();
-      this.group.visible = false;
-      return;
-    }
-    if (!this.built) this.build();
-    this.group.visible = true;
+  protected on(): boolean {
+    return festiveInTown("christmas") !== null;
+  }
+
+  protected show(_: true, { t }: LiveFrame): void {
+    const f = festiveInTown("christmas")!;
     const own = ownHearts();
     if (f !== this.lastF || own !== this.ownSeen) {
       this.lastF = f;
@@ -345,8 +314,10 @@ export class Christmas3d {
     if (this.star) this.star.scale.setScalar(own >= 3 || eve ? 1.25 + 0.1 * Math.sin(t * 3) : 1);
   }
 
-  private build(): void {
-    this.built = true;
+  protected build(): true {
+    this.parts.clear();
+    this.lastF = null;
+    this.keys = { orn: "", gifts: -1, snow: -1, lights: "" };
     this.spots = { doors: wreathSpots(this.map), nisser: nisseSpots(this.map) };
     const props = new Model();
 
@@ -395,6 +366,7 @@ export class Christmas3d {
     this.star.position.set(tx, 2.4, tz);
     this.group.add(this.star);
     this.group.traverse(markScenery);
+    return true;
   }
 
   /** Replaces the part called `name` with a freshly built one (merged), or removes it when `make` returns null. */
@@ -513,7 +485,7 @@ export class Christmas3d {
         for (const [gi, g] of GARLANDS.entries()) {
           const bulbs = this.garlandBulbs(g, gi);
           const path = bulbs.map((b) => b.at);
-          const mesh = new THREE.Mesh(cord(path), toon(INK));
+          const mesh = new THREE.Mesh(cordGeometry(path, 0.02), toon(INK));
           m.add(mesh);
           for (const [k, b] of bulbs.entries()) {
             const on = bulbHash(b.i) < lit;
@@ -550,21 +522,5 @@ export class Christmas3d {
       // The index feeds `bulbHash`; the garland offset keeps the indices of different garlands apart.
       return { at: new THREE.Vector3(x, y, z), i: k + gi * 40 };
     });
-  }
-
-  private clear(): void {
-    for (const c of [...this.group.children]) {
-      this.group.remove(c);
-      disposeObject(c);
-    }
-    this.parts.clear();
-    this.star = null;
-    this.built = false;
-    this.lastF = null;
-    this.keys = { orn: "", gifts: -1, snow: -1, lights: "" };
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }

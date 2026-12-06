@@ -5,22 +5,14 @@
 // local server and Playwright (see lib.mjs).
 import { mkdirSync } from "node:fs";
 import { doorOf } from "../../core/src/maps.ts";
-import { openGame, playwright, portals, ready, room, signUp, through } from "./lib.mjs";
+import { arg, launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
-const arg = (k, d) => {
-  const i = process.argv.indexOf(`--${k}`);
-  return i > 0 ? process.argv[i + 1] : d;
-};
 const tier = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "high";
 const out = arg("out", "/tmp/v2-doors/shots/after");
 const [vw, vh] = arg("viewport", "1280x800").split("x").map(Number);
 mkdirSync(out, { recursive: true });
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"],
-});
+const browser = await launch(["--enable-unsafe-swiftshader"]);
 // About 8M tokens a turn: enough usage for the company level the Office needs (see signUp).
 const user = await signUp("ex", 8_000_000, true);
 const page = await openGame(browser, user, tier, {

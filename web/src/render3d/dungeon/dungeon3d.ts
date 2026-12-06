@@ -1,48 +1,21 @@
 /**
- * The raid dungeon and its cast, in 3D: the dais, torches, war desks, the boss HP terminal, the gate and
- * doors; the four bosses (with a hit flash, HP bar and death), robot minions; the raid's loot by rarity;
- * the merchant's numbered editions; the 26 trophies and the shelf that holds them; and the 24 badges as
- * small medals in their tier colours. The 2D pixel grids are extruded (`voxels`), so each model is the
- * same art, given depth. Data snapshots live in `data/dungeon.ts`.
+ * The raid dungeon and its cast, in 3D: the dais, torches, war desks, the boss HP terminal and the doors; the
+ * bosses (with a hit flash, HP bar and death); the raid's loot; the trophies and the shelf that holds them.
+ * The 2D pixel grids are extruded (`voxels`), so each model is the same art, given depth.
  */
-import { FRAMES as BADGE_FRAMES } from "@tokenmaxxing/core/badges.ts";
-import { TIER_COLOR } from "@tokenmaxxing/core/rarity.ts";
-import { SHELF_SLOTS } from "@tokenmaxxing/core/trophies.ts";
+import { LOOT } from "@tokenmaxxing/core/loot.ts";
+import { BOSSES } from "@tokenmaxxing/core/raid.ts";
+import { SHELF_SLOTS, TROPHIES } from "@tokenmaxxing/core/trophies.ts";
 import * as THREE from "three";
+import { LOOT_GLASSES, LOOT_HATS, LOOT_OUTFITS } from "../../art/loot.ts";
 import { C } from "../../art/palette.ts";
-import {
-  BADGE_DEFS,
-  DUNGEON_BOSSES,
-  EDITION_GLASSES,
-  EDITION_HATS,
-  EDITION_LIST,
-  LOOT_GLASSES,
-  LOOT_HATS,
-  LOOT_OUTFITS,
-  LOOT_TABLE,
-  type Palette,
-  RARITY_INFO,
-  TROPHY_ART,
-  TROPHY_DEFS,
-} from "../data/dungeon.ts";
+import type { Palette } from "../../art/pixels.ts";
+import { TROPHY_ART } from "../../art/trophy-art.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
-import {
-  canvasTexture,
-  codeScreen,
-  glass,
-  glow,
-  liveModel,
-  Model,
-  painted,
-  ticks,
-  tint,
-  toon,
-  type V3,
-} from "../kit/kit.ts";
+import { canvasTexture, glass, glow, liveModel, Model, ticks, tint, toon, type V3 } from "../kit/kit.ts";
 import { petFrom2D } from "../pets/pets3d.ts";
 import { buildStairs } from "../rooms/exits3d.ts";
-import { buildBoss, buildMinion, buildTrophy, flash, type Sculpt } from "./bossvox.ts";
-import { tapeTexture } from "./gate3d.ts";
+import { buildBoss, buildTrophy, flash, type Sculpt } from "./bossvox.ts";
 
 // MARK: Dungeon colours (web/src/art/tiles.ts)
 
@@ -218,11 +191,11 @@ const compact = (n: number): string => {
 
 // MARK: Bosses
 
-/** The index of a boss in `DUNGEON_BOSSES`; an id the table does not have is the first boss. */
+/** The index of a boss in `BOSSES`; an id the table does not have is the first boss. */
 export const bossIndexOf = (bossId: string): number =>
   Math.max(
     0,
-    DUNGEON_BOSSES.findIndex((b) => b.id === bossId),
+    BOSSES.findIndex((b) => b.id === bossId),
   );
 
 const hpColour = (share: number): string => {
@@ -304,11 +277,11 @@ export class BossActor {
   }
 
   get bossId(): string {
-    return DUNGEON_BOSSES[this.bossIndex]!.id;
+    return BOSSES[this.bossIndex]!.id;
   }
 
-  get boss(): (typeof DUNGEON_BOSSES)[number] {
-    return DUNGEON_BOSSES[this.bossIndex]!;
+  get boss(): (typeof BOSSES)[number] {
+    return BOSSES[this.bossIndex]!;
   }
 
   get fallen(): boolean {
@@ -551,19 +524,6 @@ function bossTrophy(): Model {
   return m;
 }
 
-// MARK: Minions
-
-/** The robot minion: a voxel bot with a blinking antenna and a blaster arm that comes up as it fires. */
-function minion(): Model {
-  const m = new Model();
-  const bot = buildMinion();
-  m.add(bot.root);
-  bot.root.position.y = 0.05;
-  m.cyl(0.3, 0.02, "#15121b", [0, 0, 0], 0.3, 14).castShadow = false;
-  tick(m, (t) => bot.update(t));
-  return m;
-}
-
 // MARK: Room props
 
 function dais(): Model {
@@ -619,23 +579,15 @@ function torch(): Model {
   return m;
 }
 
-function warDesk(open: boolean): Model {
+function warDesk(): Model {
   const m = new Model();
   m.box([0.96, 0.08, 0.7], C.metalLight, [0, 0.62, 0], 0.02);
   m.box([0.96, 0.04, 0.7], C.metal, [0, 0.58, 0], 0.01);
   for (const sx of [-1, 1]) m.box([0.07, 0.58, 0.55], "#3b4252", [sx * 0.42, 0, 0], 0.02);
   m.box([0.8, 0.28, 0.03], "#3b4252", [0, 0.28, -0.3], 0.01);
-  // The laptop: shut until a raider sits down.
+  // The laptop, shut.
   m.box([0.42, 0.02, 0.3], C.stoneDark, [0, 0.7, 0.08], 0.01);
-  if (open) {
-    const lid = m.part([0, 0.72, -0.07]);
-    lid.rotation.x = -0.35;
-    lid.box([0.42, 0.3, 0.02], "#2b2433", [0, 0, 0], 0.01);
-    lid.plane(0.37, 0.25, glow("#fff", codeScreen(41, "#161b2b")), [0, 0.16, 0.011]);
-    light(m, [0, 1.0, 0.5], "#8fe3ff", 1.5, 2.2);
-  } else {
-    m.box([0.42, 0.025, 0.3], "#3b4252", [0, 0.72, 0.08], 0.01);
-  }
+  m.box([0.42, 0.025, 0.3], "#3b4252", [0, 0.72, 0.08], 0.01);
   return m;
 }
 
@@ -652,75 +604,6 @@ function raiderSeat(): Model {
   // Backrest behind the sitter, who faces the boss (-z).
   m.box([0.38, 0.4, 0.07], seat, [0, 0.36, 0.17], 0.035);
   m.box([0.34, 0.04, 0.02], STONE.rune, [0, 0.66, 0.2], 0);
-  return m;
-}
-
-/** Stone arch over steps going down, violet at the bottom: the dungeon's gate. */
-function gate(boarded: boolean): Model {
-  const m = new Model();
-  const R = 0.82;
-  const cy = 1.15;
-  const VIOLET = "#6a3fc4";
-  for (const sx of [-1, 1]) m.box([0.26, cy, 0.5], C.stoneDark, [sx * (R + 0.02), 0, 0], 0.03);
-  for (let i = 0; i <= 8; i++) {
-    const a = (i / 8) * Math.PI;
-    const b = m.box(
-      [0.26, 0.3, 0.5],
-      i % 2 ? C.stone : C.stoneDark,
-      [Math.cos(a) * (R + 0.02), cy + Math.sin(a) * R - 0.12, 0],
-      0.03,
-    );
-    b.rotation.z = a + Math.PI / 2;
-  }
-  m.box([0.3, 0.26, 0.54], "#1c1924", [0, cy + R + 0.02, 0], 0.03);
-  m.ball(0.08, glow(STONE.rune), [0, cy + R + 0.14, 0.28], [1, 1, 0.6]);
-  // The way down.
-  m.box([R * 2, cy, 0.3], "#1c1924", [0, 0, -0.1], 0);
-  const hole = m.cyl(R - 0.02, 0.3, "#1c1924", [0, cy, -0.1], R - 0.02, 20);
-  hole.rotation.x = Math.PI / 2;
-  hole.position.z = -0.1;
-  const glowMat = glow(VIOLET);
-  m.box([R * 2 - 0.3, 0.05, 0.2], glowMat, [0, 0.02, 0], 0);
-  for (let i = 0; i < 5; i++) {
-    const shade = tint(C.stone, -0.15 - i * 0.14);
-    m.box([R * 2 - 0.3 - i * 0.06, 0.05, 0.14], shade, [0, 0, 0.34 - i * 0.14], 0);
-  }
-  const base = new THREE.Color(VIOLET);
-  tick(m, (t) => glowMat.color.copy(base).multiplyScalar(0.65 + 0.35 * Math.sin(t * 2)));
-  light(m, [0, 0.4, 0.5], "#8d5bff", boarded ? 1.5 : 4, 4.5);
-  if (boarded) {
-    const wood = "#a8743e";
-    for (const [y, z] of [
-      [0.25, 0.3],
-      [0.6, 0.32],
-      [0.95, 0.3],
-      [1.3, 0.28],
-    ] as const) {
-      const p = m.box([R * 2 + 0.3, 0.17, 0.05], wood, [0, y, z], 0.01);
-      p.rotation.z = (y > 0.5 ? 1 : -1) * 0.06;
-    }
-    const tapeMesh = m.plane(R * 2 + 0.6, 0.14, painted(tapeTexture()), [0, 0.8, 0.36]);
-    tapeMesh.rotation.z = -0.28;
-    const sign = canvasTexture(
-      64,
-      40,
-      (g) => {
-        g.fillStyle = "#f5d14a";
-        g.fillRect(0, 0, 64, 40);
-        g.fillStyle = "#2b2433";
-        g.fillRect(0, 0, 64, 3);
-        g.fillRect(0, 37, 64, 3);
-        g.font = "800 14px system-ui, sans-serif";
-        g.textAlign = "center";
-        g.fillText("DANGER", 32, 17);
-        g.font = "700 10px system-ui, sans-serif";
-        g.fillText("OPENS MON 08:00", 32, 31, 58);
-      },
-      true,
-    );
-    m.box([0.04, 0.5, 0.04], C.woodDark, [1.15, 0, 0.45], 0);
-    m.plane(0.7, 0.44, glow("#fff", sign), [1.15, 0.78, 0.48]);
-  }
   return m;
 }
 
@@ -758,12 +641,6 @@ function officeDoor(): Model {
     true,
   );
   m.plane(0.36, 0.11, glow("#fff", tex), [0, 0.82, 0.045]);
-  return m;
-}
-
-function plainDoor(): Model {
-  const m = frameDoor(C.wood, C.woodDark);
-  m.box([0.9, 0.025, 0.4], "#6b4a34", [0, 0, 0.3], 0);
   return m;
 }
 
@@ -840,7 +717,7 @@ function terminal(): Terminal {
 
 /** A plaque on the wall for a boss that fell this week. */
 export function plaque(bossIndex = 0): Model {
-  const b = DUNGEON_BOSSES[bossIndex]!;
+  const b = BOSSES[bossIndex]!;
   const m = new Model();
   m.box([0.86, 0.5, 0.05], C.woodDark, [0, 1.3, 0.025], 0.02);
   const tex = canvasTexture(
@@ -914,43 +791,13 @@ function rebase(): Model {
 
 // MARK: Loot
 
-type Rarity = keyof typeof RARITY_INFO;
-
-/** The height of a pedestal's top, where a loot item stands. */
+/** The height of a pedestal's top, where a loot item floats over. */
 const PEDESTAL_TOP = 0.2;
-
-/** A pedestal in the rarity's colour, with a beam of light; epics and legendaries twinkle. */
-function pedestal(rarity: Rarity): Model {
-  const colour = RARITY_INFO[rarity].color;
-  const m = new Model();
-  m.cyl(0.36, 0.14, "#3a3546", [0, 0, 0], 0.4, 20);
-  m.cyl(0.3, 0.06, "#5a5468", [0, 0.14, 0], 0.3, 20);
-  const ring = glow(colour);
-  m.cyl(0.33, 0.02, ring, [0, 0.2, 0], 0.33, 24);
-  const beam = new THREE.MeshBasicMaterial({
-    color: colour,
-    transparent: true,
-    opacity: 0.16,
-    depthWrite: false,
-  });
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.3, 1.0, 18, 1, true), beam);
-  cone.position.y = 0.2 + 0.5;
-  m.add(cone);
-  // Epics sparkle with three stars and legendaries with six, the legendary ones in gold.
-  const odds = { common: 0, rare: 0, epic: 3, legendary: 6 }[rarity];
-  if (odds) sparkle(m, [0, 0.8, 0], rarity === "legendary" ? GOLD : colour, odds, 0.4);
-  const base = new THREE.Color(colour);
-  tick(m, (t) => {
-    ring.color.copy(base).multiplyScalar(0.7 + 0.3 * Math.sin(t * 2.5));
-    beam.opacity = 0.12 + 0.06 * Math.sin(t * 2.5);
-  });
-  return m;
-}
 
 /** The `nth` loot item of its slot, from the table's order. */
 const lootItems = (() => {
   const seen: Record<string, number> = {};
-  return LOOT_TABLE.filter((l) => l.slot !== "furniture").map((l) => {
+  return LOOT.filter((l) => l.slot !== "furniture").map((l) => {
     const nth = (seen[l.slot] ?? -1) + 1;
     seen[l.slot] = nth;
     return { ...l, nth };
@@ -978,8 +825,8 @@ function outfitDummy(nth: number): Model {
   return m;
 }
 
-/** The piece itself (no pedestal), standing at the origin, and the height it floats at. */
-function lootBody(l: (typeof lootItems)[number]): { item: Model; y0: number } {
+/** The piece itself (no pedestal), standing at the origin. */
+function lootBody(l: (typeof lootItems)[number]): Model {
   const item = new Model();
   if (l.slot === "hat") {
     const a = LOOT_HATS[l.nth]!;
@@ -1002,18 +849,7 @@ function lootBody(l: (typeof lootItems)[number]): { item: Model; y0: number } {
     item.add(pet.root);
     item.position.y = PEDESTAL_TOP + 0.15;
   }
-  return { item, y0: item.position.y };
-}
-
-function lootItem(l: (typeof lootItems)[number]): Model {
-  const m = new Model();
-  m.add(pedestal(l.rarity));
-  const { item, y0 } = lootBody(l);
-  m.add(item);
-  tick(m, (t) => {
-    item.position.y = y0 + Math.sin(t * 2 + l.nth) * 0.04;
-  });
-  return m;
+  return item;
 }
 
 /** A raid drop by its shop id (`hat.28`, `furn.Y`), as a model that stands at the origin; null for an id the raid doesn't drop. */
@@ -1023,55 +859,7 @@ export function lootModel(id: string): Model | null {
   const l = lootItems.find((q) => q.id === id);
   if (!l) return null;
   const m = new Model();
-  m.add(lootBody(l).item);
-  return m;
-}
-
-// MARK: Editions
-
-/** The print number shown on edition `i`: a stable "#n of supply". */
-const editionNumber = (index: number, supply: number): number => ((index * 5 + 3) % supply) + 1;
-
-function editionItem(e: (typeof EDITION_LIST)[number]): Model {
-  const m = new Model();
-  const colour = RARITY_INFO[e.rarity].color;
-  m.box([0.95, 0.14, 0.62], "#3b2a22", [0, 0, 0], 0.03);
-  m.box([0.95, 0.025, 0.62], colour, [0, 0.14, 0], 0.01);
-  const art = (e.slot === "hat" ? EDITION_HATS : EDITION_GLASSES)[e.id];
-  const item = new Model();
-  if (art) {
-    const v = voxels(art.down, art.pal, 0.048, { depth: e.slot === "hat" ? 0.3 : 0.12 });
-    item.add(v.model);
-    item.position.y = 0.3;
-    m.add(item);
-    const dome = new Model();
-    dome.box([0.84, 0.74, 0.5], glass("#cfe9ff", 0.08), [0, 0.14, 0], 0.03);
-    m.add(dome);
-  }
-  const n = editionNumber(e.index, e.supply);
-  const tag = canvasTexture(
-    96,
-    32,
-    (g) => {
-      g.fillStyle = "#fbf7ef";
-      g.fillRect(0, 0, 96, 32);
-      g.fillStyle = colour;
-      g.fillRect(0, 0, 96, 4);
-      g.fillStyle = "#2b2433";
-      g.font = "800 15px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(`#${n} of ${e.supply}`, 48, 19);
-    },
-    true,
-  );
-  const card = m.plane(0.6, 0.2, glow("#fff", tag), [0, 0.2, 0.34]);
-  card.rotation.x = -0.5;
-  const y0 = 0.3;
-  tick(m, (t) => {
-    item.position.y = y0 + Math.sin(t * 1.8 + e.index) * 0.025;
-  });
-  if (e.rarity === "legendary") sparkle(m, [0, 0.6, 0], GOLD, 3, 0.4);
+  m.add(lootBody(l));
   return m;
 }
 
@@ -1122,7 +910,7 @@ export function trophyShelf(earned: ReadonlySet<string>, solidGhost = false): Mo
   m.box([W, 0.09, D + 0.02], C.woodLight, [0, H - 0.09, 0], 0.02);
   for (let s = 1; s < rows; s++)
     m.box([W - 0.1, 0.035, D - 0.04], C.woodLight, [0, 0.09 + s * rowH - 0.035, 0], 0.01);
-  TROPHY_DEFS.forEach((t, i) => {
+  TROPHIES.forEach((t, i) => {
     const col = i % 7;
     const row = Math.floor(i / 7);
     const tr = trophy(t.id, earned.has(t.id), 0.045, solidGhost);
@@ -1141,151 +929,10 @@ export function trophyShelf(earned: ReadonlySet<string>, solidGhost = false): Mo
   return m;
 }
 
-// MARK: Badges
-
-const FRAME_ROWS = [
-  "..oooooooo..",
-  ".oaaaaaaaao.",
-  "oaawwaaaaaao",
-  "oawbbbbbbaao",
-  "oabbbbbbbbao",
-  "oabbbbbbbbao",
-  "oabbbbbbbbao",
-  "oabbbbbbbbao",
-  "oaabbbbbbaao",
-  "oaaaaaaaaaao",
-  ".oaaaaaaaao.",
-  "..oooooooo..",
-];
-type Frame = keyof typeof TIER_COLOR;
-const FRAMES = BADGE_FRAMES as readonly Frame[];
-
-/** The frame of tier `tier` (1-based) of `count` tiers: a lone one is gold, four end in diamond, six in cosmic. */
-const frameOf = (tier: number, count: number): Frame =>
-  count === 1 ? "gold" : FRAMES[Math.min(Math.max(tier, 1), count) - 1]!;
-
-const emojiTex = new Map<string, THREE.CanvasTexture>();
-function emojiTexture(emoji: string): THREE.CanvasTexture {
-  let t = emojiTex.get(emoji);
-  if (!t) {
-    t = canvasTexture(
-      48,
-      48,
-      (g) => {
-        g.fillStyle = "#1b1f2b";
-        g.fillRect(0, 0, 48, 48);
-        g.font = "34px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif";
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(emoji, 24, 26);
-      },
-      true,
-    );
-    emojiTex.set(emoji, t);
-  }
-  return t;
-}
-
-/** A small medal in a tier's colour: the badge frame extruded, the emoji set in it, on a ribbon. */
-function medal(emoji: string, frame: Frame): Model {
-  const px = 0.04;
-  const m = new Model();
-  const colour = TIER_COLOR[frame];
-  const v = voxels(FRAME_ROWS, { o: C.ink, a: colour, w: C.white, b: "#1b1f2b" }, px, {
-    depth: (ch) => (ch === "b" ? 0.04 : 0.09),
-    glows: frame === "diamond" || frame === "mythic" || frame === "cosmic" ? "a" : "",
-  });
-  v.model.position.set(0, 0.28, 0);
-  m.add(v.model);
-  m.plane(6 * px, 6 * px, glow("#fff", emojiTexture(emoji)), [0, 0.28 + 6 * px, 0.025]);
-  // Ribbon: two short tails above, crossing.
-  for (const s of [-1, 1]) {
-    const r = m.box([0.06, 0.17, 0.02], s < 0 ? "#e0584f" : "#4f8fe0", [s * 0.05, 0.7, -0.03], 0);
-    r.rotation.z = s * 0.35;
-  }
-  // A stand behind.
-  m.box([0.12, 0.26, 0.04], C.woodDark, [0, 0.02, -0.07], 0.01).rotation.x = -0.25;
-  m.box([0.32, 0.04, 0.2], C.woodDark, [0, 0, 0], 0.01);
-  if (frame === "gold" || frame === "diamond") {
-    sparkle(m, [0, 0.5, 0.1], frame === "gold" ? GOLD_LIGHT : "#bff6ff", 2, 0.3);
-  }
-  return m;
-}
-
-const badgePitch = 0.55;
-function badgeRow(b: (typeof BADGE_DEFS)[number]): Model {
-  const m = new Model();
-  const n = b.tiers.length;
-  for (let i = 0; i < n; i++) {
-    const md = medal(b.emoji, frameOf(i + 1, n));
-    md.position.x = (i - (n - 1) / 2) * badgePitch;
-    m.add(md);
-  }
-  return m;
-}
-
-function tierSet(): Model {
-  const m = new Model();
-  FRAMES.forEach((f, i) => {
-    const md = medal("🏅", f);
-    md.position.x = (i - 1.5) * badgePitch;
-    m.add(md);
-  });
-  return m;
-}
-
-// MARK: Catalogue
-
-const bossAssets: Asset[] = DUNGEON_BOSSES.map((b) => ({
-  id: `boss:${b.id}`,
-  name: `${b.name} (boss)`,
-  price: 0,
-  w: 3,
-  d: 3,
-  build: () => new BossActor(b.id).root,
-}));
-
-const lootAssets: Asset[] = lootItems.map((l) => ({
-  id: l.id,
-  name: `${l.name} (${RARITY_INFO[l.rarity].label}, drops from ${DUNGEON_BOSSES.find((b) => b.id === l.boss)!.name})`,
-  price: 0,
-  w: 1,
-  d: 1,
-  build: () => lootItem(l),
-}));
-
-const editionAssets: Asset[] = EDITION_LIST.map((e) => ({
-  id: e.id,
-  name: `${e.name} (#${editionNumber(e.index, e.supply)} of ${e.supply})`,
-  price: e.price,
-  w: 1,
-  d: 1,
-  build: () => editionItem(e),
-}));
-
-const trophyAssets: Asset[] = TROPHY_DEFS.map((t) => ({
-  id: `trophy:${t.id}`,
-  name: `${t.name}: ${t.how}`,
-  price: 0,
-  w: 1,
-  d: 1,
-  build: () => trophy(t.id),
-}));
-
-const badgeAssets: Asset[] = BADGE_DEFS.map((b) => ({
-  id: `badge:${b.id}`,
-  name: `${b.emoji} ${b.name} (${b.tiers.map((t) => t.label).join(" / ")})`,
-  price: 0,
-  w: Math.max(1, Math.ceil(b.tiers.length * badgePitch)),
-  d: 1,
-  build: () => badgeRow(b),
-}));
-
 export const DUNGEON_ASSETS: readonly Asset[] = [
   { id: "tile:Z", name: "Boss dais", price: 0, w: 5, d: 3, build: dais },
   { id: "tile:j", name: "Torch", price: 0, w: 1, d: 1, build: torch },
-  { id: "tile:l", name: "War desk", price: 0, w: 1, d: 1, build: () => warDesk(false) },
-  { id: "tile:l.open", name: "War desk (raider at work)", price: 0, w: 1, d: 1, build: () => warDesk(true) },
+  { id: "tile:l", name: "War desk", price: 0, w: 1, d: 1, build: warDesk },
   {
     id: "tile:r",
     name: "Raider's seat",
@@ -1295,14 +942,9 @@ export const DUNGEON_ASSETS: readonly Asset[] = [
     build: raiderSeat,
     seat: { at: [0, 0.35, 0], turn: Math.PI },
   },
-  { id: "tile:G", name: "Dungeon gate", price: 0, w: 2, d: 1, build: () => gate(false) },
-  { id: "tile:G.boarded", name: "Dungeon gate (boarded up)", price: 0, w: 2, d: 1, build: () => gate(true) },
   { id: "tile:R", name: "Office door", price: 0, w: 1, d: 1, build: officeDoor },
-  { id: "tile:D", name: "Door", price: 0, w: 1, d: 1, build: plainDoor },
   { id: "dungeon:exit", name: "Dungeon exit", price: 0, w: 1, d: 1, build: dungeonExit },
   { id: "tile:M", name: "Wall terminal (boss HP)", price: 0, w: 1, d: 1, build: terminal },
-  { id: "dungeon:plaque", name: "Kill plaque", price: 0, w: 1, d: 1, build: () => plaque(0) },
-  { id: "dungeon:trophy", name: "Boss trophy", price: 0, w: 1, d: 1, build: bossTrophy },
   { id: "tile:Y", name: "Golden Hourglass", price: 0, w: 1, d: 1, build: hourglass },
   { id: "tile:V", name: "Golden Rebase", price: 0, w: 1, d: 1, build: rebase },
   {
@@ -1311,20 +953,6 @@ export const DUNGEON_ASSETS: readonly Asset[] = [
     price: 0,
     w: 4,
     d: 1,
-    build: () => trophyShelf(new Set(TROPHY_DEFS.filter((_, i) => i % 4 !== 3).map((t) => t.id))),
-  },
-  ...bossAssets,
-  { id: "minion", name: "Robot minion", price: 0, w: 1, d: 1, build: minion },
-  ...lootAssets,
-  ...editionAssets,
-  ...trophyAssets,
-  ...badgeAssets,
-  {
-    id: "badge:tiers",
-    name: "Badge tiers: bronze, silver, gold, diamond, mythic, cosmic",
-    price: 0,
-    w: 3,
-    d: 1,
-    build: tierSet,
+    build: () => trophyShelf(new Set(TROPHIES.filter((_, i) => i % 4 !== 3).map((t) => t.id))),
   },
 ];

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { pokerChairs } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import {
   BIG_BLIND,
@@ -8,9 +9,9 @@ import {
   SEATS,
   SMALL_BLIND,
 } from "@tokenmaxxing/core/poker.ts";
-import { pokerChairs } from "@tokenmaxxing/core/pokertable.ts";
 import { DIRS, type Facing, roomEntry, route } from "@tokenmaxxing/core/world.ts";
-import { eventually, rich } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { rich } from "./rivet.ts";
 import { connect, walk } from "./world-client.ts";
 
 type Tab = Awaited<ReturnType<typeof connect>>;
@@ -195,7 +196,7 @@ describe("the net cafe's poker table", () => {
     expect((await balance(a)) + (await balance(b))).toBe(2 * COINS);
     await ca.conn.dispose();
     await cb.conn.dispose();
-  }, 20_000);
+  });
 
   test("moves are checked: not your turn, a raise below the minimum, not at the table", async () => {
     const { a, ca, cb, heardA } = await pair(4, 5);
@@ -214,7 +215,7 @@ describe("the net cafe's poker table", () => {
     const cs = await joinCafe(stranger.token);
     expect(await cs.conn.pokerAct("fold", 0)).toMatch(/not at the poker table/);
     for (const c of [ca, cb, cs]) await c.conn.dispose();
-  }, 20_000);
+  });
 
   test("closing the tab folds the hand and stands you up: the stack goes back to the wallet", async () => {
     const { a, b, ca, cb, heardB } = await pair(1, 2);
@@ -236,5 +237,5 @@ describe("the net cafe's poker table", () => {
     await eventually(async () => expect(await balance(b)).toBe(COINS - BUY_IN + after.stack));
     expect(heardB.table.at(-1)!.street).toBeNull();
     await cb.conn.dispose();
-  }, 20_000);
+  });
 });

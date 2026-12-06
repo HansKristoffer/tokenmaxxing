@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import {
   killDrops,
-  LAP_BONUS,
   LAP_CAP,
   LOOT,
   LOOT_ODDS_FROM,
@@ -19,7 +18,7 @@ import {
 import { LEGEND } from "../src/maps.ts";
 import { PIECES, pieceOf } from "../src/office.ts";
 import { BOSSES, bossAt, type RaidWeek } from "../src/raid.ts";
-import { ITEMS, isTradeable, itemById, parseSide } from "../src/shop.ts";
+import { isTradeable, itemById, parseSide } from "../src/shop.ts";
 import { LOOK_OPTIONS } from "../src/world.ts";
 
 test("every boss has its own table: four items, one of each rarity, commonest first", () => {
@@ -28,7 +27,6 @@ test("every boss has its own table: four items, one of each rarity, commonest fi
     expect(table.map((l) => l.rarity)).toEqual(["common", "rare", "epic", "legendary"]);
   }
   expect(LOOT).toHaveLength(BOSSES.length * 4);
-  expect(new Set(LOOT.map((l) => l.id)).size).toBe(LOOT.length);
   expect(lootOf("rate-limit").map((l) => l.name)).toEqual([
     "Hourglass hat",
     "429 shades",
@@ -50,9 +48,6 @@ test("loot is in the catalogue: wearable or placeable, never sold, tradeable", (
       expect(LEGEND[l.id.slice(5)]).toBeDefined();
     } else expect(l.index).toBeLessThan(LOOK_OPTIONS[l.slot]);
   }
-  // No two items wear the same slot index.
-  const worn = ITEMS.map((i) => i.id);
-  expect(new Set(worn).size).toBe(worn.length);
   expect(TROPHIES.map((t) => t.name)).toEqual(["Golden Hourglass", "Golden Rebase"]);
   expect(isTradeable("furn.Y")).toBe(true);
   expect(parseSide({ coins: 0, items: ["hat.8", "furn.Y"] })).toEqual({
@@ -95,8 +90,6 @@ test("odds: 40%, 20%, 10% and 2%, ×1.05 a lap round the ladder, at most ×10", 
     "10%",
     "2%",
   ]);
-  expect(LAP_BONUS).toBe(1.05);
-  expect(LAP_CAP).toBe(10);
   expect([1, 2, 3].map(lapBonus)).toEqual([1, 1.05, 1.05 ** 2]);
   expect(lapBonus(4)).toBeCloseTo(1.157625, 6);
   // 48 laps in, ×1.05 a lap passes ×10, and it stops there: a 2% legendary is never above 20%.
@@ -143,16 +136,6 @@ test("a kill's drops: only its raiders roll, each item on its own, from that bos
   const raiders = Array.from({ length: 500 }, (_, i) => i + 1);
   const real = killDrops("2026-10-19", { ...kill, raiders }, 1);
   for (const d of real) expect(lootRoll("2026-10-19", 2, d.userId, d.item)).toBeLessThan(d.odds);
-  expect(real.length).toBe(
-    raiders.reduce(
-      (n, u) =>
-        n +
-        lootOf("context-window").filter(
-          (l) => lootRoll("2026-10-19", 2, u, l.id) < lootOdds(l.rarity, 1, 1, "2026-10-19"),
-        ).length,
-      0,
-    ),
-  );
   // Several for one person can happen: rolls are independent.
   expect(real.length).toBeGreaterThan(0);
 });

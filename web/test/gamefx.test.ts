@@ -1,14 +1,6 @@
 import { expect, test } from "bun:test";
-import { seatsFor } from "@tokenmaxxing/core/games/gather.ts";
-import {
-  arenaGlow,
-  propTilesOf,
-  rankOf,
-  STOOL_Y,
-  scoreLines,
-  seatPose,
-  startLineSpan,
-} from "../src/render3d/town/gamefx.ts";
+import { propTiles, seatsFor } from "@tokenmaxxing/core/games/gather.ts";
+import { arenaGlow, rankOf, scoreLines, seatPose, startLineSpan } from "../src/game/gamefx.ts";
 
 const table = { x: 7, y: 5, w: 3, h: 3, kind: "table" } as const;
 const arena = { x: 7, y: 5, w: 4, h: 3, kind: "arena" } as const;
@@ -18,12 +10,11 @@ test("people at a table sit on stools, at an arena desk they type, a racer is ne
   expect(seatPose({ spot: arena }, false)).toBe("type");
   expect(seatPose({ spot: table }, true)).toBeNull();
   expect(seatPose(undefined, false)).toBeNull();
-  expect(STOOL_Y).toBeGreaterThan(0.3);
 });
 
 test("the props stand where the core says: one table in the middle, one desk per arena column", () => {
-  expect(propTilesOf(table)).toEqual([[8, 6]]);
-  expect(propTilesOf(arena)).toEqual([
+  expect(propTiles(table)).toEqual([[8, 6]]);
+  expect(propTiles(arena)).toEqual([
     [7, 5],
     [8, 5],
     [9, 5],

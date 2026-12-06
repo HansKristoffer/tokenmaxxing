@@ -4,8 +4,7 @@ import { CANDY_BUCKET, TREAT_CANDY, treatAt } from "@tokenmaxxing/core/spooky.ts
 import type { TxSql } from "../src/actors/shared.ts";
 import { bag } from "../src/town/coins.ts";
 import { knock, sugarKingsOf, trickOrTreatOn } from "../src/town/halloween.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** The 30th of October 2026, 9 pm in Copenhagen (UTC+1), and the next evening. */
@@ -14,12 +13,8 @@ const NEXT = Date.UTC(2026, 9, 31, 20);
 const DOORS = ["5,6", "15,6", "-5,6"];
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  await sql.execute(
-    "INSERT INTO users (id, name, look, created_at) VALUES (1, 'u1', '{}', ?)",
-    Date.UTC(2026, 0, 1),
-  );
+  sql = (await townDb()).sql;
+  await addUser(sql, 1, { createdAt: Date.UTC(2026, 0, 1) });
 });
 
 test("doors open on the 30th and 31st only", () => {

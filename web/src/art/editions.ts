@@ -1,28 +1,36 @@
-import { caseAt } from "@tokenmaxxing/core/case.ts";
-import { costumeAt } from "@tokenmaxxing/core/costumes.ts";
-import { editionAt } from "@tokenmaxxing/core/editions.ts";
-import { stallAt } from "@tokenmaxxing/core/julemarked-shop.ts";
-import type { Item } from "@tokenmaxxing/core/shop.ts";
+import { EDITION_BASE } from "@tokenmaxxing/core/editions.ts";
+import { type Item, itemAt } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { CANDLE_HAT, FLAT_CAP } from "./befrielsen-hats.ts";
 import { CASE_GLASSES, CASE_HATS } from "./case.ts";
+import { JULEMARKED_GLASSES, JULEMARKED_HATS } from "./case-julemarked.ts";
+import { RAGNAROK_GLASSES, RAGNAROK_HATS } from "./case-ragnarok.ts";
 import type { View } from "./characters.ts";
+import { FISHING_HATS } from "./fishing-loot.ts";
 import { HALLOWEEN_HATS } from "./halloween-hats.ts";
+import { STALL_GLASSES, STALL_HATS } from "./julemarked-stall-wear.ts";
 import { MIDSOMMER_HAT_ART } from "./midsommer-hats.ts";
 import { PAASKE_HATS } from "./paaske-hats.ts";
 import { C } from "./palette.ts";
 import { bake, type Palette, type Pen } from "./pixels.ts";
+import { PRESTIGE_HATS } from "./prestige.ts";
 
 /**
- * Merchant editions (`core/src/editions.ts`) and holiday costumes (`core/src/costumes.ts`), drawn like the
- * shop's hats and glasses in `characters.ts`: hats over the head from row 0, glasses over the eyes from row 5.
- * A grid per view; a missing side or back view is the front one. Keyed by item id, so the catalog order is free.
+ * Every hat and glasses keyed by item id: the merchant editions (`core/src/editions.ts`) and holiday costumes
+ * (`core/src/costumes.ts`) drawn here, and the cases', the coin stalls', the pond's and the prestige tracks' from
+ * their packs. Hats go over the head from row 0, glasses over the eyes from row 5. Keyed by item id, so the
+ * catalog order is free.
  */
 
+/**
+ * A head or face piece: a grid per view, from row `y` (the shop's and loot's, in `characters.ts`). A missing view
+ * is the front one; an empty one doesn't show.
+ */
 export interface Art {
   down: string[];
   side?: string[];
   up?: string[];
+  y?: number;
   pal: Palette;
 }
 
@@ -30,7 +38,13 @@ const o = C.ink;
 
 // Pixel art reads as a grid.
 // prettier-ignore
-const HATS: Record<string, Art> = {
+export const HATS: Record<string, Art> = {
+  ...CASE_HATS,
+  ...RAGNAROK_HATS,
+  ...FISHING_HATS,
+  ...PRESTIGE_HATS,
+  ...JULEMARKED_HATS,
+  ...STALL_HATS,
   ...PAASKE_HATS,
   // Prompt wizard hat: a starry cone, bent at the tip, on a wide brim.
   "hat.100": {
@@ -181,7 +195,11 @@ const HATS: Record<string, Art> = {
 
 // Pixel art reads as a grid.
 // prettier-ignore
-const GLASSES: Record<string, Art> = {
+export const GLASSES: Record<string, Art> = {
+  ...CASE_GLASSES,
+  ...RAGNAROK_GLASSES,
+  ...JULEMARKED_GLASSES,
+  ...STALL_GLASSES,
   // VR visor: one dark slab with a glint, strapped round the back.
   "glasses.100": {
     down: ["...oooooooooo...", "...ovwvvvvvvo...", "...oVVVVVVVVo..."],
@@ -220,15 +238,8 @@ const GLASSES: Record<string, Art> = {
 };
 
 const artOf = (slot: "hat" | "glasses", index: number): Art | undefined => {
-  const entry =
-    editionAt(slot, index) ?? costumeAt(slot, index) ?? caseAt(slot, index) ?? stallAt(slot, index);
-  if (!entry) return undefined;
-
-  const ownArt = slot === "hat" ? HATS : GLASSES;
-
-  // The cases' hats and glasses (the Night Market's and the Nusantara's) are drawn in `case.ts`.
-  const caseArt = slot === "hat" ? CASE_HATS : CASE_GLASSES;
-  return ownArt[entry.id] ?? caseArt[entry.id];
+  const entry = index >= EDITION_BASE ? itemAt(slot, index) : undefined;
+  return entry && (slot === "hat" ? HATS : GLASSES)[entry.id];
 };
 
 /** Draws `look`'s editions and costume over a character frame (`characterFrame`, `sleeperFrame`). */

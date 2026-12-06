@@ -16,16 +16,13 @@ import {
   weeklyRegulars,
   writeActivity,
 } from "../src/town/card.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, memorySql, townDb } from "./memory-sql.ts";
 
 const now = Date.UTC(2026, 9, 22, 12);
 
 async function town(names: string[] = ["ada", "bob", "cy"]) {
-  const { db, sql } = memorySql();
-  await migrate(sql);
-  for (const [i, name] of names.entries())
-    db.run("INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', 0)", [i + 1, name]);
+  const { db, sql } = await townDb();
+  for (const [i, name] of names.entries()) await addUser(sql, i + 1, { name });
   return { db, sql };
 }
 

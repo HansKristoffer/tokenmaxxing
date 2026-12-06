@@ -6,7 +6,6 @@ import {
   GROUPS,
   owned,
   ownedPins,
-  PIN_MAX,
   resolvePins,
   titlesAt,
 } from "../src/collection.ts";
@@ -43,7 +42,6 @@ test("every badge, trophy and milestone is in the catalogue once, in a group, wi
 });
 
 test("pins resolve to what's owned: in order, once each, no more than PIN_MAX", () => {
-  expect(PIN_MAX).toBe(3);
   const views = resolvePins(state, [{ id: "trophy:3am" }, { id: "badge:shipper" }]);
   expect(views.map((v) => v.id)).toEqual(["trophy:3am", "badge:shipper"]);
   expect(views[1]).toMatchObject({ kind: "badge", tier: 3, frame: "gold", rarity: "epic", at: 5 });

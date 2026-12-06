@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { FISH } from "@tokenmaxxing/core/fishing.ts";
 import { drawFish, FISH_ART, FISH_H, FISH_W, missingFishArt } from "../src/art/fish.ts";
-import { Pen } from "../src/art/pixels.ts";
 import { leap } from "../src/game/fishing-line.ts";
+import { recorder } from "./support.ts";
 
 test("every fish in the pond has a 16x10 sprite, and nothing else does", () => {
   expect(missingFishArt()).toEqual([]);
@@ -18,18 +18,10 @@ test("every fish in the pond has a 16x10 sprite, and nothing else does", () => {
 
 test("a fish paints inside its canvas, the off-by-one bass a pixel lower at the front", () => {
   for (const id of Object.keys(FISH_ART)) {
-    const bad: string[] = [];
-    let painted = 0;
-    const g = {
-      fillStyle: "",
-      fillRect(x: number, y: number, w: number, h: number) {
-        painted++;
-        if (x < 0 || y < 0 || x + w > FISH_W || y + h > FISH_H + 1) bad.push(`${x},${y} ${w}x${h}`);
-      },
-    };
-    drawFish(new Pen(g as unknown as CanvasRenderingContext2D), id);
-    expect({ id, bad }).toEqual({ id, bad: [] });
-    expect(painted, id).toBeGreaterThan(5);
+    const r = recorder(FISH_W, FISH_H + 1);
+    drawFish(r.pen, id);
+    expect({ id, bad: r.bad }).toEqual({ id, bad: [] });
+    expect(r.painted(), id).toBeGreaterThan(5);
   }
 });
 

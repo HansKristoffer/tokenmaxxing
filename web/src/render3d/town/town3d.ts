@@ -1,35 +1,31 @@
 /**
  * The town outside, drawn from the same tile map as the 2D game (`data/town.ts`, a snapshot of
  * `core/src/maps.ts`): every tile character becomes ground or a prop, every `H` block a building (the
- * Tavern at `I`, a company house at each `D`), the arcade sits in the first park. Doors are exposed as
- * `TownDoor`s so the portal system can walk you in (`inn`, `hq`, `arcade`, the raid's `dungeon` gate).
+ * Tavern at `I`, a company house at each `D`). Its doors are `TownDoor`s, for their signs and live boards.
  * World units are tiles: tile (tx, ty) covers x from `tx - x0 + MARGIN`, z from `ty - y0 + MARGIN`.
  */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
-import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
-import { CART, SNAIL } from "@tokenmaxxing/core/street.ts";
-import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
-import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { C } from "../../art/palette.ts";
-import { seasonLookNow } from "../../game/seasons.ts";
 import {
   BLOCK_H,
   BLOCK_W,
   blockOf,
   CORE_BLOCKS,
-  type Company,
-  HOUSE_TIER_NAMES,
-  houseTier,
   PLAZA,
   plotId,
   TOWN_SPAWN,
-  TownMap,
-  townMap,
-} from "../data/town.ts";
-import type { Asset } from "../furniture/furniture.ts";
+} from "@tokenmaxxing/core/maps.ts";
+import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
+import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
+import { CART, SNAIL } from "@tokenmaxxing/core/street.ts";
+import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
+import { houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { C } from "../../art/palette.ts";
+import { seasonLookNow } from "../../game/seasons.ts";
+import { clockPin } from "../../game/sky.ts";
+import { type Company, type TownMap, townMap } from "../data/town.ts";
 import { canvasTexture, glass, Model, painted, seeded, textureCap, ticks, toon } from "../kit/kit.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_SPECS, type ShopId } from "../shops/catalog.ts";
 import { ICE } from "./cold3d.ts";
@@ -44,7 +40,6 @@ import {
 } from "./ground3d.ts";
 import { julemarkedGate3d } from "./julemarked-parts.ts";
 import {
-  arcadeBuilding,
   bush,
   flowerBed,
   grandFountain,
@@ -55,8 +50,8 @@ import {
   type Species,
   seasonalTree,
   streetLamp,
+  stripLights,
   TREE_PLANTER_H,
-  tree,
   treePlanter,
 } from "./props.ts";
 import { companyHouse, tavernBuilding } from "./town3d-houses.ts";
@@ -69,7 +64,6 @@ import {
   dungeonGate,
   goalFlag,
   leaderboard,
-  openOfficesBoard,
   paperBike,
   paperRoll,
   polseCart,
@@ -84,9 +78,9 @@ export { MARGIN };
 const SLAB_DEPTH = 1.5;
 
 interface TownDoor {
-  /** `inn`, `arcade`, `dungeon`, or `hq:<plot>`. */
+  /** `inn`, `dungeon`, or `hq:<plot>`. */
   id: string;
-  kind: "inn" | "hq" | "arcade" | "dungeon" | "shop" | "julemarked";
+  kind: "inn" | "hq" | "dungeon" | "shop" | "julemarked";
   label: string;
   plot?: number;
   shop?: ShopId;
@@ -108,7 +102,7 @@ export interface Town3d {
   group: THREE.Group;
   /** World size, margin included. */
   size: [number, number];
-  /** The tiles drawn (the map with the arcade's door and path written in). */
+  /** The tiles drawn. */
   map: TownMap;
   doors: TownDoor[];
   /** A company's door by plot. */
@@ -144,19 +138,9 @@ function hedgeColour(look: SeasonLook): string {
 /** The town's trees, picked by tile: two in six blossom in spring, two are evergreen. */
 const SPECIES: Species[] = ["round", "cherry", "pine", "oak", "apple", "pine"];
 
-/** Strips the point lights from a model: lamps dotted round the town only glow. */
-function dim(m: THREE.Object3D): void {
-  const lights: THREE.Object3D[] = [];
-  m.traverse((o) => {
-    if (o instanceof THREE.PointLight) lights.push(o);
-  });
-  for (const light of lights) light.parent?.remove(light);
-}
-
 /** Aarhus's wall clock, in minutes since midnight (`?clock=HH:MM` moves it). */
 function aarhusMinutes(): number {
-  const forced = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get("clock") ?? "");
-  if (forced) return Number(forced[1]) * 60 + Number(forced[2]);
+  if (clockPin !== null) return clockPin;
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Europe/Copenhagen",
     hour: "2-digit",
@@ -168,120 +152,16 @@ function aarhusMinutes(): number {
   return part("hour") * 60 + part("minute") + part("second") / 60;
 }
 
-/**
- * Sample companies for the town the headless room counts build (`world-rooms.ts`, `perf/headless.ts`): one of each
- * house tier, round the square, with parks in the gaps.
- */
-export const SAMPLE_COMPANIES: Company[] = [
-  {
-    id: 1,
-    name: "Nightshift Labs",
-    plot: plotId(2, 0),
-    members: 4,
-    tokens30d: 400e9,
-    brand: {
-      roof: "#3f7a78",
-      wall: "#f6ecd6",
-      trim: "#d4a93a",
-      plaque: "#1f2a3c",
-      logo: logo("N", "#d4a93a", "#1f2a3c"),
-    },
-  },
-  {
-    id: 2,
-    name: "Pixel Forge",
-    plot: plotId(2, 1),
-    members: 6,
-    tokens30d: 150e9,
-    brand: {
-      roof: "#4f8fe0",
-      wall: "#fbf4e6",
-      trim: "#8a6d3b",
-      plaque: "#ffffff",
-      logo: logo("P", "#4f8fe0", "#ffffff"),
-    },
-    deskFleet: 3,
-  },
-  {
-    id: 3,
-    name: "Rubber Duck",
-    plot: plotId(-1, 0),
-    members: 3,
-    tokens30d: 30e9,
-    brand: {
-      roof: "#e25d5d",
-      wall: "#ffffff",
-      trim: "#3b62a8",
-      plaque: "#f5d14a",
-      logo: logo("D", "#e25d5d", "#f5d14a"),
-    },
-    deskFleet: 1,
-  },
-  { id: 4, name: "Solo", plot: plotId(-1, 1), members: 1, tokens30d: 3e9, brand: null },
-  { id: 5, name: "Hobby Hackers", plot: plotId(0, 2), members: 5, tokens30d: 1e9, brand: null },
-  {
-    id: 6,
-    name: "Cellar Dwellers",
-    plot: plotId(3, 0),
-    members: 9,
-    tokens30d: 0.2e9,
-    brand: {
-      roof: "#7a5a9a",
-      wall: "#d49c67",
-      trim: "#5b3fbf",
-      plaque: "#e4f5fd",
-      logo: logo("C", "#5b3fbf", "#e4f5fd"),
-    },
-  },
-];
-
-/** A little SVG monogram as a data URL, so the sample companies have logos without any files. */
-function logo(letter: string, fg: string, bg: string): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" rx="18" fill="${bg}"/><circle cx="48" cy="48" r="34" fill="${fg}"/><text x="48" y="64" font-family="system-ui,sans-serif" font-weight="900" font-size="46" text-anchor="middle" fill="${bg}">${letter}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
 /** Builds the town for these companies. */
-export function buildTown3d(
-  companies: readonly Company[],
-  /** `arcade: false`: the real game's town, which has no arcade (its games are tables on the square). */
-  opts: { arcade?: boolean } = {},
-): Town3d {
-  const plain = townMap(companies.map((c) => c.plot));
-  // The arcade has no tile in the 2D map: it takes the park nearest the square (if the town has one),
-  // with its door tile `A` and a path down to the road.
-  const rows = plain.rows.map((r) => [...r]);
-  const park = (opts.arcade === false ? [] : [...plain.parks]).sort(
-    (a, b) => Math.hypot(a[0] - 0.5, a[1] - 0.5) - Math.hypot(b[0] - 0.5, b[1] - 0.5),
-  )[0];
-  const set = (tx: number, ty: number, ch: string) => {
-    rows[ty - plain.y0]![tx - plain.x0] = ch;
-  };
-  if (park) {
-    const [bx, by] = park;
-    for (let dy = 1; dy <= 6; dy++) {
-      for (let dx = 1; dx <= 9; dx++) {
-        const tx = bx * BLOCK_W + dx;
-        const ty = by * BLOCK_H + dy;
-        if ('T^"'.includes(plain.at(tx, ty))) set(tx, ty, ".");
-      }
-    }
-    set(bx * BLOCK_W + 5, by * BLOCK_H + 6, "A");
-    for (const dy of [7, 8]) set(bx * BLOCK_W + 5, by * BLOCK_H + dy, ",");
-  }
+export function buildTown3d(companies: readonly Company[]): Town3d {
+  const map = townMap(companies.map((c) => c.plot));
 
   // The shops stand where the game's town has them (`shopBlocks`): the map already has each 5x4 front (`Ħ`)
   // with its door tile (5, 6 in its block) and the path down to the road.
   const shopSlots: { id: ShopId; bx: number; by: number }[] = SHOP_IDS.flatMap((id) => {
-    const door = plain.find(SHOP_DOOR_CHAR[id])[0];
+    const door = map.find(SHOP_DOOR_CHAR[id])[0];
     return door ? [{ id, bx: Math.floor(door[0] / BLOCK_W), by: Math.floor(door[1] / BLOCK_H) }] : [];
   });
-  const map = new TownMap(
-    rows.map((r) => r.join("")),
-    plain.x0,
-    plain.y0,
-    plain.parks,
-  );
   const width = map.width + MARGIN * 2;
   const depth = map.height + MARGIN * 2;
   const wx = (tx: number) => tx - map.x0 + MARGIN;
@@ -660,7 +540,7 @@ export function buildTown3d(
     doors.push({
       id: `hq:${plot}`,
       kind: "hq",
-      label: c ? `${c.name} (${HOUSE_TIER_NAMES[tier]})` : "Vacant lot",
+      label: c ? `${c.name} (${houseTierName(tier)})` : "Vacant lot",
       plot,
       companyId: c?.id,
       tile: [dx, dy],
@@ -672,14 +552,6 @@ export function buildTown3d(
     paper.userData.door = [dx, dy];
     add(paper, wx(dx + 1) + 0.5, wz(dy + 1) + 0.5, 0.5);
     papers.push(paper);
-  }
-
-  // The arcade, in its park.
-  const arcade = map.find("A")[0];
-  if (arcade) {
-    const [ax, ay] = arcade;
-    add(arcadeBuilding(), wx(ax) + 0.5, wz(ay) - 2.2);
-    doors.push({ id: "arcade", kind: "arcade", label: "Arcade", tile: [ax, ay], at: toWorld(ax, ay) });
   }
 
   // The shops, on tiles ƒ ç ß π.
@@ -716,12 +588,12 @@ export function buildTown3d(
   }
 
   // Street lamps at every lot and park corner.
-  for (let by = Math.floor(plain.y0 / BLOCK_H); by * BLOCK_H < plain.y0 + plain.height; by++) {
-    for (let bx = Math.floor(plain.x0 / BLOCK_W); bx * BLOCK_W < plain.x0 + plain.width; bx++) {
+  for (let by = Math.floor(map.y0 / BLOCK_H); by * BLOCK_H < map.y0 + map.height; by++) {
+    for (let bx = Math.floor(map.x0 / BLOCK_W); bx * BLOCK_W < map.x0 + map.width; bx++) {
       if (CORE_BLOCKS.some(([cx, cy]) => cx === bx && cy === by)) continue;
       if (!map.contains(bx * BLOCK_W + 1, by * BLOCK_H + 1)) continue;
       const lamp = streetLamp();
-      dim(lamp);
+      stripLights(lamp);
       add(lamp, wx(bx * BLOCK_W) + 0.5, wz(by * BLOCK_H + 1) + 0.5, Math.PI);
     }
   }
@@ -812,65 +684,3 @@ function rideList(doors: readonly [number, number][], left: number, right: numbe
   const minutes = (right - left) / 4 / 60;
   return roads.map((y, i) => ({ y, from: left, to: right, at: 7 * 60 + i * minutes }));
 }
-
-/** Wraps a building so it stands `dz` further along the tile than its model's own origin. */
-const footprint = (m: Model, dz: number): Model => {
-  const out = new Model();
-  m.position.set(0, 0, dz);
-  out.add(m);
-  return out;
-};
-
-const tileAsset = (
-  id: string,
-  name: string,
-  build: () => Model,
-  w = 1,
-  d = 1,
-  extra: Partial<Asset> = {},
-): Asset => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-  ...extra,
-});
-
-/** The town's props and buildings as catalog assets (ids are the 2D tile characters, `tile:<char>`). */
-export const TOWN3D_ASSETS: readonly Asset[] = [
-  tileAsset("tile:T", "Tree", () => tree("oak", 6, 1)),
-  tileAsset("tile:^", "Bush", () => bush(5)),
-  tileAsset("tile:L", "Lamp", lanternPillar),
-  tileAsset(
-    "tile:F",
-    "Fountain",
-    () => {
-      const m = new Model();
-      m.add(grandFountain());
-      m.scale.setScalar(0.62);
-      return m;
-    },
-    2,
-    2,
-  ),
-  tileAsset("tile:B", "Bench", parkBench, 1, 1, { seat: { at: [0, 0.38, 0.05], turn: 0 } }),
-  tileAsset("tile:N", "Leaderboard", leaderboard),
-  tileAsset("tile:★", "Star counter", starCounter),
-  tileAsset("tile:K", "Chalkboard", chalkboard),
-  tileAsset("tile:w", "Open offices board", openOfficesBoard),
-  tileAsset("tile:o", "Coffee stand", coffeeStand),
-  tileAsset("tile:G", "Dungeon gate", dungeonGate),
-  tileAsset(`tile:${WINDMILL}`, "Windmill", windmill, 2, 2),
-  tileAsset("building:inn", "The Tavern", () => footprint(tavernBuilding(), 1.6), 7, 4),
-  tileAsset("building:arcade", "Arcade", () => footprint(arcadeBuilding(), 0), 7, 5),
-  ...HOUSE_TIER_NAMES.map((n, i) =>
-    tileAsset(`building:house-${i}`, `${n} house`, () => footprint(companyHouse(i, n, null), 1.75), 7, 5),
-  ),
-  tileAsset("street:polse-cart", "Pølsevogn", polseCart, 2, 1),
-  tileAsset("street:snail", "Build snail", buildSnail),
-  tileAsset("street:goal-flag", "Goal flag", goalFlag),
-  tileAsset("street:paperboy", "Paperboy's bike", paperBike, 2, 1),
-  tileAsset("street:paper", "Morning paper", paperRoll),
-];

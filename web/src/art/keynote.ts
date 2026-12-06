@@ -6,7 +6,7 @@ import { bake, cached } from "./pixels.ts";
  * from the side like the bar tab, and the poster that hangs there before it.
  */
 
-export const SCREEN_W = 16;
+const SCREEN_W = 16;
 /** Five tiles of wall, beside the stage (`SCREEN` in core). */
 export const SCREEN_H = 80;
 export const POSTER_H = 28;

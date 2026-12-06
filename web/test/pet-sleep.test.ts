@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { C } from "../src/art/palette.ts";
 import {
-  BREATH_TICKS,
   curl,
   eyesOf,
   type Grid,
@@ -102,7 +101,6 @@ describe("pet sleep", () => {
       expect(count(out)).toBeGreaterThan(count(curl(ANIMAL, false, 0)) - 5);
     }
     expect(JSON.stringify(sleeping(ANIMAL, false, 0))).toBe(JSON.stringify(sleeping(ANIMAL, false, Z_TICKS)));
-    expect(BREATH_TICKS).toBe(4);
   });
 
   test("no pet, no frame; the bed spot is inside its tile", () => {

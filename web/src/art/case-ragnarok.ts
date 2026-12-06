@@ -4,7 +4,7 @@ import { C } from "./palette.ts";
 /**
  * The Ragnarok Eve case's hats and glasses (`core/src/case-ragnarok.ts`, indices 500 up), drawn like the Night
  * Market's (`case.ts`, which merges these in): hats over the head from row 0, glasses over the eyes from row 5.
- * A grid per view; a missing side or back view is the front one. Keyed by item id. Design: `docs/cases/ragnarok-eve.md`.
+ * A grid per view; a missing side or back view is the front one. Keyed by item id.
  */
 
 const o = C.ink;

@@ -5,11 +5,12 @@
  */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
+import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { seasonGrass, seasonLitter, seasonLookNow } from "../../game/seasons.ts";
-import { PLAZA, type TownMap } from "../data/town.ts";
+import type { TownMap } from "../data/town.ts";
 import { canvasTexture, seeded } from "../kit/kit.ts";
 import { SHOP_DOOR_CHAR } from "../shops/catalog.ts";
 

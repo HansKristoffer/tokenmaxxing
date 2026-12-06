@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
-import { JULEPYNT_PIECES } from "@tokenmaxxing/core/julemarked-shop.ts";
+import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
 test("every Julepynt piece has a 3D asset with core's footprint, and the wall ones hang", async () => {
-  const { extraAssetById, WALL_ASSET_IDS } = await import("../src/render3d/furniture/furniture3d.ts");
+  const { furnitureAsset, WALL_ASSET_IDS } = await import("../src/render3d/furniture/furniture3d.ts");
   for (const p of JULEPYNT_PIECES) {
-    const a = extraAssetById.get(p.art);
+    const a = furnitureAsset(p.art);
     expect(a, p.art).toBeDefined();
     expect(a!.w, p.art).toBe(p.w ?? 1);
     expect(a!.d, p.art).toBe(1);

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { worldDayNumber } from "../src/holidays.ts";
 import {
   BUFFS,
   buffOf,
-  copenhagenDay,
   hasSpecial,
   SPECIAL,
   SPECIALS,
@@ -11,11 +11,11 @@ import {
   specialBuff,
   specialIndex,
   specialOn,
-  TAVERN,
 } from "../src/tavern.ts";
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 const at = (iso: string) => new Date(iso);
+const copenhagenDay = (d: Date) => worldDayNumber(d.getTime());
 
 describe("the daily special", () => {
   test("the stride shares no factor with the list, so every special comes round before a repeat", () => {
@@ -38,7 +38,6 @@ describe("the daily special", () => {
 
 describe("what a served special does", () => {
   test("it is free and cosmetic: 15 minutes and nothing else", () => {
-    expect(TAVERN).toBe(true);
     expect(SPECIAL).toEqual({ ms: 15 * 60_000 });
     expect([...BUFFS]).toEqual(["jitter", "glow"]);
   });

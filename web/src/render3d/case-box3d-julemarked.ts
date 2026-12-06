@@ -5,7 +5,7 @@
  * of candlelight, rays and a ring of light, gold sparks, woven hearts and snowflakes floating up. The key is a gold
  * key with a woven paper heart for a bow, hanging from a green ribbon, that gleams as it turns. Same frame as the
  * Night Market's: bottom centre at the origin, front along +z, about 0.9 x 0.8 x 0.6. Everything is sharp and blocky:
- * boxes and stepped boxes only. Design brief: docs/cases/julemarked.md.
+ * boxes and stepped boxes only.
  */
 import * as THREE from "three";
 import { JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED, paperHeart } from "./furniture/jul3d.ts";

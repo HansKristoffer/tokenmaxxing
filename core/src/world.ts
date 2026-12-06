@@ -4,15 +4,11 @@
  */
 
 import { isRecord, isTruthy, typedKeys } from "hanzio";
-import { caseAt } from "./case.ts";
-import { costumeAt } from "./costumes.ts";
 import { julemarkedOn } from "./december.ts";
-import { editionAt } from "./editions.ts";
 import type { Angling, Landing } from "./fishing.ts";
 import type { Seat, Spot } from "./games/gather.ts";
 import type { BoardRow, GameId } from "./games/types.ts";
 import { JULE_GATE_DOOR } from "./julemarked.ts";
-import { stallAt } from "./julemarked-shop.ts";
 import { LOOT_COUNT, LOOT_FIRST } from "./loot.ts";
 import { blockOf, doorOf, type GameMap, LEGEND, MAPS, plotId, TOWN_SPAWN } from "./maps.ts";
 import {
@@ -33,10 +29,9 @@ import {
 } from "./office.ts";
 import { cleanPetName, MAX_PET_LOOKS, petLooks } from "./pets.ts";
 import type { PrestigeBadge } from "./prestige-run.ts";
-import { FREE_OUTFITS, itemById } from "./shop.ts";
+import { FREE_OUTFITS, itemAt, itemById } from "./shop.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM, type ShopId, shopOfRoom } from "./shoprooms.ts";
 import type { Weather } from "./sky.ts";
-import { TAVERN } from "./tavern.ts";
 import { WARDROBE_OPTIONS } from "./wardrobe.ts";
 
 export const TILE = 16;
@@ -279,9 +274,7 @@ export function parseLook(raw: unknown): Look | null {
   for (const k of typedKeys(LOOK_OPTIONS)) {
     const v = r[k];
     if (typeof v !== "number" || !Number.isInteger(v) || v < 0) return null;
-    const isOutOfRange =
-      v >= LOOK_OPTIONS[k] && !editionAt(k, v) && !costumeAt(k, v) && !caseAt(k, v) && !stallAt(k, v);
-    if (isOutOfRange) return null;
+    if (v >= LOOK_OPTIONS[k] && !itemAt(k, v)) return null;
     out[k] = v;
   }
   if (out.petVariant >= petLooks(out.pet)) return null;
@@ -292,10 +285,10 @@ export function parseLook(raw: unknown): Look | null {
     out.petName = name;
   }
   // Old looks have no aura, and a look without one is saved without the field. Nothing sells one: only the
-  // case's indices count.
+  // cases', the pond's and prestige's indices count.
   const aura = r.aura;
   if (aura !== undefined && aura !== 0) {
-    if (typeof aura !== "number" || !Number.isInteger(aura) || !caseAt("aura", aura)) return null;
+    if (typeof aura !== "number" || !Number.isInteger(aura) || !itemAt("aura", aura)) return null;
     out.aura = aura;
   }
   const merch = r.merch;
@@ -562,16 +555,6 @@ export interface Moves {
   asleep?: number;
 }
 
-/**
- * `join(MOVES_TEXT)`: this client takes `moves` as text (`writeMoves`). The world writes that once per room
- * and tick, where a `Moves` object is encoded again for every connection it goes to, and it is smaller. A
- * client that joins without it (a tab from before this, still open after a deploy) gets the object.
- */
-export const MOVES_TEXT = 1;
-
-/** `moves` as it arrives: text for a client that asked for it, else the object. */
-export type MovesWire = Moves | string;
-
 const FACING_CODE: Record<Facing, string> = { up: "u", down: "d", left: "l", right: "r" };
 const STATE_CODE: Record<PlayerState, string> = {
   idle: "i",
@@ -586,9 +569,10 @@ const FACING_OF = decoder(FACING_CODE);
 const STATE_OF = decoder(STATE_CODE);
 
 /**
- * `m` as text: `[room, join, leave, asleep?]` as JSON on the first line (joins and leaves are rare), then
- * every position as `id,x,y,` and a letter each for facing and state, `;` between them. Positions are
- * nearly all of what a busy room sends.
+ * `m` as text, as `moves` goes out: written once per room and tick (an object would be encoded again for
+ * every connection) and smaller. `[room, join, leave, asleep?]` as JSON on the first line (joins and leaves
+ * are rare), then every position as `id,x,y,` and a letter each for facing and state, `;` between them.
+ * Positions are nearly all of what a busy room sends.
  */
 export function writeMoves(m: Moves): string {
   const header =
@@ -608,8 +592,7 @@ export function writeMoves(m: Moves): string {
   return `${header}\n${body}`;
 }
 
-export function readMoves(wire: MovesWire): Moves {
-  if (typeof wire !== "string") return wire;
+export function readMoves(wire: string): Moves {
   const cut = wire.indexOf("\n");
   const [room, join, leave, asleep] = JSON.parse(wire.slice(0, cut)) as [
     RoomId,
@@ -716,7 +699,7 @@ export interface Place {
 export const townSpawn = (): Place => ({ room: "town", x: TOWN_SPAWN[0], y: TOWN_SPAWN[1], facing: "down" });
 
 /** Where everyone without a company sleeps: upstairs at the Tavern, or in the Inn's own beds without one. */
-export const DORM: RoomId = TAVERN ? "upstairs" : "inn";
+export const DORM: RoomId = "upstairs";
 
 /** Just inside a room's exit (`x`, or another portal char: the Tavern's stairs `S`), facing in. */
 export function roomEntry(room: RoomId, ch = "x"): Place {

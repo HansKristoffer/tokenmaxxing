@@ -15,7 +15,7 @@ export type Command =
       serverUrl: string;
     }
   | { id: number; cmd: "signUp"; name: string }
-  /** Sync now (sent when the Mac wakes). */
+  /** Sync now (the menu's Sync now). */
   | { id: number; cmd: "syncNow" }
   /** Replies with `{ code }`: a single-use login code the game window trades for a session. */
   | { id: number; cmd: "openWorld" }

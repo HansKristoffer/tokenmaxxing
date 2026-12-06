@@ -6,12 +6,11 @@
  */
 import { sumBy } from "hanzio";
 import { compact, plural } from "./format.ts";
-import { random } from "./games/random.ts";
-import { addDays } from "./range.ts";
+import { random, seedOf } from "./games/random.ts";
 
 /**
  * The first world day paid by these rules. Every day before it keeps the old rule (`legacyQuestCoins`), so
- * wallets don't move at deploy. ponytail: set to the deploy day (a Monday, for the weekly) when shipping.
+ * wallets don't move at deploy.
  */
 export const LEGACY_FROM = "2026-10-26";
 
@@ -251,13 +250,6 @@ export interface DayQuest {
   target: number;
 }
 
-/** A small stable hash of a key, for seeding. */
-const seedOf = (s: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-};
-
 /** The share of days whose tier-1 quest is an in-town one. */
 const TOWN_SHARE = 0.3;
 
@@ -353,12 +345,6 @@ const WEEKLY = [
     value: (d: DayTally[]) => d.reduce((s, x) => s + x.cleared, 0),
   },
 ] as const;
-
-/** The Monday of the week `day` is in (`YYYY-MM-DD`). */
-export function weekStart(day: string): string {
-  const dow = new Date(`${day}T12:00:00Z`).getUTCDay(); // 0 = Sunday
-  return addDays(day, -((dow + 6) % 7));
-}
 
 export interface WeeklyProgress {
   week: string;

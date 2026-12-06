@@ -12,7 +12,7 @@ import { SUPPLIES_DESK } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
 import { FLOORS, WALLPAPERS } from "../furniture/decor3d.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { DESK_TIER_ASSETS, extraAssetById } from "../furniture/furniture3d.ts";
+import { DESK_TIER_ASSETS, furnitureAsset } from "../furniture/furniture3d.ts";
 import { glow, Model, painted, ticks } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
@@ -104,8 +104,6 @@ function floorPreview(id: string): Model {
   return m;
 }
 
-const assetOf = (id: string): Asset | undefined => assetById.get(id) ?? extraAssetById.get(id);
-
 function previewOf(row: FurnRow): () => Model {
   switch (row.group) {
     case "Wallpaper":
@@ -115,7 +113,7 @@ function previewOf(row: FurnRow): () => Model {
     case "Desks":
       return () => DESK_TIER_ASSETS[Number(row.asset)]!.build();
     default:
-      return () => (assetOf(row.asset) ?? assetById.get("plant")!).build();
+      return () => (furnitureAsset(row.asset) ?? assetById.get("plant")!).build();
   }
 }
 
@@ -173,7 +171,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   // Floor pieces, by asset id and top-left tile.
   const floorPlaced: { p: Placed; row: FurnRow }[] = [];
   const put = (id: string, x: number, z: number, turn: Turn = 0, row = rowByAsset(id)) => {
-    const base = assetOf(id);
+    const base = furnitureAsset(id);
     if (!base) throw new Error(`furniture shop: no 3D asset ${id}`);
 
     const asset: Asset = RUGS.has(id) ? { ...base, id: "rug" } : base;
@@ -284,7 +282,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   ];
   const slots = bankIds.map((id) => {
     const row = rowByAsset(id);
-    return { id, model: assetOf(id)!.build(), row };
+    return { id, model: furnitureAsset(id)!.build(), row };
   });
   const bank = shelfBank(4, slots);
   room.place(
@@ -328,16 +326,16 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   );
 
   const keeper = makeShopkeeper();
-  keeper.avatar.root.position.set(CTR_X - 0.9, 0.02, CTR_Z + 0.55);
-  keeper.avatar.root.rotation.y = 0.35;
-  room.group.add(keeper.avatar.root);
+  keeper.root.position.set(CTR_X - 0.9, 0.02, CTR_Z + 0.55);
+  keeper.root.rotation.y = 0.35;
+  room.group.add(keeper.root);
 
   // Her idle runs with the world's clock when nobody calls `update` on her.
   let lastTick = performance.now() / 1000;
   ticks.push((t) => {
     const dt = Math.min(0.1, Math.max(0, t - lastTick));
     lastTick = t;
-    keeper.avatar.update(dt, t);
+    keeper.update(dt, t);
   });
 
   // The way out.
@@ -361,7 +359,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   let posterX = 1.0;
   for (const row of POSTER_ROWS) {
-    const m = assetOf(row.asset)!.build();
+    const m = furnitureAsset(row.asset)!.build();
     const width = measure(m).getSize(new THREE.Vector3()).x;
     const bounds = hangNorth(m, posterX + width / 2, 0.85);
 
@@ -383,7 +381,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   let hangingX = 18.1;
   for (const id of hangings) {
     const row = rowByAsset(id);
-    const m = assetOf(id)!.build();
+    const m = furnitureAsset(id)!.build();
     const width = measure(m).getSize(new THREE.Vector3()).x;
     const bounds = hangNorth(m, hangingX + width / 2, 1.0);
 
@@ -519,7 +517,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   return {
     room,
     displays,
-    shopkeeper: keeper.avatar,
+    shopkeeper: keeper,
     counter: [CTR_X + 3 + INSET[0], CTR_Z + 1 + INSET[1]],
     door: [DOOR_X + INSET[0], D - 1 + INSET[1]],
   };

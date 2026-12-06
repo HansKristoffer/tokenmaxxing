@@ -4,7 +4,7 @@
  * that is `earned` is never sold: the holiday hands it out (the kattekonge's crown, `fastelavn.ts`).
  * Their look indices start at `COSTUME_BASE`, past the merchant's editions, so the shop, the raid's loot and the
  * editions can all grow without meeting them. The 2D art is in `web/src/art/editions.ts`, keyed by id; the 3D
- * hat is `HAT_BUILDERS` by name (`gear3dHead.ts`).
+ * hat is in `GEAR` by item id (`web/src/render3d/people/gearModels.ts`).
  */
 import { HOLIDAYS, type HolidayId, near } from "./holidays.ts";
 import type { Item } from "./shop.ts";
@@ -33,7 +33,7 @@ const costume = (n: number, name: string, price: number, holiday: HolidayId, blu
   holiday,
 });
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one costume a line.
 // prettier-ignore
 export const COSTUMES: readonly Costume[] = [

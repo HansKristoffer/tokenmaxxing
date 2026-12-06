@@ -7,12 +7,14 @@ import { festiveNow } from "../../game/festive.ts";
 import { heksFlight, spotsNow } from "../../game/midsommer.ts";
 import { bonfireNow } from "../../game/sankthans.ts";
 import { lightsNow } from "../../game/sky.ts";
-import { disposeObject } from "../engine/dispose.ts";
+
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model, painted } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
 import { basketModel, blanketModel } from "./fx3d-town.ts";
+import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#c8102e";
 const WHITE = "#fbf7ef";
@@ -104,25 +106,29 @@ function dot(color: string): THREE.Sprite {
  * frame the theme is on, in three tiers that show as the 23rd comes on (each merged once), and taken down
  * (geometry and all) when it ends.
  */
-export class Midsommer3d {
-  readonly group = new THREE.Group();
-  private built = false;
+export class Midsommer3d extends Seasonal<true> {
   private tiers: THREE.Group[] = [];
   private worms: THREE.Sprite[] = [];
   private sparks: THREE.Sprite[] = [];
   private tail: THREE.Sprite[] = [];
   private heks: THREE.Sprite | null = null;
   private fire: [number, number, number] = [0, 0, 0];
+  private readonly toWorld: LayerCtx["toWorld"];
 
-  constructor(private readonly toWorld: (tx: number, ty: number) => [number, number]) {
-    this.group.name = "midsommer";
-    // Empty until the theme is on. The room's batching would otherwise hide and sleep a subtree with nothing live
-    // in it for good, so the group is marked live.
-    this.group.userData.nobatch = true;
-    this.group.userData.live = true;
+  constructor({ toWorld }: LayerCtx) {
+    super("midsommer");
+    this.toWorld = toWorld;
   }
 
-  private build(): void {
+  protected on(): boolean {
+    return festiveNow()?.id === "sanktHans";
+  }
+
+  protected build(): true {
+    this.tiers = [];
+    this.worms = [];
+    this.sparks = [];
+    this.tail = [];
     const spots = spotsNow();
 
     // Tier 0 stands the whole window; 1 and 2 are added as it nears the bonfire.
@@ -194,26 +200,7 @@ export class Midsommer3d {
       o.userData.nopick = true;
       o.userData.noBlock = true;
     });
-    this.built = true;
-  }
-
-  private clear(): void {
-    for (const t of this.tiers) {
-      this.group.remove(t);
-      disposeObject(t);
-    }
-    const sprites = [...this.sparks, ...this.worms, ...this.tail];
-    if (this.heks) sprites.push(this.heks);
-    for (const o of sprites) {
-      this.group.remove(o);
-      disposeObject(o);
-    }
-    this.tiers = [];
-    this.worms = [];
-    this.sparks = [];
-    this.tail = [];
-    this.heks = null;
-    this.built = false;
+    return true;
   }
 
   /** The heks's place `t` (0..1) into her flight: up off the fire, then away south-west. */
@@ -227,16 +214,8 @@ export class Midsommer3d {
     );
   }
 
-  update(t: number, now: number): void {
-    const festive = festiveNow();
-    const isSanktHans = festive?.id === "sanktHans";
-    if (!isSanktHans) {
-      if (this.built) this.clear();
-      return;
-    }
-    if (!this.built) this.build();
-
-    const k = festive.intensity;
+  protected show(_: true, { t, now }: LiveFrame): void {
+    const k = festiveNow()!.intensity;
     // Each tier holds two flags.
     const flagTiers = Math.ceil(flagCount(k) / 2);
     const blanketTiers = blanketCount(k);
@@ -283,16 +262,12 @@ export class Midsommer3d {
       }
     }
   }
-
-  dispose(): void {
-    this.clear();
-  }
 }
 
 /** Birgit, the båltaler: a long-haired woman in a long dress with a flower wreath, a sheet of speech in her hand. */
 export function baltalerModel(_npc: FestiveNpc): THREE.Object3D {
   const root = new THREE.Group();
-  const av = new Avatar(lookFrom2D(BALTALER_LOOK), "voxel");
+  const av = new Avatar(lookFrom2D(BALTALER_LOOK));
   av.expression = "happy";
   av.pose = "wave";
   root.add(av.root);

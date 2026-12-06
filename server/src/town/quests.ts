@@ -16,10 +16,8 @@ import {
   questProgress,
   weeklyCoins,
   weeklyProgress,
-  weekStart,
 } from "@tokenmaxxing/core/quests.ts";
-import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
-import { TAVERN } from "@tokenmaxxing/core/tavern.ts";
+import { addDays, dayKey, mondayOf } from "@tokenmaxxing/core/range.ts";
 import { all, one, type Sql } from "../actors/shared.ts";
 import { TOKENS } from "./users.ts";
 
@@ -39,9 +37,6 @@ export async function migrateQuests(sql: Sql): Promise<void> {
     user_id INTEGER NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, n INTEGER NOT NULL, last TEXT,
     PRIMARY KEY (user_id, day, kind)) WITHOUT ROWID`);
 }
-
-/** The first day these rules pay: none at all with the Tavern off. */
-export const paidFrom = (): string => (TAVERN ? LEGACY_FROM : "9999-12-31");
 
 /** Days looked back at for a baseline. */
 const BASELINE_DAYS = 30;
@@ -154,7 +149,7 @@ const tallyOf = (f: DayFacts, picks: DayQuest[] | undefined, c: Counts): DayTall
  * day pays what its frozen picks say (a day with none pays nothing: nothing was dealt).
  */
 export function questPay(d: QuestData): QuestPay {
-  const from = paidFrom();
+  const from = LEGACY_FROM;
   const daily = new Map<string, number>();
   const tallies = new Map<string, DayTally[]>();
   for (const day of new Set([...d.facts.keys(), ...d.picks.keys()])) {
@@ -166,7 +161,7 @@ export function questPay(d: QuestData): QuestPay {
     const picks = d.picks.get(day);
     const c = d.counts.get(day) ?? EMPTY_COUNTS;
     daily.set(day, picks ? questCoins(picks, f, c, day) : 0);
-    const week = weekStart(day);
+    const week = mondayOf(day);
     tallies.set(week, [...(tallies.get(week) ?? []), tallyOf(f, picks, c)]);
   }
   let weekly = 0;
@@ -215,12 +210,12 @@ export async function freezeDay(sql: Sql, userId: number, day: string): Promise<
 }
 
 /**
- * Freezes each of `days` that pays by these rules (from `max(paidFrom, signup)` to today), oldest first.
+ * Freezes each of `days` that pays by these rules (from `max(LEGACY_FROM, signup)` to today), oldest first.
  */
 export async function freezeDays(sql: Sql, userId: number, days: string[], now: number) {
   const me = await one<{ at: number }>(sql, "SELECT created_at AS at FROM users WHERE id = ?", userId);
   const signup = me ? dayKey(me.at) : dayKey(now);
-  const paid = paidFrom();
+  const paid = LEGACY_FROM;
   const first = paid > signup ? paid : signup;
   const today = dayKey(now);
   for (const day of [...days].sort()) {
@@ -259,7 +254,7 @@ export async function bumpCount(
  * ponytail: `world` calls this for the bench, the fountain, the paper, and coffee drunk in the Tavern.
  */
 export async function questEvent(sql: Sql, userId: number, kind: unknown, key: string, now: number) {
-  if (!TAVERN || !isCountKind(kind)) return false;
+  if (!isCountKind(kind)) return false;
   return (await bumpCount(sql, userId, dayKey(now), kind, key)) !== null;
 }
 
@@ -267,7 +262,7 @@ export async function questEvent(sql: Sql, userId: number, kind: unknown, key: s
 export async function questBoard(sql: Sql, userId: number, now: number): Promise<QuestBoard> {
   const today = dayKey(now);
   const picks = await freezeDay(sql, userId, today);
-  const week = weekStart(today);
+  const week = mondayOf(today);
   const data = (await loadQuestData(sql, { [userId]: week })).get(userId) ?? noQuestData();
   const f = data.facts.get(today) ?? EMPTY_DAY;
   const c = data.counts.get(today) ?? EMPTY_COUNTS;
@@ -286,7 +281,7 @@ export async function questBoard(sql: Sql, userId: number, now: number): Promise
 
 /** Daily quests someone has cleared since these rules began, for the `helper` badge. */
 export async function questsCleared(sql: Sql, userId: number): Promise<number> {
-  const data = (await loadQuestData(sql, { [userId]: paidFrom() })).get(userId);
+  const data = (await loadQuestData(sql, { [userId]: LEGACY_FROM })).get(userId);
   if (!data) return 0;
   let n = 0;
   for (const [day, picks] of data.picks) {

@@ -1,8 +1,8 @@
 /**
  * Company merch: a tee, a hoodie, a cap and a mug in a company's colours (its brand's roof and plaque, or a
  * pair picked by its id) with its initials, or the 8x6 print its people drew. Ports web/src/art/merch.ts:
- * `merchColours` is the same palette logic, `merchPrintTexture` / `merchShirtTexture` are textures for the
- * avatar's torso and `merchProp` is the piece on its own (the bag, the shop, the floor).
+ * `merchColours` is the same palette logic, `merchPrintTexture` the print and `merchProp` is the piece on its own
+ * (the bag, the shop, the floor).
  */
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
@@ -17,7 +17,7 @@ export interface MerchCompany {
   merch?: { main: string; accent: string; rows: string[] } | null;
 }
 
-export interface MerchColours {
+interface MerchColours {
   main: string;
   shade: string;
   accent: string;
@@ -39,7 +39,7 @@ const PAIRS: [string, string][] = [
   ["#1f2a24", "#3ddc84"],
 ];
 
-export function merchColours(c: MerchCompany): MerchColours {
+function merchColours(c: MerchCompany): MerchColours {
   const initials = initialsOf(c.name);
   if (c.merch) {
     const { main, accent, rows } = c.merch;
@@ -52,30 +52,12 @@ export function merchColours(c: MerchCompany): MerchColours {
 }
 
 /** The print: the drawing where there is one, else the initials in the accent. Transparent around it. */
-export function merchPrintTexture(c: MerchCompany): THREE.CanvasTexture {
+function merchPrintTexture(c: MerchCompany): THREE.CanvasTexture {
   const m = merchColours(c);
   return canvasTexture(8, 6, (g) => {
     const p = new Pen(g);
     if (m.design) p.grid(m.design, { a: m.accent, w: C.white, k: C.ink });
     else p.text(m.initials, Math.round(4 - (m.initials.length * 4 - 1) / 2), 0, m.accent);
-  });
-}
-
-/** The front of a tee on a 16x16 texture (the torso map): the company's colour, a collar line, the print on the chest. */
-export function merchShirtTexture(c: MerchCompany, hoodie = false): THREE.CanvasTexture {
-  const m = merchColours(c);
-  return canvasTexture(16, 16, (g) => {
-    const p = new Pen(g);
-    p.rect(0, 0, 16, 16, m.main);
-    p.rect(0, 15, 16, 1, m.shade);
-    if (hoodie) {
-      p.rect(5, 0, 6, 1, m.shade);
-      p.px(6, 1, C.white);
-      p.px(9, 1, C.white);
-      p.rect(4, 11, 8, 1, m.shade);
-    } else p.rect(6, 0, 4, 1, m.shade);
-    if (m.design) p.grid(m.design, { a: m.accent, w: C.white, k: C.ink }, 4, 3);
-    else p.text(m.initials, Math.round(8 - (m.initials.length * 4 - 1) / 2), 4, m.accent);
   });
 }
 

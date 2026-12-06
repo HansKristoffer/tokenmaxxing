@@ -6,23 +6,15 @@
 // the stone it fills). Gap is how far apart the two planes are, in world units along the normal: 0 is a certain fight;
 // a few thousandths of a unit can fight too where the depth buffer is coarse (the desktop app's WebKit) or far away.
 // Pieces of one mesh next to each other are not reported, nor faces that point down (the camera is always above).
-import type { RoomId } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 // kit.ts records where each piece was made only while this is set, which is what lets the report name a file and line.
 (globalThis as { __traceSrc?: boolean }).__traceSrc = true;
-// Some views import the net client, which reads where the page is served from.
-Object.assign(globalThis.location, {
-  origin: "http://localhost",
-  href: "http://localhost/",
-  protocol: "http:",
-  host: "localhost",
-});
 // Dynamic so that it runs after installHeadlessGlobals(); a static import would be hoisted above it.
-const { loadAllSlices } = await import("../src/render3d/perf/headless.ts");
-await loadAllSlices();
+const { buildSampleRoom, loadSampleWorld, SAMPLE_ROOMS } = await import("../src/render3d/perf/headless.ts");
+await loadSampleWorld();
 
 const args = process.argv.slice(2);
 const flag = (n: string) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3);
@@ -269,53 +261,9 @@ function scan(tris: Tri[]): Finding[] {
   return [...found.values()];
 }
 
-// The real scenes are imported after installHeadlessGlobals() for the same reason as the loader above.
-const { mapOf } = await import("@tokenmaxxing/core/world.ts");
-const { setTown, plotId } = await import("@tokenmaxxing/core/maps.ts");
-const { setHq, setOffice, doorsFor } = await import("@tokenmaxxing/core/office.ts");
-const { SHOP_ROOM } = await import("@tokenmaxxing/core/shoprooms.ts");
-const { buildRoom, prepareRoom } = await import("../src/render3d/rooms/rooms.ts");
-await import("../src/render3d/rooms/room-loaders.ts");
-await import("../src/render3d/town/room-town.ts");
-await import("../src/render3d/rooms/room-skin.ts");
-await import("../src/render3d/rooms/room-furnished.ts");
-await import("../src/render3d/dungeon/room-dungeon.ts");
-
-// One company per house tier, on free plots of the town.
-const tokens = [0, 2e6, 6e7, 8e8, 1.2e10, 4e11];
-const companies = tokens.map((t, i) => {
-  // Tiers 0 to 2 take one row of plots and tiers 3 to 5 another.
-  const isFrontRow = i < 3;
-  return {
-    id: i + 1,
-    name: `Co ${i + 1}`,
-    plot: plotId(isFrontRow ? i : i - 3, isFrontRow ? -1 : 2),
-    members: 3 + i * 4,
-    todayTokens: t / 30,
-    tokens30d: t,
-    website: null,
-    brand: i % 2 ? { color: "#d94f4f", roof: "#8a3030", logo: null } : null,
-    deskFleet: i % 4,
-  };
-});
-setTown(companies.map((c) => c.plot));
-const doors = doorsFor(
-  Array.from({ length: 9 }, (_, i) => ({ userId: i + 1, name: `P${i + 1}`, open: i % 3 !== 0, slot: i })),
-);
-setHq(1, doors);
-setOffice(1, 1, {});
-setOffice(2, 2, { wall: "#cfe0ee", floor: "#9a7b55" });
-
-const scenarios: { name: string; id: RoomId }[] = [
-  { name: "town", id: "town" },
-  { name: "inn", id: "inn" },
-  { name: "upstairs", id: "upstairs" },
-  { name: "basement", id: "basement" },
-  { name: "dungeon", id: "dungeon" },
-  { name: "hq (floor + hallways)", id: "hq:1" },
-  { name: "office, first size", id: "office:1" },
+const scenarios: { name: string; id: string }[] = [
+  ...Object.entries(SAMPLE_ROOMS).map(([name, id]) => ({ name, id })),
   { name: "office, grown, with decor", id: "office:2" },
-  ...Object.values(SHOP_ROOM).map((id) => ({ name: id, id })),
 ];
 
 // Coplanar-first, then by area, so the worst fights are at the top of each room's list.
@@ -329,9 +277,8 @@ for (const sc of picked) {
   const t0 = performance.now();
   let tris: Tri[];
   try {
-    await prepareRoom(sc.id);
-    // The clock is fixed at 13:00 in Copenhagen (780 minutes), so every run builds the same room.
-    const view = buildRoom(sc.id, { map: mapOf(sc.id), companies, minutes: () => 780 });
+    // The sample world's clock is fixed, so every run builds the same room.
+    const view = buildSampleRoom(sc.id);
     // --blocks: as the High tier draws it (the Voxel style swaps each smooth primitive for its block).
     if (args.includes("--blocks")) {
       const { blockify } = await import("../src/render3d/kit/blocky.ts");
@@ -358,4 +305,6 @@ for (const sc of picked) {
 }
 const out = flag("json");
 if (out) await Bun.write(out, JSON.stringify(all, null, 1));
+// The net client the rooms import keeps retrying a server that isn't there.
+process.exit(0);
 process.exit(0);

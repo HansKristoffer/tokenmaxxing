@@ -1,52 +1,60 @@
-import type { GameMap, MapId, SeatKind } from "@tokenmaxxing/core/maps.ts";
+import type { GameMap, SeatKind } from "@tokenmaxxing/core/maps.ts";
 import { PASSAGE_W } from "@tokenmaxxing/core/office.ts";
 import { SHOP_IDS, SHOP_ROOM, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
 import { companyOfRoom, type RoomId } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
+import { world } from "../../game/world.ts";
+import { hud } from "../../store.ts";
 import { DUNGEON_ASSETS } from "../dungeon/dungeon3d.ts";
-import { beginTickScope, endTickScope, glow, Model, painted, planks } from "../kit/kit.ts";
+import { disposeObject } from "../engine/dispose.ts";
+import { placedIn } from "../furniture/placed.ts";
+import { glow, Model, painted, planks, withTicks } from "../kit/kit.ts";
 import { beginLanScope, endLanScope } from "../kit/livescreen.ts";
 import { forgetShopRoom, type ShopRoom, shopRoom } from "../shops/catalog.ts";
 import type { MarketSlots } from "../shops/market-slots.ts";
 import { setPropsNight } from "../town/props.ts";
-import { type BasementScene, dimBasement } from "./basement3d.ts";
-import { exitPlate, exitStairs } from "./exits3d.ts";
-import { buildHq, directoryBoard, type Hq } from "./hq3d.ts";
-import { Room, WALL_T } from "./room.ts";
-import type { TavernRoom } from "./tavern3d.ts";
-import { buildRoomSkin, type RoomSkin, WorldRoom } from "./world.ts";
-import "./world-rooms.ts";
-import { world } from "../../game/world.ts";
-import { disposeObject } from "../engine/dispose.ts";
-import { placedIn } from "../furniture/placed.ts";
+import { type BasementScene, buildBasement, dimBasement } from "./basement3d.ts";
 import { DeskSetups } from "./desk-setups.ts";
 import { ExitMarkers } from "./exit-markers.ts";
+import { exitPlate, exitStairs } from "./exits3d.ts";
 import { hallwayTiles, houseOffset, housePassage } from "./hq-layout.ts";
+import { buildHq, directoryBoard, type Hq } from "./hq3d.ts";
+import { buildJulemarkedRoom } from "./julemarked3d.ts";
 import { liveBasement, liveTavern } from "./live.ts";
 import { PokerEvents } from "./poker-events.ts";
+import { Room, WALL_H, WALL_T } from "./room.ts";
 import {
   kindOfRoom,
   type LiveFrame,
   type RoomCtx,
+  type RoomSkin,
   type RoomView,
   registerRoom,
   SEAT_Y,
-  withTicks,
 } from "./rooms.ts";
-import { RouletteEvents } from "./roulette-events.ts";
 import { TavernEvents } from "./tavern-events.ts";
+import { buildDormRoom, buildTavernRoom, type TavernRoom } from "./tavern3d.ts";
 import { wallEase } from "./walls.ts";
 
 /**
- * The hand-built rooms (`world-rooms.ts`): the Tavern and the dorm, the basement, the four shops, the
- * company house and the offices, each built from the core map of the room the server says we are in (so the
- * tiles, doors, seats and displays are the game's own). The slices register their tile art at load.
+ * The hand-built rooms: the Tavern and the dorm, the basement, the shops, the Julemarked and the company house,
+ * each drawn over the core map of the room the server says we are in (so the tiles, doors, seats and displays are
+ * the game's own).
  */
-const WALL_H = 2.6;
+
+/** Where a hand-built `Room` sits on its map: the two wall rows on top and one column at the left are its own. */
+const INSET: [number, number] = [1, 2];
+
+/** A hand-built room as a skin on its map. */
+const inset = <T extends { room: Room }>(made: T): RoomSkin => ({
+  group: made.room.group,
+  offset: INSET,
+  facing: (v) => made.room.facing(v),
+});
 
 /** What a room builder hands back besides the picture. */
-export interface SkinParts {
+interface SkinParts {
   /** Once a frame: the real game's data on the room's boards (`live.ts`). */
   live?: (t: number) => void;
   /** Once a frame, after the people: the real game's events in the room (the Tavern's jukebox sign). */
@@ -93,32 +101,28 @@ function seatYaws(group: THREE.Group, extra: unknown): { x: number; z: number; y
   return out;
 }
 
-/** The room as a `RoomView`: the world room's group, its walls that lower, and the tick functions it registered. */
+/** The room as a `RoomView`: the skin on its map, its walls that lower, and the tick functions it registered. */
 export function viewOf(
   id: string,
   map: GameMap,
-  room: WorldRoom,
+  skin: RoomSkin,
   ticks: ((t: number) => void)[],
   parts: SkinParts,
   view = Math.max(7, Math.min(12, Math.max(map.width * 0.5, map.height * 0.75))),
-): RoomView & { parts: SkinParts; room: WorldRoom } {
+): RoomView {
   const W = map.width;
   const D = map.height;
   const group = new THREE.Group();
-  group.add(room.group);
+  skin.group.position.set(skin.offset[0], 0, skin.offset[1]);
+  group.add(skin.group);
   // The pulsing ring on every exit's threshold while you are near it.
   const markers = new ExitMarkers(map, (tx, ty) => [tx - map.x0 + 0.5, ty - map.y0 + 0.5]);
   group.add(markers.group);
   let yaws: ReturnType<typeof seatYaws> | null = null;
 
-  // The static batching of the renderer's stage does the merging; the room's own flag would batch twice.
-  room.group.userData.bake = false;
-
   return {
     id,
     group,
-    room,
-    parts,
     keepers: parts.keepers,
     shop: parts.shop,
     lights: parts.lights ?? (parts.dim ? dimBasement : undefined),
@@ -146,14 +150,13 @@ export function viewOf(
     tick(t, _dt, toward) {
       for (const f of ticks) f(t);
       parts.live?.(t);
-      room.facing(toward);
+      skin.facing?.(toward);
     },
     frame(f) {
       markers.update(f.me, f.t);
       parts.frame?.(f);
     },
     onToss: parts.onToss,
-    signs: () => [],
     night: (on) => setPropsNight(on),
     dispose() {
       parts.end?.();
@@ -165,21 +168,27 @@ export function viewOf(
   };
 }
 
-/** A world room from `skin` (or tile by tile when null), with the ticks its builders registered. */
-export function worldRoom(mapId: MapId, map: GameMap, skin: () => RoomSkin | null) {
-  const scope = beginTickScope();
+/** Builds a room's skin, with the ticks its builders registered and what lets go of the LAN party it listens to. */
+export function skinned<T>(make: () => T) {
   beginLanScope();
-  const built = withTicks(() => new WorldRoom(mapId, map, skin()));
-  const free = endLanScope();
-  endTickScope(scope, built.value.group);
-  return { ...built, free };
+  const built = withTicks(make);
+  return { ...built, free: endLanScope() };
 }
 
-/** A room with a skin of its own (`world-rooms.ts`), or drawn tile by tile when it has none. */
+const SKINS = {
+  inn: buildTavernRoom,
+  upstairs: buildDormRoom,
+  basement: buildBasement,
+};
+
+/** The Tavern, the dorm above it and the basement. */
 function buildSkinned(id: RoomId, ctx: RoomCtx): RoomView {
-  const mapId = kindOfRoom(id) as MapId;
-  const built = worldRoom(mapId, ctx.map, () => buildRoomSkin(mapId));
-  const extra = built.value.skin?.extra ?? null;
+  const mapId = kindOfRoom(id) as keyof typeof SKINS;
+  const built = skinned(() => {
+    const extra = SKINS[mapId]();
+    return { ...inset(extra), extra };
+  });
+  const extra = built.value.extra;
   const parts: SkinParts = { extra, keepers: new Set(), dim: mapId === "basement", free: built.free };
 
   if (mapId === "inn") {
@@ -197,15 +206,12 @@ function buildSkinned(id: RoomId, ctx: RoomCtx): RoomView {
     const basement = extra as BasementScene;
     parts.live = liveBasement(basement);
     const poker = new PokerEvents(basement.poker);
-    const roulette = new RouletteEvents(basement.roulette);
     parts.frame = (f) => {
       poker.update(f);
-      roulette.update(f);
+      // The wheel and ball play each spin the server rolled; the step is capped so one long frame does not jump it.
+      basement.roulette?.show(hud.get().roulette, Date.now(), Math.min(f.dt, 0.1));
     };
-    parts.end = () => {
-      poker.dispose();
-      roulette.dispose();
-    };
+    parts.end = () => poker.dispose();
   }
 
   return viewOf(id, ctx.map, built.value, built.ticks, parts);
@@ -213,9 +219,9 @@ function buildSkinned(id: RoomId, ctx: RoomCtx): RoomView {
 
 /** The Julemarked's courtyard: a skinned room under the open sky (weather, snow, the sun's day). */
 function buildJulemarked(id: RoomId, ctx: RoomCtx): RoomView {
-  const built = worldRoom("julemarked", ctx.map, () => buildRoomSkin("julemarked"));
+  const built = skinned(buildJulemarkedRoom);
   return viewOf(id, ctx.map, built.value, built.ticks, {
-    extra: built.value.skin?.extra ?? null,
+    extra: null,
     keepers: new Set(),
     outdoors: true,
     free: built.free,
@@ -226,9 +232,7 @@ function buildJulemarked(id: RoomId, ctx: RoomCtx): RoomView {
 function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
   const shop = shopOfRoom(id)!;
   forgetShopRoom(shop);
-  const mapId = SHOP_ROOM[shop] as MapId;
-  const built = worldRoom(mapId, ctx.map, () => buildRoomSkin(mapId));
-  dropSceneLabels(shopRoom(shop).shopkeeper.root);
+  const built = skinned(() => inset(shopRoom(shop)));
   const botId = SHOPKEEPER_BOT[shop];
   // Torvehallen's shelves and cases show what players have on display (`hud.market`), drawn by its live layer.
   const market = shop === "market" ? (shopRoom(shop).extra as { slots: MarketSlots }).slots : null;
@@ -252,22 +256,8 @@ function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
   );
 }
 
-/**
- * A shop's builder names its shopkeeper and gives them a plate and a bubble of their own (painted quads on the
- * keeper). The people layer draws both for everyone else, so the builder's go.
- */
-function dropSceneLabels(keeper: THREE.Object3D): void {
-  for (const o of [...keeper.children]) {
-    const map =
-      o instanceof THREE.Sprite || o instanceof THREE.Mesh
-        ? (o.material as THREE.MeshBasicMaterial).map
-        : null;
-    if (map instanceof THREE.CanvasTexture) o.removeFromParent();
-  }
-}
-
 /** The core bot behind each shop's counter. */
-export const SHOPKEEPER_BOT: Record<(typeof SHOP_IDS)[number], number> = {
+const SHOPKEEPER_BOT: Record<(typeof SHOP_IDS)[number], number> = {
   furniture: -5,
   clothes: -6,
   barber: -7,
@@ -287,7 +277,6 @@ const SHOP_VIEW: Partial<Record<(typeof SHOP_IDS)[number], number>> = {
 /** The company house, with its dropped furniture and posters and the company's desk fleet and colours. */
 function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
   const company = ctx.companies.find((c) => c.id === companyOfRoom(id));
-  const scope = beginTickScope();
   const passage = housePassage(ctx.map);
   const built = withTicks(() =>
     buildHq({
@@ -297,7 +286,6 @@ function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
     }),
   );
   const hq = built.value;
-  endTickScope(scope, hq.room.group);
   // The stairs up to the common room, in the south wall (`u`): on the floor tile in front of it.
   for (const [sx, sy] of ctx.map.find("u")) {
     const [rx, rz] = hq.tile(sx, sy);
@@ -331,11 +319,9 @@ function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
       hq.room.facing(v);
       halls.facing(v);
     },
-    extra: hq,
   };
-  const room = new WorldRoom("hq", ctx.map, skin);
-  const desks = new DeskSetups(ctx.map, hq.room.placed, [1, 2]);
-  return viewOf(id, ctx.map, room, built.ticks, {
+  const desks = new DeskSetups(ctx.map, hq.room.placed, INSET);
+  return viewOf(id, ctx.map, skin, built.ticks, {
     extra: hq,
     keepers: new Set(),
     frame: (f) => {
@@ -507,7 +493,6 @@ function buildHallways(map: GameMap, hq: Hq) {
 registerRoom("inn", buildSkinned);
 registerRoom("upstairs", buildSkinned);
 registerRoom("basement", buildSkinned);
-registerRoom("dungeon", buildSkinned);
 registerRoom("julemarked", buildJulemarked);
 registerRoom("hq", buildHouse);
 for (const shop of SHOP_IDS) registerRoom(SHOP_ROOM[shop], buildShop);

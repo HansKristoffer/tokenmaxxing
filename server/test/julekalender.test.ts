@@ -3,20 +3,15 @@ import { DOORS } from "@tokenmaxxing/core/december.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { bag, wallet } from "../src/town/coins.ts";
 import { calendar, openDoor } from "../src/town/julekalender.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Noon in Copenhagen (winter time, UTC+1) on `day` December. */
 const dec = (day: number, year = 2026) => Date.UTC(year, 11, day, 11);
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  await sql.execute(
-    "INSERT INTO users (id, name, look, created_at) VALUES (1, 'u1', '{}', ?)",
-    Date.UTC(2026, 0, 1),
-  );
+  sql = (await townDb()).sql;
+  await addUser(sql, 1, { createdAt: Date.UTC(2026, 0, 1) });
 });
 
 test("today's door opens once, with its coins or its item, and never again", async () => {

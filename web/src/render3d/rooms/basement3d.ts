@@ -4,15 +4,16 @@
  * board, two wall terminals, PC desks, server racks, a neon sign, foosball, vending machine, sofa, stairs;
  * a LAN-party mode and the dim lighting. `buildBasement()` lays them out like the 2D map.
  */
+
+import { pokerChairs, pokerTable, rouletteSpots } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
-import { pokerChairs, pokerTable } from "@tokenmaxxing/core/pokertable.ts";
-import { rouletteSpots } from "@tokenmaxxing/core/roulettetable.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import { canvasTexture, codeScreen, glow, Model, seeded, ticks, tint, type V3 } from "../kit/kit.ts";
 import {
   type BoardRow,
+  cut,
   lanParty,
   liveScreen,
   onLanParty,
@@ -54,9 +55,9 @@ const flick = (t: number, seed: number): number =>
   (Math.sin(t * 1.3 + seed * 5) > 0.97 ? 0.3 : 0);
 
 export const CABINET_GAMES = ["spr", "hype", "dice", "sprint", "tokenmaxxing"] as const;
-export type CabinetGame = (typeof CABINET_GAMES)[number];
+type CabinetGame = (typeof CABINET_GAMES)[number];
 /** Each game's marquee name and glow (2D: `CABINET_NAME`, `CABINET_GLOW`). */
-export const CABINET: Record<CabinetGame, { label: string; hex: string; rgb: string }> = {
+const CABINET: Record<CabinetGame, { label: string; hex: string; rgb: string }> = {
   spr: { label: "TRAIL", hex: "#ff5a5a", rgb: "255,90,90" },
   hype: { label: "STACK", hex: "#5ac8ff", rgb: "90,200,255" },
   dice: { label: "CACHE", hex: "#ffd65a", rgb: "255,214,90" },
@@ -183,7 +184,7 @@ const cabinet = (game: CabinetGame, i: number) => (): Model => {
   return model;
 };
 
-export interface BigScreen extends Model {
+interface BigScreen extends Model {
   /** Paints the livestream: live rows, "+N more", the empty state, or a bracket. */
   show: (feed: ScreenFeed) => void;
 }
@@ -231,7 +232,7 @@ export interface BoardPairing {
   b: string | null;
   winner: "a" | "b" | null;
 }
-export interface TournamentBoardView {
+interface TournamentBoardView {
   /** Rounds, first to last (the last has one match). Absent: the chalk sketch of a bracket. */
   rounds?: BoardPairing[][] | null;
   champion?: string | null;
@@ -302,17 +303,12 @@ function paintBoard(g: CanvasRenderingContext2D, w: number, h: number, view: Tou
         const won = pairing.winner === side;
         g.fillStyle = won ? "#ffd75a" : CHALK;
         g.globalAlpha = name ? 1 : 0.4;
-        g.fillText(cutText(g, name ?? "…", colW - 8), r * colW + 4, y);
+        g.fillText(cut(g, name ?? "…", colW - 8), r * colW + 4, y);
         g.globalAlpha = 1;
         g.fillRect(r * colW + 3, y + h * 0.045, colW - 8, 1);
       }
     }
   }
-}
-
-function cutText(g: CanvasRenderingContext2D, text: string, maxW: number): string {
-  while (text.length > 2 && g.measureText(text).width > maxW) text = `${text.slice(0, -2)}…`;
-  return text;
 }
 
 /** A crown that turns over the board once there is a champion. */
@@ -352,7 +348,7 @@ const tournamentBoard = (): TournamentBoard => {
       g.font = `700 ${h * 0.62}px 'Trebuchet MS', Arial, sans-serif`;
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText(cutText(g, `👑 ${name}`, w - 8), w / 2, h / 2 + 1);
+      g.fillText(cut(g, `👑 ${name}`, w - 8), w / 2, h / 2 + 1);
     },
     { px: 64, frame: C.woodDark, lift: 0.88 },
   );
@@ -533,7 +529,7 @@ const tile = (
 
 const reuse = (id: string): (() => Model) => assetById.get(id)!.build;
 
-export const BASEMENT_ASSETS: readonly Asset[] = [
+const BASEMENT_ASSETS: readonly Asset[] = [
   ...CABINET_GAMES.map((g, i) => tile(`C:${g}`, `${CABINET[g].label} cabinet`, 1, 1, cabinet(g, i))),
   tile("E", "Big screen", 6, 1, bigScreen),
   tile("M", "Wall terminal (leaderboard)", 1, 1, terminal("board")),

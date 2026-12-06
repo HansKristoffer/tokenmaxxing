@@ -7,10 +7,11 @@ import { festiveNow } from "./festive.ts";
 import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, sign } from "./labels.ts";
+import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
 
 /**
- * The festive theme's named NPC in town (`FESTIVE_NPC`, `core/src/festive.ts`): there while the theme is, drawn
+ * The festive theme's named NPC in town (`FestiveDef.npc`, `core/src/festive.ts`): there while the theme is, drawn
  * from its sprite (`art/festive-npc.ts`), named over its head, calling out to anyone near, and answering E (or a
  * click) with its next line in the dialog. The 3D town does the same (`render3d/town/festive-npc3d.ts`). Both ask
  * `festiveNpcNow()`, so the setting and the pins reach it.
@@ -34,7 +35,7 @@ export function talkToFestiveNpc(): void {
   hud.set({ dialog: `${n.name}: ${n.lines[turn++ % n.lines.length]}` });
 }
 
-export function drawFestiveNpc({ g, items, labels, toScreen, now, dpr }: Frame): void {
+function drawFestiveNpc({ g, items, labels, toScreen, now, dpr }: Frame): void {
   const n = festiveNpcNow();
   const id = festiveNow()?.id;
   if (!n || !id) return;
@@ -64,3 +65,14 @@ export function drawFestiveNpc({ g, items, labels, toScreen, now, dpr }: Frame):
       bubble(g, hx, top - h - 2 * dpr, n.lines[Math.floor(now / 6000) % n.lines.length]!, dpr, 1000);
   });
 }
+
+export const festiveNpc: TownEvent = {
+  draw: drawFestiveNpc,
+  blocks: festiveNpcAt,
+  avoid: "always",
+  interact: (x, y) => {
+    if (!festiveNpcAt(x, y)) return false;
+    talkToFestiveNpc();
+    return true;
+  },
+};

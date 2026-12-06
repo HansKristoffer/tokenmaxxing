@@ -1,10 +1,11 @@
 import { type Pumpkin, pumpkinSpots } from "@tokenmaxxing/core/halloween.ts";
-import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { candlesLit, pumpkinsOutNow } from "../../game/halloween.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
+import type { LayerCtx } from "./seasonal3d.ts";
 
 const ORANGE = "#e8772a";
 const RIB = "#c25a1c";
@@ -44,7 +45,7 @@ export class Pumpkins {
   private readonly faces = new THREE.MeshBasicMaterial({ color: HOLLOW });
   private lit = false;
 
-  constructor(map: GameMap, toWorld: (tx: number, ty: number) => [number, number]) {
+  constructor({ map, toWorld }: LayerCtx) {
     this.group.name = "pumpkins";
     this.pumpkins = pumpkinSpots(map);
 
@@ -77,7 +78,7 @@ export class Pumpkins {
     this.group.visible = false;
   }
 
-  update(now: number): void {
+  update({ now }: LiveFrame): void {
     this.group.visible = this.pumpkins.length > 0 && pumpkinsOutNow();
     if (!this.group.visible) return;
     const lit = candlesLit(now);

@@ -1,7 +1,7 @@
 import { COP_ID } from "@tokenmaxxing/core/cop.ts";
 import { auraOf } from "@tokenmaxxing/core/dances.ts";
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
-import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { SNEEZE_MS } from "@tokenmaxxing/core/sky.ts";
 import { hasPolse } from "@tokenmaxxing/core/street.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
@@ -13,9 +13,11 @@ import { petwearRank } from "../../art/prestige-petwear.ts";
 import { type Chill, chillOf, SNEEZE_TEXT, sneezeJolt, sneezeOf, wearsScarf } from "../../game/cold.ts";
 import { battlers, danceOf } from "../../game/dance.ts";
 import { BURST_MS } from "../../game/emoji.ts";
+import { STOOL_Y, seatPose } from "../../game/gamefx.ts";
 import { LABEL_FAR } from "../../game/near.ts";
 import { followPet, prunePets, reactionOf } from "../../game/pets.ts";
 import { type Lap, racing } from "../../game/race.ts";
+import { RAID_SEAT_Y } from "../../game/raidfx.ts";
 import { raidPet, seatedAt } from "../../game/raidseat.ts";
 import { weatherNow } from "../../game/sky.ts";
 import { jitter, tremorPhase } from "../../game/tremor.ts";
@@ -28,10 +30,9 @@ import {
   WARP_MS,
   world,
 } from "../../game/world.ts";
-import { prestigeOf } from "../../hud/prestige-badge.ts";
+import { CopWatch, ShowcaseCache } from "../../game/world-logic.ts";
 import { town } from "../../net.ts";
 import { hud } from "../../store.ts";
-import { RAID_SEAT_Y } from "../dungeon/raidfx.ts";
 import { declutterTags } from "../engine/declutter.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { Burst, type Overlay } from "../engine/overlay.ts";
@@ -39,8 +40,6 @@ import { Model } from "../kit/kit.ts";
 import { type Pet3D, petFrom2D } from "../pets/pets3d.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 import { BreathPool, neckOf, scarf } from "../town/cold3d.ts";
-import { STOOL_Y, seatPose } from "../town/gamefx.ts";
-import { CopWatch, ShowcaseCache } from "../town/world-logic.ts";
 import { Aura } from "./aura3d.ts";
 import { Avatar as Avatar3D } from "./avatar.ts";
 import { CopGear } from "./cop3d.ts";
@@ -175,8 +174,6 @@ export class Entities {
   readonly group = new THREE.Group();
   private readonly rigs = new Map<number, Rig>();
   private frame = 0;
-  /** New meshes were added (a person, a pet): the renderer swaps them for blocks. */
-  dirty = false;
   /** A try-on: the look shown on the local player in place of their saved one (the shops' fitting room). */
   private fitting: Look2D | null = null;
   /** Reduce motion: the siren glows steadily. */
@@ -254,9 +251,8 @@ export class Entities {
 
   private create(a: GameAvatar, view: RoomView): Rig {
     const look = lookFrom2D(this.lookOf(a.info), { level: a.info.level });
-    if (a.info.id === COP_ID) look.job = "officer";
-    const avatar = new Avatar3D(look, "voxel");
-    this.dirty = true;
+    if (a.info.id === COP_ID) look.officer = true;
+    const avatar = new Avatar3D(look);
     const root = new THREE.Group();
     root.add(avatar.root);
     this.group.add(root);
@@ -669,7 +665,6 @@ export class Entities {
       model.root.scale.setScalar(PET_SCALE);
       root.add(model.root);
       this.group.add(root);
-      this.dirty = true;
       r.pet = { model, root, sig, x: r.x, z: r.z, yaw: 0, moving: false, placed: false };
     }
     const owner = ownerOfOffice(world.room);
@@ -771,7 +766,7 @@ export class Entities {
     // The name tag: name, level, rarity ring, company; yours is left off, you know who you are.
     const company = info.companyId === null ? undefined : world.companies.get(info.companyId);
     const isMe = info.id === world.selfId;
-    const prestige = prestigeOf(info);
+    const prestige = info.prestige ?? NO_PRESTIGE;
     if (close && !isMe) void this.showcase.want(info.id, now);
     const pins = isMe ? null : this.showcase.get(info.id);
     const from = r.tagFrom;

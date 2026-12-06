@@ -1,5 +1,5 @@
 // Renders the menu bar icon: the bolt as a black-on-clear template image, so macOS tints it for
-// light and dark menu bars. Run via make-icons.sh.
+// light and dark menu bars. Run: swift make-tray-icon.swift <out.png>.
 import AppKit
 
 let px: CGFloat = 44 // 22 pt at 2x

@@ -9,6 +9,7 @@ import { type Facing, TILE, type WorldGame } from "@tokenmaxxing/core/world.ts";
 import { lerp } from "hanzio";
 import { C } from "../art/palette.ts";
 import type { Frame } from "./frame.ts";
+import { startLineSpan } from "./gamefx.ts";
 import { gamesOf, world } from "./world.ts";
 
 export interface Lap {
@@ -69,10 +70,16 @@ export function racing(id: number, now: number): Lap | null {
 /** The start line across the lanes: a chequered strip on the paving. */
 export function startLine({ g, items }: Frame, game: WorldGame) {
   if (!live(game)) return;
-  const lanes = game.players.map((p) => lane(game, p));
-  const x = ((PLAZA.left + PLAZA.right) / 2) * TILE + 13;
-  const top = Math.round((PLAZA.top + Math.min(...lanes)) * TILE + 6);
-  const bottom = Math.round((PLAZA.top + Math.max(...lanes)) * TILE + TILE);
+  const span = startLineSpan(
+    PLAZA.left,
+    PLAZA.right,
+    PLAZA.top,
+    game.players.map((p) => lane(game, p)),
+  );
+  if (!span) return;
+  const x = span.x * TILE;
+  const top = Math.round(span.y0 * TILE);
+  const bottom = Math.round(span.y1 * TILE);
   items.push({
     y: (PLAZA.top - 2) * TILE,
     draw: () => {

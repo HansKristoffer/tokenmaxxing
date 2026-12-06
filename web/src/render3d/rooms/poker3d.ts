@@ -1,12 +1,13 @@
 /**
  * The net cafe's poker table as a 3D prop: a stadium of green felt in a padded rail and a wooden rim, on two
- * pedestals. Its size and the way round it are read off the map (`core/pokertable.ts`), so the chairs and the chips
+ * pedestals. Its size and the way round it are read off the map (`core/basement.ts`), so the chairs and the chips
  * always meet. `show()` lays what is going on onto the felt: the board as little face-up cards, each seat's cards,
  * bet and stack as chips, the pot and the dealer's button. Nothing here knows the game's rules.
  */
+
+import { pokerChairs, pokerTable } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { type Card, cardFace } from "@tokenmaxxing/core/poker.ts";
-import { pokerChairs, pokerTable } from "@tokenmaxxing/core/pokertable.ts";
 import { DIRS } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
@@ -24,7 +25,7 @@ export interface PokerScene {
   seats: (PokerSeatScene | null)[];
 }
 
-export interface PokerSeatScene {
+interface PokerSeatScene {
   stack: number;
   /** Put in on this street. */
   bet: number;

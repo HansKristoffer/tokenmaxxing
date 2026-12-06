@@ -1,5 +1,5 @@
-import { ALL_CASE_PIECES, isCasePiece } from "@tokenmaxxing/core/case-furniture.ts";
-import { HOME_PIECES, isHomePiece } from "@tokenmaxxing/core/home.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
+import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import {
   JULE_GATE_BODY,
   JULE_GATE_DOOR,
@@ -8,9 +8,10 @@ import {
   STALL_IDS,
   STALLS,
 } from "@tokenmaxxing/core/julemarked.ts";
-import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { COMPANY_FURNITURE, sideways, turnAt } from "@tokenmaxxing/core/office.ts";
-import { isPoster, posterOf } from "@tokenmaxxing/core/posters.ts";
+import { type GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
+import { COMPANY_FURNITURE, pieceOf, sideways, turnAt, withPieces } from "@tokenmaxxing/core/office.ts";
+import { posterOf } from "@tokenmaxxing/core/posters.ts";
+import { itemById } from "@tokenmaxxing/core/shop.ts";
 import {
   CASE_BOARD_TILE,
   SHOP_DISPLAY_CHAR,
@@ -20,6 +21,7 @@ import {
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { bigScreen, SCREEN_H, SCREEN_TILES, tournamentBoard, wallTerminal } from "./basement.ts";
+import { itemFrame } from "./characters.ts";
 import { counter, windowPane, winsTile } from "./common.ts";
 import { type FancyPiece, fancyPiece, fancySprite } from "./furniture-fancy.ts";
 import { POSTER_H, posterSprite } from "./furniture-posters.ts";
@@ -28,6 +30,7 @@ import { trophyAt } from "./loot.ts";
 import { casePart, marketCase, marketCounter, marketFixture, marketShelf } from "./market.ts";
 import { natCaseBoard, natCounter, natFixture, natShelf } from "./natmarked.ts";
 import { C } from "./palette.ts";
+import { petFrame } from "./pets.ts";
 import { bake, cached, once, type Pen } from "./pixels.ts";
 import { coatStand, fixture, shopCounter, shopDisplay, storefront } from "./shops.ts";
 import {
@@ -581,6 +584,34 @@ export function objectAt(map: GameMap, x: number, y: number): Placed | null {
   return cells[i];
 }
 
+const pieces = new Map<string, HTMLCanvasElement | null>();
+
+/**
+ * A piece's sprite as the world draws it, put down once in an empty office: a poster is its own picture, a
+ * personal office's frame or sign hangs on the top wall, the rest stands on the floor. Null for a piece that is
+ * only floor (a rug).
+ */
+export function pieceSprite(ch: string): HTMLCanvasElement | null {
+  let sprite = pieces.get(ch);
+  if (sprite !== undefined) return sprite;
+  const poster = posterOf(ch);
+  const row = pieceOf(ch)?.wall ? 0 : 1;
+  sprite = poster
+    ? posterSprite(poster.art)
+    : (objectAt(withPieces([{ ch, x: 1, y: row }], MAPS.office), 1, row)?.canvas ?? null);
+  pieces.set(ch, sprite);
+  return sprite;
+}
+
+/** An item as it lies in the bag or on a shelf: a pet as it sits, a piece as the world draws it, else its own sprite. */
+export function itemSprite(id: string): HTMLCanvasElement | null {
+  const item = itemById(id);
+  if (!item) return null;
+  if (item.slot === "pet") return petFrame(item.index, false, false);
+  if (item.slot === "furniture") return pieceSprite(item.id.slice(5));
+  return itemFrame(item);
+}
+
 /** How many tiles of the letter `ch` lie directly left of (x, y). */
 function tilesLeft(map: GameMap, x: number, y: number, ch: string): number {
   let n = 0;
@@ -782,8 +813,8 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       return tilesLeft(map, x, y, ch) % 2 === 0 ? at(ch === "f" ? hearth() : questBoard()) : null;
     default: {
       // A poster: a run of its own character is one picture, from the run's left tile, over the wall.
-      if (isPoster(ch)) {
-        const poster = posterOf(ch)!;
+      const poster = posterOf(ch);
+      if (poster) {
         const w = poster.w ?? 1;
         return tilesLeft(map, x, y, ch) % w === 0 ? at(posterSprite(poster.art), 0, TILE - POSTER_H) : null;
       }
@@ -802,11 +833,11 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
 /** Where on the tile the object's "feet" are, for depth sorting against people. */
 export const sortY = (ch: string): number => {
   // Posters hang behind everyone, like a rug under them.
-  if (isPoster(ch)) return -TILE;
+  if (posterOf(ch)) return -TILE;
   const placement = FANCY.get(ch)?.art.placement;
 
   // A rug lies under everyone, a chandelier hangs over them; a personal office's wall pieces hang behind.
-  const hangsBehind = placement === "wall" && (isHomePiece(ch) || isCasePiece(ch));
+  const hangsBehind = placement === "wall" && pieceOf(ch)?.home;
   if (placement === "flat" || hangsBehind) return -TILE;
   if (placement === "ceiling") return TILE * 4;
   if (ch === JULE_GATE_BODY || ch === JULE_GATE_DOOR || STALL_IDS.some((id) => STALL_CHAR[id] === ch))

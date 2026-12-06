@@ -6,19 +6,20 @@
 // when two cases share a theme. OUT=dir (default /tmp/festive). Needs a local server and Playwright (see lib.mjs).
 //
 // A case is `theme@YYYY-MM-DDTHH:MM` (Copenhagen time; moves the sun with ?sky= and the theme with &day=):
-//   halloween christmas sanktHans nytar paaske befrielsen agustusan   pin that theme (?theme=<id>&day=MM-DDTHH:MM)
+//   <any id in core/src/festive.ts FESTIVE>   pin that theme (?theme=<id>&day=MM-DDTHH:MM)
 //   off@2026-10-31T21:00         ?theme=off, expects none (the control)
 //   clock@2026-11-15T21:00       no pin, the clock alone (?sky=), expects none; add `=halloween` to expect a theme
 //   setting-off@2026-10-31T21:00 no pin, in the window, with the "Seasonal effects" setting off: expects none
-// Default cases: every theme at its evening peak, and the off control.
+// Default cases: every theme on the evening of its holiday, and the off control.
 //
 //   bun scripts/qa/festive.mjs high halloween@2026-10-31T21:00 off@2026-10-31T21:00
 //   OUT=/tmp/seasonal-shots/framework bun scripts/qa/festive.mjs
 import { mkdirSync } from "node:fs";
-import { openGame, playwright, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
+import { FESTIVE } from "../../core/src/festive.ts";
+import { HOLIDAYS } from "../../core/src/holidays.ts";
+import { launch, openGame, ready, signUp, TIERS, toTown, walkTile } from "./lib.mjs";
 
 const args = process.argv.slice(2);
-const TIERS = ["low", "medium", "high", "ultra"];
 // A tier name picks one tier; `both` or nothing runs low and high. Whatever is left names the cases.
 let tiers = ["low", "high"];
 if (TIERS.includes(args[0])) tiers = [args.shift()];
@@ -26,13 +27,10 @@ else if (args[0] === "both") args.shift();
 const cases = args.length
   ? args
   : [
-      "halloween@2026-10-31T21:00",
-      "christmas@2026-12-23T17:00",
-      "sanktHans@2026-06-23T21:00",
-      "nytar@2026-12-31T23:30",
-      "paaske@2026-04-05T18:30",
-      "befrielsen@2026-05-04T21:30",
-      "agustusan@2026-08-17T17:30",
+      ...Object.values(FESTIVE).map((def) => {
+        const [m, d] = HOLIDAYS[def.holiday].date(2026);
+        return `${def.id}@2026-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T21:00`;
+      }),
       "off@2026-10-31T21:00",
     ];
 const out = process.env.OUT ?? "/tmp/festive";
@@ -40,12 +38,12 @@ mkdirSync(out, { recursive: true });
 
 /** `halloween@2026-10-31T21:00=x` -> { kind, iso, want, url } */
 function parse(text) {
-  const m = /^([A-Za-z-]+)@(\d{4}-\d\d-\d\dT\d\d:\d\d)(?:=(halloween|christmas|none))?$/.exec(text);
+  const m = /^([A-Za-z-]+)@(\d{4}-\d\d-\d\dT\d\d:\d\d)(?:=([A-Za-z]+))?$/.exec(text);
   if (!m) throw new Error(`bad case ${text}: want theme@YYYY-MM-DDTHH:MM`);
   const [, kind, iso, explicit] = m;
   const day = iso.slice(5);
   const base = `?sky=${iso}&weather=clear`;
-  const ids = ["halloween", "christmas", "sanktHans", "nytar", "paaske", "befrielsen", "agustusan"];
+  const ids = Object.keys(FESTIVE);
   const table = {
     ...Object.fromEntries(ids.map((id) => [id, [`${base}&theme=${id}&day=${day}`, id]])),
     off: [`${base}&theme=off`, "none"],
@@ -63,18 +61,13 @@ for (const c of parsed) {
   if (parsed.filter((d) => d.kind === c.kind).length > 1) c.name = `${c.kind}-${c.iso.replace(/:/g, "")}`;
 }
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({ headless: true, args: ["--ignore-gpu-blocklist"] });
+const browser = await launch();
 let failed = 0;
 
 for (const tier of tiers) {
   const user = await signUp("f");
   const page = await openGame(browser, user, tier, { viewport: { width: 1100, height: 700 } });
   await ready(page);
-  const go = async (ch) => {
-    const p = (await portals(page)).find((q) => q.ch === ch);
-    if (p) await through(page, p.x, p.y);
-  };
   const fail = (name, why) => {
     failed++;
     console.error(`FAIL ${tier} ${name}: ${why}`);
@@ -109,9 +102,7 @@ for (const tier of tiers) {
     if ((c.want === "none") !== (toast === null)) fail(c.name, `toast is ${JSON.stringify(toast)}`);
     console.log(c.name, d, JSON.stringify(info.f), info.accent, toast);
     // Then in the square, a few seconds on.
-    if ((await room(page)) === "upstairs") await go("d");
-    if ((await room(page)) === "inn") await go("x");
-    if ((await room(page)) !== "town") throw new Error(`in ${await room(page)}, wanted the town`);
+    await toTown(page);
     const spot = await page.evaluate(() => {
       const m = window.__tm.world.map;
       let best = null;

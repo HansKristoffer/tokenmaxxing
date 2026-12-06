@@ -55,6 +55,23 @@ export async function signUp(prefix = "qa", perTurn = 40_000, company = false, a
 /** Playwright, from this repo's devDependencies. */
 export const playwright = () => import("playwright");
 
+/** Headless Chromium with WebGL let through (`--ignore-gpu-blocklist`), plus any `extra` switches. */
+export async function launch(extra = []) {
+  const pw = await playwright();
+  return pw.chromium.launch({
+    headless: true,
+    args: ["--use-angle=metal", "--ignore-gpu-blocklist", ...extra],
+  });
+}
+
+export const TIERS = ["low", "medium", "high", "ultra"];
+
+/** `--name value` from the command line, or `fallback`. */
+export function arg(name, fallback) {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : fallback;
+}
+
 export const graphicsKey = (choice, overrides = {}) =>
   JSON.stringify({ v: 1, choice, overrides, meter: true, detected: null });
 
@@ -164,6 +181,25 @@ export async function through(page, x, y, ms = 20_000) {
   }
   await page.waitForTimeout(1500);
   return room(page);
+}
+
+/** Takes the room's first portal `ch`, if it has one. Returns the new room, or null. */
+export async function enter(page, ch) {
+  const p = (await portals(page)).find((q) => q.ch === ch);
+  return p ? through(page, p.x, p.y) : null;
+}
+
+/** From the dorm or the Tavern, where a new player wakes, out into the town. Throws if it doesn't get there. */
+export async function toTown(page) {
+  if ((await room(page)) === "upstairs") await enter(page, "d");
+  if ((await room(page)) === "inn") await enter(page, "x");
+  if ((await room(page)) !== "town") throw new Error(`in ${await room(page)}, wanted the town`);
+}
+
+/** Opens the game again with `query` ("?sky=…&weather=clear") and waits for the world. */
+export async function reopen(page, query) {
+  await page.goto(`${page.url().split("#")[0].split("?")[0]}${query}`);
+  await ready(page);
 }
 
 /** Screenshots the page with the HUD hidden and measures how many distinct colours the canvas shows. */

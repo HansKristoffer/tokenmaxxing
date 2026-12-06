@@ -18,7 +18,7 @@ import { useHud } from "../store.ts";
 import { useTicker } from "./ui.tsx";
 
 /** One card, face up (`cardFace`), or face down with no card. */
-export function PokerCard({ card, small }: { card?: Card; small?: boolean }) {
+function PokerCard({ card, small }: { card?: Card; small?: boolean }) {
   const cls = `pk-card${small ? " small" : ""}`;
   if (card === undefined) return <span className={`${cls} back`} role="img" aria-label="Card face down" />;
   const { rank, suit, red } = cardFace(card);

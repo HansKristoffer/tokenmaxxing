@@ -6,11 +6,11 @@
  * world's walking, seats and portals all work in them.
  */
 
+import { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
-import { GameMap } from "../data/maps.ts";
 import { disposeObject } from "../engine/dispose.ts";
-import { beginTickScope, dropTickScope, endTickScope, type Model, type TickScope } from "../kit/kit.ts";
+import { type Model, type Tick, ticks, withTicks } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
 import type { Room } from "../rooms/room.ts";
 import { SHOP_BARBER } from "./barber.ts";
@@ -69,19 +69,14 @@ export const forgetShopRoom = (id: ShopId): void => {
   cache.delete(id);
 };
 
+type Interior = ReturnType<ShopSpec["buildInterior"]>;
+
 /**
  * Interiors being built ahead, a slice at a time (`warmShop`), and those finished and waiting for the player to
- * walk in.
+ * walk in, each with the ticks its slices registered: they belong to the room that takes it.
  */
-const warming = new Map<
-  ShopId,
-  {
-    slices: Generator<void, ReturnType<ShopSpec["buildInterior"]>, void>;
-    scopes: TickScope[];
-    dormant: THREE.Group;
-  }
->();
-const warmed = new Map<ShopId, ReturnType<ShopSpec["buildInterior"]>>();
+const warming = new Map<ShopId, { slices: Generator<void, Interior, void>; ticks: Tick[] }>();
+const warmed = new Map<ShopId, { built: Interior; ticks: Tick[] }>();
 
 /**
  * Builds a bit of the shop's interior ahead of the player walking in (one slice per call), when its spec can
@@ -95,36 +90,17 @@ export function warmShop(id: ShopId): boolean {
   if (!spec.slices || warmed.has(id) || cache.has(id)) return true;
   let warm = warming.get(id);
   if (!warm) {
-    warm = { slices: spec.slices(), scopes: [], dormant: new THREE.Group() };
+    warm = { slices: spec.slices(), ticks: [] };
     warming.set(id, warm);
   }
-  const scope = beginTickScope();
-  warm.scopes.push(scope);
-  let step: IteratorResult<void, ReturnType<ShopSpec["buildInterior"]>>;
-  try {
-    step = warm.slices.next();
-  } finally {
-    endTickScope(scope, warm.dormant);
-  }
-  if (step.done) {
-    ownWarmScopes(step.value, warm.scopes);
+  const step = withTicks(() => warm.slices.next());
+  warm.ticks.push(...step.ticks);
+  if (step.value.done) {
     warming.delete(id);
-    warmed.set(id, step.value);
+    warmed.set(id, { built: step.value.value, ticks: warm.ticks });
     return true;
   }
   return false;
-}
-
-/** Hands the scopes that built a warm interior over to its room, so disposing the room drops their work too. */
-function ownWarmScopes(built: ReturnType<ShopSpec["buildInterior"]>, scopes: TickScope[]): void {
-  const root = built.room.group;
-  for (const scope of scopes) scope.root = root;
-
-  const previousDispose = root.userData.onDispose as (() => void) | undefined;
-  root.userData.onDispose = () => {
-    previousDispose?.();
-    for (const scope of scopes) dropTickScope(scope);
-  };
 }
 
 /** A renderer leaving 3D must release unfinished and unused shop interiors too. */
@@ -132,16 +108,16 @@ export function dropWarmedShops(): void {
   const cancelled = new Error("Shop preparation cancelled");
   for (const pending of warming.values()) {
     // Throwing into the generator runs the rest of its build code, which ends in the `cancelled` error we expect.
-    try {
-      pending.slices.throw(cancelled);
-    } catch (error) {
-      if (error !== cancelled) throw error;
-    } finally {
-      for (const scope of pending.scopes) dropTickScope(scope);
-    }
+    withTicks(() => {
+      try {
+        pending.slices.throw(cancelled);
+      } catch (error) {
+        if (error !== cancelled) throw error;
+      }
+    });
   }
   warming.clear();
-  for (const built of warmed.values()) disposeObject(built.room.group);
+  for (const { built } of warmed.values()) disposeObject(built.room.group);
   warmed.clear();
 }
 
@@ -157,19 +133,14 @@ export function shopRoom(id: ShopId): ShopRoom {
   const pending = warming.get(id);
   warming.delete(id);
   if (pending) {
-    const scope = beginTickScope();
-    pending.scopes.push(scope);
-    try {
-      let step = pending.slices.next();
-      while (!step.done) step = pending.slices.next();
-      ahead = step.value;
-      ownWarmScopes(ahead, pending.scopes);
-    } finally {
-      endTickScope(scope, ahead?.room.group ?? pending.dormant);
-    }
+    let step = pending.slices.next();
+    while (!step.done) step = pending.slices.next();
+    ahead = { built: step.value, ticks: pending.ticks };
   }
+  // What animates an interior built ahead goes to the room being built now, as a fresh build's would.
+  if (ahead) ticks.push(...ahead.ticks);
 
-  const built = ahead ?? spec.buildInterior();
+  const built = ahead?.built ?? spec.buildInterior();
   const { room } = built;
 
   // The furniture shop's tiles carry the inset; the others are the room's own.

@@ -6,8 +6,7 @@
  */
 import type * as THREE from "three";
 import { Model } from "../kit/kit.ts";
-import { type Built, DARK, GLINT, joint, put, SIDES, speckle, U } from "./pets3d-night.ts";
-import { eye, Grid, hash, slab } from "./petvox.ts";
+import { type Built, DARK, eye, GLINT, Grid, hash, joint, put, SIDES, slab, speckle, U } from "./petvox.ts";
 
 /** Paints the front-most cell of the column at (x, y) of `g` (a mark on a face), if the column has one. */
 function paintFront(g: Grid, x: number, y: number, color: string): void {

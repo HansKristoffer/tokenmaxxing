@@ -128,8 +128,6 @@ export function parseChatText(raw: unknown): string | null {
   return text.length >= 1 && text.length <= CHAT_MAX_LENGTH ? text : null;
 }
 
-/** Events per sync request. The client sends batches of this size (`core/src/sync/sync.ts`): keep the two equal. */
-export const MAX_EVENTS_PER_REQUEST = 1000;
 /** Clock-skew headroom for events stamped slightly in the future. */
 const MAX_FUTURE_MS = 3_600_000;
 const MAX_ID_LENGTH = 256;

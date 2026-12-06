@@ -226,7 +226,7 @@ export function parseSaved(raw: string | null): Saved {
 }
 
 /** Not saved: what the governor did this session, and the toast about it. */
-export interface Runtime {
+interface Runtime {
   /** The tier auto settled on after slowness; null while it follows detection. */
   governed: Tier | null;
   /** Detection's first guess, before the benchmark has run. */
@@ -314,8 +314,6 @@ export function createGraphics(storage?: Storage, prefersReducedMotion = () => f
     },
   };
 }
-
-export type GraphicsStore = ReturnType<typeof createGraphics>;
 
 /** The OS asks for less motion (the accessibility setting), read now. */
 export const prefersReducedMotion = (): boolean =>

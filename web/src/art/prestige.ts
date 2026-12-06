@@ -11,8 +11,8 @@ import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
  * The prestige tracks' hats, outfits, backs and auras in 2D (`core/src/prestige.ts`), one file a track
- * (`prestige-1.ts` to `prestige-5.ts`). The hats are keyed by item id and merged into `CASE_HATS`, the rest by look
- * index (`PRESTIGE_BASE + rank - 1`) and merged into `wardrobe.ts`'s tables and `case-aura.ts`'s draws.
+ * (`prestige-1.ts` to `prestige-5.ts`). The hats are keyed by item id and listed in `editions.ts`'s `HATS`, the
+ * rest by look index (`PRESTIGE_BASE + rank - 1`) and merged into `wardrobe.ts`'s tables and `case-aura.ts`'s draws.
  */
 const TRACKS: readonly TrackArt[] = [T1, T2, T3, T4, T5];
 const idx = (i: number) => PRESTIGE_BASE + PRESTIGE_TRACKS[i]!.rank - 1;

@@ -5,10 +5,8 @@
  * cases' (`case.ts`) the wearables go through `Look` at their own indices from `PRESTIGE_BASE`, so no range ever
  * meets another, but they are never sold, never in a case and cannot change hands. The art is keyed by the same
  * indices and names: `web/src/art/prestige*.ts` in 2D, `web/src/render3d/people/gear3dPrestige*.ts` in 3D.
- * Design: `docs/prestige.md`.
  */
-import type { CaseItem, CaseSlot } from "./case.ts";
-import type { Rarity } from "./rarity.ts";
+import { type CaseItem, caseItems, casePieces } from "./case.ts";
 
 /** Look indices from here up to `PRESTIGE_BASE + 99`, in a case slot, are prestige rewards: track n is `+ n - 1`. */
 export const PRESTIGE_BASE = 700;
@@ -29,8 +27,6 @@ export const RUN_MILESTONE_COINS: Readonly<Record<number, number>> = {
 
 /** The run level each reward unlocks at. Entering a prestige gives the tag (emblem and title) at once. */
 export const REWARD_LEVEL = { hat: 10, outfit: 20, petwear: 30, back: 40, aura: 50, trophy: 50 } as const;
-
-export type PrestigeSlot = Extract<CaseSlot, "hat" | "outfit" | "back" | "aura">;
 
 export interface PrestigeTrack {
   /** 1 for Prestige I. */
@@ -95,24 +91,6 @@ export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   },
 ];
 
-const item = (
-  track: PrestigeTrack,
-  slot: PrestigeSlot,
-  name: string,
-  rarity: Rarity,
-  blurb: string,
-): CaseItem => ({
-  id: `${slot}.${PRESTIGE_BASE + track.rank - 1}`,
-  slot,
-  index: PRESTIGE_BASE + track.rank - 1,
-  name,
-  price: 0,
-  tradeable: false,
-  rarity,
-  blurb,
-  case: true,
-});
-
 // A catalog reads best one item a line.
 // prettier-ignore
 const NAMES: readonly [hat: string, outfit: string, back: string, aura: string][] = [
@@ -132,19 +110,18 @@ const BLURBS: readonly [hat: string, outfit: string, back: string, aura: string]
   ["Pearl points, each one throwing a different colour of the spectrum.", "Pearl regalia that shows every colour but never the same one twice.", "Wings of folded aurora, green to violet to pink along each feather.", "A column of every colour at once rises round you and splits to rainbow at the top."],
 ];
 
-/** Never reorder or reuse: the ids are in bags. A new track adds its four on the end. */
-export const PRESTIGE_ITEMS: readonly CaseItem[] = PRESTIGE_TRACKS.flatMap((t, i) => [
-  item(t, "hat", NAMES[i]![0], "epic", BLURBS[i]![0]),
-  item(t, "outfit", NAMES[i]![1], "epic", BLURBS[i]![1]),
-  item(t, "back", NAMES[i]![2], "epic", BLURBS[i]![2]),
-  item(t, "aura", NAMES[i]![3], "legendary", BLURBS[i]![3]),
-]);
+const SLOTS = ["hat", "outfit", "back", "aura"] as const;
 
-export const isPrestigeItem = (id: string): boolean => PRESTIGE_ITEMS.some((i) => i.id === id);
-
-/** The track whose wearables sit at look index `index`, if it is one. */
-export const trackAt = (index: number): PrestigeTrack | undefined =>
-  index >= PRESTIGE_BASE && index < PRESTIGE_BASE + 100 ? PRESTIGE_TRACKS[index - PRESTIGE_BASE] : undefined;
+/** The ids are in bags (`core/test/item-ids.test.ts` pins them). Never traded. */
+export const PRESTIGE_ITEMS: readonly CaseItem[] = caseItems(
+  PRESTIGE_BASE,
+  PRESTIGE_TRACKS.flatMap((t, i) =>
+    SLOTS.map(
+      (slot, s) =>
+        [slot, t.rank - 1, NAMES[i]![s]!, slot === "aura" ? "legendary" : "epic", BLURBS[i]![s]!] as const,
+    ),
+  ),
+).map((item) => ({ ...item, tradeable: false }));
 
 /** The tag shown beside a name: "Prestige III · Voidwalker". */
 export const prestigeTag = (rank: number): string => {
@@ -154,3 +131,35 @@ export const prestigeTag = (rank: number): string => {
 
 /** Coins a run level pays (a milestone's replaces the ordinary 10). */
 export const runLevelCoins = (level: number): number => RUN_MILESTONE_COINS[level] ?? RUN_LEVEL_COINS;
+
+/** The trophies' map characters, in saved offices; `core/test/item-ids.test.ts` pins their ids. */
+const TROPHY_CHARS = ["Л", "П", "У", "И", "Ь"] as const;
+
+/**
+ * The trophies as furniture, track n's at n - 1: given into the bag as the run reaches `REWARD_LEVEL.trophy`,
+ * never sold, never traded, and put down only in your own office. Their sprites are `PRESTIGE_TROPHIES` in
+ * `web/src/art/prestige-trophy.ts`, their models `PRESTIGE_TROPHY_ASSETS` in
+ * `web/src/render3d/furniture/prestige3d.ts`.
+ */
+export const PRESTIGE_PIECES = casePieces(
+  PRESTIGE_TRACKS.map((t, i) => [
+    TROPHY_CHARS[i]!,
+    `prestige-trophy-${t.rank}`,
+    t.trophy.name,
+    "legendary",
+    t.trophy.blurb,
+    t.trophy.w,
+  ]),
+);
+
+/** The bag id of a track's trophy (`furn.<ch>`); rank 1 is the first track. */
+export const prestigeTrophyId = (rank: number): string | undefined => {
+  const p = PRESTIGE_PIECES[rank - 1];
+  return p && `furn.${p.ch}`;
+};
+
+/** The trophy items a run of track `rank` has earned at `runLevel` (none before `REWARD_LEVEL.trophy`). */
+export const trophyItems = (rank: number, runLevel: number): string[] => {
+  const id = runLevel >= REWARD_LEVEL.trophy ? prestigeTrophyId(rank) : undefined;
+  return id ? [id] : [];
+};

@@ -2,7 +2,7 @@ import { DOORS, doorDay, doorOn, type Gift, giftLabel } from "@tokenmaxxing/core
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { UserError } from "rivetkit";
 import { all, type Sql, type TxSql } from "../actors/shared.ts";
-import { giveItem, type Kept, ledgerAdd, type Wallet, wallet } from "./coins.ts";
+import { giveItem, ledgerAdd, type Wallet, type WalletCache, wallet } from "./coins.ts";
 
 /**
  * The julekalender's one table: a row per door someone opened, keyed by who and the door's date, so each
@@ -40,7 +40,7 @@ export async function openDoor(
   sql: TxSql,
   userId: number,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ door: number; gift: Gift; notice: string; wallet: Wallet }> {
   const door = doorOn(now);
   if (door === null)

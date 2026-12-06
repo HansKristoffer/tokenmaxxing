@@ -72,10 +72,10 @@ today's tokens next to the ⚡. Choose **Open world** to step into town. The app
   </tr>
 </table>
 
-**And more:** fish the town pond for six catches, with a saved journal and personal bests. Challenge
-anyone to a game in the square (rock-paper-scissors for founders, Liar's Dice,
-a typing race, or **Tokenmaxxing**: who burns the most real tokens in an hour), fight the weekly raid
-bosses with your synced tokens, and visit a statue of whichever model leads LMArena. The town runs on
+**And more:** fish the town pond, with a saved journal and personal bests. Challenge anyone to a game in
+the square (rock-paper-scissors for founders, Liar's Dice, a typing race, or **Tokenmaxxing**: who burns
+the most real tokens in a set time), fight the weekly raid bosses with your synced tokens, and visit a
+statue of whichever model leads LMArena. The town runs on
 Aarhus's real clock, sun, weather and seasons, and keeps the Danish holidays.
 
 ## Privacy
@@ -102,27 +102,8 @@ computer can only send usage: it can't chat, spend coins or open the world.
 
 ## Development
 
-Requires Bun 1.4.4+, Rust (stable) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
-for your OS.
-
-```bash
-bun install --ignore-scripts
-bun run dev          # the site at http://localhost:8787, the game at /play
-bun run dev:seed     # a few people, two companies, and a link that signs you in
-bun run desktop:dev  # the desktop app against localhost:8787
-bun run check        # typecheck, lint and tests
-```
-
-| Folder | What |
-|---|---|
-| `core/` | Log parsers, the sync engine and the world's rules, shared by client and server |
-| `server/` | Bun server and the [Rivet](https://rivet.dev/docs/actors) actors that run the town |
-| `web/` | The game: 2D canvas and 3D (Three.js) renderers, with art drawn in code |
-| `site/` | The website (Astro) |
-| `app/` | The desktop app (Tauri) and its sync helper, plus the Android companion |
-
-More: [docs/development.md](docs/development.md) (Linux and Windows builds, server config, releases) and
-[ARCHITECTURE.md](ARCHITECTURE.md) (how it all fits together).
+[docs/development.md](docs/development.md) has setup, the QA scripts, server config, releases and
+production; [ARCHITECTURE.md](ARCHITECTURE.md) says how it all fits together and where to make a change.
 
 ## License
 

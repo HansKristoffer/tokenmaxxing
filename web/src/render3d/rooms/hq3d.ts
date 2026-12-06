@@ -1,17 +1,21 @@
 /**
- * The company building (`hq`) as a 3D room: the 2D floor plan (`HQ_ROWS`) turned into placed assets, the
+ * The company building (`hq`) as a 3D room: the 2D floor plan (`MAPS.hq`) turned into placed assets, the
  * company wallet's furniture dropped on its slots (`COMPANY_FURNITURE`), the game posters hung along the
  * wall row, and the desks at the house-wide fleet tier (laptop to battlestation). The trophy case and the
  * rest come from `furniture.ts`; what it doesn't have yet (globe, plant wall, chandelier, Persian rug) is
  * built here and used only when `furniture.ts` has no piece by that name.
  */
+
+import { DESKS } from "@tokenmaxxing/core/desks.ts";
+import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import type { Rot } from "@tokenmaxxing/core/office.ts";
+import { COMPANY_FURNITURE } from "@tokenmaxxing/core/office.ts";
+import { POSTERS } from "@tokenmaxxing/core/posters.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { Pen } from "../../art/pixels.ts";
-import { COMPANY_FURNITURE, DESKS, HQ_ROWS, POSTERS } from "../data/town.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { extraAssetById } from "../furniture/furniture3d.ts";
+import { furnitureAsset } from "../furniture/furniture3d.ts";
 import { canvasTexture, codeScreen, glow, Model, painted, seeded, ticks } from "../kit/kit.ts";
 import { type Panel, panel } from "../kit/panel.ts";
 import { exitDoorway } from "./exits3d.ts";
@@ -352,13 +356,13 @@ const wallAsset = (p: (typeof POSTERS)[number]): Asset => ({
   id: `poster:${p.art}`,
   name: `${p.name} poster`,
   price: 0,
-  w: p.w,
+  w: p.w ?? 1,
   d: 1,
-  build: () => posterModel(p.art, p.w, p.name),
+  build: () => posterModel(p.art, p.w ?? 1, p.name),
 });
 
 /** What this slice adds to the catalog: the fleet desks, the posters and the pieces furniture.ts lacks. */
-export const HQ_ASSETS: readonly Asset[] = [
+const HQ_ASSETS: readonly Asset[] = [
   ...DESKS.map((d, i) => ({
     id: `hq:desk-${d.id}`,
     name: `${d.name} desk`,
@@ -370,7 +374,7 @@ export const HQ_ASSETS: readonly Asset[] = [
   ...POSTERS.map(wallAsset),
   { id: "globe", name: "Desk globe", price: 90, w: 1, d: 1, build: globe },
   { id: "plant-wall", name: "Plant wall", price: 300, w: 2, d: 1, build: plantWall },
-  extraAssetById.get("chandelier")!,
+  furnitureAsset("chandelier")!,
   { id: "rug-persian", name: "Persian rug", price: 60, w: 3, d: 2, build: persianRug(3, 2) },
 ];
 
@@ -415,17 +419,13 @@ export function directoryBoard(): Model {
   return board;
 }
 
-export interface HqOptions {
+interface HqOptions {
   /** The wallet's desk tier (`CompanyInfo.deskFleet`), 0 the laptop. */
   fleet?: number;
   /**
    * The company's dropped pieces and posters, by map character and tile (`rot`: turned). None: the plain floor.
    */
   placed?: { ch: string; x: number; y: number; rot?: Rot }[];
-  /** Walls and floor; the company's own colours by default. */
-  floor?: string;
-  wall?: string;
-  stripe?: string;
   /** An opening in the north wall (room tiles: x, width) where the passage to the hallways leaves the floor. */
   gap?: [number, number];
 }
@@ -447,13 +447,13 @@ const flatBig: Asset = { id: "rug", name: "Rug", price: 15, w: 6, d: 3, build: p
 
 /** The 2D `hq` floor as a `Room`. Room tile (x, z) is map tile (x + 1, y + 2): the walls are the room's own. */
 export function buildHq(opts: HqOptions = {}): Hq {
-  const rows = HQ_ROWS;
+  const rows = MAPS.hq.rows;
   const W = rows[0]!.length - 2;
   const D = rows.length - 3;
   const room = new Room(W, D, {
-    floor: opts.floor ?? "#c9a574",
-    wall: opts.wall ?? "#efe4cf",
-    stripe: opts.stripe ?? "#e1d3b6",
+    floor: "#c9a574",
+    wall: "#efe4cf",
+    stripe: "#e1d3b6",
     north: [],
     door: null,
     west: [3.5, 7.5],
@@ -538,7 +538,7 @@ export function buildHq(opts: HqOptions = {}): Hq {
     if (poster) {
       const asset = assetFor(`poster:${poster.art}`) ?? wallAsset(poster);
       const model = asset.build();
-      room.hang(model, p.x - 1 + poster.w / 2, 0.95);
+      room.hang(model, p.x - 1 + (poster.w ?? 1) / 2, 0.95);
       posters.push({ asset, x: p.x - 1, z: 0, turn: 0, model });
       continue;
     }
@@ -559,7 +559,7 @@ export function buildHq(opts: HqOptions = {}): Hq {
 
   // The exit: the front door in the south wall's door tile, opening on daylight, with its lamp and mat.
   const [ex, ez] = tile(11, 13);
-  const front = exitDoorway({ outside: true, wall: opts.wall ?? "#efe4cf" });
+  const front = exitDoorway({ outside: true, wall: "#efe4cf" });
   front.position.set(ex + 0.5, 0, ez + 0.5);
   front.rotation.y = Math.PI;
   room.group.add(front);

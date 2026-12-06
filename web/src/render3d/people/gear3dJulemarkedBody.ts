@@ -1,25 +1,15 @@
 /**
  * The Julemarked case's body gear in 3D (`core/src/case-julemarked.ts`): six outfits and two things worn on the back, in
- * the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dJulemarked.ts`, it adds its builders to
- * the shop's tables: outfits under their look index (`JULEMARKED_BASE + n`), back items under their names. Outfit colours
- * are in `data/gear.ts`. Sharp and blocky: boxes only. These are the case's showpieces: knit and fur you can see, ribbed
- * hems, glints, flour, a train and a beard that sway, candles that glow. Brief: `docs/cases/julemarked.md`.
+ * the same cubes as the rest of the wardrobe (`gear3dBody.ts`), added to `GEAR` by item id (outfits from
+ * `JULEMARKED_BASE`). Outfit colours are in `outfitColours` (gear3d.ts). Sharp and blocky: boxes only. These are the case's showpieces: knit and fur you can see, ribbed
+ * hems, glints, flour, a train and a beard that sway, candles that glow.
  */
 import { JULEMARKED_BASE } from "@tokenmaxxing/core/case-julemarked.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import {
-  armBand,
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-} from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const RED = "#b8302c";
@@ -415,9 +405,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   },
 };
 // The looks start at JULEMARKED_BASE (core/src/case-julemarked.ts), so each outfit registers under that offset index.
-for (const [n, build] of Object.entries(OUTFITS)) {
-  OUTFIT_BUILDERS[JULEMARKED_BASE + Number(n)] = build;
-}
+addGear(outfitsFrom(JULEMARKED_BASE, OUTFITS));
 
 /** A pixel pattern as blocks, row 0 at the top, in two colours merged into one mesh each. */
 function pixels(
@@ -451,9 +439,10 @@ const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"]
 const MINI = ["101", "111", "010"];
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Gavesæk: a huge lumpy overflowing sack on the back, a gift with a bow and a candy cane peeking out, a glint.
-  Gavesæk: (b, tick) => {
+  // Gavesæk
+  "back.800": (b, tick) => {
     const v = new Vx(b);
     for (const s of [-1, 1]) {
       const x = s > 0 ? 1.8 : -2.8;
@@ -506,7 +495,8 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
   // Julehjerte-vinger: big woven paper-heart wings, red and white, that flap, with little hearts drifting off.
-  "Julehjerte-vinger": (b, tick) => {
+  // Julehjerte-vinger
+  "back.801": (b, tick) => {
     const wings: VoxModel[] = [];
     for (const s of [-1, 1] as const) {
       const w = vpart(b, [s * 1.2 * U, 0 * U, -3.4 * U]);
@@ -546,4 +536,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

@@ -22,7 +22,8 @@ const wallFormat = new Intl.DateTimeFormat("en-US", {
   hourCycle: "h23",
 });
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Intl's short weekday names, Sunday first. */
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** Wall-clock parts of `ms` in the world, from Intl: a few µs a call. */
 function intlWall(ms: number): Wall {
@@ -103,10 +104,29 @@ export function dayKey(ms: number): string {
   return `${y}-${pad2(m)}-${pad2(d)}`;
 }
 
+/** `HH:MM` on the world's clock. */
+export function clockTime(ms: number): string {
+  const { hour, minute } = worldWall(ms);
+  return `${pad2(hour)}:${pad2(minute)}`;
+}
+
 /** `YYYY-MM-DD` shifted by `n` days (pure calendar math, no timezone). */
 export function addDays(key: string, n: number): string {
   const [y, m, d] = key.split("-").map(Number);
   return new Date(Date.UTC(y!, m! - 1, d! + n)).toISOString().slice(0, 10);
+}
+
+const mondays = new Map<string, string>();
+
+/** The Monday (`YYYY-MM-DD`) of the week world day `day` is in. Kept: the raid asks it of every row on every poll. */
+export function mondayOf(day: string): string {
+  let monday = mondays.get(day);
+  if (monday === undefined) {
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    monday = addDays(day, -((weekday + 6) % 7));
+    mondays.set(day, monday);
+  }
+  return monday;
 }
 
 /** Inclusive world-day bounds of a range; `from` is null for all time. */

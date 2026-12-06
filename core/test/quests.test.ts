@@ -2,21 +2,17 @@ import { expect, test } from "bun:test";
 import {
   type Baseline,
   baselineOf,
-  COUNT_CAP,
   type Counts,
   dailyQuests,
   EMPTY_COUNTS,
   EMPTY_DAY,
-  LEGACY_FROM,
   legacyQuestCoins,
   POOL,
   QUEST_MULT_FROM,
   questCoins,
   questProgress,
-  WEEKLY_COINS,
   weeklyCoins,
   weeklyProgress,
-  weekStart,
 } from "../src/quests.ts";
 import { addDays } from "../src/range.ts";
 
@@ -142,7 +138,6 @@ test("old days pay the old rule: a full day pays 7", () => {
   expect(legacyQuestCoins({ peakAgents: 5, activeBuckets: 24 })).toBe(7);
   expect(legacyQuestCoins({ peakAgents: 4, activeBuckets: 23 })).toBe(0);
   expect(legacyQuestCoins({ peakAgents: 5, activeBuckets: 0 })).toBe(5);
-  expect(LEGACY_FROM).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
 test("a day pays the tiers of what's done", () => {
@@ -161,13 +156,9 @@ test("a day pays the tiers of what's done", () => {
   // Progress shows the value up to the target.
   const p = questProgress(qs[0]!, { ...EMPTY_DAY, prompts: 99 }, EMPTY_COUNTS);
   expect(p).toMatchObject({ value: 10, target: 10, coins: 5 });
-  expect(COUNT_CAP).toBe(3);
 });
 
 test("the weekly quest: seeded by the week, 75 coins at its target, 15 for the weeks before 2 Nov", () => {
-  expect(weekStart("2026-10-26")).toBe("2026-10-26");
-  expect(weekStart("2026-11-01")).toBe("2026-10-26");
-  expect(weekStart("2026-11-02")).toBe("2026-11-02");
   const week = (id: string) => {
     for (let i = 0; ; i++) {
       const w = addDays("2026-10-26", i * 7);
@@ -182,6 +173,5 @@ test("the weekly quest: seeded by the week, 75 coins at its target, 15 for the w
   const c = week("cleared");
   expect(weeklyProgress(c, [{ active: true, cleared: 7 }]).done).toBe(false);
   expect(weeklyProgress(c, [{ active: true, cleared: 8 }]).done).toBe(true);
-  expect(WEEKLY_COINS).toBe(75);
   expect([weeklyCoins("2026-10-26"), weeklyCoins("2026-11-02"), weeklyCoins()]).toEqual([15, 75, 75]);
 });

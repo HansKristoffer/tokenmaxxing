@@ -29,7 +29,6 @@ export const OLD_ODDS: Record<Rarity, number> = { common: 0.1, rare: 0.025, epic
  * The first raid week (its Monday) on `RARITIES`' odds. Drops are fixed rolls, worked out again from the
  * kills every time, so raising the odds for every week would hand out an item for every old roll that now
  * comes in under them.
- * ponytail: set to the deploy week when shipping, like `STREAK_FROM`.
  */
 export const LOOT_ODDS_FROM = "2026-10-26";
 

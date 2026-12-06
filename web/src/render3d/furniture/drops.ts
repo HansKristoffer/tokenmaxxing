@@ -27,8 +27,6 @@ export class Drops {
   readonly group = new THREE.Group();
   private readonly shown = new Map<number, Shown>();
   private seen: readonly Drop[] | null = null;
-  /** New meshes were added: the renderer swaps them for blocks. */
-  dirty = false;
 
   /** Brings the floor up to date with `world.drops`; `t` is seconds, for the bobbing. */
   update(view: RoomView, t: number): void {
@@ -76,7 +74,6 @@ export class Drops {
         }
         this.group.add(root);
         this.shown.set(d.id, { drop: d, root, pet, beam });
-        this.dirty = true;
       }
 
       // A drop that is gone from the world leaves the floor.

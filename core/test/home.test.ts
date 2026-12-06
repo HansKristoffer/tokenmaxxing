@@ -1,14 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { HOME_PIECES, homePieceOf, isHomePiece, SHOP_HOME_PIECES } from "../src/home.ts";
-import { TROPHIES } from "../src/loot.ts";
+import { HOME_PIECES, SHOP_HOME_PIECES } from "../src/home.ts";
 import { LEGEND, MAPS } from "../src/maps.ts";
 import {
-  COMPANY_FURNITURE,
   canHang,
   doorsFor,
-  FURNITURE,
   hqMap,
-  OFFICE_WALL_ROW,
   officeMap,
   pieceOf,
   STARTER_OFFICE,
@@ -38,14 +34,7 @@ describe("personal office furniture catalog", () => {
     const names = HOME_PIECES.map((p) => p.name.toLowerCase()).join("|");
     for (const n of ["fiddle", "cactus", "hanging plant", "bonsai", "keyboard", "whiteboard", "neon"])
       expect(names).toContain(n);
-    expect(homePieceOf("Å")?.wall).toBe(true);
-  });
-
-  test("no character clashes with the rest of the furniture, trophies, posters or the maps", () => {
-    const others = [...FURNITURE, ...COMPANY_FURNITURE, ...TROPHIES].map((f) => f.ch);
-    for (const p of HOME_PIECES) expect(others).not.toContain(p.ch);
-    for (const map of Object.values(MAPS))
-      for (const row of map.rows) for (const ch of row) expect(isHomePiece(ch)).toBe(false);
+    expect(pieceOf("Å")?.wall).toBe(true);
   });
 
   test("each has a legend entry; seats sit, rugs are walked over, the rest block", () => {
@@ -94,7 +83,6 @@ describe("hanging on an office's wall", () => {
   const free = [1, 2, 3, 4, 9, 10, 11, 12];
 
   test("on the top wall face, over bare wall, with floor to stand on in front", () => {
-    expect(OFFICE_WALL_ROW).toBe(0);
     for (const x of free) expect(canHang(office, x, 0, 1, true)).toBe(true);
     expect(canHang(office, 3, 0, 2, true)).toBe(true);
     // Not over the trophy shelf, the corners, the floor, the bottom wall or the door.

@@ -9,6 +9,7 @@ import { darknessNow, warmthNow } from "./sky.ts";
 import { drawTavernBand } from "./tavern-band.ts";
 import { bandPlaying } from "./tavern-performance.ts";
 import { world } from "./world.ts";
+import { tavernDim } from "./world-logic.ts";
 
 /**
  * The Tavern's evening (`inn` only). Rooms get no sky, so it has its own pass: the fire burns in the
@@ -24,10 +25,6 @@ const SCONCES: readonly (readonly [number, number])[] = [
 
 const FIRE = "255,150,60";
 const CANDLE = "255,206,120";
-/** How dark the room gets: the sky's darkness times this, as the overlay's alpha (the basement is 0.5 always). */
-const NIGHT_DIM = 0.66;
-/** The low sun's warmth times this adds a dusk step before the dark comes. */
-const DUSK_DIM = 0.45;
 /** Notes drift up while the evening band is playing. */
 const NOTES = 7;
 
@@ -66,7 +63,7 @@ export function lightTavern({ g, now }: Frame): void {
   if (map.id !== "inn") return;
   const dark = darknessNow(now);
   const dusk = warmthNow(now) * (1 - dark);
-  const dim = Math.min(0.7, dark * NIGHT_DIM + dusk * DUSK_DIM);
+  const dim = tavernDim(dark, dusk);
   if (dim > 0.01) {
     // Blue at night, a warm brown at dusk.
     const [r, gr, b] = [14 + 50 * dusk, 18 + 6 * dusk, 46 - 16 * dusk].map(Math.round);

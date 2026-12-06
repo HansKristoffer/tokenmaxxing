@@ -11,6 +11,7 @@ import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { sign } from "./labels.ts";
 import { skyNow } from "./sky.ts";
+import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
 
 /** What its sign says, in both renderers. */
@@ -37,7 +38,7 @@ export function drawTruck(f: Frame): void {
 }
 
 /** Its headlight and fairy lights, over the night's tint (`drawLight`), at `strength` (the lamps'). In world space. */
-export function lightTruck(g: CanvasRenderingContext2D, strength: number, now: number): void {
+function lightTruck(g: CanvasRenderingContext2D, strength: number, now: number): void {
   const t = truckNow();
   if (!t) return;
   const left = Math.round(t.x * TILE);
@@ -48,13 +49,19 @@ export function lightTruck(g: CanvasRenderingContext2D, strength: number, now: n
 }
 
 /** The parked truck takes up its tiles: a step onto it is no step. */
-export const blocksTruck = (x: number, y: number): boolean =>
-  world.room === "town" && isTruck(x, y, skyNow());
+const blocksTruck = (x: number, y: number): boolean => world.room === "town" && isTruck(x, y, skyNow());
 
 /** E on the truck: what it's here for. False when it isn't there. */
-export function truckInteract(x: number, y: number): boolean {
+function truckInteract(x: number, y: number): boolean {
   const t = truckNow();
   if (!t || y !== TRUCK.y || x < Math.floor(t.x) || x >= Math.ceil(t.x) + TRUCK.w) return false;
   hud.set({ dialog: TRUCK_SAYS });
   return true;
 }
+
+export const jdag: TownEvent = {
+  draw: drawTruck,
+  light: lightTruck,
+  blocks: blocksTruck,
+  interact: truckInteract,
+};

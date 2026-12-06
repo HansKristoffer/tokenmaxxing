@@ -16,8 +16,8 @@ import {
 } from "@tokenmaxxing/core/office.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { UserError } from "rivetkit";
-import { all, type Sql } from "../actors/shared.ts";
-import { addPurchase, grantRewards, type Kept, type Wallet, wallet } from "./coins.ts";
+import { addColumns, all, type Sql } from "../actors/shared.ts";
+import { grantRewards, purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { levelOf } from "./users.ts";
 
 /**
@@ -25,10 +25,7 @@ import { levelOf } from "./users.ts";
  * whose office on which day, for the open offices list. Additive; nothing is backfilled.
  */
 export async function migrateOffices(sql: Sql): Promise<void> {
-  const columns = (await sql.execute("PRAGMA table_info(offices)")) as { name: string }[];
-  for (const col of ["wall", "floor"]) {
-    if (!columns.some((c) => c.name === col)) await sql.execute(`ALTER TABLE offices ADD COLUMN ${col} TEXT`);
-  }
+  await addColumns(sql, "offices", { wall: "TEXT", floor: "TEXT" });
   await sql.execute(`CREATE TABLE IF NOT EXISTS office_visits (
     owner_id INTEGER NOT NULL, visitor_id INTEGER NOT NULL, day TEXT NOT NULL,
     PRIMARY KEY (owner_id, visitor_id, day)) WITHOUT ROWID`);
@@ -123,7 +120,7 @@ export async function buyDecor(
   kind: unknown,
   id: unknown,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<Wallet> {
   const p = pick(kind, id);
   const d = decorOf(p.kind, p.id)!;
@@ -131,10 +128,7 @@ export async function buyDecor(
     throw new UserError("That one isn't for sale.", { code: "not_for_sale" });
   if ((await bought(sql, userId)).has(decorItem(p.kind, p.id)))
     throw new UserError("You have that already.", { code: "owned" });
-  if ((await wallet(sql, userId, now, kept)).balance < d.price)
-    throw new UserError("Not enough coins yet.", { code: "too_poor" });
-  await addPurchase(sql, userId, decorItem(p.kind, p.id), d.price, now);
-  return wallet(sql, userId, now, kept);
+  return purchase(sql, userId, decorItem(p.kind, p.id), d.price, now, kept);
 }
 
 /**
@@ -185,7 +179,7 @@ export async function buyOfficeSize(
   sql: Sql,
   userId: number,
   now: number,
-  kept?: Kept,
+  kept?: WalletCache,
 ): Promise<{ wallet: Wallet; tier: OfficeTier }> {
   const level = await levelOf(sql, userId);
   if (level < OFFICE_LEVEL)
@@ -193,8 +187,8 @@ export async function buyOfficeSize(
   const next = (await officeSizeNow(sql, userId)) + 1;
   const size = OFFICE_SIZES[next];
   if (!size) throw new UserError("Your office is as big as they come.", { code: "owned" });
-  if ((await wallet(sql, userId, now, kept)).balance < size.price)
-    throw new UserError("Not enough coins yet.", { code: "too_poor" });
-  await addPurchase(sql, userId, officeSizeItem(next), size.price, now);
-  return { wallet: await wallet(sql, userId, now, kept), tier: next as OfficeTier };
+  return {
+    wallet: await purchase(sql, userId, officeSizeItem(next), size.price, now, kept),
+    tier: next as OfficeTier,
+  };
 }

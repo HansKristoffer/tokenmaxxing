@@ -69,16 +69,18 @@ test("it's draped until there's a leader, the drape lifts off as one is unveiled
   layer.update(frame(o));
   expect(drape.visible).toBe(true);
   expect(drape.position.y).toBe(STATUE_TOP);
-  expect(o.made[0]!.textContent).toContain("Unveiling soon");
+  expect(layer.signs()[0]!.text).toContain("Unveiling soon");
 
   setStatue({ leader: gemini, since: Date.now() - UNVEIL_MS / 2, pinned: false });
   layer.update(frame(o, 16));
   expect(drape.visible).toBe(true);
   expect(drape.position.y).toBeGreaterThan(STATUE_TOP);
-  expect(o.made[0]!.textContent).toBe("🏆 #1 Gemini 4 Argon");
+  const [sign] = layer.signs();
+  expect(sign!.text).toBe("🏆 #1 Gemini 4 Argon");
+  expect(sign!.bg).toBe(providerOf("google").accent);
   expect(plaqueNow().accent).toBe(providerOf("google").accent);
   // The confetti went up: its emoji are made straight into the layer, not through `make`.
-  expect(o.made).toHaveLength(1);
+  expect(o.made).toHaveLength(0);
 
   setStatue({ leader: gemini, since: Date.now() - 2 * UNVEIL_MS, pinned: false });
   layer.update(frame(o, 32));

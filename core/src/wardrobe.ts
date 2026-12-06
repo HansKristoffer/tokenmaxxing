@@ -2,7 +2,7 @@
  * The wardrobe: a big pack of clothes, things to hold, things on your back, and gear for your pet.
  * Each one is an `Item` like the rest of the shop (same ids, same bag, same trades), with a rarity and
  * a line of flavour. Most are sold; the rarest few are level rewards, so you can only earn them.
- * Indices are stored in looks and bags: add to the end, never reorder.
+ * Indices are stored in looks and bags: `core/test/item-ids.test.ts` pins them.
  */
 import { type Wearable, wearableItem } from "./headwear.ts";
 import type { Item } from "./shop.ts";

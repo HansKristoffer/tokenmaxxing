@@ -1,6 +1,9 @@
 import { expect } from "bun:test";
-import type * as THREE from "three";
+import { type GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
+import * as THREE from "three";
 import { Pen } from "../src/art/pixels.ts";
+import type { LiveFrame } from "../src/render3d/rooms/rooms.ts";
+import type { LayerCtx } from "../src/render3d/town/seasonal3d.ts";
 
 /** Every row is a line of `pal`'s characters (or `.`), no wider than `width` (16, the character's frame). */
 export const checkRows = (what: string, rows: readonly string[], pal: Record<string, string>, width = 16) => {
@@ -37,3 +40,47 @@ export const countMeshes = (o: THREE.Object3D): number => {
   });
   return n;
 };
+
+/** A canvas `recordingDocument` made: its size, every rect painted on it, and those off it or off whole pixels. */
+export interface RecordedCanvas {
+  width: number;
+  height: number;
+  paints: string[];
+  bad: string[];
+}
+
+/** Puts a `document` in place whose canvases record what is painted on them; returns the canvases it makes. */
+export function recordingDocument(): RecordedCanvas[] {
+  const made: RecordedCanvas[] = [];
+  (globalThis as { document?: unknown }).document = {
+    createElement: () => {
+      const canvas: RecordedCanvas = { width: 0, height: 0, paints: [], bad: [] };
+      const g = {
+        fillStyle: "",
+        fillRect(x: number, y: number, w: number, h: number) {
+          if (w <= 0 || h <= 0) return;
+          canvas.paints.push(`${g.fillStyle}@${x},${y},${w},${h}`);
+          const off = x < 0 || y < 0 || x + w > canvas.width || y + h > canvas.height;
+          if (off || ![x, y, w, h].every(Number.isInteger))
+            canvas.bad.push(`${x},${y} ${w}x${h} in ${canvas.width}x${canvas.height}`);
+        },
+        clearRect() {},
+        drawImage() {},
+      };
+      made.push(canvas);
+      return Object.assign(canvas, { getContext: () => g });
+    },
+  };
+  return made;
+}
+
+/** What a 3D town layer is built from, in a test: tiles to world units, the map (the town by default), an empty scene. */
+export const layerAt = (toWorld: LayerCtx["toWorld"], map: GameMap = MAPS.town): LayerCtx => ({
+  map,
+  toWorld,
+  scene: new THREE.Group(),
+});
+
+/** A frame `t` seconds in, for a layer's `update`, with the player at `me` (world x, z) or away. */
+export const frameAt = (t: number, me: [number, number] | null = null): LiveFrame =>
+  ({ t, now: t * 1000, dt: 0.016, me, calm: false, density: 1 }) as unknown as LiveFrame;

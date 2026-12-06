@@ -1,15 +1,14 @@
 /**
  * Prestige track 1's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Ascendant, violet and silver,
- * runes and rising light. Loaded by `gear3dPrestige.ts`, it adds the visor to `HAT_BUILDERS` by name and pulls in the
- * body (`gear3dPrestige1Body.ts`: the robes and the runic cape) and aura (`gear3dPrestige1Aura.ts`) halves. Same
+ * runes and rising light. This file adds the visor to `GEAR`; the body (`gear3dPrestige1Body.ts`: the robes and the
+ * runic cape) and aura (`gear3dPrestige1Aura.ts`) halves add theirs. Same
  * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
  * head draws every ball as a cube and snaps every turn to a quarter, so its wings are steps, not slanted blades.
  */
 import type * as THREE from "three";
 import type { Model } from "../kit/kit.ts";
-import "./gear3dPrestige1Aura.ts";
-import "./gear3dPrestige1Body.ts";
-import { band, COVERS_HAIR, type Ctx, dome, HAT_BUILDERS, lit, see } from "./gear3dHead.ts";
+import { band, type Ctx, dome, lit, see } from "./gear3dHead.ts";
+import { addGear } from "./gearModels.ts";
 import { isVox } from "./voxgear.ts";
 
 const VIOLET = "#8b5cf6";
@@ -106,5 +105,7 @@ function visor(m: Model, c: Ctx): void {
   });
 }
 
-Object.assign(HAT_BUILDERS, { "Ascendant visor": visor });
-COVERS_HAIR.add("Ascendant visor");
+addGear({
+  // Ascendant visor
+  "hat.700": { coversHair: true, build: visor },
+});

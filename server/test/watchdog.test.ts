@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { healthCheck } from "../src/health.ts";
-import { diagnose, failureWindow, type ProbeResult, watchdogConfig } from "../src/watchdog.ts";
+import { coalescedProbe } from "../src/health.ts";
+import { diagnose, failureWindow, watchdogConfig } from "../src/watchdog.ts";
 
 test("config: production defaults, env overrides, and bad values are refused", () => {
   expect(watchdogConfig({})).toEqual({
@@ -38,41 +38,14 @@ test("one success starts the count over", () => {
 });
 
 test("diagnose says a lagging event loop apart from an unreachable actor", () => {
-  const timeout: ProbeResult = { ok: false, ms: 20_000, reason: "timeout" };
-  expect(diagnose(timeout, 4_200)).toContain("event loop lagging 4200 ms");
-  expect(diagnose(timeout, 12)).toContain("event loop fine");
-  expect(diagnose({ ok: false, ms: 3, reason: "error", error: "engine closed" }, 0)).toContain(
-    "engine closed",
-  );
+  expect(diagnose("no answer in 20000 ms", 4_200)).toContain("event loop lagging 4200 ms");
+  expect(diagnose("no answer in 20000 ms", 12)).toContain("event loop fine");
 });
 
-test("a probe reports how it went and how long it took", async () => {
-  const seen: ProbeResult[] = [];
-  const ok = healthCheck(
-    async () => {},
-    "1",
-    50,
-    (r) => seen.push(r),
+test("a probe says how it went and how long it took", async () => {
+  expect(await coalescedProbe(async () => {}, 50)()).toBeNull();
+  expect(await coalescedProbe(() => Promise.reject(new Error("db closed")), 50)()).toMatch(
+    /^error after \d+ ms: db closed$/,
   );
-  await ok();
-  const bad = healthCheck(
-    () => Promise.reject(new Error("db closed")),
-    "1",
-    50,
-    (r) => seen.push(r),
-  );
-  await bad();
-  const stuck = healthCheck(
-    () => new Promise(() => {}),
-    "1",
-    5,
-    (r) => seen.push(r),
-  );
-  await stuck();
-  expect(seen.map((r) => [r.ok, r.reason])).toEqual([
-    [true, "ok"],
-    [false, "error"],
-    [false, "timeout"],
-  ]);
-  expect(seen[1]?.error).toBe("db closed");
+  expect(await coalescedProbe(() => new Promise(() => {}), 5)()).toMatch(/^no answer in \d+ ms$/);
 });

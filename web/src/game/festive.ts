@@ -1,10 +1,17 @@
-import { type Festive, type FestivePin, festiveWith, parseFestivePin } from "@tokenmaxxing/core/festive.ts";
+import {
+  type Festive,
+  type FestiveId,
+  type FestivePin,
+  festiveWith,
+  parseFestivePin,
+} from "@tokenmaxxing/core/festive.ts";
 import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import { skyNow } from "./sky.ts";
+import { world } from "./world.ts";
 
 /**
- * The festive theme in play (`core/src/festive.ts`): Halloween, Christmas, or none. Every renderer, music and HUD
+ * The festive theme in play (`core/src/festive.ts`), or none. Every renderer, music and HUD
  * hook asks this, never `near()`, so the pins and the player's setting reach them all:
  *
  *   URL pin (`?theme=christmas&day=12-22`, `?theme=halloween&day=10-31T21:00`, `?theme=off`)
@@ -63,4 +70,11 @@ export function festiveNow(): Festive | null {
   else pin = ticking(serverPin, serverSince);
   shown = { minute, key, festive: festiveWith(pin, at) };
   return shown.festive;
+}
+
+/** The theme while it is `id` and we are in the town (both renderers ask), or null. */
+export function festiveInTown(id: FestiveId): Festive | null {
+  if (world.room !== "town") return null;
+  const f = festiveNow();
+  return f?.id === id ? f : null;
 }

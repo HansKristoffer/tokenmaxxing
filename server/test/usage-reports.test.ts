@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { MINUTE_CAP } from "@tokenmaxxing/core/games/tokenmaxxing.ts";
-import type { Client } from "rivetkit/client";
 import {
   cleanExcludedEvents,
   migrateEvents,
@@ -8,14 +7,17 @@ import {
   report,
   USAGE_MINUTE_CAP,
 } from "../src/actors/player.ts";
-import type { registry } from "../src/actors/registry.ts";
-import { serial } from "../src/actors/shared.ts";
+import { type Sql, serial } from "../src/actors/shared.ts";
 import type { ActivityDay, UsageDay } from "../src/actors/town.ts";
 import { RateLimiter } from "../src/rate-limit.ts";
 import { migrate as migrateTown } from "../src/town/schema.ts";
-import { coalesceBattleUpdates, drainUsageReports, flushUsageReports } from "../src/usage-reports.ts";
-import { connOf, unsaved } from "./fake-actor.ts";
+import { coalesceBattleUpdates, drainUsageReports } from "../src/usage-reports.ts";
+import { connOf, fakeClient, unsaved } from "./fake-actor.ts";
 import { memorySql } from "./memory-sql.ts";
+
+/** Every pending day reported, in one go (`drainUsageReports` without a lock or an abort). */
+const flushUsageReports = (sql: Sql, report: (days: string[]) => Promise<void>) =>
+  drainUsageReports(sql, (fn) => fn(), new AbortController().signal, report);
 
 test("a stuck battle cannot delay ingest acknowledgements or the next batch", async () => {
   const ingest = player.config.actions!.ingest;
@@ -23,18 +25,16 @@ test("a stuck battle cannot delay ingest acknowledgements or the next batch", as
   const stalled = Promise.withResolvers<void>();
   const background: Promise<unknown>[] = [];
   let calls = 0;
-  const client = {
-    town: { getOrCreate: () => ({ report: async () => {} }) },
-    world: { getOrCreate: () => ({ activity: async () => {} }) },
+  const client = fakeClient({
+    town: { report: async () => {} },
+    world: { activity: async () => {} },
     arcade: {
-      getOrCreate: () => ({
-        usage: () => {
-          calls++;
-          return stalled.promise;
-        },
-      }),
+      usage: () => {
+        calls++;
+        return stalled.promise;
+      },
     },
-  };
+  });
   const device = connOf({ kind: "user", userId: 42, via: "device" });
   const ctx = {
     conn: device.conn,
@@ -367,24 +367,19 @@ test("grouped rollups preserve per-model caps, activity, and indexed recent-agen
     let usage: UsageDay[] = [];
     let activity: ActivityDay[] = [];
     let recent: unknown[] = [];
-    const client = {
+    const client = fakeClient({
       town: {
-        getOrCreate: () => ({
-          report: async (_id: number, _days: string[], u: UsageDay[], a: ActivityDay[]) => {
-            usage = u;
-            activity = a;
-          },
-        }),
+        report: async (_id: number, _days: string[], u: UsageDay[], a: ActivityDay[]) => {
+          usage = u;
+          activity = a;
+        },
       },
       world: {
-        getOrCreate: () => ({
-          activity: async (...args: unknown[]) => {
-            recent = args;
-          },
-        }),
+        activity: async (...args: unknown[]) => {
+          recent = args;
+        },
       },
-      arcade: { getOrCreate: () => ({}) },
-    } as unknown as Client<typeof registry>;
+    });
     const queries: string[] = [];
     await report(
       {

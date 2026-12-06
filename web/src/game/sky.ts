@@ -1,4 +1,3 @@
-import { decemberSnow } from "@tokenmaxxing/core/december.ts";
 import { festiveFog } from "@tokenmaxxing/core/festive.ts";
 import {
   copenhagenToMs,
@@ -7,10 +6,11 @@ import {
   lightAt,
   moonPhase,
   presetWeather,
+  townSnow,
   type Weather,
-  winterSnow,
 } from "@tokenmaxxing/core/sky.ts";
-import { hash } from "../art/pixels.ts";
+import { parseClock } from "@tokenmaxxing/core/street.ts";
+import { cached, hash } from "../art/pixels.ts";
 import { hud } from "../store.ts";
 import { festiveNow } from "./festive.ts";
 import { festiveGrade } from "./festive-palette.ts";
@@ -21,9 +21,9 @@ import { bakeGlow } from "./glow.ts";
  * its lamps and windows glow at night, and the weather the server shares falls on it. Cheap by design:
  * one multiply fill for the light, a few baked glow sprites, and capped particles drawn in one path.
  *
- * Dev overrides in the page URL: `?sky=2026-10-21T22:30` (Copenhagen time, keeps ticking) and
+ * Dev overrides in the page URL: `?sky=2026-10-21T22:30` (Copenhagen time, keeps ticking),
  * `?weather=rain` (clear, cloudy, fog, drizzle, rain, storm, snow, and `frost` or `pollen` for a freezing or
- * sneezy clear day).
+ * sneezy clear day) and `?clock=12:30` (`clockPin`).
  */
 
 const query = new URLSearchParams(location.search);
@@ -34,12 +34,28 @@ const weatherOverride = presetWeather(query.get("weather") ?? "");
 /** The world's time: real, unless `?sky=` moved it. */
 export const skyNow = (): number => (skyAt === null ? Date.now() : skyAt + (Date.now() - skyFrom));
 
+/**
+ * `?clock=12:30` (or `07:00:05`): a time of day, in minutes since midnight, that the street, the Tavern's band and
+ * the 3D town's clocks start from instead of the world's. Null without one.
+ */
+export const clockPin: number | null = parseClock(query.get("clock") ?? "");
+
+/** `f` of the world's time, worked out again only when the minute turns: for what changes on the minute. */
+export function perMinute<T>(f: (ms: number) => T): () => T {
+  let seen: { minute: number; value: T } | null = null;
+  return () => {
+    const at = skyNow();
+    const minute = Math.floor(at / 60_000);
+    if (seen?.minute !== minute) seen = { minute, value: f(at) };
+    return seen.value;
+  };
+}
+
 /** The weather last worked out, what from, and when. */
 let shown: { from: Weather; minute: number; weather: Weather } | null = null;
 
 /**
- * The weather on screen: the server's (or `?weather=`), with winter's snow rule applied (`winterSnow`), and
- * December's on top: snow all month, whatever the real weather (`decemberSnow`).
+ * The weather on screen: the server's (or `?weather=`), with winter's snow rule applied (`townSnow`).
  * Worked out again only when the server's changes, or the minute does (winter starts on a day).
  */
 export function weatherNow(): Weather {
@@ -47,7 +63,7 @@ export function weatherNow(): Weather {
   const at = skyNow();
   const minute = Math.floor(at / 60_000);
   if (shown?.from === from && shown.minute === minute) return shown.weather;
-  shown = { from, minute, weather: decemberSnow(winterSnow(from, at), at) };
+  shown = { from, minute, weather: townSnow(from, at) };
   return shown.weather;
 }
 
@@ -99,16 +115,12 @@ function glowOf(l: Light, w: Weather): number {
 let glow: HTMLCanvasElement | undefined;
 let mistBlob: HTMLCanvasElement | undefined;
 let blob: HTMLCanvasElement | undefined;
-const moons = new Map<number, HTMLCanvasElement>();
-
 /** A pixel moon at its phase: the lit side bright with a few craters, the rest a faint disc. */
-function moonSprite(age: number): HTMLCanvasElement {
-  // The moon has 32 phases, and each one is drawn once and kept.
-  const key = Math.round(age * 32) % 32;
-  let c = moons.get(key);
-  if (c) return c;
+// The moon has 32 phases, and each one is drawn once and kept.
+const moonSprite = (age: number) => moonOfPhase(Math.round(age * 32) % 32);
+const moonOfPhase = cached(String, (key: number): HTMLCanvasElement => {
   const R = 9;
-  c = document.createElement("canvas");
+  const c = document.createElement("canvas");
   c.width = R * 2 + 1;
   c.height = R * 2 + 1;
   const g = c.getContext("2d")!;
@@ -123,9 +135,8 @@ function moonSprite(age: number): HTMLCanvasElement {
       g.fillRect(x + R, y + R, 1, 1);
     }
   }
-  moons.set(key, c);
   return c;
-}
+});
 
 const STARS = Array.from({ length: 60 }, (_, i) => ({
   x: hash(i, 1, 90),

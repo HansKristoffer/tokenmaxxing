@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { admin, admit, eventually, rich, signUp, veteran } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, admit, rich, signUp, veteran } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
 describe("world: desk setups", () => {

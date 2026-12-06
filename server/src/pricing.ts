@@ -1,3 +1,4 @@
+import { readJson } from "./feeds.ts";
 import pricingFallbackRaw from "./pricing-fallback.json" with { type: "json" };
 
 export interface ModelPrice {
@@ -5,7 +6,6 @@ export interface ModelPrice {
   output: number;
   cacheCreation: number;
   cacheRead: number;
-  reasoning: number | null;
 }
 
 const LITELLM_URL =
@@ -30,9 +30,6 @@ interface RawEntry {
   output_cost_per_token?: number;
   cache_creation_input_token_cost?: number;
   cache_read_input_token_cost?: number;
-  output_cost_per_reasoning_token?: number;
-  mode?: string;
-  litellm_provider?: string;
 }
 
 function normalizeEntry(raw: RawEntry): ModelPrice | null {
@@ -45,8 +42,6 @@ function normalizeEntry(raw: RawEntry): ModelPrice | null {
     output,
     cacheCreation: raw.cache_creation_input_token_cost ?? 0,
     cacheRead: raw.cache_read_input_token_cost ?? 0,
-    reasoning:
-      typeof raw.output_cost_per_reasoning_token === "number" ? raw.output_cost_per_reasoning_token : null,
   };
 }
 
@@ -99,24 +94,20 @@ export class PricingCache {
   }
 
   async refreshFromUpstream(): Promise<{ updated: number; failed: boolean }> {
-    try {
-      const res = await fetch(LITELLM_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-      if (!res.ok) return { updated: this.map.size, failed: true };
-      const json = (await res.json()) as Record<string, RawEntry>;
-      // Reject an empty upstream response without replacing the cached prices.
-      const hasPrices = Object.entries(json).some(
-        ([name, entry]) => name !== "sample_spec" && entry && normalizeEntry(entry),
-      );
-      if (!hasPrices) return { updated: this.map.size, failed: true };
-      // Built in full before the swap, so a lookup never sees a half-built map.
-      const next = buildMap(json);
-      this.map = next;
-      this.found = new Map();
-      return { updated: next.size, failed: false };
-    } catch {
-      // Any failure keeps the cached prices.
-      return { updated: this.map.size, failed: true };
-    }
+    // Built in full before the swap, so a lookup never sees a half-built map. An upstream without a
+    // single price (empty, or another shape) keeps the cached prices.
+    const next = await readJson(
+      LITELLM_URL,
+      (json) => {
+        const map = buildMap(json as Record<string, RawEntry>);
+        return map.size ? map : null;
+      },
+      FETCH_TIMEOUT_MS,
+    );
+    if (!next) return { updated: this.map.size, failed: true };
+    this.map = next;
+    this.found = new Map();
+    return { updated: next.size, failed: false };
   }
 
   lookup(model: string): ModelPrice | null {

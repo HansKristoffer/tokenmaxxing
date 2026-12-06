@@ -1,17 +1,18 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
+import { lineup } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
+import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { bag, settleTrade, type Trade, takeOut, wallet } from "../src/town/coins.ts";
 import { buyEdition, cart, copiesOf } from "../src/town/merchant.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the cart is in. */
 const SAT = Date.UTC(2026, 9, 24, 10);
 /** The Wednesday before: it isn't. */
 const WED = Date.UTC(2026, 9, 21, 10);
-const first = lineup(weekOf(SAT))[0]!;
+const first = lineup(raidWeekAt(SAT))[0]!;
 
 /** Puts `t` in the trades table, as an offer waiting to be settled. */
 async function offer(t: Trade) {
@@ -27,23 +28,11 @@ async function offer(t: Trade) {
 }
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   for (const id of [1, 2]) {
-    await sql.execute(
-      "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-      id,
-      `u${id}`,
-      Date.UTC(2026, 0, 1),
-    );
+    await addUser(sql, id, { createdAt: Date.UTC(2026, 0, 1) });
     // 10B tokens a day for 400 days: plenty of coins.
-    for (let d = 0; d < 400; d++)
-      await sql.execute(
-        "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, date('2026-01-02', ?), 'm', ?, 0, 0, 0, 1)",
-        id,
-        `+${d} days`,
-        1e10,
-      );
+    for (let d = 0; d < 400; d++) await addUsage(sql, id, addDays("2026-01-02", d), 1e10);
   }
 });
 
@@ -75,7 +64,7 @@ describe("the traveling merchant", () => {
   test("only sells this week's editions, and only while the cart is in", async () => {
     expect((await cart(sql, WED)).open).toBe(false);
     await expect(buyEdition(sql, 1, first.id, WED)).rejects.toMatchObject({ code: "closed" });
-    const elsewhere = lineup("2026-10-12").find((e) => !lineup(weekOf(SAT)).includes(e))!;
+    const elsewhere = lineup("2026-10-12").find((e) => !lineup(raidWeekAt(SAT)).includes(e))!;
     await expect(buyEdition(sql, 1, elsewhere.id, SAT)).rejects.toMatchObject({ code: "not_found" });
     await expect(buyEdition(sql, 1, "hat.1", SAT)).rejects.toMatchObject({ code: "not_found" });
   });

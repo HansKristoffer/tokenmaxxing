@@ -4,19 +4,19 @@ import { pumpkinSpots } from "@tokenmaxxing/core/halloween.ts";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
-const { drawPumpkins } = await import("../src/game/halloween.ts");
+const { pumpkins } = await import("../src/game/halloween.ts");
 const { graphics } = await import("../src/settings/graphics.ts");
 const { world } = await import("../src/game/world.ts");
 const { Pumpkins } = await import("../src/render3d/town/pumpkins3d.ts");
 const { itemFrame } = await import("../src/art/characters.ts");
-const { COVERS_HAIR, HAT_BUILDERS } = await import("../src/render3d/people/gear3dHead.ts");
-const { CLOTHES } = await import("../src/render3d/shops/data/clothes.ts");
-const { buildClothesItems } = await import("../src/render3d/shops/clothes-items.ts");
+const { hatModel } = await import("../src/render3d/people/gear3d.ts");
+const { buildClothesItems, CLOTHES } = await import("../src/render3d/shops/clothes-items.ts");
 const { purchaseOf } = await import("../src/render3d/shops/purchase.ts");
 
 /** Halloween night, and a day in June. */
@@ -35,7 +35,7 @@ function drawn2D(): [number, number][] {
   const items: { y: number; draw: () => void }[] = [];
   const at: [number, number][] = [];
   const g = { drawImage: (_s: unknown, x: number, y: number) => at.push([x, y]) };
-  drawPumpkins({ g, items, now: 0 } as never);
+  pumpkins.draw?.({ g, items, now: 0 } as never);
   for (const i of items) i.draw();
   return at.map(([x, y]) => [Math.floor(x / TILE), Math.floor(y / TILE)]);
 }
@@ -44,22 +44,22 @@ test("the 2D and the 3D town put the same pumpkins on the same tiles, only round
   Object.assign(world, { room: "town", map });
   const spots = pumpkinSpots(map);
   const tiles = spots.map((s): [number, number] => [s.x, s.y]);
-  const town = new Pumpkins(map, toWorld);
+  const town = new Pumpkins(layerAt(toWorld, map));
   expect(town.pumpkins).toEqual(spots);
 
   setSystemTime(HALLOWEEN);
   expect(drawn2D().sort()).toEqual([...tiles].sort());
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
 
   setSystemTime(JUNE);
   expect(drawn2D()).toEqual([]);
-  town.update(0);
+  town.update(frameAt(0));
   expect(town.group.visible).toBe(false);
 });
 
 test("however many pumpkins, the 3D ones are a handful of meshes", () => {
-  const town = new Pumpkins(map, toWorld);
+  const town = new Pumpkins(layerAt(toWorld, map));
   let meshes = 0;
   town.group.traverse((o) => {
     if ((o as { isMesh?: boolean }).isMesh) meshes++;
@@ -71,16 +71,13 @@ test("however many pumpkins, the 3D ones are a handful of meshes", () => {
 test("every costume has 2D art, a 3D hat and, unless earned, a place in the 3D shop, in season", () => {
   for (const c of COSTUMES) {
     expect(itemFrame(c), c.name).not.toBeNull();
-    expect(HAT_BUILDERS[c.name], c.name).toBeDefined();
-    expect(COVERS_HAIR.has(c.name), c.name).toBe(true);
+    expect(hatModel(c.index)?.build, c.name).toBeDefined();
+    expect(hatModel(c.index)?.coversHair === true, c.name).toBe(true);
     // An earned one (the kattekonge's crown) is never on a shelf.
-    if (c.earned) expect(CLOTHES.some((r) => r.id === c.id)).toBe(false);
-    else
-      expect(CLOTHES.find((r) => r.id === c.id)).toMatchObject({
-        name: c.name,
-        price: c.price,
-        rarity: c.rarity,
-      });
+    expect(
+      CLOTHES.some((r) => r.id === c.id),
+      c.name,
+    ).toBe(!c.earned);
   }
   const ids = () => buildClothesItems().hats.map((h) => h.id);
   setSystemTime(HALLOWEEN);

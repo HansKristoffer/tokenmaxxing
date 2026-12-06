@@ -2,30 +2,28 @@ import { expect, test } from "bun:test";
 import {
   BOSSES,
   bossAt,
+  canSit,
   dayDamage,
   dayStart,
-  HP_GROWTH,
   HP_SHARE,
   hpFor,
   launchWeek,
   MIN_HP,
   nextWeekHp,
   opensAt,
+  ownSeatAt,
   PR_HIT,
   RAID_COINS,
   RAIDER_AT,
   type RaidDay,
-  REWARD_GROWTH,
   raidCoins,
   raidWeekAt,
   raidWeeks,
   rewardFor,
   rungHp,
   seatFor,
-  WEEKLY_GROWTH,
-  weekOf,
 } from "../src/raid.ts";
-import { addDays, dayKey } from "../src/range.ts";
+import { addDays, dayKey, mondayOf } from "../src/range.ts";
 
 /** Noon on a world day. */
 const noon = (day: string) => dayStart(day) + 12 * 3_600_000;
@@ -36,10 +34,7 @@ const day = (n: number) => addDays(START, n);
 const raids = (days: readonly RaidDay[], now: number) => raidWeeks(days, now, START);
 
 test("weeks start on Monday, world time", () => {
-  expect(weekOf("2026-10-19")).toBe("2026-10-19");
-  expect(weekOf("2026-10-25")).toBe("2026-10-19");
-  expect(weekOf("2026-10-26")).toBe("2026-10-26");
-  expect(weekOf(START)).toBe(START);
+  expect(mondayOf(START)).toBe(START);
   // Copenhagen's midnight, in summer and in winter time.
   expect(dayKey(dayStart("2026-07-01"))).toBe("2026-07-01");
   expect(dayKey(dayStart("2026-07-01") - 1)).toBe("2026-06-30");
@@ -80,10 +75,8 @@ test("each rung has 1.5× the HP; a kill pays 40, 100, 200, 300, 400, and 10% mo
   expect(rungHp(2e9, 1)).toBe(2e9);
   expect(rungHp(2e9, 2)).toBe(3e9);
   expect(rungHp(2e9, 3)).toBe(4.5e9);
-  expect(HP_GROWTH).toBe(1.5);
   expect([1, 2, 3, 4, 5].map((r) => rewardFor(r))).toEqual([40, 100, 200, 300, 400]);
   expect(rewardFor(1)).toBe(RAID_COINS);
-  expect(REWARD_GROWTH).toBe(1.1);
   // A level up pays 10% more, level on level.
   expect([1, 2, 3].map((l) => rewardFor(5, l))).toEqual([400, 440, 484]);
   expect(rewardFor(1, 2)).toBe(44);
@@ -133,9 +126,7 @@ test("a big day brings down several, all that day, in order", () => {
 });
 
 test("the first raid's rung 1 follows the week before; a week's ladder only levels up if the one before cleared it", () => {
-  expect(WEEKLY_GROWTH).toBe(1.1);
   expect(hpFor(0)).toBe(MIN_HP);
-  expect(BOSSES).toHaveLength(5);
   const history = Array.from({ length: 20 }, (_, u) => hit(u, day(-7), 2e9)); // 40B the week before
   const first = 40e9 * HP_SHARE; // 4B: all five rungs are 4B × 13.1875 = 52.75B
   // A huge week 1 clears every rung; nothing at all after it: the next weeks stay at level 2.
@@ -328,4 +319,29 @@ test("a raider's desk comes from their id, so a reload keeps it", () => {
   const taken = new Set<number>();
   for (let id = 1; id <= 40; id++) taken.add(seatFor(id, taken, 40));
   expect(taken.size).toBe(40);
+});
+
+test("E takes a seat only on its own seat tile or its desk", () => {
+  const mine: [number, number] = [8, 9];
+  expect(ownSeatAt(mine, 8, 9)).toBe(true);
+  expect(ownSeatAt(mine, 8, 8)).toBe(true);
+  expect(ownSeatAt(mine, 8, 10)).toBe(false);
+  expect(ownSeatAt(mine, 9, 9)).toBe(false);
+  // Someone else's seat, or the next row's: not mine.
+  expect(ownSeatAt(mine, 10, 9)).toBe(false);
+  expect(ownSeatAt(mine, 8, 11)).toBe(false);
+});
+
+test("without a seat nothing is offered", () => {
+  expect(ownSeatAt(null, 8, 9)).toBe(false);
+  expect(canSit("dungeon", null, "idle")).toBe(false);
+});
+
+test("you can sit in the dungeon when you have a seat and are standing about", () => {
+  const seat: [number, number] = [8, 9];
+  expect(canSit("dungeon", seat, "idle")).toBe(true);
+  expect(canSit("town", seat, "idle")).toBe(false);
+  expect(canSit("dungeon", seat, "away")).toBe(false);
+  expect(canSit("dungeon", seat, "playing")).toBe(false);
+  expect(canSit("dungeon", seat, "sit")).toBe(false);
 });

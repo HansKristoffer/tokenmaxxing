@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { CAST_COOLDOWN_MS } from "@tokenmaxxing/core/fishing.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { outsideDoor, route } from "@tokenmaxxing/core/world.ts";
-import { eventually, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { signUp } from "./rivet.ts";
 import { connect, step, walk } from "./world-client.ts";
 
 test("pond casts require the bank; early reels, movement and duplicate claims do not award fish", async () => {
@@ -23,7 +24,7 @@ test("pond casts require the bank; early reels, movement and duplicate claims do
       ok: false,
       message: "Too soon! Wait for the bobber to dip.",
     });
-    expect(await a.town.fishingJournal()).toEqual([]);
+    expect((await a.town.fishingState()).journal).toEqual([]);
     // Past the pond's cast cooldown, so the next cast is not refused.
     await Bun.sleep(CAST_COOLDOWN_MS + 50);
     const cast = await v.conn.fishingCast("right");
@@ -33,18 +34,18 @@ test("pond casts require the bank; early reels, movement and duplicate claims do
     await Bun.sleep(Math.max(0, cast.cast.biteAt - Date.now()) + 100);
     const replies = await Promise.all([v.conn.fishingReel(), v.conn.fishingReel()]);
     expect(replies.filter((r) => r.ok)).toHaveLength(1);
-    const journal = await a.town.fishingJournal();
+    const journal = (await a.town.fishingState()).journal;
     expect(journal.reduce((n, e) => n + e.count, 0)).toBe(1);
     // A later cast is cancelled when the player walks along the bank.
     const next = await v.conn.fishingCast("right");
     expect(next.ok).toBe(true);
     await step(v.conn, "up");
     expect((await v.conn.fishingReel()).ok).toBe(false);
-    expect(await a.town.fishingJournal()).toEqual(journal);
+    expect((await a.town.fishingState()).journal).toEqual(journal);
   } finally {
     await v.conn.dispose();
   }
-}, 60_000);
+});
 
 test("everyone in town sees an angler's line, their catch held up, and the rod put away when they walk", async () => {
   const a = await signUp("caster");
@@ -92,4 +93,4 @@ test("everyone in town sees an angler's line, their catch held up, and the rod p
     await v.conn.dispose();
     await w.conn.dispose();
   }
-}, 60_000);
+});

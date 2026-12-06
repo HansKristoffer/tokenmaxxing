@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ITEMS, itemById, itemsIn, levelItems } from "../src/shop.ts";
+import { itemsIn, levelItems } from "../src/shop.ts";
 import { WARDROBE, WARDROBE_OPTIONS } from "../src/wardrobe.ts";
 import { defaultLook, LOOK_OPTIONS, parseLook } from "../src/world.ts";
 
@@ -14,10 +14,8 @@ test("every wardrobe slot is filled from 1 with no gaps, and every item is a val
   expect(WARDROBE.length).toBeGreaterThanOrEqual(30);
 });
 
-test("ids are unique across the whole shop, and each one has a rarity and flavour", () => {
-  expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
+test("each one has a rarity and flavour", () => {
   for (const i of WARDROBE) {
-    expect(itemById(i.id)).toBe(i);
     expect(i.rarity).toBeDefined();
     expect(i.blurb?.length).toBeGreaterThan(0);
   }

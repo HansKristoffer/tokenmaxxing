@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type GameMap, layoutOf, MAPS } from "../src/maps.ts";
+import { type GameMap, LEGEND, MAPS } from "../src/maps.ts";
 import {
   DOORS_PER_HALLWAY,
   doorsFor,
@@ -8,17 +8,24 @@ import {
   officeMap,
   PASSAGE_W,
   PASSAGE_X,
-  withSlots,
 } from "../src/office.ts";
 import { route, townSpawn } from "../src/world.ts";
 
 /** Every room but the town, in the sizes the game builds them: the fixed rooms, a house with three hallways, every Office size. */
 const rooms = (): GameMap[] => [
   ...Object.values(MAPS).filter((m) => m.id !== "town"),
-  hqMap(doorsFor(withSlots(Array.from({ length: 14 }, (_, i) => ({ userId: i + 1, name: `u${i}` }))))),
+  hqMap(doorsFor(Array.from({ length: 14 }, (_, slot) => ({ userId: slot + 1, name: `u${slot}`, slot })))),
   officeMap(1),
   officeMap(2),
 ];
+
+/** Every tile of `map` whose legend entry says `key`: its portals (doors and stairs), or its seats. */
+const tilesWith = (map: GameMap, key: "portal" | "seat") =>
+  map.rows.flatMap((row, ry) =>
+    Array.from(row, (_, rx) => row[rx]!).flatMap((ch, rx) =>
+      LEGEND[ch]?.[key] ? [{ ch, x: rx + map.x0, y: ry + map.y0 }] : [],
+    ),
+  );
 
 /** The four tiles beside a tile, as `[dx, dy]`. */
 const AROUND = [
@@ -36,7 +43,7 @@ const entry = (map: GameMap): [number, number] => {
 
 describe("exits", () => {
   for (const map of rooms()) {
-    const doors = layoutOf(map).doors;
+    const doors = tilesWith(map, "portal");
     test(`${map.id} (${map.width}×${map.height}): has a way out, and every exit is reached from the entry`, () => {
       expect(doors.length).toBeGreaterThan(0);
       expect(map.find("x").length).toBeGreaterThan(0);
@@ -58,7 +65,7 @@ describe("exits", () => {
 
   test("every stairs and door has a free approach: no plant or furniture on, or hard against, its way in", () => {
     for (const map of rooms()) {
-      for (const d of layoutOf(map).doors) {
+      for (const d of tilesWith(map, "portal")) {
         // Each side of a portal is a wall, or a floor tile you can stand on: never a prop that closes it off.
         for (const [dx, dy] of AROUND) {
           const ch = map.at(d.x + dx, d.y + dy);
@@ -87,7 +94,7 @@ describe("exits", () => {
     const town = MAPS.town;
     const { x: spawnX, y: spawnY } = townSpawn();
     const spawn: [number, number] = [spawnX, spawnY];
-    for (const d of layoutOf(town).doors) {
+    for (const d of tilesWith(town, "portal")) {
       const beside = AROUND.some(([dx, dy]) => town.walkable(d.x + dx, d.y + dy));
       expect(beside, `town: ${d.ch} at ${d.x},${d.y}`).toBe(true);
       expect(route(town, spawn, [d.x, d.y]), `town: ${d.ch} at ${d.x},${d.y}`).not.toBeNull();
@@ -97,7 +104,7 @@ describe("exits", () => {
   test("every office door of a full house is reachable from the ground floor, from a walkable tile in front of it", () => {
     for (const n of [1, DOORS_PER_HALLWAY, DOORS_PER_HALLWAY + 1, 3 * DOORS_PER_HALLWAY + 2]) {
       const doors = doorsFor(
-        withSlots(Array.from({ length: n }, (_, i) => ({ userId: i + 1, name: `u${i}` }))),
+        Array.from({ length: n }, (_, slot) => ({ userId: slot + 1, name: `u${slot}`, slot })),
       );
       const map = hqMap(doors);
       expect(map.find("R")).toHaveLength(n);
@@ -113,7 +120,7 @@ describe("exits", () => {
 
   test("a hallway is a wall top, a wall face and a two-deep corridor; doors are three tiles apart with wall between", () => {
     const doors = doorsFor(
-      withSlots(Array.from({ length: 8 }, (_, i) => ({ userId: i + 1, name: `u${i}` }))),
+      Array.from({ length: 8 }, (_, slot) => ({ userId: slot + 1, name: `u${slot}`, slot })),
     );
     const map = hqMap(doors);
     expect(map.y0).toBe(-2 * HALL_H);
@@ -139,8 +146,5 @@ describe("exits", () => {
       expect(map.walkable(PASSAGE_X + PASSAGE_W, y)).toBe(false);
     }
     expect(doors.some((d) => d.x === PASSAGE_X - 1 || d.x === PASSAGE_X + PASSAGE_W)).toBe(true);
-    // Packing is deterministic and by id: the same owners in any order give the same doors.
-    const owners = doors.map(({ x: _x, y: _y, ...o }) => o);
-    expect(doorsFor(withSlots([...owners].reverse()))).toEqual(doors);
   });
 });

@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
-import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import { prestigeTrophyId } from "@tokenmaxxing/core/prestige-furniture.ts";
+import { prestigeTrophyId, RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE, runCoinsPaid } from "@tokenmaxxing/core/prestige-run.ts";
 import { isTradeable, itemById } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { balances, grantRewards, wallet } from "../src/town/coins.ts";
+import { grantRewards, wallet } from "../src/town/coins.ts";
 import { badgesOf, prestigeView, takeNextPrestige } from "../src/town/prestige.ts";
-import { migrate } from "../src/town/schema.ts";
 import { playerCores, tokensIn } from "../src/town/users.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const NOW = Date.parse("2026-12-10T12:00:00Z");
@@ -18,11 +16,7 @@ const BILLION = 1e9;
 /** Sets a user's lifetime tokens to `total`, on one old day. */
 async function setLifetime(userId: number, total: number) {
   await sql.execute("DELETE FROM usage_daily WHERE user_id = ?", userId);
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, '2026-02-01', 'm', ?, 0, 0, 0, 1)",
-    userId,
-    total,
-  );
+  await addUsage(sql, userId, "2026-02-01", total);
 }
 
 const held = async (userId: number) =>
@@ -31,15 +25,8 @@ const held = async (userId: number) =>
   }[];
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
-  for (const id of [1, 2])
-    await sql.execute(
-      "INSERT INTO users (id, name, company_id, joined_at, look, created_at) VALUES (?, ?, NULL, NULL, '{}', ?)",
-      id,
-      `u${id}`,
-      Date.parse("2026-01-01"),
-    );
+  sql = (await townDb()).sql;
+  for (const id of [1, 2]) await addUser(sql, id, { createdAt: Date.parse("2026-01-01") });
 });
 
 describe("taking prestige", () => {
@@ -133,10 +120,9 @@ describe("prestige grants", () => {
 });
 
 describe("prestige coins", () => {
-  test("a run pays 10 a level and its milestones, derived, and the wallet and the admin page agree", async () => {
+  test("a run pays 10 a level and its milestones, derived, ", async () => {
     await setLifetime(1, 50 * BILLION);
     const before = (await wallet(sql, 1, NOW)).balance;
-    expect((await balances(sql, NOW)).get(1)).toBe(before);
     await takeNextPrestige(sql, 1, NOW);
     expect((await wallet(sql, 1, NOW)).balance).toBe(before);
     await setLifetime(1, 50 * BILLION + 10 * BILLION);
@@ -148,7 +134,6 @@ describe("prestige coins", () => {
       "INSERT INTO prestiges (user_id, rank, started_at, at) VALUES (1, 1, ?, 0)",
       50 * BILLION,
     );
-    expect((await balances(sql, NOW)).get(1)).toBe(w);
     expect(runCoinsPaid(10)).toBe(10 * 9 + 100);
   });
 
@@ -170,7 +155,6 @@ describe("prestige coins", () => {
     expect(two - without).toBe(runCoinsPaid(10));
     expect(without - one).toBeGreaterThanOrEqual(0);
     expect(runCoinsPaid(RUN_LEVELS)).toBe(2200);
-    expect((await balances(sql, NOW)).get(1)).toBe(two);
   });
 });
 

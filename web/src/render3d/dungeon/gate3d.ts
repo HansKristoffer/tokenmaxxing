@@ -1,10 +1,10 @@
 import * as THREE from "three";
+import { type GateState, gateState, gateText } from "../../game/raidfx.ts";
 import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { Swarm } from "../engine/swarm.ts";
 import { canvasTexture } from "../kit/kit.ts";
 import type { Sign } from "../rooms/rooms.ts";
-import { type GateState, gateState, gateText } from "./raidfx.ts";
 
 /**
  * The raid dungeon's gate in town: open (the swirling portal), boarded up before the first raid (planks, tape and a

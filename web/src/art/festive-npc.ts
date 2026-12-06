@@ -9,7 +9,7 @@ import { gudrunSprite } from "./paaske.ts";
 import { gerdaSprite } from "./spooky.ts";
 
 /**
- * The 2D sprites of the festive NPCs (`FESTIVE_NPC` in `core/src/festive.ts`). A theme's agent adds its entry here:
+ * The 2D sprites of the festive NPCs (`FestiveDef.npc` in `core/src/festive.ts`), one entry per theme:
  * a function from the way it faces and a 0/1 breath (swap it every ~700 ms) to a baked canvas, about 16 x 20 pixels
  * with its feet at the bottom (cache the canvases, as `art/cart.ts` `merchantFrame` does). No entry, nothing drawn.
  */

@@ -8,7 +8,8 @@ import {
   MARKET_TTL,
   parsePrice,
 } from "@tokenmaxxing/core/market.ts";
-import { lineup, weekOf } from "@tokenmaxxing/core/merchant.ts";
+import { lineup } from "@tokenmaxxing/core/merchant.ts";
+import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { deleteUser } from "../src/town/admin.ts";
@@ -25,8 +26,7 @@ import {
 } from "../src/town/coins.ts";
 import { browse, buy, cancel, expire, list, mine, sawSales } from "../src/town/market.ts";
 import { buyEdition, copiesOf } from "../src/town/merchant.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the merchant's cart is in. */
@@ -41,18 +41,8 @@ const TOP_HAT = "hat.4";
 const LEVEL = { 9: 6e9, 10: 1e10, 25: 25e9, 40: 55e9 } as const;
 
 async function user(id: number, name: string, tokens = 0, age = 30 * DAY) {
-  await sql.execute(
-    "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-    id,
-    name,
-    NOW - age,
-  );
-  if (tokens > 0)
-    await sql.execute(
-      "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, '2026-01-02', 'm', ?, 0, 0, 0, 1)",
-      id,
-      tokens,
-    );
+  await addUser(sql, id, { name, createdAt: NOW - age });
+  if (tokens > 0) await addUsage(sql, id, "2026-01-02", tokens);
 }
 
 /** `coins` more in a wallet, from outside (the admin's kind), so what a sale does shows against it. */
@@ -74,8 +64,7 @@ const held = async (userId: number, item: string) =>
   (await bag(sql, userId)).find((r) => r.item === item)?.count ?? 0;
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await user(1, "ada", LEVEL[10]);
   await user(2, "bo");
   await gift(2, 20_000);
@@ -114,7 +103,7 @@ describe("putting something on display", () => {
   });
 
   test("a numbered edition goes by its copy, and the number goes with it", async () => {
-    const e = lineup(weekOf(NOW))[0]!;
+    const e = lineup(raidWeekAt(NOW))[0]!;
     await gift(1, 5000);
     const first = (await buyEdition(sql, 1, e.id, NOW)).n;
     await buyEdition(sql, 1, e.id, NOW);
@@ -229,7 +218,8 @@ describe("taking it back", () => {
     expect(await browse(sql, late)).toEqual([]);
     await expect(buy(sql, 2, listing.id, 10, late)).rejects.toMatchObject({ code: "gone" });
     expect(await held(1, BEANIE)).toBe(1);
-    expect(await expire(sql, late)).toEqual([]);
+    await expire(sql, late);
+    expect(await held(1, BEANIE)).toBe(1);
     // An expired one that nobody swept doesn't hold its slot.
     await giveItem(sql, 1, BEANIE, late);
     await list(sql, 1, { item: BEANIE, slot: 4, price: 10 }, late);

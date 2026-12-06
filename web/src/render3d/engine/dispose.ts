@@ -20,7 +20,7 @@ const MAPS = [
 /** Things the asset kit caches for everyone (`userData.shared`): freeing them would only re-upload them. */
 const shared = (o: { userData: Record<string, unknown> }): boolean => o.userData.shared === true;
 
-export interface Freed {
+interface Freed {
   geometries: number;
   materials: number;
   textures: number;
@@ -97,24 +97,4 @@ export function disposeObject(
     if (bg instanceof THREE.Texture) free(bg, "textures");
   });
   return freed;
-}
-
-/** What the renderer holds right now: the numbers the leak checks compare. */
-export interface Gpu {
-  geometries: number;
-  textures: number;
-  programs: number;
-  calls: number;
-  triangles: number;
-}
-
-export function gpuNow(r: THREE.WebGLRenderer): Gpu {
-  const { memory, programs, render } = r.info;
-  return {
-    geometries: memory.geometries,
-    textures: memory.textures,
-    programs: programs?.length ?? 0,
-    calls: render.calls,
-    triangles: render.triangles,
-  };
 }

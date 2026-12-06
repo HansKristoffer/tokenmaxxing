@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { clockTime } from "../src/range.ts";
 import {
   breathShows,
-  clockTime,
   copenhagenToMs,
   fogOf,
   iceOver,
@@ -9,7 +9,6 @@ import {
   lightAt,
   moonPhase,
   nightDepth,
-  PRESET_NAMES,
   pollenFrom,
   pollenLevel,
   presetWeather,
@@ -19,9 +18,8 @@ import {
   sneezeAt,
   snowCover,
   sunTimes,
-  WINTER_MONTHS,
+  townSnow,
   weatherFrom,
-  winterSnow,
 } from "../src/sky.ts";
 
 const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
@@ -131,8 +129,8 @@ describe("weather", () => {
   test("presets", () => {
     expect(presetWeather("storm")?.kind).toBe("storm");
     expect(presetWeather("lava")).toBeNull();
-    expect(PRESET_NAMES).toContain("frost");
-    expect(PRESET_NAMES).toContain("pollen");
+    expect(presetWeather("frost")).not.toBeNull();
+    expect(presetWeather("pollen")).not.toBeNull();
   });
 
   test("temperature and visibility are read, with calm defaults when missing", () => {
@@ -235,7 +233,6 @@ describe("winter snow", () => {
   const w = (k: string) => presetWeather(k)!;
 
   test("winter is December to February on the Copenhagen calendar", () => {
-    expect(WINTER_MONTHS).toEqual([12, 1, 2]);
     expect(isWinter(jan)).toBe(true);
     expect(isWinter(Date.UTC(2026, 11, 1, 12))).toBe(true);
     expect(isWinter(Date.UTC(2026, 2, 1, 12))).toBe(false);
@@ -245,18 +242,31 @@ describe("winter snow", () => {
   });
 
   test("precipitation falls as snow in winter, dry days get a light snowfall, fog stays", () => {
-    for (const k of ["drizzle", "rain", "storm"]) expect(winterSnow(w(k), jan).kind).toBe("snow");
-    const clear = winterSnow({ ...w("clear"), cloud: 0.05 }, jan);
+    for (const k of ["drizzle", "rain", "storm"]) expect(townSnow(w(k), jan).kind).toBe("snow");
+    const clear = townSnow({ ...w("clear"), cloud: 0.05 }, jan);
     expect(clear.kind).toBe("snow");
     expect(clear.intensity).toBeLessThan(0.4);
     expect(clear.cloud).toBe(0.05);
-    expect(winterSnow(w("cloudy"), jan).kind).toBe("snow");
-    expect(winterSnow(w("fog"), jan).kind).toBe("fog");
-    expect(winterSnow(w("snow"), jan)).toEqual(w("snow"));
+    expect(townSnow(w("cloudy"), jan).kind).toBe("snow");
+    expect(townSnow(w("fog"), jan).kind).toBe("fog");
+    expect(townSnow(w("snow"), jan)).toEqual(w("snow"));
+  });
+
+  test("in December it snows whatever the real weather, at least a steady fall; not before", () => {
+    const dec = copenhagenToMs("2026-12-10T12:00")!;
+    for (const k of ["clear", "cloudy", "fog", "drizzle", "rain", "storm"] as const)
+      expect(townSnow({ ...w(k), intensity: 0.2, windMs: 7 }, dec)).toMatchObject({
+        kind: "snow",
+        intensity: 0.4,
+        windMs: 7,
+      });
+    expect(townSnow({ ...w("snow"), intensity: 0.9 }, dec).intensity).toBe(0.9);
+    expect(townSnow({ ...w("storm"), intensity: 1 }, dec).intensity).toBe(0.8);
+    expect(townSnow(w("fog"), copenhagenToMs("2026-11-30T12:00")!).kind).toBe("fog");
   });
 
   test("outside winter nothing changes", () => {
-    for (const k of ["clear", "rain", "storm", "snow"]) expect(winterSnow(w(k), jul)).toEqual(w(k));
+    for (const k of ["clear", "rain", "storm", "snow"]) expect(townSnow(w(k), jul)).toEqual(w(k));
   });
 
   test("snow cover: while it snows, and all winter", () => {

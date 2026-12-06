@@ -6,7 +6,7 @@
  * left alone by the Voxel style's primitive swap (`blocky.ts`): it is already blocks.
  */
 import * as THREE from "three";
-import { toon, type V3 } from "../kit/kit.ts";
+import { Model, toon, type V3 } from "../kit/kit.ts";
 
 /** Voxel edge in world units (a character's blocks are about the same). */
 export const VOX = 0.024;
@@ -251,19 +251,6 @@ export class Grid {
     });
     return g;
   }
-
-  /** A copy moved. */
-  shifted(dx: number, dy: number, dz: number): Grid {
-    return new Grid().merge(this, dx, dy, dz);
-  }
-
-  /** Both x and -x for every cell with x > 0 already set (a half-sculpt made whole). */
-  symmetric(): this {
-    this.each((x, y, z, c) => {
-      if (x > 0 && !this.has(-x, y, z)) this.set(-x, y, z, c);
-    });
-    return this;
-  }
 }
 
 /** `Grid.box` with its corners in either order, for a mirrored limb whose x range runs backwards. */
@@ -472,9 +459,6 @@ function ownSurface(
   return mesh;
 }
 
-/** The world position of a cell's centre for a mesh baked with `origin`. */
-export const at = (x: number, y: number, z: number): V3 => [x * VOX, y * VOX, z * VOX];
-
 /** What a builder hands back: the moving parts and where gear goes. */
 export interface Rig {
   head: THREE.Group;
@@ -514,4 +498,57 @@ export function eye(rows: string[][]): THREE.Mesh {
   m.userData.sy = 1;
   m.castShadow = false;
   return m;
+}
+
+// MARK: The builders' toolkit
+
+export const SIDES = [-1, 1] as const;
+export const U = (n: number) => n * VOX;
+export const DARK = "#14101c";
+export const GLINT = "#f4f6ff";
+export type Built = { rig: Rig; body: Model; fore: Model };
+
+/** A mesh from a grid, placed at `at` (cells). Its origin is the grid's own (0, 0, 0). */
+export function put(
+  parent: THREE.Object3D,
+  g: Grid,
+  at: V3 = [0, 0, 0],
+  seed = 0,
+  opacity = 1,
+  flat = false,
+): THREE.Mesh {
+  const m = bake(g, { seed, opacity, flat });
+  m.position.set(U(at[0]), U(at[1]), U(at[2]));
+  parent.add(m);
+  return m;
+}
+
+/** An empty group at `at` (cells), for a part that swings from its own joint. */
+export function joint(parent: THREE.Object3D, at: V3, rotY = 0): Model {
+  const m = new Model();
+  m.position.set(U(at[0]), U(at[1]), U(at[2]));
+  m.rotation.y = rotY;
+  parent.add(m);
+  return m;
+}
+
+export const speckle = (c: Cell, a: string, b: string, seed: number, k = 0.3) =>
+  hash(c.x, c.y, c.z, seed) < k * 0.8 ? mix(a, b, 0.55) : a;
+
+/** Two eyes on `head`, mirrored across x at (±x, y, z) cells, each turned `turn` out to its side. */
+export function eyePair(
+  head: THREE.Object3D,
+  x: number,
+  y: number,
+  z: number,
+  rows: string[][],
+  turn: number,
+): THREE.Mesh[] {
+  return SIDES.map((s) => {
+    const e = eye(rows);
+    e.rotation.y = s * turn;
+    e.position.set(U(s * x), U(y), U(z));
+    head.add(e);
+    return e;
+  });
 }

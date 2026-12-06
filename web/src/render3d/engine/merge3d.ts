@@ -11,12 +11,6 @@ export function mergeStill(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => boo
   const was = root.visible;
   root.visible = true;
   blockify(root);
-  batchStatic(root, {
-    chunk: 100,
-    samples: 1,
-    probe: () => {},
-    keep: (m) => m.userData.live === true || keep(m),
-    foldPlain: true,
-  });
+  batchStatic(root, (m) => m.userData.live === true || keep(m));
   root.visible = was;
 }

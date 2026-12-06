@@ -5,24 +5,20 @@
  * an epic does it in violet, smaller.
  */
 import { type LootNews, lootById, oddsText, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
-import { itemById } from "@tokenmaxxing/core/shop.ts";
-import { lerp, sortBy, typedSwitch } from "hanzio";
-import { itemFrame } from "../art/characters.ts";
-import { trophyAt } from "../art/loot.ts";
+import { lerp, sortBy } from "hanzio";
+import { itemSprite } from "../art/objects.ts";
 import { C } from "../art/palette.ts";
-import { petFrame } from "../art/pets.ts";
 import type { Frame } from "./frame.ts";
 import { FONT, pill } from "./labels.ts";
 import { deskOf, TARGET } from "./raid.ts";
+import { LOOT_DELAY_S, LOOT_FLY_S, LOOT_LAND_S, LOOT_POP_S, LOOT_STAGGER_S } from "./raidfx.ts";
 import { world } from "./world.ts";
 
-/** After the news, while the boss slumps: then the loot comes out. */
-const DELAY_MS = 1300;
-/** One after another, not all at once. */
-const STAGGER_MS = 350;
-const POP_MS = 700;
-const FLY_MS = 1100;
-const LAND_MS = 1400;
+const DELAY_MS = LOOT_DELAY_S * 1000;
+const STAGGER_MS = LOOT_STAGGER_S * 1000;
+const POP_MS = LOOT_POP_S * 1000;
+const FLY_MS = LOOT_FLY_S * 1000;
+const LAND_MS = LOOT_LAND_S * 1000;
 const FLASH_MS = 1500;
 const BANNER_MS = 6000;
 const MAX_FLYING = 16;
@@ -76,20 +72,6 @@ export function noteLoot(news: readonly LootNews[]): void {
     fx.big = { news: best, rarity: rarityOf(best.item), at: now + DELAY_MS };
 }
 
-/** The item's own sprite: as it lies in the bag. */
-function lootSprite(id: string): HTMLCanvasElement | null {
-  const it = itemById(id);
-  if (!it) return null;
-  return typedSwitch(
-    it.slot,
-    {
-      pet: () => petFrame(it.index, false, false),
-      furniture: () => trophyAt(id.slice(5))?.canvas ?? null,
-    },
-    () => itemFrame(it),
-  );
-}
-
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
 /** The flying loot (dungeon only) and the big-drop flash and banner (anywhere), for this frame. */
@@ -110,7 +92,7 @@ function drawOne({ g, items, labels, toScreen, now, dpr }: Frame, f: Flying): vo
   const t = now - f.at;
   if (t < 0) return;
   const color = RARITIES[f.rarity].color;
-  const sprite = lootSprite(f.news.item);
+  const sprite = itemSprite(f.news.item);
   f.to ??= deskOf(f.news.userId) ?? { x: TARGET.x + f.dx * 3, y: TARGET.y + 140 };
   const to = f.to;
   const top = { x: TARGET.x + f.dx, y: TARGET.y - 34 };
@@ -257,7 +239,7 @@ function drawBig({ g, labels, now, dpr }: Frame): void {
     g.fillStyle = C.white;
     g.fillText(line, w / 2, by + 15 * dpr);
     // The item itself, big, either side of the title.
-    const sprite = lootSprite(big.news.item);
+    const sprite = itemSprite(big.news.item);
     if (sprite) {
       const s = 3 * dpr;
       const bob = Math.sin(t / 200) * 2 * dpr;

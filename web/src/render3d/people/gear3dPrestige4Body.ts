@@ -1,23 +1,13 @@
 /**
  * Prestige track 4's body gear in 3D (`core/src/prestige.ts`): the Worldbuilder regalia and the Lattice wings, in the
- * same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dPrestige4.ts`, it adds its builders to the
- * shop's tables: the outfit under its look index (`PRESTIGE_BASE + 3`), the back item under its name.
+ * same cubes as the rest of the wardrobe (`gear3dBody.ts`), added to `GEAR` by item id.
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import {
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-  tails,
-} from "./gear3dBody.ts";
+import { type BodyCtx, grid, marks, px, roll, tails } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { place, U, Vx, vpart } from "./voxgear.ts";
 
 const IVORY = "#f5e6b8";
@@ -159,7 +149,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     });
   },
 };
-for (const [n, build] of Object.entries(OUTFITS)) OUTFIT_BUILDERS[Number(n)] = build;
+addGear(outfitsFrom(0, OUTFITS));
 
 type Cell = [number, number];
 
@@ -259,11 +249,12 @@ function wing(side: 1 | -1): Wing {
 }
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Lattice wings: two wings of gold spars and ivory struts with glowing joints and ruler ticks, a pale membrane
   // behind the lattice, a gold harness over the shoulder blades. They beat slowly when still and quicker as they
   // walk, and a spark runs out along one spar now and then.
-  "Lattice wings": (b, tick) => {
+  // Lattice wings
+  "back.703": (b, tick) => {
     const v = new Vx(b);
     // The harness: a gold plate between the shoulder blades and a hub for each wing.
     v.b(-2.4, -4.4, -0.7, 4.8, 3.4, 0.8, GOLD);
@@ -294,4 +285,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

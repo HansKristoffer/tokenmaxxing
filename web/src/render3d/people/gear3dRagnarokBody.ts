@@ -1,27 +1,15 @@
 /**
  * The Ragnarok Eve case's body gear in 3D (`core/src/case-ragnarok.ts`): six outfits, five things held and two worn on
  * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dRagnarok.ts`, it adds its
- * builders to the shop's tables: outfits under their look index (`RAGNAROK_BASE + n`), held and back items under their
- * names. Outfit colours are in `data/gear.ts`. Design brief and sensitivity rules: `docs/cases/ragnarok-eve.md`
- * (Mjölnir only ever as the foam toy, no wings on the plate, no runes on anything here).
+ * models to `GEAR` by item id (outfits under `RAGNAROK_BASE + n`). Outfit colours are in `outfitColours` (gear3d.ts).
+ * Sensitivity: Mjölnir only ever as the foam toy, no wings on the plate, no runes on anything here.
  */
 import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
 import type * as THREE from "three";
 import { type Model, seeded } from "../kit/kit.ts";
-import {
-  armBand,
-  BACK_BUILDERS,
-  type BackBuilder,
-  type BodyCtx,
-  grid,
-  HELD_BUILDERS,
-  type HeldBuilder,
-  marks,
-  OUTFIT_BUILDERS,
-  px,
-  roll,
-} from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit, shaped, sign, star } from "./gear3dHead.ts";
+import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const OAK = "#6b4a2e";
@@ -336,13 +324,14 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     });
   },
 };
-for (const [n, build] of Object.entries(OUTFITS)) OUTFIT_BUILDERS[RAGNAROK_BASE + Number(n)] = build;
+addGear(outfitsFrom(RAGNAROK_BASE, OUTFITS));
 
 // biome-ignore format: a catalogue reads best one to a line
-const HELD: Record<string, HeldBuilder> = {
+const HELD: GearTable = {
   // Drinking horn: a curved bone horn with an iron tip cap and a gold rim, foam heaped over amber liquid (deliberately not
   // clearly beer). Held mouth up, the foam bobbing.
-  "Drinking horn": (h, tick) => {
+  // Drinking horn
+  "held.500": (h, tick) => {
     const root = h.part([0, -0.045, 0.07]);
     root.rotation.z = 0.35;
     let at: Model = root;
@@ -373,7 +362,8 @@ const HELD: Record<string, HeldBuilder> = {
     );
   },
   // Round shield: a painted disc in quarters (red, bone, woad, gold) with a grey iron rim and boss.
-  "Round shield": (h) => {
+  // Round shield
+  "held.501": (h) => {
     const s = h.part([0, 0.02, 0.1]);
     s.rotation.y = 0.2;
     sign(
@@ -414,7 +404,8 @@ const HELD: Record<string, HeldBuilder> = {
     s.box([0.03, 0.14, 0.02], OAK_DARK, [-0.015, -0.07, -0.02], 0.004);
   },
   // Tafl board: a small 7x7 board in oak frame, dark and light pegs and a gold king, tilted up to be shown off.
-  "Tafl board": (h) => {
+  // Tafl board
+  "held.502": (h) => {
     const b = h.part([0, 0.07, 0.1]);
     b.rotation.x = -0.45;
     b.box([0.215, 0.215, 0.018], OAK_DARK, [0, -0.1075, -0.012], 0.004);
@@ -473,7 +464,8 @@ const HELD: Record<string, HeldBuilder> = {
     );
   },
   // Bearded axe: an oak shaft with leather grips and an iron head whose lower edge hangs in a beard.
-  "Bearded axe": (h) => {
+  // Bearded axe
+  "held.503": (h) => {
     const a = h.part([0, 0, 0.06]);
     a.rotation.x = -0.12;
     a.rotation.y = -1.25;
@@ -492,8 +484,9 @@ const HELD: Record<string, HeldBuilder> = {
     a.box([0.03, 0.02, 0.04], "#ffffff", [0, 0.29, 0.11], 0.002);
   },
   // Squeaky Mjölnir: a stubby foam toy hammer, grey head, leather-wrapped handle with a loop, a pale squeak star that
-  // pops on every squeak. A toy, never a pendant (docs/cases/ragnarok-eve.md).
-  "Squeaky Mjölnir": (h, tick) => {
+  // pops on every squeak. A toy, never a pendant.
+  // Squeaky Mjölnir
+  "held.504": (h, tick) => {
     const m = h.part([0, 0, 0.07]);
     m.box([0.03, 0.2, 0.03], LEATHER, [0, -0.08, 0], 0.006);
     for (let i = 0; i < 5; i++)
@@ -527,7 +520,7 @@ const HELD: Record<string, HeldBuilder> = {
     });
   },
 };
-Object.assign(HELD_BUILDERS, HELD);
+addGear(HELD);
 
 /** A shaggy cape: rows of fur slabs each hanging from the one above, so the lower ones swing out later, a ragged edge. */
 function furCape(b: VoxModel, tick: BodyCtx["tick"]): void {
@@ -565,9 +558,10 @@ function furCape(b: VoxModel, tick: BodyCtx["tick"]): void {
 }
 
 // biome-ignore format: a catalogue reads best one to a line
-const BACKS: Record<string, BackBuilder> = {
+const BACKS: GearTable = {
   // Fur mantle: a shaggy grey cape over both shoulders, a fur collar round the neck, pinned at the front with a gold brooch.
-  "Fur mantle": (b, tick) => {
+  // Fur mantle
+  "back.500": (b, tick) => {
     furCape(b, tick);
     const v = new Vx(b);
     // Shoulder pads that run from the back over to the front, shaggy.
@@ -586,7 +580,8 @@ const BACKS: Record<string, BackBuilder> = {
   },
   // Skíðblaðnir: the folded ship on the back. A hull with a gold prow, round shields down its side, a mast, and a striped
   // sail pleated like a handkerchief and flapping a little, fold lines showing.
-  Skíðblaðnir: (b, tick) => {
+  // Skíðblaðnir
+  "back.501": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders.
     for (const s of [-1, 1]) {
@@ -640,4 +635,4 @@ const BACKS: Record<string, BackBuilder> = {
     });
   },
 };
-Object.assign(BACK_BUILDERS, BACKS);
+addGear(BACKS);

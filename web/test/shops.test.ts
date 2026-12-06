@@ -2,40 +2,10 @@ import { expect, test } from "bun:test";
 import { LEGEND, MAPS, townMap } from "@tokenmaxxing/core/maps.ts";
 import { CASE_BOARD_AT, CASE_BOARD_TILE, SHOP_IDS, SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { recordingDocument } from "./support.ts";
 
 /** Every canvas the art bakes, with its size and the rects painted on it. */
-const canvases: { w: number; h: number; bad: string[]; painted: number }[] = [];
-const ctx = (c: { w: number; h: number; bad: string[]; painted: number }) => ({
-  fillStyle: "",
-  fillRect(x: number, y: number, w: number, h: number) {
-    if (w <= 0 || h <= 0) return;
-    c.painted++;
-    if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || x + w > c.w || y + h > c.h)
-      c.bad.push(`${x},${y} ${w}x${h} in ${c.w}x${c.h}`);
-  },
-  drawImage() {},
-});
-(globalThis as unknown as { document: unknown }).document = {
-  createElement() {
-    const rec = { w: 0, h: 0, bad: [] as string[], painted: 0 };
-    canvases.push(rec);
-    return {
-      get width() {
-        return rec.w;
-      },
-      set width(v: number) {
-        rec.w = v;
-      },
-      get height() {
-        return rec.h;
-      },
-      set height(v: number) {
-        rec.h = v;
-      },
-      getContext: () => ctx(rec),
-    };
-  },
-};
+const canvases = recordingDocument();
 
 const { objectAt } = await import("../src/art/objects.ts");
 const { barTabSide } = await import("../src/art/tavern.ts");
@@ -75,7 +45,7 @@ test("the storefronts are five tiles wide and four deep, with a door tile in the
     )[0]!;
     const front = objectAt(town, dx - 2, dy - 3);
     expect(front?.canvas).toBeDefined();
-    const rec = canvases.find((c) => c.w === 5 * TILE && c.h === 4 * TILE && c.painted > 40);
+    const rec = canvases.find((c) => c.width === 5 * TILE && c.height === 4 * TILE && c.paints.length > 40);
     expect(rec).toBeDefined();
     // Only the top-left tile of the front draws it.
     expect(objectAt(town, dx - 1, dy - 3)).toBeNull();

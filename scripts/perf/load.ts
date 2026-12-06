@@ -15,7 +15,6 @@ import type { createClient as CreateClient } from "rivetkit/client";
 import { type GameMap, MAPS } from "../../core/src/maps.ts";
 import {
   type Facing,
-  MOVES_TEXT,
   mapOf,
   type RoomId,
   route,
@@ -157,7 +156,7 @@ function row(
   };
 }
 
-/** Free ports below the ephemeral range, `port + offset` free too (as `server/test/rivet.ts`). */
+/** Free ports below the ephemeral range, `port + offset` free too (as `server/test/server-process.ts`). */
 function freePort(offsets = [0]): number {
   const canListen = (port: number) => {
     try {
@@ -484,11 +483,11 @@ async function worker() {
       conn.onOpen(() => {
         if (opened) {
           stats.reopens++;
-          conn.join(MOVES_TEXT).then(place, () => {});
+          conn.join().then(place, () => {});
         }
         opened = true;
       });
-      place(await conn.join(MOVES_TEXT));
+      place(await conn.join());
       return { conn, me };
     }),
   );

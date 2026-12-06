@@ -1,22 +1,16 @@
 import { expect, test } from "bun:test";
-import { type Moves, readMoves } from "@tokenmaxxing/core/world.ts";
+import { readMoves } from "@tokenmaxxing/core/world.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { world } from "../src/actors/world.ts";
 import { eventually } from "./eventually.ts";
+import { wakingTown } from "./fake-actor.ts";
 
 /** A database with nothing in it, and `town` with nobody: what a fake world wakes on. */
 const db: TxSql = {
   execute: async () => [],
   transaction: (fn) => fn(db),
 };
-const main = {
-  getOrCreate: () => ({
-    seed: async () => ({ companies: [], players: [], offices: {}, drops: [] }),
-    pokerRelease: async () => 0,
-    rouletteRefund: async () => 0,
-  }),
-};
-const client = () => ({ town: main, world: main, arcade: main });
+const client = () => wakingTown();
 const createVars = (
   world.config as unknown as { createVars: (c: object) => Promise<Record<string, unknown>> }
 ).createVars;
@@ -28,7 +22,7 @@ const createVars = (
  * a full town is most of a tick. This wakes the world over a full room, in this process, and counts what
  * its loop asks for in a tick.
  */
-test("a tick asks RivetKit a fixed number of things, and writes a room's moves once for everyone who reads text", async () => {
+test("a tick asks RivetKit a fixed number of things, and writes a room's moves once for everyone", async () => {
   const PEOPLE = 80;
   const ids = Array.from({ length: PEOPLE }, (_, i) => i + 1);
   const players = Object.fromEntries(
@@ -48,9 +42,15 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
   ) as Record<number, Record<string, unknown>>;
   for (const id of ids)
     Object.assign(players[id]!, { room: "town", x: 10 + id, y: 20, facing: "down", state: "idle" });
-  const state = { seeded: true, players, companies: {}, statue: { nextAt: Number.POSITIVE_INFINITY } };
+  const state = {
+    ...((await createVars({ db })).state as object),
+    seeded: true,
+    players,
+    companies: {},
+    statue: { nextAt: Number.POSITIVE_INFINITY },
+  };
 
-  // Everyone has one tab; the last is from before `moves` were text.
+  // Everyone has one tab.
   const heard = new Map<number, unknown[]>(ids.map((id) => [id, []]));
   const conns = ids.map((id) => ({
     get id() {
@@ -68,9 +68,7 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
     state,
     online: new Map(ids.map((id) => [id, 1])),
     // As `join` leaves them.
-    tabs: new Map(
-      conns.map((conn, i) => [`conn-${ids[i]}`, { conn, userId: ids[i], text: ids[i] !== PEOPLE }]),
-    ),
+    tabs: new Map(conns.map((conn, i) => [`conn-${ids[i]}`, { conn, userId: ids[i] }])),
     // Already told they are in town, so a step is a plain move; nothing is read from outside meanwhile.
     announced: new Map(ids.map((id) => [id, "town"])),
     outageAt: never,
@@ -131,15 +129,11 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
     const text = heard.get(1)![tick];
     expect(typeof text).toBe("string");
     // The same string, not an equal one: it was written once.
-    for (const id of ids.slice(0, -1)) expect(heard.get(id)![tick]).toBe(text);
+    for (const id of ids) expect(heard.get(id)![tick]).toBe(text);
     const moves = readMoves(text as string);
     expect(moves.m).toHaveLength(PEOPLE);
     expect(moves.m[0]).toEqual([1, 12 + tick, 20, "down", "idle"]);
     expect(moves.m.at(-1)).toEqual([PEOPLE, 11 + PEOPLE + tick, 20, "down", "idle"]);
-    // The old tab was told the same, as the object.
-    const old = heard.get(PEOPLE)![tick] as Moves;
-    expect(typeof old).toBe("object");
-    expect(old).toEqual(moves);
   }
 });
 
@@ -180,9 +174,10 @@ test("many joins at once read the room's chat from SQLite once, and a line said 
       return sql.startsWith("INSERT") ? [{ id: nextId++ }] : [];
     },
   };
+  const fresh = await createVars({ db });
   const vars = {
-    ...(await createVars({ db })),
-    state: { seeded: true, players, companies: {} },
+    ...fresh,
+    state: { ...(fresh.state as object), seeded: true, players, companies: {} },
     callers: new Map(ids.map((id) => [`conn-${id}`, { kind: "user", userId: id, via: "app" }])),
   };
   const ctx = (id: number) => ({

@@ -2,7 +2,6 @@
 # Server image for Railway (railway.json builds this). One process runs the web server, the
 # Rivet engine and every actor; the game is bundled by Bun at startup from web/, and the
 # marketing site (site/, Astro) is built here to static files.
-# Keep in step with "packageManager" in package.json.
 ARG BUN_VERSION=1.4.4
 FROM oven/bun:${BUN_VERSION}-slim
 WORKDIR /app
@@ -23,8 +22,6 @@ COPY web web
 COPY site site
 # The game shows the changelog after an update (web/src/changelog.ts).
 COPY CHANGELOG.md ./
-# The site's header video; site:build copies it in (site/astro.config.mjs).
-COPY tokenmaxxing-hero-loop.mp4 ./
 RUN bun run site:build
 
 # Mount the Railway volume at /data: the engine keeps every actor's state and SQLite there,

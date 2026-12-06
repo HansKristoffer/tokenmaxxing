@@ -1,14 +1,10 @@
 // bun scripts/qa/touch.mjs [tier]: two-finger pinch and twist on a phone-sized touch viewport, and a tap to walk.
 // Needs a local server and Playwright (see lib.mjs).
-import { openGame, playwright, ready, signUp } from "./lib.mjs";
+import { launch, openGame, ready, signUp } from "./lib.mjs";
 
 const VIEW = { width: 844, height: 390 };
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 const tier = process.argv[2] ?? "high";
 const user = await signUp("tc");
 const page = await openGame(browser, user, tier, {

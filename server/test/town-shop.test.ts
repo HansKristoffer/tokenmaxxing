@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { ALL_CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { petLooks } from "@tokenmaxxing/core/pets.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import type { Notice } from "@tokenmaxxing/core/world.ts";
 import { unwear } from "../src/town/coins.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
-import { admin, as, event, eventually, MIN, questCoins, rich, signUp } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { addUser, townDb } from "./memory-sql.ts";
+import { admin, as, event, MIN, questCoins, rich, signUp } from "./rivet.ts";
 
 describe("coins and the shop", () => {
   test("usage earns coins on a curve per day, not per token", async () => {
@@ -47,8 +47,11 @@ describe("coins and the shop", () => {
     const after = await a.town.buy("glasses.1");
     expect(after.balance).toBe(70);
     expect(after.owned).toEqual(["glasses.1"]);
-    expect((await a.town.buy("glasses.1")).balance).toBe(10);
+    const second = await a.town.buy("glasses.1");
+    expect(second.balance).toBe(10);
     expect(await a.town.bag()).toEqual([{ item: "glasses.1", count: 2 }]);
+    // The wallet carries the bag, so the HUD reads counts without asking for the bag.
+    expect(second.bag).toEqual([{ item: "glasses.1", count: 2 }]);
     await expect(a.town.buy("glasses.1")).rejects.toThrow("coins");
     await expect(a.town.buy("nope")).rejects.toThrow();
     await a.town.setLook({ ...(await a.town.me()).look, glasses: 1 });
@@ -88,8 +91,7 @@ describe("coins and the shop", () => {
   });
 
   test("losing the worn pet takes its look with it", async () => {
-    const { sql } = memorySql();
-    await migrate(sql);
+    const { sql } = await townDb();
     const look = JSON.stringify({
       style: 0,
       skin: 0,
@@ -100,7 +102,7 @@ describe("coins and the shop", () => {
       pet: 3,
       petVariant: 5,
     });
-    await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (7, 'u7', ?, 0)", look);
+    await addUser(sql, 7, { look });
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (7, 'pet.3', 0)");
     await sql.execute("DELETE FROM items WHERE owner_id = 7");
     expect(await unwear(sql, 7, ["pet.3"])).toBe(true);

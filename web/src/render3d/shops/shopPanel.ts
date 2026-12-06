@@ -5,9 +5,9 @@
  */
 import * as THREE from "three";
 import { Pipeline } from "../engine/pipeline.ts";
-import type { ShopBackend } from "./backend.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
 import { SHOP_SPECS } from "./catalog.ts";
+import type { ShopBackend } from "./gameBackend.ts";
 import { failOf, type Outcome } from "./purchase.ts";
 import { actionsOf, type ItemInfo, infoOf, type PanelHooks, RARITY_COLOUR } from "./shopActions.ts";
 
@@ -247,8 +247,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       current = { shop, item };
       // What the server holds may be newer than the cache (a trade, a drop): look again, then redraw.
       void backend.refresh().then(() => current?.item === item && render());
-      pipe ??= new Pipeline(canvas, { preserve: false });
-      pipe.autoQuality = false;
+      pipe ??= new Pipeline(canvas);
       pipe.quality = 1;
       setPreview(item);
       render();

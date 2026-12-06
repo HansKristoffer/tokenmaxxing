@@ -7,11 +7,14 @@ import { sideways, tilesOf, turnAt, withPieces } from "@tokenmaxxing/core/office
 import { petOutfit } from "@tokenmaxxing/core/pets.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import type { Weather } from "@tokenmaxxing/core/sky.ts";
-import { hasSpecial, specialBuff, TAVERN } from "@tokenmaxxing/core/tavern.ts";
+import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
 import {
+  baseMap,
   type CompanyInfo,
   companyOfRoom,
   cupsLeft,
+  type Drop,
+  dropTiles,
   type Facing,
   houseTier,
   JUMP_MS,
@@ -22,24 +25,21 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { clamp, typedSwitch, typedSwitchGroup } from "hanzio";
 import { house, inn } from "../art/buildings.ts";
-import { characterFrame, itemFrame, lookPalette, poseFor, sleeperFrame } from "../art/characters.ts";
+import { characterFrame, lookPalette, poseFor, sleeperFrame } from "../art/characters.ts";
 import { deskFrame, type ScreenMode } from "../art/desks.ts";
 import { type FancyPiece, fancyFrame, fancySprite, neonSprite } from "../art/furniture-fancy.ts";
 import { drawSparkle, wearsLegendary } from "../art/loot.ts";
 import { coloursOf } from "../art/merch.ts";
-import { chairBack, objectAt, petBedFront, sortY } from "../art/objects.ts";
+import { chairBack, itemSprite, objectAt, petBedFront, sortY } from "../art/objects.ts";
 import { C } from "../art/palette.ts";
 import { SLEEP_H, SLEEP_W, sleepingFrame } from "../art/pet-sleep.ts";
 import { PET_H, PET_W, petFrame } from "../art/pets.ts";
 import { initialsOf, perObject } from "../art/pixels.ts";
-import { drawWaterGlints } from "../art/tiles.ts";
+import { bakeGround, drawWaterGlints, repaintGround } from "../art/tiles.ts";
 import { graphics } from "../settings/graphics.ts";
-import { drawAgustusan } from "./agustusan.ts";
 import { drawBasement, lightBasement } from "./basement.ts";
-import { candleWindows, drawBefrielsen, lightBefrielsen } from "./befrielsen.ts";
 import { camera, zoomScale } from "./camera.ts";
 import { drawChalkboards } from "./chalkboard.ts";
-import { drawChristmas, lightChristmas } from "./christmas.ts";
 import { drawClocks } from "./clocks.ts";
 import {
   breathPuff,
@@ -54,8 +54,6 @@ import {
 import { drawCop, isCop } from "./cop.ts";
 import { battlers, type Dance2D, dance2D, danceOf, rgbOf } from "./dance.ts";
 import { doorSwing, drawDoorSwing } from "./doors.ts";
-import { drawBarrel } from "./fastelavn.ts";
-import { drawFestiveNpc } from "./festive-npc.ts";
 import { drawFireworks } from "./fireworks.ts";
 import { drawFishing } from "./fishing.ts";
 import { type Frame, inView } from "./frame.ts";
@@ -65,9 +63,7 @@ import { drawGlow } from "./glow.ts";
 import { drawGraveyard } from "./graveyard.ts";
 import { lampDim } from "./grid.ts";
 import { drawGrid } from "./grid-board.ts";
-import { drawPumpkins, lightPumpkins } from "./halloween.ts";
 import { buildings, companyOnPlot, drawFace, drawLogo, peekHits } from "./houses.ts";
-import { drawTruck, lightTruck } from "./jdag.ts";
 import { drawKeynote, lightKeynote } from "./keynote.ts";
 import {
   avatarLabels,
@@ -87,16 +83,12 @@ import { drawAura, drawPetCrown, labelLift, petRise } from "./legendary.ts";
 import { drawLoot } from "./loot.ts";
 import { drawMarket } from "./market.ts";
 import { drawMerchant } from "./merchant.ts";
-import { drawMidsommer, lightMidsommer } from "./midsommer.ts";
 import { LABEL_FAR } from "./near.ts";
-import { drawNytar, lightNytar } from "./nytar.ts";
-import { drawPaaske } from "./paaske.ts";
 import { PLAY_LIFT } from "./petplay.ts";
 import { followPet, prunePets, reactionOf } from "./pets.ts";
 import { drawPicnic } from "./picnic.ts";
 import { type Lap, racing } from "./race.ts";
 import { drawRaid } from "./raid.ts";
-import { drawBonfire, lightBonfire } from "./sankthans.ts";
 import { type Plant, seasonalCanvas, seasonLookNow, treeVariant } from "./seasons.ts";
 import {
   drawLight,
@@ -114,6 +106,7 @@ import { drawStars } from "./stars.ts";
 import { drawStatue } from "./statue.ts";
 import { drawStreet } from "./street.ts";
 import { drawTavern, lightTavern } from "./tavern.ts";
+import { TOWN_EVENTS } from "./town-events.ts";
 import { drawTownAnimals } from "./town-life.ts";
 import { tremor2d, tremorPhase } from "./tremor.ts";
 import { drawTrophies } from "./trophies.ts";
@@ -129,6 +122,43 @@ const LABEL_REACH = 160;
 
 /** A pet's costume, once per look. */
 const outfitOf = perObject(petOutfit);
+
+/** Each map's ground, baked the first time it is drawn. */
+const grounds = new WeakMap<GameMap, HTMLCanvasElement>();
+/** The ground drawn last: a drop gives the room a new map (`mapOf`), and this one is patched to fit it. */
+let drawn: {
+  map: GameMap;
+  room: string;
+  base: GameMap;
+  drops: readonly Drop[];
+  canvas: HTMLCanvasElement;
+} | null = null;
+
+function groundOf(map: GameMap): HTMLCanvasElement {
+  if (drawn?.map === map) return drawn.canvas;
+  const base = baseMap(world.room);
+  let canvas = grounds.get(map);
+  if (!canvas && drawn && drawn.room === world.room && drawn.base === base) {
+    // Furniture came or went: only the tiles around each piece that did, as the ground looks at neighbours.
+    const tiles: [number, number][] = [];
+    for (const d of [...drawn.drops, ...world.drops]) {
+      if (!pieceOfDrop(d) || (drawn.drops.includes(d) && world.drops.includes(d))) continue;
+      for (const [tx, ty] of dropTiles(d)) {
+        for (let y = ty - 1; y <= ty + 1; y++) {
+          for (let x = tx - 1; x <= tx + 1; x++) tiles.push([x, y]);
+        }
+      }
+    }
+    canvas = drawn.canvas;
+    repaintGround(canvas, map, tiles);
+    // Patched in place: the old map's ground is gone (an empty office's map is every empty office's).
+    grounds.delete(drawn.map);
+  }
+  canvas ??= bakeGround(map);
+  grounds.set(map, canvas);
+  drawn = { map, room: world.room, base, drops: world.drops, canvas };
+  return canvas;
+}
 
 export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devicePixelRatio || 1): void {
   const g = canvas.getContext("2d")!;
@@ -213,10 +243,11 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     }
     g.globalAlpha = 1;
   };
-  if (world.ground) snowy(world.ground, map.x0 * TILE, map.y0 * TILE, "", true);
-  if (world.ground && ice > 0.01) {
+  const ground = groundOf(map);
+  snowy(ground, map.x0 * TILE, map.y0 * TILE, "", true);
+  if (ice > 0.01) {
     g.globalAlpha = ice;
-    g.drawImage(iceLayer(world.ground), map.x0 * TILE, map.y0 * TILE);
+    g.drawImage(iceLayer(ground), map.x0 * TILE, map.y0 * TILE);
     g.globalAlpha = 1;
   }
   if (snow < 0.7 && ice < 0.5) drawWaterGlints(g, map, now);
@@ -336,7 +367,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
       const pane = panes[i]!;
       peekHits.push({ x: left + pane.x, y: top + pane.y, w: pane.w, h: pane.h, id: p.id });
     }
-    if (outdoors) candleWindows(f, panes, { left, top, bottom });
+    if (outdoors) for (const e of TOWN_EVENTS) e.windows?.(f, panes, { left, top, bottom });
     // At night each window shines: the people at home in it, or (for some empty rooms) just a lamp.
     if (outdoors) {
       for (const [i, pane] of panes.entries()) {
@@ -366,9 +397,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
       },
     });
     const [sx, sy] = toScreen(cx, top);
-    const text = company
-      ? `🏢 ${company.name} · ${compact(company.todayTokens)} today`
-      : `🛏 The ${TAVERN ? "Tavern" : "Inn"}`;
+    const text = company ? `🏢 ${company.name} · ${compact(company.todayTokens)} today` : "🛏 The Tavern";
     labels.push(() => {
       const y = sy - 6 * dpr;
       const { w, h } = sign(g, sx, y, text, dpr, company !== null, (BLOCK_W - 0.5) * TILE * scale);
@@ -385,9 +414,8 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
 
   // Drops: furniture is in the map; a pet or a wearable lies there as itself.
   for (const d of world.drops) {
-    const kind = itemById(d.item);
-    if (!kind || kind.slot === "furniture") continue;
-    const sprite = kind.slot === "pet" ? petFrame(kind.index, false, false) : itemFrame(kind);
+    if (itemById(d.item)?.slot === "furniture") continue;
+    const sprite = itemSprite(d.item);
     if (sprite) {
       items.push({
         y: d.y * TILE + TILE / 2,
@@ -407,13 +435,6 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawFireworks(f);
   drawPicnic(f);
   drawGrid(f);
-  drawPumpkins(f);
-  drawChristmas(f);
-  drawBefrielsen(f);
-  drawTruck(f);
-  drawBarrel(f);
-  drawBonfire(f);
-  drawMidsommer(f);
   drawChalkboards(f);
   drawClocks(f);
   drawTavern(f);
@@ -422,10 +443,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawFishing(f);
   drawBasement(f);
   drawMerchant(f);
-  drawFestiveNpc(f);
-  drawNytar(f);
-  drawPaaske(f);
-  drawAgustusan(f);
+  for (const e of TOWN_EVENTS) e.draw?.(f);
   drawMarket(f);
   drawRaid(f);
   drawLoot(f);
@@ -546,17 +564,12 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     if (glow > 0.05) {
       g.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
       drawLights(g, lamps, windows, glow, lampDim());
-      lightPumpkins(g, glow, now);
-      lightChristmas(g, glow, now);
-      lightNytar(g, glow, now);
-      lightBefrielsen(g, glow, now);
-      lightTruck(g, glow, now);
+      for (const e of TOWN_EVENTS) if (!e.dusk) e.light?.(g, glow, now);
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
-    // The Sankt Hans bonfire is lit in the June dusk, before the lamps come on.
+    // Some glow in the dusk, before the lamps come on (the Sankt Hans bonfire).
     g.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
-    lightBonfire(g, glow, now);
-    lightMidsommer(g, glow, now);
+    for (const e of TOWN_EVENTS) if (e.dusk) e.light?.(g, glow, now);
     g.setTransform(1, 0, 0, 1, 0, 0);
     drawNightSky(g, w, h, dpr, now);
     drawWeather(g, w, h, dpr, now);

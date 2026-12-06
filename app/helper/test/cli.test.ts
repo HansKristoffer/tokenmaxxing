@@ -172,7 +172,7 @@ describe("install.sh", () => {
     expect(await p.exited, err).toBe(0);
     expect(out).toContain(`Installed ${join(dir, "bin", "tokenmaxxing")}`);
     expect(out).toContain(`Linked to @${u.name}: 15 tokens today.`);
-  }, 60_000);
+  });
 
   test("a download that doesn't match its checksum isn't installed", async () => {
     const releases = join(dir, "releases");

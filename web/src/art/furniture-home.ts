@@ -1135,7 +1135,7 @@ export const HOME_FURNITURE: readonly FancyPiece[] = [
   ...JULEPYNT_FURNITURE,
 ];
 
-/** The Night Market case's pieces (`CASE_PIECES` in core/src/case-furniture.ts). */
+/** The Night Market case's pieces (`CASE_PIECES` in core/src/case.ts). */
 export const CASE_FURNITURE: readonly FancyPiece[] = [
   piece("night-lanterns", "Lantern string", 2, 16, 0, nightLanterns, {
     frames: 2,
@@ -1162,7 +1162,7 @@ export const CASE_FURNITURE: readonly FancyPiece[] = [
   piece("night-torii", "Torii gate", 3, 44, 0, nightTorii, { frames: 2, frameMs: 650, rarity: "rare" }),
 ];
 
-/** The Nusantara case's pieces (`NUSANTARA_PIECES` in core/src/case-nusantara-furniture.ts). */
+/** The Nusantara case's pieces (`NUSANTARA_PIECES` in core/src/case-nusantara.ts). */
 export const NUSANTARA_FURNITURE: readonly FancyPiece[] = [
   piece("nus-batik-hanging", "Batik hanging", 2, 16, 0, nusBatikHanging, {
     placement: "wall",

@@ -15,7 +15,6 @@ describe("the vendored snapshot", () => {
     expect(entry.output).toBeGreaterThan(0);
     expect(typeof entry.cacheCreation).toBe("number");
     expect(typeof entry.cacheRead).toBe("number");
-    expect(entry.reasoning === null || typeof entry.reasoning === "number").toBe(true);
   });
 
   test("filters out the sample_spec entry", () => {
@@ -30,37 +29,15 @@ describe("computeRowCostUsd", () => {
       output: 0.000015,
       cacheCreation: 0,
       cacheRead: 0,
-      reasoning: null,
     };
     const row = {
       input: 100,
       output: 50,
       cacheCreation: 0,
       cacheRead: 0,
-      reasoning: 0,
     };
     // 100 * 0.000003 + 50 * 0.000015 = 0.0003 + 0.00075 = 0.00105
     expect(computeRowCostUsd(row, price)).toBeCloseTo(0.00105, 10);
-  });
-
-  test("reasoning field on row is IGNORED in cost calculation", () => {
-    // Defends against accidental re-introduction of a reasoning charge.
-    // ccusage doesn't add one; we don't either.
-    const price: ModelPrice = {
-      input: 0,
-      output: 0,
-      cacheCreation: 0,
-      cacheRead: 0,
-      reasoning: 0.0001,
-    };
-    const row = {
-      input: 0,
-      output: 0,
-      cacheCreation: 0,
-      cacheRead: 0,
-      reasoning: 1_000_000, // 1M reasoning tokens. Billed, they would be $100.
-    };
-    expect(computeRowCostUsd(row, price)).toBe(0);
   });
 
   test("Claude Opus 4.7: hand-computed full-bucket scenario matches within $0.0001", () => {
@@ -82,7 +59,6 @@ describe("computeRowCostUsd", () => {
       output: 500,
       cacheCreation: 200,
       cacheRead: 8_000,
-      reasoning: 0,
     };
     // By hand:
     //   1000   * 5e-6    = 0.005
@@ -122,7 +98,6 @@ describe("computeRowCostUsd", () => {
       output: 2_000,
       cacheCreation: 0,
       cacheRead: 8_000,
-      reasoning: 500, // ignored by formula
     };
     const expected = 0.01 + 0.004 + 0.06;
     const actual = computeRowCostUsd(row, price);
@@ -138,7 +113,6 @@ describe("computeRowCostUsd", () => {
       output: 0,
       cacheCreation: 0,
       cacheRead: 0,
-      reasoning: 0,
     };
     expect(computeRowCostUsd(row, price)).toBe(0);
   });
@@ -188,10 +162,8 @@ describe("PricingCache.lookup", () => {
 
   test("strips openai/ prefix", () => {
     const direct = cache.lookup("gpt-5.5");
-    if (direct) {
-      const prefixed = cache.lookup("openai/gpt-5.5");
-      expect(prefixed).toEqual(direct);
-    }
+    expect(direct).not.toBeNull();
+    expect(cache.lookup("openai/gpt-5.5")).toEqual(direct!);
   });
 
   test("effort variants use their priced base model, including thinking and provider prefixes", () => {
@@ -313,7 +285,6 @@ describe("PricingCache.refreshFromUpstream", () => {
       output: 2,
       cacheCreation: 0.5,
       cacheRead: 0.1,
-      reasoning: null,
     });
     // Old entry is gone.
     expect(cache.lookup(KNOWN_MODEL)).toBeNull();

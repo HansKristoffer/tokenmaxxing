@@ -5,7 +5,6 @@ import type { Back, Held, Outfit } from "./wardrobe.ts";
 /**
  * The Ragnarok Eve case's outfits, held things and back items in 2D (`core/src/case-ragnarok.ts`). Same shapes as
  * the Night Market's in `case-body.ts`; `wardrobe.ts` merges these in under their look indices (`RAGNAROK_BASE + n`).
- * Design: `docs/cases/ragnarok-eve.md`.
  */
 
 const at = (n: number) => RAGNAROK_BASE + n;

@@ -3,14 +3,12 @@ import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { houseTier } from "@tokenmaxxing/core/world.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { companyInfos } from "../src/town/companies.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   await sql.execute(
     "INSERT INTO companies (id, name, owner_id, plot, created_at) VALUES (1, 'Acme', 1, 1, 0)",
   );
@@ -18,17 +16,8 @@ beforeEach(async () => {
 
 /** A user in company 1 who made `tokens` today. */
 async function member(id: number, tokens: number) {
-  await sql.execute(
-    "INSERT INTO users (id, name, company_id, joined_at, look, created_at) VALUES (?, ?, 1, 0, '{}', 0)",
-    id,
-    `u${id}`,
-  );
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
-    id,
-    dayKey(Date.now()),
-    tokens,
-  );
+  await addUser(sql, id, { companyId: 1, joinedAt: 0 });
+  await addUsage(sql, id, dayKey(Date.now()), tokens);
 }
 
 describe("a company's house", () => {

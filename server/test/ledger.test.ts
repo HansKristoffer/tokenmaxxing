@@ -25,7 +25,7 @@ import {
   wallet,
 } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const NOW = Date.UTC(2026, 8, 29, 12);
@@ -37,12 +37,7 @@ const names = { 1: "ada", 2: "bo", 3: "cy" };
  * that's taken off again to keep their numbers plain.
  */
 async function earn(userId: number, day: string, tokens: number) {
-  await sql.execute(
-    "INSERT INTO usage_daily (user_id, day, model, input, output, cache_creation, cache_read, turns) VALUES (?, ?, 'm', ?, 0, 0, 0, 1)",
-    userId,
-    day,
-    tokens,
-  );
+  await addUsage(sql, userId, day, tokens);
   const [{ total }] = (await sql.execute(
     "SELECT SUM(input) AS total FROM usage_daily WHERE user_id = ?",
     userId,
@@ -70,17 +65,11 @@ const sumOf = async (ref: string) =>
 
 /** Signs `userId` up on `day` (noon UTC is the same day in Copenhagen). */
 async function signUpOn(userId: number, day: string) {
-  await sql.execute(
-    "INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', ?)",
-    userId,
-    `u${userId}`,
-    Date.parse(`${day}T12:00:00Z`),
-  );
+  await addUser(sql, userId, { createdAt: Date.parse(`${day}T12:00:00Z`) });
 }
 
 beforeEach(async () => {
-  sql = memorySql().sql;
-  await migrate(sql);
+  sql = (await townDb()).sql;
   for (const id of [1, 2, 3]) await signUpOn(id, "2025-12-31");
   await earn(1, "2026-01-01", 9_999e6); // √9999 = 99, +25 first place = 124 (just short of level 10)
   await earn(2, "2026-01-02", 2_500e6); // 50, +25 = 75
@@ -335,7 +324,6 @@ describe("milestones", () => {
     expect(await balance(4)).toBe(100 + 250 + 500);
     await earn(4, "2026-03-03", 100e9); // 130B: level 50, √100000 = 316, and 1st place
     expect(await balance(4)).toBe(100 + 250 + 500 + 1000 + 2500 + 316 + 25);
-    expect((await balances(sql, NOW)).get(4)).toBe(await balance(4));
   });
 });
 
@@ -360,7 +348,7 @@ describe("daily quests", () => {
 });
 
 describe("the admin page's balances", () => {
-  test("add up to what each wallet says", async () => {
+  test("add up every source of coins, as each wallet does", async () => {
     for (const id of [4, 5]) await signUpOn(id, "2026-03-03");
     await Promise.all([4e9, 3e9].map((tokens, i) => earn(4 + i, "2026-03-03", tokens)));
     await earn(4, "2026-03-02", 1e12); // before signing up: pays nothing
@@ -370,6 +358,13 @@ describe("the admin page's balances", () => {
     await sql.execute("INSERT INTO purchases VALUES (5, 'hat.1', 20, 0)");
     await hold(sql, "table:1", "stake", [{ userId: 1, amount: 40 }], names, NOW);
     const all = await balances(sql, NOW);
+    expect([...all]).toEqual([
+      [1, 89],
+      [2, 75],
+      [3, 35],
+      [4, 4443],
+      [5, 49],
+    ]);
     for (const id of [1, 2, 3, 4, 5]) expect(all.get(id)).toBe(await balance(id));
   });
 

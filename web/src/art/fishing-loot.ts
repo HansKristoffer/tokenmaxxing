@@ -6,8 +6,9 @@ import type { Back, Held } from "./wardrobe.ts";
 
 /**
  * The pond treasures' hat, held thing and back item in 2D (`core/src/fishing-loot.ts`, only fishing turns them up).
- * Same shapes as the cases' (`case.ts`, `case-ragnarok-body.ts`): the hat is keyed by item id and merged into
- * `CASE_HATS`, the rod and the tackle box by look index (`FISHING_BASE + n`) and merged into `wardrobe.ts`'s tables.
+ * Same shapes as the cases' (`case.ts`, `case-ragnarok-body.ts`): the hat is keyed by item id and listed in
+ * `editions.ts`'s `HATS`, the rod and the tackle box by look index (`FISHING_BASE + n`) and merged into
+ * `wardrobe.ts`'s tables.
  * The pets are in `fishing-loot-pets.ts` and the aura in `fishing-loot-aura.ts`.
  */
 

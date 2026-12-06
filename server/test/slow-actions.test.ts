@@ -1,24 +1,31 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import { logSlowActions } from "../src/slow-actions.ts";
 
+afterEach(() => mock.restore());
+
 test("an action that takes too long is logged with its actor and key, even when it fails", async () => {
-  const lines: string[] = [];
+  let clock = 0;
+  spyOn(performance, "now").mockImplementation(() => clock);
+  const warn = spyOn(console, "warn").mockImplementation(() => {});
   const definition = {
     config: {
       actions: {
-        quick: (_c: unknown, n: number) => n + 1,
+        quick: (_c: unknown, n: number) => {
+          clock += 4_999;
+          return n + 1;
+        },
         slow: async (_c: unknown, n: number) => {
-          await Bun.sleep(30);
+          clock += 6_000;
           return n * 2;
         },
         broken: async () => {
-          await Bun.sleep(30);
+          clock += 6_000;
           throw new Error("nope");
         },
       } as Record<string, unknown>,
     },
   };
-  logSlowActions("player", definition, 20, (l) => lines.push(l));
+  logSlowActions("player", definition);
   const { quick, slow, broken } = definition.config.actions as Record<
     string,
     (c: unknown, ...args: unknown[]) => unknown
@@ -27,7 +34,9 @@ test("an action that takes too long is logged with its actor and key, even when 
   expect(quick!(c, 1)).toBe(2);
   expect(await slow!(c, 2)).toBe(4);
   await expect(broken!(c)).rejects.toThrow("nope");
-  expect(lines).toHaveLength(2);
-  expect(lines[0]).toMatch(/^\[slow\] player\[1\]\.slow \d+ ms$/);
-  expect(lines[1]).toMatch(/^\[slow\] player\[1\]\.broken \d+ ms \(failed\)$/);
+  await Promise.resolve();
+  expect(warn.mock.calls.map(([line]) => line)).toEqual([
+    "[slow] player[1].slow 6000 ms",
+    "[slow] player[1].broken 6000 ms (failed)",
+  ]);
 });

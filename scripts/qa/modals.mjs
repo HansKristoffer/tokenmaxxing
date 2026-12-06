@@ -10,21 +10,16 @@
 // applicant) and five townspeople are made once per server and kept in `.data/qa/hero.json`.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { holdStill, ORIGIN, openGame, playwright, ready } from "./lib.mjs";
+import { arg, holdStill, launch, ORIGIN, openGame, ready, TIERS } from "./lib.mjs";
 import { qaAdminToken, ROOT, STATE_DIR } from "./server.mjs";
 
 const { createClient } = await import(Bun.resolveSync("rivetkit/client", join(ROOT, "server/")));
 
 const args = process.argv.slice(2);
-const opt = (name, fallback) => {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : fallback;
-};
-const TIERS = ["low", "medium", "high", "ultra"];
 const tiers = TIERS.includes(args[0]) ? [args[0]] : ["low", "high"];
-const only = opt("only", null)?.split(",");
-const outRoot = opt("out", join(STATE_DIR, "modals"));
-const [width, height] = opt("size", "1440x900").split("x").map(Number);
+const only = arg("only", null)?.split(",");
+const outRoot = arg("out", join(STATE_DIR, "modals"));
+const [width, height] = arg("size", "1440x900").split("x").map(Number);
 const wholePage = args.includes("--page");
 
 const HERO_FILE = join(STATE_DIR, "hero.json");
@@ -130,7 +125,10 @@ async function hero() {
 }
 
 const me = await hero();
-/** [file name, the panel as `hud.set({ panel })` takes it]. One per modal and, where they differ much, per tab. */
+/**
+ * [file name, the panel as `hud.set({ panel })` takes it, and a button to press in it first, if any]. One per modal
+ * and, where they differ much, per tab.
+ */
 const PANELS = [
   ["menu", { kind: "menu" }],
   ["bag-you", { kind: "bag", tab: "you" }],
@@ -148,7 +146,7 @@ const PANELS = [
   ["shops", { kind: "shops" }],
   ["caseShop", { kind: "caseShop" }],
   ["caseLeaderboard", { kind: "caseLeaderboard" }],
-  ["caseOpening", { kind: "caseOpening" }],
+  ["caseOpening", { kind: "caseShop" }, /^Open case/],
   ["market-display", { kind: "market", tab: "display" }],
   ["market-shelf", { kind: "market", tab: "shelf" }],
   ["marketSlot", { kind: "marketSlot", slot: 0 }],
@@ -199,11 +197,7 @@ if (unknown.length) {
   process.exit(1);
 }
 
-const pw = await playwright();
-const browser = await pw.chromium.launch({
-  headless: true,
-  args: ["--use-angle=metal", "--ignore-gpu-blocklist"],
-});
+const browser = await launch();
 let failed = 0;
 for (const tier of tiers) {
   const out = join(outRoot, tier);
@@ -214,13 +208,14 @@ for (const tier of tiers) {
   if (tier !== "low") await holdStill(page);
   if (!only) await page.screenshot({ path: join(out, "_hud.png") });
   let shot = 0;
-  for (const [name, panel] of PANELS) {
+  for (const [name, panel, press] of PANELS) {
     if (only && !only.includes(name)) continue;
     await page.evaluate((p) => window.__tm.hud.set({ panel: p, dialog: null }), panel);
     const dialog = page.locator("[role=dialog]").first();
     const path = join(out, `${name}.png`);
     try {
       await dialog.waitFor({ timeout: 5000 });
+      if (press) await dialog.getByRole("button", { name: press }).click();
     } catch {
       failed++;
       console.error(`FAIL ${tier} ${name}: no dialog opened`);

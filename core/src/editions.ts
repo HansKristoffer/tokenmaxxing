@@ -44,7 +44,7 @@ const edition = (
   supply,
 });
 
-/** Never reorder or reuse: the ids are in bags. Add new ones at the end of their slot. */
+/** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one edition a line.
 // prettier-ignore
 export const EDITIONS: readonly Edition[] = [
@@ -69,9 +69,5 @@ export const EDITIONS: readonly Edition[] = [
   edition("glasses", 4, "Five-star shades", 180, 20, "Five points for every five-star review."),
   edition("glasses", 5, "Code-review laser visor", 420, 10, "Scans a whole PR in one red sweep. Finds a nit."),
 ];
-
-/** The edition a look index stands for in a slot, if it is one. */
-export const editionAt = (slot: string, index: number): Edition | undefined =>
-  index >= EDITION_BASE ? EDITIONS.find((e) => e.slot === slot && e.index === index) : undefined;
 
 export const editionById = (id: unknown): Edition | undefined => EDITIONS.find((e) => e.id === id);

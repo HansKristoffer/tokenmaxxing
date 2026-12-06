@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { SHOP_DOOR_CHAR, SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import { admin, eventually, rich, veteran } from "./rivet.ts";
+import { eventually } from "./eventually.ts";
+import { admin, rich, veteran } from "./rivet.ts";
 import { connect, walkToDoor } from "./world-client.ts";
 
 describe("Torvehallen", () => {
