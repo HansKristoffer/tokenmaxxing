@@ -1,7 +1,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { GIFT_TILES, ORNAMENTS, TREE } from "@tokenmaxxing/core/christmas.ts";
 import { COSTUMES } from "@tokenmaxxing/core/costumes.ts";
-import { FESTIVE_NPC } from "@tokenmaxxing/core/festive.ts";
+import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -50,7 +50,7 @@ test("every ornament in front lands inside the tree's sprite, on its foliage", (
 });
 
 test("Knud has a sprite and a model, and the day's toast counts the sleeps", () => {
-  expect(FESTIVE_NPC.christmas).not.toBeNull();
+  expect(FESTIVE.christmas.npc).not.toBeNull();
   expect(NPC_SPRITES.christmas).toBeFunction();
   expect(NPC_MODELS.christmas).toBe(knudModel);
   expect(festiveGreeting({ id: "christmas", intensity: 0.4, days: -3 })).toBe("🎄 3 sleeps to Christmas");
@@ -60,7 +60,7 @@ test("the tree and Knud block, and E on the tree and the gifts speaks; only in t
   Object.assign(world, { room: "town", map });
   setSystemTime(DEC22);
   expect(blocksChristmas(TREE.x, TREE.y)).toBe(true);
-  expect(blocksChristmas(FESTIVE_NPC.christmas!.x, FESTIVE_NPC.christmas!.y)).toBe(true);
+  expect(blocksChristmas(FESTIVE.christmas.npc!.x, FESTIVE.christmas.npc!.y)).toBe(true);
   expect(blocksChristmas(TREE.x + 1, TREE.y + 1)).toBe(false);
   hud.set({ dialog: null });
   expect(christmasInteract(GIFT_TILES[0]!.x, GIFT_TILES[0]!.y)).toBe(true);
@@ -125,7 +125,7 @@ test("the 3D town builds Christmas only in the window, in a handful of meshes, a
 });
 
 test("Knud's model has an idle tick that runs", () => {
-  const model = knudModel(FESTIVE_NPC.christmas!);
+  const model = knudModel(FESTIVE.christmas.npc!);
   expect(model.userData.tick).toBeFunction();
   model.userData.tick(1.2);
 });

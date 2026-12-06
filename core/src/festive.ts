@@ -7,20 +7,24 @@
  * Not `themes.ts`: that is the music.
  */
 
-import { AGUSTUSAN_NPC } from "./agustusan.ts";
-import { HENNING } from "./befrielsen.ts";
-import { CHRISTMAS_NPC } from "./christmas.ts";
+import { AGUSTUSAN_MUSIC, AGUSTUSAN_NPC } from "./agustusan.ts";
+import { BEFRIELSEN_MUSIC, HENNING } from "./befrielsen.ts";
+import { CHRISTMAS_MUSIC, CHRISTMAS_NPC } from "./christmas.ts";
 import { daysFrom, HOLIDAYS, type HolidayId, minutesFrom, near } from "./holidays.ts";
-import { BALTALER } from "./midsommer.ts";
-import { NYTAR_NPC } from "./nytar.ts";
-import { PAASKE_FARMER } from "./paaske.ts";
-import { worldWall } from "./range.ts";
+import { BALTALER, MIDSOMMER_MUSIC } from "./midsommer.ts";
+import { NYTAR_MUSIC, NYTAR_NPC } from "./nytar.ts";
+import { PAASKE_FARMER, PAASKE_MUSIC } from "./paaske.ts";
+import { pad2, worldWall } from "./range.ts";
 import { copenhagenToMs } from "./sky.ts";
-import { GERDA } from "./spooky.ts";
+import { GERDA, HALLOWEEN_MUSIC } from "./spooky.ts";
+import type { Tune } from "./tunes.ts";
 import type { Facing } from "./world.ts";
 
 export type FestiveId =
   "halloween" | "christmas" | "sanktHans" | "nytar" | "paaske" | "befrielsen" | "agustusan";
+
+/** A festive theme's two tracks, in the room themes' note format (`themes.ts`), each `THEME_STEPS` long. */
+export type FestiveMusic = Record<"town" | "tavern", Omit<Tune, "id">>;
 
 export interface FestiveDef {
   id: FestiveId;
@@ -32,6 +36,12 @@ export interface FestiveDef {
   after: number;
   /** From the minutes since the anchor's midnight to a 0..1 build-up. Clamped, never 0, never decreasing. */
   ramp: (minutesFromAnchor: number) => number;
+  /** Its one named person in town (`FestiveNpc`), or null. */
+  npc: FestiveNpc | null;
+  /** Its own tracks, played in the town and the Tavern while it is on (`themeOf`). */
+  music: FestiveMusic;
+  /** Extra fog at full intensity, 0..0.4 (the sky's `fogOf` stays the weather's): Halloween's ground mist. */
+  fog?: number;
 }
 
 /** Linear from `lo` at `from` to `hi` at `to` (minutes from the anchor's midnight), flat outside. */
@@ -49,6 +59,9 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 1,
     after: 0,
     ramp: rampBetween(-DAY_MIN, 16 * 60, 0.5, 1),
+    npc: GERDA,
+    music: HALLOWEEN_MUSIC,
+    fog: 0.35,
   },
   // 18 Dec (-6) to 25 Dec (+1). Ramp: 0.15 on the 18th rising to 1 at 24 Dec 18:00; 1 on the 25th.
   christmas: {
@@ -57,6 +70,8 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 6,
     after: 1,
     ramp: rampBetween(-6 * DAY_MIN, 18 * 60, 0.15, 1),
+    npc: CHRISTMAS_NPC,
+    music: CHRISTMAS_MUSIC,
   },
   // 22 and 23 June. Ramp: 0.4 at open, 1 from the bonfire at 20:00 on the 23rd.
   sanktHans: {
@@ -65,6 +80,8 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 1,
     after: 0,
     ramp: rampBetween(-DAY_MIN, 20 * 60, 0.4, 1),
+    npc: BALTALER,
+    music: MIDSOMMER_MUSIC,
   },
   // 30 Dec to 1 Jan. Ramp: 0.3 at open, 1 at midnight (the start of 1 Jan) and after.
   nytar: {
@@ -73,6 +90,8 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 1,
     after: 1,
     ramp: rampBetween(-DAY_MIN, DAY_MIN, 0.3, 1),
+    npc: NYTAR_NPC,
+    music: NYTAR_MUSIC,
   },
   // Palm Sunday to Easter Monday. Ramp: 0.2 on Palm Sunday, 1 from noon on Easter Sunday.
   paaske: {
@@ -81,6 +100,8 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 7,
     after: 1,
     ramp: rampBetween(-7 * DAY_MIN, 12 * 60, 0.2, 1),
+    npc: PAASKE_FARMER,
+    music: PAASKE_MUSIC,
   },
   // 4 and 5 May. Ramp: 0.5 at open, 1 from 21:00 on the 4th (candles in the windows).
   befrielsen: {
@@ -89,6 +110,8 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 0,
     after: 1,
     ramp: rampBetween(0, 21 * 60, 0.5, 1),
+    npc: HENNING,
+    music: BEFRIELSEN_MUSIC,
   },
   // 10 to 17 August. Ramp: 0.2 on the 10th, 1 from 10:00 on the 17th.
   agustusan: {
@@ -97,6 +120,8 @@ export const FESTIVE: Record<FestiveId, FestiveDef> = {
     before: 7,
     after: 0,
     ramp: rampBetween(-7 * DAY_MIN, 10 * 60, 0.2, 1),
+    npc: AGUSTUSAN_NPC,
+    music: AGUSTUSAN_MUSIC,
   },
 };
 
@@ -144,7 +169,7 @@ export function parseFestivePin(text: string, nowMs: number): FestivePin {
   const year = worldWall(nowMs).y;
   if (when === undefined) {
     const [m, d] = HOLIDAYS[FESTIVE[name].holiday].date(year);
-    const ms = copenhagenToMs(`${year}-${pad(m)}-${pad(d)}T12:00`);
+    const ms = copenhagenToMs(`${year}-${pad2(m)}-${pad2(d)}T12:00`);
     return ms === null ? null : { id: name, ms };
   }
   // MM-DD with an optional THH:MM. A date without a time means noon, as the pin's doc says.
@@ -162,11 +187,9 @@ export function parseFestivePin(text: string, nowMs: number): FestivePin {
   const isRealTime = h <= 23 && mi <= 59;
   if (!isRealDate || !isRealTime) return null;
 
-  const ms = copenhagenToMs(`${year}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}`);
+  const ms = copenhagenToMs(`${year}-${pad2(mo)}-${pad2(d)}T${pad2(h)}:${pad2(mi)}`);
   return ms === null ? null : { id: name, ms };
 }
-
-const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
  * A pin (if any) over the clock. The one function every consumer calls, through the web and server wrappers.
@@ -181,15 +204,17 @@ export function festiveWith(pin: FestivePin, ms: number): Festive | null {
 /** Coarse bucket for bake keys: `halloween.2` (intensity in quarters) or "". Changes at most 4 times a window. */
 export const festiveKey = (f: Festive | null): string => (f ? `${f.id}.${Math.round(f.intensity * 4)}` : "");
 
-/** Extra fog at full intensity, 0..0.4, by theme (the sky's `fogOf` stays the weather's): Halloween's ground mist. */
-export const FESTIVE_FOG: Partial<Record<FestiveId, number>> = { halloween: 0.35 };
-
 /** Extra fog, 0..0.4, for the theme, scaled by its intensity. */
-export const festiveFog = (f: Festive | null): number => (f ? (FESTIVE_FOG[f.id] ?? 0) * f.intensity : 0);
+export const festiveFog = (f: Festive | null): number => (f ? (FESTIVE[f.id].fog ?? 0) * f.intensity : 0);
 
 // MARK: Each theme's named NPC
 
-/** A festive theme's one named person in town, there only while the theme is (`festiveNpcOf`). */
+/**
+ * A festive theme's one named person in town (`FestiveDef.npc`), there only while the theme is. Its sprite goes in
+ * `NPC_SPRITES` (`web/src/art/festive-npc.ts`) and its model builder in `NPC_MODELS`
+ * (`web/src/render3d/town/festive-npc3d.ts`); the spawning, the label, the dialogue on E and the despawn at the
+ * window's end are generic.
+ */
 export interface FestiveNpc {
   /** Stable key for its sprite (`web/src/art/festive-npc.ts`) and model (`web/src/render3d/town/festive-npc3d.ts`). */
   id: string;
@@ -202,20 +227,5 @@ export interface FestiveNpc {
   lines: string[];
 }
 
-/**
- * The registry. A theme gets its NPC by filling its slot here, then its sprite goes in `NPC_SPRITES`
- * (`web/src/art/festive-npc.ts`) and its model builder in `NPC_MODELS` (`web/src/render3d/town/festive-npc3d.ts`).
- * Null is no NPC. The spawning, the label, the dialogue on E and the despawn at the window's end are generic.
- */
-export const FESTIVE_NPC: Record<FestiveId, FestiveNpc | null> = {
-  halloween: GERDA,
-  christmas: CHRISTMAS_NPC,
-  sanktHans: BALTALER,
-  nytar: NYTAR_NPC,
-  paaske: PAASKE_FARMER,
-  befrielsen: HENNING,
-  agustusan: AGUSTUSAN_NPC,
-};
-
 /** The NPC for the theme in play, or null. */
-export const festiveNpcOf = (f: Festive | null): FestiveNpc | null => (f ? FESTIVE_NPC[f.id] : null);
+export const festiveNpcOf = (f: Festive | null): FestiveNpc | null => (f ? FESTIVE[f.id].npc : null);

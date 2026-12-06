@@ -5,7 +5,7 @@
  * pinang pole, a kerupuk string and a sack-race lane; from the 16th a tumpeng. All from the clock and the map,
  * the server keeps nothing. The 2D town is `web/src/game/agustusan.ts`, the 3D one `render3d/town/agustusan3d.ts`.
  */
-import type { FestiveNpc } from "./festive.ts";
+import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { GameMap } from "./maps.ts";
 import { worldWall } from "./range.ts";
 
@@ -200,4 +200,34 @@ export const AGUSTUSAN_NPC: FestiveNpc = {
     "Tarik tambang, the tug of war, is next year: the rope is still at the kampung. But the music, the flags, the red and white headband from the Clothes shop, and a peci for the proud: all here until the evening of the 17th.",
     "Merdeka! Hand on heart: that is how we say it. One more thing, nak: take a medal home. It is not the pole we are celebrating. It is that we climbed it together.",
   ],
+};
+
+/**
+ * Agustusan's music: both written for this game, in the town's 64-step note format.
+ * The town's is a kroncong-flavoured march: a bell-bright lead on a major-pentatonic scale that leans on gamelan-style
+ * interlocking pairs of notes (the kotekan, where two players share one fast line), a plucked cak-cuk bass that
+ * bounces root and fifth off the beat, and a kendang (drum) that answers with a tak between the dungs.
+ * The Tavern's is dangdut: faster, a minor pentatonic with a suling-like hook, and the dang-dut kendang that gave it its name.
+ */
+export const AGUSTUSAN_MUSIC: FestiveMusic = {
+  /** The square: C pentatonic (c d e g a), 112 bpm, bright and marching. */
+  town: {
+    name: "Merah Putih Pagi",
+    emoji: "🇮🇩",
+    bpm: 112,
+    wave: "triangle",
+    lead: "g5 . e5 g5 a5 . g5 e5 | d5 . e5 g5 e5 _ d5 . | g5 . e5 g5 a5 . c6 a5 | g5 _ e5 _ d5 _ . . | c6 . a5 c6 d6 . c6 a5 | g5 a5 c6 _ a5 g5 e5 . | d5 e5 g5 a5 g5 e5 d5 e5 | e5 g5 c6 _ c6 _ . .",
+    bass: "c3 . g3 . c3 . g3 g3 | g2 . d3 . g2 . d3 d3 | c3 . g3 . a2 . e3 . | g2 . d3 . g2 . g3 . | f2 . c3 . f2 . c3 c3 | c3 . g3 . c3 . g3 . | g2 . d3 . g2 . b2 . | c3 . g3 . c3 _ . .",
+    drums: "k.hskhs. | k.hskhs. | k.hskhs. | k.hskhss | k.hskhs. | k.hskhs. | k.hskhs. | k.hsksss",
+  },
+  /** The Tavern: A minor pentatonic (a c d e g), 132 bpm, a dangdut dance. */
+  tavern: {
+    name: "Dangdut Tujuh Belas",
+    emoji: "🪘",
+    bpm: 132,
+    wave: "square",
+    lead: "a4 c5 e5 a5 g5 e5 d5 c5 | d5 e5 g5 e5 d5 c5 a4 . | a4 c5 e5 a5 c6 a5 g5 e5 | g5 e5 d5 c5 a4 _ . . | e5 _ g5 a5 c6 _ a5 g5 | a5 g5 e5 g5 a5 _ . . | d5 e5 g5 a5 g5 e5 d5 c5 | a4 c5 e5 a5 _ _ . .",
+    bass: "a2 . a3 . e3 . a3 . | g2 . g3 . d3 . g3 . | a2 . a3 . e3 . a3 . | e2 . e3 . b2 . e3 . | d3 . d4 . a3 . d4 . | a2 . a3 . e3 . a3 . | g2 . g3 . d3 . g3 . | a2 . a3 . e3 _ . .",
+    drums: "ks.kks.. | ks.kks.. | ks.kks.. | ks.kks.s | ks.kks.. | ks.kks.. | ks.kks.. | ks.kkssk",
+  },
 };

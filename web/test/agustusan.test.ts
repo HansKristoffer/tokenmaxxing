@@ -9,7 +9,7 @@ import {
   TUMPENG,
 } from "@tokenmaxxing/core/agustusan.ts";
 import { COSTUMES } from "@tokenmaxxing/core/costumes.ts";
-import { FESTIVE_NPC } from "@tokenmaxxing/core/festive.ts";
+import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
@@ -53,7 +53,7 @@ test("on the 17th everything stands: flags, the gate, the lomba, the tumpeng", (
 test("the props and Pak Budi block their tiles, nothing else on the square", () => {
   for (const s of [GAPURA.left, GAPURA.right, PANJAT, KERUPUK, SACK.start, TUMPENG])
     expect(blocksAgustusan(s.x, s.y), `${s.x},${s.y}`).toBe(true);
-  const n = FESTIVE_NPC.agustusan!;
+  const n = FESTIVE.agustusan.npc!;
   expect(festiveNpcAt(n.x, n.y)).toBe(true);
   expect(festiveNpcAt(n.x, n.y)).toBe(true);
   expect(blocksAgustusan(9, 5)).toBe(false);

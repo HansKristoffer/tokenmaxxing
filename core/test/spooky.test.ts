@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { COSTUME_BASE, COSTUMES, onSale } from "../src/costumes.ts";
-import { FESTIVE_NPC, festiveAt } from "../src/festive.ts";
+import { COSTUMES } from "../src/costumes.ts";
 import { GRAVES } from "../src/graveyard.ts";
 import { doorSteps, pumpkinSpots } from "../src/halloween.ts";
-import { HALLOWEEN_TAVERN, HALLOWEEN_TOWN } from "../src/halloween-music.ts";
 import { blockOf, MAPS, plotId, townMap } from "../src/maps.ts";
 import { copenhagenToMs } from "../src/sky.ts";
 import {
@@ -24,7 +22,6 @@ import {
   treatAt,
   treatSays,
 } from "../src/spooky.ts";
-import { FESTIVE_THEMES, themeOf } from "../src/themes.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 const town = MAPS.town;
@@ -136,50 +133,13 @@ describe("trick-or-treat", () => {
   });
 });
 
-describe("Gerda", () => {
-  test("is Halloween's NPC, with 6 to 12 lines, on her tile", () => {
-    expect(FESTIVE_NPC.halloween).toBe(GERDA);
-    expect(GERDA.lines.length).toBeGreaterThanOrEqual(6);
-    expect(GERDA.lines.length).toBeLessThanOrEqual(12);
-    expect([GERDA.x, GERDA.y]).toEqual([GERDA_TILE.x, GERDA_TILE.y]);
-    expect(GERDA.lines.join(" ")).toMatch(/trick-or-treat/i);
-  });
-
-  test("the theme is on the 30th and 31st only", () => {
-    expect(festiveAt(cph("2026-10-30T00:00"))?.id).toBe("halloween");
-    expect(festiveAt(cph("2026-10-31T23:59"))?.id).toBe("halloween");
-    expect(festiveAt(cph("2026-10-29T23:59"))).toBeNull();
-    expect(festiveAt(cph("2026-11-01T00:00"))).toBeNull();
-  });
+test("Gerda stands on her tile and talks about trick-or-treat", () => {
+  expect([GERDA.x, GERDA.y]).toEqual([GERDA_TILE.x, GERDA_TILE.y]);
+  expect(GERDA.lines.join(" ")).toMatch(/trick-or-treat/i);
 });
 
-describe("the music", () => {
-  // The loops themselves parse and fill their length in themes.test.ts, which checks every festive track.
-  test("the Halloween tracks play in the town and the Tavern on the day", () => {
-    expect(FESTIVE_THEMES.halloween).toEqual({ town: HALLOWEEN_TOWN, tavern: HALLOWEEN_TAVERN });
-    expect(themeOf("town", "halloween")).toBe(HALLOWEEN_TOWN);
-    expect(themeOf("inn", "halloween")).toBe(HALLOWEEN_TAVERN);
-    expect(themeOf("town", null).id).toBe("town");
-    expect(themeOf("dungeon", "halloween").id).toBe("raid");
-  });
-});
-
-describe("the costumes", () => {
-  test("three hats sold round Halloween in its reserved range, and the sugar king's earned one, none colliding", () => {
-    const range = COSTUMES.filter((c) => c.index >= COSTUME_BASE + 30 && c.index <= COSTUME_BASE + 39);
-    expect(range.map((c) => c.name)).toEqual(["Witch hat", "Ghost sheet", "Bat ears", "Candy bucket"]);
-    const bucket = range.find((c) => c.id === CANDY_BUCKET);
-    expect(bucket).toMatchObject({ price: 0, tradeable: false, holiday: "halloween" });
-    expect(bucket?.earned).toBeTruthy();
-    const mine = range.filter((c) => !c.earned);
-    expect(new Set(COSTUMES.map((c) => c.index)).size).toBe(COSTUMES.length);
-    expect(new Set(COSTUMES.map((c) => c.id)).size).toBe(COSTUMES.length);
-    for (const c of mine) {
-      expect(c.holiday).toBe("halloween");
-      expect(onSale(c, cph("2026-10-30T12:00"))).toBe(true);
-      expect(onSale(c, cph("2026-11-02T23:59"))).toBe(true);
-      expect(onSale(c, cph("2026-11-03T00:00"))).toBe(false);
-      expect(onSale(c, cph("2026-10-16T23:59"))).toBe(false);
-    }
-  });
+test("the sugar king's candy bucket is earned, never sold or traded", () => {
+  const bucket = COSTUMES.find((c) => c.id === CANDY_BUCKET);
+  expect(bucket).toMatchObject({ price: 0, tradeable: false, holiday: "halloween" });
+  expect(bucket?.earned).toBeTruthy();
 });

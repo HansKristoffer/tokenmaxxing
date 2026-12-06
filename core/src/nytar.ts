@@ -1,17 +1,30 @@
 /**
  * Nytårsaften (30 Dec to 1 Jan, `FESTIVE.nytar`): the pieces of the New Year's theme that are plain data and
  * clock maths, so the 2D and 3D towns and the tests share them. The big clock by the square and its countdown
- * caption, the evening's small firework shows (the midnight one is `newyear.ts`), the hop into the new year, and the
+ * caption, the evening's small firework shows (and the midnight one, `newYearShow`), the hop into the new year, and the
  * night watchman who explains it all. Clock only: the server keeps nothing.
  *
- * Type-only imports from `festive.ts` (it imports this file for `FESTIVE_NPC`).
+ * Type-only imports from `festive.ts` (it imports this file for the watchman and the music).
  */
-import type { FestiveNpc } from "./festive.ts";
+import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { Fireworks } from "./fireworks.ts";
-import { newYearShow } from "./newyear.ts";
 import { worldWall } from "./range.ts";
 import { copenhagenToMs } from "./sky.ts";
 import type { Facing } from "./world.ts";
+
+export const NEW_YEAR_MS = 10 * 60_000;
+
+/**
+ * New Year's at midnight in Copenhagen: ten minutes of fireworks over the square (`fireworks.ts`), the same rockets
+ * for everyone, for the New Year nearest `ms` (from December, the coming one). Clock only, not the festive theme.
+ */
+export function newYearShow(ms: number): Fireworks {
+  const { y, m } = worldWall(ms);
+  const year = m === 12 ? y + 1 : y;
+  // A four-digit year always matches the pattern `copenhagenToMs` reads.
+  const at = copenhagenToMs(`${year}-01-01T00:00`)!;
+  return { at, ms: NEW_YEAR_MS, x: 10, y: 10.5, w: 9, h: 3, seed: year };
+}
 
 /** A tile in the town. */
 export interface Spot {
@@ -38,13 +51,21 @@ export const NYTAR_CHAIR: Spot = { x: 10, y: 12 };
 /** Tiles that block movement while the theme is on (the watchman, the clock, the table and the chair). */
 export const NYTAR_BLOCKS: readonly Spot[] = [NYTAR_NPC_TILE, NYTAR_CLOCK, ...NYTAR_TABLE, NYTAR_CHAIR];
 
+/**
+ * Whether tile (x, y) is one of the props while `festive` is New Year's: nobody walks onto it. The server's
+ * `onProp` asks this with the theme by the real clock (`festiveAt(Date.now())`); the client blocks the same tiles
+ * while its own theme is on (`game/nytar.ts`).
+ */
+export const isNytarProp = (x: number, y: number, festive: Festive | null): boolean =>
+  NYTAR_BLOCKS.some((b) => b.x === x && b.y === y) && festive?.id === "nytar";
+
 /** The lamps the party lights are strung between (the square's four corner lamps), as tiles. */
 export const NYTAR_LAMPS = { left: 1, right: 19, top: 7, bottom: 15 } as const;
 
 /** A hop lands in the new year if it starts within this many ms of the stroke of midnight. */
 export const HOP_WINDOW_MS = 3_000;
 
-/** The night watchman, `nytar` in `FESTIVE_NPC`. */
+/** The night watchman, `FESTIVE.nytar.npc`. */
 export const NYTAR_NPC: FestiveNpc = {
   id: "nytar-watch",
   name: "Nattevagt Niels",
@@ -129,3 +150,29 @@ export function nytarShow(ms: number, withMidnight = false): Fireworks | null {
     colours: NYTAR_COLOURS,
   };
 }
+
+/**
+ * Nytårsaften's two tracks, written for this game. The town's is a brass-bright fanfare in
+ * G with a pumping bass and four on the floor that climbs, in its seventh bar, a scale up to the top of the register
+ * and stops on a held note: the countdown. The Tavern's is an oom-pah polka in C for singing "skål" to.
+ */
+export const NYTAR_MUSIC: FestiveMusic = {
+  town: {
+    name: "Nedtælling til Midnat",
+    emoji: "🎆",
+    bpm: 132,
+    wave: "square",
+    lead: "d6 _ d6 b5 g5 _ b5 d6 | e6 _ e6 c6 g5 _ c6 e6 | d6 _ b5 g5 b5 _ d6 g6 | f#6 _ e6 d6 a5 _ . . | b5 _ e6 _ g6 _ e6 b5 | c6 _ e6 _ a6 _ e6 c6 | a5 b5 c6 d6 e6 f#6 g6 a6 | b6 _ a6 _ f#6 _ . .",
+    bass: "g2 . d3 . g2 . d3 . | c3 . g3 . c3 . g3 . | g2 . d3 . g2 . d3 . | d3 . a3 . d3 . a3 . | e3 . b3 . e3 . b3 . | a2 . e3 . a2 . e3 . | d3 d3 d3 d3 d3 d3 d3 d3 | d3 . a3 . d3 . . .",
+    drums: "khkhshkh | khkhshkh | khkhshkh | khkhshks | k.h.s.h. | k.h.s.h. | ksksksss | k.s.ksss",
+  },
+  tavern: {
+    name: "Skål for Nytåret",
+    emoji: "🥂",
+    bpm: 152,
+    wave: "square",
+    lead: "c5 e5 g5 e5 c6 _ g5 . | b4 d5 g5 d5 b5 _ g5 . | c5 e5 g5 e5 c6 _ e6 . | d6 b5 g5 b5 d6 _ . . | a5 c6 f6 c6 a5 _ f5 . | g5 c6 e6 c6 g5 _ e5 . | d5 g5 b5 d6 g6 _ d6 b5 | c6 _ g5 _ c6 _ . .",
+    bass: "c3 . g3 . c3 . g3 . | g2 . d3 . g2 . d3 . | c3 . g3 . c3 . g3 . | g2 . d3 . g2 . d3 . | f3 . c4 . f3 . c4 . | c3 . g3 . c3 . g3 . | g2 . d3 . g2 . d3 . | c3 . g3 . c3 . . .",
+    drums: "k.h.s.h. | k.h.s.h. | k.h.s.h. | k.h.s.hs | k.h.s.h. | k.h.s.h. | k.h.s.h. | k.hks.hs",
+  },
+};

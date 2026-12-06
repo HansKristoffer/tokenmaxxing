@@ -13,6 +13,7 @@ import {
 } from "@tokenmaxxing/core/cop.ts";
 import { danceAt, danceId, isFree } from "@tokenmaxxing/core/dances.ts";
 import { type Barrel, barrelUp, HITS, isBarrel, WHACK_MS } from "@tokenmaxxing/core/fastelavn.ts";
+import { festiveAt } from "@tokenmaxxing/core/festive.ts";
 import {
   type Angling,
   CAST_COOLDOWN_MS,
@@ -59,7 +60,7 @@ import { CROWD, type Keynote, keynoteTalk, liveKeynote, sameKeynotes } from "@to
 import { activeLaunches, isStand, type Launch, sameLaunches } from "@tokenmaxxing/core/launch.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
 import { setTown, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
-import { isNytarProp } from "@tokenmaxxing/core/nytar-props.ts";
+import { isNytarProp } from "@tokenmaxxing/core/nytar.ts";
 import {
   assignSlots,
   canHang,
@@ -2660,7 +2661,7 @@ function onProp(
     isTruck(x, y, now) ||
     isBarrel(x, y, now) ||
     isBonfire(x, y, now) ||
-    isNytarProp(x, y, now) ||
+    isNytarProp(x, y, festiveAt(now)) ||
     (isStand(x, y) && activeLaunches(now, v.launches).length > 0) ||
     stoneAt(v.graves, x, y) !== undefined
   )
