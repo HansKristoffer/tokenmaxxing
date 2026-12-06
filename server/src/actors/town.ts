@@ -2126,55 +2126,48 @@ async function placeStarter(client: Client, drops: Drop[]): Promise<void> {
     .catch((err) => console.warn(`[office] ${String(err)}`));
 }
 
-/**
- * Buying happens in the shop that sells it: `shop` is where the player must stand (null: sold nowhere, so
- * refused by the caller's own rules). The world knows the room; a player who isn't in it can't buy at all.
- */
-async function inShop(
-  c: { client: () => Client; vars: { strictShops: Set<number> } },
-  userId: number,
-  shop: ShopId | "julemarked" | null,
-): Promise<void> {
-  if (process.env.SHOPS_ANYWHERE === "1" && !c.vars.strictShops.has(userId)) return;
-  if (shop === null) throw new UserError("That isn't sold in any shop.", { code: "not_for_sale" });
-  const room = await main(c.client()).world.roomOfPlayer(userId);
-  // "julemarked": a stall of the Christmas market (`julemarked-shop.ts`), bought from inside the courtyard.
-  if (room !== (shop === "julemarked" ? "julemarked" : SHOP_ROOM[shop])) {
-    const message = shop === "julemarked" ? "Go to the Julemarked to buy that." : goToShop(shop);
+type ShopCtx = { client: () => Client; vars: { strictShops: Set<number> } };
+
+/** Test servers sell anywhere (`SHOPS_ANYWHERE`), except to the players held to the shop rule. */
+const sellsAnywhere = (c: ShopCtx, userId: number): boolean =>
+  process.env.SHOPS_ANYWHERE === "1" && !c.vars.strictShops.has(userId);
+
+/** A shop's door rule: refused with `message` unless `userId` stands in `room` (none: nowhere yet). */
+async function inRoom(c: ShopCtx, userId: number, room: string | undefined, message: string): Promise<void> {
+  if (sellsAnywhere(c, userId)) return;
+  if (room === undefined || (await main(c.client()).world.roomOfPlayer(userId)) !== room)
     throw new UserError(message, { code: "not_in_shop" });
-  }
 }
 
-/** Torvehallen's door rule, like `inShop`: putting something on display and buying it happen in the hall. */
-async function inMarket(
-  c: { client: () => Client; vars: { strictShops: Set<number> } },
-  userId: number,
-): Promise<void> {
-  if (process.env.SHOPS_ANYWHERE === "1" && !c.vars.strictShops.has(userId)) return;
-  if ((await main(c.client()).world.roomOfPlayer(userId)) !== SHOP_ROOM.market)
-    throw new UserError("Go to Torvehallen to do that.", { code: "not_in_shop" });
+/** Where `shop` sells, by `inRoom`. "julemarked": a stall of the Christmas market, bought inside the courtyard. */
+async function inShop(c: ShopCtx, userId: number, shop: ShopId | "julemarked" | null): Promise<void> {
+  if (shop === null) {
+    if (sellsAnywhere(c, userId)) return;
+    throw new UserError("That isn't sold in any shop.", { code: "not_for_sale" });
+  }
+  if (shop === "julemarked") return inRoom(c, userId, "julemarked", "Go to the Julemarked to buy that.");
+  return inRoom(c, userId, SHOP_ROOM[shop], goToShop(shop));
 }
 
+/** Torvehallen's door rule: putting something on display and buying it happen in the hall. */
+const inMarket = (c: ShopCtx, userId: number): Promise<void> =>
+  inRoom(c, userId, SHOP_ROOM.market, "Go to Torvehallen to do that.");
+
 /**
- * The case shop's door rule, like `inShop`. `CASE_SHOP_ID` has to be a `ShopId` with a `SHOP_ROOM` entry
- * (`shoprooms.ts`); until it is, only `SHOPS_ANYWHERE` lets anyone open a case.
+ * A case opens only where it is sold: the Julemarked case at the market's Nissens bod, the rest in the
+ * case shop. `CASE_SHOP_ID` has to be a `ShopId` with a `SHOP_ROOM` entry (`shoprooms.ts`); until it is,
+ * only `SHOPS_ANYWHERE` lets anyone open a case.
  */
-async function inCaseShop(
-  c: { client: () => Client; vars: { strictShops: Set<number> } },
-  userId: number,
-  def: CaseDef,
-): Promise<void> {
-  if (process.env.SHOPS_ANYWHERE === "1" && !c.vars.strictShops.has(userId)) return;
-  // A case opens only where it is sold: the Julemarked case at the market's Nissens bod, the rest at Natmarked.
-  const julemarked = def.shop === "julemarked";
-  const room = julemarked ? "julemarked" : (SHOP_ROOM as Record<string, string | undefined>)[CASE_SHOP_ID];
-  if (!room) throw new UserError("The Night Market isn't open yet.", { code: "not_in_shop" });
-  if ((await main(c.client()).world.roomOfPlayer(userId)) !== room) {
-    const message = julemarked
-      ? "Go to the Julemarked to open this case."
-      : "Go to the Night Market to open a case.";
-    throw new UserError(message, { code: "not_in_shop" });
-  }
+function inCaseShop(c: ShopCtx, userId: number, def: CaseDef): Promise<void> {
+  if (def.shop === "julemarked")
+    return inRoom(c, userId, "julemarked", "Go to the Julemarked to open this case.");
+  const room = (SHOP_ROOM as Record<string, string | undefined>)[CASE_SHOP_ID];
+  return inRoom(
+    c,
+    userId,
+    room,
+    room ? "Go to the Night Market to open a case." : "The Night Market isn't open yet.",
+  );
 }
 
 /**
