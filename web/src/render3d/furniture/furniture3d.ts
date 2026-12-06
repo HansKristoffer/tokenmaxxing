@@ -11,7 +11,7 @@
  * `deskTier` (desk setups, `desks3d.ts`) and the merch helpers (`merch3d.ts`).
  */
 
-import { JULEPYNT_PIECES } from "@tokenmaxxing/core/julemarked-shop.ts";
+import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { glyphPixels, Pen } from "../../art/pixels.ts";

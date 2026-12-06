@@ -70,8 +70,4 @@ export const EDITIONS: readonly Edition[] = [
   edition("glasses", 5, "Code-review laser visor", 420, 10, "Scans a whole PR in one red sweep. Finds a nit."),
 ];
 
-/** The edition a look index stands for in a slot, if it is one. */
-export const editionAt = (slot: string, index: number): Edition | undefined =>
-  index >= EDITION_BASE ? EDITIONS.find((e) => e.slot === slot && e.index === index) : undefined;
-
 export const editionById = (id: unknown): Edition | undefined => EDITIONS.find((e) => e.id === id);

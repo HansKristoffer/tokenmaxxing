@@ -4,7 +4,7 @@
  * One character per tile; `LEGEND` says what it is.
  */
 import { sortBy } from "hanzio";
-import { ALL_CASE_PIECES } from "./case-furniture.ts";
+import { ALL_CASE_PIECES } from "./cases.ts";
 import { HOME_PIECES } from "./home.ts";
 import {
   JULE_GATE_BODY,

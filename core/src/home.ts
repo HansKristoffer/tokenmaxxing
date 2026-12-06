@@ -6,35 +6,31 @@
  * sprite in `web/src/art/furniture-home.ts`, `text` the line E shows. The ones flagged `wall` hang on
  * the office's top wall (`canHang`), like posters do in the building.
  */
-import { JULEPYNT_PIECES } from "./julemarked-shop.ts";
 import type { Piece } from "./office.ts";
 
 export type HomePiece = Piece & {
   art: string;
   text: string;
   home: true;
-  /** E sits (or lies) you down on it. */
-  seat?: "sofa";
-  /** Lies flat on the floor: people walk over it. */
-  flat?: true;
   /** Sold only at this Julemarked stall (`julemarked-shop.ts`), not in Møbelhuset. */
   stall?: "pynt";
 };
 
-const home = (
+/** A piece with its sprite and the line E shows; `extra` says where it goes and how it is used. */
+export const homePiece = (
   ch: string,
   art: string,
   name: string,
   price: number,
   w: number,
   text: string,
-  extra: Partial<Pick<HomePiece, "wall" | "seat" | "flat">> = {},
+  extra: Partial<Pick<HomePiece, "wall" | "seat" | "flat" | "stall">> = {},
 ): HomePiece => ({ ch, art, name, price, w, text, home: true, ...extra });
 
 /** Møbelhuset's, cheapest first. */
 export const SHOP_HOME_PIECES: readonly HomePiece[] = [
-  home("ø", "cactus", "Cactus", 60, 1, "A cactus. It has survived every sprint review so far."),
-  home(
+  homePiece("ø", "cactus", "Cactus", 60, 1, "A cactus. It has survived every sprint review so far."),
+  homePiece(
     "ê",
     "certificate",
     "Framed certificate",
@@ -43,8 +39,10 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     "Certified Prompt Engineer, with honours. The exam was one question.",
     { wall: true },
   ),
-  home("é", "bean-bag", "Bean bag", 90, 1, "A bean bag. Getting up is a two-step process.", { seat: "sofa" }),
-  home(
+  homePiece("é", "bean-bag", "Bean bag", 90, 1, "A bean bag. Getting up is a two-step process.", {
+    seat: "sofa",
+  }),
+  homePiece(
     "Æ",
     "hanging-plant",
     "Hanging plant",
@@ -53,9 +51,9 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     "A pothos on a macrame hanger. It trails further every week.",
     { wall: true },
   ),
-  home("ç", "wool-rug", "Wool rug", 105, 2, "", { flat: true }),
-  home("ß", "floor-lamp", "Floor lamp", 120, 1, "A floor lamp with a warm bulb. Hygge, on a dimmer."),
-  home(
+  homePiece("ç", "wool-rug", "Wool rug", 105, 2, "", { flat: true }),
+  homePiece("ß", "floor-lamp", "Floor lamp", 120, 1, "A floor lamp with a warm bulb. Hygge, on a dimmer."),
+  homePiece(
     "æ",
     "fiddle-fig",
     "Fiddle-leaf fig",
@@ -63,7 +61,7 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     1,
     "A fiddle-leaf fig. It is dramatic about draughts, and so are you.",
   ),
-  home(
+  homePiece(
     "ö",
     "duck-shelf",
     "Rubber-duck shelf",
@@ -71,7 +69,7 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     1,
     "Three ducks, ready to hear the bug. One is a pirate.",
   ),
-  home(
+  homePiece(
     "Å",
     "wall-whiteboard",
     "Office whiteboard",
@@ -80,8 +78,8 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     "A diagram with seven boxes, eleven arrows and a cloud labelled 'the cloud'.",
     { wall: true },
   ),
-  home("ä", "home-fridge", "Mini fridge", 180, 1, "Oat milk, Club-Mate and a lone birthday cake slice."),
-  home(
+  homePiece("ä", "home-fridge", "Mini fridge", 180, 1, "Oat milk, Club-Mate and a lone birthday cake slice."),
+  homePiece(
     "å",
     "bonsai-stand",
     "Bonsai on a stand",
@@ -89,7 +87,7 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     1,
     "A bonsai on a teak stand. Trimmed one commit at a time.",
   ),
-  home(
+  homePiece(
     "ü",
     "bookcase",
     "Bookcase",
@@ -97,8 +95,10 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
     2,
     "Books about type systems, one about sourdough, and a very old manual.",
   ),
-  home("ñ", "wall-neon", "Pink neon sign", 300, 2, "SHIP IT, in pink. It hums a little.", { wall: true }),
-  home(
+  homePiece("ñ", "wall-neon", "Pink neon sign", 300, 2, "SHIP IT, in pink. It hums a little.", {
+    wall: true,
+  }),
+  homePiece(
     "Ø",
     "keyboard-case",
     "Mechanical keyboard display",
@@ -108,12 +108,57 @@ export const SHOP_HOME_PIECES: readonly HomePiece[] = [
   ),
 ];
 
+/**
+ * Julepynt's furniture: `HOME_PIECES` ends with these (own office only, cosmetic, one tile wide). One map
+ * character each from the Cyrillic block (none has a Latin lookalike or a decomposed form).
+ */
+export const JULEPYNT_PIECES: readonly HomePiece[] = [
+  homePiece(
+    "Ѫ",
+    "jst-star",
+    "Adventsstjerne",
+    120,
+    1,
+    "A paper star in the window, lit from inside. It is always on, and nobody remembers switching it on.",
+    { stall: "pynt", wall: true },
+  ),
+  homePiece(
+    "Ѧ",
+    "jst-kalender",
+    "Julekalender",
+    180,
+    1,
+    "Twenty-four little doors. Someone has already opened tomorrow's. It was you.",
+    { stall: "pynt", wall: true },
+  ),
+  homePiece(
+    "Ѱ",
+    "jst-nissedoer",
+    "Nissedør",
+    140,
+    1,
+    "A very small door at the foot of the wall. Leave porridge, and do not ask what for.",
+    { stall: "pynt", wall: true },
+  ),
+  homePiece(
+    "Ѯ",
+    "jst-bordtree",
+    "Bordjuletræ",
+    240,
+    1,
+    "A tabletop tree with a string of lights and four paper hearts. Hygge, at desk height.",
+    { stall: "pynt" },
+  ),
+  homePiece(
+    "Ѭ",
+    "jst-gaver",
+    "Gavestabel",
+    160,
+    1,
+    "A neat stack of wrapped gifts. All of them are for you, and one is socks.",
+    { stall: "pynt" },
+  ),
+];
+
 /** Møbelhuset's pieces, then Julepynt's (the Julemarked stall, `julemarked-shop.ts`). */
 export const HOME_PIECES: readonly HomePiece[] = [...SHOP_HOME_PIECES, ...JULEPYNT_PIECES];
-
-const BY_CH = new Map(HOME_PIECES.map((p) => [p.ch, p]));
-
-// The keys are strings, so anything else is not a piece.
-export const isHomePiece = (ch: unknown): boolean => typeof ch === "string" && BY_CH.has(ch);
-export const homePieceOf = (ch: unknown): HomePiece | undefined =>
-  typeof ch === "string" ? BY_CH.get(ch) : undefined;

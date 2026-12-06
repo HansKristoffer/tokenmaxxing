@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { ALL_CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { petLooks } from "@tokenmaxxing/core/pets.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";

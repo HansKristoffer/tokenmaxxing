@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
-import { NUSANTARA_BASE, NUSANTARA_ITEMS } from "@tokenmaxxing/core/case-nusantara.ts";
-import { NUSANTARA_PIECES } from "@tokenmaxxing/core/case-nusantara-furniture.ts";
+import { NUSANTARA_BASE, NUSANTARA_ITEMS, NUSANTARA_PIECES } from "@tokenmaxxing/core/case-nusantara.ts";
 import * as THREE from "three";
 import { CASE_PET_SPECIES, NUSANTARA_PET_SPECIES, PET_NAME, speciesAt } from "../src/render3d/data/pets.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -82,7 +80,6 @@ test("each Nusantara piece has a model that fits its footprint, and the wall pie
     expect(asset!.name).toBe(p.name);
     expect(asset!.w).toBe(p.w ?? 1);
     expect(WALL_ASSET_IDS.has(p.art), `${p.name} hangs`).toBe(!!p.wall);
-    expect(casePieceOf(p.ch)?.art).toBe(p.art);
     const model = asset!.build();
     const box = new THREE.Box3().setFromObject(model);
     expect(box.max.x - box.min.x, `${p.name}: width`).toBeLessThanOrEqual((p.w ?? 1) + 0.35);

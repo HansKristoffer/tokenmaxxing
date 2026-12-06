@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { EDITION_BASE, EDITIONS, editionAt } from "../src/editions.ts";
+import { EDITION_BASE, EDITIONS } from "../src/editions.ts";
 import {
   CART_SPOT,
   cartOpen,
@@ -93,7 +93,7 @@ describe("merchant editions", () => {
     expect(parseLook({ ...base, glasses: EDITION_BASE + 1 })).not.toBeNull();
     expect(parseLook({ ...base, hat: EDITION_BASE - 1 })).toBeNull();
     expect(parseLook({ ...base, hat: EDITION_BASE + 900 })).toBeNull();
-    expect(editionAt("pet", EDITION_BASE)).toBeUndefined();
+    expect(parseLook({ ...base, pet: EDITION_BASE })).toBeNull();
   });
 
   test("are numbered", () => {

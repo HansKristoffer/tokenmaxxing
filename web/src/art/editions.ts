@@ -1,8 +1,5 @@
-import { caseAt } from "@tokenmaxxing/core/case.ts";
-import { costumeAt } from "@tokenmaxxing/core/costumes.ts";
-import { editionAt } from "@tokenmaxxing/core/editions.ts";
-import { stallAt } from "@tokenmaxxing/core/julemarked-shop.ts";
-import type { Item } from "@tokenmaxxing/core/shop.ts";
+import { EDITION_BASE } from "@tokenmaxxing/core/editions.ts";
+import { type Item, itemAt } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { CANDLE_HAT, FLAT_CAP } from "./befrielsen-hats.ts";
 import { CASE_GLASSES, CASE_HATS } from "./case.ts";
@@ -220,8 +217,7 @@ const GLASSES: Record<string, Art> = {
 };
 
 const artOf = (slot: "hat" | "glasses", index: number): Art | undefined => {
-  const entry =
-    editionAt(slot, index) ?? costumeAt(slot, index) ?? caseAt(slot, index) ?? stallAt(slot, index);
+  const entry = index >= EDITION_BASE ? itemAt(slot, index) : undefined;
   if (!entry) return undefined;
 
   const ownArt = slot === "hat" ? HATS : GLASSES;

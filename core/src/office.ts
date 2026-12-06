@@ -3,7 +3,7 @@
  * `MAPS.office`, with the other rooms; what's in each office is what its owner dropped there.
  */
 import { sortBy } from "hanzio";
-import { ALL_CASE_PIECES } from "./case-furniture.ts";
+import { ALL_CASE_PIECES } from "./cases.ts";
 import { HOME_PIECES } from "./home.ts";
 import { TROPHIES } from "./loot.ts";
 import { GameMap, MAPS, officeRows } from "./maps.ts";
@@ -21,6 +21,14 @@ export interface Piece {
   wall?: true;
   /** For a personal office only, never the company building (`home.ts`). */
   home?: true;
+  /** Its sprite and model (`web/src/art`, `web/src/render3d/furniture`); the shop's own pieces are drawn by character. */
+  art?: string;
+  /** The line E shows. */
+  text?: string;
+  /** E sits (or lies) you down on it. */
+  seat?: "sofa";
+  /** Lies flat on the floor: people walk over it. */
+  flat?: true;
 }
 
 /** What an office can hold: furniture from the map legend, drawn as it is everywhere else. Sold as `furn.<ch>`. */

@@ -3,11 +3,9 @@
  * shelf, with a price tag on the front (gold for mine); a free slot is left as the room draws it. What you
  * are facing says what it is. The listings come from `net.ts` `refreshMarket`, every few seconds in the hall.
  */
-import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
-import { homePieceOf } from "@tokenmaxxing/core/home.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { type Listing, slotAt, slotTile } from "@tokenmaxxing/core/market.ts";
-import { withPieces } from "@tokenmaxxing/core/office.ts";
+import { pieceOf, withPieces } from "@tokenmaxxing/core/office.ts";
 import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { DIRS, TILE } from "@tokenmaxxing/core/world.ts";
@@ -37,7 +35,7 @@ function spriteOf(id: string): HTMLCanvasElement | null {
     const ch = item.id.slice(5);
     const poster = posterOf(ch);
     // A frame or sign hangs on the office's top wall, the rest stands on its floor.
-    const row = (homePieceOf(ch) ?? casePieceOf(ch))?.wall ? 0 : 1;
+    const row = pieceOf(ch)?.wall ? 0 : 1;
     sprite = poster
       ? posterSprite(poster.art)
       : objectAt(withPieces([{ ch, x: 1, y: row }], MAPS.office), 1, row)?.canvas;

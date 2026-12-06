@@ -1,5 +1,5 @@
 /**
- * The Night Market case's furniture in 3D (`CASE_PIECES` in core/src/case-furniture.ts), the same pieces as
+ * The Night Market case's furniture in 3D (`CASE_PIECES` in core/src/case.ts), the same pieces as
  * `furniture-home.ts` draws in 2D: paper lanterns, a koi rug, a tea stool, a ramen counter, a claw machine
  * and a torii gate. Built like the rest of `furniture3d.ts`: bottom centre at the origin, front along +z.
  * The lantern string hangs on a wall, so it is built on y = 0 against it.

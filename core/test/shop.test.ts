@@ -1,13 +1,19 @@
 import { expect, test } from "bun:test";
+import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { CROWN } from "../src/fastelavn.ts";
+import { HOME_PIECES } from "../src/home.ts";
+import { MAPS } from "../src/maps.ts";
+import { COMPANY_FURNITURE, PIECES, pieceOf } from "../src/office.ts";
 import { TOUCHED_GRASS } from "../src/picnic.ts";
-import { PRESTIGE_PIECES } from "../src/prestige-furniture.ts";
+import { POSTERS } from "../src/posters.ts";
+import { PRESTIGE_PIECES } from "../src/prestige.ts";
 import {
   canDropIn,
   coinsForTokens,
   ITEMS,
   isKeepsake,
   isTradeable,
+  itemAt,
   itemById,
   levelItems,
   parseSide,
@@ -15,7 +21,7 @@ import {
   TOKEN_COINS_FROM,
 } from "../src/shop.ts";
 import { CANDY_BUCKET } from "../src/spooky.ts";
-import { LOOK_OPTIONS } from "../src/world.ts";
+import { defaultLook, LOOK_OPTIONS, parseLook } from "../src/world.ts";
 
 test("level items: the shop's milestones at 10-50, the wardrobe's at 5, 15, 25, the head pack's at 7, 17, 27", () => {
   expect(levelItems(4)).toEqual([]);
@@ -50,9 +56,40 @@ test("rewards never change hands; furniture is sold and does", () => {
   });
 });
 
-test("no two items share a slot and index: a look's number means one thing", () => {
-  const worn = ITEMS.filter((i) => i.slot !== "furniture").map((i) => `${i.slot}.${i.index}`);
-  expect(new Set(worn).size).toBe(worn.length);
+test("the catalog: ids and names are unique, and a wearable is `<slot>.<index>`, found there and worn there", () => {
+  expect(new Set(ITEMS.map((i) => i.id)).size).toBe(ITEMS.length);
+  expect(new Set(ITEMS.map((i) => i.name.toLowerCase())).size).toBe(ITEMS.length);
+  const look = defaultLook(1);
+  for (const i of ITEMS) {
+    if (i.slot === "furniture") expect(pieceOf(i.id.slice(5))?.name).toBe(i.name);
+    if (i.slot === "furniture" || i.slot === "dance") continue;
+    expect(i.id).toBe(`${i.slot}.${i.index}`);
+    expect(itemAt(i.slot, i.index)).toBe(i);
+    expect(parseLook({ ...look, [i.slot]: i.index })?.[i.slot as "hat"]).toBe(i.index);
+  }
+  // Between the catalogs' ranges a look's number means nothing.
+  for (const [slot, index] of [
+    ["hat", 99],
+    ["hat", 199],
+    ["glasses", 200],
+    ["pet", 699],
+    ["outfit", 999],
+  ] as const) {
+    expect(itemAt(slot, index)).toBeUndefined();
+    expect(parseLook({ ...look, [slot]: index })).toBeNull();
+  }
+});
+
+test("every piece's character is its own, and no map is drawn with one that is bought or opened", () => {
+  const all = [...PIECES, ...COMPANY_FURNITURE, ...HOME_PIECES, ...ALL_CASE_PIECES];
+  expect(new Set(all.map((p) => p.ch)).size).toBe(all.length);
+  for (const p of all) {
+    expect([...p.ch]).toHaveLength(1);
+    expect(pieceOf(p.ch)).toBe(p);
+  }
+  const placed = new Set([...POSTERS, ...HOME_PIECES, ...ALL_CASE_PIECES].map((p) => p.ch));
+  for (const map of Object.values(MAPS))
+    for (const row of map.rows) for (const ch of row) expect(placed.has(ch)).toBe(false);
 });
 
 test("Touched grass: earned at a picnic, never sold or traded, and only for your own office's floor", () => {

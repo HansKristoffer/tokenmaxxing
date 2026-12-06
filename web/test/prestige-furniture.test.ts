@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { PRESTIGE_PIECES } from "@tokenmaxxing/core/prestige-furniture.ts";
+import { PRESTIGE_PIECES } from "@tokenmaxxing/core/prestige.ts";
 import { fancyPiece } from "../src/art/furniture-fancy.ts";
 import { PRESTIGE_TROPHIES } from "../src/art/prestige-trophy.ts";
 import { extraAssetById } from "../src/render3d/furniture/furniture3d.ts";

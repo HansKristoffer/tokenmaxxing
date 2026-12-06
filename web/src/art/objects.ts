@@ -1,5 +1,5 @@
-import { ALL_CASE_PIECES, isCasePiece } from "@tokenmaxxing/core/case-furniture.ts";
-import { HOME_PIECES, isHomePiece } from "@tokenmaxxing/core/home.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
+import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import {
   JULE_GATE_BODY,
   JULE_GATE_DOOR,
@@ -9,8 +9,8 @@ import {
   STALLS,
 } from "@tokenmaxxing/core/julemarked.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { COMPANY_FURNITURE, sideways, turnAt } from "@tokenmaxxing/core/office.ts";
-import { isPoster, posterOf } from "@tokenmaxxing/core/posters.ts";
+import { COMPANY_FURNITURE, pieceOf, sideways, turnAt } from "@tokenmaxxing/core/office.ts";
+import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import {
   CASE_BOARD_TILE,
   SHOP_DISPLAY_CHAR,
@@ -782,8 +782,8 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       return tilesLeft(map, x, y, ch) % 2 === 0 ? at(ch === "f" ? hearth() : questBoard()) : null;
     default: {
       // A poster: a run of its own character is one picture, from the run's left tile, over the wall.
-      if (isPoster(ch)) {
-        const poster = posterOf(ch)!;
+      const poster = posterOf(ch);
+      if (poster) {
         const w = poster.w ?? 1;
         return tilesLeft(map, x, y, ch) % w === 0 ? at(posterSprite(poster.art), 0, TILE - POSTER_H) : null;
       }
@@ -802,11 +802,11 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
 /** Where on the tile the object's "feet" are, for depth sorting against people. */
 export const sortY = (ch: string): number => {
   // Posters hang behind everyone, like a rug under them.
-  if (isPoster(ch)) return -TILE;
+  if (posterOf(ch)) return -TILE;
   const placement = FANCY.get(ch)?.art.placement;
 
   // A rug lies under everyone, a chandelier hangs over them; a personal office's wall pieces hang behind.
-  const hangsBehind = placement === "wall" && (isHomePiece(ch) || isCasePiece(ch));
+  const hangsBehind = placement === "wall" && pieceOf(ch)?.home;
   if (placement === "flat" || hangsBehind) return -TILE;
   if (placement === "ceiling") return TILE * 4;
   if (ch === JULE_GATE_BODY || ch === JULE_GATE_DOOR || STALL_IDS.some((id) => STALL_CHAR[id] === ch))

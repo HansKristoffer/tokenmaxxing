@@ -8,10 +8,7 @@
  * Loaded on demand by `hud/ItemIcon.tsx`, so the 2D tier never pays for three.
  */
 
-import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
-import { homePieceOf } from "@tokenmaxxing/core/home.ts";
-import { COMPANY_FURNITURE } from "@tokenmaxxing/core/office.ts";
-import { posterOf } from "@tokenmaxxing/core/posters.ts";
+import { pieceOf } from "@tokenmaxxing/core/office.ts";
 import * as THREE from "three";
 import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
@@ -71,17 +68,9 @@ interface Built {
   dispose: () => void;
 }
 
-/** The art a piece of furniture, a poster or a company's furniture is drawn from, by its character. */
-const artOfChar = (ch: string): string | undefined => {
-  const posterArt = posterOf(ch)?.art;
-  const pieceArt = (homePieceOf(ch) ?? casePieceOf(ch))?.art;
-  const companyArt = COMPANY_FURNITURE.find((p) => p.ch === ch)?.art;
-  return posterArt ?? pieceArt ?? companyArt;
-};
-
 const pieceAsset = (ch: string): Asset | undefined => {
   if (ch === "=" || ch === "e") return flat(ch);
-  const art = artOfChar(ch);
+  const art = pieceOf(ch)?.art;
   return assetOfChar(ch) ?? (art ? (assetById.get(art) ?? extraAssetById.get(art)) : undefined);
 };
 

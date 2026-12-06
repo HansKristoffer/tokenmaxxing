@@ -6,12 +6,11 @@
  * season gate. The Shop page opens on a stall's own goods and only those (`STALL_TABS`), and Møbelhuset,
  * Thread & Token and the pet shop never list them. No case gives one, and no case item is sold here.
  *
- * Look indices count from `STALL_BASE` (900), after the Julemarked case's 800 to 899, so no range meets
- * another (shop and loot below 300, cases 300 to 599 and 800 to 899, the pond 600 to 699, prestige 700 to 799).
- * `parseLook` accepts them through `stallAt`. Never reorder or reuse: the ids are in bags.
+ * Look indices count from `STALL_BASE` (900), after the Julemarked case's 800 to 899 (every range is listed at
+ * `itemAt` in `shop.ts`). Never reorder or reuse: the ids are in bags. Julepynt's furniture is in `home.ts`.
  * Design and the art checklist: `docs/cases/julemarked.md`.
  */
-import type { HomePiece } from "./home.ts";
+import { JULEPYNT_PIECES } from "./home.ts";
 import type { StallId } from "./julemarked.ts";
 import type { Item } from "./shop.ts";
 import type { ShopTab } from "./shoprooms.ts";
@@ -77,7 +76,7 @@ const WEARABLES: readonly Wear[] = [
 ];
 
 /** The wearables as shop items: coin-priced, tradeable, never in a case. */
-export const STALL_WEARABLES: readonly Item[] = WEARABLES.map((w) => ({
+export const STALL_WEARABLES: readonly (Item & { stall: ShopStallId })[] = WEARABLES.map((w) => ({
   id: `${w.slot}.${STALL_BASE + w.n}`,
   slot: w.slot,
   index: STALL_BASE + w.n,
@@ -88,69 +87,11 @@ export const STALL_WEARABLES: readonly Item[] = WEARABLES.map((w) => ({
   stall: w.stall,
 }));
 
-const piece = (
-  ch: string,
-  art: string,
-  name: string,
-  price: number,
-  text: string,
-  wall?: true,
-): HomePiece => ({ ch, art, name, price, w: 1, text, home: true, stall: "pynt", ...(wall && { wall }) });
-
-/**
- * Julepynt's furniture: `HOME_PIECES` ends with these (own office only, cosmetic, one tile wide). One map
- * character each from the Cyrillic block (none has a Latin lookalike or a decomposed form).
- */
-export const JULEPYNT_PIECES: readonly HomePiece[] = [
-  piece(
-    "Ѫ",
-    "jst-star",
-    "Adventsstjerne",
-    120,
-    "A paper star in the window, lit from inside. It is always on, and nobody remembers switching it on.",
-    true,
-  ),
-  piece(
-    "Ѧ",
-    "jst-kalender",
-    "Julekalender",
-    180,
-    "Twenty-four little doors. Someone has already opened tomorrow's. It was you.",
-    true,
-  ),
-  piece(
-    "Ѱ",
-    "jst-nissedoer",
-    "Nissedør",
-    140,
-    "A very small door at the foot of the wall. Leave porridge, and do not ask what for.",
-    true,
-  ),
-  piece(
-    "Ѯ",
-    "jst-bordtree",
-    "Bordjuletræ",
-    240,
-    "A tabletop tree with a string of lights and four paper hearts. Hygge, at desk height.",
-  ),
-  piece(
-    "Ѭ",
-    "jst-gaver",
-    "Gavestabel",
-    160,
-    "A neat stack of wrapped gifts. All of them are for you, and one is socks.",
-  ),
-];
-
-const BY_ID = new Map<string, Item>(STALL_WEARABLES.map((i) => [i.id, i]));
-const BY_PIECE = new Map(JULEPYNT_PIECES.map((p) => [`furn.${p.ch}`, p]));
+const STALL_OF = new Map<string, ShopStallId>([
+  ...STALL_WEARABLES.map((i): [string, ShopStallId] => [i.id, i.stall]),
+  ...JULEPYNT_PIECES.map((p): [string, ShopStallId] => [`furn.${p.ch}`, "pynt"]),
+]);
 
 /** The stall that sells an item id, if it is one of theirs: the one place it can be bought. */
-export const stallOfItem = (id: unknown): ShopStallId | undefined => {
-  if (typeof id !== "string") return undefined;
-  return BY_ID.get(id)?.stall ?? (BY_PIECE.has(id) ? "pynt" : undefined);
-};
-
-/** The stall wearable a look index stands for in a slot, if it is one (`parseLook`, the art lookup). */
-export const stallAt = (slot: string, index: number): Item | undefined =>
-  index >= STALL_BASE ? STALL_WEARABLES.find((i) => i.slot === slot && i.index === index) : undefined;
+export const stallOfItem = (id: unknown): ShopStallId | undefined =>
+  typeof id === "string" ? STALL_OF.get(id) : undefined;

@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
-import { ALL_CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
-import { ALL_CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { ALL_CASE_ITEMS, ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { DECORS } from "@tokenmaxxing/core/decor.ts";
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";

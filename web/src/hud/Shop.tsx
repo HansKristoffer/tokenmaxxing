@@ -1,13 +1,11 @@
-import { casePieceOf } from "@tokenmaxxing/core/case-furniture.ts";
 import { ON_SALE, onSale } from "@tokenmaxxing/core/costumes.ts";
 import { danceAt } from "@tokenmaxxing/core/dances.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
 import { dateLabel, HOLIDAYS } from "@tokenmaxxing/core/holidays.ts";
-import { homePieceOf } from "@tokenmaxxing/core/home.ts";
 import { STALLS } from "@tokenmaxxing/core/julemarked.ts";
 import { type ShopStallId, STALL_HELLO, STALL_TABS } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
-import { withPieces } from "@tokenmaxxing/core/office.ts";
+import { pieceOf, withPieces } from "@tokenmaxxing/core/office.ts";
 import { petOutfit } from "@tokenmaxxing/core/pets.ts";
 import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import { ITEMS, type Item, type MerchKind } from "@tokenmaxxing/core/shop.ts";
@@ -345,7 +343,7 @@ function pieceSprite(ch: string): HTMLCanvasElement {
     return sprite;
   }
   // A personal office's frame or sign is hung on the office's top wall.
-  const onWall = (homePieceOf(ch) ?? casePieceOf(ch))?.wall;
+  const onWall = pieceOf(ch)?.wall;
   const row = onWall ? 0 : 1;
   sprite = objectAt(withPieces([{ ch, x: 1, y: row }], MAPS.office), 1, row)?.canvas;
   if (!sprite) {

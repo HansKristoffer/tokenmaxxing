@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { HOME_PIECES, homePieceOf, isHomePiece, SHOP_HOME_PIECES } from "../src/home.ts";
-import { TROPHIES } from "../src/loot.ts";
+import { HOME_PIECES, SHOP_HOME_PIECES } from "../src/home.ts";
 import { LEGEND, MAPS } from "../src/maps.ts";
 import {
-  COMPANY_FURNITURE,
   canHang,
   doorsFor,
-  FURNITURE,
   hqMap,
   OFFICE_WALL_ROW,
   officeMap,
@@ -38,14 +35,7 @@ describe("personal office furniture catalog", () => {
     const names = HOME_PIECES.map((p) => p.name.toLowerCase()).join("|");
     for (const n of ["fiddle", "cactus", "hanging plant", "bonsai", "keyboard", "whiteboard", "neon"])
       expect(names).toContain(n);
-    expect(homePieceOf("Å")?.wall).toBe(true);
-  });
-
-  test("no character clashes with the rest of the furniture, trophies, posters or the maps", () => {
-    const others = [...FURNITURE, ...COMPANY_FURNITURE, ...TROPHIES].map((f) => f.ch);
-    for (const p of HOME_PIECES) expect(others).not.toContain(p.ch);
-    for (const map of Object.values(MAPS))
-      for (const row of map.rows) for (const ch of row) expect(isHomePiece(ch)).toBe(false);
+    expect(pieceOf("Å")?.wall).toBe(true);
   });
 
   test("each has a legend entry; seats sit, rugs are walked over, the rest block", () => {

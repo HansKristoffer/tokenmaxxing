@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { BARKEEP, BARKEEP_HOME } from "../src/barkeep.ts";
-import { ALL_CASE_PIECES } from "../src/case-furniture.ts";
+import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { julemarkedOn } from "../src/december.ts";
 import { HOME_PIECES } from "../src/home.ts";
 import { JULE_GATE_DOOR, JULEMARKED_BLOCK, STALLS } from "../src/julemarked.ts";

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
-import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import { prestigeTrophyId } from "@tokenmaxxing/core/prestige-furniture.ts";
+import { prestigeTrophyId, RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE, runCoinsPaid } from "@tokenmaxxing/core/prestige-run.ts";
 import { isTradeable, itemById } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";

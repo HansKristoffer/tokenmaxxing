@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { JULEPYNT_PIECES, STALL_BASE } from "@tokenmaxxing/core/julemarked-shop.ts";
+import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
+import { STALL_BASE } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { fancyPiece } from "../src/art/furniture-fancy.ts";
 import { PET_H, PET_W, PETS } from "../src/art/pet-base.ts";

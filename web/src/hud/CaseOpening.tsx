@@ -1,5 +1,4 @@
-import { CASE_ITEMS } from "@tokenmaxxing/core/case.ts";
-import { CASE_PIECES } from "@tokenmaxxing/core/case-furniture.ts";
+import { CASE_ITEMS, CASE_PIECES } from "@tokenmaxxing/core/case.ts";
 import { type CaseDef, MAX_OPEN } from "@tokenmaxxing/core/cases.ts";
 import { RARITIES, RARITY_COLOR, type Rarity } from "@tokenmaxxing/core/rarity.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";

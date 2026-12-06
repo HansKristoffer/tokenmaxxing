@@ -3,10 +3,10 @@
 
 // Optional prestige modules (petwear, trophies, emblems): sheets.mjs stubs them as null until the files exist.
 import { emblem, petwear, trophy } from "prestige-optional";
-import { casePieceOf } from "../../../core/src/case-furniture.ts";
-import { caseById } from "../../../core/src/cases.ts";
+import { ALL_CASE_PIECES, caseById } from "../../../core/src/cases.ts";
 import { FISHING_ITEMS } from "../../../core/src/fishing-loot.ts";
-import { JULEPYNT_PIECES, STALL_WEARABLES } from "../../../core/src/julemarked-shop.ts";
+import { JULEPYNT_PIECES } from "../../../core/src/home.ts";
+import { STALL_WEARABLES } from "../../../core/src/julemarked-shop.ts";
 import { PRESTIGE_BASE, PRESTIGE_ITEMS, PRESTIGE_TRACKS } from "../../../core/src/prestige.ts";
 import { defaultLook, type Look, TILE } from "../../../core/src/world.ts";
 import { CA_H, CA_MS, CA_W, CA_X, CA_Y, caseAuraFrame } from "../../../web/src/art/case-aura.ts";
@@ -153,7 +153,7 @@ for (const slot of ["hat", "glasses", "outfit", "held", "back"] as const) {
   const cells = def.items
     .filter((i) => i.slot === "furniture")
     .map((i): Cell => {
-      const p = casePieceOf(i.id.slice(5))!;
+      const p = ALL_CASE_PIECES.find((c) => `furn.${c.ch}` === i.id)!;
       const a = fancyPiece(p.art);
       const sp = a ? Array.from({ length: a.frames }, (_, f) => fancySprite(p.art, f)) : [];
       return { label: `${p.art} ${p.name} (${a?.frames ?? 0}f)`, sprites: sp };
