@@ -395,7 +395,5 @@ test("moves as text read back as they were written, whatever the room, the pose 
     const text = writeMoves(moves);
     expect(typeof text).toBe("string");
     expect(readMoves(text)).toEqual(moves);
-    // An old tab gets the object, which reads as itself.
-    expect(readMoves(moves)).toBe(moves);
   }
 });

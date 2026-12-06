@@ -562,16 +562,6 @@ export interface Moves {
   asleep?: number;
 }
 
-/**
- * `join(MOVES_TEXT)`: this client takes `moves` as text (`writeMoves`). The world writes that once per room
- * and tick, where a `Moves` object is encoded again for every connection it goes to, and it is smaller. A
- * client that joins without it (a tab from before this, still open after a deploy) gets the object.
- */
-export const MOVES_TEXT = 1;
-
-/** `moves` as it arrives: text for a client that asked for it, else the object. */
-export type MovesWire = Moves | string;
-
 const FACING_CODE: Record<Facing, string> = { up: "u", down: "d", left: "l", right: "r" };
 const STATE_CODE: Record<PlayerState, string> = {
   idle: "i",
@@ -586,9 +576,10 @@ const FACING_OF = decoder(FACING_CODE);
 const STATE_OF = decoder(STATE_CODE);
 
 /**
- * `m` as text: `[room, join, leave, asleep?]` as JSON on the first line (joins and leaves are rare), then
- * every position as `id,x,y,` and a letter each for facing and state, `;` between them. Positions are
- * nearly all of what a busy room sends.
+ * `m` as text, as `moves` goes out: written once per room and tick (an object would be encoded again for
+ * every connection) and smaller. `[room, join, leave, asleep?]` as JSON on the first line (joins and leaves
+ * are rare), then every position as `id,x,y,` and a letter each for facing and state, `;` between them.
+ * Positions are nearly all of what a busy room sends.
  */
 export function writeMoves(m: Moves): string {
   const header =
@@ -608,8 +599,7 @@ export function writeMoves(m: Moves): string {
   return `${header}\n${body}`;
 }
 
-export function readMoves(wire: MovesWire): Moves {
-  if (typeof wire !== "string") return wire;
+export function readMoves(wire: string): Moves {
   const cut = wire.indexOf("\n");
   const [room, join, leave, asleep] = JSON.parse(wire.slice(0, cut)) as [
     RoomId,

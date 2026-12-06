@@ -5,7 +5,6 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { MOVES_TEXT } from "@tokenmaxxing/core/world.ts";
 import { enginePort, scratch, serve } from "./own-server.ts";
 
 test("a crash loses nothing an action answered for, and at most a second of where people stood", async () => {
@@ -17,7 +16,7 @@ test("a crash loses nothing an action answered for, and at most a second of wher
 
   // The world: a few steps from where she woke up.
   const world = first.client.world.getOrCreate(["main"], auth).connect();
-  const woke = await world.join(MOVES_TEXT);
+  const woke = await world.join();
   const where = (snap: typeof woke) => {
     const me = snap.players.find((p) => p.id === ada.userId)!;
     return { room: snap.room, x: me.x, y: me.y };
@@ -46,7 +45,7 @@ test("a crash loses nothing an action answered for, and at most a second of wher
     expect(await second.client.player.get([String(ada.userId)], auth).devices()).toHaveLength(1);
     expect((await second.client.arcade.getOrCreate(["main"], browser).lobby()).me.table).toBe(table);
     const back = second.client.world.getOrCreate(["main"], browser).connect();
-    expect(where(await back.join(MOVES_TEXT))).toEqual(at);
+    expect(where(await back.join())).toEqual(at);
     // A deploy, the moment after a step: a stop the world hears of saves on its way out.
     let stepped = at;
     for (const dir of ["down", "left", "down", "right", "right"] as const) {
@@ -58,7 +57,7 @@ test("a crash loses nothing an action answered for, and at most a second of wher
     const third = await serve(storage, engine);
     try {
       const again = third.client.world.getOrCreate(["main"], browser).connect();
-      expect(where(await again.join(MOVES_TEXT))).toEqual(stepped);
+      expect(where(await again.join())).toEqual(stepped);
       await again.dispose();
     } finally {
       await third.stop();

@@ -165,7 +165,6 @@ import {
   IDLE_MS,
   isFacing,
   JUMP_MS,
-  MOVES_TEXT,
   type Moves,
   mapOf,
   memberRoomOf,
@@ -296,11 +295,10 @@ interface WorldState {
   statue?: StatueState;
 }
 
-/** A joined connection, its player, and whether it takes `moves` as text (it joined with `MOVES_TEXT`). */
+/** A joined connection and its player. */
 interface Tab {
   conn: Conn;
   userId: number;
-  text: boolean;
 }
 
 const CHAT_KEEP = 200;
@@ -445,8 +443,6 @@ export const world = actor({
       tabsByUser: new Map<number, Set<Tab>>(),
       tabsByRoom: new Map<RoomId, Set<Tab>>(),
       tabsIndexed: 0,
-      /** Joined tabs still using the legacy object `moves` wire format (0 for all modern clients). */
-      legacyTabs: 0,
       /** Offline players that still need `settle()` checks (working, in arena, or not yet away). */
       settleWatch: new Set<number>(),
       settlePlayersRef: null as Record<string, WorldPlayer> | null,
@@ -724,18 +720,14 @@ export const world = actor({
     sendInfo(ctx, p, info(p, false), from);
   },
   actions: {
-    /**
-     * Called once per game connection: wakes you up and returns your room. `wire` says how it reads
-     * `moves` (`MOVES_TEXT`; nothing from a client older than that).
-     */
-    join: async (c, wire?: unknown): Promise<Snapshot> => {
+    /** Called once per game connection: wakes you up and returns your room. */
+    join: async (c): Promise<Snapshot> => {
       const v = c.vars;
       const conn = c.conn;
       const connId = conn.id;
       const userId = requireUser(callerFrom(v.callers, connId));
       const p = must(v.state.players[userId], () => new UserError("Unknown player.", { code: "not_found" }));
-      const text = wire === MOVES_TEXT;
-      addTab(v, connId, { conn, userId, text });
+      addTab(v, connId, { conn, userId });
       v.online.set(userId, (v.online.get(userId) ?? 0) + 1);
       v.settleWatch.delete(userId);
       const now = Date.now();
@@ -1767,7 +1759,7 @@ export const world = actor({
       clearOffice(userId);
       const p = v.state.players[userId];
       if (!p) return ids;
-      sendToRoom(ctx, p.room, "moves", { room: p.room, join: [], m: [], leave: [userId] } satisfies Moves);
+      sendToRoom(ctx, p.room, "moves", writeMoves({ room: p.room, join: [], m: [], leave: [userId] }));
       unindexPlayer(v, p);
       delete v.state.players[userId];
       v.kept.markDirty("players", userId);
@@ -2082,7 +2074,6 @@ type Vars = {
   tabsByUser: Map<number, Set<Tab>>;
   tabsByRoom: Map<RoomId, Set<Tab>>;
   tabsIndexed: number;
-  legacyTabs: number;
   settleWatch: Set<number>;
   settlePlayersRef: Record<string, WorldPlayer> | null;
   playersByRoom: Map<RoomId, Set<WorldPlayer>>;
@@ -2133,7 +2124,6 @@ type IndexVars = Pick<
   | "tabsByUser"
   | "tabsByRoom"
   | "tabsIndexed"
-  | "legacyTabs"
   | "playersByRoom"
   | "playerRoom"
   | "playersRef"
@@ -2177,14 +2167,11 @@ function rebuildTabIndex(v: IndexVars): void {
   v.tabsByRoom.clear();
   if (!v.tabs) {
     v.tabsIndexed = 0;
-    v.legacyTabs = 0;
     return;
   }
   const players = v.state.players;
   let count = 0;
-  let legacy = 0;
   for (const tab of v.tabs.values()) {
-    if (!tab.text) legacy++;
     let byUser = v.tabsByUser.get(tab.userId);
     if (!byUser) {
       byUser = new Set();
@@ -2203,7 +2190,6 @@ function rebuildTabIndex(v: IndexVars): void {
     count++;
   }
   v.tabsIndexed = count;
-  v.legacyTabs = legacy;
 }
 
 function ensureTabIndex(v: IndexVars): void {
@@ -2218,7 +2204,6 @@ function addTab(v: IndexVars, connId: string, tab: Tab): void {
   const existing = v.tabs.get(connId);
   if (existing) removeTab(v, connId);
   v.tabs.set(connId, tab);
-  if (!tab.text) v.legacyTabs++;
   let byUser = v.tabsByUser.get(tab.userId);
   if (!byUser) {
     byUser = new Set();
@@ -2241,7 +2226,6 @@ function removeTab(v: IndexVars, connId: string): Tab | undefined {
   const tab = v.tabs.get(connId);
   if (!tab) return undefined;
   v.tabs.delete(connId);
-  if (!tab.text && v.legacyTabs > 0) v.legacyTabs--;
   const byUser = v.tabsByUser.get(tab.userId);
   if (byUser) {
     byUser.delete(tab);
@@ -3650,12 +3634,11 @@ interface Sender {
   vars: IndexVars;
 }
 
-/** A joined connection: whose it is, the room they are in, and whether it takes `moves` as text. */
+/** A joined connection: whose it is and the room they are in. */
 interface Listener {
   conn: Conn;
   userId: number;
   room: RoomId | undefined;
-  text: boolean;
 }
 
 /**
@@ -3667,7 +3650,7 @@ function listeners(c: Sender): Listener[] {
   const players = c.vars.state.players;
   const out: Listener[] = [];
   for (const t of c.vars.tabs.values())
-    out.push({ conn: t.conn, userId: t.userId, room: players[t.userId]?.room, text: t.text });
+    out.push({ conn: t.conn, userId: t.userId, room: players[t.userId]?.room });
   return out;
 }
 
@@ -3852,24 +3835,17 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
     }
     dirty.clear();
     if (recount) at(DORM).asleep = asleepAtInn(v);
-    // Send each dirty room's moves only to the tabs in that room; text wire format is written once per room.
-    // When every live connection is a modern tab in one room, `broadcast` encodes CBOR once inside RivetKit.
+    // Send each dirty room's moves only to the tabs in that room, written once per room. When every live
+    // connection is in one room, `broadcast` encodes CBOR once inside RivetKit.
     for (const [room, m] of rooms) {
       const tabs = v.tabsByRoom.get(room);
       if (!tabs || tabs.size === 0) continue;
-      if (tabs.size === v.tabs.size && tabs.size === v.callers.size && tabs.size > 1 && v.legacyTabs === 0) {
-        c.broadcast("moves", writeMoves(m));
+      const wire = writeMoves(m);
+      if (tabs.size === v.tabs.size && tabs.size === v.callers.size && tabs.size > 1) {
+        c.broadcast("moves", wire);
         continue;
       }
-      let textWire: string | undefined;
-      for (const t of tabs) {
-        if (t.text) {
-          textWire ??= writeMoves(m);
-          t.conn.send("moves", textWire);
-        } else {
-          t.conn.send("moves", m);
-        }
-      }
+      for (const t of tabs) t.conn.send("moves", wire);
     }
   }
   // Who's inside each house, when someone in one moved or changed (a rename or level-up too, from
