@@ -6,10 +6,10 @@ import { loadConfig } from "./config.ts";
 import { stopEngine } from "./engine.ts";
 import { feedOff } from "./feeds.ts";
 import { type Page, pageHeaders } from "./headers.ts";
-import { healthCheck } from "./health.ts";
+import { coalescedProbe, healthCheck } from "./health.ts";
 import { installScript } from "./install.ts";
 import { rivetProxy } from "./proxy.ts";
-import { diagnose, failureWindow, type ProbeResult, watchdogConfig } from "./watchdog.ts";
+import { diagnose, failureWindow, watchdogConfig } from "./watchdog.ts";
 
 // Once startup is done, Bun exits on any unhandled rejection: one missed `.catch` would take the
 // whole town down. Log it loudly and keep going. A throw may have stopped synchronous code halfway,
@@ -89,7 +89,8 @@ const localClient = createClient<typeof registry>({
   // arrived as an uncaughtException that killed the server (and, in tests, every later file).
   disableMetadataLookup: true,
 });
-const health = healthCheck(() => main(localClient).town.health(), config.version);
+const probe = () => main(localClient).town.health();
+const health = healthCheck(probe, config.version);
 
 /**
  * RivetKit's own numbers in Prometheus' format, for whoever holds `ADMIN_TOKEN`
@@ -123,15 +124,7 @@ setInterval(countPlayers, 60_000);
 // event loop was, so an exit can be told apart from a laptop under load.
 const dog = watchdogConfig(process.env);
 const failing = failureWindow(dog);
-let lastProbe: ProbeResult = { ok: true, ms: 0, reason: "ok" };
-const watchdogProbe = healthCheck(
-  () => main(localClient).town.health(),
-  config.version,
-  dog.timeoutMs,
-  (r) => {
-    lastProbe = r;
-  },
-);
+const watchdogProbe = coalescedProbe(probe, dog.timeoutMs);
 // How far behind its schedule a 1 s timer fires: the event loop's lag, the worst since the last probe.
 let loopLag = 0;
 let lastRecovered = 0;
@@ -148,14 +141,16 @@ setInterval(async () => {
   const lag = loopLag;
   loopLag = 0;
 
-  const ok = (await watchdogProbe()).ok;
+  const started = performance.now();
+  const failure = await watchdogProbe();
   probing = false;
 
-  const exit = failing.record(ok, Date.now());
-  if (!ok) {
-    console.error(`[tokenmaxxing] health ${failing.streak}/${dog.failures}: ${diagnose(lastProbe, lag)}`);
+  const exit = failing.record(failure === null, Date.now());
+  if (failure !== null) {
+    console.error(`[tokenmaxxing] health ${failing.streak}/${dog.failures}: ${diagnose(failure, lag)}`);
   } else if (lastRecovered) {
-    console.log(`[tokenmaxxing] health recovered after ${lastRecovered} failed probes (${lastProbe.ms} ms)`);
+    const ms = Math.round(performance.now() - started);
+    console.log(`[tokenmaxxing] health recovered after ${lastRecovered} failed probes (${ms} ms)`);
   }
   lastRecovered = failing.streak;
   if (!exit) return;
