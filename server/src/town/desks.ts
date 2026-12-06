@@ -1,6 +1,6 @@
 import { DESKS, type DeskSetup, deskIndex, deskItem, nextFleet, ownsDesk } from "@tokenmaxxing/core/desks.ts";
 import { UserError } from "rivetkit";
-import { all, type Sql } from "../actors/shared.ts";
+import { addColumns, all, type Sql } from "../actors/shared.ts";
 import { purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { type CompanyRow, companyLedgerAdd, companyWallet } from "./companies.ts";
 import { levelOf } from "./users.ts";
@@ -11,14 +11,8 @@ import { levelOf } from "./users.ts";
  * setups are `purchases` rows, `desk.<id>`. Additive; nothing is backfilled.
  */
 export async function migrateDesks(sql: Sql): Promise<void> {
-  for (const [table, col, type] of [
-    ["users", "desk", "TEXT"],
-    ["companies", "desk_fleet", "INTEGER NOT NULL DEFAULT 0"],
-  ] as const) {
-    const columns = (await sql.execute(`PRAGMA table_info(${table})`)) as { name: string }[];
-    if (!columns.some((c) => c.name === col))
-      await sql.execute(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
-  }
+  await addColumns(sql, "users", { desk: "TEXT" });
+  await addColumns(sql, "companies", { desk_fleet: "INTEGER NOT NULL DEFAULT 0" });
 }
 
 /** What `userId` has bought, as `deskItem` names. */

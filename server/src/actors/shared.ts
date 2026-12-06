@@ -295,6 +295,20 @@ export const all = <T>(sql: Sql, query: string, ...args: unknown[]): Promise<T[]
 export const one = async <T>(sql: Sql, query: string, ...args: unknown[]): Promise<T | undefined> =>
   (await all<T>(sql, query, ...args))[0];
 
+/** Adds each of `columns` (name to type) that `table` doesn't have yet. Returns the names it added. */
+export async function addColumns(
+  sql: Sql,
+  table: string,
+  columns: Record<string, string>,
+): Promise<string[]> {
+  const have = new Set(
+    ((await sql.execute(`PRAGMA table_info(${table})`)) as { name: string }[]).map((c) => c.name),
+  );
+  const added = Object.keys(columns).filter((name) => !have.has(name));
+  for (const name of added) await sql.execute(`ALTER TABLE ${table} ADD COLUMN ${name} ${columns[name]}`);
+  return added;
+}
+
 /** The one number `query` selects, as `n`: a count or a sum, 0 for none. */
 export const scalar = async (sql: Sql, query: string, ...args: unknown[]): Promise<number> =>
   (await one<{ n: number | null }>(sql, query, ...args))?.n ?? 0;

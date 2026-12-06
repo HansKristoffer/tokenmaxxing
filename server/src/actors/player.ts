@@ -27,6 +27,7 @@ import { MAX_EVENTS_PER_REQUEST, parseEvent } from "../validate.ts";
 import { KEPT_TABLE, Kept, saveAfterActions } from "./kept.ts";
 import type { registry } from "./registry.ts";
 import {
+  addColumns,
   background,
   type Caller,
   type ConnParams,
@@ -597,10 +598,7 @@ export async function migrateEvents(d: Sql): Promise<void> {
     cache_read_tokens INTEGER NOT NULL,
     reasoning_tokens INTEGER
   )`);
-  const eventColumns = (await d.execute("PRAGMA table_info(events)")) as { name: string }[];
-  if (!eventColumns.some((c) => c.name === "cost_cents")) {
-    await d.execute("ALTER TABLE events ADD COLUMN cost_cents REAL");
-  }
+  await addColumns(d, "events", { cost_cents: "REAL" });
   // Re-sent events are dropped here; the app relies on it after a crash or reinstall.
   await d.execute(`CREATE UNIQUE INDEX IF NOT EXISTS events_dedup
     ON events (source, message_id, COALESCE(request_id, ''), message_type)`);

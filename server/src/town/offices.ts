@@ -16,7 +16,7 @@ import {
 } from "@tokenmaxxing/core/office.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { UserError } from "rivetkit";
-import { all, type Sql } from "../actors/shared.ts";
+import { addColumns, all, type Sql } from "../actors/shared.ts";
 import { grantRewards, purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { levelOf } from "./users.ts";
 
@@ -25,10 +25,7 @@ import { levelOf } from "./users.ts";
  * whose office on which day, for the open offices list. Additive; nothing is backfilled.
  */
 export async function migrateOffices(sql: Sql): Promise<void> {
-  const columns = (await sql.execute("PRAGMA table_info(offices)")) as { name: string }[];
-  for (const col of ["wall", "floor"]) {
-    if (!columns.some((c) => c.name === col)) await sql.execute(`ALTER TABLE offices ADD COLUMN ${col} TEXT`);
-  }
+  await addColumns(sql, "offices", { wall: "TEXT", floor: "TEXT" });
   await sql.execute(`CREATE TABLE IF NOT EXISTS office_visits (
     owner_id INTEGER NOT NULL, visitor_id INTEGER NOT NULL, day TEXT NOT NULL,
     PRIMARY KEY (owner_id, visitor_id, day)) WITHOUT ROWID`);

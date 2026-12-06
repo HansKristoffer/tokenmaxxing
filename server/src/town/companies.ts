@@ -13,7 +13,7 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { must, sortBy } from "hanzio";
 import { UserError } from "rivetkit";
-import { all, one, type Sql, scalar } from "../actors/shared.ts";
+import { addColumns, all, one, type Sql, scalar } from "../actors/shared.ts";
 import { forgetLogo } from "../brand.ts";
 import { among, type Ids, TOKENS, tokensIn, userById } from "./users.ts";
 
@@ -88,9 +88,7 @@ export async function ownedCompany(sql: Sql, userId: number): Promise<CompanyRow
  * Additive: old rows read as NULL.
  */
 export async function migrateMerch(sql: Sql): Promise<void> {
-  const columns = (await sql.execute("PRAGMA table_info(companies)")) as { name: string }[];
-  if (!columns.some((c) => c.name === "merch"))
-    await sql.execute("ALTER TABLE companies ADD COLUMN merch TEXT");
+  await addColumns(sql, "companies", { merch: "TEXT" });
 }
 
 /** A member (not only the owner) sets the company's merch design. */

@@ -1,5 +1,5 @@
 import { GREEN_FROM, greenByDay, greenCoins, greenTokens, HOUR_MS } from "@tokenmaxxing/core/grid.ts";
-import { all, type Sql } from "../actors/shared.ts";
+import { addColumns, all, type Sql } from "../actors/shared.ts";
 
 /**
  * Green hours pay like the rest of the wallet (`coins.ts`): nothing but facts is stored. `green_hours`
@@ -11,11 +11,9 @@ export async function migrateGrid(sql: Sql): Promise<void> {
   await sql.execute(`CREATE TABLE IF NOT EXISTS green_hours (
     day TEXT NOT NULL, hour INTEGER NOT NULL CHECK (hour >= 0 AND hour < 24),
     PRIMARY KEY (day, hour)) WITHOUT ROWID`);
-  const activity = (await sql.execute("PRAGMA table_info(activity_daily)")) as { name: string }[];
   // 24 comma-separated token sums by world hour, minute-capped like `usage_daily`. Empty before the day
   // was re-reported.
-  if (!activity.some((c) => c.name === "hour_tokens"))
-    await sql.execute("ALTER TABLE activity_daily ADD COLUMN hour_tokens TEXT NOT NULL DEFAULT ''");
+  await addColumns(sql, "activity_daily", { hour_tokens: "TEXT NOT NULL DEFAULT ''" });
 }
 
 /**
