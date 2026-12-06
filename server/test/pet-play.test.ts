@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { PET_COOLDOWN_MS, TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
+import { TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { treatPet, wallet } from "../src/town/coins.ts";
 import { eventually } from "./eventually.ts";
@@ -72,17 +72,22 @@ describe("playing with a pet", () => {
     await theirs.conn.dispose();
   });
 
-  test("a treat costs coins out of the wallet and shows; an empty wallet gets none", async () => {
+  test("a treat costs coins out of the wallet and shows", async () => {
     const { owner, mine, theirs, plays } = await pair();
     const before = (await owner.town.wallet()).balance;
     expect(await mine.conn.petPlay("treat")).toBeNull();
     await eventually(() => expect(plays.theirs).toEqual([{ userId: owner.userId, act: "treat" }]));
     expect((await owner.town.wallet()).balance).toBe(before - TREAT_COST);
+    await mine.conn.dispose();
+    await theirs.conn.dispose();
+  });
+
+  test("an empty wallet gets no treat, and the room sees none", async () => {
+    const { owner, mine, theirs, plays } = await pair();
     await admin().adminSetCoins(owner.userId, 0);
-    await Bun.sleep(PET_COOLDOWN_MS.treat + 50);
     expect(await mine.conn.petPlay("treat")).toBe(`A treat is 🪙 ${TREAT_COST}.`);
     await Bun.sleep(150);
-    expect(plays.theirs.length).toBe(1);
+    expect(plays.theirs).toEqual([]);
     await mine.conn.dispose();
     await theirs.conn.dispose();
   });

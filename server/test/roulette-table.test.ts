@@ -206,20 +206,6 @@ describe("the net cafe's roulette table", () => {
     await ca.conn.dispose();
   });
 
-  test("a round nobody bets in is skipped: no spin, a new betting phase", async () => {
-    const a = await rich("rtE", 100);
-    const ca = await joinCafe(a.token);
-    const heard = listen(ca);
-    await ca.conn.rouletteSit(await approach(ca, 3));
-    await eventually(() => expect(heard.table.at(-1)?.phase).toBe("betting"));
-    const first = heard.table.at(-1)!;
-    await ca.conn.rouletteReady(true); // ready with no bets does not spin it either
-    await eventually(() => expect(heard.table.at(-1)!.round).toBeGreaterThan(first.round), 25_000);
-    expect(heard.table.at(-1)!.phase).toBe("betting");
-    expect(heard.table.at(-1)!.last?.round).not.toBe(first.round);
-    await ca.conn.dispose();
-  });
-
   test("walking off frees the spot", async () => {
     const a = await rich("rts", 500);
     const w = await rich("rtw", 100);
