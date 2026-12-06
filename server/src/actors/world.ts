@@ -94,7 +94,6 @@ import {
   seatOf,
   settled,
   sitDown,
-  type Table,
   tick,
 } from "@tokenmaxxing/core/poker.ts";
 import { chairAt, pokerChairs } from "@tokenmaxxing/core/pokertable.ts";
@@ -230,7 +229,6 @@ import {
   authenticate,
   background,
   type Caller,
-  type Callers,
   type ConnParams,
   callerFrom,
   callerOf,
@@ -419,137 +417,140 @@ const info = (p: WorldPlayer, online: boolean): PlayerInfo => {
 
 const pos = (p: WorldPlayer): PlayerPos => [p.id, p.x, p.y, p.facing, p.state];
 
+/** The world's memory (`c.vars`); its type is `Vars`. */
+async function makeVars(d: TxSql) {
+  const kept = await Kept.load<WorldState>(d, ["players"], () => ({
+    seeded: false,
+    players: {},
+    companies: {},
+  }));
+  kept.trackDirty("players");
+  return {
+    /** Where everyone is, and what else outlives a restart: saved from the loop (`SAVE_EVERY`). */
+    state: kept.value,
+    kept,
+    /** Who each connection is, from when it connects (`callerOf`). */
+    callers: new Map<string, Caller>(),
+    /** The tick (`onWake`). */
+    loop: null as Promise<void> | null,
+    /** Open game connections per player. */
+    online: new Map<number, number>(),
+    /** Each connection that has joined, by its id: whose it is, and its handle to send through (`listeners`). */
+    tabs: new Map<string, Tab>(),
+    /** Joined tabs indexed by userId and by current room, so sends never scan every connection. */
+    tabsByUser: new Map<number, Set<Tab>>(),
+    tabsByRoom: new Map<RoomId, Set<Tab>>(),
+    tabsIndexed: 0,
+    /** Offline players that still need `settle()` checks (working, in arena, or not yet away). */
+    settleWatch: new Set<number>(),
+    settlePlayersRef: null as Record<string, WorldPlayer> | null,
+    /** Players indexed by room, so room queries and snapshots never scan every registered player. */
+    playersByRoom: new Map<RoomId, Set<WorldPlayer>>(),
+    playerRoom: new Map<number, RoomId>(),
+    playersRef: null as Record<string, WorldPlayer> | null,
+    /** Cached town house views; reused across snapshots until `housesRev` advances. */
+    cachedHouses: null as { rev: number; inside: Houses; lights: number[] } | null,
+    housesRev: 1,
+    /** Room just returned by `join()` for a single-tab player, so `flush()` skips a duplicate snapshot. */
+    joinedRoom: new Map<number, RoomId>(),
+    /** Players that moved or changed room since the last tick. */
+    dirty: new Set<number>(),
+    /** The room each player was last announced in. */
+    announced: new Map<number, RoomId>(),
+    /** Players last announced as asleep at the Inn: counted there, not shown (see `counted`). */
+    hidden: new Set<number>(),
+    steps: new Map<number, { budget: number; at: number }>(),
+    /**
+     * When each online player last did something, for dozing off (`settle`). In memory, where `join` sets
+     * it: kept, it would be a write on every step.
+     */
+    lastInput: new Map<number, number>(),
+    /** When each player last jumped. */
+    jumps: new Map<number, number>(),
+    /** When each player last did each thing with their pet (`petPlay`), so a held button can't flood the room. */
+    petPlays: new Map<number, Partial<Record<PetAct, number>>>(),
+    /** When each player last tossed a coin in the fountain, so a held key can't flood the ledger. */
+    tosses: new Map<number, number>(),
+    fishing: new Map<number, FishingCast>(),
+    fishingStarts: new Map<number, number>(),
+    /** When each player last whacked the fastelavn barrel, and the barrel as `town` last said (null off the day). */
+    whacks: new Map<number, number>(),
+    /** When each player last knocked on a Halloween door, so a held key can't flood `town`. */
+    knocks: new Map<number, number>(),
+    barrel: null as Barrel | null,
+    barrelAt: 0,
+    chat: new RateLimiter(CHAT_PER_MIN, 60_000),
+    /** Each room's recent chat, once a snapshot has asked for it (`chatOf`). */
+    chatLines: new Map<RoomId, Promise<ChatLine[]>>(),
+    dances: new RateLimiter(DANCES_PER_MIN, 60_000),
+    occupancy: "",
+    /** The last `houses` sent to town, as JSON. */
+    houses: "",
+    /** Someone in a house moved, changed or left since then: `houses` is worked out again. */
+    housesStale: true,
+    /** The last `raiders` sent to the dungeon, as JSON, and when. */
+    raiders: "",
+    raidersAt: 0,
+    bots: new Map<number, BotRun>(),
+    /** The outage picnic: one status check for everyone (`picnic.ts`), kept when a check fails. */
+    outage: null as Outage | null,
+    outageAt: 0,
+    /** New models from OpenRouter's list (`launch.ts`): one read for everyone, kept when a read fails. */
+    launches: [] as Launch[],
+    launchesAt: 0,
+    /** Every pool model seen in that list (`graveyard.ts`, kept in SQLite), and the stones it shows. */
+    plots: [] as Plot[],
+    graves: [] as Stone[],
+    /** The keynote watch parties (`keynote.ts`): `town`'s schedule, still to come or on, soonest first. */
+    keynotes: [] as Keynote[],
+    keynotesAt: 0,
+    /** Counts `town`'s pushes, so a poll that was asked before the latest push can't put back the list it replaced. */
+    keynotesPushed: 0,
+    /** Badges for a keynote asked of `town` already (`keynoteId:userId`), so being there costs one call. */
+    watched: new Set<string>(),
+    cop: { burns: new Map(), ticketed: new Map(), chase: null, freeAt: 0 } as CopVars,
+    /** Visits already sent to `town` today (`countVisit`), so a door in and out costs one write. */
+    visited: { day: "", keys: new Set<string>() },
+    /** The sky: one fetch for everyone (`weather.ts`), kept when a fetch fails. */
+    weather: initialWeather() as Weather,
+    weatherAt: 0,
+    pollenAt: 0,
+    /** The power grid: one read for everyone (`grid.ts`), kept when a read fails. */
+    grid: initialGrid() as GridState,
+    gridAt: 0,
+    /** Green hours `town` has been told about, so each is sent until it lands, then not again. */
+    greenSent: new Set<number>(),
+    /** When the GitHub stars are read next (`github-stars.ts`): one read for everyone. */
+    starsAt: 0,
+    /** Minutes in the Tavern since the last flush (`tavernBeat`). */
+    tavern: new TavernClock(),
+    /** When the barkeep last mentioned an award. */
+    remarkAt: 0,
+    /** The Tavern's jukebox (`core/jukebox.ts`), and when each player last started a track. In memory only. */
+    jukebox: null as Jukebox,
+    jukeStarts: new Map<number, number>(),
+    /** The last jukebox state sent to the room, to send again only when it changes. */
+    jukeKey: "",
+    /**
+     * The Tavern's poker table (`core/poker.ts`). In memory only: the town holds the stacks (`town/poker.ts`)
+     * and hands them back if this actor wakes without its table. Never kept, in snapshots or in logs: the
+     * deck and the hole cards.
+     */
+    poker: newTable(),
+    /** The last table sent to the room (its `v`), each player's hole cards last sent to them, and who is sitting down. */
+    pokerSent: -1,
+    pokerHole: new Map<number, string>(),
+    pokerBusy: new Set<number>(),
+    pokerFlushing: false,
+    pokerActs: new RateLimiter(POKER_PER_MIN, 60_000),
+    /** The net cafe's roulette table: who holds a spot, the last spin, the recent pockets. In memory only. */
+    roulette: newRoulette(),
+    rouletteActs: new RateLimiter(ROULETTE_PER_MIN, 60_000),
+  };
+}
+
 export const world = actor({
-  createVars: async (c) => {
-    const kept = await Kept.load<WorldState>(c.db, ["players"], () => ({
-      seeded: false,
-      players: {},
-      companies: {},
-    }));
-    kept.trackDirty("players");
-    return {
-      /** Where everyone is, and what else outlives a restart: saved from the loop (`SAVE_EVERY`). */
-      state: kept.value,
-      kept,
-      /** Who each connection is, from when it connects (`callerOf`). */
-      callers: new Map<string, Caller>(),
-      /** The tick (`onWake`). */
-      loop: null as Promise<void> | null,
-      /** Open game connections per player. */
-      online: new Map<number, number>(),
-      /** Each connection that has joined, by its id: whose it is, and its handle to send through (`listeners`). */
-      tabs: new Map<string, Tab>(),
-      /** Joined tabs indexed by userId and by current room, so sends never scan every connection. */
-      tabsByUser: new Map<number, Set<Tab>>(),
-      tabsByRoom: new Map<RoomId, Set<Tab>>(),
-      tabsIndexed: 0,
-      /** Offline players that still need `settle()` checks (working, in arena, or not yet away). */
-      settleWatch: new Set<number>(),
-      settlePlayersRef: null as Record<string, WorldPlayer> | null,
-      /** Players indexed by room, so room queries and snapshots never scan every registered player. */
-      playersByRoom: new Map<RoomId, Set<WorldPlayer>>(),
-      playerRoom: new Map<number, RoomId>(),
-      playersRef: null as Record<string, WorldPlayer> | null,
-      /** Cached town house views; reused across snapshots until `housesRev` advances. */
-      cachedHouses: null as { rev: number; inside: Houses; lights: number[] } | null,
-      housesRev: 1,
-      /** Room just returned by `join()` for a single-tab player, so `flush()` skips a duplicate snapshot. */
-      joinedRoom: new Map<number, RoomId>(),
-      /** Players that moved or changed room since the last tick. */
-      dirty: new Set<number>(),
-      /** The room each player was last announced in. */
-      announced: new Map<number, RoomId>(),
-      /** Players last announced as asleep at the Inn: counted there, not shown (see `counted`). */
-      hidden: new Set<number>(),
-      steps: new Map<number, { budget: number; at: number }>(),
-      /**
-       * When each online player last did something, for dozing off (`settle`). In memory, where `join` sets
-       * it: kept, it would be a write on every step.
-       */
-      lastInput: new Map<number, number>(),
-      /** When each player last jumped. */
-      jumps: new Map<number, number>(),
-      /** When each player last did each thing with their pet (`petPlay`), so a held button can't flood the room. */
-      petPlays: new Map<number, Partial<Record<PetAct, number>>>(),
-      /** When each player last tossed a coin in the fountain, so a held key can't flood the ledger. */
-      tosses: new Map<number, number>(),
-      fishing: new Map<number, FishingCast>(),
-      fishingStarts: new Map<number, number>(),
-      /** When each player last whacked the fastelavn barrel, and the barrel as `town` last said (null off the day). */
-      whacks: new Map<number, number>(),
-      /** When each player last knocked on a Halloween door, so a held key can't flood `town`. */
-      knocks: new Map<number, number>(),
-      barrel: null as Barrel | null,
-      barrelAt: 0,
-      chat: new RateLimiter(CHAT_PER_MIN, 60_000),
-      /** Each room's recent chat, once a snapshot has asked for it (`chatOf`). */
-      chatLines: new Map<RoomId, Promise<ChatLine[]>>(),
-      dances: new RateLimiter(DANCES_PER_MIN, 60_000),
-      occupancy: "",
-      /** The last `houses` sent to town, as JSON. */
-      houses: "",
-      /** Someone in a house moved, changed or left since then: `houses` is worked out again. */
-      housesStale: true,
-      /** The last `raiders` sent to the dungeon, as JSON, and when. */
-      raiders: "",
-      raidersAt: 0,
-      bots: new Map<number, BotRun>(),
-      /** The outage picnic: one status check for everyone (`picnic.ts`), kept when a check fails. */
-      outage: null as Outage | null,
-      outageAt: 0,
-      /** New models from OpenRouter's list (`launch.ts`): one read for everyone, kept when a read fails. */
-      launches: [] as Launch[],
-      launchesAt: 0,
-      /** Every pool model seen in that list (`graveyard.ts`, kept in SQLite), and the stones it shows. */
-      plots: [] as Plot[],
-      graves: [] as Stone[],
-      /** The keynote watch parties (`keynote.ts`): `town`'s schedule, still to come or on, soonest first. */
-      keynotes: [] as Keynote[],
-      keynotesAt: 0,
-      /** Counts `town`'s pushes, so a poll that was asked before the latest push can't put back the list it replaced. */
-      keynotesPushed: 0,
-      /** Badges for a keynote asked of `town` already (`keynoteId:userId`), so being there costs one call. */
-      watched: new Set<string>(),
-      cop: { burns: new Map(), ticketed: new Map(), chase: null, freeAt: 0 } as CopVars,
-      /** Visits already sent to `town` today (`countVisit`), so a door in and out costs one write. */
-      visited: { day: "", keys: new Set<string>() },
-      /** The sky: one fetch for everyone (`weather.ts`), kept when a fetch fails. */
-      weather: initialWeather() as Weather,
-      weatherAt: 0,
-      pollenAt: 0,
-      /** The power grid: one read for everyone (`grid.ts`), kept when a read fails. */
-      grid: initialGrid() as GridState,
-      gridAt: 0,
-      /** Green hours `town` has been told about, so each is sent until it lands, then not again. */
-      greenSent: new Set<number>(),
-      /** When the GitHub stars are read next (`github-stars.ts`): one read for everyone. */
-      starsAt: 0,
-      /** Minutes in the Tavern since the last flush (`tavernBeat`). */
-      tavern: new TavernClock(),
-      /** When the barkeep last mentioned an award. */
-      remarkAt: 0,
-      /** The Tavern's jukebox (`core/jukebox.ts`), and when each player last started a track. In memory only. */
-      jukebox: null as Jukebox,
-      jukeStarts: new Map<number, number>(),
-      /** The last jukebox state sent to the room, to send again only when it changes. */
-      jukeKey: "",
-      /**
-       * The Tavern's poker table (`core/poker.ts`). In memory only: the town holds the stacks (`town/poker.ts`)
-       * and hands them back if this actor wakes without its table. Never kept, in snapshots or in logs: the
-       * deck and the hole cards.
-       */
-      poker: newTable(),
-      /** The last table sent to the room (its `v`), each player's hole cards last sent to them, and who is sitting down. */
-      pokerSent: -1,
-      pokerHole: new Map<number, string>(),
-      pokerBusy: new Set<number>(),
-      pokerFlushing: false,
-      pokerActs: new RateLimiter(POKER_PER_MIN, 60_000),
-      /** The net cafe's roulette table: who holds a spot, the last spin, the recent pockets. In memory only. */
-      roulette: newRoulette(),
-      rouletteActs: new RateLimiter(ROULETTE_PER_MIN, 60_000),
-    };
-  },
+  createVars: (c) => makeVars(c.db),
   db: db({
     onMigrate: async (d) => {
       await d.execute(KEPT_TABLE);
@@ -2063,59 +2064,7 @@ export const world = actor({
 /** Whether someone has an office: in a company, from `OFFICE_LEVEL`. */
 const hasOffice = (p: PlayerCore) => p.companyId !== null && p.level >= OFFICE_LEVEL;
 
-type Vars = {
-  state: WorldState;
-  kept: Kept<WorldState>;
-  callers: Callers;
-  online: Map<number, number>;
-  lastInput: Map<number, number>;
-  chatLines: Map<RoomId, Promise<ChatLine[]>>;
-  tabs: Map<string, Tab>;
-  tabsByUser: Map<number, Set<Tab>>;
-  tabsByRoom: Map<RoomId, Set<Tab>>;
-  tabsIndexed: number;
-  settleWatch: Set<number>;
-  settlePlayersRef: Record<string, WorldPlayer> | null;
-  playersByRoom: Map<RoomId, Set<WorldPlayer>>;
-  playerRoom: Map<number, RoomId>;
-  playersRef: Record<string, WorldPlayer> | null;
-  cachedHouses: { rev: number; inside: Houses; lights: number[] } | null;
-  housesRev: number;
-  joinedRoom: Map<number, RoomId>;
-  visited: { day: string; keys: Set<string> };
-  dirty: Set<number>;
-  announced: Map<number, RoomId>;
-  hidden: Set<number>;
-  occupancy: string;
-  houses: string;
-  housesStale: boolean;
-  outage: Outage | null;
-  launches: Launch[];
-  plots: Plot[];
-  graves: Stone[];
-  keynotes: Keynote[];
-  keynotesPushed: number;
-  barrel: Barrel | null;
-  watched: Set<string>;
-  weather: Weather;
-  grid: GridState;
-  gridAt: number;
-  greenSent: Set<number>;
-  raiders: string;
-  raidersAt: number;
-  tavern: TavernClock;
-  remarkAt: number;
-  jukebox: Jukebox;
-  jukeKey: string;
-  poker: Table;
-  pokerSent: number;
-  pokerHole: Map<number, string>;
-  pokerBusy: Set<number>;
-  pokerFlushing: boolean;
-  pokerActs: RateLimiter;
-  roulette: RouletteMem;
-  rouletteActs: RateLimiter;
-};
+type Vars = Awaited<ReturnType<typeof makeVars>>;
 
 type IndexVars = Pick<
   Vars,
@@ -2757,7 +2706,7 @@ const runOf = (
  * One step for each bot on a walk, following someone, or on its way to coffee; something new to do for
  * each that has stood around long enough. Returns the bots that just had coffee (they shake).
  */
-function walkBots(s: WorldState, v: Vars & { bots: Map<number, BotRun> }, now: number): WorldPlayer[] {
+function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
   const map = mapOf("town");
   ensurePlayerIndex(v);
   const inTown: number[] = [];
@@ -2988,7 +2937,7 @@ function barkeepRemark(c: Sender & { vars: Vars }, text: string): void {
 }
 
 /** Bots due a line say one over their heads (never in the chat), if anyone online is in the room to hear it. */
-function talkBots(c: Sender & { vars: Vars & { bots: Map<number, BotRun> } }, now: number): void {
+function talkBots(c: Sender & { vars: Vars }, now: number): void {
   const v = c.vars;
   const players = v.state.players;
   for (const b of BOTS) {
@@ -3035,7 +2984,7 @@ interface CopVars {
  */
 function copBeat(
   c: Sender & {
-    vars: Vars & { bots: Map<number, BotRun>; cop: CopVars };
+    vars: Vars;
     client: () => Parameters<typeof main>[0];
   },
   now: number,
