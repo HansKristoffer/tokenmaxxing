@@ -6,23 +6,13 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { addGear } from "./gearModels.ts";
+import { flatMaterials } from "./voxgear.ts";
+
+const basic = flatMaterials();
 
 const GOLD_LIGHT = "#f0c94a";
 const IVORY = "#f5e6b8";
 const GLOW = "#ffe38a";
-
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity = 1): THREE.Material {
-  const key = `${color}/${opacity}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
 
 type V3 = [number, number, number];
 type Edge = [number, number];

@@ -7,31 +7,16 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox } from "./voxgear.ts";
+import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
+
+const flat = flatMaterials();
+/** Seen-through glows that never hide what is behind them; `double` shows both faces. */
+const basic = (color: string, opacity: number, double = false) =>
+  flat(color, opacity, { depthWrite: false, side: double ? THREE.DoubleSide : THREE.FrontSide });
 
 const SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
 const DISC = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 const BAND = new THREE.RingGeometry(0.3, 0.62, 40).rotateX(-Math.PI / 2);
-
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity: number, double = false): THREE.Material {
-  const key = `${color}/${opacity}/${double}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      depthWrite: false,
-      side: double ? THREE.DoubleSide : THREE.FrontSide,
-    });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
 
 /** Geometry every wearer shares, by key. */
 const geos = new Map<string, THREE.BufferGeometry>();
@@ -69,11 +54,6 @@ function thinRing(vox: boolean, r: number, tube: number, material: THREE.Materia
 const MAGENTA = "#d946ef";
 const PINK = "#ff7cf5";
 const WHITE = "#ffeafd";
-
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
 
 // Event-horizon ring: a pool of dark where the wearer stands; round the waist a tilted disc of fire, a hot ring with a
 // wide haze, three hot spots racing along it each trailing sparks; round the whole body two rings of bent light that

@@ -14,29 +14,14 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import type { AuraBuilder } from "./gear3dAura.ts";
 import { addGear } from "./gearModels.ts";
+import { cube, flatMaterials, smooth } from "./voxgear.ts";
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
+const basic = flatMaterials();
+
 const TAU = Math.PI * 2;
 
-/** Materials every wearer shares: one per colour and mode, never disposed with a model. */
+/** Materials every wearer shares, never disposed with a model. */
 const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity = 1, additive = false): THREE.Material {
-  const key = `${color}/${opacity}/${additive}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1 || additive,
-      opacity,
-      depthWrite: opacity >= 1 && !additive,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
-
 /** A material for geometry that carries its own (rgba) vertex colours, tinted by `color`. */
 function vertex(color = "#ffffff", additive = false, alpha = false): THREE.Material {
   const key = `v/${color}/${additive}/${alpha}`;
@@ -53,21 +38,6 @@ function vertex(color = "#ffffff", additive = false, alpha = false): THREE.Mater
     shared.set(key, m);
   }
   return m;
-}
-
-/** A cube of `w`×`h`×`d` metres that moves and scales and stays out of the blocky swap. */
-function cube(
-  parent: THREE.Object3D,
-  size: [number, number, number],
-  mat: THREE.Material,
-  at?: [number, number, number],
-): THREE.Mesh {
-  const o = new THREE.Mesh(CUBE, mat);
-  o.scale.set(...size);
-  o.userData.noBlock = true;
-  if (at) o.position.set(...at);
-  parent.add(o);
-  return o;
 }
 
 /** A mesh of its own geometry (cached by the caller) that stays out of the blocky swap. */
@@ -163,11 +133,6 @@ function pad(size: number, layers: number, hex: string, alpha: number): THREE.Bu
   }
   return merge(parts);
 }
-
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
 
 const FLOOR = -0.47;
 
@@ -371,7 +336,7 @@ const BOW = merge([
 
 /** Candle `i` is lit from `ADVENT[i]` seconds into a 16 s cycle, all four burn until 13, then they go out one breath. */
 const ADVENT = [1.5, 4, 6.5, 9];
-const ember = (i: number) => basic(i % 3 ? "#ffb04a" : "#ffe08a", 1, true);
+const ember = (i: number) => basic(i % 3 ? "#ffb04a" : "#ffe08a", 1, { additive: true });
 
 // Adventskrans: a big wreath rings the wearer at the hips, turning slowly. Its four candles light one after another
 // (first, second, third and fourth Sunday), each with a flare, then burn together, with embers drifting up from the lit
@@ -402,12 +367,12 @@ const adventskrans: AuraBuilder = (m, tick) => {
     const flame = new THREE.Group();
     flame.position.y = 0.26;
     g.add(flame);
-    cube(flame, [0.044, 0.07, 0.044], basic("#ff8a2a", 0.9, true), [0, 0, 0]);
-    cube(flame, [0.03, 0.058, 0.03], basic("#ffd36a", 1, true), [0, -0.004, 0]);
+    cube(flame, [0.044, 0.07, 0.044], basic("#ff8a2a", 0.9, { additive: true }), [0, 0, 0]);
+    cube(flame, [0.03, 0.058, 0.03], basic("#ffd36a", 1, { additive: true }), [0, -0.004, 0]);
     cube(flame, [0.016, 0.032, 0.016], basic("#fff6d0"), [0, -0.012, 0]);
-    const halo = cube(flame, [0.15, 0.15, 0.15], basic("#ff9a3c", 0.05, true));
+    const halo = cube(flame, [0.15, 0.15, 0.15], basic("#ff9a3c", 0.05, { additive: true }));
     halo.visible = false;
-    const halo2 = cube(flame, [0.08, 0.08, 0.08], basic("#ffd070", 0.14, true));
+    const halo2 = cube(flame, [0.08, 0.08, 0.08], basic("#ffd070", 0.14, { additive: true }));
     return { g, flame, halo, halo2, a };
   });
   const rnd = seeded(802);
@@ -628,7 +593,7 @@ const nordlys: AuraBuilder = (m, tick) => {
   }));
   const rnd = seeded(804);
   const shimmer = Array.from({ length: 12 }, (_, i) => ({
-    o: cube(m, [1, 1, 1], basic(i % 2 ? "#e8fff4" : "#d8ccff", 0.9, true)),
+    o: cube(m, [1, 1, 1], basic(i % 2 ? "#e8fff4" : "#d8ccff", 0.9, { additive: true })),
     ri: i % 3,
     k: rnd(),
     p: rnd(),

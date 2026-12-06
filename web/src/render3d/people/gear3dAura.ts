@@ -8,25 +8,11 @@ import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear } from "./gearModels.ts";
+import { cube } from "./voxgear.ts";
 
 type Tick = (t: number, walking: boolean) => void;
 export type AuraBuilder = (m: THREE.Object3D, tick: (fn: Tick) => void) => void;
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
-/** A cube of `w`×`h`×`d` metres (it moves and scales, and stays out of the blocky swap). */
-function cube(
-  parent: THREE.Object3D,
-  size: [number, number, number],
-  mat: THREE.Material,
-  at?: [number, number, number],
-) {
-  const o = new THREE.Mesh(CUBE, mat);
-  o.scale.set(...size);
-  o.userData.noBlock = true;
-  if (at) o.position.set(...at);
-  parent.add(o);
-  return o;
-}
 /** A glowing cube with a soft see-through one round it. */
 function glowing(parent: THREE.Object3D, size: number, core: string, halo: string, haloOpacity = 0.3) {
   const g = new THREE.Group();

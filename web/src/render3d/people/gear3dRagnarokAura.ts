@@ -12,52 +12,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
+import { cube, flatMaterials, smooth } from "./voxgear.ts";
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
-
-/** Materials every wearer shares: one per colour (and opacity), never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(
-  color: string,
-  opacity = 1,
-  extra: Partial<THREE.MeshBasicMaterialParameters> = {},
-): THREE.Material {
-  const key = `${color}/${opacity}/${Object.keys(extra).join()}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      depthWrite: opacity >= 1,
-      ...extra,
-    });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
-
-/** A mesh of `size` metres, marked `noBlock` so the voxel render style leaves it as built. */
-function cube(
-  parent: THREE.Object3D,
-  size: [number, number, number],
-  mat: THREE.Material,
-  at?: [number, number, number],
-): THREE.Mesh {
-  const o = new THREE.Mesh(CUBE, mat);
-  o.scale.set(...size);
-  o.userData.noBlock = true;
-  if (at) o.position.set(...at);
-  parent.add(o);
-  return o;
-}
-
-/** Smoothstep: 0 up to `a`, 1 from `b`, eased in between. */
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
+const basic = flatMaterials();
 
 const RAINBOW = ["#ff4b4b", "#ff9a3c", "#ffe14a", "#5af0a0", "#4aa8ff", "#9a7cff"];
 

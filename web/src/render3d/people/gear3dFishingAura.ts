@@ -7,29 +7,14 @@
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox } from "./voxgear.ts";
+import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
+
+const flat = flatMaterials();
+/** Water and glints: always see-through, never hiding what is behind. */
+const basic = (color: string, opacity: number) =>
+  flat(color, opacity, { transparent: true, depthWrite: false });
 
 const SPHERE = new THREE.SphereGeometry(0.5, 12, 8);
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
-
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity: number): THREE.Material {
-  const key = `${color}/${opacity}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
-
-/** Smoothstep: 0 up to `a`, 1 from `b` on, and an eased curve between. */
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
 
 // Bubble stream: translucent bubbles lift off the feet and rise round the wearer, wobbling, each with a bright glint.
 // At the top of the climb a bubble swells and pops in a few droplets, and a new one is born small at the feet.

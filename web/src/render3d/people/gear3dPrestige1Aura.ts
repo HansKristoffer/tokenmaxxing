@@ -7,23 +7,11 @@
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox } from "./voxgear.ts";
+import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
+const basic = flatMaterials();
+
 const TAU = Math.PI * 2;
-
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity = 1): THREE.Material {
-  const key = `${color}/${opacity}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
 
 /** A unit cube that moves and scales and stays out of the blocky swap. */
 function cube(parent: THREE.Object3D, mat: THREE.Material, at?: [number, number, number]): THREE.Mesh {
@@ -33,11 +21,6 @@ function cube(parent: THREE.Object3D, mat: THREE.Material, at?: [number, number,
   parent.add(o);
   return o;
 }
-
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
 
 // Ascending sparks: motes of violet light lift off the feet and climb round the wearer, brightening to silver and
 // never coming down; feathers of light, each a small leaning blade, rise on a wider lap; a halo of light beats over

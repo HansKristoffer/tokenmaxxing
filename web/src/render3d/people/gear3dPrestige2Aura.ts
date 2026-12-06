@@ -7,33 +7,16 @@
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox } from "./voxgear.ts";
+import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
+const basic = flatMaterials();
+
 const DISC = new THREE.CylinderGeometry(0.5, 0.5, 1, 14);
 
 const CYAN = "#22d3ee";
 const GLOW = "#8cf0ff";
 const PALE = "#d8fbff";
 const DEEP = "#0e8aa6";
-
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity = 1): THREE.Material {
-  const key = `${color}/${opacity}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      depthWrite: opacity >= 1,
-    });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
 
 /** A piece of the aura: it moves and scales and stays out of the blocky swap. */
 function bit(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh {
@@ -42,11 +25,6 @@ function bit(parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Mater
   parent.add(o);
   return o;
 }
-
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
 
 // Orbiting token sigil: a ring of cyan dashes with four rune ticks inside it turns slowly round the wearer on a tilted
 // plane, a thin orbit crosses it at another angle with three coin-like tokens riding it (each turning over as it goes,

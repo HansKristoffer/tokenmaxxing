@@ -13,9 +13,12 @@
  */
 import * as THREE from "three";
 import { Model } from "../kit/kit.ts";
+import { CUBE, flatMaterials } from "../people/voxgear.ts";
 import { duck } from "./pets3d-misc.ts";
 import { type Built, DARK, GLINT, joint, put, SIDES, speckle, U } from "./pets3d-night.ts";
 import { type Cell, eye, Grid, hash } from "./petvox.ts";
+
+const basic = flatMaterials();
 
 const NISSE_RED = "#b8302c";
 const NISSE_RED_D = "#8e2422";
@@ -24,30 +27,9 @@ const GOLD = "#ffd24a";
 
 // MARK: Shared bits
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
-CUBE.userData.shared = true;
-const mats = new Map<string, THREE.Material>();
-/** One unlit material per colour and mode, shared by every pet and never disposed with one. */
-function basic(color: string, opacity = 1, additive = false): THREE.Material {
-  const key = `${color}/${opacity}/${additive}`;
-  let m = mats.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1 || additive,
-      opacity,
-      depthWrite: opacity >= 1 && !additive,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    m.userData.shared = true;
-    mats.set(key, m);
-  }
-  return m;
-}
-
 /** A cube of `size` metres, out of the blocky swap and the shadow pass. */
 function bit(parent: THREE.Object3D, color: string, size: number, opacity = 1, additive = false): THREE.Mesh {
-  const o = new THREE.Mesh(CUBE, basic(color, opacity, additive));
+  const o = new THREE.Mesh(CUBE, basic(color, opacity, { additive }));
   o.scale.setScalar(size);
   o.userData.noBlock = true;
   o.castShadow = o.receiveShadow = false;

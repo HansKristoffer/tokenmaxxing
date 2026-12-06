@@ -6,9 +6,10 @@
  */
 import * as THREE from "three";
 import { addGear } from "./gearModels.ts";
-import { isVox } from "./voxgear.ts";
+import { CUBE, cube, flatMaterials, isVox, smooth } from "./voxgear.ts";
 
-const CUBE = new THREE.BoxGeometry(1, 1, 1);
+const basic = flatMaterials();
+
 const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true);
 
 /** The spectrum, as the 2D art spells it (`art/prestige-5.ts`): red, orange, yellow, green, cyan, blue, violet, pink. */
@@ -19,47 +20,6 @@ export const shimmer = (mat: THREE.Material, at: number, t: number, light = 0.68
   (mat as THREE.MeshBasicMaterial).color.setHSL((((at + t * 0.12) % 1) + 1) % 1, 0.95, light);
 };
 
-/** Materials every wearer shares: one per colour and opacity, never disposed with a model. */
-const shared = new Map<string, THREE.Material>();
-function basic(color: string, opacity = 1, side: THREE.Side = THREE.FrontSide): THREE.Material {
-  const key = `${color}/${opacity}/${side}`;
-  let m = shared.get(key);
-  if (!m) {
-    m = new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      depthWrite: opacity >= 1,
-      side,
-    });
-    m.userData.shared = true;
-    shared.set(key, m);
-  }
-  return m;
-}
-
-/** Smoothstep: 0 up to `a`, 1 from `b`, eased in between. */
-const smooth = (a: number, b: number, x: number) => {
-  const k = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return k * k * (3 - 2 * k);
-};
-
-/** A mesh of `size` metres, marked `noBlock` so the voxel render style leaves it as built. */
-function cube(
-  parent: THREE.Object3D,
-  size: [number, number, number],
-  mat: THREE.Material,
-  at?: [number, number, number],
-  geo: THREE.BufferGeometry = CUBE,
-): THREE.Mesh {
-  const o = new THREE.Mesh(geo, mat);
-  o.scale.set(...size);
-  o.userData.noBlock = true;
-  if (at) o.position.set(...at);
-  parent.add(o);
-  return o;
-}
-
 // Prismatic ascension: a faint pearl column stands round the wearer on a ring of pearl at the feet. Every colour of
 // the spectrum climbs it in a helix of lit specks, and over the head the helix opens out and each colour peels away
 // into its own ray, so the column splits to a rainbow at the top. A pearl glint flies up the column now and then.
@@ -69,7 +29,13 @@ addGear({
     const FEET = -0.5;
     const TOP = 0.62;
     // The column: a see-through pearl shell (a prism of cubes for the blocky avatar), and the pool of light under it.
-    cube(m, [0.7, 1.05, 0.7], basic("#f4f0ff", 0.05, THREE.BackSide), [0, 0.02, 0], vox ? CUBE : CYL);
+    cube(
+      m,
+      [0.7, 1.05, 0.7],
+      basic("#f4f0ff", 0.05, { side: THREE.BackSide }),
+      [0, 0.02, 0],
+      vox ? CUBE : CYL,
+    );
     const pool = Array.from({ length: 12 }, (_, i) => {
       const a = (i / 12) * Math.PI * 2;
       const color = i % 2 ? "#f4f0ff" : "#9fe8ff";
