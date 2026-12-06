@@ -445,14 +445,11 @@ async function makeVars(d: TxSql) {
     /** Joined tabs indexed by userId and by current room, so sends never scan every connection. */
     tabsByUser: new Map<number, Set<Tab>>(),
     tabsByRoom: new Map<RoomId, Set<Tab>>(),
-    tabsIndexed: 0,
     /** Offline players that still need `settle()` checks (working, in arena, or not yet away). */
     settleWatch: new Set<number>(),
-    settlePlayersRef: null as Record<string, WorldPlayer> | null,
     /** Players indexed by room, so room queries and snapshots never scan every registered player. */
     playersByRoom: new Map<RoomId, Set<WorldPlayer>>(),
     playerRoom: new Map<number, RoomId>(),
-    playersRef: null as Record<string, WorldPlayer> | null,
     /** Cached town house views; reused across snapshots until `housesRev` advances. */
     cachedHouses: null as { rev: number; inside: Houses; lights: number[] } | null,
     housesRev: 1,
@@ -592,11 +589,14 @@ export const world = actor({
     for (const id of Object.keys(v.state.players)) buildOffice(v.state, Number(id));
     delete (v.state as { drops?: unknown }).drops; // kept here before `seed` carried them
     placeBots(v.state);
-    tidyInn(v.state);
+    rebuildPlayerIndex(v);
+    tidyInn(v);
     buildTown(v.state);
     for (const id of Object.keys(v.state.companies)) buildHq(v.state, Number(id));
+    // Tidying and building move people without the index: it's made again from where they are now.
     rebuildPlayerIndex(v);
     rebuildTabIndex(v);
+    watchOffline(v, Date.now());
     v.kept?.markAllDirty("players");
     // `seed` is every floor: what was here before sleeping (a drop whose call failed, say) goes.
     for (const room of DROPS.keys()) setDrops(room, []);
@@ -719,7 +719,7 @@ export const world = actor({
     rouletteLeave(ctx, p.id);
     const from = p.room;
     // At a game table they stay put: the match decides what happens if they don't come back.
-    if (p.state !== "playing") rest(v.state, p, restState(p, Date.now()), v);
+    if (p.state !== "playing") rest(p, restState(p, Date.now()), v);
     v.settleWatch.add(p.id);
     v.dirty.add(p.id);
     v.kept.markDirty("players", p.id);
@@ -1626,7 +1626,7 @@ export const world = actor({
         } else {
           p.arena = seat;
           if (!c.vars.online.has(p.id)) c.vars.settleWatch.add(p.id);
-          if (p.state === "away" || p.state === "working") rest(c.vars.state, p, "working", c.vars);
+          if (p.state === "away" || p.state === "working") rest(p, "working", c.vars);
         }
         c.vars.dirty.add(p.id);
       }
@@ -1648,7 +1648,7 @@ export const world = actor({
         // Offline, or resting at the arena: back to their own bed or desk, keeping where they were.
         if (!c.vars.online.has(p.id) || p.state === "away" || p.state === "working") {
           const before = p.back;
-          rest(c.vars.state, p, restState(p, now), c.vars);
+          rest(p, restState(p, now), c.vars);
           if (before) p.back = before;
           if (!c.vars.online.has(p.id)) c.vars.settleWatch.add(p.id);
         }
@@ -1702,7 +1702,7 @@ export const world = actor({
       if (before !== undefined && before !== p.companyId) {
         // Changed company: out of the old house (and out of any office with no company at all),
         // and resting players move to the new one.
-        if (!online) rest(v.state, p, p.state === "working" ? "working" : "away", v);
+        if (!online) rest(p, p.state === "working" ? "working" : "away", v);
         else if (
           (memberRoomOf(p.room) !== null && memberRoomOf(p.room) !== p.companyId) ||
           (p.companyId === null && ownerOfOffice(p.room) !== null)
@@ -1820,7 +1820,6 @@ export const world = actor({
     openOffices: (c) => {
       const v = c.vars;
       requireInternal(callerFrom(v.callers, c.conn.id));
-      ensurePlayerIndex(v);
       const out: {
         id: number;
         name: string;
@@ -2036,7 +2035,7 @@ export const world = actor({
         v.settleWatch.add(p.id);
         const want = restState(p, now);
         if (p.state !== want) {
-          rest(v.state, p, want, v);
+          rest(p, want, v);
           v.dirty.add(p.id);
           if (p.companyId !== null) markHousesStale(v);
         }
@@ -2058,17 +2057,7 @@ type Ctx = { vars: Vars; client: () => Parameters<typeof main>[0] };
 /** A context that also reaches every tab at once (the feeds' news). */
 type Broadcaster = Ctx & { broadcast(name: string, ...args: unknown[]): void };
 
-type IndexVars = Pick<
-  Vars,
-  | "state"
-  | "tabs"
-  | "tabsByUser"
-  | "tabsByRoom"
-  | "tabsIndexed"
-  | "playersByRoom"
-  | "playerRoom"
-  | "playersRef"
->;
+type IndexVars = Pick<Vars, "state" | "tabs" | "tabsByUser" | "tabsByRoom" | "playersByRoom" | "playerRoom">;
 
 function markHousesStale(v: Pick<Vars, "housesStale" | "housesRev">): void {
   v.housesStale = true;
@@ -2076,12 +2065,9 @@ function markHousesStale(v: Pick<Vars, "housesStale" | "housesRev">): void {
 }
 
 function rebuildPlayerIndex(v: IndexVars): void {
-  v.playersByRoom ??= new Map();
-  v.playerRoom ??= new Map();
   v.playersByRoom.clear();
   v.playerRoom.clear();
   const players = v.state.players;
-  v.playersRef = players;
   for (const key in players) {
     const p = players[key]!;
     let set = v.playersByRoom.get(p.room);
@@ -2094,57 +2080,13 @@ function rebuildPlayerIndex(v: IndexVars): void {
   }
 }
 
-function ensurePlayerIndex(v: IndexVars): void {
-  if (!v.playersByRoom || v.playersRef !== v.state.players) {
-    rebuildPlayerIndex(v);
-    if (v.tabsIndexed > 0) rebuildTabIndex(v);
-  }
-}
-
 function rebuildTabIndex(v: IndexVars): void {
-  v.tabsByUser ??= new Map();
-  v.tabsByRoom ??= new Map();
   v.tabsByUser.clear();
   v.tabsByRoom.clear();
-  if (!v.tabs) {
-    v.tabsIndexed = 0;
-    return;
-  }
-  const players = v.state.players;
-  let count = 0;
-  for (const tab of v.tabs.values()) {
-    let byUser = v.tabsByUser.get(tab.userId);
-    if (!byUser) {
-      byUser = new Set();
-      v.tabsByUser.set(tab.userId, byUser);
-    }
-    byUser.add(tab);
-    const room = players[tab.userId]?.room;
-    if (room !== undefined) {
-      let byRoom = v.tabsByRoom.get(room);
-      if (!byRoom) {
-        byRoom = new Set();
-        v.tabsByRoom.set(room, byRoom);
-      }
-      byRoom.add(tab);
-    }
-    count++;
-  }
-  v.tabsIndexed = count;
+  for (const tab of v.tabs.values()) indexTab(v, tab);
 }
 
-function ensureTabIndex(v: IndexVars): void {
-  ensurePlayerIndex(v);
-  if (!v.tabsByRoom || !v.tabsByUser || ((v.tabsIndexed ?? 0) === 0 && (v.tabs?.size ?? 0) > 0)) {
-    rebuildTabIndex(v);
-  }
-}
-
-function addTab(v: IndexVars, connId: string, tab: Tab): void {
-  ensureTabIndex(v);
-  const existing = v.tabs.get(connId);
-  if (existing) removeTab(v, connId);
-  v.tabs.set(connId, tab);
+function indexTab(v: IndexVars, tab: Tab): void {
   let byUser = v.tabsByUser.get(tab.userId);
   if (!byUser) {
     byUser = new Set();
@@ -2160,7 +2102,12 @@ function addTab(v: IndexVars, connId: string, tab: Tab): void {
     }
     byRoom.add(tab);
   }
-  v.tabsIndexed++;
+}
+
+function addTab(v: IndexVars, connId: string, tab: Tab): void {
+  if (v.tabs.has(connId)) removeTab(v, connId);
+  v.tabs.set(connId, tab);
+  indexTab(v, tab);
 }
 
 function removeTab(v: IndexVars, connId: string): Tab | undefined {
@@ -2180,12 +2127,10 @@ function removeTab(v: IndexVars, connId: string): Tab | undefined {
       if (byRoom.size === 0) v.tabsByRoom.delete(room);
     }
   }
-  if (v.tabsIndexed > 0) v.tabsIndexed--;
   return tab;
 }
 
 function syncPlayerRoom(v: IndexVars, p: WorldPlayer): void {
-  ensurePlayerIndex(v);
   const prev = v.playerRoom.get(p.id);
   if (prev === p.room) return;
   if (prev !== undefined) {
@@ -2222,7 +2167,6 @@ function syncPlayerRoom(v: IndexVars, p: WorldPlayer): void {
 }
 
 function unindexPlayer(v: IndexVars, p: WorldPlayer): void {
-  ensurePlayerIndex(v);
   const prev = v.playerRoom.get(p.id);
   if (prev !== undefined) {
     const set = v.playersByRoom.get(prev);
@@ -2235,7 +2179,6 @@ function unindexPlayer(v: IndexVars, p: WorldPlayer): void {
 }
 
 function roomPlayers(v: IndexVars, room: RoomId): WorldPlayer[] {
-  ensurePlayerIndex(v);
   const set = v.playersByRoom.get(room);
   if (!set) return [];
   const players = v.state.players;
@@ -2247,7 +2190,6 @@ function roomPlayers(v: IndexVars, room: RoomId): WorldPlayer[] {
 }
 
 function roomHasPlayerAt(v: IndexVars, room: RoomId, x: number, y: number, exceptId?: number): boolean {
-  ensurePlayerIndex(v);
   const set = v.playersByRoom.get(room);
   if (!set) return false;
   const players = v.state.players;
@@ -2282,7 +2224,7 @@ function tavernBeat(c: Ctx, n: number, now: number): void {
     });
 }
 
-function upsert(s: WorldState, core: PlayerCore, v?: IndexVars): WorldPlayer {
+function upsert(s: WorldState, core: PlayerCore, v: IndexVars): WorldPlayer {
   const existing = s.players[core.id];
   if (existing) return Object.assign(existing, core);
   const p: WorldPlayer = {
@@ -2293,7 +2235,7 @@ function upsert(s: WorldState, core: PlayerCore, v?: IndexVars): WorldPlayer {
     liveAgents: 0,
   };
   s.players[core.id] = p;
-  rest(s, p, "away", v);
+  rest(p, "away", v);
   p.back = null; // Nowhere to go back to: a new player wakes up at home.
   return p;
 }
@@ -2390,33 +2332,20 @@ const restedSpot = (p: WorldPlayer): NonNullable<WorldPlayer["back"]> =>
   p.room === "upstairs" ? { ...roomEntry("inn"), state: "idle" } : spotOf(p, "idle");
 
 /** Sends `p` to their bed (`away`) or desk (`working`) at home, remembering where they were. */
-function rest(s: WorldState, p: WorldPlayer, state: "away" | "working", v?: IndexVars): void {
+function rest(p: WorldPlayer, state: "away" | "working", v: IndexVars): void {
   if (p.state === "idle" || p.state === "sit") p.back = spotOf(p, p.state);
   stopDance(p);
   // In a battle, they rest at their arena desk, typing away.
   if (p.arena) {
     Object.assign(p, { room: "town", x: p.arena.x, y: p.arena.y, facing: p.arena.facing, state: "working" });
-    if (v) syncPlayerRoom(v, p);
+    syncPlayerRoom(v, p);
     return;
   }
   const room = homeRoom(p.companyId);
   const taken = new Set<string>();
-  if (v) {
-    ensurePlayerIndex(v);
-    const inRoom = v.playersByRoom.get(room);
-    if (inRoom) {
-      for (const o of inRoom) {
-        if (o.id !== p.id && s.players[o.id] === o && o.room === room) taken.add(`${o.x},${o.y}`);
-      }
-    }
-  } else {
-    for (const key in s.players) {
-      const o = s.players[key]!;
-      if (o.id !== p.id && o.room === room) taken.add(`${o.x},${o.y}`);
-    }
-  }
+  for (const o of roomPlayers(v, room)) if (o.id !== p.id) taken.add(`${o.x},${o.y}`);
   Object.assign(p, restSpot(room, state, taken), { state });
-  if (v) syncPlayerRoom(v, p);
+  syncPlayerRoom(v, p);
 }
 
 /**
@@ -2440,32 +2369,21 @@ function canReturn(s: WorldState, p: WorldPlayer, to: Place): boolean {
  * still be there (`canReturn`), else up where they lie. False if they weren't
  * resting.
  */
-function wake(s: WorldState, p: WorldPlayer, v?: IndexVars): boolean {
+function wake(s: WorldState, p: WorldPlayer, v: IndexVars): boolean {
   if (p.state !== "away" && p.state !== "working") return false;
   const back = p.back;
   p.back = null;
   if (!back || !canReturn(s, p, back)) {
     // From their bed upstairs (no company, no home to wake in), they get up at the Tavern's door.
     Object.assign(p, p.room === "upstairs" ? roomEntry("inn") : {}, { state: "idle" });
-    if (v) syncPlayerRoom(v, p);
+    syncPlayerRoom(v, p);
     return true;
   }
   // Someone took their seat meanwhile, or it's gone: stand up there instead.
-  let taken = false;
-  if (v) {
-    taken = roomHasPlayerAt(v, back.room, back.x, back.y, p.id);
-  } else {
-    for (const key in s.players) {
-      const o = s.players[key]!;
-      if (o.id !== p.id && o.room === back.room && o.x === back.x && o.y === back.y) {
-        taken = true;
-        break;
-      }
-    }
-  }
+  const taken = roomHasPlayerAt(v, back.room, back.x, back.y, p.id);
   const seat = mapOf(back.room).kind(back.x, back.y).seat;
   Object.assign(p, back, { state: back.state === "sit" && seat && !taken ? "sit" : "idle" });
-  if (v) syncPlayerRoom(v, p);
+  syncPlayerRoom(v, p);
   return true;
 }
 
@@ -2520,6 +2438,15 @@ function touch(c: Sender & { vars: Vars }, p: WorldPlayer, now: number): void {
   changed(c, p);
 }
 
+/** Offline players `settle` has to look at (working, in an arena, or not yet away), on wake. */
+function watchOffline(v: Vars, now: number): void {
+  v.settleWatch.clear();
+  for (const p of Object.values(v.state.players)) {
+    if (isBot(p.id) || v.online.has(p.id)) continue;
+    if (p.state !== "away" || p.arena || now - p.lastAgentAt < WORKING_MS) v.settleWatch.add(p.id);
+  }
+}
+
 /**
  * Idle players doze where they are (a second screen still shows the town); offline ones switch
  * between desk and bed as their agents start and stop. Returns who just dozed off.
@@ -2527,16 +2454,6 @@ function touch(c: Sender & { vars: Vars }, p: WorldPlayer, now: number): void {
 function settle(v: Vars, now: number): WorldPlayer[] {
   const dozed: WorldPlayer[] = [];
   const players = v.state.players;
-  // Seed the offline watch set on first run or if a test replaced `v.state.players`.
-  if (v.settlePlayersRef !== players) {
-    v.settlePlayersRef = players;
-    v.settleWatch.clear();
-    for (const key in players) {
-      const p = players[key]!;
-      if (isBot(p.id) || v.online.has(p.id)) continue;
-      if (p.state !== "away" || p.arena || now - p.lastAgentAt < WORKING_MS) v.settleWatch.add(p.id);
-    }
-  }
   for (const id of v.online.keys()) {
     const p = players[id];
     if (!p || p.state === "playing" || isBot(id)) continue;
@@ -2556,7 +2473,7 @@ function settle(v: Vars, now: number): WorldPlayer[] {
     if (p.state === "playing") continue;
     const want = p.arena ? "working" : restState(p, now);
     if (p.state !== want) {
-      rest(v.state, p, want, v);
+      rest(p, want, v);
       v.dirty.add(id);
     }
     if (p.state === "away" && !p.arena && want === "away") v.settleWatch.delete(id);
@@ -2631,20 +2548,21 @@ async function announce(
  * The Inn became the Tavern: whoever was saved where a bar or table stands now, or where the door can't
  * be reached (the barkeep's cell), goes back to bed or to the door. Seats that aren't any more stand up.
  */
-function tidyInn(s: WorldState): void {
+function tidyInn(v: IndexVars): void {
+  const s = v.state;
   const map = mapOf("inn");
   const door = roomEntry("inn");
   for (const p of Object.values(s.players)) {
     if (isBot(p.id)) continue;
     // Whoever slept in the Tavern's own beds before there was an upstairs goes up to theirs.
     if (p.room === "inn" && p.companyId === null && (p.state === "away" || p.state === "working")) {
-      rest(s, p, p.state);
+      rest(p, p.state, v);
       continue;
     }
     if (p.room !== "inn") continue;
     const there = map.contains(p.x, p.y) && route(map, [p.x, p.y], [door.x, door.y]) !== null;
     if (there && !(p.state === "sit" && !map.kind(p.x, p.y).seat)) continue;
-    if (p.state === "away" || p.state === "working") rest(s, p, p.state);
+    if (p.state === "away" || p.state === "working") rest(p, p.state, v);
     else Object.assign(p, door, { state: "idle" });
   }
 }
@@ -2694,7 +2612,6 @@ const runOf = (
  */
 function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
   const map = mapOf("town");
-  ensurePlayerIndex(v);
   const inTown: number[] = [];
   const townSet = v.playersByRoom.get("town");
   if (townSet) {
@@ -3117,7 +3034,6 @@ const counted = (p: WorldPlayer, online: Map<number, number>) =>
   p.room === DORM && p.state === "away" && !online.has(p.id);
 
 function asleepAtInn(v: IndexVars & { online: Map<number, number> }): number {
-  ensurePlayerIndex(v);
   const dorm = v.playersByRoom.get(DORM);
   if (!dorm) return 0;
   const players = v.state.players;
@@ -3148,7 +3064,6 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
   const room = self.room;
   const owner = ownerOfOffice(room);
   const companyId = companyOfRoom(room);
-  ensurePlayerIndex(v);
   const inRoom = v.playersByRoom.get(room);
   const players: PlayerView[] = [];
   if (inRoom) {
@@ -3473,7 +3388,6 @@ const officeOf = (s: WorldState, userId: number): Office => s.offices?.[userId] 
 
 /** Everyone inside each company house, for drawing them through its walls from town. */
 function houses(v: IndexVars): Houses {
-  ensurePlayerIndex(v);
   const out: Houses = {};
   const map = v.state.players;
   for (const [room, set] of v.playersByRoom) {
@@ -3530,7 +3444,6 @@ interface Sender {
 
 function sendToRoom(c: Sender, room: RoomId, event: string, payload: unknown): void {
   const v = c.vars;
-  ensureTabIndex(v);
   const tabs = v.tabsByRoom.get(room);
   if (!tabs) return;
   for (const t of tabs) t.conn.send(event, payload);
@@ -3570,7 +3483,6 @@ function sendInfo(
   from = p.room,
 ): void {
   const v = c.vars;
-  ensureTabIndex(v);
   const was = v.announced.get(p.id);
   const at = p.room;
   const office: RoomId = `office:${p.id}`;
@@ -3604,7 +3516,6 @@ function sendInfo(
 /** To every tab `userId` has open. */
 function sendToUser(c: Sender, userId: number, event: string, payload: unknown): void {
   const v = c.vars;
-  ensureTabIndex(v);
   const tabs = v.tabsByUser.get(userId);
   if (!tabs) return;
   for (const t of tabs) t.conn.send(event, payload);
@@ -3621,7 +3532,6 @@ async function sendSnapshot(c: Sender & { vars: Vars; db: Sql }, p: WorldPlayer)
  */
 async function resend(c: Sender & { vars: Vars; db: Sql }, room: RoomId): Promise<void> {
   const v = c.vars;
-  ensureTabIndex(v);
   const tabs = v.tabsByRoom.get(room);
   if (!tabs || tabs.size === 0) return;
   let someone: WorldPlayer | undefined;
@@ -3656,7 +3566,6 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
   const v = c.vars;
   const { dirty, announced, online, hidden } = v;
   const s = v.state;
-  ensureTabIndex(v);
   if (dirty.size > 0) {
     const rooms = new Map<RoomId, Moves>();
     const at = (room: RoomId) => {
@@ -3760,7 +3669,6 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
 /** Everyone online in the Tavern: the jukebox's audience and electorate. */
 function inTavern(c: { vars: Vars }): number[] {
   const v = c.vars;
-  ensurePlayerIndex(v);
   const inn = v.playersByRoom.get("inn");
   if (!inn) return [];
   const players = v.state.players;
@@ -4102,6 +4010,5 @@ function pokerBeat(c: Ctx, now: number): void {
 /** Whether anyone online is in `room`. */
 function someoneIn(c: { vars: IndexVars }, room: RoomId): boolean {
   const v = c.vars;
-  ensureTabIndex(v);
   return (v.tabsByRoom.get(room)?.size ?? 0) > 0;
 }
