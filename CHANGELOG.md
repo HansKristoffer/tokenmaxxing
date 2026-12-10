@@ -1,5 +1,33 @@
 # Changelog
 
+## [1.24.0](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.23.2...v1.24.0) (2026-12-10)
+
+
+### Features
+
+* **app:** connect Capy from your card in the game ([9d48b5f](https://github.com/HansKristoffer/tokenmaxxing/commit/9d48b5fb79b50757506538a6262169d352835754))
+* **app:** Connect Capy… in the menu bar ([1ca738e](https://github.com/HansKristoffer/tokenmaxxing/commit/1ca738e86f5283b7c8e74e03fab0dfd84990eab0))
+* **houses:** average the top five over the people a company has ([bd24741](https://github.com/HansKristoffer/tokenmaxxing/commit/bd24741c9412ab38696d6af9f5eaa5457aa38a7c))
+* **houses:** top five by headcount, and softer snow ([87a3ca2](https://github.com/HansKristoffer/tokenmaxxing/commit/87a3ca22b251f1c8e95e3db756689d9ba4ffb5b0))
+* **sync:** add a copyable command to connect Capy ([11b78eb](https://github.com/HansKristoffer/tokenmaxxing/commit/11b78eba1fc2dd464a001c2ecd9c29d56e52e21e))
+* **sync:** count Capy usage from its usage API ([65f2c29](https://github.com/HansKristoffer/tokenmaxxing/commit/65f2c2997c68e50e6ff2284196526c5a6d21a8f6))
+* **sync:** count Capy usage from its usage API ([e0ae2c5](https://github.com/HansKristoffer/tokenmaxxing/commit/e0ae2c53e70a995c6d2f99627009b19d453184cd))
+
+
+### Bug Fixes
+
+* **hud:** count a dropped thing off 🎒 at once, as before ([b510a9f](https://github.com/HansKristoffer/tokenmaxxing/commit/b510a9f207371187f4147feb65d6772685c3092a))
+* **qa:** skip ports Chromium refuses, and derive the festive cases and NPC checks from the registry ([d1db7e1](https://github.com/HansKristoffer/tokenmaxxing/commit/d1db7e17c06522d66fa2ab86b0b14bdd9477f0a6))
+* **render3d:** one way to own a build's ticks, so rooms animate after a door ([d142124](https://github.com/HansKristoffer/tokenmaxxing/commit/d1421249e7251fe81197db959ddd900566c327dc))
+* **server:** prevent envoy startup timeout on tombstone scans and upgrade rivetkit to 3.1.2 ([#211](https://github.com/HansKristoffer/tokenmaxxing/issues/211)) ([828e9e1](https://github.com/HansKristoffer/tokenmaxxing/commit/828e9e12688885869130345f3f47585be0ad69c3))
+* **sync:** name Capy's Anthropic, OpenAI and Google models as local tools do ([a34abf7](https://github.com/HansKristoffer/tokenmaxxing/commit/a34abf7ffcea4a1c2dd7ba557ff0c8d11ebd2ccb))
+* **town:** tone down the snow and let the ground show through it ([b63c69d](https://github.com/HansKristoffer/tokenmaxxing/commit/b63c69d6119afd0f71d5e90d64509294e935bdd8))
+
+
+### Performance Improvements
+
+* **web:** bake the 2D ground only when the 2D renderer draws it ([4b6726d](https://github.com/HansKristoffer/tokenmaxxing/commit/4b6726dfb4ded26b5a06e83582ee156b1eb78e8a))
+
 ## [1.23.2](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.23.1...v1.23.2) (2026-11-26)
 
 
