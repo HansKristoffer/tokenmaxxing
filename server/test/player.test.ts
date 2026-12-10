@@ -32,6 +32,16 @@ describe("ingest", () => {
     expect((await u.town.profile(u.userId, "7d")).totals.tokens).toBe(150);
   });
 
+  test("a Capy hour re-read as it settles raises the stored numbers, never lowers them", async () => {
+    const u = await signUp("capy-settle");
+    const player = as(u.token).player(u.userId);
+    const hour = event({ source: "capy", timestamp: start, inputTokens: 100, outputTokens: 1 });
+    await player.ingest([hour]);
+    await player.ingest([{ ...hour, inputTokens: 300, cacheReadTokens: 1000 }]);
+    await player.ingest([hour]);
+    expect((await u.town.profile(u.userId, "7d")).totals.tokens).toBe(1301);
+  });
+
   test("today's tokens by source and PRs, for the menu bar", async () => {
     const u = await signUp("sources");
     const player = as(u.token).player(u.userId);

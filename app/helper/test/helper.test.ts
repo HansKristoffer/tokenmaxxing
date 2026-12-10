@@ -24,6 +24,10 @@ beforeEach(async () => {
   process.env.ANTIGRAVITY_DATA_DIR = join(dir, "antigravity");
   process.env.ANTIGRAVITY_CLI_DATA_DIR = join(dir, "antigravity-cli");
   process.env.T3_CODE_DIR = join(dir, "t3");
+  // No Capy key and no Capy app, whatever this computer has.
+  process.env.XDG_CONFIG_HOME = join(dir, "config");
+  process.env.CAPY_DATA_DIR = join(dir, "capy");
+  process.env.CAPY_API_KEY = "";
   await mkdir(join(dir, "claude", "projects", "p"), { recursive: true });
   await writeFile(
     join(dir, "claude", "projects", "p", "s1.jsonl"),
@@ -51,6 +55,9 @@ afterEach(async () => {
     "ANTIGRAVITY_DATA_DIR",
     "ANTIGRAVITY_CLI_DATA_DIR",
     "T3_CODE_DIR",
+    "XDG_CONFIG_HOME",
+    "CAPY_DATA_DIR",
+    "CAPY_API_KEY",
   ]) {
     delete process.env[k];
   }

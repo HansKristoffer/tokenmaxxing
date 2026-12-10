@@ -3,10 +3,18 @@ import {
   type CollectOptions as ExtractOptions,
   collect as extract,
 } from "llm-usage-extraction";
+import {
+  type CapyAccount,
+  capyKeyId,
+  capyWindow,
+  fetchCapyUsage,
+  localCapyAccounts,
+} from "../sources/capy.ts";
 import { fetchPullRequests, type GithubAccount, localGithubAccounts } from "../sources/github.ts";
 import type { GithubProblem, Source, SyncState, TokenEvent } from "../types.ts";
 
 const GITHUB_EVERY_MS = 15 * 60_000;
+const CAPY_EVERY_MS = 10 * 60_000;
 
 interface Batch {
   events: TokenEvent[];
@@ -19,31 +27,34 @@ export interface CollectOptions extends Omit<ExtractOptions, "enabled"> {
   /** The GitHub accounts to count PRs for; defaults to `gh`'s, then git's saved login. null skips PRs. */
   githubAccounts?: (() => Promise<GithubAccount[] | GithubProblem>) | null;
   githubFetch?: typeof fetch;
+  /** The Capy API keys to read usage with; defaults to `CAPY_API_KEY` and the key file. null skips Capy. */
+  capyAccounts?: (() => Promise<CapyAccount[]>) | null;
+  capyFetch?: typeof fetch;
 }
 
 /**
  * What llm-usage-extraction reads for our sources. Our `cursor_local` is Cursor's dashboard (its
  * `cursor_api`, with Grok Bot), never its local Cursor parsers, which would count the same usage twice.
- * GitHub is read here; every other source keeps its name.
+ * GitHub and Capy are read here; every other source keeps its name.
  */
 const extracted = (enabled: ReadonlySet<Source>): Set<Extracted> =>
   new Set(
     [...enabled].flatMap((s): Extracted[] => {
       // Cursor's dashboard covers both its own usage and Grok Bot's.
       if (s === "cursor_local") return ["cursor_api", "grok_bot"];
-      // GitHub is not in llm-usage-extraction; `collect` reads it below.
-      if (s === "github") return [];
+      // GitHub and Capy are not in llm-usage-extraction; `collect` reads them below.
+      if (s === "github" || s === "capy") return [];
       return [s];
     }),
   );
 
 /**
  * Every enabled source's new events in batches, from the offsets in `state`: the logs, OpenCode's and
- * Antigravity's databases and Cursor's dashboard through llm-usage-extraction, then GitHub PRs. A caller that
- * stops early (send failed) just re-reads the same events next time.
+ * Antigravity's databases and Cursor's dashboard through llm-usage-extraction, then Capy's usage API, then
+ * GitHub PRs. A caller that stops early (send failed) just re-reads the same events next time.
  */
 export async function* collect(state: SyncState, opts: CollectOptions): AsyncGenerator<Batch> {
-  const { enabled, githubAccounts, githubFetch, ...rest } = opts;
+  const { enabled, githubAccounts, githubFetch, capyAccounts, capyFetch, ...rest } = opts;
   for await (const batch of extract(state, { ...rest, enabled: extracted(enabled) })) {
     yield {
       // The server reconciles Cursor estimates against dashboard rows stored as `cursor_local`.
@@ -55,8 +66,28 @@ export async function* collect(state: SyncState, opts: CollectOptions): AsyncGen
     };
   }
 
-  // PRs change a few times a day, and search has a tight rate limit: ask at most every 15 minutes.
   const now = (opts.now ?? Date.now)();
+
+  // Capy counts usage by the hour, and each read covers the days still settling: asking more often
+  // than this would mostly re-read the same buckets.
+  if (enabled.has("capy") && capyAccounts !== null && now - (state.capy?.checkedAt ?? 0) >= CAPY_EVERY_MS) {
+    try {
+      const to = { ...state.capy?.to };
+      const events: TokenEvent[] = [];
+      for (const account of await (capyAccounts ?? localCapyAccounts)()) {
+        const id = capyKeyId(account.key);
+        const r = await fetchCapyUsage(account, capyWindow(to[id], now), capyFetch);
+        events.push(...r.events);
+        if ("to" in r) to[id] = r.to;
+        else opts.onError?.(r.problem, "capy");
+      }
+      yield { events, commit: (s) => ({ ...s, capy: { to, checkedAt: now } }) };
+    } catch (err) {
+      opts.onError?.(err, "capy");
+    }
+  }
+
+  // PRs change a few times a day, and search has a tight rate limit: ask at most every 15 minutes.
   const githubIsDue = now - (state.github?.checkedAt ?? 0) >= GITHUB_EVERY_MS;
   if (!enabled.has("github") || githubAccounts === null || !githubIsDue) return;
 

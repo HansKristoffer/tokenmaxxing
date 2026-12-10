@@ -1,8 +1,8 @@
 # Privacy: what leaves your computer
 
 Only **token counts, model names, timestamps and opaque session/message ids** leave your computer. Message
-content never does. The app reads local logs, OpenCode's and Antigravity's local databases and Cursor
-dashboard usage:
+content never does. The app reads local logs, OpenCode's and Antigravity's local databases, Cursor
+dashboard usage and, with your API key, Capy's usage API:
 
 | Source | Where |
 | --- | --- |
@@ -13,6 +13,7 @@ dashboard usage:
 | Grok Bot | The same Cursor dashboard, for models `grok-bot` and `grok-bot-*`, including your own usage billed to a Cursor team. The Grok Bot app's weekly plan percent is not a token count and is not read, so Grok Bot stays at 0 until those dashboard rows exist |
 | OpenCode | `~/.local/share/opencode/opencode.db` and `opencode-<channel>.db` (under `$XDG_DATA_HOME/opencode` when set, on every OS), plus the file `OPENCODE_DB` names: read-only, the `message` and `session_message` tables. Only ids, times, model names and token counts are selected; message content stays in the database. A reply is counted once it finishes |
 | Antigravity | `~/.gemini/antigravity/conversations/` (or `ANTIGRAVITY_DATA_DIR`) and the Antigravity CLI's `~/.gemini/antigravity-cli/conversations/` (or `ANTIGRAVITY_CLI_DATA_DIR`), and those of each Antigravity T3 Code runs, under `~/.t3/userdata/providers/antigravity/` (or `T3_CODE_DIR`). Each `<id>.db` is opened read-only, and only the token counts, model names, ids and times are decoded from its `gen_metadata` and `steps` rows; the prompts beside them are skipped. Older encrypted `<id>.pb` conversations are asked from Antigravity's own language server on `127.0.0.1` while the app runs; only their usage is kept, and their prompts are not counted |
+| Capy | Capy's usage API (`GET https://api.capy.ai/api/v1/usage/series`), with an API key you mint in Capy (Settings → API) and put in `CAPY_API_KEY` or `~/.config/tokenmaxxing/capy-api-key` (under `$XDG_CONFIG_HOME` when set), one key per line. Capy runs its agents in its own cloud, so nothing about its usage is on disk. Your Capy user id comes from `CAPY_USER_ID`, else the `userId` the Capy desktop app saves in `session-credential.json` (or `CAPY_DATA_DIR`), else the organization's only member |
 | GitHub | PRs you opened, on every account the `gh` CLI is signed in to (github.com and Enterprise), or else with the github.com login git saved for HTTPS (at most every 15 minutes); only a hash of each PR's URL and when it was opened are sent. The menu says when neither is there |
 
 Cursor must be installed and signed in. Its session credential is read locally and sent only to
@@ -32,6 +33,14 @@ next sync without advancing the checkpoint or falling back to text estimates. Ex
 replaced on world days with dashboard events; earlier days remain as previously synced.
 Grok Bot models on that dashboard are stored as Grok Bot, not Cursor. An older checkpoint re-reads
 history once so rows that used to be skipped are included.
+
+Capy's key is read locally and sent only to `api.capy.ai`; it is never uploaded to Tokenmaxxing or saved in
+sync state (only a hash of it names its checkpoint). At most every `CAPY_EVERY_MS` (`core/src/sync/collect.ts`)
+the helper asks for your own user's model usage per hour, thread and model (`userIds` is your id, so teammates'
+usage is never counted): `FIRST_WINDOW_MS` back the first time, then from `SETTLE_MS` before the last read
+(`core/src/sources/capy.ts`), because Capy says recent hours change while usage settles. Each hour of a model in a thread is one event, and a re-read hour keeps the larger numbers. Capy's
+machine time, images and PR reviews are not model turns of yours and are skipped. Whether a member's key may read
+usage, or only an admin's, is Capy's call: a key that can't is logged and skipped.
 
 Every source that's installed is read. **Everything is public in the world:** anyone can see your
 totals, cost, parallelism, models and daily activity, and the leaderboard ranks everyone. So are your bio and the badges you pin

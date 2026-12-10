@@ -19,7 +19,7 @@
 
 ![The town square: players chatting round the fountain, with company houses and the Tavern around it](site/public/shots/hero.webp)
 
-Reads your usage from Claude Code, Claude Cowork, Codex, Cursor, Grok Bot, OpenCode, Antigravity and
+Reads your usage from Claude Code, Claude Cowork, Codex, Cursor, Grok Bot, OpenCode, Antigravity, Capy and
 your pull requests on GitHub.
 
 ## Install

@@ -24,6 +24,7 @@ const SOURCE_NAMES: Record<string, string> = {
   grok_bot: "Grok Bot",
   opencode: "OpenCode",
   antigravity: "Antigravity",
+  capy: "Capy",
   github: "GitHub",
 };
 

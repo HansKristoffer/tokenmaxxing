@@ -49,6 +49,9 @@ const env = () => ({
   CURSOR_DATA_DIR: join(dir, "cursor"),
   CLAUDE_COWORK_DIR: join(dir, "cowork"),
   POSTHOG_DESKTOP_DIR: join(dir, "posthog"),
+  XDG_CONFIG_HOME: join(dir, "config"),
+  CAPY_DATA_DIR: join(dir, "capy"),
+  CAPY_API_KEY: "",
 });
 
 /** Runs the CLI as its own process. */

@@ -14,7 +14,8 @@ const UNIT = "tokenmaxxing.service";
 
 /**
  * A service starts with a bare environment, so it gets the variables that decide where logs are and
- * where `gh` is, as they were when the computer was linked.
+ * where `gh` is, as they were when the computer was linked. Not `CAPY_API_KEY`: a plist is no place for
+ * a key, so a service reads Capy's from the key file.
  */
 const PASSED_ENV = [
   "PATH",
@@ -24,6 +25,8 @@ const PASSED_ENV = [
   "CLAUDE_COWORK_DIR",
   "TOKENMAXXING_CLI_DIR",
   "POSTHOG_DESKTOP_DIR",
+  "CAPY_DATA_DIR",
+  "CAPY_USER_ID",
   "XDG_CONFIG_HOME",
 ];
 

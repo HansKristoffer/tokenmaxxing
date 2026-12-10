@@ -250,6 +250,8 @@ fn source_lines(state: &State) -> Vec<String> {
                 "grok_bot" => "Grok Bot",
                 "opencode" => "OpenCode",
                 "antigravity" => "Antigravity",
+                // Capy's usage API: its agents run in its cloud, so nothing is logged locally.
+                "capy" => "Capy",
                 other => other,
             };
             format!("   {name} · {}", compact(s.tokens))
