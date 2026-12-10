@@ -86,7 +86,7 @@ describe("Capy", () => {
       source: "capy",
       sessionId: "jam_1",
       messageType: "assistant",
-      model: "anthropic/claude-opus-5-5",
+      model: "claude-opus-5-5",
       inputTokens: 100,
       outputTokens: 20,
       cacheReadTokens: 1000,
@@ -106,6 +106,14 @@ describe("Capy", () => {
     // Another thread in the same hour is another event.
     const other = capyEvent(row(start, { dimensions: { ...row(start).dimensions, threadId: "jam_2" } }), t0)!;
     expect(other.messageId).not.toBe(e.messageId);
+    // Providers whose bare names local tools log lose the prefix; others keep it.
+    const as = (model: string) =>
+      capyEvent(row(start, { dimensions: { ...row(start).dimensions, model } }), t0)!.model;
+    expect([as("openai/gpt-5.5"), as("google/gemini-3-pro"), as("xai/grok-4")]).toEqual([
+      "gpt-5.5",
+      "gemini-3-pro",
+      "xai/grok-4",
+    ]);
     // The hour still running is never stamped in the future.
     expect(capyEvent(row(Date.UTC(2026, 11, 10, 12)), t0)!.timestamp).toBeLessThanOrEqual(t0);
   });

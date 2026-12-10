@@ -21,6 +21,12 @@ const SETTLE_MS = 48 * 3_600_000;
 const HOUR_MS = 3_600_000;
 const PAGE_LIMIT = 1000;
 
+/**
+ * Capy names models `<provider>/<model>`. For these providers the bare name is what Claude Code, Codex
+ * and Antigravity log, so a model counts as one whichever tool ran it; pricing knows both forms.
+ */
+const BARE_PROVIDERS = /^(?:anthropic|openai|google)\//;
+
 /** A Capy API key, and whose usage to count with it. */
 export interface CapyAccount {
   key: string;
@@ -98,6 +104,7 @@ const spread = (s: string, n: number): number => createHash("sha256").update(s).
  * while it settles comes back with the same id and the server keeps the larger numbers. Capy's
  * `inputTokens` includes the cache reads and writes; ours doesn't. A bucket is stamped at a stable
  * second inside its hour, not all on the hour, so the hour's threads don't share one minute.
+ * The model loses its provider prefix where `BARE_PROVIDERS` says.
  */
 export function capyEvent(row: UsageRow, now: number): TokenEvent | null {
   const start = Date.parse(row.start);
@@ -116,7 +123,7 @@ export function capyEvent(row: UsageRow, now: number): TokenEvent | null {
     messageId: createHash("sha256").update(id).digest("hex"),
     timestamp: Math.min(start + spread(id, HOUR_MS / 1000) * 1000, now),
     messageType: "assistant",
-    model,
+    model: model.replace(BARE_PROVIDERS, ""),
     inputTokens: input,
     outputTokens: output,
     cacheCreationTokens: cacheWrite,
