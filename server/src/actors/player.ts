@@ -515,15 +515,16 @@ export const player = actor({
                   ...costs.flatMap(eventRow),
                 );
               // Claude logs a response once per content block and only the last line has its final
-              // usage, so one split across two syncs arrives twice: keep the larger numbers.
-              const claude = chunk.filter(
+              // usage, so one split across two syncs arrives twice; a Capy event is an hour's bucket
+              // that grows while Capy settles it. Both keep the larger numbers.
+              const growing = chunk.filter(
                 (e) =>
-                  (e.source === "claude_code" || e.source === "claude_cowork") &&
+                  (e.source === "claude_code" || e.source === "claude_cowork" || e.source === "capy") &&
                   e.messageType === "assistant",
               );
-              if (claude.length)
+              if (growing.length)
                 await tx.execute(
-                  `INSERT INTO events (${COLUMNS.join(",")}) VALUES ${claude.map(() => row).join(",")}
+                  `INSERT INTO events (${COLUMNS.join(",")}) VALUES ${growing.map(() => row).join(",")}
                  ON CONFLICT DO UPDATE SET
                    input_tokens = MAX(events.input_tokens, excluded.input_tokens),
                    output_tokens = MAX(events.output_tokens, excluded.output_tokens),
@@ -533,7 +534,7 @@ export const player = actor({
                     OR excluded.output_tokens > events.output_tokens
                     OR excluded.cache_creation_tokens > events.cache_creation_tokens
                     OR excluded.cache_read_tokens > events.cache_read_tokens`,
-                  ...claude.flatMap(eventRow),
+                  ...growing.flatMap(eventRow),
                 );
             }
             // Also queue duplicate-only retries: the previous request may have saved events but

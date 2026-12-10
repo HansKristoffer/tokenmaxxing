@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { compact } from "@tokenmaxxing/core/format.ts";
 import type { Message } from "@tokenmaxxing/core/protocol.ts";
+import { checkCapyKey, saveCapyKey } from "@tokenmaxxing/core/sources/capy.ts";
 import { getErrorMessage } from "hanzio";
 import pkg from "../../../package.json" with { type: "json" };
 import { APP_STATE_FILE, appStateDir, clientFor, errorCode, Helper } from "./helper.ts";
@@ -33,6 +34,7 @@ const HELP = `tokenmaxxing ${pkg.version}: adds this computer's AI agent tokens 
   tokenmaxxing status        Which account, the service, today's tokens
   tokenmaxxing sync          Send new usage now
   tokenmaxxing logs          Follow the background service's log
+  tokenmaxxing capy <key>    Count your Capy usage (a key from Capy: Settings → API; or pipe it in)
   tokenmaxxing unlink        Remove this computer from your account
   tokenmaxxing run           Sync every 2 minutes, until stopped (what the service runs)
 `;
@@ -253,6 +255,25 @@ async function logs(): Promise<void> {
   await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"] }).exited;
 }
 
+/**
+ * Saves a Capy API key, from the argument or piped in, once Capy says it can read my usage. Linked or not:
+ * the desktop app reads the same key file.
+ */
+async function capy(arg: string | undefined): Promise<void> {
+  const key = (arg ?? (process.stdin.isTTY ? "" : await Bun.stdin.text())).trim();
+  if (!/^capy_\S+$/.test(key)) {
+    throw new Fail(
+      "Usage: tokenmaxxing capy <key>, or pbpaste | tokenmaxxing capy. Make a key in Capy: Settings → API.",
+    );
+  }
+  const problem = await checkCapyKey(key).catch(
+    (err: unknown) => `can't reach Capy (${getErrorMessage(err)})`,
+  );
+  if (problem) throw new Fail(`Not saved: ${problem}.`);
+  const path = await saveCapyKey(key);
+  console.log(`Saved to ${path}. Your Capy usage is counted from the next sync.`);
+}
+
 async function main(argv: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
@@ -289,6 +310,8 @@ async function main(argv: string[]): Promise<void> {
       return unlink();
     case "logs":
       return logs();
+    case "capy":
+      return capy(arg);
     default:
       throw new Fail(`Unknown command: ${cmd}\n\n${HELP}`);
   }

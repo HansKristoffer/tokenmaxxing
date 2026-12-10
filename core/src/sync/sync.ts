@@ -10,7 +10,8 @@ import { type CollectOptions, collect } from "./collect.ts";
 import { saveState } from "./state.ts";
 
 /**
- * Every source is read unless `enabled` narrows it (tests); `githubAccounts: null` skips GitHub.
+ * Every source is read unless `enabled` narrows it (tests); `githubAccounts: null` skips GitHub and
+ * `capyAccounts: null` Capy.
  * `dirs` replaces a source's default folders (tests).
  */
 interface SyncOptions extends Partial<CollectOptions> {

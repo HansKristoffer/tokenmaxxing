@@ -19,7 +19,7 @@
 
 ![The town square: players chatting round the fountain, with company houses and the Tavern around it](site/public/shots/hero.webp)
 
-Reads your usage from Claude Code, Claude Cowork, Codex, Cursor, Grok Bot, OpenCode, Antigravity and
+Reads your usage from Claude Code, Claude Cowork, Codex, Cursor, Grok Bot, OpenCode, Antigravity, Capy and
 your pull requests on GitHub.
 
 ## Install
@@ -97,8 +97,24 @@ curl -fsSL https://<server>/install.sh | sh -s -- link 42.Xk3…
 ```
 
 It installs the `tokenmaxxing` command (macOS or Linux, in `~/.local/bin`), sends that machine's history
-and keeps syncing in the background. Then use `tokenmaxxing status`, `sync`, `logs` and `unlink`. A linked
-computer can only send usage: it can't chat, spend coins or open the world.
+and keeps syncing in the background. Then use `tokenmaxxing status`, `sync`, `logs`, `capy` and `unlink`.
+A linked computer can only send usage: it can't chat, spend coins or open the world.
+
+## Capy
+
+Capy runs its agents in its own cloud, so there's nothing on disk to read: Tokenmaxxing asks Capy's usage
+API for your own usage, with a key of yours. Make one in Capy (**Settings → API**) and paste it into the
+app: **Connect Capy…** in the menu bar (there when the Capy app is on your Mac and no key is saved yet), or
+your own card in the world, **Stats**, **Capy**. The app checks the key with Capy before it
+saves it. Or, with the key copied, run:
+
+```bash
+(umask 077 && mkdir -p ~/.config/tokenmaxxing && pbpaste > ~/.config/tokenmaxxing/capy-api-key)
+```
+
+It takes the key off the clipboard, so the key never lands in your shell history. Capy usage shows up
+within a few syncs. On a linked computer, `tokenmaxxing capy <key>` (or `… | tokenmaxxing capy`) checks
+the key with Capy before saving it. The key stays on your computer: [docs/privacy.md](docs/privacy.md).
 
 ## Development
 

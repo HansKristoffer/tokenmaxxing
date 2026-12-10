@@ -4160,6 +4160,17 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   background: white;
   image-rendering: pixelated;
 }
+/* Capy: the key field, under the computers. */
+.capy-key {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.capy-key .command input {
+  flex: 1;
+  min-width: 0;
+}
+
 .phone-pairing .command code {
   overflow-wrap: anywhere;
   white-space: normal;

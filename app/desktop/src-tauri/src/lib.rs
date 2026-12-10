@@ -68,6 +68,7 @@ pub fn run() {
             world::enter_world,
             world::open_link,
             world::link_computer,
+            world::capy,
             updates::update_status,
             updates::install_update
         ])
@@ -84,8 +85,8 @@ pub fn run() {
             }
             tray::build(app.handle())?;
             // The game window (the server's page) may ask about app updates and start one, sign itself
-            // in when it has no session, open web links in the browser, and get a line that links
-            // another computer, and nothing else.
+            // in when it has no session, open web links in the browser, get a line that links another
+            // computer, and save a Capy API key, and nothing else.
             app.add_capability(
                 CapabilityBuilder::new("world")
                     .remote(format!("{SERVER_URL}/*"))
@@ -97,7 +98,8 @@ pub fn run() {
                     .permission("allow-install-update")
                     .permission("allow-enter-world")
                     .permission("allow-open-link")
-                    .permission("allow-link-computer"),
+                    .permission("allow-link-computer")
+                    .permission("allow-capy"),
             )?;
             let events = app.handle().clone();
             let helper = helper::Helper::start(

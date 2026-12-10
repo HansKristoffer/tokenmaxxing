@@ -49,6 +49,9 @@ const env = () => ({
   CURSOR_DATA_DIR: join(dir, "cursor"),
   CLAUDE_COWORK_DIR: join(dir, "cowork"),
   POSTHOG_DESKTOP_DIR: join(dir, "posthog"),
+  XDG_CONFIG_HOME: join(dir, "config"),
+  CAPY_DATA_DIR: join(dir, "capy"),
+  CAPY_API_KEY: "",
 });
 
 /** Runs the CLI as its own process. */
@@ -129,6 +132,13 @@ describe("tokenmaxxing CLI", () => {
     expect(r.code).toBe(0);
     expect(r.err).toContain("removed from the account; stopping");
     expect(existsSync(join(dir, "cli"))).toBe(false);
+  });
+
+  test("capy refuses something that isn't a Capy key, and saves nothing", async () => {
+    const r = await cli("capy", "sk-ant-123");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Settings → API");
+    expect(existsSync(join(dir, "config", "tokenmaxxing"))).toBe(false);
   });
 
   test("the server is required", async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { connectPlayer, withPlayer } from "../net.ts";
 import { tauri } from "./AppUpdate.tsx";
+import { CapyKey } from "./CapyKey.tsx";
 import { PhonePairing } from "./PhonePairing.tsx";
 import { useLoad, useRun } from "./ui.tsx";
 
@@ -21,7 +22,7 @@ function ago(at: number, now: number): string {
  * On my own card: the computers whose usage counts for me (ARCHITECTURE.md, "Linked computers"). The app makes the line that
  * links another one; a plain browser can't, as only the app may.
  */
-export function Computers() {
+export function Computers({ focusCapy = false }: { focusCapy?: boolean }) {
   const { data: list, setData: setList } = useLoad(devices, []);
   const [command, setCommand] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -99,6 +100,7 @@ export function Computers() {
         </button>
       )}
       {error && <p className="error">{error}</p>}
+      <CapyKey focus={focusCapy} />
       <PhonePairing />
     </>
   );

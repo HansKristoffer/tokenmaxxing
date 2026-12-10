@@ -20,7 +20,9 @@ export type Command =
   /** Replies with `{ code }`: a single-use login code the game window trades for a session. */
   | { id: number; cmd: "openWorld" }
   /** Replies with a `LinkComputer`: how to add another computer's usage to this account. */
-  | { id: number; cmd: "linkComputer" };
+  | { id: number; cmd: "linkComputer" }
+  /** Replies with a `CapyStatus`. With a key, checks it with Capy and, if Capy takes it, saves it first. */
+  | { id: number; cmd: "capy"; key: string | null };
 
 export type Message =
   | { id: number; ok: true; result: unknown }
@@ -34,6 +36,12 @@ export type Message =
 export interface LinkComputer {
   code: string;
   command: string;
+}
+
+/** Whether this computer has a Capy API key to read usage with, and why a key just given wasn't saved. */
+export interface CapyStatus {
+  connected: boolean;
+  problem: string | null;
 }
 
 /** A Tokenmaxxing battle I'm in. The app syncs fast until `until`. */
@@ -67,4 +75,6 @@ export interface AppState {
   battle: Battle | null;
   /** Why this Mac can't count my PRs, if it can't. */
   github: GithubProblem | null;
+  /** Capy on this Mac: a key saved, the Capy app here without one (the menu offers to connect), or neither. */
+  capy: "connected" | "no_key" | null;
 }

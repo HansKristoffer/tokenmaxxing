@@ -6,7 +6,7 @@ use crate::helper::Helper;
 use crate::{Shared, SERVER_URL};
 use serde_json::json;
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -26,13 +26,28 @@ pub fn open(app: &AppHandle) {
             return;
         }
     }
-    if let Err(e) = world_window(app) {
+    if let Err(e) = world_window(app, "/play") {
         log::error!("could not open the world: {e}");
     }
 }
 
-fn world_window(app: &AppHandle) -> Result<(), String> {
-    let url: Url = format!("{SERVER_URL}/play")
+/// The menu's Connect Capy…: the game at the Capy field on my card. An open window is told to go there
+/// (`open-capy`); a new one opens at `/play?capy`, which the page reads once it's signed in. The menu
+/// offers this only once there's an account.
+pub fn open_capy(app: &AppHandle) {
+    if focus(app, WORLD) {
+        if let Err(e) = app.emit_to(WORLD, "open-capy", ()) {
+            log::warn!("could not open Capy in the world: {e}");
+        }
+        return;
+    }
+    if let Err(e) = world_window(app, "/play?capy") {
+        log::error!("could not open the world: {e}");
+    }
+}
+
+fn world_window(app: &AppHandle, path: &str) -> Result<(), String> {
+    let url: Url = format!("{SERVER_URL}{path}")
         .parse()
         .map_err(|e| format!("bad server url {SERVER_URL}: {e}"))?;
     let origin = url.origin();
@@ -104,6 +119,16 @@ pub async fn link_computer(app: AppHandle) -> Result<String, String> {
         .as_str()
         .map(String::from)
         .ok_or_else(|| "internal".into())
+}
+
+/// From the game page: whether this computer has a Capy API key (`connected`). With `key`, the helper
+/// checks it with Capy and saves it first, or says why not (`problem`).
+#[tauri::command]
+pub async fn capy(app: AppHandle, key: Option<String>) -> Result<serde_json::Value, String> {
+    let helper = app.state::<Arc<Helper>>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || helper.call(json!({ "cmd": "capy", "key": key })))
+        .await
+        .map_err(|_| "internal".to_string())?
 }
 
 /// From the game page: a link out of the game (a company's website) opens in the browser. The page

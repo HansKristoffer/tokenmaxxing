@@ -15,6 +15,7 @@ export const SOURCES = [
   "grok_bot",
   "opencode",
   "antigravity",
+  "capy",
   "github",
 ] as const;
 export type Source = (typeof SOURCES)[number];
@@ -59,6 +60,8 @@ export interface SyncState extends ExtractState {
    * when no PRs could be counted, why (shown in the menu).
    */
   github?: { cursors?: Record<string, string>; checkedAt?: number; problem?: GithubProblem };
+  /** Per Capy API key (`capyKeyId`), the end of the last window read; and when we last asked. */
+  capy?: { to?: Record<string, number>; checkedAt?: number };
 }
 
 /** An event with only what's given: no tokens, no agent, request or model unless set. */

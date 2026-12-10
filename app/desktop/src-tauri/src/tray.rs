@@ -1,5 +1,5 @@
 //! The menu bar: the bolt with today's tokens next to it ("306M"), and a menu to open the world,
-//! see where you stand, sync, link another computer, launch at login, update and quit. It's rebuilt whenever the helper
+//! see where you stand, sync, link another computer, connect Capy, launch at login, update and quit. It's rebuilt whenever the helper
 //! reports new numbers.
 
 use crate::helper::{Helper, State};
@@ -88,6 +88,10 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         items.push(Box::new(PredefinedMenuItem::separator(app)?));
         items.push(Box::new(item("sync", "Sync now", true, None)?));
         items.push(Box::new(item("link", "Link a computer…", true, None)?));
+        // Only with the Capy app on this Mac and no key yet: everyone else has nothing to connect.
+        if ui.state.capy.as_deref() == Some("no_key") {
+            items.push(Box::new(item("capy", "Connect Capy…", true, None)?));
+        }
         if ui
             .link_copied_until
             .is_some_and(|until| Instant::now() < until)
@@ -144,6 +148,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 fn on_menu(app: &AppHandle, event: MenuEvent) {
     match event.id().as_ref() {
         "open" => world::open(app),
+        "capy" => world::open_capy(app),
         "sync" => {
             let helper = app.state::<Arc<Helper>>().inner().clone();
             std::thread::spawn(move || {
@@ -250,6 +255,8 @@ fn source_lines(state: &State) -> Vec<String> {
                 "grok_bot" => "Grok Bot",
                 "opencode" => "OpenCode",
                 "antigravity" => "Antigravity",
+                // Capy's usage API: its agents run in its cloud, so nothing is logged locally.
+                "capy" => "Capy",
                 other => other,
             };
             format!("   {name} · {}", compact(s.tokens))
@@ -381,6 +388,7 @@ mod tests {
                 until: 1_180_000.0,
             }),
             github: None,
+            capy: None,
         };
         assert_eq!(title(&state).as_deref(), Some("306.0M"));
         assert_eq!(

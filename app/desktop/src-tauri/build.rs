@@ -16,6 +16,7 @@ fn main() {
             "install_update",
             "open_link",
             "link_computer",
+            "capy",
         ]),
     ))
     .expect("failed to run tauri-build")
