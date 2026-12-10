@@ -1,7 +1,8 @@
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import type { AppState, Command, LinkComputer, Message } from "@tokenmaxxing/core/protocol.ts";
+import type { AppState, CapyStatus, Command, LinkComputer, Message } from "@tokenmaxxing/core/protocol.ts";
+import { checkCapyKey, localCapyAccounts, saveCapyKey } from "@tokenmaxxing/core/sources/capy.ts";
 import type { CollectOptions } from "@tokenmaxxing/core/sync/collect.ts";
 import { emptyState, loadState } from "@tokenmaxxing/core/sync/state.ts";
 import { sync } from "@tokenmaxxing/core/sync/sync.ts";
@@ -31,6 +32,8 @@ interface HelperOptions {
   log?: (msg: string) => void;
   /** Where GitHub PRs come from; defaults to `gh`'s accounts, null skips them (tests). */
   githubAccounts?: CollectOptions["githubAccounts"];
+  /** How Capy's API is reached; defaults to `fetch` (tests pass a fake). */
+  capyFetch?: typeof fetch;
 }
 
 /** A failed call with a stable code the shell can map to a message. */
@@ -120,7 +123,27 @@ export class Helper {
         const command = `curl -fsSL ${this.serverUrl}/install.sh | sh -s -- link ${code}`;
         return { code, command };
       },
+      capy: (cmd) => this.capy(cmd.key),
     });
+  }
+
+  /**
+   * Whether there's a Capy key; with `key`, saves it once Capy says it can read my usage. A saved key is
+   * read on the next sync rather than when Capy is next due, so its usage shows up soon.
+   */
+  private async capy(key: string | null): Promise<CapyStatus> {
+    const connected = async () => (await localCapyAccounts()).length > 0;
+    if (key === null) return { connected: await connected(), problem: null };
+    const trimmed = key.trim();
+    const problem = !/^capy_\S+$/.test(trimmed)
+      ? "that isn't a Capy API key (they start with capy_)"
+      : await checkCapyKey(trimmed, process.env, this.opts.capyFetch).catch(() => "can't reach Capy");
+    if (problem) return { connected: await connected(), problem };
+    await saveCapyKey(trimmed);
+    if (this.syncState?.capy)
+      this.syncState = { ...this.syncState, capy: { ...this.syncState.capy, checkedAt: 0 } };
+    void this.tick();
+    return { connected: true, problem: null };
   }
 
   private api(): Client {
@@ -219,6 +242,7 @@ export class Helper {
           send: (events) => this.send(events),
           onError: (err, where) => this.log(`${where}: ${String(err)}`),
           ...(this.opts.githubAccounts !== undefined ? { githubAccounts: this.opts.githubAccounts } : {}),
+          ...(this.opts.capyFetch ? { capyFetch: this.opts.capyFetch } : {}),
         });
         this.syncState = r.state;
         this.state.github = r.state.github?.problem ?? null;

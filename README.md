@@ -103,7 +103,9 @@ A linked computer can only send usage: it can't chat, spend coins or open the wo
 ## Capy
 
 Capy runs its agents in its own cloud, so there's nothing on disk to read: Tokenmaxxing asks Capy's usage
-API for your own usage, with a key of yours. Make one in Capy (**Settings → API**), copy it, and run:
+API for your own usage, with a key of yours. Make one in Capy (**Settings → API**) and paste it into the
+app: open the world, then your own card, **Stats**, **Capy**. The app checks the key with Capy before it
+saves it. Or, with the key copied, run:
 
 ```bash
 (umask 077 && mkdir -p ~/.config/tokenmaxxing && pbpaste > ~/.config/tokenmaxxing/capy-api-key)

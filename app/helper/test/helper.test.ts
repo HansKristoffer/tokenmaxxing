@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AppState, Command, Message } from "@tokenmaxxing/core/protocol.ts";
@@ -64,11 +65,12 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function harness() {
+function harness(capyFetch?: typeof fetch) {
   const messages: Message[] = [];
   const helper = new Helper({
     statePath: join(dir, "state.v2.json"),
     githubAccounts: null,
+    ...(capyFetch ? { capyFetch } : {}),
     write: (m) => messages.push(m),
     log: () => {},
   });
@@ -205,6 +207,37 @@ describe("helper", () => {
     const linked = await client.player.get([String(u.userId)]).redeemLinkCode(r.result.code, "box", "linux");
     expect(linked.token).toMatch(new RegExp(`^${u.userId}\\.`));
     helper.stop();
+  });
+
+  test("capy: a key is saved once Capy takes it, and never when it doesn't", async () => {
+    // Capy refuses the first key and takes the second.
+    const answers = [new Response(null, { status: 401 }), Response.json({ items: [], cursor: null })];
+    const capyFetch = (async () =>
+      answers.shift() ?? new Response(null, { status: 500 })) as unknown as typeof fetch;
+    process.env.CAPY_USER_ID = "user_me";
+    const { helper, send } = harness(capyFetch);
+    const keyFile = join(dir, "config", "tokenmaxxing", "capy-api-key");
+    try {
+      expect(await send({ cmd: "capy", key: null })).toMatchObject({
+        ok: true,
+        result: { connected: false, problem: null },
+      });
+      expect(await send({ cmd: "capy", key: "sk-ant-1" })).toMatchObject({
+        result: { connected: false, problem: expect.stringContaining("capy_") },
+      });
+      expect(await send({ cmd: "capy", key: "capy_bad" })).toMatchObject({
+        result: { connected: false, problem: "Capy rejected the API key" },
+      });
+      expect(existsSync(keyFile)).toBe(false);
+      expect(await send({ cmd: "capy", key: " capy_good\n" })).toMatchObject({
+        result: { connected: true, problem: null },
+      });
+      expect(await readFile(keyFile, "utf8")).toBe("capy_good\n");
+      expect(await send({ cmd: "capy", key: null })).toMatchObject({ result: { connected: true } });
+    } finally {
+      delete process.env.CAPY_USER_ID;
+      helper.stop();
+    }
   });
 
   test("a rejected token goes back to onboarding and tells the shell to forget it", async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { connectPlayer, withPlayer } from "../net.ts";
 import { tauri } from "./AppUpdate.tsx";
+import { CapyKey } from "./CapyKey.tsx";
 import { PhonePairing } from "./PhonePairing.tsx";
 import { useLoad, useRun } from "./ui.tsx";
 
@@ -99,6 +100,7 @@ export function Computers() {
         </button>
       )}
       {error && <p className="error">{error}</p>}
+      <CapyKey />
       <PhonePairing />
     </>
   );

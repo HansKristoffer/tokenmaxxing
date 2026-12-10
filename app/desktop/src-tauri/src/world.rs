@@ -106,6 +106,16 @@ pub async fn link_computer(app: AppHandle) -> Result<String, String> {
         .ok_or_else(|| "internal".into())
 }
 
+/// From the game page: whether this computer has a Capy API key (`connected`). With `key`, the helper
+/// checks it with Capy and saves it first, or says why not (`problem`).
+#[tauri::command]
+pub async fn capy(app: AppHandle, key: Option<String>) -> Result<serde_json::Value, String> {
+    let helper = app.state::<Arc<Helper>>().inner().clone();
+    tauri::async_runtime::spawn_blocking(move || helper.call(json!({ "cmd": "capy", "key": key })))
+        .await
+        .map_err(|_| "internal".to_string())?
+}
+
 /// From the game page: a link out of the game (a company's website) opens in the browser. The page
 /// asks for this itself, as WebKit doesn't reliably hand `target="_blank"` links to the handlers above.
 #[tauri::command]
