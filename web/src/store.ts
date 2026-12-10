@@ -25,7 +25,8 @@ export const FIRST_VISIT_KEY = "tokenmaxxing.pickedCompany";
 
 export type Panel =
   | { kind: "leaderboard" }
-  | { kind: "card"; userId: number }
+  /** `focus: "capy"`: my own card at its Capy field (the app menu's Connect Capy…). */
+  | { kind: "card"; userId: number; focus?: "capy" }
   | { kind: "companyCard"; companyId: number }
   | { kind: "company" }
   | { kind: "companyShop" }

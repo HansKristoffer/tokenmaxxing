@@ -73,13 +73,13 @@ export function BotCard({ id }: { id: number }) {
   );
 }
 
-export function PlayerCard({ userId }: { userId: number }) {
+export function PlayerCard({ userId, focus }: { userId: number; focus?: "capy" | undefined }) {
   const [range, setRange] = useState<RangeKey>("7d");
   const { data: p, error } = useLoad(() => town.profile(userId, range), [userId, range]);
   // What I changed on my own card, until the next load.
   const [shelf, setShelf] = useState<Profile["showcase"]>();
   const [picking, setPicking] = useState(false);
-  const [tab, setTab] = useState<"profile" | "stats">("profile");
+  const [tab, setTab] = useState<"profile" | "stats">(focus === "capy" ? "stats" : "profile");
 
   if (error) return <Modal title="Player">{error}</Modal>;
   if (!p) return <Modal title="Player">Loading…</Modal>;
@@ -245,7 +245,7 @@ export function PlayerCard({ userId }: { userId: number }) {
             </p>
           )}
           <HowYouWork p={p} />
-          {mine && <Computers />}
+          {mine && <Computers focusCapy={focus === "capy"} />}
         </>
       )}
     </Modal>

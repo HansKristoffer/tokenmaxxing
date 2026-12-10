@@ -6,6 +6,7 @@ import {
   type CapyAccount,
   capyEvent,
   capyKeyPath,
+  capyOnThisComputer,
   capyWindow,
   checkCapyKey,
   localCapyAccounts,
@@ -254,5 +255,14 @@ describe("Capy", () => {
       "Capy rejected the API key",
     );
     expect(bad.asked[0]!.pathname).toBe("/api/v1/users");
+  });
+
+  test("the menu offers to connect only with the Capy app here and no key", async () => {
+    const env = { XDG_CONFIG_HOME: join(dir, "config"), CAPY_DATA_DIR: join(dir, "capy") };
+    expect(await capyOnThisComputer(env)).toBeNull();
+    await mkdir(join(dir, "capy"));
+    expect(await capyOnThisComputer(env)).toBe("no_key");
+    await saveCapyKey("capy_a", env);
+    expect(await capyOnThisComputer(env)).toBe("connected");
   });
 });

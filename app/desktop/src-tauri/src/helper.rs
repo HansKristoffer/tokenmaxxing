@@ -20,6 +20,10 @@ pub struct State {
     pub battle: Option<Battle>,
     /// Why this Mac can't count my PRs: "no_gh" or "signed_out".
     pub github: Option<String>,
+    /// Capy on this Mac: "connected", "no_key" (the Capy app is here, no key yet: the menu offers to
+    /// connect) or none.
+    #[serde(default)]
+    pub capy: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq)]
@@ -310,6 +314,7 @@ mod tests {
             panic!("{:?}", messages[0])
         };
         assert_eq!(ready.phase, "ready");
+        assert_eq!(ready.capy.as_deref(), Some("no_key"));
         assert_eq!(
             ready.today,
             Some(Today {
@@ -341,7 +346,8 @@ mod tests {
                 phase: "onboarding".into(),
                 today: None,
                 battle: None,
-                github: Some("signed_out".into())
+                github: Some("signed_out".into()),
+                capy: None
             })
         );
         assert_eq!(messages[2], Message::Token(Some("12.tok_abc".into())));

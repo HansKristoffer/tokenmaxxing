@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -44,6 +45,17 @@ function capyDataDir(env: NodeJS.ProcessEnv): string {
   if (process.platform === "darwin") return join(homedir(), "Library", "Application Support", "Capy");
   if (process.platform === "win32") return join(env.APPDATA || join(homedir(), "AppData", "Roaming"), "Capy");
   return join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "Capy");
+}
+
+/**
+ * Capy on this computer, for the menu bar: `connected` with a key, `no_key` when the Capy app is here but
+ * there's no key yet, and null when there's no sign of Capy (nothing to offer).
+ */
+export async function capyOnThisComputer(
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<"connected" | "no_key" | null> {
+  if ((await localCapyAccounts(env)).length) return "connected";
+  return existsSync(capyDataDir(env)) ? "no_key" : null;
 }
 
 /**

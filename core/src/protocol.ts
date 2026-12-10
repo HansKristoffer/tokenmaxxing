@@ -75,4 +75,6 @@ export interface AppState {
   battle: Battle | null;
   /** Why this Mac can't count my PRs, if it can't. */
   github: GithubProblem | null;
+  /** Capy on this Mac: a key saved, the Capy app here without one (the menu offers to connect), or neither. */
+  capy: "connected" | "no_key" | null;
 }

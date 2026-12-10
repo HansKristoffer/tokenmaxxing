@@ -2,7 +2,12 @@ import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AppState, CapyStatus, Command, LinkComputer, Message } from "@tokenmaxxing/core/protocol.ts";
-import { checkCapyKey, localCapyAccounts, saveCapyKey } from "@tokenmaxxing/core/sources/capy.ts";
+import {
+  capyOnThisComputer,
+  checkCapyKey,
+  localCapyAccounts,
+  saveCapyKey,
+} from "@tokenmaxxing/core/sources/capy.ts";
 import type { CollectOptions } from "@tokenmaxxing/core/sync/collect.ts";
 import { emptyState, loadState } from "@tokenmaxxing/core/sync/state.ts";
 import { sync } from "@tokenmaxxing/core/sync/sync.ts";
@@ -77,7 +82,7 @@ export class Helper {
   readonly state: AppState;
 
   constructor(private readonly opts: HelperOptions) {
-    this.state = { phase: "starting", today: null, battle: null, github: null };
+    this.state = { phase: "starting", today: null, battle: null, github: null, capy: null };
   }
 
   /** Handles one command and always replies, so the shell can await every call. */
@@ -140,6 +145,7 @@ export class Helper {
       : await checkCapyKey(trimmed, process.env, this.opts.capyFetch).catch(() => "can't reach Capy");
     if (problem) return { connected: await connected(), problem };
     await saveCapyKey(trimmed);
+    this.state.capy = "connected";
     if (this.syncState?.capy)
       this.syncState = { ...this.syncState, capy: { ...this.syncState.capy, checkedAt: 0 } };
     void this.tick();
@@ -227,7 +233,7 @@ export class Helper {
     this.token = null;
     this.syncState = emptyState();
     void rm(this.opts.statePath, { force: true });
-    Object.assign(this.state, { phase: "onboarding", today: null, battle: null, github: null });
+    Object.assign(this.state, { phase: "onboarding", today: null, battle: null, github: null, capy: null });
   }
 
   /** Parse new local events and send them; one run at a time. */
@@ -246,6 +252,7 @@ export class Helper {
         });
         this.syncState = r.state;
         this.state.github = r.state.github?.problem ?? null;
+        this.state.capy = await capyOnThisComputer();
       } catch (err) {
         // Offsets up to the last acked batch are already saved; the next run picks up there.
         this.syncState = await loadState(this.opts.statePath);

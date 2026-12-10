@@ -19,6 +19,7 @@ import { AppUpdate, tauri } from "./AppUpdate.tsx";
 import { ArcadePanel, GamesBox, InviteToast, NewTable } from "./Arcade.tsx";
 import { Bag } from "./Bag.tsx";
 import { Bar } from "./Bar.tsx";
+import { CapyOpener } from "./CapyKey.tsx";
 import { CaseLeaderboard } from "./CaseLeaderboard.tsx";
 import { CaseShop } from "./CaseShop.tsx";
 import { Chat } from "./Chat.tsx";
@@ -124,6 +125,7 @@ export function Hud() {
       <Poker />
       <Roulette />
       <Panel />
+      <CapyOpener />
       {status === "connecting" && (
         <div className="toast" role="status">
           Walking into town…
@@ -455,7 +457,13 @@ function panelOf(panel: PanelState | null, inMyOffice: boolean) {
   return typedSwitch(panel, "kind", {
     null: () => null,
     leaderboard: () => <Leaderboard />,
-    card: (p) => (isBot(p.userId) ? <BotCard id={p.userId} /> : <PlayerCard userId={p.userId} />),
+    card: (p) =>
+      isBot(p.userId) ? (
+        <BotCard id={p.userId} />
+      ) : (
+        // A new card for a focus, so it opens on the tab the focus is on.
+        <PlayerCard key={`${p.userId}:${p.focus ?? ""}`} userId={p.userId} focus={p.focus} />
+      ),
     companyCard: (p) => <CompanyCard companyId={p.companyId} />,
     company: () => <CompanyPanel />,
     companyShop: () => <CompanyShop />,

@@ -28,11 +28,15 @@ const state: AppState = {
     until: 1_790_003_780_000,
   },
   github: null,
+  capy: "no_key",
 };
 
 const messages: Message[] = [
   { event: "state", state },
-  { event: "state", state: { phase: "onboarding", today: null, battle: null, github: "signed_out" } },
+  {
+    event: "state",
+    state: { phase: "onboarding", today: null, battle: null, github: "signed_out", capy: null },
+  },
   { event: "token", token: "12.tok_abc" },
   { event: "token", token: null },
   { id: 1, ok: true, result: null },
