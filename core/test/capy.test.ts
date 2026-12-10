@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -7,7 +7,9 @@ import {
   capyEvent,
   capyKeyPath,
   capyWindow,
+  checkCapyKey,
   localCapyAccounts,
+  saveCapyKey,
 } from "../src/sources/capy.ts";
 import { emptyState } from "../src/sync/state.ts";
 import { sync } from "../src/sync/sync.ts";
@@ -220,5 +222,37 @@ describe("Capy", () => {
     });
     expect(api.asked).toHaveLength(4);
     expect(errors.at(-1)).toContain("CAPY_USER_ID");
+  });
+
+  test("a saved key joins the ones in the key file, which only you can read", async () => {
+    const env = { XDG_CONFIG_HOME: join(dir, "config"), CAPY_DATA_DIR: join(dir, "capy") };
+    const path = await saveCapyKey("capy_a", env);
+    expect(path).toBe(capyKeyPath(env));
+    await saveCapyKey("capy_b", env);
+    await saveCapyKey("capy_a", env);
+    expect(await readFile(path, "utf8")).toBe("capy_a\ncapy_b\n");
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
+    expect((await localCapyAccounts(env)).map((a) => a.key)).toEqual(["capy_a", "capy_b"]);
+  });
+
+  test("a key is checked by asking for my last hour of usage", async () => {
+    const env = { CAPY_USER_ID: "user_me" };
+    const ok = capyApi([Response.json({ items: [], cursor: null })]);
+    expect(await checkCapyKey("capy_a", env, ok.fetchImpl, t0)).toBeNull();
+    expect(ok.auth).toEqual(["Bearer capy_a"]);
+    expect(ok.asked[0]!.searchParams.get("userIds")).toBe("user_me");
+    expect(Date.parse(ok.asked[0]!.searchParams.get("from")!)).toBe(t0 - HOUR);
+
+    const refused = capyApi([new Response(null, { status: 403 })]);
+    expect(await checkCapyKey("capy_a", env, refused.fetchImpl, t0)).toBe(
+      "this Capy API key can't read usage",
+    );
+
+    // Without a user id, a bad key is still called a bad key.
+    const bad = capyApi([new Response(null, { status: 401 })]);
+    expect(await checkCapyKey("capy_x", { CAPY_DATA_DIR: dir }, bad.fetchImpl, t0)).toBe(
+      "Capy rejected the API key",
+    );
+    expect(bad.asked[0]!.pathname).toBe("/api/v1/users");
   });
 });

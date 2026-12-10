@@ -40,7 +40,8 @@ the helper asks for your own user's model usage per hour, thread and model (`use
 usage is never counted): `FIRST_WINDOW_MS` back the first time, then from `SETTLE_MS` before the last read
 (`core/src/sources/capy.ts`), because Capy says recent hours change while usage settles. Each hour of a model in a thread is one event, and a re-read hour keeps the larger numbers. Capy's
 machine time, images and PR reviews are not model turns of yours and are skipped. Whether a member's key may read
-usage, or only an admin's, is Capy's call: a key that can't is logged and skipped.
+usage, or only an admin's, is Capy's call: a key that can't is logged and skipped. `tokenmaxxing capy <key>` asks Capy
+for your last hour of usage with the key before it saves it, and saves nothing when Capy refuses.
 
 Every source that's installed is read. **Everything is public in the world:** anyone can see your
 totals, cost, parallelism, models and daily activity, and the leaderboard ranks everyone. So are your bio and the badges you pin

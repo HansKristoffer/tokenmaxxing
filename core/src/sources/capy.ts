@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type TokenEvent, tokenEvent } from "../types.ts";
 
 /**
@@ -61,20 +61,36 @@ async function capyUserId(env: NodeJS.ProcessEnv): Promise<string | null> {
   }
 }
 
+/** The keys in some text: whitespace-separated words starting `capy_`, each once. */
+const keysIn = (text: string): string[] => [
+  ...new Set(text.split(/\s+/).filter((k) => k.startsWith("capy_"))),
+];
+
+/** The key file's keys, or none without one. */
+async function savedKeys(env: NodeJS.ProcessEnv): Promise<string[]> {
+  try {
+    return keysIn(await readFile(capyKeyPath(env), "utf8"));
+  } catch {
+    return [];
+  }
+}
+
 /** Every Capy API key this computer has, from `CAPY_API_KEY` and the key file, each once. */
 export async function localCapyAccounts(env: NodeJS.ProcessEnv = process.env): Promise<CapyAccount[]> {
-  let file = "";
-  try {
-    file = await readFile(capyKeyPath(env), "utf8");
-  } catch {
-    // No file: no keys from it.
-  }
-  const keys = [
-    ...new Set(`${env.CAPY_API_KEY ?? ""}\n${file}`.split(/\s+/).filter((k) => k.startsWith("capy_"))),
-  ];
+  const keys = keysIn(`${env.CAPY_API_KEY ?? ""}\n${(await savedKeys(env)).join("\n")}`);
   if (!keys.length) return [];
   const userId = await capyUserId(env);
   return keys.map((key) => ({ key, userId }));
+}
+
+/** Adds `key` to the key file, keeping the keys already in it; only this user can read the file. */
+export async function saveCapyKey(key: string, env: NodeJS.ProcessEnv = process.env): Promise<string> {
+  const path = capyKeyPath(env);
+  const keys = keysIn(`${(await savedKeys(env)).join("\n")}\n${key}`);
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  await writeFile(path, `${keys.join("\n")}\n`, { mode: 0o600 });
+  await chmod(path, 0o600);
+  return path;
 }
 
 /** A key's id in sync state: never the key itself. */
@@ -136,13 +152,34 @@ export type CapyResult =
   /** The key was refused, can't read usage, or Capy asked us to wait: try again next time. */
   | { events: TokenEvent[]; problem: string };
 
-/** The organization's only member, or null when there are several (or none). */
-async function soleMember(key: string, fetchImpl: typeof fetch): Promise<string | null> {
+const REJECTED = "Capy rejected the API key";
+
+/** The organization's only member, or why it can't be told (several members, none, or a bad key). */
+async function soleMember(key: string, fetchImpl: typeof fetch): Promise<string | { problem: string }> {
   const res = await fetchImpl(`${API}/users`, { headers: headers(key) });
-  if (!res.ok) return null;
-  const body = (await res.json()) as { items?: { id?: unknown }[] };
-  const items = body.items ?? [];
-  return items.length === 1 && typeof items[0]?.id === "string" ? items[0].id : null;
+  if (res.status === 401) return { problem: REJECTED };
+  const items = res.ok ? (((await res.json()) as { items?: { id?: unknown }[] }).items ?? []) : [];
+  return items.length === 1 && typeof items[0]?.id === "string"
+    ? items[0].id
+    : { problem: "can't tell which Capy user you are: set CAPY_USER_ID" };
+}
+
+/**
+ * Whether `key` can read my usage, by asking for the last hour of it: null when it can, else why not.
+ * Throws when Capy can't be reached.
+ */
+export async function checkCapyKey(
+  key: string,
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+  now = Date.now(),
+): Promise<string | null> {
+  const r = await fetchCapyUsage(
+    { key, userId: await capyUserId(env) },
+    { from: now - HOUR_MS, to: now },
+    fetchImpl,
+  );
+  return "problem" in r ? r.problem : null;
 }
 
 const headers = (key: string) => ({ authorization: `Bearer ${key}`, "user-agent": "tokenmaxxing" });
@@ -158,7 +195,7 @@ export async function fetchCapyUsage(
   fetchImpl: typeof fetch = fetch,
 ): Promise<CapyResult> {
   const userId = account.userId ?? (await soleMember(account.key, fetchImpl));
-  if (!userId) return { events: [], problem: "can't tell which Capy user you are: set CAPY_USER_ID" };
+  if (typeof userId !== "string") return { events: [], problem: userId.problem };
 
   const events: TokenEvent[] = [];
   let cursor: string | null = null;
@@ -175,7 +212,7 @@ export async function fetchCapyUsage(
     if (cursor) params.set("cursor", cursor);
     const res = await fetchImpl(`${API}/usage/series?${params}`, { headers: headers(account.key) });
 
-    if (res.status === 401) return { events, problem: "Capy rejected the API key" };
+    if (res.status === 401) return { events, problem: REJECTED };
     if (res.status === 403) return { events, problem: "this Capy API key can't read usage" };
     // Rate limited, or usage analytics briefly down: the window is read again next time.
     if (res.status === 429 || res.status === 503)

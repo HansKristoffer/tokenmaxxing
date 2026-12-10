@@ -134,6 +134,13 @@ describe("tokenmaxxing CLI", () => {
     expect(existsSync(join(dir, "cli"))).toBe(false);
   });
 
+  test("capy refuses something that isn't a Capy key, and saves nothing", async () => {
+    const r = await cli("capy", "sk-ant-123");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("Settings → API");
+    expect(existsSync(join(dir, "config", "tokenmaxxing"))).toBe(false);
+  });
+
   test("the server is required", async () => {
     const r = await cli("link", "1.abc");
     expect(r.code).toBe(1);
