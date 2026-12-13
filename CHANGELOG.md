@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.1](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.24.0...v1.24.1) (2026-12-13)
+
+
+### Performance Improvements
+
+* **3d:** smooth zoom and speed up rendering with richer town lighting ([#214](https://github.com/HansKristoffer/tokenmaxxing/issues/214)) ([d8f7035](https://github.com/HansKristoffer/tokenmaxxing/commit/d8f7035f72e4bdc76114589739a67c552b13815d))
+
 ## [1.24.0](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.23.2...v1.24.0) (2026-12-10)
 
 
