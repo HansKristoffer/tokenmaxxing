@@ -7,6 +7,19 @@ import { sceneStats } from "../src/render3d/perf/stats.ts";
 
 trackAdditions();
 
+test("a shared material that changes between samples keeps all its meshes live", () => {
+  const model = new Model();
+  const paint = new THREE.MeshBasicMaterial({ transparent: true });
+  const left = model.box([1, 1, 1], paint);
+  const right = model.box([1, 1, 1], paint, [2, 0, 0]);
+  model.userData.sample = (time: number) => {
+    paint.opacity = (Math.sin(time) + 1) / 2;
+  };
+  expect(bakeStatic(model)).toBeNull();
+  expect(left.visible && right.visible).toBe(true);
+  paint.dispose();
+});
+
 for (const mode of ["smooth", "block"] as const) {
   test(`${mode} batches drop subpixel trim without extra draws and restore it on zoom`, () => {
     const scene = new THREE.Scene();
@@ -22,6 +35,20 @@ for (const mode of ["smooth", "block"] as const) {
     const layer = bakeStatic(model)!;
     layer.show(mode);
     updateDetails(scene, 100);
+    const batch = layer.group.getObjectByProperty("isMesh", true) as THREE.Mesh;
+    expect(batch.geometry.index!.count).toBe(36 * 3);
+    expect(batch.geometry.getAttribute("position").count).toBe(24 + 24 + 36);
+    expect(bar.geometry.index).toBeNull();
+    const points = batch.geometry.getAttribute("position");
+    const normals = batch.geometry.getAttribute("normal");
+    for (let i = 0; i < batch.geometry.index!.count; i += 3) {
+      const index = batch.geometry.index!;
+      const [a, b, c] = [i, i + 1, i + 2].map((j) =>
+        new THREE.Vector3().fromBufferAttribute(points, index.getX(j)),
+      );
+      const normal = new THREE.Vector3().fromBufferAttribute(normals, index.getX(i));
+      expect(b!.sub(a!).cross(c!.sub(a!)).dot(normal)).toBeGreaterThan(0);
+    }
     expect(sceneStats(scene).triangles).toBe(36);
     expect(sceneStats(scene).drawables).toBe(1);
 

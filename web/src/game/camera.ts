@@ -14,6 +14,8 @@ const ZOOM_KEY = "tokenmaxxing.zoom";
  */
 export const viewHooks: {
   zoom?: (step: 1 | -1 | 0) => void;
+  /** Relative wheel or pinch movement in fractional steps. Zero means no movement. */
+  zoomBy?: (steps: number) => void;
   rotate?: (step: 1 | -1) => void;
   /** The grid direction a key's direction means with the view as it is. */
   key?: <D extends string>(dir: D) => D;
@@ -26,6 +28,35 @@ export const viewHooks: {
     g: { item: string; tile: { x: number; y: number } | null; fits: boolean; rot: Rot } | null,
   ) => void;
 } = {};
+
+const WHEEL_PIXELS = 60;
+const PINCH_PIXELS = 12;
+const WHEEL_LINES = 3;
+
+/** Keep fine trackpad movement in 3D. The pixel-art camera still waits for a whole step. */
+export function bindWheel(el: HTMLElement): void {
+  let wheel = 0;
+  el.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const mode = e.deltaMode;
+      const pixels = e.ctrlKey ? PINCH_PIXELS : WHEEL_PIXELS;
+      if (viewHooks.zoomBy) {
+        wheel = 0;
+        const notch = mode === 1 ? WHEEL_LINES : mode === 2 ? 1 : pixels;
+        const steps = -e.deltaY / notch;
+        if (steps && Number.isFinite(steps)) viewHooks.zoomBy(Math.max(-1, Math.min(1, steps)));
+        return;
+      }
+      wheel += e.deltaY;
+      if (Math.abs(wheel) < pixels) return;
+      zoom(wheel < 0 ? 1 : -1);
+      wheel = 0;
+    },
+    { passive: false },
+  );
+}
 
 /**
  * Zoom is device pixels per world pixel, always a whole number so the pixel art

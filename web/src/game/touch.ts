@@ -2,6 +2,8 @@ import { viewHooks, zoom } from "./camera.ts";
 
 /** How much the fingers' distance changes for one zoom step, and how far they twist for one turn of the view. */
 const PINCH_STEP = 1.35;
+/** Finger positions get noisy when the fingers meet or cross. */
+const MIN_PINCH_PX = 16;
 const TWIST_STEP = 0.7;
 /** A tap that ends a gesture is not a click on the world. */
 const SETTLE_MS = 350;
@@ -31,7 +33,12 @@ export function bindTouch(el: HTMLElement): void {
     if (fingers.size !== 2 || !last) return;
     const now = measure();
     gestureEnd = performance.now();
-    if (now.d > last.d * PINCH_STEP || now.d < last.d / PINCH_STEP) {
+    if (viewHooks.zoomBy) {
+      // Distance ratios compose across events. Keep the twist origin independent of the pinch.
+      const ratio = Math.max(MIN_PINCH_PX, now.d) / Math.max(MIN_PINCH_PX, last.d);
+      if (ratio !== 1) viewHooks.zoomBy(Math.log(ratio) / Math.log(PINCH_STEP));
+      last.d = now.d;
+    } else if (now.d > last.d * PINCH_STEP || now.d < last.d / PINCH_STEP) {
       zoom(now.d > last.d ? 1 : -1);
       last = now;
       return;
@@ -45,7 +52,8 @@ export function bindTouch(el: HTMLElement): void {
   });
   const lift = (e: PointerEvent) => {
     if (!fingers.delete(e.pointerId)) return;
-    if (fingers.size < 2) {
+    if (fingers.size === 2) last = measure();
+    else if (fingers.size < 2) {
       if (last) gestureEnd = performance.now();
       last = null;
     }

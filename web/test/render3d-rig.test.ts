@@ -103,6 +103,98 @@ test("the saved zoom is read back", () => {
   expect(new CameraRig({ getItem: () => "nonsense" }).level).toBe(0);
 });
 
+function townRig() {
+  const r = rig();
+  r.frame({ view: 14, bounds: { ...room, maxX: 80, maxZ: 80 } });
+  r.update(16, 40, 40);
+  return r;
+}
+
+test("zoom covers the same distance at different refresh rates in both directions", () => {
+  function sample(hz: number, steps: number) {
+    const r = townRig();
+    const start = r.viewShown;
+    r.zoom(steps, true);
+    for (let frame = 0; frame < hz / 5; frame++) r.update(1000 / hz, 40, 40);
+    return r.viewShown / start;
+  }
+  for (const steps of [0.25, 2, 4]) {
+    const closer = sample(60, steps);
+    expect(closer).toBeLessThan(1);
+    for (const hz of [30, 60, 120]) {
+      expect(sample(hz, steps)).toBeCloseTo(closer, 9);
+      expect(sample(hz, -steps)).toBeCloseTo(1 / closer, 9);
+    }
+  }
+});
+
+test("reversing a gesture responds on the next frame even during a long zoom", () => {
+  for (const direction of [1, -1]) {
+    const r = townRig();
+    const start = r.viewShown;
+    r.zoom(direction * 3, true);
+    r.update(100, 40, 40);
+    const before = r.viewShown;
+    expect(direction * (start - before)).toBeGreaterThan(0);
+    expect(Math.abs(before / start - 1)).toBeLessThan(0.15);
+    r.zoom(-direction * 0.1, true);
+    r.update(16, 40, 40);
+    expect(direction * (r.viewShown - before)).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) r.update(16, 40, 40);
+    expect(r.viewShown).toBe(r.targetView());
+  }
+});
+
+test("zoom keeps the shadow and trim scale stable until it needs wider coverage or settles", () => {
+  const r = townRig();
+  const wide = r.detailView;
+  for (let i = 0; i < 20; i++) {
+    r.zoom(0.1, true);
+    r.update(16, 40, 40);
+    expect(r.detailView).toBe(wide);
+  }
+  expect(r.viewShown).toBeLessThan(wide);
+  for (let i = 0; i < 60; i++) r.update(16, 40, 40);
+  const close = r.detailView;
+  expect(close).toBe(r.targetView());
+  expect(r.zooming).toBe(false);
+  r.zoom(0);
+  for (let i = 0; i < 60; i++) {
+    r.update(16, 40, 40);
+    expect([close, wide]).toContain(r.detailView);
+    expect(r.viewShown).toBeLessThanOrEqual(r.detailView * 1.1);
+  }
+  expect(r.detailView).toBe(wide);
+});
+
+test("snap applies fractional zoom immediately and persistence coalesces a gesture", () => {
+  const saved: string[] = [];
+  const store = {
+    getItem: () => saved.at(-1) ?? null,
+    setItem: (_key: string, value: string) => saved.push(value),
+  };
+  const r = new CameraRig(store);
+  r.frame({ view: 9, bounds: room });
+  r.update(16, 12, 7);
+  for (let i = 0; i < 10; i++) {
+    r.zoom(0.125, true);
+    r.update(16, 12, 7, true);
+    expect(r.viewShown).toBe(r.targetView());
+  }
+  expect(saved).toEqual([]);
+  r.zoom(0, true);
+  r.zoom(Number.NaN, true);
+  for (let i = 0; i < 60; i++) r.update(16, 12, 7, true);
+  expect(saved).toEqual(["1.25"]);
+  expect(new CameraRig(store).level).toBe(1.25);
+  r.zoom(1);
+  expect(r.level).toBe(2.25);
+  r.zoom(0);
+  r.flushZoom();
+  r.flushZoom();
+  expect(saved).toEqual(["1.25", "0"]);
+});
+
 test("the HUD's insets put the player in the middle of the free area", () => {
   const r = rig();
   r.setAspect(2);

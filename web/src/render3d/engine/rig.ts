@@ -25,6 +25,12 @@ const SIN_EL = Math.sin(ELEVATION);
 const COS_EL = Math.cos(ELEVATION);
 const DISTANCE = 60;
 const ZOOM_STEP = 0.8;
+const ZOOM_EASE_MS = 80;
+/** Maximum change in log magnification per millisecond, and per frame after a stall. */
+const ZOOM_SPEED = 0.0036;
+const MAX_ZOOM_DELTA = 0.12;
+const ZOOM_QUIET_MS = 140;
+const ZOOM_EPSILON = 0.0001;
 const MIN_VIEW = 3.5;
 /**
  * The player stands this far (of the free height) below its middle: what lies ahead, up the screen, is what you
@@ -73,7 +79,7 @@ export function fitView(b: Bounds, aspect: number, azimuth = BASE_AZIMUTH): numb
 
 /**
  * The isometric orthographic camera of the 3D game: it follows a point on the floor, turns a quarter at a
- * time, zooms in steps, can be panned off the player for a look round, and never shows past the room.
+ * time, zooms continuously, can be panned off the player for a look round, and never shows past the room.
  */
 export class CameraRig {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 160);
@@ -85,6 +91,10 @@ export class CameraRig {
   /** Where the picture's middle is on the floor (x, z) and how big it is. */
   readonly focus = new THREE.Vector2();
   viewShown = 10;
+  /** Stable picture height for shadow bounds and subpixel trim during a zoom. */
+  detailView = this.viewShown;
+  private gestureDelta = 0;
+  private zoomIdle = Infinity;
   private pan: [number, number] = [0, 0];
   /** The floor point followed last frame: a pan only goes as far as the picture can. */
   private followed: [number, number] = [0, 0];
@@ -98,9 +108,11 @@ export class CameraRig {
   private freeTo = { fx: 1, fy: 1, cx: 0, cy: 0 };
   private placed = false;
 
-  constructor(store: Pick<Storage, "getItem"> | undefined = storage) {
-    const saved = Number(store?.getItem(ZOOM_KEY));
-    if (Number.isFinite(saved)) this.level = Math.max(-6, Math.min(8, Math.round(saved)));
+  constructor(
+    private readonly store: Pick<Storage, "getItem"> & Partial<Pick<Storage, "setItem">> = storage,
+  ) {
+    const saved = Number(store.getItem(ZOOM_KEY));
+    if (Number.isFinite(saved)) this.level = Math.max(-6, Math.min(8, saved));
   }
 
   /** A new room: its framing, and the picture jumps to the player instead of gliding. */
@@ -142,13 +154,60 @@ export class CameraRig {
     return (base * ZOOM_STEP ** Math.max(min, Math.min(max, this.level))) / this.free.fy;
   }
 
-  /** One step in (+1) or out (-1); 0 puts the zoom back. */
-  zoom(step: 1 | -1 | 0): void {
+  /** Buttons and keys move by whole steps or reset. Gestures can move by part of a step. */
+  zoom(step: number, gesture = false): void {
+    if (!Number.isFinite(step) || (gesture && step === 0)) return;
     const { min, max } = this.range();
     const kept = Math.max(min, Math.min(max, this.level));
-    this.level = step === 0 ? 0 : Math.max(min, Math.min(max, kept + step));
-    // `storage` never throws: where localStorage is blocked the level is kept in memory for the visit.
-    storage.setItem(ZOOM_KEY, String(this.level));
+    const next = step === 0 ? 0 : Math.max(min, Math.min(max, kept + step));
+    if (next === this.level) return;
+    this.gestureDelta = gesture ? this.gestureDelta + (next - kept) : 0;
+    this.level = next;
+    this.zoomIdle = 0;
+  }
+
+  get zooming(): boolean {
+    return this.zoomIdle !== Infinity;
+  }
+
+  /** Persist once per gesture, including when leaving before the camera settles. */
+  flushZoom(): void {
+    if (!this.zooming) return;
+    this.store.setItem?.(ZOOM_KEY, String(this.level));
+    this.zoomIdle = Infinity;
+  }
+
+  private updateZoom(dtMs: number, jump: boolean): void {
+    let target = this.targetView();
+    const delta = this.gestureDelta;
+    this.gestureDelta = 0;
+    // If a reversal would still move the picture the old way, discard the unshown travel.
+    // Use the net movement of both fingers since the last frame, so a twist can't cause drift.
+    if (!jump && Math.abs(delta) > ZOOM_EPSILON && delta * (target - this.viewShown) > 0) {
+      const { base, min, max } = this.range();
+      const shown = Math.log((this.viewShown * this.free.fy) / base) / Math.log(ZOOM_STEP);
+      this.level = Math.max(min, Math.min(max, shown + delta));
+      target = this.targetView();
+    }
+
+    // Ease magnification in log space so opposite gestures cover the same distance on screen.
+    const distance = Math.abs(Math.log(target / this.viewShown));
+    if (jump || distance < ZOOM_EPSILON) this.viewShown = target;
+    else {
+      // Travel at the speed limit until the exponential ease is slower. Split a frame at
+      // that point so the same elapsed time gives the same view at different refresh rates.
+      const cruise = Math.min(dtMs, Math.max(0, distance / ZOOM_SPEED - ZOOM_EASE_MS));
+      const change = approach(cruise * ZOOM_SPEED, distance, dtMs - cruise, ZOOM_EASE_MS);
+      this.viewShown *= Math.exp(Math.sign(target - this.viewShown) * Math.min(MAX_ZOOM_DELTA, change));
+    }
+
+    if (this.zooming) {
+      this.zoomIdle += dtMs;
+      if (this.zoomIdle >= ZOOM_QUIET_MS && Math.abs(target / this.viewShown - 1) < 0.02) this.flushZoom();
+    }
+    // The existing map still covers a closer view. When pulling back, expand straight to the
+    // requested coverage before the picture outruns the shadow margin.
+    if (!this.placed || !this.zooming || this.viewShown > this.detailView * 1.1) this.detailView = target;
   }
 
   private fitNow(): number {
@@ -213,7 +272,7 @@ export class CameraRig {
         cy: approach(f.cy, to.cy, tau, 140),
       };
     }
-    this.viewShown = jump ? this.targetView() : approach(this.viewShown, this.targetView(), tau, 110);
+    this.updateZoom(dtMs, jump);
 
     this.followed = [x, z];
     const [fx, fz] = this.clamp(x + this.pan[0], z + this.pan[1]);

@@ -86,8 +86,8 @@ export const jettyRunsNorth = (map: TownMap, x: number, y: number): boolean =>
   map.at(x - 1, y) === "~" && map.at(x + 1, y) === "~";
 
 // The paving's stone, warm so the lawns and the water sit well against it.
-const SETT = ["#d9ccb0", "#cfc1a3", "#c6b797", "#d3c5a8"];
-const SETT_JOINT = "#ad9f84";
+const SETT = ["#d6c6b4", "#cdbda8", "#c2b19d", "#d2c2ad"];
+const SETT_JOINT = "#9e9186";
 const SLAB = ["#f1e8d4", "#ebe1cb", "#e5dac2"];
 const SLAB_JOINT = "#cbbea4";
 const WEAVE = ["#cdbb96", "#c2b08a", "#d4c3a0"];
@@ -102,8 +102,8 @@ const KERB = ["#e9e1cf", "#d3c9b4"];
 export function groundTexture(map: TownMap, px: number): THREE.CanvasTexture {
   const { look } = seasonLookNow();
   const l = bakedLook(look);
-  const grassColors = [seasonGrass(0, l, "#86c35e"), seasonGrass(0, l, "#80bd58")];
-  const blades = [seasonGrass(1, l), seasonGrass(2, l)];
+  const grassColors = [seasonGrass(0, l, "#70b76a"), seasonGrass(0, l, "#6bb364")];
+  const blades = [seasonGrass(1, l, "#629e59"), seasonGrass(2, l, "#99cb72")];
   const W = map.width + MARGIN * 2;
   const D = map.height + MARGIN * 2;
   // One pixel of the 2D game's 16 to a tile, never under one.
@@ -123,6 +123,17 @@ export function groundTexture(map: TownMap, px: number): THREE.CanvasTexture {
         cx < 0 || cy < 0 || cx >= W || cy >= D ? "grass" : surfaces[cy * W + cx]!;
       const soft = (s: Surface) => s === "grass" || s === "flowers";
       const paved = (s: Surface) => s === "plaza" || s === "bed";
+      // The pond has a single bed, dark under the jetty and turquoise at the banks.
+      const pond = map.find("~");
+      const xs = pond.map(([x]) => x - map.x0 + MARGIN);
+      const ys = pond.map(([, y]) => y - map.y0 + MARGIN);
+      const middle = (v: number[]) => ((Math.min(...v) + Math.max(...v) + 1) / 2) * px;
+      const bed = pond.length
+        ? g.createRadialGradient(middle(xs), middle(ys), 0, middle(xs), middle(ys), 3.5 * px)
+        : null;
+      bed?.addColorStop(0, "#1f678e");
+      bed?.addColorStop(0.65, "#269eac");
+      bed?.addColorStop(1, "#78d6c1");
 
       const leaves = (tx: number, ty: number, ox: number, oy: number, most: number) => {
         const n = Math.round(l.litter * most * hash(tx, ty, 60) * 2);
@@ -260,21 +271,18 @@ export function groundTexture(map: TownMap, px: number): THREE.CanvasTexture {
               else g.fillRect(ox + a, oy + u(1.5), len, px - u(3));
             }
           } else {
-            g.fillStyle = "#3f89c9";
+            g.fillStyle = bed ?? C.water;
             g.fillRect(ox, oy, px, px);
-            g.fillStyle = C.water;
-            g.fillRect(ox + 1, oy + 1, px - 2, px - 2);
-            // Shallows along the bank.
             around.forEach((s, side) => {
               if (s === "water" || s === "jetty") return;
-              g.fillStyle = "#8ccbee";
+              g.fillStyle = "rgba(140,244,218,0.34)";
               strip(ox, oy, side, 0, u(3));
-              g.fillStyle = "#b9e2f6";
+              g.fillStyle = "#b2f3df";
               strip(ox, oy, side, 0, u(1));
             });
             for (let i = 0; i < 4; i++) {
-              g.fillStyle = C.waterDark;
-              g.fillRect(ox + rnd() * px, oy + rnd() * px, px / 5, px / 16);
+              g.fillStyle = i % 2 ? "rgba(18,96,134,0.22)" : "rgba(159,251,231,0.23)";
+              g.fillRect(ox + rnd() * px * 0.8, oy + rnd() * px * 0.9, px / 5, px / 16);
             }
           }
         }
@@ -305,6 +313,23 @@ export function groundTexture(map: TownMap, px: number): THREE.CanvasTexture {
     },
     true,
   );
+}
+
+/** Paint soft shade beneath permanent props into the ground before its first upload. */
+export function groundShade(texture: THREE.CanvasTexture, px: number) {
+  const g = texture.image.getContext("2d")!;
+  return (x: number, z: number, rx: number, rz = rx) => {
+    g.save();
+    g.translate(x * px, z * px);
+    g.scale(rx * px, rz * px);
+    const falloff = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+    falloff.addColorStop(0, "rgba(31,28,54,0.54)");
+    falloff.addColorStop(0.52, "rgba(35,34,59,0.28)");
+    falloff.addColorStop(1, "rgba(38,41,68,0)");
+    g.fillStyle = falloff;
+    g.fillRect(-1, -1, 2, 2);
+    g.restore();
+  };
 }
 
 /**

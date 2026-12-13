@@ -264,9 +264,9 @@ class Particles {
     }
     if (snowN) {
       this.q.identity();
-      this.instanceScale.set(1, 1, 1);
       for (let i = 0; i < snowN; i++) {
         const p = this.snowPos[i]!;
+        this.instanceScale.setScalar(0.44 + (i % 5) * 0.13);
         p.y -= dt * (0.7 + (i % 5) * 0.15) * (1 + w.intensity);
         p.x += (wind.x * 0.5 + Math.sin(t * 0.9 + i) * 0.4) * dt;
         p.z += (wind.y * 0.5 + Math.cos(t * 0.8 + i * 1.7) * 0.3) * dt;
@@ -598,7 +598,7 @@ export class Fx {
   private applyLight(dark: number, warm: number, murk: number, ms: number, elevation: number): void {
     const dayHemi = fixed("#fff4e0");
     const warmHemi = fixed("#ffc89a");
-    const nightHemi = fixed("#8fa0ff");
+    const nightHemi = fixed("#879aff");
     const daySun = fixed("#fff1d6");
     const warmSun = fixed("#ff9a5c");
     const nightSun = fixed("#9fb0ff");
@@ -630,7 +630,7 @@ export class Fx {
       s.sun.color.copy(tmpSun);
       s.hemi.intensity = hemiInt;
       s.sun.intensity = sunInt;
-      s.sun.position.set(s.target.x + az * 14, sunY, s.target.z + 7);
+      s.sun.position.set(s.target.x + az * 14 - 3, sunY, s.target.z + 10);
       s.sun.target.position.copy(s.target);
       (s.scene.background as THREE.Color | null)?.copy(tmpBg);
     }

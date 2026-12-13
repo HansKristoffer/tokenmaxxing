@@ -30,6 +30,7 @@ import { canvasTexture, glass, Model, painted, seeded, textureCap, ticks, toon }
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_SPECS, type ShopId } from "../shops/catalog.ts";
 import { ICE } from "./cold3d.ts";
 import {
+  groundShade,
   groundTexture,
   hash,
   jettyRunsNorth,
@@ -188,10 +189,12 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     return painted(t);
   };
   const [alongX, alongZ] = [edge(depth), edge(width)];
+  const groundMap = groundTexture(map, px);
+  const shade = groundShade(groundMap, px);
   const ground = new THREE.Mesh(new THREE.BoxGeometry(width, SLAB_DEPTH, depth), [
     alongX,
     alongX,
-    painted(groundTexture(map, px)),
+    painted(groundMap),
     toon("#4f3727"),
     alongZ,
     alongZ,
@@ -214,6 +217,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
   /** A tree for the season; a broadleaf's crown is where leaves fall from. */
   const plant = (species: Species, seed: number, size: number, x: number, z: number, y = 0) => {
     add(seasonalTree(species, seed, size, season), x, z).position.y = y;
+    shade(x, z, size * (species === "oak" ? 1.35 : 0.96));
     if (species !== "pine") canopies.push([x, y + 1.35 * size * (species === "oak" ? 1.6 : 1), z]);
   };
   const doors: TownDoor[] = [];
@@ -264,6 +268,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
           break;
         }
         case "^":
+          shade(cx, cz, 0.82, 0.66);
           if (surface === "plaza") add(hedge(0.96, 0.62, 0.5, hedgeGreen), cx, cz);
           else add(bush(Math.floor(r * 1e6), hedgeGreen), cx, cz, 0, 1.3);
           break;
@@ -271,34 +276,41 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
           if (surface === "jetty") jetties.push([cx, cz, jettyRunsNorth(map, tx, ty)]);
           break;
         case "L":
+          shade(cx, cz, 0.62);
           add(lanternPillar(), cx, cz);
           break;
         case "B": {
           // Benches face the fountain square-on, along whichever axis it lies further.
           const [dx, dz] = fountains.length ? [fountainX - cx, fountainZ - cz] : [0, 1];
+          const across = Math.abs(dx) > Math.abs(dz);
           let turn = 0;
-          if (Math.abs(dx) > Math.abs(dz)) turn = (Math.sign(dx) * Math.PI) / 2;
+          if (across) turn = (Math.sign(dx) * Math.PI) / 2;
           else if (dz < 0) turn = Math.PI;
           add(parkBench(), cx, cz, turn);
+          shade(cx, cz, across ? 0.54 : 0.96, across ? 0.96 : 0.54);
           seats.push({ at: [cx + Math.sin(turn) * 0.05, cz + Math.cos(turn) * 0.05], y: 0.38, turn });
           break;
         }
         case "N":
           add(boards.leaderboard, cx, cz + 0.2);
+          shade(cx, cz + 0.2, 1, 0.45);
           break;
         case "★":
           add(boards.stars, cx, cz + 0.2);
+          shade(cx, cz + 0.2, 0.81, 0.45);
           break;
         case "K":
           add(boards.chalkboard, cx, cz);
           break;
         case "o":
+          shade(cx, cz, 0.96);
           add(coffeeStand(), cx, cz + 0.1);
           break;
         case WINDMILL:
           if (map.at(tx - 1, ty) !== ch && map.at(tx, ty - 1) !== ch) mills.push([tx, ty]);
           break;
         case "G":
+          shade(cx, cz + 0.25, 1.26, 0.78);
           add(dungeonGate(), cx, cz + 0.25);
           doors.push({ id: "dungeon", kind: "dungeon", label: "Raid dungeon", tile: [tx, ty], at: [cx, cz] });
           break;
@@ -323,7 +335,10 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     }
 
   // The fountain, over its 2x2 tiles.
-  if (fountains.length) add(grandFountain(), fountainX, fountainZ, 0, 0.66);
+  if (fountains.length) {
+    add(grandFountain(), fountainX, fountainZ, 0, 0.66);
+    shade(fountainX, fountainZ, 1.7);
+  }
 
   // The beds in the square's paving, in bloom from spring to autumn.
   for (const [x, z, seed] of beds) add(flowerBed(seed, season.dormant), x, z);
@@ -390,13 +405,22 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
 
   // The pond: shallow water with a sparkle that drifts, a rim of stones, lily pads.
   if (water.length) {
-    const glint = canvasTexture(64, 64, (c) => {
-      const rnd = seeded(8);
-      for (let i = 0; i < 14; i++) {
-        c.fillStyle = "rgba(255,255,255,0.7)";
-        c.fillRect(Math.floor(rnd() * 60), Math.floor(rnd() * 64), 3 + Math.floor(rnd() * 5), 1);
-      }
-    });
+    const glint = canvasTexture(
+      128,
+      128,
+      (c) => {
+        const rnd = seeded(8);
+        for (let i = 0; i < 48; i++) {
+          const x = Math.floor(rnd() * 112);
+          const y = Math.floor(rnd() * 124);
+          const w = 3 + Math.floor(rnd() * 9);
+          c.fillStyle = i % 4 ? "rgba(155,255,240,0.48)" : "rgba(255,255,252,0.9)";
+          c.fillRect(x, y, w, 1.5);
+          c.fillRect(x + w - 2, y + 1.5, 4, 1);
+        }
+      },
+      true,
+    );
     glint.wrapS = THREE.RepeatWrapping;
     glint.wrapT = THREE.RepeatWrapping;
     const mat = new THREE.MeshBasicMaterial({
@@ -405,8 +429,8 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       depthWrite: false,
       opacity: 0.8,
     });
-    ticks.push((t) => glint.offset.set((t * 0.05) % 1, (t * 0.02) % 1));
-    const sheet = glass("#58a9e2", 0.55);
+    ticks.push((t) => glint.offset.set((t * 0.012) % 1, Math.sin(t * 0.55) * 0.014));
+    const sheet = glass("#3db6cd", 0.28);
     for (const [x, z] of water) {
       const waterTile = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sheet);
       waterTile.rotation.x = -Math.PI / 2;
@@ -426,6 +450,14 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       mat,
     );
     glints.position.set(cx, 0, cz);
+    // A continuous reflection across the pond, with ripples parallel to the default screen horizon.
+    const vertices = glints.geometry.getAttribute("position");
+    const reflection = glints.geometry.getAttribute("uv");
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i);
+      const z = vertices.getZ(i);
+      reflection.setXY(i, (x - z) / 4.5, (x + z) / 4.5);
+    }
     glints.renderOrder = 1;
     g.add(glints);
     // Ice, below freezing (`cold3d.ts`): a pale sheet over the water with glare and cracks. The sparkle is gone under it.
@@ -525,6 +557,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     const [ix, iy] = inn;
     const [cx] = toWorld(ix, iy);
     add(tavernBuilding(), cx, wz(iy) + 0.4);
+    shade(cx, wz(iy) - 0.9, 4.8, 2.45);
     doors.push({ id: "inn", kind: "inn", label: "The Tavern", tile: [ix, iy], at: toWorld(ix, iy) });
   }
 
@@ -536,6 +569,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     const model = companyHouse(tier, c?.name ?? "Vacant", c?.brand ?? null);
     const [cx] = toWorld(dx, dy);
     add(model, cx, wz(dy) + 0.25);
+    shade(cx, wz(dy) - 1, tier >= 4 ? 4.75 : 3.6, 2.4);
     houses.set(plot, model);
     doors.push({
       id: `hq:${plot}`,

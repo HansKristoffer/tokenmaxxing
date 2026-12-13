@@ -9,7 +9,7 @@ import { type Brand, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { light } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "../kit/kit.ts";
+import { canvasTexture, glow, Model, painted, seeded, ticks, tint, toon } from "../kit/kit.ts";
 import { bush, hedge, mailbox, nightGlow } from "./props.ts";
 
 interface Style {
@@ -121,6 +121,42 @@ function roofLogo(
   roof.add(board);
 }
 
+/** A single sheet of overlapping shingles, tinted by each company's roof colour. */
+let shingles: THREE.CanvasTexture | undefined;
+function roofTiles(): THREE.CanvasTexture {
+  if (shingles) return shingles;
+  shingles = canvasTexture(
+    128,
+    96,
+    (g) => {
+      const rnd = seeded(47);
+      g.fillStyle = "#ababab";
+      g.fillRect(0, 0, 128, 96);
+      for (let y = 0; y < 96; y += 16) {
+        const offset = y % 32 ? -8 : 0;
+        for (let i = 0; i < 8; i++) {
+          const x = offset + i * 16;
+          const tone = 219 + Math.floor(rnd() * 32);
+          const tile = (left: number) => {
+            g.fillStyle = `rgb(${tone},${tone},${tone})`;
+            g.fillRect(left, y + 1, 15, 14);
+            g.fillStyle = "rgba(0,0,0,0.11)";
+            g.fillRect(left, y + 1, 15, 3);
+            g.fillStyle = "#ffffff";
+            g.fillRect(left + 1, y + 14, 13, 1);
+          };
+          tile(x);
+          if (x < 0) tile(x + 128);
+        }
+      }
+    },
+    true,
+  );
+  shingles.wrapS = THREE.RepeatWrapping;
+  shingles.userData.shared = true;
+  return shingles;
+}
+
 /** A gable roof over a `w`×`d` house with eaves at `y`; the ridge runs along x. Returns the rise. */
 function gableRoof(m: Model, w: number, d: number, y: number, color: string, gable: string): number {
   const half = d / 2 + 0.2;
@@ -132,23 +168,31 @@ function gableRoof(m: Model, w: number, d: number, y: number, color: string, gab
   shape.lineTo(-half, 0);
   const geo = new THREE.ExtrudeGeometry(shape, { depth: w + 0.3, bevelEnabled: false });
   geo.translate(0, 0, -(w + 0.3) / 2);
-  const mesh = new THREE.Mesh(geo, toon(color));
+  // The two slopes share the same rise. Run the courses along the ridge and meet the eaves on a full row.
+  const position = geo.getAttribute("position");
+  const normal = geo.getAttribute("normal");
+  const uv = geo.getAttribute("uv");
+  for (let i = 0; i < position.count; i++) {
+    if (normal.getY(i) > 0) uv.setXY(i, position.getZ(i) / 3.2, position.getY(i) / rise);
+    else uv.setXY(i, 0.06, 0.08);
+  }
+  const mesh = new THREE.Mesh(geo, painted(roofTiles(), color));
   mesh.rotation.y = Math.PI / 2;
   mesh.position.y = y;
   mesh.castShadow = mesh.receiveShadow = true;
   m.add(mesh);
-  m.box([w + 0.36, 0.08, 0.14], tint(color, -0.25), [0, y + rise - 0.04, 0], 0.03);
-  // Shingle courses on both slopes.
+  const trim = tint(color, -0.36);
+  m.box([w + 0.44, 0.12, 0.16], trim, [0, y + rise - 0.055, 0], 0.025);
   for (const s of [-1, 1]) {
-    for (const f of [0.3, 0.55, 0.8]) {
-      const c = m.box(
-        [w + 0.3, 0.025, 0.04],
-        tint(color, -0.18),
-        [0, y + rise * (1 - f) + 0.008, s * half * f],
-        0.005,
+    m.box([w + 0.38, 0.09, 0.1], trim, [0, y - 0.055, s * (half - 0.025)], 0.01);
+    for (const end of [-1, 1]) {
+      const edge = m.box(
+        [0.075, 0.1, Math.hypot(half, rise)],
+        trim,
+        [end * (w / 2 + 0.18), y + rise / 2 - 0.075, (s * half) / 2],
+        0,
       );
-      c.rotation.x = s * Math.atan(rise / half);
-      c.userData.detailSize = 0.025;
+      edge.rotation.x = s * Math.atan(rise / half);
     }
   }
   const end = new THREE.Shape();
@@ -505,7 +549,7 @@ export function tavernBuilding(): Model {
   m.name = "building:inn";
   const [w, d, h] = [6.8, 3.2, 1.9];
   const wall = "#e9d7b5";
-  const roofC = "#4f9b6a";
+  const roofC = "#408868";
   m.box([w + 0.2, 0.22, d + 0.2], C.stone, [0, 0, -d / 2], 0.02);
   m.box([w, h - 0.22, d], wall, [0, 0.22, -d / 2], 0.02);
   // Timber framing.
@@ -524,7 +568,7 @@ export function tavernBuilding(): Model {
   windowOn(side, 0, 0.7, C.woodDark);
   const west = m.part([-w / 2, 0, -d / 2], -Math.PI / 2);
   windowOn(west, 0, 0.7, C.woodDark);
-  // The double door, arched, with a lit lantern each side.
+  // The double door, with a lit lantern each side and a timber lintel behind the sign.
   const door = m.part([0, 0.22, 0.02]);
   door.box([1.3, 1.25, 0.08], C.woodDark, [0, 0, 0], 0.03);
   for (const x of [-0.31, 0.31]) {
@@ -532,7 +576,7 @@ export function tavernBuilding(): Model {
     door.box([0.36, 0.4, 0.02], C.woodLight, [x, 0.55, 0.07], 0.01);
     door.ball(0.03, "#e9b73d", [x > 0 ? -0.07 : 0.07, 0.55, 0.1]);
   }
-  door.cyl(0.65, 0.08, C.woodDark, [0, 1.2, 0], 0.65, 3);
+  door.box([1.54, 0.12, 0.16], C.woodDark, [0, 1.18, 0.035], 0.015);
   door.box([1.7, 0.12, 0.5], C.stoneLight, [0, 0, 0.18], 0.02);
   for (const x of [-1.05, 1.05]) {
     m.box([0.05, 0.18, 0.05], C.metal, [x, 1.02, 0.1]);
@@ -558,8 +602,8 @@ export function tavernBuilding(): Model {
     },
     true,
   );
-  m.box([1.9, 0.38, 0.066], "#3a2a1c", [0, h - 0.72, 0.033], 0.02);
-  m.plane(1.84, 0.36, glow("#fff", sign), [0, h - 0.72 + 0.19, 0.07]);
+  m.box([2.12, 0.46, 0.12], "#3a2a1c", [0, h - 0.58, 0.16], 0.025);
+  m.plane(2.06, 0.42, glow("#fff", sign), [0, h - 0.35, 0.23]);
   const hang = m.part([2.05, h - 0.35, 0.3]);
   hang.box([0.04, 0.04, 0.5], C.woodDark, [0, 0.1, -0.2]);
   const swing = hang.part([0, 0, 0]);
@@ -568,14 +612,16 @@ export function tavernBuilding(): Model {
   swing.box([0.1, 0.05, 0.07], C.white, [-0.04, -0.2, 0.04]);
   ticks.push((time) => (swing.rotation.z = Math.sin(time * 1.6) * 0.08));
   // The chimney, with smoke.
-  m.box([0.45, 1.1, 0.45], "#a36a50", [-2.3, h, -d / 2 - 0.5], 0.03);
-  m.box([0.55, 0.08, 0.55], "#7a4a38", [-2.3, h + 1.1, -d / 2 - 0.5], 0.02);
-  const puffs = [0, 1, 2].map(() => m.ball(0.14, "#f1efe9", [-2.3, h + 1.3, -d / 2 - 0.5], [1, 0.8, 1], 8));
+  const chimney = m.part([-2.3, h, -d / 2 + 0.6]);
+  chimney.box([0.45, 1.72, 0.45], "#a36a50", [0, 0, 0], 0.03);
+  chimney.box([0.55, 0.12, 0.55], "#7a4a38", [0, 1.62, 0], 0.02);
+  chimney.box([0.34, 0.02, 0.34], "#3a2a1c", [0, 1.74, 0], 0);
+  const puffs = [0, 1, 2].map(() => chimney.ball(0.14, "#f1efe9", [0, 1.85, 0], [1, 0.8, 1], 8));
   ticks.push((time) => {
     puffs.forEach((p, i) => {
       const f = (time * 0.3 + i / 3) % 1;
-      p.position.set(-2.3 + f * 0.5, h + 1.3 + f * 1.1, -d / 2 - 0.5);
-      p.scale.setScalar(0.7 + f * 1.1);
+      p.position.set(f * 0.55, 1.85 + f * 1.1, 0);
+      p.scale.setScalar(0.6 + Math.sin(f * Math.PI) * 0.65 - f * 0.6);
     });
   });
   // Barrels and a bench by the door.
