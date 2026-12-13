@@ -11,6 +11,7 @@ import { Fx, meltSnow } from "../town/fx3d.ts";
 import { isPropsNight } from "../town/props.ts";
 import { disposeObject } from "./dispose.ts";
 import type { Pipeline } from "./pipeline.ts";
+import type { CameraRig } from "./rig.ts";
 import { PlayerOcclusion, seeThrough } from "./seethrough.ts";
 
 const ROOM_BACKGROUND = "#1b1f2a";
@@ -142,24 +143,19 @@ export class RoomStage {
   }
 
   /**
-   * Once a frame. `focus` is the player's spot; `viewHeight` the camera's picture height. Outdoors this runs
-   * the sky and returns how dark it is (0 day, 1 night) for the composite's exposure.
+   * Outdoors this runs the sky and returns how dark it is for the composite's exposure.
+   * Weather follows the picture continuously, while the shadow box follows its stable detail scale.
    */
-  update(
-    dt: number,
-    t: number,
-    focus: THREE.Vector2,
-    viewHeight: number,
-    camera: THREE.OrthographicCamera,
-  ): number {
+  update(dt: number, t: number, rig: CameraRig): number {
+    const { focus, camera } = rig;
     this.target.set(focus.x, 0, focus.y);
-    this.setReach(Math.max(12, Math.min(34, viewHeight * 1.4)));
+    this.setReach(Math.max(12, Math.min(34, rig.detailView * 1.4)));
     if (this.fx) {
       if (!this.settled) {
         this.settled = true;
         this.fx.settle(t, camera);
       }
-      this.fx.spread = Math.max(1, Math.min(2.4, viewHeight / 12));
+      this.fx.spread = Math.max(1, Math.min(2.4, rig.viewShown / 12));
       this.fx.update(dt, t, camera);
       this.darkness = this.fx.clockDark();
     } else {

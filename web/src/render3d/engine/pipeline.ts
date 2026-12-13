@@ -38,7 +38,7 @@ type RenderStyle = "classic" | "voxel";
     const original = chunk.slice(at, end);
     const lookup = (n: number) =>
       `getShadow( directionalShadowMap[ ${n} ], directionalLightShadows[ ${n} ].shadowMapSize, directionalLightShadows[ ${n} ].shadowIntensity, directionalLightShadows[ ${n} ].shadowBias, directionalLightShadows[ ${n} ].shadowRadius, vDirectionalShadowCoord[ ${n} ] )`;
-    // Five live texels cover about the same area as nine static texels at twice the resolution.
+    // The live map has larger texels, so its tent needs fewer pairs for a similar penumbra.
     const live = `dynShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, vDirectionalShadowCoord[ 1 ] )`;
     const patched = `#if NUM_DIR_LIGHT_SHADOWS > 1
 		#if UNROLLED_LOOP_INDEX == 0
@@ -54,7 +54,7 @@ float dynShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 	shadowCoord.xyz /= shadowCoord.w;
 	shadowCoord.z += shadowBias;
 	bool inside = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0 && shadowCoord.z <= 1.0;
-	return inside ? mix( 1.0, pcfTent( shadowMap, shadowMapSize, shadowCoord.xyz, 3 ), shadowIntensity ) : 1.0;
+	return inside ? mix( 1.0, pcfTent( shadowMap, shadowMapSize, shadowCoord.xyz, 2 ), shadowIntensity ) : 1.0;
 }
 #endif
 `;
@@ -62,8 +62,8 @@ float dynShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 }
 
 /**
- * Deterministic tent PCF avoids screen-space noise. Nine static texels or five live texels blend shadow edges;
- * pairing adjacent comparisons into bilinear taps needs 25 or 9 reads, respectively.
+ * Deterministic tent PCF avoids screen-space noise. Pair adjacent comparisons into bilinear taps.
+ * Keep the filter narrow so contact shadows still meet feet and thin posts at town scale.
  */
 {
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
@@ -84,11 +84,9 @@ float dynShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 			float width = float( pairs );
 			vec2 b = ( base + 0.5 ) / size;
 			float sum = 0.0;
-			for ( int y = 0; y < 5; y++ ) {
-				if ( y >= pairs ) break;
+			for ( int y = 0; y < pairs; y++ ) {
 				vec2 ty = tentPair( 2.0 * float( y ) - width + 1.0, s.y, width );
-				for ( int x = 0; x < 5; x++ ) {
-					if ( x >= pairs ) break;
+				for ( int x = 0; x < pairs; x++ ) {
 					vec2 tx = tentPair( 2.0 * float( x ) - width + 1.0, s.x, width );
 					sum += tx.y * ty.y * texture( map, vec3( b + vec2( tx.x, ty.x ) / size, c.z ) );
 				}
@@ -96,7 +94,7 @@ float dynShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 			return sum / ( width * width * width * width );
 		}
 		`;
-    THREE.ShaderChunk.shadowmap_pars_fragment = `${chunk.slice(0, head)}${tents}${chunk.slice(head, from)}shadow = pcfTent( shadowMap, shadowMapSize, shadowCoord.xyz, 5 );${chunk.slice(to + "* 0.2;".length)}`;
+    THREE.ShaderChunk.shadowmap_pars_fragment = `${chunk.slice(0, head)}${tents}${chunk.slice(head, from)}shadow = pcfTent( shadowMap, shadowMapSize, shadowCoord.xyz, 3 );${chunk.slice(to + "* 0.2;".length)}`;
   }
 }
 
@@ -192,7 +190,6 @@ vec2 slope(vec2 uv, float d) {
 const VOXEL_FRAGMENT = /* glsl */ `
 ${AO_COMMON}
 uniform sampler2D tColor;
-uniform float pxPerUnit;
 uniform sampler2D tAo;
 uniform vec2 aoSize;
 uniform float aoOn;
@@ -203,7 +200,6 @@ uniform vec3 skyTop;
 uniform vec3 skyHor;
 uniform float gradient;
 uniform float exposure;
-uniform float night;
 uniform float grade;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -214,7 +210,6 @@ vec3 aces(vec3 x) {
 void main() {
   float d = depthAt(vUv);
   bool bg = d > span * 0.999;
-  vec2 px = 1.0 / texel;
   // Tilt-shift: blur grows toward the top and bottom of the frame.
   float off = max(0.0, abs(vUv.y - 0.5) - 0.28) * 2.0;
   float br = tilt * off * off * 5.0;
@@ -232,13 +227,13 @@ void main() {
   } else {
     // Ambient occlusion comes from its own (smaller) pass: a depth-aware blend of the four nearest samples.
     float ao = 1.0;
+    vec3 glow = vec3(0.0);
     if (aoOn > 0.5) {
       vec2 p = vUv * aoSize - 0.5;
       vec2 i0 = floor(p);
       vec2 f = p - i0;
       vec2 centerUv = snap(vUv);
-      float centerDepth = depthAt(centerUv);
-      vec2 surfaceSlope = slope(centerUv, centerDepth);
+      vec2 surfaceSlope = slope(centerUv, d);
       float acc = 0.0;
       float wsum = 0.0;
       for (int j = 0; j < 4; j++) {
@@ -246,18 +241,21 @@ void main() {
         vec2 uvc = (i0 + o + 0.5) / aoSize;
         float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
         vec2 sampleUv = snap(uvc);
-        float dz = depthAt(sampleUv) - centerDepth - dot(surfaceSlope, (sampleUv - centerUv) / texel);
+        vec4 light = texture2D(tAo, uvc);
+        glow += light.gba * w;
+        float dz = depthAt(sampleUv) - d - dot(surfaceSlope, (sampleUv - centerUv) / texel);
         w *= 1.0 / (0.03 + dz * dz * 40.0) + 1e-4;
-        acc += texture2D(tAo, uvc).r * w;
+        acc += light.r * w;
         wsum += w;
       }
       ao = acc / wsum;
     }
     float lum = dot(color, vec3(0.299, 0.587, 0.114));
-    ao = mix(ao, 1.0, smoothstep(0.8, 1.2, lum) * 0.6);
-    color *= ao * mix(vec3(1.0), vec3(0.95, 1.0, 1.08), 1.0 - ao);
+    ao = mix(ao, 1.0, smoothstep(0.9, 1.5, lum) * 0.45);
+    color *= ao * mix(vec3(1.0), vec3(0.86, 0.94, 1.12), 1.0 - ao);
+    color += glow * 0.44;
     // Atmospheric depth haze toward the sky colour.
-    float hz = haze * smoothstep(span * 0.30, span * 0.95, d);
+    float hz = haze * smoothstep(span * 0.35, span * 0.55, d);
     color = mix(color, hazeColor, hz);
   }
   // Grade: exposure, filmic curve, a touch of saturation, warm lights and cool shadows.
@@ -265,8 +263,9 @@ void main() {
   if (grade > 0.5) {
     color = aces(color);
     float l = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    color = mix(vec3(l), color, 1.14);
-    color *= mix(vec3(0.94, 0.98, 1.06), vec3(1.05, 1.0, 0.94), smoothstep(0.15, 0.75, l));
+    color = mix(vec3(l), color, 1.055);
+    color *= mix(vec3(0.92, 0.97, 1.08), vec3(1.045, 1.0, 0.96), smoothstep(0.13, 0.76, l));
+    color += vec3(0.009, 0.011, 0.024) * (1.0 - l) * (1.0 - l);
     vec2 q = vUv - 0.5;
     color *= 1.0 - dot(q, q) * 0.45;
   } else {
@@ -287,11 +286,13 @@ uniform float pxPerUnit;
 uniform int aoSamples;
 uniform float aoRadius;
 uniform float aoStrength;
+uniform sampler2D tColor;
+uniform float glowStrength;
 
 void main() {
   vec2 uv = snap(vUv);
   float d = depthAt(uv);
-  if (d > span * 0.999) { gl_FragColor = vec4(1.0); return; }
+  if (d > span * 0.999) { gl_FragColor = vec4(1.0, 0.0, 0.0, 0.0); return; }
   vec2 s = slope(uv, d);
   vec3 normal = normalize(vec3(s * pxPerUnit, 1.0));
   // Capped in pixels: zoomed in, a unit is over a hundred of them, and the few taps a pixel takes leave clouds.
@@ -302,7 +303,7 @@ void main() {
     float f = (float(i) + 0.5) / float(aoSamples);
     float a = (float(i) + 0.5) * 2.399963;
     // Rounded to the pixel the depth read lands in: a steep plane's half-pixel error would read as occlusion.
-    vec2 o = floor(vec2(cos(a), sin(a)) * R * sqrt(f) + 0.5);
+    vec2 o = floor(vec2(cos(a), sin(a)) * R * mix(f, sqrt(f), 0.4) + 0.5);
     float ds = depthAt(uv + o * texel);
     // Measure proximity in view space: raised furniture must not leave an AO copy on distant floor pixels.
     vec3 delta = vec3(o / pxPerUnit, d - ds);
@@ -312,7 +313,16 @@ void main() {
     occ += facing * nearby;
   }
   occ /= float(aoSamples);
-  gl_FragColor = vec4(vec3(1.0 - clamp(occ * aoStrength, 0.0, 0.85)), 1.0);
+  // Keep the bright parts of lamps and windows in the spare channels of the AO buffers.
+  vec3 glow = vec3(0.0);
+  if (glowStrength > 0.0) {
+    vec3 light = texture2D(tColor, vUv).rgb;
+    float lum = dot(light, vec3(0.2126, 0.7152, 0.0722));
+    // Coloured light blooms, white lettering and drifting snow stay crisp.
+    float chroma = max(max(light.r, light.g), light.b) - min(min(light.r, light.g), light.b);
+    glow = min(light, vec3(1.0)) * smoothstep(0.28, 0.72, lum) * smoothstep(0.06, 0.28, chroma) * glowStrength;
+  }
+  gl_FragColor = vec4(1.0 - clamp(occ * aoStrength, 0.0, 0.8), glow);
 }
 `;
 
@@ -327,10 +337,12 @@ uniform vec2 blurStep;
 void main() {
   vec2 uv = snap(vUv);
   float d = depthAt(uv);
-  if (d > span * 0.999) { gl_FragColor = vec4(1.0); return; }
+  if (d > span * 0.999) { gl_FragColor = vec4(1.0, 0.0, 0.0, 0.0); return; }
   vec2 s = slope(uv, d);
   float acc = 0.0;
   float wsum = 0.0;
+  vec3 glow = vec3(0.0);
+  float glowSum = 0.0;
   for (int j = -3; j <= 3; j++) {
     float offset = float(j);
     vec2 at = vUv + offset * blurStep;
@@ -338,10 +350,14 @@ void main() {
     float dz = depthAt(su) - d - dot(s, (su - uv) / texel);
     float spatial = exp(-offset * offset / 4.5);
     float w = spatial / (0.02 + dz * dz * 40.0);
-    acc += texture2D(tAo, at).r * w;
+    vec4 light = texture2D(tAo, at);
+    // The light can spread across a silhouette. Only the occlusion is depth-weighted.
+    glow += light.gba * spatial;
+    glowSum += spatial;
+    acc += light.r * w;
     wsum += w;
   }
-  gl_FragColor = vec4(vec3(acc / wsum), 1.0);
+  gl_FragColor = vec4(acc / wsum, glow / glowSum);
 }
 `;
 
@@ -375,8 +391,8 @@ export interface PipelineOptions {
   grade: boolean;
 }
 
-const HEMI_SKY = new THREE.Color("#b9d6ff");
-const HEMI_GROUND = new THREE.Color("#b89a78");
+const HEMI_SKY = new THREE.Color("#aacdff");
+const HEMI_GROUND = new THREE.Color("#bc9691");
 const SUN_WARM = new THREE.Color("#ffd9a8");
 
 interface LightRef {
@@ -563,7 +579,6 @@ export class Pipeline {
           tDepth: { value: null },
           texel: { value: new THREE.Vector2() },
           span: { value: 1 },
-          pxPerUnit: { value: 40 },
           tAo: { value: null },
           aoSize: { value: new THREE.Vector2(1, 1) },
           aoOn: { value: 0 },
@@ -574,7 +589,6 @@ export class Pipeline {
           skyHor: { value: this.skyHor },
           gradient: { value: 0 },
           exposure: { value: 1 },
-          night: { value: 0 },
           grade: { value: 1 },
         },
       }),
@@ -588,6 +602,8 @@ export class Pipeline {
         depthWrite: false,
         uniforms: {
           tDepth: { value: null },
+          tColor: { value: null },
+          glowStrength: { value: 0 },
           texel: { value: new THREE.Vector2() },
           span: { value: 1 },
           pxPerUnit: { value: 40 },
@@ -1013,11 +1029,11 @@ export class Pipeline {
       if (e.hemi) {
         const hemi = l as THREE.HemisphereLight;
         e.ground.copy(hemi.groundColor);
-        hemi.color.lerp(HEMI_SKY, 0.4);
+        hemi.color.lerp(HEMI_SKY, 0.56 - 0.34 * this.night);
         hemi.groundColor.lerp(HEMI_GROUND, 0.5);
         hemi.intensity = e.intensity * 0.6;
       } else if (l === sun) {
-        l.color.lerp(SUN_WARM, 0.35);
+        l.color.lerp(SUN_WARM, 0.28 * (1 - this.night));
         l.intensity = e.intensity * 1.4;
       }
     }
@@ -1026,7 +1042,7 @@ export class Pipeline {
       const sh = sun.shadow;
       sun.userData.classic ??= { size: sh.mapSize.x, radius: sh.radius, bias: sh.bias };
       sh.radius = o.shadowSize >= 2048 ? 4 : 2;
-      sh.bias = -0.0006;
+      sh.bias = -0.00032;
       if (this.fill.parent !== scene) {
         this.restoreFillScene();
         scene.add(this.fill, this.fill.target);
@@ -1063,11 +1079,13 @@ export class Pipeline {
     if (this.ao) {
       const a = this.aoQuad.material.uniforms;
       a.tDepth!.value = this.vox!.depthTexture;
+      a.tColor!.value = this.vox!.texture;
+      a.glowStrength!.value = o.grade ? THREE.MathUtils.smoothstep(this.night, 0.32, 0.85) : 0;
       a.texel!.value.set(1 / lw, 1 / lh);
       a.span!.value = span;
       a.pxPerUnit!.value = lw / ((camera.right - camera.left) / camera.zoom);
       a.aoSamples!.value = o.aoSamples;
-      a.aoStrength!.value = this.night > 0.5 ? 1.0 : 1.3;
+      a.aoStrength!.value = 2.45 - 0.75 * this.night;
       r.setRenderTarget(this.aoRaw!);
       r.render(this.aoQuad, this.quadCamera);
       const b = this.aoBlurQuad.material.uniforms;
@@ -1087,9 +1105,9 @@ export class Pipeline {
     u.span!.value = span;
     u.aoOn!.value = this.ao ? 1 : 0;
     u.tilt!.value = o.tilt ? 1 : 0;
-    u.haze!.value = scene.userData.noHaze || !o.haze ? 0 : 0.3;
+    u.haze!.value = scene.userData.noHaze || !o.haze ? 0 : 0.2;
     u.gradient!.value = this.gradient ? 1 : 0;
-    u.exposure!.value = this.night > 0.5 ? 1.5 : 1.05;
+    u.exposure!.value = 0.96 + 0.47 * this.night;
     u.grade!.value = o.grade ? 1 : 0;
     r.setRenderTarget(null);
     r.clear();
@@ -1142,7 +1160,13 @@ export class Pipeline {
     this.fillScene = null;
   }
 
-  render(scene: THREE.Scene, camera: THREE.OrthographicCamera, w: number, h: number): void {
+  render(
+    scene: THREE.Scene,
+    camera: THREE.OrthographicCamera,
+    w: number,
+    h: number,
+    detailView?: number,
+  ): void {
     // World matrices once per frame: the shadow passes run before the renderer's own update would, and need them fresh.
     camera.layers.enable(STATIC_LAYER);
     this.look(scene, camera, w);
@@ -1150,7 +1174,7 @@ export class Pipeline {
     const auto = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
     try {
-      this.draw(scene, camera, w, h);
+      this.draw(scene, camera, w, h, detailView ? h / detailView : view.pxPerUnit);
     } finally {
       scene.matrixWorldAutoUpdate = auto;
     }
@@ -1244,7 +1268,13 @@ export class Pipeline {
     scene.userData.splitReady = true;
   }
 
-  private draw(scene: THREE.Scene, camera: THREE.OrthographicCamera, w: number, h: number): void {
+  private draw(
+    scene: THREE.Scene,
+    camera: THREE.OrthographicCamera,
+    w: number,
+    h: number,
+    detailPx: number,
+  ): void {
     const r = this.renderer;
     this.frameNo++;
     if (scene !== this.lastScene) this.frameNo = 0;
@@ -1256,7 +1286,7 @@ export class Pipeline {
       thawAll(mode);
     }
     syncBaked(scene, mode);
-    updateDetails(scene, view.pxPerUnit);
+    updateDetails(scene, detailPx);
     if (this.style === "voxel") {
       // Only when something was added since: swapping geometries is not free, and the scene is mostly still.
       if (!scene.userData.blocky || scene.userData.blockEpoch !== sceneEpoch()) {

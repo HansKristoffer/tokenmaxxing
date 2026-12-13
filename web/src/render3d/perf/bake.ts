@@ -212,6 +212,8 @@ function snapshot(root: THREE.Object3D, meshes: THREE.Mesh[]): Snap {
   root.updateMatrixWorld(true);
   const m = new Float32Array(meshes.length * 16);
   const state: string[] = [];
+  // Many pieces share a paint. Read it once per sample, as the next tick can change it in place.
+  const paints = new Map<THREE.Material, string>();
   // Relative to the root: a rigid root (a wall) may itself move, what is inside must not.
   inv.copy(root.matrixWorld).invert();
   meshes.forEach((mesh, i) => {
@@ -219,7 +221,13 @@ function snapshot(root: THREE.Object3D, meshes: THREE.Mesh[]): Snap {
     // A night glow's swap of materials is batched as a day and a night copy (`layerOf`): sampling the hours must not
     // count it as moving, or every lamp and window in town stays out of the batches.
     const glow = mesh.userData.nightGlow as NightGlow | undefined;
-    state.push(`${mesh.visible}|${matState(glow ? glow.day : (mesh.material as THREE.Material))}`);
+    const mat = glow ? glow.day : (mesh.material as THREE.Material);
+    let key = paints.get(mat);
+    if (key === undefined) {
+      key = matState(mat);
+      paints.set(mat, key);
+    }
+    state.push(mesh.visible ? key : `hidden|${key}`);
   });
   return { m, state };
 }
@@ -274,11 +282,12 @@ function prepared(
   matrix: THREE.Matrix4,
   color?: THREE.Color,
 ): THREE.BufferGeometry {
-  const g = src.clone();
-  // A source's own colours go when the batch brings its colours in, and stay when it does not.
-  for (const k of Object.keys(g.attributes)) {
-    const isKept = k === "position" || k === "normal" || k === "uv" || (k === "color" && !color);
-    if (!isKept) g.deleteAttribute(k);
+  // Cloning a primitive builds its default shape before replacing it. Copy only the buffers the batch uses.
+  const g = new THREE.BufferGeometry();
+  if (src.index) g.setIndex(src.index.clone());
+  for (const key of ["position", "normal", "uv", "color"]) {
+    const attr = src.getAttribute(key);
+    if (attr && !(key === "color" && color)) g.setAttribute(key, attr.clone());
   }
   if (!g.getAttribute("uv")) {
     g.setAttribute(
@@ -287,7 +296,6 @@ function prepared(
     );
   }
   if (!g.getAttribute("normal")) g.computeVertexNormals();
-  g.clearGroups();
   if (color) {
     const n = g.getAttribute("position").count;
     const c = new Float32Array(n * 3);
@@ -636,25 +644,22 @@ export class BakedLayer {
         if (a.detail === b.detail) return 0;
         return (b.detail || Infinity) - (a.detail || Infinity);
       });
-      const indexed = grp.parts.every((p) => p.geometry.index);
-      const flat = grp.parts.map(({ geometry }) =>
-        indexed || !geometry.index ? geometry : geometry.toNonIndexed(),
-      );
+      // A single flat piece used to expand every indexed neighbour into separate triangle corners.
+      // Give just the flat pieces consecutive indices instead. These are private, prepared copies.
+      const indexed = grp.parts.some((p) => p.geometry.index);
       const ranges: DetailRange[] = [];
       let end = 0;
-      for (let i = 0; i < flat.length; i++) {
-        const geometry = flat[i]!;
-        end += geometry.index?.count ?? geometry.getAttribute("position").count;
-        const size = grp.parts[i]!.detail;
+      const parts = grp.parts.map(({ geometry, detail: size }) => {
+        const count = geometry.index?.count ?? geometry.getAttribute("position").count;
+        if (indexed && !geometry.index) geometry.setIndex(Array.from({ length: count }, (_, i) => i));
+        end += count;
         const last = ranges.at(-1);
         if (last && last.size === size) last.end = end;
         else ranges.push({ size, end });
-      }
-      const merged = mergeGeometries(flat, false);
-      for (let i = 0; i < flat.length; i++) {
-        flat[i]!.dispose();
-        if (flat[i] !== grp.parts[i]!.geometry) grp.parts[i]!.geometry.dispose();
-      }
+        return geometry;
+      });
+      const merged = mergeGeometries(parts, false);
+      for (const part of parts) part.dispose();
       if (!merged) continue;
       merged.computeBoundingBox();
       const mesh = new THREE.Mesh(merged, grp.mat);

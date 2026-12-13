@@ -131,18 +131,35 @@ export function chamferBox(w: number, h: number, d: number, r: number): THREE.Bu
   const pos: number[] = [];
   const nor: number[] = [];
   const uv: number[] = [];
+  const indices: number[] = [];
+  const corners: number[] = [];
   const dirs = (axis: number, sign: number): number[] => {
     const n = [0, 0, 0];
     n[axis] = sign;
     return n;
   };
+  const axisOf = (n: number[]) => (n[0] ? 0 : n[1] ? 1 : 2);
   const uvOf = (p: number[], n: number[]): [number, number] => {
-    const ax = n.findIndex((x) => Math.abs(x) > 0.5);
+    const ax = axisOf(n);
     const sg = n[ax]!;
     const f = (i: number) => (p[i]! + half[i]!) / (half[i]! * 2);
     if (ax === 0) return [sg > 0 ? 1 - f(2) : f(2), f(1)];
     if (ax === 1) return [f(0), sg > 0 ? 1 - f(2) : f(2)];
     return [sg > 0 ? f(0) : 1 - f(0), f(1)];
+  };
+  // At each corner the bevel meets a face on each axis. Share that vertex across triangles,
+  // except where another face projects its texture onto the bevel (a UV seam).
+  const vertex = (p: number[], normal: number[], face: number[]) => {
+    const corner = (p[0]! > 0 ? 1 : 0) | (p[1]! > 0 ? 2 : 0) | (p[2]! > 0 ? 4 : 0);
+    const key = (axisOf(face) * 3 + axisOf(normal)) * 8 + corner;
+    let index = corners[key];
+    if (index === undefined) {
+      index = corners[key] = pos.length / 3;
+      pos.push(...p);
+      nor.push(...normal);
+      uv.push(...uvOf(p, face));
+    }
+    indices.push(index);
   };
   const tri = (
     a: number[],
@@ -165,13 +182,9 @@ export function chamferBox(w: number, h: number, d: number, r: number): THREE.Bu
       cr[0]! * (na[0]! + nb[0]! + nc[0]!) +
       cr[1]! * (na[1]! + nb[1]! + nc[1]!) +
       cr[2]! * (na[2]! + nb[2]! + nc[2]!);
-    const v = out >= 0 ? [a, b, c] : [a, c, b];
-    const n = out >= 0 ? [na, nb, nc] : [na, nc, nb];
-    for (let i = 0; i < 3; i++) {
-      pos.push(...v[i]!);
-      nor.push(...n[i]!);
-      uv.push(...uvOf(v[i]!, face));
-    }
+    vertex(a, na, face);
+    vertex(out >= 0 ? b : c, out >= 0 ? nb : nc, face);
+    vertex(out >= 0 ? c : b, out >= 0 ? nc : nb, face);
   };
   const quad = (
     a: number[],
@@ -241,6 +254,7 @@ export function chamferBox(w: number, h: number, d: number, r: number): THREE.Bu
     }
   }
   const g = new THREE.BufferGeometry();
+  g.setIndex(indices);
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -256,7 +270,8 @@ function boxShape(w: number, h: number, d: number, radius: number): THREE.Buffer
   if (detail === 0 && radius < 0.06) return new THREE.BoxGeometry(w, h, d);
   // A small bevel (nearly all of them) is a chamfer: a third of the triangles of the rounded box, same look at game scale.
   if (radius < 0.06) return chamferBox(w, h, d, radius);
-  return new RoundedBoxGeometry(w, h, d, 2, radius);
+  // Keep the radius on cushions and other broad curves. Medium can draw the arc with fewer segments.
+  return new RoundedBoxGeometry(w, h, d, detail === 0 ? 1 : 2, radius);
 }
 
 const geometries = new Map<string, THREE.BufferGeometry>();

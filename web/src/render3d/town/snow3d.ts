@@ -55,7 +55,7 @@ float snowNoise(vec2 p) {
 }`;
 
 const FRAGMENT_LAY = /* glsl */ `
-  {
+  if (uSnow > 0.001 && vSnowUp > 0.5) {
     vec2 cell = floor(vSnowAt.xz * 8.0);
     float drift = snowNoise(cell / 14.0) * 0.7 + snowNoise(cell / 4.0) * 0.3;
     float grain = snowHash(cell);

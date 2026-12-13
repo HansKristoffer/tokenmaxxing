@@ -151,8 +151,8 @@ export function flowerBed(seed: number, dormant = 0): Model {
 
 type TreeKind = "round" | "pine" | "pink" | "white" | "orange" | "yellow" | "red" | "oak";
 const CANOPY: Record<Exclude<TreeKind, "pine">, string[]> = {
-  round: ["#4fa544", "#5fb84f", "#3f8f3a"],
-  oak: ["#3f8f3a", "#57ad47", "#2f7a32"],
+  round: ["#57a858", "#89bd58", "#398d59"],
+  oak: ["#368856", "#62a84e", "#246c51"],
   pink: ["#f2a6c8", "#f7bfd8", "#e889b2"],
   white: ["#f4efe9", "#e6ddd6", "#ffffff"],
   orange: ["#f08a3c", "#f5a55a", "#d96d2a"],
@@ -197,7 +197,7 @@ function pine(seed: number, size: number): Model {
   m.cyl(0.08 * size, h * 0.3, C.trunkDark, [0, 0, 0], 0.06 * size, 8);
   for (let i = 0; i < 4; i++) {
     const r = (0.62 - i * 0.12) * size;
-    m.cyl(r, h * 0.32, i % 2 ? "#2f6f3a" : "#3a7f42", [0, h * (0.18 + i * 0.19), 0], 0.02, 10);
+    m.cyl(r, h * 0.32, i % 2 ? "#276952" : "#317d56", [0, h * (0.18 + i * 0.19), 0], 0.02, 10);
   }
   return m;
 }
@@ -442,30 +442,38 @@ export function lanternPillar(): Model {
 /** The square's centrepiece: three tiers of water, lit from below, with the town's bolt on top. */
 export function grandFountain(): Model {
   const m = new Model();
-  const water = glass("#5cc8f0", 0.8);
+  const water = glass("#23bbce", 0.86);
+  const stone = "#f4ead7";
+  const brass = "#c98c38";
   // A low basin: a stone floor, water nearly to the brim, a rounded rim with lights set in it. Each pool of water
   // floats a little over the stone it sits in, and inside its edge: on the same plane the two flicker.
-  m.cyl(1.75, 0.14, "#e8e0cc", [0, 0, 0], 1.8, 32);
-  m.cyl(1.45, 0.03, water, [0, 0.42, 0], 1.45, 32);
+  m.cyl(1.78, 0.12, "#b7a596", [0, 0, 0], 1.73, 32);
+  m.cyl(1.7, 0.06, brass, [0, 0.12, 0], 1.69, 32);
+  m.cyl(1.45, 0.03, water, [0, 0.42, 0], 1.45, 32).castShadow = false;
   const rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.13, 10, 40), toon("#f4efe4"));
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.4;
   rim.castShadow = rim.receiveShadow = true;
   m.add(rim);
-  m.cyl(1.62, 0.28, "#f4efe4", [0, 0.12, 0], 1.68, 32);
+  m.cyl(1.62, 0.22, stone, [0, 0.18, 0], 1.68, 32);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     m.ball(0.06, glow("#8fe3ff"), [Math.cos(a) * 1.69, 0.26, Math.sin(a) * 1.69]);
   }
-  m.cyl(0.32, 1.0, "#f4efe4", [0, 0.38, 0], 0.26, 16);
-  m.cyl(0.95, 0.16, "#f4efe4", [0, 1.35, 0], 0.8, 24);
-  m.cyl(0.75, 0.03, water, [0, 1.52, 0], 0.75, 24);
-  m.cyl(0.2, 0.55, "#f4efe4", [0, 1.45, 0], 0.16, 14);
-  m.cyl(0.48, 0.12, "#f4efe4", [0, 1.98, 0], 0.4, 20);
-  m.cyl(0.36, 0.03, water, [0, 2.11, 0], 0.36, 20);
+  m.cyl(0.46, 0.18, stone, [0, 0.39, 0], 0.34, 16);
+  m.cyl(0.34, 0.62, stone, [0, 0.57, 0], 0.24, 16);
+  m.cyl(0.3, 0.07, brass, [0, 1.12, 0], 0.38, 16);
+  m.cyl(0.34, 0.23, stone, [0, 1.19, 0], 0.89, 24);
+  m.cyl(0.89, 0.09, brass, [0, 1.42, 0], 0.91, 24);
+  m.cyl(0.82, 0.03, water, [0, 1.52, 0], 0.82, 24).castShadow = false;
+  m.cyl(0.2, 0.36, stone, [0, 1.5, 0], 0.16, 14);
+  m.cyl(0.16, 0.18, stone, [0, 1.86, 0], 0.46, 20);
+  m.cyl(0.46, 0.06, brass, [0, 2.04, 0], 0.48, 20);
+  m.cyl(0.4, 0.03, water, [0, 2.11, 0], 0.4, 20).castShadow = false;
   // The bolt, in gold.
   const bolt = m.part([0, 2.1, 0]);
   const shape = new THREE.Shape();
+  shape.moveTo(0.1, 0.62);
   for (const [x, y] of [
     [0.06, 0.62],
     [-0.16, 0.24],
@@ -488,33 +496,45 @@ export function grandFountain(): Model {
   );
   boltMesh.castShadow = true;
   boltMesh.position.z = -0.04;
+  nightGlow(boltMesh, "#ffcb41");
   bolt.add(boltMesh);
   ticks.push((t) => (bolt.rotation.y = t * 0.6));
 
-  // Falling water: rings of drops from each tier, all one instanced draw (they move, so they can't be batched).
-  const drops: { a: number; r0: number; y0: number; drop: number }[] = [];
-  for (const [r0, y0, drop, n] of [
-    [0.38, 2.13, 0.6, 10],
-    [0.78, 1.54, 0.98, 16],
+  // The jets batch together. Their moving highlights follow the very same arcs in one instanced draw.
+  const jets: THREE.QuadraticBezierCurve3[] = [];
+  const stream = new THREE.MeshBasicMaterial({
+    color: "#77edff",
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+  });
+  for (const [r0, y0, r1, y1, n] of [
+    [0.34, 2.12, 0.67, 1.54, 4],
+    [0.75, 1.53, 1.26, 0.44, 8],
   ] as const) {
-    for (let i = 0; i < n; i++) drops.push({ a: (i / n) * Math.PI * 2, r0, y0, drop });
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const point = (r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+      const jet = new THREE.QuadraticBezierCurve3(point(r0, y0), point(r1 - 0.1, y0 + 0.44), point(r1, y1));
+      jets.push(jet);
+      m.add(new THREE.Mesh(new THREE.TubeGeometry(jet, 8, 0.033, 5), stream));
+    }
   }
-  const drop = m.ball(0.035, glass("#e4f5fd", 0.85));
-  drop.removeFromParent();
-  const spray = new THREE.InstancedMesh(drop.geometry, drop.material, drops.length);
-  spray.castShadow = spray.receiveShadow = true;
-  // Bounds worked out once would not follow the drops.
-  spray.frustumCulled = false;
+  const spray = new THREE.InstancedMesh(
+    new THREE.OctahedronGeometry(0.052),
+    glow("#ecffff"),
+    jets.length * 2,
+  );
+  spray.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.3, 0), 1.7);
   m.add(spray);
-  const at = new THREE.Object3D();
+  const at = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
   ticks.push((t) => {
-    drops.forEach((d, i) => {
-      const f = (t * 1.2 + d.a * 0.37) % 1;
-      const r = d.r0 + f * 0.18;
-      at.position.set(Math.cos(d.a) * r, d.y0 - f * f * d.drop, Math.sin(d.a) * r);
-      at.updateMatrix();
-      spray.setMatrixAt(i, at.matrix);
-    });
+    for (let i = 0; i < spray.count; i++) {
+      const f = (t * 1.1 + Math.floor(i / 2) * 0.31 + (i % 2) * 0.5) % 1;
+      jets[Math.floor(i / 2)]!.getPoint(f, at);
+      spray.setMatrixAt(i, matrix.setPosition(at));
+    }
     spray.instanceMatrix.needsUpdate = true;
   });
   light(m, [0, 1.0, 0], "#8fe3ff", 3, 5);

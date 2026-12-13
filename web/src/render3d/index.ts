@@ -196,6 +196,7 @@ class Renderer3D implements Renderer {
     for (const hits of [chipHits, signHits, peekHits, gameHits]) hits.length = 0;
     this.hooks3d = {
       zoom: (step) => this.rig.zoom(step),
+      zoomBy: (steps) => this.rig.zoom(steps, true),
       rotate: (step) => this.rig.rotate(step),
       key: (dir) => keyDirection(dir as never, this.rig.quarter) as never,
       shop: (_shop, x, y) => this.openShelf(x, y),
@@ -203,6 +204,9 @@ class Renderer3D implements Renderer {
       ghost: (g) => this.showGhost(g),
     };
     Object.assign(viewHooks, this.hooks3d);
+    const saveZoom = () => this.rig.flushZoom();
+    window.addEventListener("pagehide", saveZoom);
+    this.off.push(() => window.removeEventListener("pagehide", saveZoom));
     // Panning: drag the picture (the left or middle button, or one finger); it settles back on you when you
     // walk on. Two fingers pinch and twist instead (`touch.ts`). A press only pans once it has moved a few
     // pixels, and the click that ends a drag is swallowed, so a drag never walks you anywhere.
@@ -606,11 +610,13 @@ class Renderer3D implements Renderer {
     if (this.rig.panned() && walkedOn) this.rig.easePan(dt);
     if (!this.rig.panned() || !this.selfAt) this.selfAt = me ? [me[0], me[1]] : null;
     const mine = world.avatars.get(world.selfId);
-    // Shops' interiors are built ahead a slice a frame, but not while the town is still settling in, nor on a frame
-    // that was already slow: a slice on top of either is a stutter right outside the door.
+    // Standing still during a zoom isn't idle time. Save speculative room work for after
+    // the camera has settled, including the frame that sharpens the shadows again.
+    const zooming = this.rig.zooming;
     if (
       mine &&
       world.room === "town" &&
+      !zooming &&
       !world.portalPending &&
       now - this.since > WARM_AFTER_MS &&
       this.stats.lastGap < 40
@@ -620,11 +626,16 @@ class Renderer3D implements Renderer {
       this.insetSeen = hudInset.version;
       this.applyInsets();
     }
-    if (!me || !this.stillAt || Math.hypot(me[0] - this.stillAt[0], me[1] - this.stillAt[1]) > 0.05) {
+    if (
+      zooming ||
+      !me ||
+      !this.stillAt ||
+      Math.hypot(me[0] - this.stillAt[0], me[1] - this.stillAt[1]) > 0.05
+    ) {
       this.stillAt = me ? [me[0], me[1]] : null;
       this.stillSince = now;
     }
-    this.rig.update(calm ? 1000 : dt, focus[0], focus[1]);
+    this.rig.update(dt, focus[0], focus[1], calm);
     const camera = this.rig.camera;
     camera.updateMatrixWorld();
 
@@ -663,7 +674,7 @@ class Renderer3D implements Renderer {
     }
     this.stats.entityMs += (performance.now() - e0 - this.stats.entityMs) * 0.05;
 
-    const dark = stage.update(dt / 1000, t, this.rig.focus, this.rig.viewShown, camera);
+    const dark = stage.update(dt / 1000, t, this.rig);
     // Under the veil (a room's first frame, after its batching probe turned the walls every way): settle them.
     easeWalls(this.reveal ? 10 : dt / 1000);
     view.tick(t, dt / 1000, this.rig.towardCamera());
@@ -680,12 +691,12 @@ class Renderer3D implements Renderer {
       this.drawAhead();
       lightPipeline(this.pipe, stage, dark);
     }
-    this.pipe.render(stage.scene, camera, this.w, this.h);
+    this.pipe.render(stage.scene, camera, this.w, this.h, this.rig.detailView);
     this.drawn.add(stage);
     this.reveal = null;
     this.stats.frames++;
     this.stats.lastGap = dt;
-    this.warmAhead(now);
+    if (!zooming) this.warmAhead(now);
     this.stats.cpuMs += (performance.now() - started - this.stats.cpuMs) * 0.05;
   }
 
@@ -695,8 +706,8 @@ class Renderer3D implements Renderer {
     this.overlay.fadeTowards(1, this.settings?.reduceMotion ? 0 : FADE_OUT_MS, now);
     this.overlay.stepFade(now);
     if (!stage) return;
-    stage.update(0, now / 1000, this.rig.focus, this.rig.viewShown, this.rig.camera);
-    this.pipe.render(stage.scene, this.rig.camera, this.w, this.h);
+    stage.update(0, now / 1000, this.rig);
+    this.pipe.render(stage.scene, this.rig.camera, this.w, this.h, this.rig.detailView);
   }
 
   /** Where you stand in the room's units, from the game state: before your body has been drawn (a new room). */
@@ -919,11 +930,13 @@ class Renderer3D implements Renderer {
   }
 
   dispose(): void {
+    this.rig.flushZoom();
     dropWarmedShops();
     for (const f of this.off) f();
     // Only our own hooks: a renderer that replaced us may have mounted before we were disposed.
     if (this.hooks3d && viewHooks.zoom === this.hooks3d.zoom) {
       delete viewHooks.zoom;
+      delete viewHooks.zoomBy;
       delete viewHooks.rotate;
       delete viewHooks.key;
       delete viewHooks.shop;

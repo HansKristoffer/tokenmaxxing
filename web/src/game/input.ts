@@ -31,7 +31,7 @@ import {
 import { conn, refreshWallet } from "../net.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
 import { basementInteract } from "./basement.ts";
-import { camera, viewHooks, zoom } from "./camera.ts";
+import { bindWheel, camera, viewHooks, zoom } from "./camera.ts";
 import { chalkboardText } from "./chalkboard.ts";
 import { clocksText } from "./clocks.ts";
 import { bindGhost, recordTake, tickGhost } from "./furniture.ts";
@@ -181,20 +181,7 @@ export function bindInput(canvas: HTMLElement): void {
     held.length = 0;
     running = false;
   });
-  // Wheel or trackpad pinch (which arrives as a ctrl+wheel): one zoom step per notch.
-  let wheel = 0;
-  canvas.addEventListener(
-    "wheel",
-    (e) => {
-      e.preventDefault();
-      wheel += e.deltaY;
-      const notch = e.ctrlKey ? 12 : 60;
-      if (Math.abs(wheel) < notch) return;
-      zoom(wheel < 0 ? 1 : -1);
-      wheel = 0;
-    },
-    { passive: false },
-  );
+  bindWheel(canvas);
   // Pointing at (or, on touch, tapping) something far away brings its label back: see near.ts.
   let pointedAt = 0;
   const point = (e: PointerEvent) => {

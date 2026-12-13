@@ -43,12 +43,26 @@ test("the town stays inside its budget all year round: in leaf, turning, in blos
   }
 }, 60_000);
 
-test("a chamfered box is 44 triangles with unit normals", async () => {
+test("a chamfered box shares vertices except at texture seams and keeps its outward normals", async () => {
   const { chamferBox } = await import("../src/render3d/kit/kit.ts");
   const g = chamferBox(1, 2, 3, 0.03);
-  expect(g.getAttribute("position").count / 3).toBe(44);
+  expect(g.index!.count / 3).toBe(44);
+  const p = g.getAttribute("position");
   const n = g.getAttribute("normal");
-  for (let i = 0; i < n.count; i++) expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 5);
+  const uv = g.getAttribute("uv");
+  expect(p.count).toBeLessThan(g.index!.count / 2);
+  const corners = new Set<string>();
+  const projected = new Set<string>();
+  for (let i = 0; i < n.count; i++) {
+    expect(Math.hypot(n.getX(i), n.getY(i), n.getZ(i))).toBeCloseTo(1, 5);
+    expect(p.getX(i) * n.getX(i) + p.getY(i) * n.getY(i) + p.getZ(i) * n.getZ(i)).toBeGreaterThan(0);
+    const corner = `${p.getX(i)},${p.getY(i)},${p.getZ(i)}`;
+    corners.add(corner);
+    projected.add(`${corner},${uv.getX(i)},${uv.getY(i)}`);
+  }
+  expect(corners.size).toBe(24);
+  expect(projected.size).toBe(p.count);
+  expect(projected.size).toBeGreaterThan(corners.size);
 });
 
 test("tiers get lighter going down: Medium has no shadows or AO, Ultra has the most", async () => {
