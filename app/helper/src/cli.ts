@@ -10,6 +10,7 @@ import { checkCapyKey, saveCapyKey } from "@tokenmaxxing/core/sources/capy.ts";
 import { getErrorMessage } from "hanzio";
 import pkg from "../../../package.json" with { type: "json" };
 import { APP_STATE_FILE, appStateDir, clientFor, errorCode, Helper } from "./helper.ts";
+import { importRouter } from "./router.ts";
 import {
   configHome,
   installService,
@@ -35,6 +36,9 @@ const HELP = `tokenmaxxing ${pkg.version}: adds this computer's AI agent tokens 
   tokenmaxxing sync          Send new usage now
   tokenmaxxing logs          Follow the background service's log
   tokenmaxxing capy <key>    Count your Capy usage (a key from Capy: Settings → API; or pipe it in)
+  tokenmaxxing router <omniroute|9router> <sqlite-file>   Preview successful requests locally
+      --from <UTC> --until <UTC>   Optional time bounds (inclusive start, exclusive end)
+      --send-untracked       Send only if this usage is yours and is not counted by another source
   tokenmaxxing unlink        Remove this computer from your account
   tokenmaxxing run           Sync every 2 minutes, until stopped (what the service runs)
 `;
@@ -279,6 +283,9 @@ async function main(argv: string[]): Promise<void> {
     args: argv,
     allowPositionals: true,
     options: {
+      from: { type: "string" },
+      until: { type: "string" },
+      "send-untracked": { type: "boolean" },
       name: { type: "string" },
       server: { type: "string" },
       "no-service": { type: "boolean" },
@@ -303,6 +310,28 @@ async function main(argv: string[]): Promise<void> {
       await syncOnce(c);
       const me = await today(c);
       return console.log(me ? `Synced. ${compact(me.tokens)} tokens today.` : "Couldn't reach the server.");
+    }
+    case "router": {
+      const path = positionals[2];
+      if ((arg !== "omniroute" && arg !== "9router") || !path || positionals.length !== 3)
+        throw new Fail("Usage: tokenmaxxing router <omniroute|9router> <sqlite-file>");
+      const c = values["send-untracked"] ? await requireConfig() : null;
+      const player = c
+        ? clientFor(c.server).player.get([String(c.userId)], { params: { token: c.token } })
+        : null;
+      const result = await importRouter(
+        arg,
+        path,
+        { from: values.from, until: values.until },
+        player ? (events) => player.ingest(events) : undefined,
+      );
+      console.log(arg, result.requests, "requests,", result.tokens, "tokens.");
+      console.log(
+        player
+          ? `Inserted ${result.inserted} of ${result.requests} events.`
+          : "Preview only. Nothing sent. Exclude usage already counted by other sources.",
+      );
+      return;
     }
     case "status":
       return status();

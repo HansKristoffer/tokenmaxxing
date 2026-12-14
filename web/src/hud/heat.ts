@@ -25,6 +25,8 @@ const SOURCE_NAMES: Record<string, string> = {
   opencode: "OpenCode",
   antigravity: "Antigravity",
   capy: "Capy",
+  omniroute: "OmniRoute",
+  "9router": "9Router",
   github: "GitHub",
 };
 

@@ -16,6 +16,8 @@ export const SOURCES = [
   "opencode",
   "antigravity",
   "capy",
+  "omniroute",
+  "9router",
   "github",
 ] as const;
 export type Source = (typeof SOURCES)[number];

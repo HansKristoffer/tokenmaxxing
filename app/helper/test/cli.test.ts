@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -77,6 +78,40 @@ async function linkedUser(prefix: string) {
 }
 
 describe("tokenmaxxing CLI", () => {
+  test("router previews offline and imports through the linked server exactly once", async () => {
+    const path = join(dir, "router.sqlite");
+    const db = new Database(path);
+    db.run(
+      "CREATE TABLE usageHistory(id INTEGER PRIMARY KEY, timestamp, model, status, promptTokens, completionTokens, tokens)",
+    );
+    db.run("INSERT INTO usageHistory VALUES (1, ?, 'example(high)', 'success', 20, 5, ?)", [
+      new Date().toISOString(),
+      JSON.stringify({ cached_tokens: 15 }),
+    ]);
+    db.run(
+      "CREATE TABLE usage_history(id INTEGER PRIMARY KEY, timestamp, model, success, tokens_input, tokens_output, tokens_cache_read, tokens_cache_creation, tokens_reasoning)",
+    );
+    db.run("INSERT INTO usage_history VALUES (1, ?, 'provider~model', 1, 40, 5, 10, 5, 3)", [
+      new Date().toISOString(),
+    ]);
+    db.close();
+    const preview = await cli("router", "9router", path);
+    expect(preview.code).toBe(0);
+    expect(preview.out).toContain("25 tokens");
+    expect(preview.out).toContain("Nothing sent");
+    const { u } = await linkedUser("clirouter");
+    const player = as(u.token).player(u.userId);
+    for (const [source, tokens] of [
+      ["9router", 25],
+      ["omniroute", 45],
+    ] as const) {
+      const args = ["router", source, path, "--send-untracked"];
+      expect((await cli(...args)).out).toContain("Inserted 1");
+      expect((await cli(...args)).out).toContain("Inserted 0");
+      expect((await player.todayBySource()).sources).toContainEqual({ source, tokens });
+    }
+  }, 30_000);
+
   test("link sends this computer's usage to the account, and unlink removes it", async () => {
     const { u, r } = await linkedUser("cli");
     expect(r.code).toBe(0);

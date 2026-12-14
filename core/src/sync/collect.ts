@@ -35,14 +35,15 @@ export interface CollectOptions extends Omit<ExtractOptions, "enabled"> {
 /**
  * What llm-usage-extraction reads for our sources. Our `cursor_local` is Cursor's dashboard (its
  * `cursor_api`, with Grok Bot), never its local Cursor parsers, which would count the same usage twice.
- * GitHub and Capy are read here; every other source keeps its name.
+ * GitHub and Capy are read here. Router histories require an explicit CLI import.
  */
 const extracted = (enabled: ReadonlySet<Source>): Set<Extracted> =>
   new Set(
     [...enabled].flatMap((s): Extracted[] => {
       // Cursor's dashboard covers both its own usage and Grok Bot's.
       if (s === "cursor_local") return ["cursor_api", "grok_bot"];
-      // GitHub and Capy are not in llm-usage-extraction; `collect` reads them below.
+      // Router histories are explicit imports only. GitHub and Capy are collected below.
+      if (s === "omniroute" || s === "9router") return [];
       if (s === "github" || s === "capy") return [];
       return [s];
     }),

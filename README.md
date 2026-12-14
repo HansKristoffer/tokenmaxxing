@@ -100,6 +100,26 @@ It installs the `tokenmaxxing` command (macOS or Linux, in `~/.local/bin`), send
 and keeps syncing in the background. Then use `tokenmaxxing status`, `sync`, `logs`, `capy` and `unlink`.
 A linked computer can only send usage: it can't chat, spend coins or open the world.
 
+## OmniRoute and 9Router
+
+Preview a personal router's SQLite history locally with the CLI. Use a consistent SQLite backup
+(including any pending WAL changes) or a trusted read-only database. No router is discovered or synced
+in the background.
+
+```sh
+tokenmaxxing router omniroute /path/to/storage.sqlite
+tokenmaxxing router 9router /path/to/data.sqlite --from 2025-05-01T00:00:00Z --until 2025-06-01T00:00:00Z
+```
+
+Only for traffic you own and have **not** counted elsewhere, repeat the command on a linked computer
+with `--send-untracked`. Do not import a shared gateway or calls already counted by a client or another
+router. The two sides of a proxied call generally have no common request ID. The time window includes
+the start and excludes the end. Split large histories into windows below `MAX_IMPORT` requests.
+
+A server that supports these sources is required. If a batch fails, earlier batches may already have
+arrived. Repeating the same import is safe when row IDs, timestamps and model names are unchanged.
+See [privacy](docs/privacy.md) for the fields read and sent.
+
 ## Capy
 
 Capy runs its agents in its own cloud, so there's nothing on disk to read: Tokenmaxxing asks Capy's usage
