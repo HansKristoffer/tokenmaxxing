@@ -312,6 +312,10 @@ async function main(argv: string[]): Promise<void> {
       return console.log(me ? `Synced. ${compact(me.tokens)} tokens today.` : "Couldn't reach the server.");
     }
     case "router": {
+      if (values.server !== undefined || values.name !== undefined || values["no-service"])
+        throw new Fail(
+          "Router imports use the linked account. --server, --name and --no-service are only for link.",
+        );
       const path = positionals[2];
       if ((arg !== "omniroute" && arg !== "9router") || !path || positionals.length !== 3)
         throw new Fail("Usage: tokenmaxxing router <omniroute|9router> <sqlite-file>");

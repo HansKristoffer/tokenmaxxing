@@ -81,3 +81,16 @@ test("invalid input or a missing database cannot send anything", async () => {
   expect(await Bun.file(`${path}.missing`).exists()).toBe(false);
   expect(calls).toBe(0);
 });
+
+test("validate 9Router token JSON only inside the requested window", async () => {
+  const db = new Database(path);
+  try {
+    for (const bad of ["bad json", "[]", '{"cached_tokens":true}']) {
+      db.run("UPDATE usageHistory SET tokens = ?", [bad]);
+      await expect(importRouter("9router", path, {})).rejects.toThrow();
+      expect((await importRouter("9router", path, { until: date })).requests).toBe(0);
+    }
+  } finally {
+    db.close();
+  }
+});

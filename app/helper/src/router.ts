@@ -24,9 +24,7 @@ const query = {
     tokens_cache_read AS cached, tokens_cache_creation AS created, tokens_reasoning AS reasoning
     FROM usage_history WHERE success = 1 ORDER BY id`,
   "9router": `SELECT id, timestamp, model, promptTokens AS prompt, completionTokens AS completion,
-    json_extract(tokens, '$.cached_tokens') AS cached,
-    json_extract(tokens, '$.cache_creation_input_tokens') AS created,
-    json_extract(tokens, '$.reasoning_tokens') AS reasoning
+    tokens
     FROM usageHistory WHERE status IN ('ok', 'success') ORDER BY id`,
 };
 
@@ -52,9 +50,24 @@ function event(source: Router, r: Record<string, unknown>, timestamp: number): T
   const model = /^[\w.:/@<>+-]{1,128}$/.test(label) ? label : "unknown";
   const prompt = count(r.prompt);
   const output = count(r.completion);
-  const read = count(r.cached ?? 0);
-  const write = count(r.created ?? 0);
-  const reasoning = count(r.reasoning ?? 0);
+  let { cached, created, reasoning: detail } = r;
+  if (source === "9router") {
+    let usage: unknown;
+    try {
+      usage = typeof r.tokens === "string" ? JSON.parse(r.tokens) : null;
+    } catch {
+      throw new Error("Invalid 9Router token data.");
+    }
+    if (!usage || typeof usage !== "object" || Array.isArray(usage))
+      throw new Error("Invalid 9Router token data.");
+    const t = usage as Record<string, unknown>;
+    cached = t.cached_tokens;
+    created = t.cache_creation_input_tokens;
+    detail = t.reasoning_tokens;
+  }
+  const read = count(cached ?? 0);
+  const write = count(created ?? 0);
+  const reasoning = count(detail ?? 0);
   if (read + write > prompt) throw new Error("Router cache counts exceed prompt tokens.");
   if (!prompt && !output) return null;
 
@@ -74,7 +87,7 @@ function event(source: Router, r: Record<string, unknown>, timestamp: number): T
     cacheReadTokens: read,
     cacheCreationTokens: write,
     // Some gateways report reasoning above the completion total. Never add it to output.
-    reasoningTokens: r.reasoning == null || reasoning > output ? null : reasoning,
+    reasoningTokens: detail == null || reasoning > output ? null : reasoning,
   });
 }
 

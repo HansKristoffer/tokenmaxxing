@@ -101,6 +101,17 @@ describe("tokenmaxxing CLI", () => {
     expect(preview.out).toContain("Nothing sent");
     const { u } = await linkedUser("clirouter");
     const player = as(u.token).player(u.userId);
+    const wrongServer = await cli(
+      "router",
+      "9router",
+      path,
+      "--send-untracked",
+      "--server",
+      "http://127.0.0.1:1",
+    );
+    expect(wrongServer.code).toBe(1);
+    expect(wrongServer.err).toContain("--server");
+    expect((await player.todayBySource()).sources.some((r) => r.source === "9router")).toBe(false);
     for (const [source, tokens] of [
       ["9router", 25],
       ["omniroute", 45],
