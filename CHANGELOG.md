@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.25.0](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.24.1...v1.25.0) (2026-12-16)
+
+
+### Features
+
+* **cli:** import OmniRoute and 9Router token usage from SQLite ([40b398a](https://github.com/HansKristoffer/tokenmaxxing/commit/40b398aa178e8fa79d796be366aa8ae68c69431c))
+* **cli:** import OmniRoute and 9Router usage from SQLite on request ([b685277](https://github.com/HansKristoffer/tokenmaxxing/commit/b685277d3b6534c125b618a98f0bc2a48b1c71c0))
+
+
+### Bug Fixes
+
+* **cli:** reject destination overrides and malformed router token data ([9196543](https://github.com/HansKristoffer/tokenmaxxing/commit/919654348a238b0100783e87dc7bfdd4be5464d8))
+* **router:** reconcile matching usage and verify snapshot replays ([2e8f405](https://github.com/HansKristoffer/tokenmaxxing/commit/2e8f405de566ccd85e4a4662de3a8d129d6a338e))
+
 ## [1.24.1](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.24.0...v1.24.1) (2026-12-13)
 
 
