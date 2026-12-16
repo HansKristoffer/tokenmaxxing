@@ -121,6 +121,12 @@ counts for at most `USAGE_MINUTE_CAP` (the rest goes to `capped_daily`, which fl
 every `SUM` under SQLite's 64-bit limit, where it would throw and take the leaderboards down. Ingests are rate
 limited per player; a refused sync picks up where it stopped next time, so a big first sync is delayed, not lost.
 
+Read `counted_events` for player totals, activity, battles and trophies. The underlying `events` table
+also holds matched router copies so the player can recognize retries and reject conflicting counts.
+During ingest, `server/src/router-usage.ts` checks the affected timestamps in the same transaction.
+It pairs exact matches one for one and can restore a router row if a client revises its estimate.
+All stored rows count toward `EVENTS_PER_DAY`, including copies hidden from the totals.
+
 ### `town`: derived, not stored
 
 Coins, raid damage, quest pay and loot are worked out from the facts on every read, so a late sync still pays and

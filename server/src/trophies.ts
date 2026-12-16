@@ -80,7 +80,7 @@ async function settleBatch(sql: TxSql): Promise<boolean> {
                   GROUP_CONCAT(DISTINCT CASE WHEN message_type = 'assistant'
                      AND input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens > 0
                      THEN source END)
-           FROM events WHERE timestamp >= ? AND timestamp < ? GROUP BY timestamp / ${HOUR_MS}`,
+           FROM counted_events WHERE timestamp >= ? AND timestamp < ? GROUP BY timestamp / ${HOUR_MS}`,
           hour,
           from,
           to,
@@ -88,7 +88,7 @@ async function settleBatch(sql: TxSql): Promise<boolean> {
 
         await tx.execute("DELETE FROM trophy_prs WHERE hour = ?", hour);
         await tx.execute(
-          `INSERT INTO trophy_prs SELECT ?, timestamp, message_id FROM events
+          `INSERT INTO trophy_prs SELECT ?, timestamp, message_id FROM counted_events
            WHERE timestamp >= ? AND timestamp < ? AND message_type = 'pr'`,
           hour,
           from,

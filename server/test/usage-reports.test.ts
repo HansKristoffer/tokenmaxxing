@@ -228,11 +228,13 @@ test("the bot cleanup resumes where it stopped, a batch at a time", async () => 
   }
 });
 
-test("cost migrations preserve legacy usage and existing reported values on repeated upgrades", async () => {
+test("event migrations preserve legacy usage and existing reported values on repeated upgrades", async () => {
   const { db, sql } = memorySql();
   try {
     await migrateEvents(sql);
     await migrateTown(sql);
+    db.run("DROP VIEW counted_events");
+    db.run("ALTER TABLE events DROP COLUMN router_suppressed");
     db.run("ALTER TABLE events DROP COLUMN cost_cents");
     db.run("ALTER TABLE usage_daily DROP COLUMN reported_cost_cents");
     db.run(`INSERT INTO events (source, session_id, message_id, timestamp, day, model, message_type,
@@ -241,7 +243,7 @@ test("cost migrations preserve legacy usage and existing reported values on repe
     db.run("INSERT INTO usage_daily VALUES (1, '2026-09-29', 'composer-2.5', 100, 0, 0, 0, 1)");
     await migrateEvents(sql);
     await migrateTown(sql);
-    expect(db.query("SELECT input_tokens, cost_cents FROM events").get()).toEqual({
+    expect(db.query("SELECT input_tokens, cost_cents FROM counted_events").get()).toEqual({
       input_tokens: 100,
       cost_cents: null,
     });
@@ -329,13 +331,7 @@ test("a long backlog drains a batch at a time, letting syncs in between", async 
 test("grouped rollups preserve per-model caps, activity, and indexed recent-agent reads", async () => {
   const { db, sql } = memorySql();
   try {
-    db.run(`CREATE TABLE events (day TEXT, model TEXT, timestamp INTEGER, message_type TEXT,
-      session_id TEXT, agent_id TEXT, input_tokens INTEGER, output_tokens INTEGER,
-      cache_creation_tokens INTEGER, cache_read_tokens INTEGER, cost_cents REAL, source TEXT)`);
-    db.run("CREATE INDEX events_day ON events (day, message_type)");
-    db.run(
-      "CREATE INDEX events_assistant_time ON events (timestamp, session_id, agent_id) WHERE message_type = 'assistant'",
-    );
+    await migrateEvents(sql);
     const now = Date.UTC(2026, 8, 30, 12);
     const add = (
       day: string,
@@ -348,17 +344,12 @@ test("grouped rollups preserve per-model caps, activity, and indexed recent-agen
       creation = 0,
       read = 0,
     ) =>
-      db.run("INSERT INTO events VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, NULL, 'claude_code')", [
-        day,
-        model,
-        time,
-        type,
-        session,
-        input,
-        output,
-        creation,
-        read,
-      ]);
+      db.run(
+        `INSERT INTO events (day, model, timestamp, message_type, session_id,
+               input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, message_id, source)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'claude_code')`,
+        [day, model, time, type, session, input, output, creation, read, `${day}-${model}-${type}`],
+      );
     add("2026-09-30", "a", now - 60_000, "assistant", "one", USAGE_MINUTE_CAP, 100, 200, 300);
     add("2026-09-30", "b", now - 60_000, "assistant", "two", USAGE_MINUTE_CAP);
     add("2026-09-30", "a", now, "user", "one", 0);

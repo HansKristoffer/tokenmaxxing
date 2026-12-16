@@ -8,8 +8,11 @@ import { compact } from "@tokenmaxxing/core/format.ts";
 import type { Message } from "@tokenmaxxing/core/protocol.ts";
 import { checkCapyKey, saveCapyKey } from "@tokenmaxxing/core/sources/capy.ts";
 import { getErrorMessage } from "hanzio";
+import { RivetError } from "rivetkit/client";
 import pkg from "../../../package.json" with { type: "json" };
 import { APP_STATE_FILE, appStateDir, clientFor, errorCode, Helper } from "./helper.ts";
+import { importRouter, type Router, type RouterProgress } from "./router.ts";
+import { routerCounts, routerHistory, startRouterHistory } from "./router-history.ts";
 import {
   configHome,
   installService,
@@ -35,6 +38,10 @@ const HELP = `tokenmaxxing ${pkg.version}: adds this computer's AI agent tokens 
   tokenmaxxing sync          Send new usage now
   tokenmaxxing logs          Follow the background service's log
   tokenmaxxing capy <key>    Count your Capy usage (a key from Capy: Settings → API; or pipe it in)
+  tokenmaxxing router <omniroute|9router> <sqlite-file>   Preview successful requests locally
+      --from <UTC> --until <UTC>   Optional time bounds (inclusive start, exclusive end)
+      --send-untracked       Send only if this usage is yours and is not counted by another source
+  tokenmaxxing router history  Show recent local router upload acknowledgements
   tokenmaxxing unlink        Remove this computer from your account
   tokenmaxxing run           Sync every 2 minutes, until stopped (what the service runs)
 `;
@@ -58,6 +65,7 @@ const configDir = (): string =>
 
 const configPath = () => join(configDir(), "config.json");
 const statePath = () => join(configDir(), "state.json");
+const routerHistoryPath = () => join(configDir(), "router-history.sqlite");
 
 /** The desktop app's sync state: if it's there, the app already sends this Mac's usage. */
 const appStatePath = () => join(appStateDir(), APP_STATE_FILE);
@@ -87,6 +95,7 @@ async function saveConfig(c: Config): Promise<void> {
 // quietly leaves the rest of the directory behind when a file vanishes under it.
 const forget = async () => {
   await rm(statePath(), { force: true });
+  await rm(routerHistoryPath(), { force: true });
   await rm(configDir(), { recursive: true, force: true });
 };
 
@@ -274,11 +283,108 @@ async function capy(arg: string | undefined): Promise<void> {
   console.log(`Saved to ${path}. Your Capy usage is counted from the next sync.`);
 }
 
+async function router(
+  source: Router,
+  path: string,
+  values: { from?: string; until?: string; send?: boolean },
+) {
+  const c = values.send ? await requireConfig() : null;
+  const player = c
+    ? clientFor(c.server).player.get([String(c.userId)], { params: { token: c.token } })
+    : null;
+  let history: ReturnType<typeof startRouterHistory> | undefined;
+  let progress: RouterProgress = {
+    batches: 0,
+    acknowledgedBatches: 0,
+    inserted: 0,
+    duplicates: 0,
+    routerOverlaps: 0,
+  };
+  const stopped = (code: number) => {
+    try {
+      history?.record(progress, "interrupted");
+    } finally {
+      console.error(
+        `Router upload interrupted. ${progress.acknowledgedBatches}/${progress.batches} batches acknowledged.`,
+      );
+      process.exit(code);
+    }
+  };
+  const onInt = () => stopped(130);
+  const onTerm = () => stopped(143);
+  try {
+    const result = await importRouter(
+      source,
+      path,
+      values,
+      player
+        ? (events) =>
+            player.ingest(events).catch((err) => {
+              if (RivetError.isRivetError(err) && err.group === "user") throw new Fail(err.message);
+              throw new Fail(
+                "Couldn't confirm the router batch. Check the linked account and connection before retrying.",
+              );
+            })
+        : undefined,
+      {
+        ready(totals, batches) {
+          console.log(source, totals.requests, "requests,", totals.tokens, "tokens.");
+          console.log(`UTC window [${totals.from}, ${totals.until ?? "unbounded"}).`);
+          console.log(
+            `Excluded ${totals.nonSuccessRequests} non-success requests with ${totals.nonSuccessTokens} known tokens (${totals.nonSuccessUnknownTokens} requests with unknown token totals).`,
+          );
+          console.log(`Excluded ${totals.zeroTokenRequests} zero-token successful requests.`);
+          console.log(`Excluded records with unknown UTC timestamps: ${totals.excludedUnknownTimestamps}.`);
+          console.log(
+            `Potential duplicate candidates: ${totals.potentialDuplicates} extra rows with matching time, model and counts. All remain eligible.`,
+          );
+          if (player) {
+            progress.batches = batches;
+            history = startRouterHistory(routerHistoryPath(), path, totals, batches);
+            process.on("SIGINT", onInt);
+            process.on("SIGTERM", onTerm);
+          }
+        },
+        acknowledged(p) {
+          progress = p;
+          history?.record(p);
+          console.log(`Batch ${p.acknowledgedBatches}/${p.batches} acknowledged. ${routerCounts(p)} so far.`);
+        },
+      },
+    );
+    history?.record(result, "completed");
+    console.log(
+      player
+        ? `${routerCounts(result)}. ${result.acknowledgedBatches}/${result.batches} batches acknowledged.`
+        : "Preview only. Nothing sent. Exclude usage already counted by other sources.",
+    );
+  } catch (err) {
+    if (history) {
+      try {
+        history.record(progress, "failed");
+      } catch {
+        console.error("Could not update local router history.");
+      }
+      console.error(
+        `Router upload stopped. ${progress.acknowledgedBatches}/${progress.batches} batches acknowledged. ${routerCounts(progress)} confirmed.`,
+      );
+    }
+    throw err;
+  } finally {
+    process.off("SIGINT", onInt);
+    process.off("SIGTERM", onTerm);
+    history?.close();
+  }
+}
+
 async function main(argv: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
     options: {
+      from: { type: "string" },
+      until: { type: "string" },
+      "send-untracked": { type: "boolean" },
       name: { type: "string" },
       server: { type: "string" },
       "no-service": { type: "boolean" },
@@ -303,6 +409,26 @@ async function main(argv: string[]): Promise<void> {
       await syncOnce(c);
       const me = await today(c);
       return console.log(me ? `Synced. ${compact(me.tokens)} tokens today.` : "Couldn't reach the server.");
+    }
+    case "router": {
+      if (values.server !== undefined || values.name !== undefined || values["no-service"])
+        throw new Fail(
+          "Router imports use the linked account. --server, --name and --no-service are only for link.",
+        );
+      if (arg === "history") {
+        if (
+          positionals.length !== 2 ||
+          values.from !== undefined ||
+          values.until !== undefined ||
+          values["send-untracked"]
+        )
+          throw new Fail("Usage: tokenmaxxing router history");
+        return routerHistory(routerHistoryPath());
+      }
+      const path = positionals[2];
+      if ((arg !== "omniroute" && arg !== "9router") || !path || positionals.length !== 3)
+        throw new Fail("Usage: tokenmaxxing router <omniroute|9router> <sqlite-file>");
+      return router(arg, path, { from: values.from, until: values.until, send: values["send-untracked"] });
     }
     case "status":
       return status();
