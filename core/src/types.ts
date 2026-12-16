@@ -51,6 +51,8 @@ export const MAX_EVENTS_PER_REQUEST = 1000;
 export interface IngestResponse {
   inserted: number;
   duplicates: number;
+  /** Of the duplicates, newly received router rows already counted through another source. */
+  routerOverlaps?: number;
 }
 
 /** Why no PRs can be counted, for the menu: no `gh` (nor a saved git login), or `gh` signed out. */

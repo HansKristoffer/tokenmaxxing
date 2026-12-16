@@ -14,7 +14,7 @@ dashboard usage and, with your API key, Capy's usage API:
 | OpenCode | `~/.local/share/opencode/opencode.db` and `opencode-<channel>.db` (under `$XDG_DATA_HOME/opencode` when set, on every OS), plus the file `OPENCODE_DB` names: read-only, the `message` and `session_message` tables. Only ids, times, model names and token counts are selected; message content stays in the database. A reply is counted once it finishes |
 | Antigravity | `~/.gemini/antigravity/conversations/` (or `ANTIGRAVITY_DATA_DIR`) and the Antigravity CLI's `~/.gemini/antigravity-cli/conversations/` (or `ANTIGRAVITY_CLI_DATA_DIR`), and those of each Antigravity T3 Code runs, under `~/.t3/userdata/providers/antigravity/` (or `T3_CODE_DIR`). Each `<id>.db` is opened read-only, and only the token counts, model names, ids and times are decoded from its `gen_metadata` and `steps` rows; the prompts beside them are skipped. Older encrypted `<id>.pb` conversations are asked from Antigravity's own language server on `127.0.0.1` while the app runs; only their usage is kept, and their prompts are not counted |
 | Capy | Capy's usage API (`GET https://api.capy.ai/api/v1/usage/series`), with an API key you mint in Capy (Settings → API) and put in `CAPY_API_KEY` or `~/.config/tokenmaxxing/capy-api-key` (under `$XDG_CONFIG_HOME` when set), one key per line. Capy runs its agents in its own cloud, so nothing about its usage is on disk. Your Capy user id comes from `CAPY_USER_ID`, else the `userId` the Capy desktop app saves in `session-credential.json` (or `CAPY_DATA_DIR`), else the organization's only member |
-| OmniRoute and 9Router | Only with the CLI's `router` command, from a SQLite file you name. Reads successful requests from OmniRoute's `usage_history` or 9Router's `usageHistory`. The default preview stays local. With `--send-untracked`, sends the source, model label, timestamp, token counts, a session label equal to the source and a hash of the source, row ID, timestamp and model. No account IDs, API keys, connection names, request bodies or file paths are selected. Only use personal histories with inclusive prompt counts. Cache reads and writes are split out of prompt tokens. Reasoning is part of the completion total. |
+| OmniRoute and 9Router | Only with the CLI's `router` command, from a SQLite file you name. Reads usage fields from OmniRoute's `usage_history` or 9Router's `usageHistory` to summarize successful and excluded requests. The default preview stays local. Only successful requests with tokens are eligible. With `--send-untracked`, sends the source, model label, timestamp, token counts, a session label equal to the source and a hash of the source, row ID, timestamp and model. No account IDs, API keys, connection names, request bodies or file paths are selected. Only use personal histories with inclusive prompt counts. Cache reads and writes are split out of prompt tokens. Reasoning is part of the completion total. |
 | GitHub | PRs you opened, on every account the `gh` CLI is signed in to (github.com and Enterprise), or else with the github.com login git saved for HTTPS (at most every 15 minutes); only a hash of each PR's URL and when it was opened are sent. The menu says when neither is there |
 
 Cursor must be installed and signed in. Its session credential is read locally and sent only to
@@ -46,7 +46,12 @@ Capy field on your card in the app ask Capy for your last hour of usage with the
 save nothing when Capy refuses. A key pasted in the game window goes to the app on your computer, never to
 the Tokenmaxxing server.
 
-Every source that's installed is read. **Everything is public in the world:** anyone can see your
+Router imports are manual. The CLI keeps a limited history of upload attempts in `router-history.sqlite`
+in its configuration directory. It records the router, time window, status and aggregate counts.
+No database path, event IDs, model names or link credentials go into that history. Unlinking
+removes the local history. Usage already sent stays on your account.
+
+Other installed sources are read automatically. **Everything is public in the world:** anyone can see your
 totals, cost, parallelism, models and daily activity, and the leaderboard ranks everyone. So are your bio and the badges you pin
 to your card (a bio is one line and can be reported), when you work, and your time in the Tavern.
 

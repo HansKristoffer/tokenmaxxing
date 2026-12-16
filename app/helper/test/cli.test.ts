@@ -1,9 +1,10 @@
 import { Database } from "bun:sqlite";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, link, mkdir, mkdtemp, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { MAX_EVENTS_PER_REQUEST } from "@tokenmaxxing/core/types.ts";
 import { as, origin, signUp } from "../../../server/test/rivet.ts";
 import { launchAgent, serviceEnv, systemdUnit } from "../src/service.ts";
 
@@ -56,12 +57,14 @@ const env = () => ({
 });
 
 /** Runs the CLI as its own process. */
-async function cli(...args: string[]) {
-  const p = Bun.spawn(["bun", CLI, ...args], {
+const spawnCli = (...args: string[]) =>
+  Bun.spawn(["bun", CLI, ...args], {
     env: env(),
     stdout: "pipe",
     stderr: "pipe",
   });
+async function cli(...args: string[]) {
+  const p = spawnCli(...args);
   const [out, err, code] = await Promise.all([
     new Response(p.stdout).text(),
     new Response(p.stderr).text(),
@@ -80,25 +83,27 @@ async function linkedUser(prefix: string) {
 describe("tokenmaxxing CLI", () => {
   test("router previews offline and imports through the linked server exactly once", async () => {
     const path = join(dir, "router.sqlite");
+    const timestamp = new Date().toISOString();
     const db = new Database(path);
     db.run(
       "CREATE TABLE usageHistory(id INTEGER PRIMARY KEY, timestamp, model, status, promptTokens, completionTokens, tokens)",
     );
     db.run("INSERT INTO usageHistory VALUES (1, ?, 'example(high)', 'success', 20, 5, ?)", [
-      new Date().toISOString(),
+      timestamp,
       JSON.stringify({ cached_tokens: 15 }),
     ]);
     db.run(
       "CREATE TABLE usage_history(id INTEGER PRIMARY KEY, timestamp, model, success, tokens_input, tokens_output, tokens_cache_read, tokens_cache_creation, tokens_reasoning)",
     );
-    db.run("INSERT INTO usage_history VALUES (1, ?, 'provider~model', 1, 40, 5, 10, 5, 3)", [
-      new Date().toISOString(),
-    ]);
+    db.run("INSERT INTO usage_history VALUES (1, ?, 'provider~model', 1, 40, 5, 10, 5, 3)", [timestamp]);
+    db.run("INSERT INTO usage_history VALUES (2, ?, 'example(high)', 1, 20, 5, 0, 0, 0)", [timestamp]);
     db.close();
     const preview = await cli("router", "9router", path);
     expect(preview.code).toBe(0);
     expect(preview.out).toContain("25 tokens");
     expect(preview.out).toContain("Nothing sent");
+    expect(preview.out).toContain("UTC window");
+    expect(existsSync(join(dir, "cli"))).toBe(false);
     const { u } = await linkedUser("clirouter");
     const player = as(u.token).player(u.userId);
     const wrongServer = await cli(
@@ -117,10 +122,134 @@ describe("tokenmaxxing CLI", () => {
       ["omniroute", 45],
     ] as const) {
       const args = ["router", source, path, "--send-untracked"];
-      expect((await cli(...args)).out).toContain("Inserted 1");
+      const first = await cli(...args);
+      expect(first.code, first.err).toBe(0);
+      expect(first.out).toContain(
+        `Inserted 1, replay duplicates 0, router overlaps ${source === "omniroute" ? 1 : 0}`,
+      );
       expect((await cli(...args)).out).toContain("Inserted 0");
       expect((await player.todayBySource()).sources).toContainEqual({ source, tokens });
     }
+    const edited = new Database(path);
+    edited.run("UPDATE usageHistory SET completionTokens = 6");
+    edited.close();
+    const conflict = await cli("router", "9router", path, "--send-untracked");
+    expect(conflict.code).toBe(1);
+    expect(conflict.err).toContain("Router usage conflict");
+    expect(conflict.err).toContain("0/1 batches acknowledged");
+    expect(conflict.out).not.toContain("batches acknowledged");
+    expect((await cli("router", "history")).out).toContain("9router failed. 0/1 batches acknowledged.");
+    expect((await player.todayBySource()).sources).toContainEqual({ source: "9router", tokens: 25 });
+  }, 30_000);
+
+  test("an interrupted upload records only acknowledged batches and replays safely", async () => {
+    const path = join(dir, "private-filename.sqlite");
+    const db = new Database(path);
+    db.run(
+      "CREATE TABLE usageHistory(id INTEGER PRIMARY KEY, timestamp, model, status, promptTokens, completionTokens, tokens, apiKey)",
+    );
+    db.run(
+      `WITH RECURSIVE ids(id) AS (
+        SELECT 1 UNION ALL SELECT id + 1 FROM ids WHERE id <= ${MAX_EVENTS_PER_REQUEST}
+      ) INSERT INTO usageHistory SELECT id, ?, 'private-model', 'success', 1, 1, '{}', 'private-secret' FROM ids`,
+      [new Date().toISOString()],
+    );
+    db.close();
+    const { u, r } = await linkedUser("cliinterrupted");
+    expect(r.code, r.err).toBe(0);
+    const realConfig = join(dir, "real-cli");
+    await rename(join(dir, "cli"), realConfig);
+    await symlink(realConfig, join(dir, "cli"), "dir");
+    const from = "2025-01-01T00:00:00.000Z";
+    const until = "2099-01-01T00:00:00.000Z";
+    const args = ["router", "9router", path, "--from", from, "--until", until, "--send-untracked"];
+    const p = spawnCli(...args);
+    const reader = p.stdout.getReader();
+    let out = "";
+    try {
+      const decoder = new TextDecoder();
+      while (!out.includes("Batch 1/2 acknowledged")) {
+        const next = await reader.read();
+        if (next.done) break;
+        out += decoder.decode(next.value, { stream: true });
+      }
+      expect(out).toContain("Batch 1/2 acknowledged");
+    } finally {
+      p.kill("SIGTERM");
+      await p.exited;
+      await reader.cancel();
+    }
+    const player = as(u.token).player(u.userId);
+    expect((await player.todayBySource()).sources).toContainEqual({
+      source: "9router",
+      tokens: MAX_EVENTS_PER_REQUEST * 2,
+    });
+    const partial = await cli("router", "history");
+    expect(partial.code, partial.err).toBe(0);
+    expect(partial.out).toContain("interrupted");
+    expect(partial.out).toContain("1/2 batches acknowledged");
+    expect(partial.out).toContain(`${MAX_EVENTS_PER_REQUEST + 1} selected requests`);
+    expect(partial.out).toContain(`${(MAX_EVENTS_PER_REQUEST + 1) * 2} gross tokens`);
+    expect(partial.out).toContain(`UTC window [${from}, ${until})`);
+    await Bun.sleep(1_100);
+    const retry = await cli(...args);
+    expect(retry.code, retry.err).toBe(0);
+    expect(retry.out).toContain(`Inserted 1, replay duplicates ${MAX_EVENTS_PER_REQUEST}, router overlaps 0`);
+    expect((await player.todayBySource()).sources).toContainEqual({
+      source: "9router",
+      tokens: (MAX_EVENTS_PER_REQUEST + 1) * 2,
+    });
+    const history = await cli("router", "history");
+    expect(history.out).toContain("completed");
+    expect(history.out).toContain("2/2 batches acknowledged");
+    const stored = join(realConfig, "router-history.sqlite");
+    expect((await stat(stored)).mode & 0o777).toBe(0o600);
+    const raw = await Bun.file(stored).text();
+    for (const privateData of ["private-filename", "private-model", "private-secret", origin, u.token]) {
+      expect(history.out).not.toContain(privateData);
+      expect(raw).not.toContain(privateData);
+    }
+    expect((await cli("unlink")).code).toBe(0);
+    expect(existsSync(stored)).toBe(false);
+  }, 30_000);
+
+  test("the history file cannot mutate a router snapshot through a path or inode alias", async () => {
+    const { u, r } = await linkedUser("clialias");
+    expect(r.code, r.err).toBe(0);
+    const history = join(dir, "cli", "router-history.sqlite");
+    const db = new Database(history);
+    db.run(
+      "CREATE TABLE usageHistory(id INTEGER PRIMARY KEY, timestamp, model, status, promptTokens, completionTokens, tokens)",
+    );
+    db.run("INSERT INTO usageHistory VALUES (1, ?, 'fixture', 'ok', 20, 5, '{}')", [
+      new Date().toISOString(),
+    ]);
+    db.close();
+    await chmod(history, 0o640);
+    const before = await Bun.file(history).bytes();
+    const check = async (source: string) => {
+      const attempt = await cli("router", "9router", source, "--send-untracked");
+      expect(attempt.code, attempt.err).toBe(1);
+      expect(attempt.err).toContain("router history");
+      expect((await stat(source)).mode & 0o777).toBe(0o640);
+      expect(await Bun.file(source).bytes()).toEqual(before);
+    };
+    await check(history);
+    const indirect = join(dir, "router-symlink.sqlite");
+    await symlink(history, indirect);
+    await check(indirect);
+    const hard = join(dir, "router-hardlink.sqlite");
+    await link(history, hard);
+    await check(hard);
+    await rm(hard);
+
+    const moved = join(dir, "router-source.sqlite");
+    await rename(history, moved);
+    await symlink(moved, history);
+    await check(moved);
+    expect(
+      (await as(u.token).player(u.userId).todayBySource()).sources.some((s) => s.source === "9router"),
+    ).toBe(false);
   }, 30_000);
 
   test("link sends this computer's usage to the account, and unlink removes it", async () => {

@@ -18,6 +18,12 @@ import type { Client } from "rivetkit/client";
 import { db } from "rivetkit/db";
 import { reconcileCursorUsage } from "../cursor-usage.ts";
 import { RateLimiter } from "../rate-limit.ts";
+import {
+  hasRouterUsage,
+  isRouterSource,
+  reconcileRouterUsage,
+  requireUnchangedRouterUsage,
+} from "../router-usage.ts";
 import { AGENT_BUCKET_MS } from "../stats.ts";
 import {
   backfillTrophies,
@@ -258,6 +264,7 @@ export const player = actor({
       callers: new Map<string, Caller>(),
       loop: null as Promise<void> | null,
       serial: serial(),
+      hasRouterEvents: await hasRouterUsage(c.db),
       ingests: new RateLimiter(INGESTS_PER_MIN, 60_000),
       phoneCodes: new RateLimiter(5, 60_000),
       /** Guesses at a short phone code: 10 a minute against 40 bits and at most 5 live codes. */
@@ -432,6 +439,7 @@ export const player = actor({
       return c.vars.serial(async () => {
         const days = (await c.db.execute("SELECT DISTINCT day FROM events")) as { day: string }[];
         await c.db.execute("DELETE FROM events");
+        c.vars.hasRouterEvents = false;
         await c.db.execute("DELETE FROM pending_usage_days");
         await c.vars.trophyLock(() => clearTrophies(c.db));
         return days.map((d) => d.day);
@@ -445,7 +453,7 @@ export const player = actor({
     todayBySource: async (c): Promise<TodayBySource> => {
       requireSyncingDevice(callerOf(c));
       const rows = (await c.db.execute(
-        `SELECT source, SUM(${EVENT_TOKENS}) AS tokens, SUM(message_type = 'pr') AS prs FROM events
+        `SELECT source, SUM(${EVENT_TOKENS}) AS tokens, SUM(message_type = 'pr') AS prs FROM counted_events
          WHERE day = ? AND message_type IN ('assistant', 'pr') GROUP BY source ORDER BY tokens DESC`,
         dayKey(Date.now()),
       )) as { source: Source; tokens: number; prs: number }[];
@@ -490,18 +498,23 @@ export const player = actor({
           throw new UserError(message, { code: "rate_limited" });
         }
 
-        const days = [...new Set(valid.map((e) => dayKey(e.timestamp)))];
-        const inserted = await c.db.transaction(
+        const routerEvents = valid.filter((e) => isRouterSource(e.source));
+        const checkRouterOverlaps = routerEvents.length > 0 || c.vars.hasRouterEvents;
+        const { written, routerOverlaps, days } = await c.db.transaction(
           async (tx) => {
+            await requireUnchangedRouterUsage(tx, routerEvents);
             let written = 0;
+            const insertedIds = new Set<number>();
+            const changedAt = new Set<number>();
             const { events: reconciled, deletedAt } = await reconcileCursorUsage(tx, valid);
             for (const chunk of chunkArray(reconciled, INSERT_CHUNK)) {
               const row = `(${COLUMNS.map(() => "?").join(",")})`;
-              const rows = await tx.execute(
+              const rows = (await tx.execute(
                 `INSERT OR IGNORE INTO events (${COLUMNS.join(",")}) VALUES ${chunk.map(() => row).join(",")} RETURNING id`,
                 ...chunk.flatMap(eventRow),
-              );
+              )) as { id: number }[];
               written += rows.length;
+              if (routerEvents.length) for (const { id } of rows) insertedIds.add(id);
               // Replay old Cursor IDs to enrich their cost without inserting tokens again.
               // A missing cost from an older client must not erase an already reported value.
               const costs = chunk.filter(
@@ -522,8 +535,8 @@ export const player = actor({
                   (e.source === "claude_code" || e.source === "claude_cowork" || e.source === "capy") &&
                   e.messageType === "assistant",
               );
-              if (growing.length)
-                await tx.execute(
+              if (growing.length) {
+                const updated = (await tx.execute(
                   `INSERT INTO events (${COLUMNS.join(",")}) VALUES ${growing.map(() => row).join(",")}
                  ON CONFLICT DO UPDATE SET
                    input_tokens = MAX(events.input_tokens, excluded.input_tokens),
@@ -533,26 +546,54 @@ export const player = actor({
                  WHERE excluded.input_tokens > events.input_tokens
                     OR excluded.output_tokens > events.output_tokens
                     OR excluded.cache_creation_tokens > events.cache_creation_tokens
-                    OR excluded.cache_read_tokens > events.cache_read_tokens`,
+                    OR excluded.cache_read_tokens > events.cache_read_tokens
+                 ${checkRouterOverlaps ? "RETURNING timestamp" : ""}`,
                   ...growing.flatMap(eventRow),
-                );
+                )) as { timestamp: number }[];
+                for (const { timestamp } of updated) changedAt.add(timestamp);
+              }
+            }
+            let routerOverlaps = 0;
+            const touchedAt = valid.map((e) => e.timestamp);
+            const days = new Set(touchedAt.map(dayKey));
+            if (checkRouterOverlaps) {
+              const assistantTimestamps = reconciled
+                .filter((e) => e.messageType === "assistant")
+                .map((e) => e.timestamp);
+              const changes = await reconcileRouterUsage(tx, [
+                ...assistantTimestamps,
+                ...deletedAt,
+                ...changedAt,
+              ]);
+              for (const { id, timestamp, router_suppressed } of changes) {
+                if (router_suppressed && insertedIds.has(id)) routerOverlaps++;
+                days.add(dayKey(timestamp));
+                touchedAt.push(timestamp);
+              }
             }
             // Also queue duplicate-only retries: the previous request may have saved events but
             // failed to report them. Keeping this with the inserts survives crashes and partial sends.
             for (const day of days)
               await tx.execute("INSERT OR IGNORE INTO pending_usage_days VALUES (?)", day);
-            await trophyHoursChanged(tx, [...valid.map((e) => e.timestamp), ...deletedAt]);
-            return written;
+            await trophyHoursChanged(tx, [...touchedAt, ...deletedAt]);
+            return { written, routerOverlaps, days: [...days] };
           },
           { name: "ingest-events" },
         );
-        c.vars.state.stored = { day: today, events: stored + inserted };
+        c.vars.hasRouterEvents ||= routerEvents.length > 0;
+        c.vars.state.stored = { day: today, events: stored + written };
         // Only this request's days. Older pending ones drain after it, a batch per turn of the lock.
         if (days.length)
           await reportUsageDays(c.db, days, (d) =>
             report(c.db, c.client<typeof registry>(), c.vars.state.userId, d, now),
           );
-        return { inserted, duplicates: valid.length - inserted, skipped: events.length - valid.length };
+        const inserted = written - routerOverlaps;
+        return {
+          inserted,
+          duplicates: valid.length - inserted,
+          skipped: events.length - valid.length,
+          ...(routerOverlaps > 0 ? { routerOverlaps } : {}),
+        };
       });
       return ingested.then((result) => {
         if (valid.length > 0) {
@@ -604,7 +645,11 @@ export async function migrateEvents(d: Sql): Promise<void> {
     cache_read_tokens INTEGER NOT NULL,
     reasoning_tokens INTEGER
   )`);
-  await addColumns(d, "events", { cost_cents: "REAL" });
+  await addColumns(d, "events", { cost_cents: "REAL", router_suppressed: "INTEGER NOT NULL DEFAULT 0" });
+  // Router observations remain deduped in the ledger even while another source supplies their usage.
+  await d.execute(
+    "CREATE VIEW IF NOT EXISTS counted_events AS SELECT * FROM events WHERE router_suppressed = 0",
+  );
   // Re-sent events are dropped here; the app relies on it after a crash or reinstall.
   await d.execute(`CREATE UNIQUE INDEX IF NOT EXISTS events_dedup
     ON events (source, message_id, COALESCE(request_id, ''), message_type)`);
@@ -715,7 +760,7 @@ export async function tokensBetween(sql: Sql, from: number, to: number): Promise
   const [r] = (await sql.execute(
     `SELECT COALESCE(SUM(MIN(t, ?)), 0) AS tokens, COALESCE(MAX(t > ?), 0) AS flagged FROM (
        SELECT SUM(${EVENT_TOKENS}) AS t
-       FROM events WHERE message_type = 'assistant' AND timestamp >= ? AND timestamp < ?
+       FROM counted_events WHERE message_type = 'assistant' AND timestamp >= ? AND timestamp < ?
        GROUP BY timestamp / 60000)`,
     MINUTE_CAP,
     MINUTE_CAP,
@@ -755,7 +800,7 @@ export async function report(
               SUM(cache_creation_tokens) AS cache_creation_tokens, SUM(cache_read_tokens) AS cache_read_tokens,
               SUM(COALESCE(cost_cents, 0)) AS reported_cost_cents,
               COUNT(*) AS turns
-       FROM events WHERE ${inDays} AND message_type = 'assistant' GROUP BY day, model, minute),
+       FROM counted_events WHERE ${inDays} AND message_type = 'assistant' GROUP BY day, model, minute),
      capped AS (SELECT *, SUM(${EVENT_TOKENS}) OVER (PARTITION BY minute) AS t FROM minutes)
      SELECT day, model, ${scaled("input_tokens")} AS input, ${scaled("output_tokens")} AS output,
             ${scaled("cache_creation_tokens")} AS cacheCreation, ${scaled("cache_read_tokens")} AS cacheRead,
@@ -768,7 +813,7 @@ export async function report(
   )) as UsageDay[];
   const capped = (await sql.execute(
     `SELECT day, SUM(t - ?) AS tokens FROM (
-       SELECT day, SUM(${EVENT_TOKENS}) AS t FROM events
+       SELECT day, SUM(${EVENT_TOKENS}) AS t FROM counted_events
        WHERE ${inDays} AND message_type = 'assistant' GROUP BY day, timestamp / 60000)
      WHERE t > ? GROUP BY day`,
     USAGE_MINUTE_CAP,
@@ -777,7 +822,7 @@ export async function report(
   )) as { day: string; tokens: number }[];
   const counts = (await sql.execute(
     `SELECT day, SUM(message_type = 'user') AS prompts, SUM(message_type = 'pr') AS prs
-     FROM events WHERE ${inDays} GROUP BY day`,
+     FROM counted_events WHERE ${inDays} GROUP BY day`,
     ...days,
   )) as { day: string; prompts: number; prs: number }[];
   // ponytail: 5-minute buckets. Two sessions inside one bucket count as 2, and a
@@ -788,18 +833,18 @@ export async function report(
     `SELECT day, timestamp / ? AS bucket,
             COUNT(DISTINCT session_id || ':' || COALESCE(agent_id, '')) AS agents,
             COUNT(DISTINCT CASE WHEN COALESCE(agent_id, '') != '' THEN session_id || ':' || agent_id END) AS subs
-     FROM events WHERE ${inDays} AND message_type = 'assistant'
+     FROM counted_events WHERE ${inDays} AND message_type = 'assistant'
      GROUP BY day, bucket`,
     AGENT_BUCKET_MS,
     ...days,
   )) as { day: string; bucket: number; agents: number; subs: number }[];
   const sessions = (await sql.execute(
-    `SELECT day, COUNT(DISTINCT session_id) AS n FROM events
+    `SELECT day, COUNT(DISTINCT session_id) AS n FROM counted_events
      WHERE ${inDays} AND message_type = 'assistant' GROUP BY day`,
     ...days,
   )) as { day: string; n: number }[];
   const sourceTokens = (await sql.execute(
-    `SELECT day, source, SUM(${EVENT_TOKENS}) AS tokens FROM events
+    `SELECT day, source, SUM(${EVENT_TOKENS}) AS tokens FROM counted_events
      WHERE ${inDays} AND message_type = 'assistant' GROUP BY day, source`,
     ...days,
   )) as { day: string; source: string; tokens: number }[];
@@ -807,7 +852,7 @@ export async function report(
   // is a world hour): green hours pay on these (`town/grid.ts`).
   const hourRows = (await sql.execute(
     `SELECT day, minute / 60 AS hour, SUM(MIN(t, ?)) AS tokens FROM (
-       SELECT day, timestamp / 60000 AS minute, SUM(${EVENT_TOKENS}) AS t FROM events
+       SELECT day, timestamp / 60000 AS minute, SUM(${EVENT_TOKENS}) AS t FROM counted_events
        WHERE ${inDays} AND message_type = 'assistant' GROUP BY day, minute)
      GROUP BY day, hour`,
     USAGE_MINUTE_CAP,
@@ -849,11 +894,11 @@ export async function report(
   await main(client).town.report(userId, days, usage, activity);
 
   const [{ lastAt }] = (await sql.execute(
-    "SELECT MAX(timestamp) AS lastAt FROM events WHERE message_type = 'assistant'",
+    "SELECT MAX(timestamp) AS lastAt FROM counted_events WHERE message_type = 'assistant'",
   )) as [{ lastAt: number | null }];
   const [{ agents }] = (await sql.execute(
     `SELECT COUNT(DISTINCT session_id || ':' || COALESCE(agent_id, '')) AS agents
-     FROM events WHERE message_type = 'assistant' AND timestamp > ?`,
+     FROM counted_events WHERE message_type = 'assistant' AND timestamp > ?`,
     now - LIVE_AGENTS_MS,
   )) as [{ agents: number }];
   // How hard they're going (the dungeon fires their missiles at this rate), and the last hour's burn
@@ -862,7 +907,7 @@ export async function report(
     `SELECT COALESCE(SUM(MIN(live, ?)), 0) AS live, COALESCE(SUM(MIN(hour, ?)), 0) AS hour FROM (
        SELECT SUM(CASE WHEN timestamp >= ? AND timestamp < ? THEN ${EVENT_TOKENS} ELSE 0 END) AS live,
               SUM(CASE WHEN timestamp >= ? AND timestamp < ? THEN ${EVENT_TOKENS} ELSE 0 END) AS hour
-       FROM events WHERE message_type = 'assistant' AND timestamp >= ? AND timestamp < ?
+       FROM counted_events WHERE message_type = 'assistant' AND timestamp >= ? AND timestamp < ?
        GROUP BY timestamp / 60000)`,
     MINUTE_CAP,
     MINUTE_CAP,
