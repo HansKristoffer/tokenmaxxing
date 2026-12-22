@@ -121,6 +121,8 @@ interface HudState {
   board: Today["top"];
   room: RoomId;
   occupancy: Partial<Record<RoomId, number>>;
+  /** How many are in the shooter right now. */
+  fps: number;
   companies: CompanyInfo[];
   chat: ChatLine[];
   panel: Panel | null;
@@ -192,6 +194,7 @@ let state: HudState = {
   board: [],
   room: "town",
   occupancy: {},
+  fps: 0,
   companies: [],
   chat: [],
   panel: null,

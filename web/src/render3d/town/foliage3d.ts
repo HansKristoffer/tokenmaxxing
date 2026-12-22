@@ -811,6 +811,30 @@ export function setLeafKeep(k: number): void {
 }
 export const leafKeep = (): number => keep;
 
+/**
+ * From eye level what counts is how far off a tree is, not the zoom: each patch gets a share of its leaves by its
+ * distance from (`x`, `z`). `growth` is the tier's. Without an eye they all go by the zoom again.
+ */
+export function plantsFrom(
+  plants: THREE.Object3D,
+  eye: { x: number; z: number } | null,
+  growth: number,
+): void {
+  for (const o of plants.children) {
+    if (!o.userData.plants) continue;
+    if (!eye) {
+      o.userData.leaves = undefined;
+      continue;
+    }
+    const s = (o as THREE.InstancedMesh).boundingSphere!;
+    const far = Math.max(0, Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - s.radius * 0.6);
+    const share = Math.max(0.13, (0.55 + 0.4 * growth) / (1 + (far / 11) ** 1.5));
+    // In steps, and only when it is a step's worth: a tree doesn't shiver as you walk.
+    const was = o.userData.leaves as number | undefined;
+    if (was === undefined || Math.abs(was - share) > 0.06) o.userData.leaves = share;
+  }
+}
+
 /** The side of a patch of ground whose plants of a kind are one draw, in world units; the small ones' are wider. */
 const PATCH = 14;
 const SMALL_PATCH = 28;
@@ -941,6 +965,17 @@ export function growPlants(
     mesh.castShadow = true;
     mesh.onBeforeShadow = () => model.geometry.setDrawRange(0, rangeOf(model, Math.min(keep, SHADOW_LEAVES)));
     mesh.onAfterShadow = () => model.geometry.setDrawRange(0, rangeOf(model, keep));
+    // A patch with leaves of its own number (`plantsFrom`) says so just before it is drawn: the model and the
+    // material are every patch's.
+    mesh.onBeforeRender = () => {
+      const own = mesh.userData.leaves as number | undefined;
+      const share = own ?? keep;
+      const size = grown(share);
+      if (own === undefined && GROW.value === size) return;
+      model.geometry.setDrawRange(0, rangeOf(model, share));
+      GROW.value = size;
+      mat.uniformsNeedUpdate = true;
+    };
     // Slips are cheap to paint: first, so that what they hide is never shaded.
     mesh.renderOrder = -5;
     mesh.matrixAutoUpdate = false;

@@ -11,9 +11,9 @@ const RIVET_PATH = "/api/rivet";
  */
 export const CLIENT_IP_HEADER = "x-tokenmaxxing-ip";
 
-const ACTORS = new Set(["town", "world", "arcade", "player", "match"]);
+const ACTORS = new Set(["town", "world", "arcade", "arena", "player", "match"]);
 /** The only actors a client may create, and only as `["main"]`. */
-const SINGLETONS = new Set(["town", "world", "arcade"]);
+const SINGLETONS = new Set(["town", "world", "arcade", "arena"]);
 
 /** Bun's WebSocket takes headers too; the DOM typing it's declared with doesn't say so. */
 const BunWebSocket = WebSocket as unknown as new (url: string, options: Bun.WebSocketOptions) => WebSocket;

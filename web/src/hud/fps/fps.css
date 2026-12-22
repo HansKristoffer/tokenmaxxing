@@ -1,0 +1,677 @@
+/* The shooter's HUD (`FpsHud.tsx`): the town's own ink and paper, but nothing in the way of the picture. */
+
+html.fps #stage > canvas {
+  cursor: crosshair;
+}
+
+.fps-hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  user-select: none;
+}
+.fps-hud :is(button, input, select, .toast) {
+  pointer-events: auto;
+}
+.fps-hud p {
+  margin: 0;
+}
+
+/* MARK: The middle of the picture */
+
+.reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.reticle-cross {
+  --gap: 6px;
+  transition: opacity 90ms;
+}
+.reticle-cross :is(i, b) {
+  position: absolute;
+  background: var(--crosshair);
+  outline: 1px solid rgba(0, 0, 0, 0.6);
+}
+.reticle-cross i {
+  width: 2px;
+  height: 9px;
+}
+.reticle-cross i:nth-child(1) {
+  transform: translate(-1px, calc(-9px - var(--gap)));
+}
+.reticle-cross i:nth-child(2) {
+  transform: translate(-1px, var(--gap));
+}
+.reticle-cross i:nth-child(3) {
+  width: 9px;
+  height: 2px;
+  transform: translate(calc(-9px - var(--gap)), -1px);
+}
+.reticle-cross i:nth-child(4) {
+  width: 9px;
+  height: 2px;
+  transform: translate(var(--gap), -1px);
+}
+.reticle-cross b {
+  width: 2px;
+  height: 2px;
+  transform: translate(-1px, -1px);
+}
+
+.reticle-hit {
+  position: absolute;
+  opacity: 0;
+  color: #fff;
+}
+.reticle-hit.head {
+  color: var(--accent);
+}
+.reticle-hit.kill {
+  color: #ff4b3e;
+}
+.reticle-hit i {
+  position: absolute;
+  width: 2.5px;
+  height: 11px;
+  margin: -5.5px -1.25px;
+  background: currentColor;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+}
+.reticle-hit i:nth-child(1) {
+  transform: rotate(45deg) translateY(-13px);
+}
+.reticle-hit i:nth-child(2) {
+  transform: rotate(135deg) translateY(-13px);
+}
+.reticle-hit i:nth-child(3) {
+  transform: rotate(225deg) translateY(-13px);
+}
+.reticle-hit i:nth-child(4) {
+  transform: rotate(315deg) translateY(-13px);
+}
+
+.reticle-number {
+  position: fixed;
+  left: 0;
+  top: 0;
+  font-size: 19px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow:
+    0 0 3px #000,
+    0 2px 2px rgba(0, 0, 0, 0.8);
+  will-change: transform;
+}
+.reticle-number.head {
+  color: var(--accent);
+  font-size: 23px;
+}
+.reticle-number.kill {
+  color: #ff6b5c;
+  font-size: 25px;
+}
+
+/* A bowed streak at the top of a ring round the middle, turned to where the shot came from. */
+.reticle-hurt {
+  position: absolute;
+  width: min(44vh, 420px);
+  aspect-ratio: 1;
+  left: calc(min(44vh, 420px) / -2);
+  top: calc(min(44vh, 420px) / -2);
+  border-radius: 50%;
+  background: conic-gradient(from -22deg, transparent, rgba(255, 60, 44, 0.95) 22deg, transparent 44deg);
+  mask: radial-gradient(closest-side, transparent 88%, #000 90%, #000 98%, transparent);
+}
+
+/* MARK: Round the edge */
+
+.fps-edges {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 48%, rgba(190, 20, 12, 0.8) 118%);
+  transition: opacity 250ms;
+}
+
+.fps-scope {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    transparent 0,
+    transparent 41.5vh,
+    rgba(0, 0, 0, 0.75) 42.5vh,
+    #000 43.5vh
+  );
+}
+.fps-scope i {
+  position: absolute;
+  background: rgba(0, 0, 0, 0.9);
+}
+.fps-scope i:first-child {
+  left: calc(50% - 0.5px);
+  width: 1px;
+  top: 7vh;
+  bottom: 7vh;
+}
+.fps-scope i:last-child {
+  top: calc(50% - 0.5px);
+  height: 1px;
+  left: calc(50% - 43vh);
+  right: calc(50% - 43vh);
+}
+
+.fps-radar {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.35),
+    0 3px 10px rgba(0, 0, 0, 0.35);
+}
+.fps-hud .fps-meter {
+  left: 16px;
+  top: 194px;
+  text-shadow: none;
+}
+
+.fps-scores {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template: "left time right" auto ". first ." auto / 1fr 76px 1fr;
+  align-items: stretch;
+}
+.fps-side {
+  grid-area: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-width: 136px;
+  padding: 2px 10px;
+  background:
+    linear-gradient(var(--team), var(--team)) left bottom / var(--share) 3px no-repeat,
+    rgba(20, 24, 34, 0.72);
+  border-radius: 4px 0 0 4px;
+  transition: --share 300ms;
+}
+.fps-side.right {
+  grid-area: right;
+  flex-direction: row-reverse;
+  border-radius: 0 4px 4px 0;
+  background-position:
+    right bottom,
+    0 0;
+}
+.fps-side span {
+  color: var(--team);
+  font-weight: 700;
+  filter: brightness(1.25);
+}
+.fps-side small {
+  margin: 0 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--team);
+  color: #14181f;
+  text-shadow: none;
+}
+.fps-side strong {
+  font-size: 22px;
+  line-height: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.fps-scores time {
+  grid-area: time;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(20, 24, 34, 0.88);
+}
+.fps-scores time.late {
+  color: var(--bad);
+}
+.fps-first {
+  grid-area: first;
+  text-align: center;
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+.gun-shape {
+  height: 17px;
+  width: auto;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
+}
+
+.fps-feed {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.fps-feed li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: rgba(20, 24, 34, 0.72);
+  animation: drop-in 160ms var(--ease-out);
+}
+.fps-feed li.mine {
+  outline: 2px solid rgba(255, 90, 74, 0.85);
+}
+.fps-feed .head {
+  color: var(--accent);
+  font-weight: 800;
+}
+.fps-hud b {
+  color: var(--team, #fff);
+  filter: brightness(1.2);
+}
+
+.fps-health {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.fps-health > span {
+  font-size: 22px;
+  color: #7fe08a;
+}
+.fps-health strong {
+  font-size: 40px;
+  line-height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+.fps-health .bar-line {
+  grid-column: 1 / -1;
+  width: 190px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: rgba(20, 24, 34, 0.75);
+  overflow: hidden;
+}
+.fps-health .bar-line i {
+  display: block;
+  height: 100%;
+  background: #7fe08a;
+  transition: width 140ms var(--ease-out);
+}
+.fps-health.low :is(strong, span) {
+  color: #ff6b5c;
+}
+.fps-health.low .bar-line i {
+  background: #ff5a4a;
+}
+
+.fps-gun {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  text-align: right;
+}
+.fps-gun ol {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+}
+.fps-gun li {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.5;
+}
+.fps-gun li.on {
+  opacity: 1;
+}
+.fps-gun li.on .gun-shape {
+  height: 26px;
+}
+.fps-gun kbd {
+  font: inherit;
+  font-size: 10px;
+  min-width: 15px;
+  text-align: center;
+  border-radius: 3px;
+  background: rgba(20, 24, 34, 0.75);
+}
+.fps-gun p {
+  font-weight: 700;
+}
+.fps-gun p small {
+  font-weight: 500;
+  opacity: 0.75;
+}
+.fps-ammo {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fps-ammo strong {
+  font-size: 40px;
+  line-height: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.fps-ammo span {
+  font-size: 17px;
+  opacity: 0.8;
+}
+.fps-ammo.low strong {
+  color: #ff6b5c;
+}
+.fps-ammo em {
+  order: -1;
+  font-style: normal;
+  color: var(--accent);
+}
+
+/* MARK: Cards over the picture */
+
+.fps-down,
+.fps-watching,
+.fps-round {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  text-align: center;
+  padding: 10px 20px;
+  border-radius: 8px;
+  background: rgba(20, 24, 34, 0.78);
+  animation: rise-in 180ms var(--ease-out);
+}
+.fps-down {
+  bottom: 22%;
+  font-size: 15px;
+}
+.fps-watching {
+  bottom: 18px;
+  display: grid;
+  gap: 6px;
+}
+.fps-watching > div {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.fps-round {
+  top: 74px;
+  display: grid;
+  min-width: 320px;
+}
+.fps-round strong {
+  font-size: 30px;
+  color: var(--team);
+  filter: brightness(1.2);
+}
+.fps-entering {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  background: #14181f;
+}
+
+.fps-say {
+  position: absolute;
+  left: 20px;
+  bottom: 104px;
+  width: min(360px, 40vw);
+}
+.fps-say ol {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.fps-say input {
+  width: 100%;
+  background: rgba(20, 24, 34, 0.85);
+}
+
+.fps-board {
+  position: absolute;
+  left: 50%;
+  top: 150px;
+  translate: -50% 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(20, 24, 34, 0.9);
+  animation: fade-in 80ms;
+}
+.fps-board table {
+  width: 330px;
+  border-collapse: collapse;
+}
+.fps-board caption {
+  padding: 4px 8px;
+  font-weight: 700;
+  text-align: left;
+  color: #14181f;
+  text-shadow: none;
+  background: var(--team);
+  border-radius: 4px 4px 0 0;
+}
+.fps-board caption strong {
+  float: right;
+}
+.fps-board th {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.fps-board :is(th, td) {
+  padding: 3px 8px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fps-board :is(th, td):first-child {
+  text-align: left;
+}
+.fps-board td canvas,
+.fps-board td img {
+  vertical-align: middle;
+}
+.fps-board tr.me {
+  background: rgba(255, 255, 255, 0.12);
+}
+.fps-board tr.dead td {
+  opacity: 0.45;
+}
+
+.fps-menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  overflow: auto;
+  background: rgba(14, 17, 24, 0.55);
+  pointer-events: auto;
+  text-shadow: none;
+  animation: fade-in 120ms;
+}
+.fps-menu-main,
+.fps-menu-side section {
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--panel-solid);
+  border: 2px solid var(--ink);
+}
+.fps-menu-main {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  width: 260px;
+}
+.fps-menu h2,
+.fps-menu h3 {
+  margin: 0;
+}
+.fps-menu .big {
+  padding: 10px;
+  font-size: 15px;
+}
+.fps-menu dl {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.fps-menu dl div {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  border-top: 1px solid var(--line);
+}
+.fps-menu dt {
+  color: var(--accent);
+}
+.fps-menu dd {
+  margin: 0;
+}
+.fps-menu-side {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  width: min(480px, 100%);
+}
+.fps-guns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+.fps-guns button {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 1px;
+  min-height: 82px;
+  padding: 8px 6px;
+}
+.fps-guns button.on {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fps-guns button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fps-guns img {
+  max-width: 100%;
+  height: 30px;
+  object-fit: contain;
+  margin-bottom: 4px;
+}
+.fps-settings {
+  display: grid;
+  gap: 7px;
+}
+.fps-settings label {
+  display: grid;
+  grid-template-columns: 110px 1fr 46px;
+  align-items: center;
+  gap: 10px;
+}
+.fps-settings label :is(select, input[type="checkbox"]) {
+  justify-self: start;
+}
+.fps-settings input {
+  accent-color: var(--accent);
+}
+.fps-settings select {
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--panel-solid);
+  color: inherit;
+  font: inherit;
+}
+.fps-settings output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fps-settings fieldset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.fps-settings legend {
+  float: left;
+  width: 120px;
+  padding: 0;
+}
+.fps-settings .dot {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+.fps-settings .dot.on {
+  outline: 2px solid #fff;
+}
+
+/* MARK: The box at the side */
+
+.fps-box p {
+  margin: 0 4px 6px;
+}
+.fps-box-buttons {
+  display: flex;
+  gap: 6px;
+}
+.fps-box-buttons button {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fps-edges {
+    transition: none;
+  }
+}
+@media (max-height: 640px) {
+  .fps-radar {
+    scale: 0.75;
+    transform-origin: 0 0;
+  }
+  .fps-hud .fps-meter {
+    top: 150px;
+  }
+}

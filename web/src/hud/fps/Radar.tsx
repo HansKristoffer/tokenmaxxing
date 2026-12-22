@@ -1,0 +1,96 @@
+/** The town from above, turning with you: your side always, the others only for a moment after they fire. */
+import { useEffect, useRef } from "react";
+import { live } from "../../fps/live.ts";
+import { fpsState } from "../../fps/session.ts";
+import { world } from "../../game/world.ts";
+import { mapPicture } from "../Minimap.tsx";
+import { TEAM_COLOR } from "./teams.ts";
+
+const SIZE = 168;
+/** Tiles from the middle to the rim. */
+const REACH = 22;
+const HEARD_MS = 1800;
+/** Often enough for the eye: it is a small thing in a corner. */
+const EVERY_MS = 33;
+
+export function Radar() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const g = canvas?.getContext("2d");
+    if (!canvas || !g) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = canvas.height = SIZE * dpr;
+    let raf = 0;
+    let last = 0;
+    const draw = (now: number) => {
+      raf = requestAnimationFrame(draw);
+      if (now - last < EVERY_MS || world.room !== "town") return;
+      last = now;
+      const { map } = world;
+      const px = SIZE / 2 / REACH;
+      const { picture, scale } = mapPicture(map);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, SIZE, SIZE);
+      g.save();
+      g.beginPath();
+      g.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 2, 0, Math.PI * 2);
+      g.clip();
+      g.fillStyle = "#2a4a5e";
+      g.fillRect(0, 0, SIZE, SIZE);
+      g.translate(SIZE / 2, SIZE / 2);
+      // Ahead is up: yaw 0 looks down the map.
+      g.rotate(live.yaw + Math.PI);
+      g.scale(px, px);
+      g.translate(-live.eye.x, -live.eye.z);
+      g.imageSmoothingEnabled = false;
+      g.globalAlpha = 0.85;
+      g.drawImage(picture, map.x0, map.y0, picture.width / scale, picture.height / scale);
+      g.globalAlpha = 1;
+      const { heard } = fpsState();
+      for (const ghost of live.ghosts.values()) {
+        if (ghost.id === live.through) continue;
+        const team = live.teams.get(ghost.id);
+        if (!team) continue;
+        const since = now - (heard.get(ghost.id) ?? Number.NEGATIVE_INFINITY);
+        const isSeen = live.mode === "watch" || team === live.myTeam;
+        if (!isSeen && since > HEARD_MS) continue;
+        // Past the rim it is held at the edge.
+        const [dx, dz] = [ghost.x - live.eye.x, ghost.z - live.eye.z];
+        const k = Math.min(1, (REACH - 1.4) / Math.max(0.01, Math.hypot(dx, dz)));
+        g.save();
+        g.translate(live.eye.x + dx * k, live.eye.z + dz * k);
+        g.rotate(-ghost.yaw);
+        g.globalAlpha = isSeen ? 1 : 1 - since / HEARD_MS;
+        g.fillStyle = TEAM_COLOR[team];
+        g.strokeStyle = "#14181f";
+        g.lineWidth = 0.35;
+        g.beginPath();
+        g.moveTo(0, 1.35);
+        g.lineTo(0.95, -0.9);
+        g.lineTo(0, -0.35);
+        g.lineTo(-0.95, -0.9);
+        g.closePath();
+        g.stroke();
+        g.fill();
+        g.restore();
+      }
+      g.restore();
+      // You, always in the middle, always looking up.
+      g.fillStyle = "#ffffff";
+      g.strokeStyle = "#14181f";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(SIZE / 2, SIZE / 2 - 6);
+      g.lineTo(SIZE / 2 + 4.5, SIZE / 2 + 5);
+      g.lineTo(SIZE / 2, SIZE / 2 + 2);
+      g.lineTo(SIZE / 2 - 4.5, SIZE / 2 + 5);
+      g.closePath();
+      g.stroke();
+      g.fill();
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="fps-radar" style={{ width: SIZE, height: SIZE }} />;
+}

@@ -141,6 +141,7 @@ export function loadSnapshot(s: Snapshot): void {
   hud.set({
     room: s.room,
     occupancy: s.occupancy,
+    fps: s.fps,
     weather: s.weather,
     seasonDay: s.seasonDay ?? null,
     festivePin: s.festivePin ?? null,

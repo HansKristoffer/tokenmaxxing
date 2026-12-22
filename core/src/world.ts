@@ -53,8 +53,11 @@ export const CHAT_HISTORY = 50;
 export const COMPANY_CAP = 50;
 
 export type Facing = "up" | "down" | "left" | "right";
-/** `playing`: at a game table in town, until the match ends (see core/src/games/gather.ts). */
-export type PlayerState = "idle" | "sit" | "away" | "working" | "playing";
+/**
+ * `playing`: at a game table in town, until the match ends (see core/src/games/gather.ts). `fps`: in the shooter
+ * (core/src/fps/), where the arena moves them, not the world: their tile is where they went in.
+ */
+export type PlayerState = "idle" | "sit" | "away" | "working" | "playing" | "fps";
 const FIXED_ROOMS = [
   "town",
   "inn",
@@ -521,6 +524,8 @@ export interface Snapshot {
   festivePin?: string;
   /** Only in the dungeon: who has agents running, wherever they are. */
   raiders: Raiders | null;
+  /** How many are in the shooter, for the box at the side; later changes arrive as the `fps` event. */
+  fps: number;
 }
 
 /** A game on show in town: where its table (or arena) is, who's at it, and how it's going. */
@@ -562,6 +567,7 @@ const STATE_CODE: Record<PlayerState, string> = {
   away: "a",
   working: "w",
   playing: "p",
+  fps: "f",
 };
 const decoder = <T extends string>(codes: Record<T, string>): Record<string, T> =>
   Object.fromEntries(Object.entries(codes).map(([value, code]) => [code, value])) as Record<string, T>;

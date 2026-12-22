@@ -10,12 +10,28 @@ import { easeWalls } from "../rooms/walls.ts";
 import { Fx, meltSnow } from "../town/fx3d.ts";
 import { isPropsNight } from "../town/props.ts";
 import { disposeObject } from "./dispose.ts";
+import type { Lens } from "./lens.ts";
 import type { Pipeline, RoomLight } from "./pipeline.ts";
-import type { CameraRig } from "./rig.ts";
 import { PlayerOcclusion, seeThrough } from "./seethrough.ts";
 
 const ROOM_BACKGROUND = "#1b1f2a";
 const SHADOW_FAR = 90;
+/** Of a room's diagonal, how far a shadow box has to reach either way to hold all that throws one: its coast doesn't. */
+const WHOLE_REACH = 0.43;
+/** How deep the shadow box is then. */
+const WHOLE_FAR = 170;
+
+/** Where the picture is taken from, as the stage needs it: the rig (`rig.ts`), or the shooter's eyes. */
+export interface Viewpoint {
+  readonly camera: Lens;
+  /** The middle of what is seen, on the floor (x, z). */
+  readonly focus: THREE.Vector2;
+  /** The picture's height in world units, as shown and as shadows are sized to. */
+  readonly viewShown: number;
+  readonly detailView: number;
+  /** The shadows cover the whole room, once, rather than a box that follows the picture. */
+  readonly wholeRoom?: boolean;
+}
 
 /** What the stage can ask of the renderer: the clock the room's schedules read, for working out what moves. */
 export interface StageHooks {
@@ -164,10 +180,16 @@ export class RoomStage {
    * Outdoors this runs the sky and returns how dark it is for the composite's exposure.
    * Weather follows the picture continuously, while the shadow box follows its stable detail scale.
    */
-  update(dt: number, t: number, rig: CameraRig): number {
+  update(dt: number, t: number, rig: Viewpoint): number {
     const { focus, camera } = rig;
-    this.target.set(focus.x, 0, focus.y);
-    this.setReach(Math.max(12, Math.min(34, rig.detailView * 1.4)));
+    if (rig.wholeRoom) {
+      const b = this.view.bounds;
+      this.target.set((b.minX + b.maxX) / 2, 0, (b.minZ + b.maxZ) / 2);
+      this.setReach(Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) * WHOLE_REACH);
+    } else {
+      this.target.set(focus.x, 0, focus.y);
+      this.setReach(Math.max(12, Math.min(34, rig.detailView * 1.4)));
+    }
     if (this.fx) {
       if (!this.settled) {
         this.settled = true;
@@ -175,6 +197,17 @@ export class RoomStage {
       }
       this.fx.spread = Math.max(1, Math.min(2.4, rig.viewShown / 12));
       this.fx.update(dt, t, camera);
+      // For the whole town at once the sun has to stand clear of all of it.
+      const { sun } = this;
+      const far = rig.wholeRoom ? WHOLE_FAR : SHADOW_FAR;
+      if (rig.wholeRoom) {
+        const from = sun.position.sub(sun.target.position).setLength(WHOLE_FAR * 0.5);
+        from.add(sun.target.position);
+      }
+      if (sun.shadow.camera.far !== far) {
+        sun.shadow.camera.far = far;
+        sun.shadow.camera.updateProjectionMatrix();
+      }
       this.darkness = this.fx.clockDark();
       this.fx.describe(this.light);
     } else {

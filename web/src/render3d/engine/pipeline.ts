@@ -22,6 +22,7 @@ import { sweep, thawAll, view, watchAll } from "../perf/freeze.ts";
 import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
 import { bindSun, dropBlank, FLAT } from "./flatlit.ts";
+import { type FirstPersonShot, HANDS_LAYER, isEye, type Lens } from "./lens.ts";
 import { type FieldBox, LightField, unbindField } from "./lightfield.ts";
 import { moodOf, type SkyState } from "./lightscript.ts";
 import { Post, type WaterView } from "./post.ts";
@@ -150,7 +151,12 @@ uniform sampler2D tSoloDepth;
 uniform float solo;
 varying vec2 vUv;
 
+#ifdef PERSPECTIVE
+uniform vec2 nearFar;
+float depthAt(vec2 uv) { return nearFar.x * nearFar.y / (nearFar.y - texture2D(tDepth, uv).x * (nearFar.y - nearFar.x)); }
+#else
 float depthAt(vec2 uv) { return texture2D(tDepth, uv).x * span; }
+#endif
 // The one the camera follows, drawn apart: their own depth, or nothing there.
 float soloAt(vec2 uv) { return solo > 0.5 ? texture2D(tSoloDepth, uv).x * span : span; }
 // The nearer of the two, one pixel over.
@@ -187,7 +193,12 @@ void main() {
     // falling away by: in a small window flat ground drops that far from pixel to pixel, and was ruled like paper.
     vec2 back = at - dirs[i];
     float falls = back.x < 0.0 || back.y < 0.0 || back.x > 1.0 || back.y > 1.0 ? 1e6 : max(0.0, d - nearAt(at, -dirs[i]));
+#ifdef PERSPECTIVE
+    // The further off, the bigger a gap has to be: a pixel covers more, and a wood of black lines is no wood.
+    silhouette = max(silhouette, step(0.10 + d * 0.035, nd - d - falls) * smoothstep(46.0, 24.0, d));
+#else
     silhouette = max(silhouette, step(0.12, nd - d - falls));
+#endif
 #ifdef CREASE
     // Creases: a turn in the surface, drawn on the side that faces up or left.
     vec3 nn = normalAt(at + dirs[i]);
@@ -319,8 +330,11 @@ export interface RoomLight {
   skyLow: THREE.Color;
   /** Seconds on the scene's clock. */
   time: number;
-  /** Fits what the room draws to the zoom: `px` pixels to a world unit; `coarse` for the light field's many looks. */
-  detail?: (px: number, growth: number, coarse: boolean) => void;
+  /**
+   * Fits what the room draws to the zoom: `px` pixels to a world unit; `coarse` for the light field's many looks; `eye`
+   * when it is seen from eye level, where distance counts and not the zoom.
+   */
+  detail?: (px: number, growth: number, coarse: boolean, eye?: { x: number; z: number }) => void;
 }
 
 /** The actors of one scene, kept between frames. */
@@ -382,6 +396,7 @@ export class Pipeline {
   private readonly normals = new THREE.MeshNormalMaterial();
   private readonly quad: Quad;
   private readonly quadCreased: Quad;
+  private readonly quadEye: Quad;
   private readonly quadCamera = new THREE.Camera();
   private size = "";
 
@@ -399,6 +414,10 @@ export class Pipeline {
   private vox?: THREE.WebGLRenderTarget;
   private voxKey = "";
   private post?: Post;
+  /** The composite for the shooter's eyes. */
+  private postEye?: Post;
+  /** Set for each frame in first person; null looks down on the town. */
+  shot: FirstPersonShot | null = null;
   /** Each room's soft light (`lightfield.ts`), kept while its scene is. */
   private readonly fields = new WeakMap<THREE.Scene, LightField>();
   private readonly lights = new WeakMap<THREE.Scene, SceneLights>();
@@ -465,14 +484,15 @@ export class Pipeline {
     };
     trackAdditions();
     const plane = new THREE.PlaneGeometry(2, 2);
-    const classic = (creased: boolean) =>
+    const classic = (creased: boolean, eye = false) =>
       new THREE.Mesh(
         plane,
         new THREE.ShaderMaterial({
           vertexShader: VERTEX,
           fragmentShader: FRAGMENT,
-          defines: creased ? { CREASE: "" } : {},
+          defines: creased ? { CREASE: "" } : eye ? { PERSPECTIVE: "" } : {},
           uniforms: {
+            nearFar: { value: new THREE.Vector2() },
             tColor: { value: null },
             tDepth: { value: null },
             tNormal: { value: null },
@@ -490,6 +510,7 @@ export class Pipeline {
       );
     this.quad = classic(false);
     this.quadCreased = classic(true);
+    this.quadEye = classic(false, true);
   }
 
   /** Applies explicit settings (see `PipelineOptions`); unset fields keep following `quality`. */
@@ -544,8 +565,10 @@ export class Pipeline {
 
   /** Low-resolution targets for a canvas of `w`×`h` CSS pixels: one rendered pixel is `pixelSize` screen pixels. */
   private targets(w: number, h: number, creased: boolean): void {
-    const lw = Math.max(1, Math.floor(w / this.pixelSize));
-    const lh = Math.max(1, Math.floor(h / this.pixelSize));
+    // Through the shooter's eyes somebody far off is a few pixels, and has to be somebody: smaller ones.
+    const size = this.shot ? Math.max(1, this.pixelSize * EYE_PIXEL) : this.pixelSize;
+    const lw = Math.max(1, Math.floor(w / size));
+    const lh = Math.max(1, Math.floor(h / size));
     const key = `${lw}x${lh}${creased ? "n" : ""}`;
     if (key === this.size) return;
     this.size = key;
@@ -567,7 +590,7 @@ export class Pipeline {
         minFilter: THREE.NearestFilter,
         magFilter: THREE.NearestFilter,
       });
-    for (const q of [this.quad, this.quadCreased]) {
+    for (const q of [this.quad, this.quadCreased, this.quadEye]) {
       const u = q.material.uniforms;
       u.tColor!.value = this.color.texture;
       u.tDepth!.value = this.color.depthTexture;
@@ -608,6 +631,8 @@ export class Pipeline {
     return found;
   }
 
+  /** Where the eye is, in first person. */
+  private readonly eyeAt = new THREE.Vector3();
   private readonly splits = new WeakMap<THREE.Scene, SplitShadow>();
   private readonly blobSets = new WeakMap<THREE.Scene, BlobSet>();
 
@@ -757,7 +782,23 @@ export class Pipeline {
       dyn.shadow.map = null;
     }
     const dc = dyn.shadow.camera;
-    if (
+    const near = this.shot;
+    if (near) {
+      // The still map covers the whole town and is drawn once; what moves only throws a shadow near the eye.
+      const reach = near.shadowReach;
+      const { x, z } = this.eyeAt;
+      const by = this.ndc.copy(sun.position).sub(sun.target.position);
+      dyn.target.position.set(x, 0, z);
+      dyn.position.copy(dyn.target.position).add(by);
+      if (dc.right !== reach || dc.near !== sc.near || dc.far !== sc.far) {
+        dc.left = dc.bottom = -reach;
+        dc.right = dc.top = reach;
+        dc.near = sc.near;
+        dc.far = sc.far;
+        dc.zoom = 1;
+        dc.updateProjectionMatrix();
+      }
+    } else if (
       dc.left !== sc.left ||
       dc.right !== sc.right ||
       dc.top !== sc.top ||
@@ -855,7 +896,7 @@ export class Pipeline {
   private readonly frameHaze = new THREE.Color();
 
   /** The full look: a warm sun, a blue shade by how much sky a point sees, lamps, bounce, then `post.ts`. */
-  private renderVoxel(scene: THREE.Scene, camera: THREE.OrthographicCamera, w: number, h: number): void {
+  private renderVoxel(scene: THREE.Scene, camera: Lens, w: number, h: number): void {
     const r = this.renderer;
     const o = this.voxelOptions();
     const room = scene.userData.room as RoomLight | undefined;
@@ -918,7 +959,8 @@ export class Pipeline {
     const now = performance.now();
     // How big things are at the zoom being settled on, so detail does not flicker while it eases.
     const pxPerUnit = view.pxPerUnit * (lw / w);
-    room?.detail?.(pxPerUnit, o.growth, false);
+    const from = isEye(camera) ? this.eyeAt : undefined;
+    room?.detail?.(pxPerUnit, o.growth, false, from);
     reliefFor(pxPerUnit);
     const time = room?.time ?? now / 1000;
     const field = this.fieldOf(scene, room);
@@ -931,7 +973,7 @@ export class Pipeline {
         r.setRenderTarget(this.dummy);
         r.render(scene, this.blind);
         this.skyBake = null;
-        room?.detail?.(pxPerUnit, o.growth, false);
+        room?.detail?.(pxPerUnit, o.growth, false, from);
       };
       field.before(r, scene, stillEpoch(scene), cast, light, now);
     }
@@ -973,9 +1015,10 @@ export class Pipeline {
     // The maps are drawn inside the render below: the flat-lit things read them from the vertex shader after that.
     bindSun(r, sun, this.splits.get(scene)?.dyn);
     field?.bind();
-    this.steady.hold(camera, lw, lh, now);
+    if (!isEye(camera)) this.steady.hold(camera, lw, lh, now);
     r.setRenderTarget(this.vox!);
     r.render(scene, camera);
+    this.drawHands(scene);
     if (field && light) field.after(r, scene, light, now);
     // Other renderers (the bag's icons, a shop's preview) draw with the same materials: leave them a plain sky.
     unbindField();
@@ -989,7 +1032,9 @@ export class Pipeline {
       if (e.hemi) (e.l as THREE.HemisphereLight).groundColor.copy(e.ground);
     }
 
-    this.post ??= new Post();
+    let post: Post;
+    if (isEye(camera)) post = this.postEye ??= new Post(true);
+    else post = this.post ??= new Post();
     const mist = outdoors ? room?.mist : undefined;
     const fog = mist?.far ?? 0;
     // Haze by depth: from the middle of the picture on, so what is near you is always clear.
@@ -999,7 +1044,7 @@ export class Pipeline {
       eye.y,
       eye.z - (sun?.target.position.z ?? 0),
     );
-    this.post.render(r, {
+    post.render(r, {
       color: this.vox!.texture,
       depth: this.vox!.depthTexture!,
       width: lw,
@@ -1008,11 +1053,11 @@ export class Pipeline {
       aoSamples: o.aoSamples,
       aoScale: o.aoScale,
       bloom: o.grade,
-      tilt: o.tilt,
-      haze: o.haze && outdoors ? 0.34 + 0.5 * fog : 0,
+      tilt: o.tilt && !isEye(camera),
+      haze: o.haze && outdoors ? (isEye(camera) ? 0.62 + 0.36 * fog : 0.34 + 0.5 * fog) : 0,
       hazeColor: lit ? this.frameHaze.copy(lit.low).lerp(lit.high, 0.2) : this.hazeColor,
-      hazeFrom: mid + 12 - 16 * fog,
-      hazeTo: mid + 62 - 34 * fog,
+      hazeFrom: isEye(camera) ? 16 - 13 * fog : mid + 12 - 16 * fog,
+      hazeTo: isEye(camera) ? 170 - 130 * fog : mid + 62 - 34 * fog,
       mist: mist && mist.k > 0.01 ? mist : null,
       field: field ?? null,
       gradient: this.gradient,
@@ -1032,10 +1077,10 @@ export class Pipeline {
       skyLow: lit?.low ?? this.skyHor,
       domeHigh: room?.skyHigh ?? this.skyTop,
       domeLow: room?.skyLow ?? this.skyHor,
-      slip: this.steady.back,
+      slip: isEye(camera) ? NO_SLIP : this.steady.back,
     });
-    this.steady.release(camera);
-    this.last.passes = 1 + this.post.passes;
+    if (!isEye(camera)) this.steady.release(camera);
+    this.last.passes = 1 + post.passes;
   }
 
   /** Frees the render targets, the composite passes and the renderer itself. */
@@ -1049,8 +1094,9 @@ export class Pipeline {
     this.dummy?.dispose();
     this.color = this.solo = this.normal = this.vox = this.dummy = undefined;
     this.post?.dispose();
-    this.post = undefined;
-    for (const quad of [this.quad, this.quadCreased]) {
+    this.postEye?.dispose();
+    this.post = this.postEye = undefined;
+    for (const quad of [this.quad, this.quadCreased, this.quadEye]) {
       quad.geometry.dispose();
       quad.material.dispose();
     }
@@ -1078,16 +1124,28 @@ export class Pipeline {
     });
   }
 
-  render(
-    scene: THREE.Scene,
-    camera: THREE.OrthographicCamera,
-    w: number,
-    h: number,
-    detailView?: number,
-  ): void {
+  /** What is in the hands, over the picture so far: its own camera, its own sliver of the depth buffer. */
+  private drawHands(scene: THREE.Scene): void {
+    const hands = this.shot?.hands;
+    if (!hands) return;
+    const r = this.renderer;
+    const { background } = scene;
+    // A background clears what has been drawn.
+    scene.background = null;
+    r.autoClear = false;
+    r.shadowMap.needsUpdate = false;
+    this.plan = null;
+    for (const { l } of this.lightsOf(scene).refs) l.layers.enable(HANDS_LAYER);
+    this.splits.get(scene)?.dyn.layers.enable(HANDS_LAYER);
+    r.render(scene, hands);
+    r.autoClear = true;
+    scene.background = background;
+  }
+
+  render(scene: THREE.Scene, camera: Lens, w: number, h: number, detailView?: number): void {
     // World matrices once per frame: the shadow passes run before the renderer's own update would, and need them fresh.
     camera.layers.enable(STATIC_LAYER);
-    this.look(scene, camera, w);
+    this.look(scene, camera, w, h);
     scene.updateMatrixWorld();
     const auto = scene.matrixWorldAutoUpdate;
     scene.matrixWorldAutoUpdate = false;
@@ -1125,7 +1183,10 @@ export class Pipeline {
     for (let i = 0; i < n; i++) {
       const a = c.actors[i]!;
       const e = a.matrixWorld.elements;
-      this.ndc.set(e[12]!, e[13]!, e[14]!).project(this.cam!);
+      this.ndc.set(e[12]!, e[13]!, e[14]!);
+      // Looking down, the ones in the middle of the picture count most; from eye level, the ones nearest.
+      if (this.shot) this.ndc.set(this.ndc.distanceTo(this.eyeAt), 0, 0);
+      else this.ndc.project(this.cam!);
       let slot = this.rankPool[i];
       if (!slot) {
         slot = { o: a, d: 0 };
@@ -1153,13 +1214,17 @@ export class Pipeline {
   };
 
   /** Tells animation code what the camera sees (`freeze.ts`): how big things are, and what is out of the picture. */
-  private look(scene: THREE.Scene, camera: THREE.OrthographicCamera, w: number): void {
+  private look(scene: THREE.Scene, camera: Lens, w: number, h: number): void {
     camera.updateMatrixWorld();
     this.cam = camera;
     this.frustum.setFromProjectionMatrix(
       this.viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
-    view.pxPerUnit = w / ((camera.right - camera.left) / camera.zoom);
+    if (isEye(camera)) {
+      this.eyeAt.setFromMatrixPosition(camera.matrixWorld);
+      // As big as things are a few steps off: near enough to show their trim.
+      view.pxPerUnit = h / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * EYE_DETAIL);
+    } else view.pxPerUnit = w / ((camera.right - camera.left) / camera.zoom);
     view.sees = this.seesFn;
     this.rankActors(scene);
     // Frozen copies of people who left every scene are freed now and then.
@@ -1188,13 +1253,7 @@ export class Pipeline {
     scene.userData.splitReady = true;
   }
 
-  private draw(
-    scene: THREE.Scene,
-    camera: THREE.OrthographicCamera,
-    w: number,
-    h: number,
-    detailPx: number,
-  ): void {
+  private draw(scene: THREE.Scene, camera: Lens, w: number, h: number, detailPx: number): void {
     const r = this.renderer;
     this.frameNo++;
     if (scene !== this.lastScene) this.frameNo = 0;
@@ -1234,6 +1293,10 @@ export class Pipeline {
     this.targets(w, h, creased);
     this.shadowsFor(scene, this.opts.shadowSize ?? 2048, this.opts.shadowEvery ?? 1);
     this.blobs(scene, !!this.opts.blob);
+    if (isEye(camera)) {
+      this.drawPlain(scene, camera);
+      return;
+    }
     const q = creased ? this.quadCreased : this.quad;
     const u = q.material.uniforms;
     u.span!.value = camera.far - camera.near;
@@ -1293,6 +1356,24 @@ export class Pipeline {
     r.render(q, this.quadCamera);
   }
 
+  /** Medium's picture through the shooter's eyes: no sliding to hold it still, and nobody to draw apart. */
+  private drawPlain(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+    const r = this.renderer;
+    const u = this.quadEye.material.uniforms;
+    u.span!.value = camera.far;
+    u.nearFar!.value.set(camera.near, camera.far);
+    u.outline!.value = this.outline;
+    u.solo!.value = 0;
+    u.slip!.value.set(0, 0);
+    r.setRenderTarget(this.color!);
+    r.render(scene, camera);
+    this.drawHands(scene);
+    r.setRenderTarget(null);
+    r.clear();
+    r.render(this.quadEye, this.quadCamera);
+    this.last.passes = 2;
+  }
+
   /**
    * Draws `apart` alone, unslid, into a picture of their own. The scene is lent out with nothing but them and its lights
    * in it, rather than moved to another: a material that meets two scenes looks its program up again at every change.
@@ -1324,6 +1405,11 @@ export function isSun(l: THREE.Light): l is THREE.DirectionalLight {
 }
 
 const NOBODY: THREE.Object3D[] = [];
+const NO_SLIP = new THREE.Vector2();
+/** How big Medium's pixels are in first person, times the usual. */
+const EYE_PIXEL = 2 / 3;
+/** In first person, small trim is drawn as if everything stood this many units away. */
+const EYE_DETAIL = 7;
 /** Whether `o` is somewhere in `scene`. */
 function isUnder(o: THREE.Object3D, scene: THREE.Scene): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === scene) return true;

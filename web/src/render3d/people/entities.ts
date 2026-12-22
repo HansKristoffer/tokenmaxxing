@@ -35,6 +35,7 @@ import { town } from "../../net.ts";
 import { hud } from "../../store.ts";
 import { declutterTags } from "../engine/declutter.ts";
 import { disposeObject } from "../engine/dispose.ts";
+import { isEye, type Lens } from "../engine/lens.ts";
 import { Burst, type Overlay } from "../engine/overlay.ts";
 import { Model } from "../kit/kit.ts";
 import { type Pet3D, petFrom2D } from "../pets/pets3d.ts";
@@ -362,7 +363,7 @@ export class Entities {
   }
 
   /** Brings the 3D people up to date with `world` for the frame at `now` (ms), `dt` ms after the last. */
-  update(now: number, dt: number, view: RoomView, camera: THREE.OrthographicCamera): void {
+  update(now: number, dt: number, view: RoomView, camera: Lens): void {
     this.keepers = view.keepers ?? NONE;
     this.chill = view.outdoors ? chillOf(weatherNow()) : null;
     this.breathPool.reset();
@@ -372,7 +373,8 @@ export class Entities {
     // This runs every frame for everyone: the lists below are kept and refilled, not built anew.
     const list = this.list;
     list.length = 0;
-    for (const a of world.avatars.values()) list.push(a);
+    // Whoever is in the shooter is drawn by it (`fps/fighters3d.ts`), where the arena has them.
+    for (const a of world.avatars.values()) if (a.state !== "fps") list.push(a);
     for (const l of world.leaving) if (!world.avatars.has(l.info.id)) list.push(l);
     prunePets();
     this.fights = battlers(list);
@@ -474,7 +476,7 @@ export class Entities {
     a: GameAvatar,
     me: GameAvatar | undefined,
     view: RoomView,
-    camera: THREE.OrthographicCamera,
+    camera: Lens,
     now: number,
     unow: number,
     dt: number,
@@ -617,7 +619,10 @@ export class Entities {
     // Off screen: positions keep up, but nothing is posed or labelled. Projected coordinates run from -1 to 1 on
     // screen; the margin past that keeps a body that reaches in from just outside the edge posed.
     this.v.set(r.x, 1, r.z).project(camera);
-    const near = Math.abs(this.v.x) < 1.35 && Math.abs(this.v.y) < 1.35;
+    // (Through the shooter's eyes a body close by reaches in from further out, and what is behind them is past 1.)
+    const near = isEye(camera)
+      ? this.v.z < 1 && Math.abs(this.v.x) < 1.8 && Math.abs(this.v.y) < 2.5
+      : Math.abs(this.v.x) < 1.35 && Math.abs(this.v.y) < 1.35;
     r.root.visible = near && !this.keepers.has(r.id);
     const bubbleOn = a.bubble !== null && now < a.bubble.until;
     av.talking = bubbleOn;
@@ -637,7 +642,7 @@ export class Entities {
     a: GameAvatar,
     me: GameAvatar | undefined,
     view: RoomView,
-    camera: THREE.OrthographicCamera,
+    camera: Lens,
     dt: number,
     t: number,
     now: number,
@@ -754,7 +759,7 @@ export class Entities {
   private labels(
     r: Rig,
     a: GameAvatar,
-    camera: THREE.OrthographicCamera,
+    camera: Lens,
     now: number,
     near: boolean,
     close: boolean,

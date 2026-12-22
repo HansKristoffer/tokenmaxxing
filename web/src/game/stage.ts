@@ -1,3 +1,4 @@
+import { live } from "../fps/live.ts";
 import { startDetection } from "../settings/detect.ts";
 import { Governor, percentile, refreshInterval, type Step } from "../settings/governor.ts";
 import { graphics, TIER_NAMES } from "../settings/graphics.ts";
@@ -172,6 +173,9 @@ export function startStage(host: HTMLElement, tick: (now: number) => boolean): v
       world.leaving.length > 0 ||
       world.games.size > 0 ||
       world.room === "dungeon" ||
+      live.mode !== "off" ||
+      // Fighters are running through the town: at a dozing pace they would hop.
+      (live.ghosts.size > 0 && world.room === "town") ||
       someoneActive();
     const step = cadence.step(now, settings.fpsCap, busy || photoRequested, document.hidden);
     if (!step || !tick(now)) return;
@@ -226,7 +230,8 @@ export function startStage(host: HTMLElement, tick: (now: number) => boolean): v
     perf.scale = settings.renderScale;
 
     // The governor only steers on its own: a player's pick, the low tier, an idle scene or a long gap are left alone.
-    const governable = graphics.get().choice === "auto" && settings.tier !== "low" && !idle && gap < 500;
+    const { choice, runtime } = graphics.get();
+    const governable = choice === "auto" && !runtime.shooter && settings.tier !== "low" && !idle && gap < 500;
     if (governable) {
       // Judged against what the display can show (or the player's own cap), so a 120 Hz screen is held to 120.
       const governed = governor.push(gap, settings.fpsCap === 0 ? refreshMs : 1000 / settings.fpsCap, now);

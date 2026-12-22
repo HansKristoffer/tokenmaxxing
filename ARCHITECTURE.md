@@ -188,6 +188,12 @@ and reports how it ended; reporting retries and settling twice pays once. The ar
 refunds it. The Tokenmaxxing game pulls usage (`player.tokensBetween`) instead of adding it up, so re-sent or late
 events can't double count.
 
+### `arena`: the shooter
+
+Carries what the fighters press to the rules (`core/src/fps/arena.ts`) and what comes of it back. It keeps nothing: its
+loop runs from the first one in to the last one out. `world` lends it a player (`fpsEnter`: state `fps`, off seats and
+out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). See _The shooter_.
+
 ## The client
 
 - **Two renderers, one game.** The game draws through a `Renderer` (`web/src/game/renderer.ts`): `Renderer2D` wraps
@@ -307,6 +313,33 @@ ten holidays, the snail, the race and the market stand on its tiles. Everything 
 - **`town-tiles.ts` fills in the rest:** woods, meadows, hedges, boulders, low walls, lamps, by where a tile is and what
   is near it. No tree grows between a building and the camera (`VIEW_CLEAR`), and grass that scenery has shut in is
   planted over, so nothing can lie where nobody can walk.
+
+## The shooter
+
+The same town at the same moment, through somebody's eyes. Who only walks it sees the fighters go by and can't be hit:
+they are not in the arena at all.
+
+- **The rules are pure and shared** (`core/src/fps/`): `body.ts` moves a body for one tick, `arms.ts` handles a gun for
+  one, `solids.ts` is the town as boxes and posts, `rays.ts` casts through it. The server decides with them and a client
+  runs the same ones a moment ahead (`web/src/fps/predict.ts`), so your own steps, shots and reloads are there at once
+  and are hardly ever put right. Anything a tick depends on has to be in `Fighter` or the command, never in the client.
+- **A client says only what is held down and where it looks.** The arena allows it as many ticks as have gone by, and
+  casts each shot at where the others were when the shooter saw them (`rewound`, at most `REWIND_MS` back).
+- **Everyone else is shown a moment ago** (`fps/others.ts`), by when they were somewhere (`Seen.age`) and not by when word
+  of it came: steps reach the server in handfuls. A message in costs the server far more than one out, so the client
+  gathers a few ticks to one (`SEND_EVERY`), and sends at once only for a shot.
+- **`fps/live.ts` is what the picture is drawn from**, written once a frame by `fps/session.ts`; `fps/store.ts` is what
+  the HUD (`hud/fps/`) shows. The renderer and the sounds only read. `fps/keys.ts` hears keys and mouse before the town.
+- **The picture** (`render3d/fps/`): `Eyes3D` is the camera, `Hands3D` your own gun in a sliver of the depth buffer so it
+  never goes into a wall, `Fighters3D` everybody else, `Shots3D` what a bullet leaves behind. The composite has a second
+  build for a perspective camera (`PERSPECTIVE` in `engine/post.ts`): water, mist and haze are worked out along each
+  pixel's own line of sight. The still shadows are drawn once for the whole town, not in a box that follows you.
+- **It never leaves 3D in the middle of a fight**: while you play, `graphics.runtime.shooter` holds the tier at Medium or
+  above, and `fps/pace.ts` draws fewer pixels instead.
+- **What stops a bullet is what you see**: a tree stands where `trunkAt` says in both. Change the size of a building or a
+  prop in 3D and its box in `solids.ts` or `fronts.ts` goes with it.
+- **A gun** is a row in `core/src/fps/guns.ts`, a model in `render3d/fps/guns3d.ts` and a sound in `fps/sound-bank.ts`; the
+  compiler asks for all three.
 
 ## Rules worth knowing before a change
 

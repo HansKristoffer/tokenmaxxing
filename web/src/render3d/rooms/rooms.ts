@@ -1,6 +1,7 @@
 import type { GameMap, SeatKind } from "@tokenmaxxing/core/maps.ts";
 import type { CompanyInfo, RoomId } from "@tokenmaxxing/core/world.ts";
 import type * as THREE from "three";
+import type { Lens } from "../engine/lens.ts";
 import type { Overlay } from "../engine/overlay.ts";
 import type { WaterView } from "../engine/post.ts";
 import type { Bounds } from "../engine/rig.ts";
@@ -33,7 +34,7 @@ export interface LiveFrame {
   t: number;
   /** Seconds since the last frame. */
   dt: number;
-  camera: THREE.OrthographicCamera;
+  camera: Lens;
   overlay: Overlay;
   /** Where the local player is drawn (world x, z), if they are in the room. */
   me: [number, number] | null;
@@ -66,7 +67,7 @@ export interface RoomView {
   /** The picture height the camera starts with. */
   readonly view: number;
   /** Fits what the room draws to the zoom (`RoomLight.detail` in `engine/pipeline.ts`). */
-  detail?(px: number, growth: number, coarse: boolean): void;
+  detail?(px: number, growth: number, coarse: boolean, eye?: { x: number; z: number }): void;
   /** What the light field covers (`engine/lightfield.ts`), when that is more than the floor. */
   readonly lightBounds?: Bounds;
   /** Water in the room: its level and the box round the pond (the composite draws it: `engine/post.ts`). */

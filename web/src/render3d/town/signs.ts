@@ -16,6 +16,7 @@ const STATE_ICON = {
   away: "💤 ",
   working: "💻 ",
   playing: "",
+  fps: "",
 } as const satisfies Record<PlayerState, string>;
 
 interface Shown {
@@ -69,7 +70,7 @@ export class Signs {
     return c ? `🏢 ${c.name} · ${compact(c.todayTokens)} today` : null;
   }
 
-  update(view: RoomView, camera: THREE.OrthographicCamera): void {
+  update(view: RoomView, camera: THREE.Camera): void {
     const live = new Set<string>();
     for (const s of this.all(view)) {
       const text = this.textOf(s);

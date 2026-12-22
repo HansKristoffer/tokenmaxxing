@@ -36,6 +36,9 @@ const CSS = `
 @keyframes r3z { 0% { opacity: 1; transform: translate(8px, 0) scale(.9); } 100% { opacity: 0; transform: translate(16px, -14px) scale(1.3); } }
 #labels3d .r3-emoji { position: absolute; left: 0; top: 0; font-size: 18px; will-change: transform; line-height: 1;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+#labels3d.eyes > .label:not(.fps-tag), #labels3d.eyes > .r3-emoji { visibility: hidden; }
+#labels3d .fps-tag { padding: 0 5px; border-radius: 3px; font-size: 11px; line-height: 15px; color: #fff; background: rgba(20, 24, 34, 0.55);
+  border-bottom: 2px solid var(--team, #fff); text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 #labels3d .r3-pet { font-size: 9px; font-weight: 600; color: #fff; text-shadow: 0 0 3px rgba(27,31,42,.9), 0 0 3px rgba(27,31,42,.9); }
 #r3-fade { position: fixed; inset: 0; background: #1b1f2a; opacity: 0; pointer-events: none; }
 `;

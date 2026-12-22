@@ -82,6 +82,7 @@ type Town = ReturnType<ReturnType<typeof client.town.getOrCreate>["connect"]>;
 type WorldConn = ReturnType<ReturnType<typeof client.world.getOrCreate>["connect"]>;
 type ArcadeConn = ReturnType<ReturnType<typeof client.arcade.getOrCreate>["connect"]>;
 type MatchConn = ReturnType<ReturnType<typeof client.match.get>["connect"]>;
+export type ArenaConn = ReturnType<ReturnType<typeof client.arena.getOrCreate>["connect"]>;
 type PlayerConn = ReturnType<ReturnType<typeof client.player.get>["connect"]>;
 
 export let town: Town;
@@ -188,6 +189,7 @@ export function connect(token: string): void {
   conn.on("officeLights", (ids: number[]) => {
     world.officeLights = new Set(ids);
   });
+  conn.on("fps", (n: number) => hud.set({ fps: n }));
   conn.on("weather", (weather: Weather) => hud.set({ weather }));
   conn.on("occupancy", (o: Partial<Record<RoomId, number>>) => hud.set({ occupancy: o }));
   conn.on("chat", (line: ChatLine) => applyChat(line));
@@ -489,6 +491,10 @@ export function closeMatch(): void {
   matchConn = null;
   hud.set({ frame: null, matchChat: [] });
 }
+
+/** A line to the shooter (`fps/session.ts`), for whoever opens it to dispose. */
+export const openArena = (): ArenaConn =>
+  client.arena.getOrCreate(["main"], { params: { token: session } }).connect();
 
 /** A connection to my own `player` (my computers), for whoever opens it to dispose. */
 export const connectPlayer = (): PlayerConn =>

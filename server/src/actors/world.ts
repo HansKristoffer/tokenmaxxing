@@ -27,6 +27,7 @@ import {
   type ReelReply,
   rollCatch,
 } from "@tokenmaxxing/core/fishing.ts";
+import type { HouseAt } from "@tokenmaxxing/core/fps/solids.ts";
 import {
   findSpot,
   propTiles,
@@ -153,6 +154,7 @@ import {
   type GameStatus,
   type Houses,
   homeRoom,
+  houseTier,
   IDLE_MS,
   isFacing,
   JUMP_MS,
@@ -488,6 +490,8 @@ async function makeVars(d: TxSql) {
     chatLines: new Memo<RoomId, ChatLine[]>(),
     dances: new RateLimiter(DANCES_PER_MIN, 60_000),
     occupancy: "",
+    /** How many are in the shooter, as last sent. */
+    fpsCount: 0,
     /** The last `houses` sent to town, as JSON. */
     houses: "",
     /** Someone in a house moved, changed or left since then: `houses` is worked out again. */
@@ -595,6 +599,8 @@ export const world = actor({
     v.state.offices = seed.offices;
     v.plots = await loadPlots(c.db);
     v.graves = stonesOf(v.plots);
+    // The arena went down with the last world: whoever was in it is back on their feet.
+    for (const p of Object.values(v.state.players)) if (p.state === "fps") p.state = "idle";
     for (const id of Object.keys(v.state.players)) buildOffice(v.state, Number(id));
     delete (v.state as { drops?: unknown }).drops; // kept here before `seed` carried them
     placeBots(v.state);
@@ -693,6 +699,7 @@ export const world = actor({
             v.occupancy = json;
             c.broadcast("occupancy", heads);
           }
+          sendFpsCount(ctx);
         }
         if (PERF) ended = perfTick(began, ended);
       }
@@ -732,6 +739,8 @@ export const world = actor({
     pokerStandUp(ctx, p.id);
     rouletteLeave(ctx, p.id);
     const from = p.room;
+    // Out of the shooter too: its own line went with this one, and it says so (`fpsLeave`), but later.
+    if (p.state === "fps") p.state = "idle";
     // At a game table they stay put: the match decides what happens if they don't come back.
     if (p.state !== "playing") rest(p, restState(p, Date.now()), v);
     v.settleWatch.add(p.id);
@@ -801,7 +810,7 @@ export const world = actor({
       const ctx = { vars: v };
       touch(ctx, p, now);
       // At a game table: the arrow keys do nothing until the game ends.
-      if (p.state === "playing") return correction(p);
+      if (p.state === "playing" || p.state === "fps") return correction(p);
       // At the poker table: leave it first (a hand in play is theirs to fold).
       if (pokerSeated(ctx, userId))
         return { notice: "🃏 You're at the poker table. Leave the table to get up." };
@@ -1553,6 +1562,51 @@ export const world = actor({
       return arrived;
     },
 
+    // MARK: The shooter (`arena`)
+
+    /**
+     * `userId` goes into the shooter: out into the town, up from any seat or table, and from now on the arena's to
+     * move. Answers with the houses, which are its walls, or why it can't be now.
+     */
+    fpsEnter: (c, userId: number): { houses: HouseAt[] } | { refused: string } => {
+      requireInternal(callerOf(c));
+      const v = c.vars;
+      const p = v.state.players[userId];
+      if (!p || !v.online.has(userId)) return { refused: "You have to be in town for that." };
+      if (p.state === "playing") return { refused: "Finish your game first." };
+      if (pokerSeated(c, userId)) return { refused: "Leave the poker table first." };
+      rouletteLeave(c, userId);
+      wake(v.state, p, v);
+      const news = [stopDance(p), stopFishing(p), !!p.dozing].some(Boolean);
+      p.dozing = false;
+      if (p.room !== "town") Object.assign(p, townSpawn());
+      p.state = "fps";
+      syncPlayerRoom(v, p);
+      v.dirty.add(p.id);
+      if (news) sendInfo(c, p, info(p, true));
+      sendFpsCount(c);
+      return { houses: housesNow(v.state) };
+    },
+
+    /** Out of it, on the nearest tile to where they stood (null: where they went in). */
+    fpsLeave: (c, userId: number, at: [number, number] | null): void => {
+      requireInternal(callerOf(c));
+      const v = c.vars;
+      const p = v.state.players[userId];
+      if (p?.state !== "fps") return;
+      p.state = "idle";
+      if (at) Object.assign(p, nearestOpen(v, at) ?? {});
+      v.lastInput.set(userId, Date.now());
+      v.dirty.add(p.id);
+      sendFpsCount(c);
+    },
+
+    /** The houses as they stand now: the arena asks now and then, for a new one is a new wall. */
+    fpsTown: (c): HouseAt[] => {
+      requireInternal(callerOf(c));
+      return housesNow(c.vars.state);
+    },
+
     /** The raid panel's "Go to the dungeon": in through its gate, from anywhere. */
     enterDungeon: (c): StepResult => {
       const p = free(c);
@@ -1626,6 +1680,13 @@ export const world = actor({
         const p = c.vars.state.players[userId];
         if (!p) continue;
         const seat = seats[i]!;
+        // Out of the shooter for it: nobody is in two games at once.
+        if (hold && p.state === "fps") {
+          p.state = "idle";
+          void main(c.client())
+            .arena.drop(userId)
+            .catch((err) => console.warn(`[arena] drop ${userId}: ${String(err)}`));
+        }
         if (hold) {
           // Remember where they were, like resting does, so Back takes them there after.
           // Resting players keep the spot they had before resting, or at least their bed.
@@ -2465,7 +2526,7 @@ function settle(v: Vars, now: number): WorldPlayer[] {
   const players = v.state.players;
   for (const id of v.online.keys()) {
     const p = players[id];
-    if (!p || p.state === "playing" || isBot(id)) continue;
+    if (!p || p.state === "playing" || p.state === "fps" || isBot(id)) continue;
     // A dance goes on until it's stopped: nobody nods off in the middle of one.
     if (!p.dozing && !p.dance && now - (v.lastInput.get(id) ?? now) > IDLE_MS) {
       p.dozing = true;
@@ -2981,10 +3042,44 @@ function countVisit(c: Ctx, p: WorldPlayer): void {
     .catch((err) => console.warn(`[office] visit ${p.id} to ${owner}: ${String(err)}`));
 }
 
-/** The caller, unless they're at a game table: there only the game moves them. */
+/** The caller, unless they're at a game table or in the shooter: there only the game moves them. */
 function free(c: { conn: { id: string }; vars: Pick<Vars, "state" | "callers"> }): WorldPlayer | null {
   const p = c.vars.state.players[requireUser(callerOf(c))];
-  return p && p.state !== "playing" ? p : null;
+  return p && p.state !== "playing" && p.state !== "fps" ? p : null;
+}
+
+/** How many are in the shooter. */
+function inFps(s: WorldState, online: Map<number, number>): number {
+  let n = 0;
+  for (const id of online.keys()) if (s.players[id]?.state === "fps") n++;
+  return n;
+}
+
+/** The number at the side of everyone's screen, when it has changed. */
+function sendFpsCount(c: { vars: Vars; broadcast(name: string, ...args: unknown[]): void }): void {
+  const n = inFps(c.vars.state, c.vars.online);
+  if (n === c.vars.fpsCount) return;
+  c.vars.fpsCount = n;
+  c.broadcast("fps", n);
+}
+
+/** Every company's house as the shooter knows it: where, and how grand. */
+const housesNow = (s: WorldState): HouseAt[] =>
+  Object.values(s.companies)
+    .map((co) => ({ plot: co.plot, tier: houseTier(co.topTokens30d ?? co.tokens30d, co.members) }))
+    .sort((a, b) => a.plot - b.plot);
+
+/** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall. */
+function nearestOpen(v: Vars, [x, y]: [number, number]): { x: number; y: number } | null {
+  const map = mapOf("town");
+  for (let r = 0; r < 12; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const kind = map.kind(x + dx, y + dy);
+        if (kind.walk && !kind.portal && !onProp(v.state, v, x + dx, y + dy)) return { x: x + dx, y: y + dy };
+      }
+  return null;
 }
 
 /**
@@ -3105,6 +3200,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
           },
     doors: companyId === null ? [] : doorsOf(s, companyId),
     drops: dropsIn(room),
+    fps: inFps(s, online),
     weather,
     ...(SEASON_PIN === null ? {} : { seasonDay: SEASON_PIN }),
     ...(THEME_PIN === null ? {} : { festivePin: THEME_PIN }),

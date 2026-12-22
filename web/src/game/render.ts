@@ -54,6 +54,7 @@ import {
 import { drawCop, isCop } from "./cop.ts";
 import { battlers, type Dance2D, dance2D, danceOf, rgbOf } from "./dance.ts";
 import { doorSwing, drawDoorSwing } from "./doors.ts";
+import { drawFighters } from "./fighters.ts";
 import { drawFireworks } from "./fireworks.ts";
 import { drawFishing } from "./fishing.ts";
 import { type Frame, inView } from "./frame.ts";
@@ -339,7 +340,8 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawTrophies(f);
 
   // Where everyone is drawn this frame, for the doors (`doorSwing`) and the people themselves.
-  const everyone = [...world.avatars.values(), ...world.leaving];
+  // (Whoever is in the shooter is drawn by it: `drawFighters`.)
+  const everyone = [...world.avatars.values(), ...world.leaving].filter((a) => a.state !== "fps");
   const spots = everyone.map((a) => drawPos(a, now));
   for (const b of buildings(map)) {
     const company = b.plot === null ? null : companyOnPlot(b.plot);
@@ -449,6 +451,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawMarket(f);
   drawRaid(f);
   drawLoot(f);
+  drawFighters(f);
 
   if (world.asleep > 0) {
     const [sx, sy] = toScreen((map.x0 + map.width / 2) * TILE, (map.y0 + 2) * TILE);
