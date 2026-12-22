@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { EGGS_PER_DAY, FARMER_TILE, FROKOST } from "@tokenmaxxing/core/paaske.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { frameAt, layerAt } from "./support.ts";
@@ -29,7 +29,7 @@ const { Paaske3d } = await import("../src/render3d/town/paaske3d.ts");
 const SATURDAY = new Date("2026-04-04T10:00:00Z");
 const FRIDAY = new Date("2026-04-03T10:00:00Z");
 const JUNE = new Date("2026-06-10T10:00:00Z");
-const map = townMap([plotId(-2, 0), plotId(0, 2)]);
+const map = townMap([0, 1]);
 const toWorld = (tx: number, ty: number): [number, number] => [tx - map.x0 + 3.5, ty - map.y0 + 3.5];
 
 function standAt(x: number, y: number): void {

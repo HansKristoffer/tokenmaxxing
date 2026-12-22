@@ -358,12 +358,14 @@ export class Christmas3d extends Seasonal<true> {
     for (const d of this.spots.doors) {
       const [x, z] = this.toWorld(d.x, d.y);
       const wreathSpot = WREATH[d.kind];
-      const wreathAt = props.part([x, wreathSpot.y, z + wreathSpot.z]);
+      // Hung in the door's own frame, whichever way it faces.
+      const door = props.part([x, 0, z], d.front === "right" ? Math.PI / 2 : 0);
+      const wreathAt = door.part([0, wreathSpot.y, wreathSpot.z]);
       wreath(wreathAt, wreathSpot.r);
 
       const candleSpot = CANDLES[d.kind];
       for (const dx of candleSpot.dx) {
-        candle(props, this.flameMat, [x + dx, candleSpot.y, z + wreathSpot.z + candleSpot.dz]);
+        candle(door, this.flameMat, [dx, candleSpot.y, wreathSpot.z + candleSpot.dz]);
       }
     }
     for (const n of this.spots.nisser) {

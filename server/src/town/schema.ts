@@ -1,4 +1,5 @@
-import { addColumns, type Sql } from "../actors/shared.ts";
+import { movedPlots } from "@tokenmaxxing/core/maps.ts";
+import { addColumns, all, type Sql } from "../actors/shared.ts";
 import { migrateAwards } from "./awards.ts";
 import { migrateCard } from "./card.ts";
 import { migrateCases } from "./cases.ts";
@@ -43,6 +44,7 @@ export async function migrate(sql: Sql): Promise<void> {
     branding TEXT,
     brand TEXT,
     created_at INTEGER NOT NULL)`);
+  await movePlots(sql);
   await sql.execute(`CREATE TABLE IF NOT EXISTS usage_daily (
     user_id INTEGER NOT NULL, day TEXT NOT NULL, model TEXT NOT NULL,
     input INTEGER NOT NULL, output INTEGER NOT NULL,
@@ -167,6 +169,17 @@ export async function migrate(sql: Sql): Promise<void> {
     week TEXT NOT NULL, rung INTEGER NOT NULL, user_id INTEGER NOT NULL, item TEXT NOT NULL,
     odds REAL NOT NULL, at INTEGER NOT NULL,
     PRIMARY KEY (week, rung, user_id, item)) WITHOUT ROWID`);
+}
+
+/**
+ * The town was a grid of blocks once, and a plot was its block's number. Now it is the number of the site the town
+ * gives a company (`town-plan.ts`): the companies from then get theirs here, once, nearest the square first.
+ */
+async function movePlots(sql: Sql): Promise<void> {
+  const plots = await all<{ plot: number }>(sql, "SELECT plot FROM companies");
+  const moved = movedPlots(plots.map((r) => r.plot));
+  for (const [from, to] of moved) await sql.execute("UPDATE companies SET plot = ? WHERE plot = ?", to, from);
+  if (moved.size > 0) console.log(`[town] ${moved.size} companies moved off the old grid`);
 }
 
 /**

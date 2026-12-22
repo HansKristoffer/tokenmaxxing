@@ -12,8 +12,8 @@
 export const JULE_GATE_BODY = "Ǻ";
 /** The gate's opening: walk into it to enter the market. */
 export const JULE_GATE_DOOR = "Ȣ";
-/** The gate's footprint in its block, from the block's top-left tile: columns 2 to 8, rows 4 to 6. */
-export const JULE_GATE = { x: 2, y: 4, w: 7, h: 3 } as const;
+/** The gate's size in tiles; the town finds it its ground (`town-plan.ts`). */
+export const JULE_GATE = { w: 7, h: 3 } as const;
 
 /** Nissens bod (the case stall), Julegodter, Julepynt and Den varme bod: one tile char each, 5 wide and 3 deep. */
 export const STALL_CHAR = { nissen: "Ǥ", godter: "Ǫ", pynt: "Ȃ", varme: "Ʃ" } as const;
@@ -103,26 +103,3 @@ export function julemarkedRows(): string[] {
   grid[JULEMARKED_H - 1]![JULE_EXIT_X] = "x";
   return grid.map((r) => r.join(""));
 }
-
-/**
- * The gate's block (10 by 9 tiles): a lawn, the gate across the middle, the opening on row 6 (like a shop's
- * door) and the path down to the road. No lamps `L` here: the Easter bunting strings run between every lamp of the town.
- */
-export function julemarktLot(): string[] {
-  const body = JULE_GATE_BODY.repeat(JULE_GATE.w);
-  const front = `${JULE_GATE_BODY.repeat(2)}${JULE_GATE_DOOR.repeat(3)}${JULE_GATE_BODY.repeat(2)}`;
-  return [
-    ",,,,,,,,,,",
-    ",.........",
-    ",.........",
-    ",.........",
-    `,.${body}.`,
-    `,.${body}.`,
-    `,.${front}.`,
-    ",....,....",
-    ",....,....",
-  ];
-}
-
-/** Where the gate stands among the blocks: nearest the square on the north side, next to the shops. */
-export const JULEMARKED_BLOCK: [number, number] = [1, -1];

@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { COSTUME_BASE, COSTUMES, costumeAt, offSeason, onSale } from "../src/costumes.ts";
 import { EDITION_BASE, EDITIONS } from "../src/editions.ts";
 import { pumpkinSpots, pumpkinsOut } from "../src/halloween.ts";
-import { doorOf, plotId, SHOP_BLOCKS, townMap } from "../src/maps.ts";
+import { doorOf, stepOf, townMap } from "../src/maps.ts";
 import { ITEMS, itemById, itemsIn } from "../src/shop.ts";
+import { SHOP_IDS } from "../src/shoprooms.ts";
 import { copenhagenToMs } from "../src/sky.ts";
 import { paperSpot } from "../src/street.ts";
 import { LOOK_OPTIONS, lookWith, parseLook } from "../src/world.ts";
@@ -20,17 +21,18 @@ test("the pumpkins are out for the week up to Halloween and the day after", () =
 });
 
 test("one on every doorstep and three in the patch, all on the grass", () => {
-  const plots = [plotId(-2, 0), plotId(0, 2), plotId(1, -1)];
+  const plots = [0, 1, 2];
   const map = townMap(plots);
   const spots = pumpkinSpots(map);
-  // The Tavern, three companies, four shops, and the patch.
-  expect(spots).toHaveLength(1 + plots.length + Object.keys(SHOP_BLOCKS).length + 3);
+  // The Tavern, three companies, the shops, and the patch.
+  expect(spots).toHaveLength(1 + plots.length + SHOP_IDS.length + 3);
   expect(new Set(spots.map((s) => `${s.x},${s.y}`)).size).toBe(spots.length);
   for (const s of spots) expect(map.at(s.x, s.y)).toBe(".");
   for (const plot of plots) {
     const [x, y] = doorOf(plot);
-    // Left of the path below the door: the paper lands on its right.
-    expect(spots).toContainEqual(expect.objectContaining({ x: x - 1, y: y + 1 }));
+    // Left of the step: the paper lands on its right.
+    const [lx, ly] = stepOf(x, y).left;
+    expect(spots).toContainEqual(expect.objectContaining({ x: lx, y: ly }));
     const [px, py] = paperSpot([x, y]);
     expect(spots.some((s) => s.x === px && s.y === py)).toBe(false);
   }

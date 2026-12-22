@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, mock, setSystemTime, test } from "bun:test";
 import { doorSteps } from "@tokenmaxxing/core/halloween.ts";
-import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { CAULDRON, doorKey, GERDA_TILE, type Knock, STIR_LINES, treatAt } from "@tokenmaxxing/core/spooky.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -61,7 +61,7 @@ const { storage } = await import("../src/storage.ts");
 const NIGHT = new Date("2026-10-31T20:00:00Z");
 const NEXT_DAY = new Date("2026-11-01T11:00:00Z");
 const JUNE = new Date("2027-06-10T12:00:00Z");
-const map = townMap([plotId(-2, 0), plotId(0, 2)]);
+const map = townMap([0, 1]);
 
 beforeEach(() => {
   Object.assign(world, { room: "town", map });

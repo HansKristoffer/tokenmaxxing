@@ -74,7 +74,7 @@ test("every plant marked in a model is drawn once, where its marker stands", () 
 test("no grass grows on a path, in a building or on the paving", () => {
   // On a lawn in the north-west, away from the pond (its reeds are none of a house's business).
   const house = [5, 5, 9, 8] as const;
-  const path = (x: number, z: number) => (x > 30 && x < 32 && z > 5 ? 1 : 0);
+  const path = (x: number, z: number) => (x > 30 && x < 32 && z > 5 && z < 14 ? 1 : 0);
   const grass = sow(island, seasonLook(pinnedDay("summer")!), path, () => 0, [house]);
   let blades = 0;
   grass.traverse((o) => {

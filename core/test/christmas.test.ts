@@ -20,13 +20,14 @@ import {
   wreathSpots,
 } from "../src/christmas.ts";
 import { festiveWith } from "../src/festive.ts";
-import { plotId, SHOP_BLOCKS, townMap } from "../src/maps.ts";
+import { townMap } from "../src/maps.ts";
+import { SHOP_IDS } from "../src/shoprooms.ts";
 import { copenhagenToMs } from "../src/sky.ts";
 import { route } from "../src/world.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 const at = (iso: string) => festiveWith(null, cph(iso));
-const plots = [plotId(-2, 0), plotId(0, 2), plotId(1, -1)];
+const plots = [0, 1, 2];
 const map = townMap(plots);
 
 test("the build-up: a bare tree on the 18th, everything by the 24th at 18:00", () => {
@@ -118,7 +119,7 @@ test("the garlands run between lamps that are lamps, the snowmen stand on open g
 test("a wreath on every door, a nisse on the grass beside each path", () => {
   const doors = wreathSpots(map);
   // The Tavern, three companies and the shops.
-  expect(doors).toHaveLength(1 + plots.length + Object.keys(SHOP_BLOCKS).length);
+  expect(doors).toHaveLength(1 + plots.length + SHOP_IDS.length);
   expect(doors.filter((d) => d.inn)).toHaveLength(1);
   expect(doors.filter((d) => d.kind === "company")).toHaveLength(plots.length);
   const nisser = nisseSpots(map);

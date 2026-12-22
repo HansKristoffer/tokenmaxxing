@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { NYTAR_CHAIR, NYTAR_CLOCK, NYTAR_TABLE } from "@tokenmaxxing/core/nytar.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -21,7 +21,7 @@ const { clockSprite, tableSprite, chairSprite, balloonSprite, nytarNpcSprite } =
 hud.set({ festivePin: "nytar@12-31T21:00" });
 afterAll(() => hud.set({ festivePin: null }));
 
-const map = townMap([plotId(-2, 0), plotId(0, 2)]);
+const map = townMap([0, 1]);
 /** Tiles to the 3D town's world units, as `buildTown3d` lays them out. */
 const toWorld = (tx: number, ty: number): [number, number] => [tx - map.x0 + 1.5, ty - map.y0 + 1.5];
 const frame = (t: number, calm = false) =>

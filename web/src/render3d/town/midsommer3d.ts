@@ -1,4 +1,5 @@
 import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
+import { frontOf } from "@tokenmaxxing/core/maps.ts";
 import { blanketCount, flagCount, wormAt, wormCount } from "@tokenmaxxing/core/midsommer.ts";
 import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
 import * as THREE from "three";
@@ -184,7 +185,9 @@ export class Midsommer3d extends Seasonal<true> {
         for (const [x, y] of spots.wreaths) {
           const [wx, wz] = this.toWorld(x, y);
           const w = wreath();
-          w.position.set(wx, 1.95, wz + 0.2);
+          const east = frontOf(x, y) === "right";
+          w.position.set(wx + (east ? 0.2 : 0), 1.95, wz + (east ? 0 : 0.2));
+          w.rotation.y = east ? Math.PI / 2 : 0;
           still.add(w);
         }
       }

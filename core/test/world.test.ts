@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { doorOf, MAPS, plotId, townMap } from "../src/maps.ts";
+import { doorOf, MAPS, stepOf, townMap } from "../src/maps.ts";
 import { doorsFor, setHq } from "../src/office.ts";
 import { MAX_PET_LOOKS, PET_VARIANTS, petLooks, wearPet } from "../src/pets.ts";
 import { addDays, dayKey, rangeDays } from "../src/range.ts";
@@ -35,17 +35,18 @@ import {
 } from "../src/world.ts";
 
 describe("steps", () => {
-  const town = townMap([plotId(2, 0)]);
+  const town = townMap([0]);
 
   test("walks onto open ground, not into trees, water or furniture", () => {
     expect(stepTarget(town, 9, 11, "down")).toEqual({ kind: "move", x: 9, y: 12 });
-    expect(stepTarget(town, town.x0 + 1, 2, "left").kind).toBe("blocked"); // border tree
+    expect(stepTarget(town, town.x0 + 1, 2, "left").kind).toBe("blocked"); // the thicket round the town
     expect(stepTarget(town, 8, 10, "right").kind).toBe("blocked"); // fountain
   });
 
   test("a door is a portal", () => {
-    const [x, y] = doorOf(plotId(2, 0));
-    expect(stepTarget(town, x, y + 1, "up")).toEqual({ kind: "portal", ch: "D", x, y });
+    const [x, y] = doorOf(0);
+    const [ox, oy] = stepOf(x, y).out;
+    expect(stepTarget(town, ox, oy, ox > x ? "left" : "up")).toEqual({ kind: "portal", ch: "D", x, y });
   });
 
   test("the step budget allows a short burst, then running pace", () => {
@@ -74,7 +75,7 @@ describe("coffee", () => {
 });
 
 describe("portals", () => {
-  const plot = plotId(-1, 1);
+  const plot = 3;
   const plots = new Map([[plot, { id: 7, name: "Arox" }]]);
   const [x, y] = doorOf(plot);
   const door = { ch: "D", x, y };
@@ -87,7 +88,9 @@ describe("portals", () => {
   });
 
   test("leaving a house puts you outside its door; the Inn works for everyone", () => {
-    expect(portal("hq:7", exit, 7, plots)).toEqual({ room: "town", x, y: y + 1, facing: "down" });
+    const [ox, oy] = stepOf(x, y).out;
+    const facing = ox > x ? "right" : "down";
+    expect(portal("hq:7", exit, 7, plots)).toEqual({ room: "town", x: ox, y: oy, facing });
     expect(portal("town", { ch: "I", x: 13, y: 14 }, null, plots)).toEqual(roomEntry("inn"));
     expect(portal("inn", exit, null, plots)).toEqual(outsideDoor("inn"));
   });

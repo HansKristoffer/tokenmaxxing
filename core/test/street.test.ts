@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BLOCK_H } from "../src/maps.ts";
+import { stepOf, townMap } from "../src/maps.ts";
 import {
   CART,
   cartOpen,
@@ -9,13 +9,14 @@ import {
   PAPER,
   POLSE,
   paperboyAt,
-  paperRides,
+  paperRound,
   paperSpot,
   parseClock,
   SNAIL,
   snailAt,
   stepPace,
 } from "../src/street.ts";
+import { AVENUE } from "../src/town-plan.ts";
 import { RUN_STEP_MS, takeStep } from "../src/world.ts";
 
 /** Copenhagen wall time on 21 October 2026 (summer time, UTC+2) as epoch ms. */
@@ -73,27 +74,31 @@ test("the snail waits until 07:00, crosses by 17:00, and sits at the flag after"
   expect(snailAt(cph(9, 41))).toEqual(snailAt(cph(9, 41)));
 });
 
-test("the paperboy rides each row with a door, one after the other, and drops a paper as he passes", () => {
-  // Two doors in the top row of blocks, one in the row below.
-  const doors: [number, number][] = [
-    [5, -3],
-    [25, -3],
-    [13, 14],
-  ];
-  const rides = paperRides(doors, -1, 39);
-  expect(rides.map((r) => r.y)).toEqual([0, 2 * BLOCK_H]);
-  expect(rides[0]!.at).toBe(PAPER.at);
-  const ride = 40 / PAPER.tilesPerSecond / 60;
-  expect(rides[1]!.at).toBeCloseTo(PAPER.at + ride);
-  expect(paperboyAt(rides, PAPER.at - 1)).toBeNull();
-  expect(paperboyAt(rides, PAPER.at)).toEqual({ x: -1, y: 0 });
-  expect(paperboyAt(rides, PAPER.at + 2 * ride + 0.001)).toBeNull();
-  // The near door's paper lands before the far one's, and the next row's after both.
-  const [a, b, c] = doors.map((d) => deliveredAt(rides, d)!);
-  expect(a).toBeLessThan(b!);
-  expect(b).toBeLessThan(c!);
-  // As he passes the paper's spot.
-  const boy = paperboyAt(rides, a!)!;
-  expect(boy.x).toBeCloseTo(paperSpot(doors[0]!)[0]);
-  expect(deliveredAt(rides, [5, 40])).toBeNull();
+test("the paperboy rides in from the west, past every door along the lanes, and out again", () => {
+  const map = townMap([0, 1, 2, 3, 4]);
+  const doors = [...map.find("D"), ...map.find("I")];
+  const round = paperRound(map, doors);
+  expect(round.way[0]).toEqual([AVENUE.from, AVENUE.y]);
+  expect(round.way.at(-1)).toEqual([AVENUE.from, AVENUE.y]);
+  // Always on a road, a tile at a time.
+  for (const [i, [x, y]] of round.way.entries()) {
+    expect(",:").toContain(map.at(x, y));
+    const next = round.way[i + 1];
+    if (next) expect(Math.abs(next[0] - x) + Math.abs(next[1] - y)).toBe(1);
+  }
+  expect(round.passes.size).toBe(doors.length);
+  for (const door of doors) {
+    const at = deliveredAt(round, door)!;
+    const boy = paperboyAt(round, at + 1e-6)!;
+    const [ox, oy] = stepOf(...door).out;
+    expect(boy.x).toBeCloseTo(ox, 2);
+    expect(boy.y).toBeCloseTo(oy, 2);
+    // The paper lands on the grass beside the step.
+    const [px, py] = paperSpot(door);
+    expect(Math.abs(px - ox) + Math.abs(py - oy)).toBe(1);
+  }
+  expect(paperboyAt(round, PAPER.at - 1)).toBeNull();
+  expect(paperboyAt(round, PAPER.at)).toMatchObject({ x: AVENUE.from, y: AVENUE.y });
+  expect(paperboyAt(round, PAPER.at + round.way.length / PAPER.tilesPerSecond / 60)).toBeNull();
+  expect(deliveredAt(round, [5, 400])).toBeNull();
 });

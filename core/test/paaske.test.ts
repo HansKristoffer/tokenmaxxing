@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { festiveAt, festiveNpcOf } from "../src/festive.ts";
-import { plotId, townMap } from "../src/maps.ts";
+import { townMap } from "../src/maps.ts";
 import {
   buntingStrings,
   CRITTERS,
@@ -21,7 +21,7 @@ import { copenhagenToMs } from "../src/sky.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 /** Easter 2026 is 5 April: Palm Sunday 29 March, Easter Monday 6 April. */
-const maps = [townMap([]), townMap([plotId(-2, 0), plotId(0, 2), plotId(1, -1)]), townMap([plotId(2, 2)])];
+const maps = [townMap([]), townMap([0, 1, 2]), townMap([5])];
 
 test("Påske runs from Palm Sunday to Easter Monday and builds to Easter Sunday noon", () => {
   expect(festiveAt(cph("2026-03-28T23:59"))).toBeNull();

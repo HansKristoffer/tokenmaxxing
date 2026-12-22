@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { LEGEND, MAPS, plotId, townMap } from "../src/maps.ts";
+import { LEGEND, MAPS, townMap } from "../src/maps.ts";
 import { CALM, presetWeather } from "../src/sky.ts";
 import { millSays, newMill, SAILS, sailRps, turnMill, WINDMILL } from "../src/windmill.ts";
 
@@ -72,7 +72,7 @@ test("E on the windmill tells the wind and how the sails take it", () => {
 
 test("the windmill stands on 2×2 tiles beside the Tavern, in every town, and nobody walks through it", () => {
   expect(LEGEND[WINDMILL]?.walk).toBeUndefined();
-  for (const town of [MAPS.town, townMap([]), townMap([plotId(2, 1), plotId(-1, 0)])]) {
+  for (const town of [MAPS.town, townMap([]), townMap([0, 3])]) {
     const tiles = town.find(WINDMILL);
     expect(tiles).toEqual([
       [18, 4],

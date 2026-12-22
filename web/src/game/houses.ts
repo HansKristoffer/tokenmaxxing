@@ -1,4 +1,7 @@
-import { blockOf, type GameMap, PLOT_H, PLOT_W, plotId } from "@tokenmaxxing/core/maps.ts";
+import { JULE_GATE_BODY } from "@tokenmaxxing/core/julemarked.ts";
+import { type GameMap, lotOf, plotAt } from "@tokenmaxxing/core/maps.ts";
+import { SHOP_BODY_CHAR } from "@tokenmaxxing/core/shoprooms.ts";
+import type { Front } from "@tokenmaxxing/core/town-plan.ts";
 import { type CompanyInfo, type Peek, TILE } from "@tokenmaxxing/core/world.ts";
 import type { Pane } from "../art/buildings.ts";
 import { characterFrame, sleeperFrame } from "../art/characters.ts";
@@ -8,27 +11,30 @@ import { world } from "./world.ts";
 export const peekHits: { x: number; y: number; w: number; h: number; id: number }[] = [];
 
 interface Building {
-  /** Footprint in tiles; the door is on the bottom row. */
+  /** Footprint in tiles, the door in the middle of its front: the bottom row, or the right column. */
   x: number;
   y: number;
   w: number;
   h: number;
+  front: Front;
+  door: readonly [number, number];
   plot: number | null;
 }
 
 const buildingCache = new WeakMap<GameMap, Building[]>();
 
-/** Company houses (7×5, door in the middle of the bottom row) and the Inn (7×4), from the town grid. */
+/** Company houses (`lotOf`) and the Inn (7×4), from the town's doors. */
 export function buildings(map: GameMap): Building[] {
   let list = buildingCache.get(map);
   if (list) return list;
   list = [];
   if (map.id === "town") {
-    for (const [dx, dy] of map.find("D")) {
-      list.push({ x: dx - 3, y: dy - 4, w: PLOT_W, h: PLOT_H, plot: plotId(...blockOf(dx, dy)) });
+    for (const door of map.find("D")) {
+      const plot = plotAt(...door);
+      if (plot !== null) list.push({ ...lotOf(plot), plot });
     }
     const [ix, iy] = map.find("I")[0]!;
-    list.push({ x: ix - 3, y: iy - 3, w: 7, h: 4, plot: null });
+    list.push({ x: ix - 3, y: iy - 3, w: 7, h: 4, front: "down", door: [ix, iy], plot: null });
   }
   buildingCache.set(map, list);
   return list;
@@ -44,26 +50,22 @@ const STEPS = [
   [0, -1],
 ] as const;
 
-/** Largest building the door search walks through; past that it is fences or trees, not a building. */
-const BUILDING_MAX_TILES = 120;
+/** What buildings are made of, on the town's map: a company's house and the Inn, a shop, the Julemarked's gate. */
+const WALLS = new Set(["H", SHOP_BODY_CHAR, JULE_GATE_BODY]);
 
 /**
- * The door of the building at (`x`, `y`): through the building's own (unwalkable) tiles to the nearest
- * way in. Null off a building, on anything with a use of its own (a bench, a fountain).
+ * The door of the building at (`x`, `y`): through the building's own tiles to the nearest way in. Null off a
+ * building: the bushes and woodpiles up against it are not it.
  */
 export function doorOf(map: GameMap, x: number, y: number): [number, number] | null {
-  if (!map.contains(x, y) || map.walkable(x, y)) return null;
-  const k = map.kind(x, y);
-  const hasOwnUse =
-    k.portal || k.seat || k.pours || k.serves || k.tosses || k.shop || k.counter || k.poker || k.roulette;
-  if (hasOwnUse) return null;
+  const wall = map.at(x, y);
+  if (!WALLS.has(wall)) return null;
   const seen = new Set([`${x},${y}`]);
   const queue: [number, number][] = [[x, y]];
   // Walked through the building's own tiles; a portal (a door) ends the walk.
   let best: [number, number] | null = null;
   let bestD = Infinity;
   for (let i = 0; i < queue.length; i++) {
-    if (seen.size > BUILDING_MAX_TILES) return null;
     const [cx, cy] = queue[i]!;
     for (const [dx, dy] of STEPS) {
       const nx = cx + dx;
@@ -77,7 +79,7 @@ export function doorOf(map: GameMap, x: number, y: number): [number, number] | n
           best = [nx, ny];
           bestD = d;
         }
-      } else if (!map.walkable(nx, ny)) queue.push([nx, ny]);
+      } else if (map.at(nx, ny) === wall) queue.push([nx, ny]);
     }
   }
   return best;

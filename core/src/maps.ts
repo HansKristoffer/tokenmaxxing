@@ -3,27 +3,22 @@
  * checks steps against them, so every tile is defined exactly once, here.
  * One character per tile; `LEGEND` says what it is.
  */
-import { sortBy, typedKeys } from "hanzio";
 import { ALL_CASE_PIECES } from "./cases.ts";
 import { HOME_PIECES } from "./home.ts";
-import {
-  JULE_GATE_BODY,
-  JULE_GATE_DOOR,
-  JULE_TREE,
-  JULEMARKED_BLOCK,
-  julemarkedRows,
-  julemarktLot,
-  STALLS,
-} from "./julemarked.ts";
+import { JULE_GATE_BODY, JULE_GATE_DOOR, JULE_TREE, julemarkedRows, STALLS } from "./julemarked.ts";
 import { POSTERS } from "./posters.ts";
+import { CASE_BOARD_TILE, SHOP_DOOR_CHAR, SHOPS, type ShopId } from "./shoprooms.ts";
+import { doorstep, type Front, fixedLot, type Lot, siteAtDoor, siteLot } from "./town-plan.ts";
 import {
-  CASE_BOARD_TILE,
-  SHOP_BODY_CHAR,
-  SHOP_DOOR_CHAR,
-  SHOP_IDS,
-  SHOPS,
-  type ShopId,
-} from "./shoprooms.ts";
+  BOULDER,
+  CAMPFIRE,
+  LOG_SEAT,
+  SHELTER,
+  STONE_WALL,
+  STREET_LAMP,
+  townTiles,
+  WOODPILE,
+} from "./town-tiles.ts";
 import { WINDMILL } from "./windmill.ts";
 
 export type MapId =
@@ -93,6 +88,14 @@ export const LEGEND: Record<string, TileKind> = {
   // The chalkboards (outside the Tavern, and inside it): the client writes today's special on them.
   K: { name: "chalkboard" },
   B: { name: "bench", seat: "bench", text: "A bench with a view of the square." },
+  // Round the town (`town-tiles.ts`): along the lanes, in the meadows and in the woods.
+  [BOULDER]: { name: "boulder", text: "A boulder. The last ice age pushed it here and never reverted." },
+  [WOODPILE]: { name: "woodpile", text: "Firewood, stacked like any backlog: the oldest at the bottom." },
+  [STONE_WALL]: { name: "stone wall", text: "A dry stone wall. No mortar, no dependencies." },
+  [STREET_LAMP]: { name: "street lamp", text: "A street lamp. It comes on at dusk, like the on-call phone." },
+  [LOG_SEAT]: { name: "log", seat: "bench", text: "A log to sit on. The bark is mostly gone." },
+  [CAMPFIRE]: { name: "campfire", text: "A campfire. Bring your own marshmallows." },
+  [SHELTER]: { name: "shelter", text: "A shelter for sleeping out. Free, first come, no Wi-Fi." },
   H: { name: "building" },
   W: { name: "wall" },
   b: { name: "bed", seat: "bed", text: "A bed. Unmade. Someone shipped late last night." },
@@ -358,237 +361,10 @@ export class GameMap {
 }
 
 /**
- * The town is a grid of blocks. The square, the Inn and the pond are the core (2×2 blocks around
- * block (0, 0)); every company is one block, its plot, which it picks when it starts (any empty block
- * next to the town). The map is exactly the blocks in use, wrapped in trees: it grows as companies
- * start, and gaps left by companies that close become small parks. Each block brings the road along
- * its top and left, so the roads join up; the town's last row and column of road close it off.
- */
-export const BLOCK_W = 10;
-export const BLOCK_H = 9;
-
-/** Each company house is 7×5 tiles, with its door in the middle of the bottom row. */
-export const PLOT_W = 7;
-export const PLOT_H = 5;
-
-/**
- * Blocks (0, 0) to (1, 1): the green in the north, the square south of it.
- *
- * The game looks at the town from the south-east, so what is tall stands at the back: the Inn with its front to
- * the square and the windmill (`Ŵ`) beside it, the pond with its jetty in the north-west corner. A path runs
- * from the north road between the pond and the Inn to the Inn's door, and on down across the Inn's lawn into
- * the square.
- *
- * The square fills the rest. Along its north edge a row of trees, hedges and flower beds in planters holds the
- * raid dungeon's gate and the coffee stand west of the middle, the star counter and the leaderboard east of
- * it (the middle is open). The fountain stands in its north half with a bench either side, the #1 model's
- * statue west of it. South of the fountain the paving is open: the holidays build there and the snail crosses
- * it. At the south end two lawns flank the way in from the south road: the picnic lawn in the west, the
- * graveyard in the east, low, so nothing stands between them and the camera.
- */
-const CORE = [
-  ",,,,,,,,,,,,,,,,,,,,",
-  ",T.~~~~,..HHHHHHH...",
-  ',.~~~~~,""HHHHHHH...',
-  ',.~~~,,,."HHHHHHH...',
-  ",T.~~~^,..HHHIHHH.ŴŴ",
-  ',.""...,,,,,,,.K."ŴŴ',
-  ',...........",......',
-  ",L:::::::::::::::::L",
-  ',:T^G^oT"::★"N"T::::',
-  ",::::::B:FF:B:::::::",
-  ",::::::B:FF:B:::::::",
-  ",::::♛::::::::::::::",
-  ",:::::::::::::::::::",
-  ",:::::::::::::::::::",
-  ",:::::::::::::::::::",
-  ",L:::::::::::::::::L",
-  ',......."::.......".',
-  ',........::.".......',
-];
-/**
- * The square's paving in CORE, lamp to lamp: Sprint Race runs laps round its edge. South of it the paving goes
- * on between the two lawns (rows 16 and 17) to the road.
+ * The square's paving, lamp to lamp (`CORE` in town-tiles.ts): Sprint Race runs laps round its edge. South of it the
+ * paving goes on between the two lawns (rows 16 and 17) to the road.
  */
 export const PLAZA = { left: 1, top: 7, right: 19, bottom: 15 };
-export const CORE_BLOCKS: [number, number][] = [
-  [0, 0],
-  [1, 0],
-  [0, 1],
-  [1, 1],
-];
-
-/**
- * A company's block: its house, and a path from the door down to the next road. The house's own yard is fenced
- * (the client draws it); these are what grows outside the fence, a little different on every block. The grass
- * either side of the path below the door stays clear: the morning paper and the pumpkins land there.
- */
-// The two rows that differ from lot to lot: the row above the house and the row at the lot's bottom.
-const LOT_EDGES: [back: string, front: string][] = [
-  [",.........", ',T...,."".'],
-  [",.........", ',."..,...^'],
-  [",........T", ',""..,....'],
-  [",.........", ",....,...."],
-];
-const LOTS = LOT_EDGES.map(([back, front]) => [
-  ",,,,,,,,,,",
-  back,
-  ",.HHHHHHH.",
-  ",.HHHHHHH.",
-  ",.HHHHHHH.",
-  ",.HHHHHHH.",
-  ",.HHHDHHH.",
-  ",....,....",
-  front,
-]);
-/** Which of `LOTS` block (bx, by) gets: the same one every time the town is built. */
-const lotOf = (bx: number, by: number): string[] => LOTS[Math.abs(bx * 5 + by * 3) % LOTS.length]!;
-/** Where the door is in a LOT. */
-const DOOR: [number, number] = [5, 6];
-
-/**
- * The shops' blocks, in the corners round the core and the companies' ring: a company never builds
- * here (`frontier`). A block a company already holds (it started before the shops) stays the company's.
- */
-export const SHOP_BLOCKS: Record<ShopId, [number, number]> = {
-  furniture: [-1, -1],
-  clothes: [2, -1],
-  barber: [-1, 2],
-  pets: [2, 2],
-  natmarked: [2, 0],
-  // East of the square beside Natmarked. A company can hold it from before the hall: it then takes the
-  // nearest free block (`shopBlocks`), at the edge of the town if the town is full.
-  market: [2, 1],
-};
-
-/**
- * A shop's block: a lawn with a tree in the back corner, its 5×4 front with the door in the middle of the
- * bottom row, and the path down to the road.
- */
-const shopLot = (id: ShopId): string[] => {
-  const body = SHOP_BODY_CHAR.repeat(5);
-  const front = `${SHOP_BODY_CHAR.repeat(2)}${SHOP_DOOR_CHAR[id]}${SHOP_BODY_CHAR.repeat(2)}`;
-  return [
-    ",,,,,,,,,,",
-    ",T........",
-    ",.........",
-    `,..${body}..`,
-    `,..${body}..`,
-    `,..${body}..`,
-    `,..${front}..`,
-    ",....,....",
-    ',."..,..".',
-  ];
-};
-/**
- * How far block (bx, by) is from the middle of the core, the corner where its four blocks meet: what
- * "nearest the square" means for a new company (`frontier`) and for a shop that has been moved.
- */
-const fromSquare = (bx: number, by: number): number => Math.hypot(bx + 0.5 - 1, by + 0.5 - 1);
-
-/**
- * Every block of the grid, nearest the square first (ties by plot number) and without end: the town grows
- * as far as it has companies to fill it, so nothing that looks for a free block stops at a fixed range.
- * Blocks go out in passes. A pass reaching `m` blocks out holds every block within `m`, and any block it
- * left out is at least `m + 1` away, so a pass hands on only those nearer than that, in order.
- * ponytail: plot numbers (`plotId`) stop 500 blocks out, which is some 250,000 companies.
- */
-export function* blocksOutward(): Generator<[number, number]> {
-  const done = new Set<number>();
-  for (let m = 0.5; ; m++) {
-    const found: [number, number][] = [];
-    for (let by = Math.ceil(0.5 - m); by <= Math.floor(0.5 + m); by++) {
-      for (let bx = Math.ceil(0.5 - m); bx <= Math.floor(0.5 + m); bx++) {
-        if (!done.has(plotId(bx, by)) && fromSquare(bx, by) < m + 1) found.push([bx, by]);
-      }
-    }
-    for (const block of sortBy(
-      found,
-      ([bx, by]) => fromSquare(bx, by),
-      ([bx, by]) => plotId(bx, by),
-    )) {
-      done.add(plotId(...block));
-      yield block;
-    }
-  }
-}
-
-/** Every fixed building: the Julemarked gate (`julemarked.ts`, permanent, next to the square) and the shops. */
-const FIXED_BLOCKS: Record<ShopId | "julemarked", [number, number]> = {
-  julemarked: JULEMARKED_BLOCK,
-  ...SHOP_BLOCKS,
-};
-
-/**
- * Where the Julemarked gate and each shop stand for these company plots: their own block, unless a company
- * already holds it (it started before them). Then it moves to the free block nearest the square, the gate
- * first, so no building is drawn over someone's house; in a town full all the way out, that is a block past
- * its edge, which the map grows to take in. Companies never build on these blocks (`frontier`).
- */
-export function shopBlocks(plots: readonly number[]): Record<ShopId | "julemarked", [number, number]> {
-  const taken = new Set(plots);
-  const out = { ...FIXED_BLOCKS };
-  const reserved = new Set([...CORE_BLOCKS, ...Object.values(FIXED_BLOCKS)].map(([x, y]) => plotId(x, y)));
-  const displaced = typedKeys(FIXED_BLOCKS).filter((id) => taken.has(plotId(...FIXED_BLOCKS[id])));
-  for (const block of blocksOutward()) {
-    if (displaced.length === 0) break;
-    const id = plotId(...block);
-    if (!taken.has(id) && !reserved.has(id)) out[displaced.shift()!] = block;
-  }
-  return out;
-}
-
-/**
- * Empty blocks inside the town: small parks. A grove, a flower garden with benches and a lamp, an orchard and a
- * meadow. Each keeps a lawn open across its middle: Easter's lambs, bunnies and chicks (`paaske.ts` `CRITTERS`)
- * and its farmer keep to the same tiles of whichever park they are in (core/test/paaske.test.ts).
- */
-const PARKS = [
-  [
-    ",,,,,,,,,,",
-    ',.T.."..T.',
-    ",....^....",
-    ",.........",
-    ",.........",
-    ",.........",
-    ',."......T',
-    ",......^..",
-    ',...."....',
-  ],
-  [
-    ",,,,,,,,,,",
-    ',T""B,B""T',
-    ",.^..L....",
-    ",.........",
-    ",.........",
-    ",.........",
-    ',""....."^',
-    ',""...."""',
-    ",T.......T",
-  ],
-  [
-    ",,,,,,,,,,",
-    ",.T...T...",
-    ',...."....',
-    ",....T....",
-    ",.........",
-    ",.........",
-    ",.T.....T.",
-    ',......".^',
-    ",...T...T.",
-  ],
-  [
-    ",,,,,,,,,,",
-    ',.""""..T.',
-    ',.""".B...',
-    ",....L....",
-    ",.........",
-    ",.........",
-    ',.^...."".',
-    ',T....."""',
-    ',...."""..',
-  ],
-];
 
 /** The rectangle the tiles cover, or null when there are none. */
 export function tileBounds(
@@ -602,114 +378,64 @@ export function tileBounds(
   return { x, y, w: Math.max(...xs) - x + 1, h: Math.max(...ys) - y + 1 };
 }
 
-/** A plot's number stands for its block: (by + 500) · 1000 + (bx + 500). */
-export const plotId = (bx: number, by: number): number => (by + 500) * 1000 + (bx + 500);
-export const plotBlock = (plot: number): [number, number] => [
-  (plot % 1000) - 500,
-  Math.floor(plot / 1000) - 500,
-];
-export const blockOf = (x: number, y: number): [number, number] => [
-  Math.floor(x / BLOCK_W),
-  Math.floor(y / BLOCK_H),
-];
+/**
+ * A company's plot is the number of its site (`town-plan.ts`): 0, 1, 2 and so on, outwards from the square. It keeps it
+ * for good, and with it its house. A company's front door, in town tiles:
+ */
+export const doorOf = (plot: number): readonly [number, number] => siteLot(plot).door;
 
-const isCore = (bx: number, by: number) => CORE_BLOCKS.some(([cx, cy]) => cx === bx && cy === by);
+/** The plot whose front door is on (x, y), or null. */
+export const plotAt = (x: number, y: number): number | null => siteAtDoor(x, y);
 
-/** A company's front door, in town tiles. */
-export function doorOf(plot: number): [number, number] {
-  const [bx, by] = plotBlock(plot);
-  return [bx * BLOCK_W + DOOR[0], by * BLOCK_H + DOOR[1]];
+/** Where a new company builds: the lowest site nobody has, so a clearing somebody left is filled before the town grows. */
+export function freePlot(plots: readonly number[]): number {
+  const taken = new Set(plots);
+  let n = 0;
+  while (taken.has(n)) n++;
+  return n;
+}
+
+/** The first plot number of when the town was a grid of blocks: (by + 500) · 1000 + (bx + 500), a few hundred out at most. */
+const OLD_PLOTS = 100_000;
+
+/**
+ * Plots from when the town was a grid of blocks, as sites: whoever stood nearest the square gets the first free one.
+ * Plots that are sites already stay as they are. Old to new, only for those that change.
+ */
+export function movedPlots(plots: readonly number[]): Map<number, number> {
+  // The square's middle, where its four blocks met.
+  const far = (plot: number) => Math.hypot((plot % 1000) - 500.5, Math.floor(plot / 1000) - 500.5);
+  const old = plots.filter((p) => p >= OLD_PLOTS).sort((a, b) => far(a) - far(b) || a - b);
+  const taken = plots.filter((p) => p < OLD_PLOTS);
+  const out = new Map<number, number>();
+  for (const p of old) {
+    const site = freePlot(taken);
+    taken.push(site);
+    out.set(p, site);
+  }
+  return out;
+}
+
+/** Which way the door on (x, y) faces: a company's may look east, every other door in town looks south. */
+export function frontOf(x: number, y: number): Front {
+  const plot = plotAt(x, y);
+  return plot === null ? "down" : siteLot(plot).front;
 }
 
 /**
- * Where a new company can build: every empty block next to the town (sharing an edge with the core
- * or a company), nearest the square first.
+ * The tile you step out onto from the door on (x, y), and the two beside it, left and right as you come out facing the
+ * camera (the left one of a door that faces east lies nearer it): where papers, pumpkins and nisser are left.
  */
-export function frontier(plots: readonly number[]): number[] {
-  const used = new Set([...plots, ...CORE_BLOCKS.map(([x, y]) => plotId(x, y))]);
-  const shops = new Set(Object.values(shopBlocks(plots)).map(([x, y]) => plotId(x, y)));
-  const out = new Set<number>();
-  for (const id of used) {
-    const [bx, by] = plotBlock(id);
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const) {
-      const next = plotId(bx + dx, by + dy);
-      if (!used.has(next) && !shops.has(next)) out.add(next);
-    }
-  }
-  return sortBy(
-    [...out],
-    (id) => fromSquare(...plotBlock(id)),
-    (id) => id,
-  );
-}
+export const stepOf = (x: number, y: number) => doorstep([x, y], frontOf(x, y));
+
+/** The ground a company's house, a shop or the Julemarked gate stands on. */
+export const lotOf = (id: number | ShopId | "julemarked"): Lot =>
+  typeof id === "number" ? siteLot(id) : fixedLot(id);
 
 /** The town for these company plots. */
 export function townMap(plots: readonly number[]): GameMap {
-  const shopPlaces = shopBlocks(plots);
-  const shopAt = new Map(SHOP_IDS.map((id) => [plotId(...shopPlaces[id]), id]));
-  const gate = shopPlaces.julemarked;
-  const blocks = [...CORE_BLOCKS, ...Object.values(shopPlaces), ...plots.map(plotBlock)];
-  const minBx = Math.min(...blocks.map(([x]) => x));
-  const maxBx = Math.max(...blocks.map(([x]) => x));
-  const minBy = Math.min(...blocks.map(([, y]) => y));
-  const maxBy = Math.max(...blocks.map(([, y]) => y));
-  // One tree ring around it all, and the closing road along the right and bottom.
-  const x0 = minBx * BLOCK_W - 1;
-  const y0 = minBy * BLOCK_H - 1;
-  const width = (maxBx - minBx + 1) * BLOCK_W + 3;
-  const height = (maxBy - minBy + 1) * BLOCK_H + 3;
-  const grid = Array.from({ length: height }, () => Array<string>(width).fill("."));
-  const put = (x: number, y: number, ch: string) => {
-    grid[y - y0]![x - x0] = ch;
-  };
-  const taken = new Set(plots);
-
-  // What a block holds: the core, a company's lot, a shop, the Julemarked gate, or else a park.
-  const blockRows = (bx: number, by: number): readonly string[] => {
-    const id = plotId(bx, by);
-    if (isCore(bx, by)) {
-      return CORE.slice(by * BLOCK_H, (by + 1) * BLOCK_H).map((r) =>
-        r.slice(bx * BLOCK_W, (bx + 1) * BLOCK_W),
-      );
-    }
-    if (taken.has(id)) return lotOf(bx, by);
-    const shop = shopAt.get(id);
-    if (shop) return shopLot(shop);
-    if (id === plotId(...gate)) return julemarktLot();
-    return PARKS[Math.abs(bx * 7 + by * 13) % PARKS.length]!;
-  };
-
-  for (let by = minBy; by <= maxBy; by++) {
-    for (let bx = minBx; bx <= maxBx; bx++) {
-      blockRows(bx, by).forEach((row, dy) => {
-        for (let dx = 0; dx < BLOCK_W; dx++) put(bx * BLOCK_W + dx, by * BLOCK_H + dy, row[dx]!);
-      });
-    }
-  }
-  const right = (maxBx + 1) * BLOCK_W;
-  const bottom = (maxBy + 1) * BLOCK_H;
-  for (let y = minBy * BLOCK_H; y <= bottom; y++) put(right, y, ",");
-  for (let x = minBx * BLOCK_W; x <= right; x++) put(x, bottom, ",");
-  for (let x = x0; x < x0 + width; x++) {
-    put(x, y0, "T");
-    put(x, y0 + height - 1, "T");
-  }
-  for (let y = y0; y < y0 + height; y++) {
-    put(x0, y, "T");
-    put(x0 + width - 1, y, "T");
-  }
-  return new GameMap(
-    "town",
-    "Town square",
-    grid.map((r) => r.join("")),
-    x0,
-    y0,
-  );
+  const { rows, x0, y0 } = townTiles(plots);
+  return new GameMap("town", "Town square", rows, x0, y0);
 }
 
 /**

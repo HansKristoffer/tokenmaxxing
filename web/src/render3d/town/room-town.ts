@@ -167,6 +167,11 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     toWorld: (tx, ty) => town.toWorld(tx, ty),
     toTile: (x, z) => town.toTile(x, z),
     seatY: (_x, _y, kind) => (kind === "bench" ? 0.3 : 0.32),
+    // On a bench or a log you look the way it does.
+    seatYaw: (tx, ty) => {
+      const [x, z] = town.toWorld(tx, ty);
+      return town.spots.seats.find((s) => Math.abs(s.at[0] - x) + Math.abs(s.at[1] - z) < 0.3)?.turn ?? null;
+    },
     tick(t, _dt, toward) {
       for (const f of built.ticks) f(t);
       gateLive?.update(t);

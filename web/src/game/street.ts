@@ -7,7 +7,7 @@
  * run from there, to see each of them without waiting. The server keeps its own clock: buying a pølse
  * outside 11 to 14 still says it's closed.
  */
-import { BLOCK_H, type GameMap } from "@tokenmaxxing/core/maps.ts";
+import { type GameMap, stepOf } from "@tokenmaxxing/core/maps.ts";
 import {
   CART,
   cartOpen,
@@ -18,9 +18,9 @@ import {
   isCart,
   PAPER,
   paperboyAt,
-  paperRides,
+  paperRound,
   paperSpot,
-  type Ride,
+  type Round,
   SNAIL,
   snailAt,
   snailTile,
@@ -80,12 +80,12 @@ const SNAIL_QUEUED = "🐌 Queued. Builds start at 07:00. The snail is having it
 const SNAIL_DONE = "🐌 ✓ Build succeeded. Deploying again tomorrow at 07:00.";
 
 /** Doors that get a paper (company houses and the Inn), and the paperboy's round, per town map. */
-const rounds = new WeakMap<GameMap, { doors: [number, number][]; rides: Ride[] }>();
+const rounds = new WeakMap<GameMap, { doors: [number, number][]; ride: Round }>();
 function roundOf(map: GameMap) {
   let r = rounds.get(map);
   if (!r) {
     const doors = [...map.find("D"), ...map.find("I")];
-    r = { doors, rides: paperRides(doors, map.x0 + 1, map.x0 + map.width - 1) };
+    r = { doors, ride: paperRound(map, doors) };
     rounds.set(map, r);
   }
   return r;
@@ -93,17 +93,16 @@ function roundOf(map: GameMap) {
 
 /** The papers lying by each door at minute `m` (from the paperboy passing until midnight), with throws in flight. */
 function papersAt(map: GameMap, m: number): { x: number; y: number; lift: number }[] {
-  const { doors, rides } = roundOf(map);
+  const { doors, ride } = roundOf(map);
   const out: { x: number; y: number; lift: number }[] = [];
   for (const door of doors) {
-    const at = deliveredAt(rides, door);
+    const at = deliveredAt(ride, door);
     if (at === null || m < at) continue;
     const [x, y] = paperSpot(door);
-    // The road is the row under the door's block.
-    const road = (Math.floor(door[1] / BLOCK_H) + 1) * BLOCK_H;
-    // A throw: a short arc from the road to the grass, taking 0.6 s from the paperboy's pass.
+    const [sx, sy] = stepOf(...door).out;
+    // A throw: a short arc from the doorstep to the grass beside it, taking 0.6 s from the paperboy's pass.
     const t = Math.min(1, ((m - at) * 60) / 0.6);
-    out.push({ x, y: lerp(road, y, t), lift: Math.sin(t * Math.PI) * 10 });
+    out.push({ x: lerp(sx, x, t), y: lerp(sy, y, t), lift: Math.sin(t * Math.PI) * 10 });
   }
   return out;
 }
@@ -177,13 +176,22 @@ export function drawStreet({ g, items, labels, toScreen, now, dpr }: Frame): voi
   }
 
   // The paperboy on his round, and the papers he's left.
-  const { rides } = roundOf(map);
-  const boy = paperboyAt(rides, m);
+  const boy = paperboyAt(roundOf(map).ride, m);
   if (boy) {
     const bike = bikeSprite(Math.floor(now / 160) % 2 === 0);
     const bx = Math.round(boy.x * TILE);
     const by = (boy.y + 1) * TILE;
-    items.push({ y: by - 1, draw: () => g.drawImage(bike, bx - 4, by - bike.height) });
+    items.push({
+      y: by - 1,
+      draw: () => {
+        if (boy.right) return void g.drawImage(bike, bx - 4, by - bike.height);
+        g.save();
+        g.translate(bx - 4 + bike.width, by - bike.height);
+        g.scale(-1, 1);
+        g.drawImage(bike, 0, 0);
+        g.restore();
+      },
+    });
     const [lx, ly] = toScreen(bx + 8, by - bike.height);
     labels.push(() => pill(g, lx, ly - 2 * dpr, "📰 Paper!", dpr, "rgba(251, 247, 239, 0.95)", "#2b2433"));
   }
@@ -276,7 +284,7 @@ export function streetInteract(
   const m = clockMinutes(at);
   const papers = m >= PAPER.at ? papersAt(world.map, m) : [];
   if (
-    papers.some((p) => p.x === x && Math.round(p.y) === y) ||
+    papers.some((p) => Math.round(p.x) === x && Math.round(p.y) === y) ||
     papers.some((p) => p.x === me.x && p.y === me.y)
   ) {
     hud.set({ panel: { kind: "paper" } });

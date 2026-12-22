@@ -14,7 +14,7 @@ import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
-import { frontier } from "@tokenmaxxing/core/maps.ts";
+import { freePlot } from "@tokenmaxxing/core/maps.ts";
 import type { Listing as MarketListing, MyMarket } from "@tokenmaxxing/core/market.ts";
 import { paper as buildPaper, type Paper } from "@tokenmaxxing/core/paper.ts";
 import type { PrestigeBadge, PrestigeView } from "@tokenmaxxing/core/prestige-run.ts";
@@ -500,16 +500,13 @@ export const town = actor({
       await pushPlayers(c.db, c.client<typeof registry>(), [userId]);
     },
 
-    /** `rawPlot`: the block to build on, one of `frontier()`; the one nearest the square without. */
-    createCompany: async (c, rawName: unknown, rawPlot?: unknown): Promise<MyCompany> => {
+    /** The town finds it its ground (`freePlot`): nobody picks a plot. */
+    createCompany: async (c, rawName: unknown): Promise<MyCompany> => {
       const userId = requireUser(callerOf(c));
       const name = companyName(rawName);
       const changed = await c.vars.serial(async () => {
         const taken = await all<{ plot: number }>(c.db, "SELECT plot FROM companies");
-        const free = frontier(taken.map((r) => r.plot));
-        const plot = (rawPlot ?? free[0]) as number;
-        if (!free.includes(plot))
-          throw new UserError("Someone just built there. Pick another spot.", { code: "plot_taken" });
+        const plot = freePlot(taken.map((r) => r.plot));
         const left = await leave(c.db, userId);
         await withdraw(c.db, userId);
         const now = Date.now();
@@ -1925,6 +1922,12 @@ export const town = actor({
     },
 
     /** For `world` starting up: everyone, every company, every office and everything on a floor. */
+    /** Drops the town has no ground for any more (`world`, on waking), back to whoever dropped them. */
+    returnDrops: async (c, ids: number[]): Promise<void> => {
+      requireInternal(callerOf(c));
+      await c.vars.serial(() => giveBack(c.db, ids));
+    },
+
     seed: async (
       c,
     ): Promise<{

@@ -1,4 +1,4 @@
-import { PLOT_H, PLOT_W } from "@tokenmaxxing/core/maps.ts";
+import { type Front, PLOT_H, PLOT_W } from "@tokenmaxxing/core/town-plan.ts";
 import { type Brand, HOUSE_TIERS, TILE } from "@tokenmaxxing/core/world.ts";
 import { clamp } from "hanzio";
 import { C, shade } from "./palette.ts";
@@ -10,6 +10,7 @@ import { bake, once, type Pen } from "./pixels.ts";
  * member): a cellar hatch in a fenced yard, a shack, a cottage, a two-storey
  * house, a villa, and a mansion with a tower that rises above its lot.
  * A company with a website gets its brand's colours and a plaque for its logo.
+ * A house that faces east stands on a 5×7 lot and is seen from its gable end, its door round the corner (`SIDE`).
  */
 
 /** A window in a building sprite, relative to its top-left corner. */
@@ -344,19 +345,139 @@ const PLANS = [
   }),
 ];
 
+/** By tier: how many tiles deep the house is (what its gable shows), how long, and its storeys. The 3D houses' own. */
+const SIDE: readonly { d: number; w: number; floors: number }[] = [
+  { d: 1.6, w: 2.4, floors: 0 },
+  { d: 2.1, w: 3, floors: 1 },
+  { d: 2.8, w: 5, floors: 1 },
+  { d: 3, w: 5, floors: 2 },
+  { d: 3.3, w: 6.6, floors: 2 },
+  { d: 3.5, w: 6.6, floors: 3 },
+];
+/** The east-facing lot turns the other one's sides: 5 tiles across, 7 deep. */
+const SIDE_W = PLOT_H * TILE;
+const SIDE_H = PLOT_W * TILE;
+
+/** A house that faces east, from the south: its gable end, the roof running away from us, the porch on its right. */
+function sideHouse(tier: number, s: Style, brand: Brand | null): Plan {
+  const { d, w, floors } = SIDE[tier]!;
+  const wide = Math.round(d * TILE);
+  const long = Math.round(w * TILE * 0.78);
+  const wallH = floors * 18 + 8;
+  const rise = floors ? Math.round(wide * 0.34) : 3;
+  const doorY = SIDE_H / 2 + 6;
+  const ground = Math.round(SIDE_H / 2 + (w * TILE) / 2);
+  const above = Math.max(0, long + wallH + rise - ground + 2);
+  const H = SIDE_H + above;
+  const bottom = above + ground;
+  // The front wall stands a quarter of a tile in on the door's own column.
+  const x1 = SIDE_W - TILE + 4;
+  const x0 = x1 - wide;
+  const mid = x0 + wide / 2;
+  const panes: Pane[] = [];
+  let plaque: Pane | null = null;
+  /** How far under the ridge the roof is at column `x`. */
+  const under = (x: number) => Math.round((rise * Math.abs(x + 0.5 - mid)) / (wide / 2));
+  const canvas = bake(SIDE_W, H, (p) => {
+    if (tier < 4) sideYard(p, above, doorY + above);
+    const eave = bottom - wallH;
+    const ridge = eave - rise;
+    for (let x = x0; x < x1; x++) {
+      const top = ridge + under(x);
+      p.rect(x, top, 1, bottom - top, x === x0 || x === x1 - 1 ? C.ink : s.wall);
+    }
+    for (let y = eave + 4; y < bottom - 1; y += 6) p.rect(x0 + 1, y, wide - 2, 1, s.wallDark);
+    p.rect(x0, bottom - 1, wide, 1, C.ink);
+    // The roof: a lit slope on the left, a shaded one on the right, courses across both.
+    for (let x = x0 - 2; x < x1 + 2; x++) {
+      const low = ridge + under(x);
+      const lit = x + 0.5 < mid;
+      for (let y = low - long; y < low; y++) {
+        const course = (low - y) % 5 === 0;
+        p.px(x, y, lit === course ? s.roofDark : s.roof);
+      }
+      if (!lit) p.rect(x, low - long, 1, long, "rgba(20, 16, 28, 0.16)");
+      p.px(x, low, C.ink);
+      p.px(x, low - long, C.ink);
+    }
+    p.rect(x0 - 2, eave - long, 1, long, C.ink);
+    p.rect(x1 + 1, eave - long, 1, long, C.ink);
+    p.rect(Math.floor(mid), ridge - long, 1, long, C.ink);
+    if (floors === 0) {
+      // A cellar: just its hatch, in stone.
+      p.rect(x0, bottom - wallH, wide, wallH, C.ink);
+      p.rect(x0 + 1, bottom - wallH + 1, wide - 2, wallH - 2, C.stoneDark);
+    }
+    const n = Math.max(1, Math.floor(wide / 22));
+    for (let f = 0; f < Math.max(1, floors); f++) {
+      for (let i = 0; i < n; i++) {
+        const small = floors === 0;
+        const [pw, ph] = small ? [10, 5] : [12, 10];
+        const x = Math.round(mid - (n * pw + (n - 1) * 7) / 2 + i * (pw + 7));
+        const y = small ? bottom - 7 : bottom - 21 - f * 18;
+        drawWindow(p, x, y, pw, ph);
+        panes.push({ x, y, w: pw, h: ph });
+      }
+    }
+    // The porch: steps, two posts and a little roof in the trim's colour, over the door round the corner.
+    const step = above + doorY;
+    p.rect(x1, step - 1, 9, 5, C.stoneDark);
+    p.rect(x1, step - 1, 9, 1, C.stoneLight);
+    p.rect(x1 + 7, step - 16, 2, 16, C.ink);
+    p.rect(x1 - 1, step - 21, 12, 6, C.ink);
+    p.rect(x1, step - 20, 10, 4, s.trim);
+    p.rect(x1 + 2, step - 14, 3, 4, C.ink);
+    p.px(x1 + 3, step - 13, C.lamp);
+    if (brand?.logo && floors) {
+      const [lw, lh] = [22, 12];
+      const [x, y] = [Math.round(mid - lw / 2), Math.round(ridge - long / 2)];
+      p.rect(x - 2, y - 2, lw + 4, lh + 4, C.ink);
+      p.rect(x - 1, y - 1, lw + 2, lh + 2, brand.plaque);
+      plaque = { x, y, w: lw, h: lh };
+    }
+    bush(p, x0 - 1, bottom - 4, 4);
+  });
+  panes.sort((a, b) => b.y - a.y || a.x - b.x);
+  return { canvas, panes, plaque };
+}
+
+/** The fence round an east-facing lot, open where the path comes in from the right. */
+function sideYard(p: Pen, top: number, gate: number): void {
+  const [x0, x1, y1] = [2, SIDE_W - 6, top + SIDE_H - 8];
+  const post = (x: number, y: number) => {
+    p.rect(x, y, 3, 6, C.ink);
+    p.rect(x + 1, y + 1, 1, 4, C.woodLight);
+  };
+  for (const y of [top + 5, y1]) {
+    p.rect(x0, y + 1, x1 - x0 + 3, 3, C.ink);
+    p.rect(x0, y + 2, x1 - x0 + 3, 1, C.woodLight);
+    for (let x = x0; x <= x1; x += 8) post(x, y);
+  }
+  for (let y = top + 6; y < y1; y += 2) {
+    p.rect(x0, y, 3, 2, C.ink);
+    p.rect(x0 + 1, y, 1, 2, C.woodLight);
+    if (Math.abs(y - gate + 6) < 11) continue;
+    p.rect(x1, y, 3, 2, C.ink);
+    p.rect(x1 + 1, y, 1, 2, C.woodLight);
+  }
+}
+
 const plans = new Map<string, Plan>();
 
-/** A company's house by tier (0 basement … 5 mansion) and brand, bottom edge on the lot's bottom. */
-export function house(tier: number, brand: Brand | null): Plan {
+/**
+ * A company's house by tier (0 basement … 5 mansion), brand and the way it faces, bottom edge on the lot's bottom.
+ */
+export function house(tier: number, brand: Brand | null, front: Front = "down"): Plan {
   const t = clamp(tier, 0, HOUSE_TIERS - 1);
-  const key = brand
+  const look = brand
     ? `${t}:${brand.roof}${brand.wall}${brand.trim}${brand.plaque}:${brand.logo !== null}`
     : `${t}`;
+  const key = `${front}:${look}`;
   const existing = plans.get(key);
   if (existing) return existing;
 
   const style = brand ? branded(brand) : STYLES[t]!;
-  const built = PLANS[t]!(style, brand);
+  const built = front === "down" ? PLANS[t]!(style, brand) : sideHouse(t, style, brand);
   plans.set(key, built);
   return built;
 }

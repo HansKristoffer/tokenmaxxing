@@ -6,7 +6,7 @@
  * `costumes.ts`.
  */
 import { near } from "./holidays.ts";
-import { FESTIVE_DOORS, type GameMap } from "./maps.ts";
+import { FESTIVE_DOORS, type GameMap, stepOf } from "./maps.ts";
 
 /** Out from this many days before Halloween to this many after. */
 export const PUMPKINS = { before: 7, after: 1 } as const;
@@ -35,15 +35,14 @@ export interface Doorstep {
 }
 
 /**
- * The doorsteps in `map` (the town): on the grass beside the path below each door (to its left, else its right:
- * the morning paper lands on the right). Only on grass, so never in a path.
+ * The doorsteps in `map` (the town): on the grass beside the step of each door (to its left, else its right: the
+ * morning paper lands on the right). Only on grass, so never in a path.
  */
 export function doorSteps(map: GameMap): Doorstep[] {
   const out: Doorstep[] = [];
   for (const ch of FESTIVE_DOORS) {
     for (const [x, y] of map.find(ch)) {
-      const left: [number, number] = [x - 1, y + 1];
-      const right: [number, number] = [x + 1, y + 1];
+      const { left, right } = stepOf(x, y);
       const spot = [left, right].find(([sx, sy]) => map.at(sx, sy) === ".");
       if (spot) out.push({ door: [x, y], x: spot[0], y: spot[1] });
     }

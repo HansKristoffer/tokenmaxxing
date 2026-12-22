@@ -18,6 +18,15 @@ import {
   SHOP_DOOR_CHAR,
   SHOP_IDS,
 } from "@tokenmaxxing/core/shoprooms.ts";
+import {
+  BOULDER,
+  CAMPFIRE,
+  LOG_SEAT,
+  SHELTER,
+  STONE_WALL,
+  STREET_LAMP,
+  WOODPILE,
+} from "@tokenmaxxing/core/town-tiles.ts";
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { bigScreen, SCREEN_H, SCREEN_TILES, tournamentBoard, wallTerminal } from "./basement.ts";
@@ -118,6 +127,104 @@ const lamp = once(() =>
     p.rect(4, 2, 8, 6, C.ink);
     p.rect(5, 3, 6, 4, C.lamp);
     p.rect(5, 3, 2, 1, C.white);
+  }),
+);
+
+/** Round the town: a boulder, firewood under a board, a dry stone wall, a street lamp. */
+const boulder = once(() =>
+  bake(16, 16, (p) => {
+    p.rect(1, 14, 14, 2, C.shadow);
+    p.disc(8, 9, 7, C.ink);
+    p.disc(8, 9, 6, C.stoneDark);
+    p.disc(7, 8, 5, C.stone);
+    p.disc(6, 6, 2, C.stoneLight);
+    p.rect(9, 10, 3, 1, C.ink);
+    p.rect(3, 12, 4, 1, C.leaf);
+  }),
+);
+
+const woodpile = once(() =>
+  bake(16, 17, (p) => {
+    p.rect(0, 15, 16, 2, C.shadow);
+    p.rect(0, 3, 16, 13, C.ink);
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 4; i++) {
+        const x = i * 4 + (row % 2) * 2 - 1;
+        p.rect(x + 1, 4 + row * 4, 3, 3, i % 2 ? C.woodLight : "#d9a873");
+        p.px(x + 2, 5 + row * 4, C.wood);
+      }
+    p.rect(0, 1, 16, 3, C.ink);
+    p.rect(0, 1, 16, 2, C.woodDark);
+  }),
+);
+
+/** One tile of wall; its ends are rounded off where it stops. */
+const stoneWall = cached(
+  (left: boolean, right: boolean, below: boolean) => `wall:${left}${right}${below}`,
+  (left: boolean, right: boolean, below: boolean) =>
+    bake(16, 16, (p) => {
+      if (!below) p.rect(0, 14, 16, 2, C.shadow);
+      const x0 = left ? 0 : 2;
+      const x1 = right ? 16 : 14;
+      p.rect(x0, 4, x1 - x0, below ? 12 : 11, C.ink);
+      for (let row = 0; row < (below ? 4 : 3); row++)
+        for (let i = -1; i < 4; i++) {
+          const x = Math.max(x0 + 1, i * 5 + (row % 2) * 3);
+          const w = Math.min(4, x1 - 1 - x);
+          if (w > 1) p.rect(x, 5 + row * 3, w, 2, (i + row) % 3 ? C.stone : C.stoneLight);
+        }
+      p.rect(x0 + 1, 4, x1 - x0 - 2, 1, C.leafLight);
+    }),
+);
+
+const streetLampPost = once(() =>
+  bake(16, 32, (p) => {
+    p.rect(5, 29, 7, 2, C.shadow);
+    p.rect(7, 5, 2, 25, C.ink);
+    p.rect(7, 5, 1, 25, C.metal);
+    p.rect(3, 4, 10, 2, C.ink);
+    p.rect(3, 6, 4, 2, C.lamp);
+    p.rect(9, 6, 4, 2, C.lamp);
+  }),
+);
+
+const logSeat = once(() =>
+  bake(16, 16, (p) => {
+    p.rect(0, 13, 16, 2, C.shadow);
+    p.rect(0, 6, 16, 8, C.ink);
+    p.rect(1, 7, 12, 6, C.trunk);
+    p.rect(1, 9, 11, 1, C.trunkDark);
+    p.rect(2, 11, 9, 1, C.trunkDark);
+    p.disc(13, 10, 2, C.woodLight);
+    p.px(13, 10, C.wood);
+  }),
+);
+
+const campfire = once(() =>
+  bake(16, 18, (p) => {
+    p.disc(8, 12, 6, C.stoneDark);
+    p.disc(8, 12, 4, C.ink);
+    p.rect(4, 11, 8, 2, C.trunkDark);
+    p.rect(6, 4, 4, 8, "#e9733d");
+    p.rect(5, 7, 6, 5, "#e9733d");
+    p.rect(7, 6, 2, 6, C.flowerYellow);
+    p.px(8, 2, "#e9733d");
+  }),
+);
+
+/** The shelter in the woods: three tiles of logs under a leaning roof, open to the fire. */
+const shelter = once(() =>
+  bake(48, 30, (p) => {
+    p.rect(0, 28, 48, 2, C.shadow);
+    p.rect(1, 6, 46, 23, C.ink);
+    p.rect(2, 14, 44, 14, "#2a201c");
+    for (const x of [2, 23, 43]) p.rect(x, 12, 3, 16, C.trunk);
+    p.rect(2, 26, 44, 2, C.wood);
+    for (let y = 0; y < 13; y++) p.rect(0, y, 48, 1, y % 3 === 2 ? C.trunkDark : C.trunk);
+    p.rect(0, 0, 48, 1, C.leafLight);
+    p.rect(8, 1, 9, 2, C.leaf);
+    p.rect(30, 4, 6, 1, C.leaf);
+    p.rect(0, 13, 48, 1, C.ink);
   }),
 );
 
@@ -719,6 +826,20 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       return at(bush());
     case "L":
       return at(lamp());
+    case BOULDER:
+      return at(boulder());
+    case WOODPILE:
+      return at(woodpile());
+    case STONE_WALL:
+      return at(stoneWall(map.at(x - 1, y) === ch, map.at(x + 1, y) === ch, map.at(x, y + 1) === ch));
+    case STREET_LAMP:
+      return at(streetLampPost());
+    case LOG_SEAT:
+      return at(logSeat());
+    case CAMPFIRE:
+      return at(campfire());
+    case SHELTER:
+      return map.at(x - 1, y) === ch ? null : at(shelter());
     case "N":
       return at(board());
     case "★":

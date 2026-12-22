@@ -3,8 +3,9 @@ import { daysFrom } from "../src/holidays.ts";
 import { isTruck, JULEBRYG, julebrygOn, TRUCK, truckAt } from "../src/jdag.ts";
 import { townMap } from "../src/maps.ts";
 import { copenhagenToMs } from "../src/sky.ts";
-import { paperRides } from "../src/street.ts";
+import { PAPER } from "../src/street.ts";
 import { buffAt, SPECIALS, serveUntil, specialBuff, specialOn } from "../src/tavern.ts";
+import { AVENUE } from "../src/town-plan.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 
@@ -40,11 +41,13 @@ test("parked, it stands on the square's south row, in line with the road, gone b
   // Either side of the square that row is the road it drives in and out on.
   expect(map.at(0, TRUCK.y)).toBe(",");
   expect(map.at(20, TRUCK.y)).toBe(",");
+  expect(AVENUE).toMatchObject({ y: TRUCK.y, from: TRUCK.from });
+  for (let x = TRUCK.from; x < 0; x++) expect(map.at(x, TRUCK.y)).toBe(",");
   expect(isTruck(TRUCK.park - 1, TRUCK.y, night)).toBe(false);
   expect(isTruck(TRUCK.park + TRUCK.w, TRUCK.y, night)).toBe(false);
   expect(isTruck(TRUCK.park, TRUCK.y, cph("2026-11-06T20:59"))).toBe(false);
   // The paper round starts at 07:00, long after it has gone.
-  expect(paperRides(map.find("I"), 0, 20)[0]!.at).toBeGreaterThan((TRUCK.leaves + TRUCK.drive) % (24 * 60));
+  expect(PAPER.at).toBeGreaterThan((TRUCK.leaves + TRUCK.drive) % (24 * 60));
 });
 
 test("the Tavern pours Nissebryg from 20:59 on J-dag till Sunday is out, with a glow", () => {
