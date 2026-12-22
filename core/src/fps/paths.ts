@@ -208,6 +208,15 @@ export class Paths {
     return best;
   }
 
+  /** About how far it is to walk from `from` to `to`, tiles: never less than it is. */
+  length(from: Spot, to: Spot): number {
+    const straight = distance(from, to);
+    if (straight <= STRAIGHT_MOST && this.isStraight(from, to)) return straight;
+    const start = this.nearest(from.x, from.z);
+    const goal = start < 0 ? -1 : this.nearest(to.x, to.z, this.part[start]);
+    return goal < 0 ? straight : Math.max(straight, (this.field(goal)[start]! + 2) * this.cell);
+  }
+
   /** Whether one can walk from `a` to somewhere by `b`: both on the same stretch of town. */
   joins(a: Spot, b: Spot): boolean {
     const [i, j] = [this.nearest(a.x, a.z), this.nearest(b.x, b.z)];

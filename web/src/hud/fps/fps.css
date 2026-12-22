@@ -438,10 +438,19 @@ html.fps-fight .fps-hud * {
   display: grid;
   min-width: 320px;
 }
+/* Out of the way of the boss, on its way home. */
+.fps-sent-off {
+  top: 10px;
+  width: max-content;
+  max-width: 92vw;
+}
 .fps-round strong {
   font-size: 30px;
   color: var(--team);
   filter: brightness(1.2);
+}
+.fps-sent-off strong {
+  font-size: 26px;
 }
 .fps-entering {
   position: absolute;

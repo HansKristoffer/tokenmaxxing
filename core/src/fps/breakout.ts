@@ -13,13 +13,13 @@ import type { Ray } from "./rays.ts";
 
 /** From somebody opening the gate until it comes out. */
 export const BREAKOUT_LOBBY_MS = 15_000;
-/** The town has this long; then it has had enough, and goes back down. */
+/** The town has this long; then it has had enough, and goes home. */
 export const BREAKOUT_MS = 5 * 60_000;
 /** After it is over: who did what, before everyone is back to the usual. */
 export const BREAKOUT_PAUSE_MS = 12_000;
 /** After one is over the gate holds this long. */
 export const BREAKOUT_REST_MS = 5 * 60_000;
-/** What everyone who hurt it gets when it falls, once a world day. */
+/** What everyone who hurt it gets when it is driven back, once a world day. */
 export const BREAKOUT_COINS = 30;
 
 /** At most this share of its health is off before it begins, for a boss the town has all but killed in the raid. */
@@ -74,8 +74,16 @@ export const STRIKE_AT = 0.62;
 export const SLAM_DAMAGE = 45;
 /** Between the volleys of one throw, ms. */
 export const BURST_GAP_MS = 260;
-/** Fallen, it lies there this long; a robot goes sooner. */
-export const FALL_MS = 1600;
+/**
+ * Nobody kills it out here: it is driven back. Out of health it reels this long, then runs home by the streets, at least
+ * this fast (tiles a second) and as much faster as it takes to be there in `FLEE_MS`, and in through the gate. Out of
+ * time it goes the same way with its head up. All of it fits in `BREAKOUT_PAUSE_MS`.
+ */
+export const REEL_MS = 1100;
+export const FLEE_PACE = 4.5;
+export const FLEE_MS = 6500;
+export const HOME_MS = 1300;
+/** A robot shot down lies there this long; one that got home is as long about going in. */
 export const MINION_FALL_MS = 450;
 /** Coming up out of the gate: nothing hurts it, and it hurts nobody. */
 export const EMERGE_MS = 3500;
@@ -204,9 +212,14 @@ export function castFoe(
 // MARK: Over the line
 
 export type FoeKind = "boss" | "minion";
-/** What a foe is at. `rise`: coming up out of the gate. `fall`: done for. Append only: its place is on the wire. */
-export const FOE_ACTS = ["walk", "rise", "slam", "volley", "fall"] as const;
+/**
+ * What a foe is at. `rise`: coming up out of the gate. `fall`: a robot, done for. `reel`, `flee` and `home`: beaten, on
+ * its way back, and going in at the gate. Append only: its place is on the wire.
+ */
+export const FOE_ACTS = ["walk", "rise", "slam", "volley", "fall", "reel", "flee", "home"] as const;
 export type FoeAct = (typeof FOE_ACTS)[number];
+/** No longer in the fight: nothing hurts it, and it hurts nobody. */
+export const isLeaving = (act: FoeAct): boolean => act === "reel" || act === "flee" || act === "home";
 
 /** A foe as everybody sees it, in every tick. Ids are their own, not players'. */
 export interface SeenFoe {
@@ -238,7 +251,7 @@ export interface SeenOrb {
 
 /** A breakout as everybody in the shooter is told of it: sent when something about it is new, not as its health goes. */
 export interface Breakout {
-  /** `soon`: the gate rattles; `on`; `over`: it fell, or went home. */
+  /** `soon`: the gate rattles; `on`; `over`: it was driven back, or went home. */
   phase: "soon" | "on" | "over";
   /** Who opened the gate. */
   by: number;
@@ -257,8 +270,13 @@ export interface Breakout {
   won: boolean | null;
   /** `over`: what each did to it, most first. */
   tally: BossTally;
-  /** `over`: how much of that stays off it in the raid, in tokens; 0 until the town has said. */
-  stays: number;
+  /** `over`: what that did in the raid; null until the town has said, and when it did nothing. */
+  raid: RaidDent | null;
+}
+/** What a breakout took off the boss in the raid, and what it has left there, in tokens. 0 left: that finished it. */
+export interface RaidDent {
+  off: number;
+  left: number;
 }
 /** What each did to the boss, in tokens. */
 export type BossTally = { id: number; damage: number }[];

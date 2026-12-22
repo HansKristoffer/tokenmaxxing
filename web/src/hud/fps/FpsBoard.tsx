@@ -65,7 +65,7 @@ const HEADS: [string, string][] = [
   ["HS", "Kills that were headshots"],
   ["W", "Rounds won"],
   ["👑", "Battle Royales won"],
-  ["💀", "Raid bosses brought down"],
+  ["💀", "Raid bosses driven back"],
 ];
 
 function Table() {

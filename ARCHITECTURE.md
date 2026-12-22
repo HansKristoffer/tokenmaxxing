@@ -352,8 +352,9 @@ they are not in the arena at all.
   to `RAID_SHOTS_MOST`; `raidWeeks` adds it to the town's damage and to nobody's own, so it makes no raiders. Its foes
   are in every tick, shown a moment ago like anybody else; their orbs are told once and fly by themselves, and a client
   shows those, and what a foe is about to do, as they will be when its next step is heard (`fps/foes.ts`). A blow you
-  saw coming is one you could dodge. The boss is the dungeon's own sculpture (`render3d/fps/foes3d.ts`): its size there
-  and its shape in `breakout.ts` go together.
+  saw coming is one you could dodge. Nobody kills it out here: beaten or out of time it runs home by the streets
+  (`isLeaving`), and all of that fits in `BREAKOUT_PAUSE_MS`. The boss is the dungeon's own sculpture
+  (`render3d/fps/foes3d.ts`): its size there and its shape in `breakout.ts` go together.
 - **Bots make up the numbers** (`core/src/fps/bots.ts`): a bot is a player in the arena whose commands are thought up on
   the server instead of sent by a client, so every rule above holds for it, and nothing on the wire is new. It knows
   what it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`nav.ts`). They fill each side up to

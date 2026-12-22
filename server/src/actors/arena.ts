@@ -533,14 +533,14 @@ function tellBreakout(v: Vars): void {
 }
 
 /**
- * A breakout is over: `town` takes what was done to the boss off it in the raid, and pays whoever brought it down.
- * Everybody still here is told how much stayed off.
+ * A breakout is over: `town` takes what was done to the boss off it in the raid, and pays whoever drove it back.
+ * Everybody still here is told what it did in the raid.
  */
 function settleFight(v: Vars, tally: BossTally, felled: number[], day: string): void {
   if (!v.ctx || tally.length === 0) return;
   void main(v.ctx.client())
     .town.fpsFought(tally, felled, day)
-    .then((stays) => v.arena?.keepOff(stays))
+    .then((dent) => dent && v.arena?.dent(dent))
     .catch((err) => console.warn(`[arena] the end of a breakout: ${String(err)}`));
 }
 

@@ -19,6 +19,7 @@ import {
   type Breakout,
   bossHp,
   foeDamage,
+  type RaidDent,
   type RaidStanding,
   type SeenOrb,
   softenedBy,
@@ -150,7 +151,7 @@ export interface Outcome {
   royaleChanged: boolean;
   /** Something about the breakout is new: it is sent again. */
   breakoutChanged: boolean;
-  /** A breakout's boss has just fallen: everybody still here who hurt it. */
+  /** A breakout's boss has just been driven back: everybody still here who hurt it. */
   felled: number[] | null;
   /** A breakout has just ended, one way or another: what everybody who was in it did to the boss. */
   fought: BossTally | null;
@@ -483,7 +484,7 @@ export class Arena {
       endsAt: 0,
       won: null,
       tally: [],
-      stays: 0,
+      raid: null,
     };
     this.breakoutChanged = true;
     return true;
@@ -549,7 +550,7 @@ export class Arena {
 
   private finishBreakout(won: boolean, now: number): void {
     const sim = this.sim!;
-    if (!won) this.popped.push(...sim.retreat());
+    if (!won) this.popped.push(...sim.retreat(now));
     const tally = sim.tally();
     this.breakout = { ...this.breakout!, phase: "over", won, endsAt: now + BREAKOUT_PAUSE_MS, tally };
     this.breakoutEndedAt = now;
@@ -558,10 +559,10 @@ export class Arena {
     if (won) this.felled = tally.filter((t) => t.damage > 0 && this.players.has(t.id)).map((t) => t.id);
   }
 
-  /** The town has written it down: `tokens` of what was done to the boss stays off it in the raid. */
-  keepOff(tokens: number): void {
+  /** The town has written it down: this is what the breakout that has just ended did in the raid. */
+  dent(raid: RaidDent): void {
     if (this.breakout?.phase !== "over") return;
-    this.breakout = { ...this.breakout, stays: tokens };
+    this.breakout = { ...this.breakout, raid };
     this.breakoutChanged = true;
   }
 

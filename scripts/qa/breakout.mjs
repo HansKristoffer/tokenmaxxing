@@ -207,7 +207,7 @@ try {
       { id, damage: 52e6 },
       { id: -1, damage: 31e6 },
     ];
-    store.set({ breakout: { ...b, phase: "over", won: true, tally, stays: 83e6 } });
+    store.set({ breakout: { ...b, phase: "over", won: true, tally, raid: { off: 83e6, left: 9.7e9 } } });
   }, user.userId);
   await page.waitForTimeout(700);
   await shoot("won");

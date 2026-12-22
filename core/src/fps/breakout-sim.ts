@@ -17,14 +17,18 @@ import {
   castFoe,
   damageTotal,
   EMERGE_MS,
-  FALL_MS,
+  FLEE_MS,
+  FLEE_PACE,
   type FoeAct,
   type FoeKind,
+  HOME_MS,
+  isLeaving,
   MINION,
   MINION_CLEAR,
   MINION_FALL_MS,
   ORB,
   ORB_MS,
+  REEL_MS,
   type SeenFoe,
   type SeenOrb,
   SLAM_DAMAGE,
@@ -58,9 +62,9 @@ export interface FoeHurt {
 export interface Stepped {
   hurts: FoeHurt[];
   orbs: SeenOrb[];
-  /** Orbs that burst, on somebody or because the boss fell. */
+  /** Orbs that burst, on somebody or because the boss was beaten. */
   popped: number[];
-  /** The boss has just fallen: said once. */
+  /** The boss has just been beaten: said once. */
   fell: boolean;
 }
 
@@ -155,7 +159,8 @@ export class BreakoutSim {
   private struck = false;
   private aim = 0;
   private thrown = 0;
-  /** It has gone home, or lain its time: no longer anywhere. */
+  /** On its way back, it is at its gate by then at the latest; and in at it, it is no longer anywhere. */
+  private homeBy = 0;
   private isGone = false;
   private hasToldFall = false;
 
@@ -230,11 +235,12 @@ export class BreakoutSim {
     const dt = Math.min(0.1, Math.max(0, (now - since) / 1000));
     this.at = now;
     this.clearFallen(now);
-    if (this.boss.hp <= 0) {
-      if (!this.hasToldFall) {
+    if (isLeaving(this.boss.act)) {
+      if (this.boss.hp <= 0 && !this.hasToldFall) {
         this.hasToldFall = out.fell = true;
         out.popped = this.burstAll();
       }
+      this.leave(now, dt);
     } else {
       this.fly(since, now, targets, out);
       this.lead(now, dt, targets, out);
@@ -247,15 +253,42 @@ export class BreakoutSim {
   }
 
   private clearFallen(now: number): void {
-    this.minions = this.minions.filter((m) => m.act !== "fall" || now - m.actAt < MINION_FALL_MS);
-    if (this.boss.act === "fall" && now - this.boss.actAt >= FALL_MS) this.isGone = true;
+    this.minions = this.minions.filter(
+      (m) => (m.act !== "fall" && m.act !== "home") || now - m.actAt < MINION_FALL_MS,
+    );
+    if (this.boss.act === "home" && now - this.boss.actAt >= HOME_MS) this.isGone = true;
   }
 
-  /** It has had enough and goes back down, robots and all. Answers with the orbs that were still in the air. */
-  retreat(): number[] {
-    this.isGone = true;
-    this.minions = [];
+  /** It has had enough and goes home, robots and all. Answers with the orbs that were still in the air. */
+  retreat(now: number): number[] {
+    this.flee(now);
     return this.burstAll();
+  }
+
+  /** Off home, whoever is still up. */
+  private flee(now: number): void {
+    this.homeBy = now + FLEE_MS;
+    for (const f of [this.boss, ...this.minions]) {
+      if (f.act === "fall") continue;
+      this.begin(f, "flee", now);
+      f.thinkAt = 0;
+    }
+  }
+
+  /** Beaten or bored: a moment on its heels, home by the streets, and in at the gate. */
+  private leave(now: number, dt: number): void {
+    const { boss } = this;
+    if (boss.act === "reel" && now - boss.actAt >= REEL_MS) this.flee(now);
+    const leftS = Math.max(0.1, (this.homeBy - now) / 1000);
+    for (const f of this.foes()) {
+      if (f.act !== "flee") continue;
+      const room = f.kind === "boss" ? BOSS_CLEAR : MINION_CLEAR;
+      const pace = Math.max(FLEE_PACE, Paths.of(this.solids, room).length(f, this.gate) / leftS);
+      this.walk(f, this.gate, pace, room, now, dt);
+      if (distance(f, this.gate) > 0.05 && now < this.homeBy) continue;
+      Object.assign(f, { x: this.gate.x, z: this.gate.z, yaw: Math.PI });
+      this.begin(f, "home", now);
+    }
   }
 
   private burstAll(): number[] {
@@ -290,7 +323,7 @@ export class BreakoutSim {
   meet(ray: Ray, seenAt: number, limit: number): FoeMet | null {
     let best: FoeMet | null = null;
     for (const f of this.foes()) {
-      if (f.act === "fall") continue;
+      if (f.act === "fall" || f.act === "home") continue;
       const was = { kind: f.kind, ...rewound(f, seenAt) };
       // From inside it (nothing keeps one out) there is no missing it.
       const within: number = best?.at ?? limit;
@@ -306,7 +339,7 @@ export class BreakoutSim {
     return this.damage.get(id) ?? {};
   }
 
-  /** `by` did this to a foe. Null when it takes no harm: coming up, or done for already. */
+  /** `by` did this to a foe. Null when it takes no harm: coming up, done for, or on its way home. */
   hit(
     foeId: number,
     damage: number,
@@ -315,7 +348,7 @@ export class BreakoutSim {
     now: number,
   ): { kind: FoeKind; damage: number; killed: boolean } | null {
     const f = this.foes().find((o) => o.id === foeId);
-    if (!f || f.act === "fall" || f.act === "rise") return null;
+    if (!f || f.act === "fall" || f.act === "rise" || isLeaving(f.act)) return null;
     const dealt = Math.min(f.hp, Math.round(damage));
     f.hp -= dealt;
     if (f.kind === "boss") {
@@ -327,10 +360,10 @@ export class BreakoutSim {
     return { kind: f.kind, damage: dealt, killed };
   }
 
-  /** The boss takes its robots with it. */
+  /** A robot falls. The boss is only beaten, but its robots go with it all the same. */
   private fall(f: Foe, now: number): void {
     f.hp = 0;
-    this.begin(f, "fall", now);
+    this.begin(f, f.kind === "boss" ? "reel" : "fall", now);
     if (f.kind !== "boss") return;
     for (const m of this.minions) if (m.act !== "fall") this.fall(m, now);
   }

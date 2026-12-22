@@ -2,7 +2,15 @@
  * The shooter's fighters as they pass through the flat town: the same little people, with a bib, a gun and a streak
  * where they shoot, and whatever a breakout has let out. The arena says where they are (`fps/live.ts`), not the world.
  */
-import { EMERGE_MS, FALL_MS, ORB, SLAM_MS, STRIKE_AT, waysOf } from "@tokenmaxxing/core/fps/breakout.ts";
+import {
+  EMERGE_MS,
+  HOME_MS,
+  isLeaving,
+  ORB,
+  SLAM_MS,
+  STRIKE_AT,
+  waysOf,
+} from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { circleAt } from "@tokenmaxxing/core/fps/royale.ts";
 import type { FighterInfo } from "@tokenmaxxing/core/fps/wire.ts";
@@ -181,7 +189,7 @@ function drawFoes(f: Frame): void {
         else drawRobot(g, foe, px, py, now);
       },
     });
-    if (foe.kind !== "boss" || foe.act === "fall" || !breakout) continue;
+    if (foe.kind !== "boss" || isLeaving(foe.act) || !breakout) continue;
     const [sx, sy] = f.toScreen(px, py - BOSS_SIZE * BOSS_UP - 4);
     const text = `${breakout.emoji} ${breakout.name} ${Math.ceil(foe.hp * 100)}%`;
     labels.push(() => pill(g, sx, sy, text, dpr, "#ff5a4a", C.ink));
@@ -207,10 +215,10 @@ function drawBoss(
   py: number,
   now: number,
 ): void {
-  const size = BOSS_SIZE * BOSS_UP;
-  // Coming up, or going down, it is cut off at the ground.
+  // Coming up it is cut off at the ground; going home it gets smaller, and is in at the gate.
   const up = foe.act === "rise" ? Math.min(1, foe.since / EMERGE_MS) : 1;
-  const down = foe.act === "fall" ? Math.min(1, foe.since / FALL_MS) : 0;
+  const home = foe.act === "home" ? Math.min(1, foe.since / HOME_MS) : 0;
+  const size = BOSS_SIZE * BOSS_UP * (1 - home ** 2);
   const landing = foe.since / (SLAM_MS * STRIKE_AT);
   if (foe.act === "slam" && landing < 1) {
     g.strokeStyle = "rgba(255, 90, 60, 0.85)";
@@ -229,28 +237,29 @@ function drawBoss(
   }
   g.fillStyle = C.shadow;
   g.fillRect(px - size * 0.32, py - 2, size * 0.64, 5);
-  const hop = foe.speed > 0.4 ? Math.abs(Math.sin(now / 170)) * 3 : 0;
+  const isBeaten = foe.hp <= 0;
+  const hop = foe.speed > 0.4 ? Math.abs(Math.sin(now / (isBeaten ? 90 : 170))) * (isBeaten ? 7 : 3) : 0;
+  const sway = foe.act === "reel" ? Math.sin(now / 45) * 3 : 0;
   g.save();
   g.imageSmoothingEnabled = false;
-  g.globalAlpha = 1 - down;
-  const shown = up * (1 - down * 0.6);
   const sprite = bossSprite(id, now - foe.hitAt < 70);
   g.drawImage(
     sprite,
     0,
     0,
     BOSS_SIZE,
-    BOSS_SIZE * shown,
-    px - size / 2,
-    py - size * shown - hop,
+    BOSS_SIZE * up,
+    px - size / 2 + sway,
+    // In at the gate, a step and a half further up.
+    py - size * up - hop - home * TILE * 1.3,
     size,
-    size * shown,
+    size * up,
   );
   g.restore();
 }
 
 function drawRobot(g: CanvasRenderingContext2D, foe: Foe, px: number, py: number, now: number): void {
-  if (foe.act === "fall") return;
+  if (foe.act === "fall" || foe.act === "home") return;
   g.fillStyle = C.shadow;
   g.fillRect(px - 4, py - 1, 8, 2);
   const frame = minionFrame(Math.floor(now / 220 + foe.id) % 2);

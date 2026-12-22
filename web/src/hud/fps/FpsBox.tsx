@@ -106,7 +106,7 @@ function BreakoutRow({ canPlay }: { canPlay: boolean }) {
   if (phase === "over")
     return (
       <p className="small">
-        {emoji} {won ? `The town brought down ${name}` : `${name} went back down`}
+        {emoji} {won ? `The town drove ${name} back` : `${name} went home`}
       </p>
     );
   const s = Math.max(0, Math.ceil((startsAt - (Date.now() - skew)) / 1000));

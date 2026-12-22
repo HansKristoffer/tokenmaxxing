@@ -15,11 +15,13 @@ import {
   bossSays,
   bossShot,
   EMERGE_MS,
-  FALL_MS,
+  FLEE_MS,
   foeDamage,
+  HOME_MS,
   MINION,
   MINION_FALL_MS,
   type RaidStanding,
+  REEL_MS,
   SLAM_DAMAGE,
   SOFTEN_MOST,
   waysOf,
@@ -324,14 +326,20 @@ describe("a breakout", () => {
     expect(out.map((o) => o.felled).filter(Boolean)).toEqual([[1, 2]]);
     // Said once, for the town to take off it in the raid; and what the town makes of that, everybody hears.
     expect(out.map((o) => o.fought).filter(Boolean)).toEqual([r.arena.breakout!.tally]);
-    expect(r.arena.breakout!.stays).toBe(0);
-    r.arena.keepOff(12e6);
+    expect(r.arena.breakout!.raid).toBeNull();
+    r.arena.dent({ off: 12e6, left: 3e9 });
     expect(r.run(33)[0]!.breakoutChanged).toBe(true);
-    expect(r.arena.breakout!.stays).toBe(12e6);
-    expect(out.at(-1)!.tick.foes.every((f) => f.act === "fall")).toBe(true);
-    // Nobody is hurt while it is over.
+    expect(r.arena.breakout!.raid).toEqual({ off: 12e6, left: 3e9 });
+    expect(out.at(-1)!.tick.foes[0]).toMatchObject({ kind: "boss", act: "reel", hp: 0 });
+    expect(
+      out
+        .at(-1)!
+        .tick.foes.slice(1)
+        .every((f) => f.act === "fall"),
+    ).toBe(true);
+    // Nobody is hurt while it is over, and it has gone in at its gate before it is.
     const hp = a.hp;
-    r.run(FALL_MS + 100);
+    r.run(REEL_MS + FLEE_MS + HOME_MS + 200);
     expect(r.run(33)[0]!.tick.foes).toEqual([]);
     expect(a.hp).toBeGreaterThanOrEqual(hp);
     r.run(BREAKOUT_PAUSE_MS);
@@ -352,7 +360,9 @@ describe("a breakout", () => {
     expect(r.arena.breakout).toMatchObject({ phase: "over", won: false });
     expect(out.every((o) => o.felled === null)).toBe(true);
     expect(out.map((o) => o.fought).filter(Boolean)).toEqual([[{ id: 1, damage: 7e6 }]]);
-    expect(out.at(-1)!.tick.foes).toEqual([]);
+    // Off home it goes, robots and all, with what is left of its health.
+    expect(out.at(-1)!.tick.foes.map((f) => f.act)).toContain("flee");
+    expect(out.at(-1)!.tick.foes[0]!.hp).toBeGreaterThan(0);
     // Whatever was in the air is told to be gone.
     const thrown = new Set(out.flatMap((o) => o.tick.orbs.map((orb) => orb.id)));
     expect(thrown.size).toBeGreaterThan(0);
@@ -480,7 +490,7 @@ describe("how it fights", () => {
     expect(f.boss().act).toBe("slam");
   });
 
-  test("its robots come in waves, only so many at a time, and fall with it", () => {
+  test("its robots come in waves, only so many at a time, and fall when it is beaten", () => {
     const f = sim({ players: 3 });
     const far = [at(1, 50, 50, { shielded: true })];
     f.run(EMERGE_MS + 50, far);
@@ -492,13 +502,59 @@ describe("how it fights", () => {
     expect(f.minions()).toHaveLength(minionsMost);
 
     f.s.hit(1, 1e9, 1, "sniper", f.now());
-    expect(f.s.seen(f.now()).every((foe) => foe.act === "fall")).toBe(true);
+    expect(f.boss().act).toBe("reel");
+    expect(f.minions().every((foe) => foe.act === "fall")).toBe(true);
     expect(f.step(far).fell).toBe(true);
     expect(f.step(far).fell).toBe(false);
     f.run(MINION_FALL_MS, far);
     expect(f.minions()).toEqual([]);
-    f.run(FALL_MS, far);
+    f.run(REEL_MS + FLEE_MS + HOME_MS, far);
     expect(f.s.seen(f.now())).toEqual([]);
+  });
+
+  test("beaten or bored it runs home by the streets, from wherever it is, and in at its gate in time", () => {
+    const plots = [0, 1, 2, 3, 4, 5];
+    const map = townMap(plots);
+    const solids = townSolids(
+      map,
+      plots.map((plot) => ({ plot, tier: plot })),
+    );
+    const gate = gateOf(map)!;
+    const paths = Paths.of(solids, BOSS_CLEAR);
+    const about = spawnSpots(map, solids)
+      .map(([x, z]) => ({ x, z }))
+      .filter((s) => isClear(s.x, s.z, solids, BOSS_CLEAR) && paths.joins(gate, s))
+      .sort((a, b) => paths.length(b, gate) - paths.length(a, gate));
+    expect(about.length).toBeGreaterThan(20);
+    expect(REEL_MS + FLEE_MS + HOME_MS).toBeLessThan(BREAKOUT_PAUSE_MS - 1000);
+    // The furthest there is, one in the middle, and right by it.
+    for (const from of [about[0]!, about[Math.floor(about.length / 2)]!, about.at(-1)!])
+      for (const isBeaten of [true, false]) {
+        const f = sim({ solids, gate, players: 2 });
+        const nobody = [at(1, gate.x, gate.z + 6, { shielded: true })];
+        f.run(EMERGE_MS + 50, nobody);
+        Object.assign((f.s as unknown as { boss: object }).boss, from);
+        if (isBeaten) f.s.hit(1, 1e9, 1, "sniper", f.now());
+        else f.s.retreat(f.now());
+        let was = f.boss();
+        const acts = new Set<string>();
+        for (let ms = 0; f.s.seen(f.now()).length > 0; ms += 33) {
+          expect(ms).toBeLessThan(REEL_MS + FLEE_MS + HOME_MS + 200);
+          const did = f.step(nobody);
+          expect([did.hurts, did.orbs]).toEqual([[], []]);
+          const is = f.s.seen(f.now()).find((foe) => foe.kind === "boss");
+          if (!is) break;
+          acts.add(is.act);
+          // On its feet all the way: through no wall, and nowhere all at once.
+          expect(Math.hypot(is.x - was.x, is.z - was.z)).toBeLessThan(1.2);
+          expect(isClear(is.x, is.z, solids, BOSS_CLEAR - 0.1)).toBe(true);
+          // It is out of it: nothing more comes off it.
+          expect(f.s.hit(1, 1e6, 1, "m4", f.now())).toBeNull();
+          was = is;
+        }
+        expect([...acts]).toEqual(isBeaten ? ["reel", "flee", "home"] : ["flee", "home"]);
+        expect(was).toMatchObject({ x: gate.x, z: gate.z });
+      }
   });
 
   test("a robot goes after whoever is near, stops short, and shoots", () => {

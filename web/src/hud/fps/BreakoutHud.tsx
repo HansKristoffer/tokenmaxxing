@@ -1,4 +1,6 @@
 /** What the HUD says while the raid is loose in the town: that it is coming, how it is doing, and how it ended. */
+
+import { compact } from "@tokenmaxxing/core/format.ts";
 import { BREAKOUT_COINS, type Breakout, bossSays, damageTotal } from "@tokenmaxxing/core/fps/breakout.ts";
 import { GUNS } from "@tokenmaxxing/core/fps/guns.ts";
 import { BOSSES } from "@tokenmaxxing/core/raid.ts";
@@ -90,26 +92,27 @@ export function BreakoutBar() {
   );
 }
 
-/** It fell, or it has had enough: and whose doing that was. */
+/** It is on its way home, beaten or bored: what that did to it, and whose doing it was. */
 export function BreakoutOver() {
   const breakout = useFps((s) => s.breakout);
   if (breakout?.phase !== "over") return null;
-  const { won, emoji, name, stays } = breakout;
+  const { won, emoji, name, raid } = breakout;
   return (
-    <div className={won ? "fps-round fps-crowned" : "fps-round"}>
+    <div className={`fps-round fps-sent-off${won ? " fps-crowned" : ""}`}>
       <strong>
-        {emoji} {won ? `${name} is down` : `${name} went home`}
+        {emoji} {won ? `${name} is driven back` : `${name} went home`}
       </strong>
-      <span>
+      {raid && (
+        <span>
+          <b>{bossSays(raid.off)}</b> off its health in the raid
+          {raid.left > 0 ? ` · ${compact(raid.left)} left` : ", and that was the last of it there!"}
+        </span>
+      )}
+      <small>
         {won
           ? `🪙 ${BREAKOUT_COINS} for everyone who hurt it, once a day.`
           : "It got bored of you. The gate is shut again."}
-      </span>
-      {stays > 0 && (
-        <span>
-          ⚔️ <b>{bossSays(stays)}</b> stays off it in the raid.
-        </span>
-      )}
+      </small>
       <Tally breakout={breakout} />
     </div>
   );

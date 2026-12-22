@@ -12,7 +12,7 @@ import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
-import type { BossTally, RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
+import type { BossTally, RaidDent, RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
@@ -1967,21 +1967,24 @@ export const town = actor({
 
     /**
      * From `arena`: a breakout is over. What each of `tally` shot off the boss is kept (`keepShots`), and `felled`, who
-     * brought it down, are paid (`payBreakout`). Returns how much stays off the boss now standing in the raid.
+     * drove it back, are paid (`payBreakout`). Returns what that did to the boss in the raid; null when it did nothing.
      */
-    fpsFought: async (c, tally: BossTally, felled: number[], day: string): Promise<number> => {
+    fpsFought: async (c, tally: BossTally, felled: number[], day: string): Promise<RaidDent | null> => {
       requireInternal(callerOf(c));
       const now = Date.now();
       // As in `kept`: before `serial`, never under it.
-      const { prelaunch, closed, cleared } = await raid(c.db, 0, await raidsOf(c, now), now);
-      const shots = await c.vars.serial(() =>
+      const { prelaunch, closed, cleared, boss } = await raid(c.db, 0, await raidsOf(c, now), now);
+      const off = await c.vars.serial(() =>
         c.db.transaction(async (tx) => {
           await payBreakout(tx, felled, day, now);
           return keepShots(tx, tally, day);
         }),
       );
       c.vars.raids.clear();
-      return prelaunch || closed || cleared ? 0 : shots;
+      if (off === 0 || prelaunch || closed || cleared) return null;
+      const after = await raid(c.db, 0, await raidsOf(c, now), now);
+      const isStanding = !after.cleared && after.boss.rung === boss.rung;
+      return { off, left: isStanding ? Math.max(0, after.hp - after.damage) : 0 };
     },
 
     /** From `arena`: the names and faces on its scoreboard. */

@@ -1,16 +1,19 @@
 /**
  * A breakout in the town: the raid's own sculptures (`dungeon/bossvox.ts`), let out and life size. The boss comes up
  * through the ground at its gate, stamps about, draws back before it strikes and shows on the grass how far a blow will
- * reach; its robots run round it, and orbs hang in the air long enough to step aside. All of it is drawn from
- * `live.foes`, for those who fight it and for whoever walks by.
+ * reach; its robots run round it, and orbs hang in the air long enough to step aside. Beaten it reels, runs home with its
+ * arms in the air and is pulled in at the gate. All of it is drawn from `live.foes`, for those who fight it and for
+ * whoever walks by.
  */
 import {
   BOSS_SCALE,
   type Breakout,
   EMERGE_MS,
-  FALL_MS,
+  HOME_MS,
+  isLeaving,
   MINION_FALL_MS,
   ORB,
+  REEL_MS,
   SLAM_MS,
   STRIKE_AT,
   VOLLEY_MS,
@@ -51,6 +54,10 @@ const FLASH_MS = 45;
 const FLASH_EVERY_MS = 170;
 const WAVE_MS = 420;
 const BLINK_MS = 320;
+/** Arms up, some of the sculptures lean back (radians): made good when it runs, or it would fall over its own heels. */
+const LEANS_BACK: Record<string, number> = { "rate-limit": 0.18, "context-window": 0.12, invoice: 0.35 };
+/** From where it stands at its gate to the light in it: this far on, and up. */
+const PORTAL = { in: 1.3, up: 0.85 };
 /** From here the ground is felt to shake, tiles. */
 const QUAKE_REACH = 16;
 
@@ -84,11 +91,11 @@ class Boss3D {
   private readonly tag: HTMLDivElement;
   private readonly bar: HTMLElement;
   private readonly at = new THREE.Vector3();
-  private walked = 0;
+  private strides = 0;
   private struckAt = Number.NEGATIVE_INFINITY;
   private hasStruck = false;
   private hasThrown = false;
-  private hasFallen = false;
+  private hasGoneIn = false;
   private flashedAt = Number.NEGATIVE_INFINITY;
   private isFlashed = false;
   private blinked = Number.NEGATIVE_INFINITY;
@@ -103,6 +110,8 @@ class Boss3D {
     const [, ring] = glowOf(id);
     this.sculpt = buildBoss(id);
     this.body.scale.setScalar(BOSS_SCALE);
+    // It turns first and leans then: whichever way it faces, forwards is forwards.
+    this.body.rotation.order = "YXZ";
     this.body.add(this.sculpt.root);
     this.rim = new THREE.Mesh(
       new THREE.RingGeometry(0.965, 1, 64).rotateX(-Math.PI / 2),
@@ -142,13 +151,13 @@ class Boss3D {
     shots: Shots3D,
   ): void {
     const { group, body } = this;
-    if (this.sunkAt === null) this.last = { ...foe };
     const [x, z] = [foe.x + offset[0], foe.z + offset[1]];
     const tall = this.sculpt.height * BOSS_SCALE;
     if (foe.act !== this.act) {
       this.act = foe.act;
       this.hasStruck = this.hasThrown = false;
       if (foe.act === "rise" || foe.act === "slam") sounds.roar(foe, foe.act === "rise" ? 0.85 : 1.15);
+      if (foe.act === "reel") this.reel(foe, x, z, tall, shots);
     }
     if (foe.blinkedAt !== this.blinked) {
       this.blinked = foe.blinkedAt;
@@ -165,68 +174,58 @@ class Boss3D {
     body.rotation.y = foe.yaw;
 
     const up = foe.act === "rise" ? ease(foe.since / EMERGE_MS) : 1;
-    const fall = foe.act === "fall" ? Math.min(1, foe.since / FALL_MS) : 0;
+    const reel = foe.act === "reel" ? Math.min(1, foe.since / REEL_MS) : 0;
+    const home = foe.act === "home" ? Math.min(1, foe.since / HOME_MS) : 0;
+    const isBeaten = foe.hp <= 0;
+    const runs = foe.act === "flee" ? 1 : 0;
     this.rise(foe, up, tall, dt, shots);
     // It leans into every step, and comes down hard.
-    this.walked += (foe.speed * dt) / 1000;
-    const stride = this.walked / STRIDE;
-    if (Math.floor(stride) !== Math.floor(stride - (foe.speed * dt) / 1000 / STRIDE) && foe.act === "walk") {
+    // Running it takes longer ones, or it would be all feet.
+    const step = (foe.speed * dt) / 1000 / (STRIDE * Math.max(1, foe.speed / 4));
+    this.strides += step;
+    const { strides } = this;
+    if (Math.floor(strides) !== Math.floor(strides - step) && (foe.act === "walk" || runs)) {
       shake(foe.x, foe.z, 0.28);
       sounds.stomp(foe, 0.6);
     }
     const going = Math.min(1, foe.speed / 1.2);
-    body.position.y = -(1 - up) * (tall + 0.15) + Math.abs(Math.sin(stride * Math.PI)) * 0.13 * going;
-    body.rotation.z = Math.sin(stride * Math.PI) * 0.055 * going;
+    const hop = isBeaten ? 0.34 : 0.13;
+    body.position.y = -(1 - up) * (tall + 0.15) + Math.abs(Math.sin(strides * Math.PI)) * hop * going;
+    body.rotation.z =
+      Math.sin(strides * Math.PI) * (runs && isBeaten ? 0.09 : 0.055) * going +
+      Math.sin(foe.since / 75) * 0.12 * Math.sin(reel * Math.PI);
+    // Head first, away from you.
+    body.rotation.x = runs && isBeaten ? 0.24 * going + (LEANS_BACK[this.id] ?? 0) : 0;
+    if (runs && isBeaten && Math.random() < dt / 90)
+      shots.burst(this.at.set(x, tall * (0.3 + Math.random() * 0.4), z), TOKENS, 4, 3, 0.07);
 
     const blink = Math.min(1, (now - foe.blinkedAt) / BLINK_MS);
-    body.scale.set(
-      BOSS_SCALE * ease(blink),
-      BOSS_SCALE * (2 - ease(blink)) * (1 - fall * 0.12),
-      BOSS_SCALE * ease(blink),
-    );
+    body.scale.set(BOSS_SCALE * ease(blink), BOSS_SCALE * (2 - ease(blink)), BOSS_SCALE * ease(blink));
+    if (home > 0) this.goIn(foe, home, x, z, shots);
 
     const attack = this.strike(foe, now, shots);
     const sinceHit = now - foe.hitAt;
     this.sculpt.update({
       t: now / 1000,
-      hurt: fall > 0 ? 0 : Math.max(0, 1 - sinceHit / HURT_MS),
-      attack,
-      fall: ease(fall),
+      hurt: reel > 0 ? 1 - reel * 0.6 : Math.max(0, 1 - sinceHit / HURT_MS),
+      // Its arms over its head, shaking, as if about to throw something it no longer has.
+      attack: isBeaten && (runs || home > 0) ? 0.42 + 0.07 * Math.sin(now / 55) : attack,
+      // Its knees go, and it catches itself.
+      fall: Math.sin(reel * Math.PI) * 0.24,
     });
     if (sinceHit < FLASH_MS && now - this.flashedAt > FLASH_EVERY_MS) this.flashedAt = foe.hitAt;
-    const isLit = fall === 0 && now - this.flashedAt < FLASH_MS;
+    const isLit = !isLeaving(foe.act) && now - this.flashedAt < FLASH_MS;
     if (isLit !== this.isFlashed) {
       this.isFlashed = isLit;
       flash(this.sculpt.root, isLit);
     }
-    if (foe.act === "fall") this.collapse(foe, x, z, tall, shots);
 
-    const isShown = !isEye && foe.act !== "fall" && up > 0.4;
+    const isShown = !isEye && !isLeaving(foe.act) && up > 0.4;
     this.tag.style.display = isShown ? "" : "none";
     if (!isShown) return;
     this.bar.style.width = `${foe.hp * 100}%`;
     this.overlay.place(this.tag, this.at.set(x, tall * up + 0.45, z), camera);
   }
-
-  /** It has had enough, and nothing more is heard of it: back down where it stood. False once it is gone. */
-  sink(
-    now: number,
-    dt: number,
-    offset: readonly [number, number],
-    camera: THREE.Camera,
-    shots: Shots3D,
-  ): boolean {
-    const { last } = this;
-    if (!last || last.act === "fall") return false;
-    this.sunkAt ??= now;
-    const left = EMERGE_MS - (now - this.sunkAt);
-    if (left <= 0) return false;
-    // The way it came, backwards.
-    this.update({ ...last, act: "rise", since: left, speed: 0 }, now, dt, offset, camera, true, shots);
-    return true;
-  }
-  private last: Foe | null = null;
-  private sunkAt: number | null = null;
 
   /** Up through the lawn: earth flies while it comes. */
   private rise(foe: Foe, up: number, tall: number, dt: number, shots: Shots3D): void {
@@ -279,24 +278,36 @@ class Boss3D {
     return done > 1 ? -1 : done;
   }
 
-  /** Down, and out of it comes everything it ever charged for. */
-  private collapse(foe: Foe, x: number, z: number, tall: number, shots: Shots3D): void {
-    if (this.hasFallen || foe.since < FALL_MS * 0.55) return;
-    this.hasFallen = true;
+  /** Beaten: out of it comes everything it ever charged for. */
+  private reel(foe: Foe, x: number, z: number, tall: number, shots: Shots3D): void {
     shake(foe.x, foe.z, 1);
+    sounds.roar(foe, 1.4);
     sounds.slam(foe);
-    for (let i = 0; i < 9; i++)
-      shots.burst(
-        this.at.set(
-          x + (Math.random() - 0.5) * 2,
-          tall * (0.1 + Math.random() * 0.4),
-          z + Math.random() - 0.5,
-        ),
-        TOKENS,
-        22,
-        7,
-        0.075,
-      );
+    for (let i = 0; i < 9; i++) {
+      const [ax, az] = [Math.random() - 0.5, Math.random() - 0.5];
+      this.at.set(x + ax * 2, tall * (0.25 + Math.random() * 0.55), z + az);
+      shots.burst(this.at, TOKENS, 22, 7, 0.075);
+    }
+  }
+
+  /** In at the gate, as water goes down a drain: long, thin, turning, and gone with a bang. */
+  private goIn(foe: Foe, home: number, x: number, z: number, shots: Shots3D): void {
+    const { group, body } = this;
+    const k = home * home;
+    group.position.z = z - PORTAL.in * Math.min(1, home * 1.6);
+    body.position.y = PORTAL.up * k;
+    body.rotation.z += k * k * 5;
+    body.scale.x *= 1 - k;
+    body.scale.z *= 1 - k;
+    body.scale.y *= (1 - k) * (1 + 0.45 * Math.sin(home * Math.PI));
+    if (home < 0.8 || this.hasGoneIn) return;
+    this.hasGoneIn = true;
+    shake(foe.x, foe.z, 1);
+    sounds.blink(foe);
+    sounds.slam(foe);
+    this.at.set(x, PORTAL.up, z - PORTAL.in);
+    shots.burst(this.at, [glowOf(this.id)[0], "#ffffff"], 60, 6, 0.07);
+    shots.burst(this.at, EARTH, 24, 4, 0.06);
   }
 
   dispose(): void {
@@ -358,13 +369,14 @@ export class Foes3D {
     isEye: boolean,
     shots: Shots3D,
   ): void {
-    this.rattle(breakout?.phase === "soon", now, dt, offset, shots);
     let boss: Foe | null = null;
     const robots: Foe[] = [];
     for (const f of live.foes.values()) {
       if (f.kind === "boss") boss = f;
       else robots.push(f);
     }
+    // The gate is lit for whatever is about to come out of it, or running for it.
+    this.rattle(breakout?.phase === "soon" || (!!boss && isLeaving(boss.act)), now, dt, offset, shots);
     if (boss && breakout) {
       if (this.boss?.id !== breakout.boss) {
         this.boss?.dispose();
@@ -372,7 +384,7 @@ export class Foes3D {
         this.group.add(this.boss.group);
       }
       this.boss.update(boss, now, dt, offset, camera, isEye, shots);
-    } else if (this.boss && !(breakout?.phase === "over" && this.boss.sink(now, dt, offset, camera, shots))) {
+    } else if (this.boss) {
       this.boss.dispose();
       this.boss = null;
     }
@@ -380,15 +392,15 @@ export class Foes3D {
     this.fly(breakout?.boss ?? "", now, offset, shots);
   }
 
-  /** The gate, before anything has come out of it: a light to run towards, or away from. */
+  /** A light over the gate: to run towards, or away from. */
   private rattle(
-    isSoon: boolean,
+    isLit: boolean,
     now: number,
     dt: number,
     offset: readonly [number, number],
     shots: Shots3D,
   ): void {
-    const at = isSoon && world.room === "town" ? gateOf(world.map) : null;
+    const at = isLit && world.room === "town" ? gateOf(world.map) : null;
     this.gate.visible = !!at;
     if (!at) return;
     const { x, z } = at;
@@ -427,8 +439,10 @@ export class Foes3D {
       const [x, z] = [r.x + offset[0], r.z + offset[1]];
       const isDown = r.act === "fall";
       if (isDown && !last?.fell) this.scrap(x, z, r, shots);
-      this.standing.set(r.id, { x, z, fell: isDown });
-      const left = isDown ? Math.max(0, 1 - r.since / MINION_FALL_MS) : 1;
+      // Home safe, it only gets smaller.
+      const isGoing = isDown || r.act === "home";
+      this.standing.set(r.id, { x, z, fell: isGoing });
+      const left = isGoing ? Math.max(0, 1 - r.since / MINION_FALL_MS) : 1;
       // Up out of the gate at a run, hopping; hit, it jumps.
       const born = r.act === "rise" ? ease(r.since / 500) : 1;
       const hop = Math.abs(Math.sin(now / 95 + r.id)) * 0.09 * Math.min(1, r.speed / 2);
