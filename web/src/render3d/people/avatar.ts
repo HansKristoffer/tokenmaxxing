@@ -10,6 +10,7 @@ import { Freezer, TINY_PX, view } from "../perf/freeze.ts";
 import { dancePose, newDancePose } from "./dances.ts";
 import { type Expression, type Face, faceTexture } from "./faces.ts";
 import { type Gait, gaitSettled, newGait, stepGait, walkPose } from "./motion.ts";
+import { newStance, type Stance, standArmed } from "./stance.ts";
 import { type Look, type Rig, voxel } from "./voxel.ts";
 
 export type { Expression } from "./faces.ts";
@@ -22,7 +23,7 @@ export function personLook(
   return { age: "adult", top: "tee", beard: 0, glasses: false, ...base };
 }
 
-export type Pose = "stand" | "walk" | "sit" | "type" | "sleep" | "wave" | "dance" | "dj";
+export type Pose = "stand" | "walk" | "sit" | "type" | "sleep" | "wave" | "dance" | "dj" | "armed";
 
 export class Avatar {
   readonly root = liveModel();
@@ -43,6 +44,8 @@ export class Avatar {
   pose: Pose = "stand";
   /** Which dance the "dance" pose is (`dances.ts`); none is the dance floor's own groove. */
   move: DanceMove | null = null;
+  /** In the shooter (the "armed" pose): how they stand, and what the gun hangs on. Null for everybody else. */
+  armed: { stance: Stance; mount: THREE.Group } | null = null;
   private readonly moves = newDancePose();
   /** Where they are in their stride: driven by the ground covered (`update`'s `moved`), not by the clock. */
   readonly gait: Gait = newGait(Math.random());
@@ -78,6 +81,8 @@ export class Avatar {
 
   /** The state worth freezing in right now (null while the limbs animate): resting poses, or any pose when tiny. */
   private frozenKey(): string | null {
+    // Whoever may shoot at you is worth the draw calls, however far off.
+    if (this.pose === "armed") return null;
     if (this.height * view.pxPerUnit < TINY_PX || this.root.userData.lod) return "tiny";
     if (!this.freezable || !gaitSettled(this.gait)) return null;
 
@@ -85,6 +90,20 @@ export class Avatar {
     const restingPose =
       this.pose === "stand" || this.pose === "sit" || this.pose === "sleep" || this.pose === "type";
     return restingPose ? this.pose : null;
+  }
+
+  /** Makes room for a gun in their hands. Before the first frame: what moves is found then. */
+  arm(): { stance: Stance; mount: THREE.Group } {
+    if (!this.armed) {
+      const mount = new THREE.Group();
+      mount.userData.live = true;
+      const chest = this.arms[0].parent!;
+      chest.add(mount);
+      // It turns on the hips now: batched on its own.
+      chest.userData.rigid = true;
+      this.armed = { stance: newStance(), mount };
+    }
+    return this.armed;
   }
 
   dispose(): void {
@@ -113,7 +132,7 @@ export class Avatar {
    * cycle turns with the ground; left out, the walk is assumed to go at `nominalSpeed`).
    */
   update(dt: number, t: number, moved?: number): void {
-    const walking = this.pose === "walk";
+    const walking = this.pose === "walk" || (this.pose === "armed" && (moved ?? 0) > 0);
     stepGait(this.gait, moved ?? (walking ? this.nominalSpeed * dt : 0), dt, walking);
     // Out of the picture nobody sees the limbs: skip posing (the walk cycle keeps its phase).
     const e = this.root.matrixWorld.elements;
@@ -222,6 +241,18 @@ export class Avatar {
         kneeL.rotation.x = Math.max(0, Math.sin(beat)) * 0.9;
         kneeR.rotation.x = Math.max(0, -Math.sin(beat)) * 0.9;
         this.head.rotation.z = Math.sin(beat) * 0.12;
+        break;
+      }
+      case "armed": {
+        const { gait, armed } = this;
+        if (!armed) break;
+        standArmed(
+          { body: b, head: this.head, arms: this.arms, legs: this.legs, knees: this.knees },
+          armed.mount,
+          armed.stance,
+          gait.phase,
+          gait.weight,
+        );
         break;
       }
       case "dj":

@@ -1,4 +1,4 @@
-import { parseFestivePin } from "@tokenmaxxing/core/festive.ts";
+import { type Festive, festiveWith, parseFestivePin } from "@tokenmaxxing/core/festive.ts";
 import { pinnedDay } from "@tokenmaxxing/core/seasons.ts";
 import {
   AARHUS,
@@ -61,3 +61,9 @@ export const pinnedTheme = (): string | null => {
   const pin = process.env.THEME_PIN;
   return pin && parseFestivePin(pin, Date.now()) !== null ? pin : null;
 };
+
+/** The festive theme in town now: the pinned one, else the day's. */
+export function festiveNow(now: number): Festive | null {
+  const pin = pinnedTheme();
+  return festiveWith(pin === null ? null : parseFestivePin(pin, now), now);
+}

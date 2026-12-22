@@ -28,7 +28,7 @@ export function fromInside<T extends object>(input: (T & { internal?: string }) 
   return omit(input, ["internal"]) as T;
 }
 
-/** `town`, `world` and `arcade` are singletons: `["main"]` and nothing else. */
+/** `town`, `world`, `arcade` and `arena` are singletons: `["main"]` and nothing else. */
 export function requireMain(c: { key: string[] }): void {
   if (c.key.length !== 1 || c.key[0] !== "main") throw new UserError("Not allowed.", { code: "forbidden" });
 }
@@ -38,6 +38,10 @@ export const main = (client: Client<typeof registry>) => ({
   town: client.town.getOrCreate(["main"], internal),
   world: client.world.getOrCreate(["main"], internal),
   arcade: client.arcade.getOrCreate(["main"], internal),
+  /** Asked for only where it is needed: next to nothing the others do has to do with the shooter. */
+  get arena() {
+    return client.arena.getOrCreate(["main"], internal);
+  },
 });
 
 /**

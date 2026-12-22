@@ -5,6 +5,7 @@
  * World units are tiles: tile (tx, ty) covers x from `tx - x0 + MARGIN`, z from `ty - y0 + MARGIN`.
  */
 
+import { trunkAt } from "@tokenmaxxing/core/fps/solids.ts";
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
 import { frontOf, PLAZA, plotAt, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
@@ -331,8 +332,9 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
             kinds[Math.floor(hash(tx, ty, 3) * kinds.length)]!,
             Math.floor(r * 1e6),
             (border ? 1.1 : 1) + hash(tx, ty, 4) * 0.3,
-            cx + (r - 0.5) * 0.5,
-            cz + (hash(tx, ty, 5) - 0.5) * 0.5,
+            // Where the shooter has its trunk: what you hide behind is what stops the bullet.
+            cx + trunkAt(tx, ty)[0] - tx - 0.5,
+            cz + trunkAt(tx, ty)[1] - ty - 0.5,
           );
           break;
         }

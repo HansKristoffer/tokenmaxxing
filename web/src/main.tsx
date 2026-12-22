@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { fpsFrame, startFps } from "./fps/session.ts";
 import { bindInput, updateSelf } from "./game/input.ts";
 import { watchHudInsets } from "./game/inset.ts";
 import { exposeForQa } from "./game/qa.ts";
@@ -31,11 +32,12 @@ watchHudInsets();
 const token = await signIn();
 if (token) {
   connect(token);
+  startFps(stage);
   bindInput(stage);
   bindTouch(stage);
   startStage(stage, (now) => {
     if (!world.selfId) return false;
-    updateSelf(now);
+    if (!fpsFrame(now)) updateSelf(now);
     advanceRemotes(now);
     return true;
   });

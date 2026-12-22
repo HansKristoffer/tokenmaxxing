@@ -80,6 +80,7 @@ export const as = (token: string) => ({
   world: client.world.getOrCreate(["main"], { params: { token } }),
   player: (userId: number) => client.player.get([String(userId)], { params: { token } }),
   arcade: client.arcade.getOrCreate(["main"], { params: { token } }),
+  arena: client.arena.getOrCreate(["main"], { params: { token } }),
   match: (id: number) => client.match.get([String(id)], { params: { token } }),
 });
 

@@ -1,0 +1,345 @@
+/**
+ * The shooter in town: carries what its players do to the rules (core/src/fps/arena.ts) and what comes of it back to
+ * them and to whoever watches. It keeps nothing: a fight that stops is over, and everyone is back in the town.
+ *
+ * It costs nothing while nobody plays: the loop runs from the first one in to the last one out.
+ */
+import { Arena, type Outcome } from "@tokenmaxxing/core/fps/arena.ts";
+import { GUN_IDS, type GunId, isGunId, type Loadout, loadoutOf } from "@tokenmaxxing/core/fps/guns.ts";
+import { propSolids } from "@tokenmaxxing/core/fps/props.ts";
+import { type HouseAt, type Solid, type Solids, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
+import { spawnSpots } from "@tokenmaxxing/core/fps/spots.ts";
+import {
+  type FighterInfo,
+  readBatch,
+  type Score,
+  SEND_MS,
+  type SeenShot,
+  TOWN_EVERY,
+  writeTick,
+} from "@tokenmaxxing/core/fps/wire.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
+import { actor, UserError } from "rivetkit";
+import { RateLimiter } from "../rate-limit.ts";
+import { festiveNow } from "../weather.ts";
+import {
+  authenticate,
+  background,
+  type Caller,
+  type ConnParams,
+  callerFrom,
+  main,
+  requireInternal,
+  requireMain,
+  requireUser,
+  waitForTick,
+} from "./shared.ts";
+
+/** Messages a client may send a second: twice what the game does, for a line that bunches them up. */
+const INPUTS_PER_S = 80;
+/** Times one may go in, or change what one carries, in a minute. */
+const CHANGES_PER_MIN = 30;
+/** How often the town is looked at again: a new house, a holiday's props. */
+const TOWN_CHECK_MS = 10_000;
+/** Nothing pressed and nothing turned for this long, and you are back in the town: you hold up a side. */
+const AWAY_MS = 3 * 60_000;
+
+type Conn = { id: string; send(name: string, ...args: unknown[]): void };
+/** What a connection is here for: to play, to look over a shoulder, or to see them go by in town. */
+type Mode = "play" | "close" | "town";
+interface Tab {
+  conn: Conn;
+  userId: number;
+  mode: Mode;
+}
+
+/** The town as the fight has it: enough for a client to put up the same walls. */
+export interface FpsTown {
+  houses: HouseAt[];
+  props: Solid[];
+}
+/** What a client gets on coming in, to play or to watch. */
+export interface FpsWelcome extends FpsTown {
+  now: number;
+  roster: FighterInfo[];
+  score: Score;
+}
+export interface FpsEntry extends FpsWelcome {
+  guns: Loadout;
+  owned: GunId[];
+}
+
+function makeVars() {
+  return {
+    callers: new Map<string, Caller>(),
+    tabs: new Map<string, Tab>(),
+    arena: null as Arena | null,
+    town: { houses: [], props: [] } as FpsTown,
+    /** What `town` was made of, to know when it changed. */
+    townKey: "",
+    townAt: 0,
+    owned: new Map<number, ReadonlySet<GunId>>(),
+    entering: new Set<number>(),
+    loop: null as Promise<void> | null,
+    ticks: 0,
+    /** Shots since the ones who only pass by were last told. */
+    passing: [] as SeenShot[],
+    inputs: new RateLimiter(INPUTS_PER_S, 1000),
+    changes: new RateLimiter(CHANGES_PER_MIN, 60_000),
+    ctx: null as Ctx | null,
+  };
+}
+type Vars = ReturnType<typeof makeVars>;
+interface Ctx {
+  client: () => Parameters<typeof main>[0];
+  signal: AbortSignal;
+}
+
+export const arena = actor({
+  createVars: () => makeVars(),
+  onCreate: (c) => requireMain(c),
+  onWake: (c) => {
+    c.vars.ctx = { client: () => c.client(), signal: c.abortSignal };
+  },
+  onSleep: async (c) => {
+    await c.vars.loop;
+  },
+  onConnect: async (c, conn) => {
+    const caller = await authenticate(conn.params as ConnParams | undefined, c.client());
+    c.vars.callers.set(conn.id, caller);
+  },
+  onDisconnect: async (c, conn) => {
+    const v = c.vars;
+    const connId = conn.id;
+    v.callers.delete(connId);
+    const tab = v.tabs.get(connId);
+    v.tabs.delete(connId);
+    if (tab?.mode === "play") await goOut(v, tab.userId);
+  },
+  actions: {
+    /** Into the fight, with the guns asked for as far as they are yours. Throws when you are busy elsewhere. */
+    enter: async (c, rawWish: unknown): Promise<FpsEntry> => {
+      const v = c.vars;
+      const { conn } = c;
+      const connId = conn.id;
+      const userId = requireUser(callerFrom(v.callers, connId));
+      const now = Date.now();
+      if (!v.changes.take(String(userId), now) || v.entering.has(userId))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+
+      v.entering.add(userId);
+      try {
+        const { town, world } = main(c.client());
+        const kit = await town.fpsKit(userId);
+        const place = await world.fpsEnter(userId);
+        if ("refused" in place) throw new UserError(place.refused, { code: "busy" });
+        // The line went while we asked: nobody is there to play.
+        if (!v.callers.has(connId)) {
+          await world.fpsLeave(userId, null);
+          throw new UserError("You left before you were in.", { code: "gone" });
+        }
+        const fight = keepTown(v, place.houses, now);
+        // A second window takes over from the first.
+        for (const [id, t] of v.tabs)
+          if (t.userId === userId && t.mode === "play" && id !== connId) {
+            t.mode = "close";
+            t.conn.send("out", "You are playing in another window.");
+          }
+        const owned = new Set(kit.guns);
+        v.owned.set(userId, owned);
+        const guns = loadoutOf(owned, wishOf(rawWish));
+        fight.leave(userId);
+        fight.join(kit.info, guns, now);
+        v.tabs.set(connId, { conn, userId, mode: "play" });
+        run(v);
+        return { ...welcome(v, fight), guns, owned: [...owned] };
+      } finally {
+        v.entering.delete(userId);
+      }
+    },
+
+    /** Out of the fight, and back on your feet in the town where you stood. */
+    leave: async (c): Promise<void> => {
+      const v = c.vars;
+      const connId = c.conn.id;
+      const userId = requireUser(callerFrom(v.callers, connId));
+      const tab = v.tabs.get(connId);
+      if (tab?.mode === "play") tab.mode = "town";
+      await goOut(v, userId);
+    },
+
+    /** What you did since the last one (`writeBatch`). Called many times a second: nothing here but the work. */
+    input: (c, raw: unknown): void => {
+      const v = c.vars;
+      const tab = v.tabs.get(c.conn.id);
+      if (tab?.mode !== "play" || !v.arena) return;
+      const now = Date.now();
+      if (!v.inputs.take(String(tab.userId), now)) return;
+      const batch = readBatch(raw);
+      if (batch) v.arena.command(tab.userId, batch, now);
+    },
+
+    /** Other guns: in hand from when you next come back. */
+    loadout: (c, rawWish: unknown): Loadout | null => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const p = v.arena?.players.get(userId);
+      if (!p || !v.arena) return null;
+      if (!v.changes.take(String(userId), Date.now()))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      const guns = loadoutOf(v.owned.get(userId) ?? new Set(), wishOf(rawWish));
+      // Before the first shot of a life it is still the same life: change at once.
+      const isFresh = Date.now() < p.shieldTill;
+      v.arena.arm(userId, guns, isFresh);
+      return guns;
+    },
+
+    /** Look on: over somebody's shoulder (`close`), or as they go by in town. */
+    watch: (c, rawMode: unknown): FpsWelcome | null => {
+      const v = c.vars;
+      const { conn } = c;
+      const connId = conn.id;
+      const userId = requireUser(callerFrom(v.callers, connId));
+      const mode: Mode = rawMode === "close" ? "close" : "town";
+      const tab = v.tabs.get(connId);
+      if (tab?.mode === "play") return null;
+      v.tabs.set(connId, { conn, userId, mode });
+      return v.arena ? welcome(v, v.arena) : null;
+    },
+
+    unwatch: (c): void => {
+      const connId = c.conn.id;
+      const tab = c.vars.tabs.get(connId);
+      if (tab && tab.mode !== "play") c.vars.tabs.delete(connId);
+    },
+
+    /** The world has them somewhere else now (a game began): they are out of here. */
+    drop: async (c, userId: number): Promise<void> => {
+      requireInternal(callerFrom(c.vars.callers, c.conn.id));
+      const v = c.vars;
+      v.arena?.leave(userId);
+      for (const t of v.tabs.values())
+        if (t.userId === userId && t.mode === "play") {
+          t.mode = "town";
+          t.conn.send("out", "Your game is starting.");
+        }
+    },
+  },
+});
+
+const wishOf = (raw: unknown): GunId[] =>
+  Array.isArray(raw) ? raw.slice(0, GUN_IDS.length).filter(isGunId) : [];
+
+const welcome = (v: Vars, fight: Arena): FpsWelcome => ({
+  ...v.town,
+  now: Date.now(),
+  roster: fight.roster(),
+  score: fight.score,
+});
+
+/** Out of the arena, and told to the world, which puts them back on their feet. */
+async function goOut(v: Vars, userId: number): Promise<void> {
+  const p = v.arena?.leave(userId);
+  v.owned.delete(userId);
+  if (!p || !v.ctx) return;
+  const { x, z } = p.fighter.body;
+  await main(v.ctx.client())
+    .world.fpsLeave(userId, [Math.floor(x), Math.floor(z)])
+    .catch((err) => console.warn(`[arena] ${userId} leaving: ${String(err)}`));
+}
+
+/** The arena for the town as it stands: made with the first one in, its walls moved when the town's have. */
+function keepTown(v: Vars, houses: HouseAt[], now: number): Arena {
+  v.townAt = now;
+  const props = propSolids(now, festiveNow(now));
+  const key = JSON.stringify([houses, props]);
+  if (v.arena && key === v.townKey) return v.arena;
+  v.townKey = key;
+  v.town = { houses, props };
+  const map = townMap(houses.map((h) => h.plot));
+  const solids: Solids = townSolids(map, houses, props);
+  const spots = spawnSpots(map, solids);
+  if (!v.arena) v.arena = new Arena(solids, spots, now);
+  else {
+    v.arena.rebuild(solids, spots);
+    tell(v, "town", v.town);
+  }
+  return v.arena;
+}
+
+/** To everyone who plays or looks on. */
+function tell(v: Vars, event: string, payload: unknown): void {
+  for (const t of v.tabs.values()) t.conn.send(event, payload);
+}
+
+/** Starts the clock, if it isn't running: it stops by itself when the last one is out. */
+function run(v: Vars): void {
+  const { ctx } = v;
+  if (v.loop || !ctx) return;
+  v.loop = background("arena", async () => {
+    while (v.arena && v.arena.players.size > 0 && (await waitForTick(ctx.signal, SEND_MS))) {
+      const now = Date.now();
+      send(v, v.arena.tick(now));
+      if (++v.ticks % 30 === 0) sweep(v, ctx, now);
+    }
+    // One more, empty: whoever is watching sees the last one go.
+    if (v.arena && !ctx.signal.aborted) send(v, v.arena.tick(Date.now()), true);
+  }).finally(() => {
+    v.loop = null;
+    // Somebody came in while it was stopping.
+    if (v.arena && v.arena.players.size > 0 && !ctx.signal.aborted) run(v);
+  });
+}
+
+/** About once a second: who has fallen asleep at the keys, and whether the town is still the same. */
+function sweep(v: Vars, ctx: Ctx, now: number): void {
+  for (const p of v.arena?.players.values() ?? []) {
+    if (now - p.stirredAt < AWAY_MS) continue;
+    const { id } = p.info;
+    for (const t of v.tabs.values())
+      if (t.userId === id && t.mode === "play") {
+        t.mode = "town";
+        t.conn.send("out", "You stood still for a while, so you are back in the town.");
+      }
+    void goOut(v, id);
+  }
+  if (now - v.townAt < TOWN_CHECK_MS) return;
+  v.townAt = now;
+  void main(ctx.client())
+    .world.fpsTown()
+    .then((houses) => {
+      if (v.arena) keepTown(v, houses, Date.now());
+    })
+    .catch((err) => console.warn(`[arena] the town: ${String(err)}`));
+}
+
+function send(v: Vars, out: Outcome, last = false): void {
+  const { tick } = out;
+  const wire = writeTick(tick);
+  v.passing.push(...tick.shots);
+  const isTownsTurn = last || v.ticks % TOWN_EVERY === 0;
+  const passing = isTownsTurn ? writeTick({ ...tick, shots: v.passing }) : "";
+  if (isTownsTurn) v.passing = [];
+
+  const truths = new Map(out.truths);
+  // Your own guess is seldom wrong, so the word on it comes every other tick, or at once when you were hit or died.
+  const isTruthsTurn = v.ticks % 2 === 0;
+  const struck = new Set([...out.hurts.map(([id]) => id), ...out.kills.map((k) => k.victim)]);
+  const roster = out.rosterChanged ? (v.arena?.roster() ?? []) : null;
+  for (const t of v.tabs.values()) {
+    const { conn, mode, userId } = t;
+    if (mode === "town") {
+      if (isTownsTurn) conn.send("tick", passing);
+    } else if (mode === "play" && (isTruthsTurn || struck.has(userId) || out.rosterChanged))
+      // In one message: it is the messages that cost the server, not what is in them.
+      conn.send("tick", wire, truths.get(userId));
+    else conn.send("tick", wire);
+    if (roster) conn.send("roster", roster);
+    if (mode === "town") continue;
+    if (out.scoreChanged) conn.send("score", v.arena?.score);
+    for (const k of out.kills) conn.send("kill", k);
+    if (mode !== "play") continue;
+    for (const [id, hit] of out.hits) if (id === userId) conn.send("hit", hit);
+    for (const [id, hurt] of out.hurts) if (id === userId) conn.send("hurt", hurt);
+  }
+}

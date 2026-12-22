@@ -4,6 +4,7 @@ import { mapOf } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { C } from "../art/palette.ts";
 import { viewHooks, zoom } from "../game/camera.ts";
+import { fighterAt } from "../game/fighters.ts";
 import { buildings, companyOnPlot } from "../game/houses.ts";
 import { walkTo } from "../game/input.ts";
 import { roomName, world } from "../game/world.ts";
@@ -89,6 +90,27 @@ function base(map: GameMap, scale: number): HTMLCanvasElement {
   return canvas;
 }
 
+/** The map as `Minimap` draws it, for the shooter's radar: `scale` pixels to a tile, houses and all. */
+export function mapPicture(map: GameMap): { picture: HTMLCanvasElement; scale: number } {
+  const scale = Math.max(1, Math.floor(MAX_WIDTH / map.width));
+  if (housed?.map === map && housed.companies === world.companies) return { picture: housed.picture, scale };
+  const picture = document.createElement("canvas");
+  const under = base(map, scale);
+  picture.width = under.width;
+  picture.height = under.height;
+  const g = picture.getContext("2d")!;
+  g.drawImage(under, 0, 0);
+  for (const b of buildings(map)) {
+    g.fillStyle = C.ink;
+    g.fillRect((b.x - map.x0) * scale, (b.y - map.y0) * scale, b.w * scale, b.h * scale);
+    g.fillStyle = C.roofRed;
+    g.fillRect((b.x - map.x0) * scale + 1, (b.y - map.y0) * scale + 1, b.w * scale - 2, b.h * scale - 2);
+  }
+  housed = { map, companies: world.companies, picture };
+  return { picture, scale };
+}
+let housed: { map: GameMap; companies: typeof world.companies; picture: HTMLCanvasElement } | null = null;
+
 /** Always in the bottom-right corner: the room you're in, everyone in it, and you. Click to walk there. */
 export function Minimap() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -109,7 +131,10 @@ export function Minimap() {
       // As it is now: a drop or a take makes the room a new map.
       const now = mapOf(room);
       const avatars = `${world.selfId}:${[...world.avatars.values()]
-        .map((a) => `${a.info.id} ${a.x} ${a.y} ${a.info.online}`)
+        .map((a) => {
+          const { x, y } = fighterAt(a.info.id) ?? a;
+          return `${a.info.id} ${Math.round(x)} ${Math.round(y)} ${a.info.online}`;
+        })
         .join()}`;
       const unchanged =
         drawn?.map === now && drawn.companies === world.companies && drawn.avatars === avatars;
@@ -124,8 +149,10 @@ export function Minimap() {
       for (const a of world.avatars.values()) {
         const me = a.info.id === world.selfId;
         const r = me ? scale + 2 : scale;
-        const cx = (a.x - map.x0) * scale + scale / 2;
-        const cy = (a.y - map.y0) * scale + scale / 2;
+        // In the shooter they are where the arena has them.
+        const at = fighterAt(a.info.id) ?? a;
+        const cx = (at.x - map.x0) * scale + scale / 2;
+        const cy = (at.y - map.y0) * scale + scale / 2;
         g.fillStyle = me ? C.ink : C.white;
         g.fillRect(cx - r / 2 - 1, cy - r / 2 - 1, r + 2, r + 2);
         g.fillStyle = me ? C.flowerRed : a.info.online ? C.screen : C.stoneLight;

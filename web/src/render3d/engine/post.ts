@@ -6,6 +6,10 @@
  * each pixel's line of sight meets it: whatever lies lower than the water in the depth buffer is seen through it. A
  * reflection then runs straight up the screen, so a short march finds it. Ponds and the sea cost their own pixels and
  * no second pass over the scene.
+ *
+ * In first person (`Post(true)`, the shaders' `PERSPECTIVE`) every pixel has a line of sight of its own: depth is made
+ * linear again, a pixel's size on the ground follows its distance, the sea runs out to the horizon, and a reflection
+ * is marched through the world.
  */
 import * as THREE from "three";
 import type { LightField } from "./lightfield.ts";
@@ -26,7 +30,18 @@ uniform float span;
 varying vec2 vUv;
 
 // By its level: a plain read inside a loop makes some drivers unroll it all.
+#ifdef PERSPECTIVE
+uniform vec2 uNearFar;
+/** Pixels to a world unit, one unit away. */
+uniform float uFocal;
+float depthAt(vec2 uv) {
+  float z = textureLod(tDepth, uv, 0.0).x;
+  return uNearFar.x * uNearFar.y / (uNearFar.y - z * (uNearFar.y - uNearFar.x));
+}
+float pxAt(float d) { return uFocal / max(d, 0.05); }
+#else
 float depthAt(vec2 uv) { return textureLod(tDepth, uv, 0.0).x * span; }
+#endif
 // The full-size pixel this (smaller) pixel stands for: its centre sits on a corner, where a depth read is a coin toss.
 vec2 snap(vec2 uv) { return (floor(uv / texel) + 0.5) * texel; }
 // Depth change per full-size pixel along this pixel's surface, from the smaller one-sided step (so not across an edge).
@@ -44,6 +59,9 @@ vec2 slope(vec2 uv, float d) {
 const AO_FRAGMENT = /* glsl */ `
 ${DEPTH}
 uniform float pxPerUnit;
+#ifndef PERSPECTIVE
+float pxAt(float d) { return pxPerUnit; }
+#endif
 uniform int aoSamples;
 uniform float aoRadius;
 uniform float aoStrength;
@@ -52,10 +70,15 @@ void main() {
   vec2 uv = snap(vUv);
   float d = depthAt(uv);
   if (d > span * 0.999) { gl_FragColor = vec4(1.0); return; }
+  float px = pxAt(d);
+#ifdef PERSPECTIVE
+  // What is held in the hand is too near, and what is far too small, for any of this to show.
+  if (d < 0.2 || aoRadius * px < 2.5) { gl_FragColor = vec4(1.0); return; }
+#endif
   vec2 s = slope(uv, d);
-  vec3 normal = normalize(vec3(s * pxPerUnit, 1.0));
+  vec3 normal = normalize(vec3(s * px, 1.0));
   // Capped in pixels: zoomed in, a unit is over a hundred of them, and the few taps a pixel takes leave clouds.
-  float R = min(aoRadius * pxPerUnit, 56.0);
+  float R = min(aoRadius * px, 56.0);
   float occ = 0.0;
   for (int i = 0; i < 24; i++) {
     if (i >= aoSamples) break;
@@ -65,7 +88,7 @@ void main() {
     vec2 o = floor(vec2(cos(a), sin(a)) * R * mix(f, sqrt(f), 0.4) + 0.5);
     float ds = depthAt(uv + o * texel);
     // Measure proximity in view space: raised furniture must not leave an AO copy on distant floor pixels.
-    vec3 delta = vec3(o / pxPerUnit, d - ds);
+    vec3 delta = vec3(o / px, d - ds);
     float distance = max(length(delta), 0.0001);
     float facing = max(dot(normal, delta) / distance - 0.1, 0.0);
     float nearby = 1.0 - smoothstep(aoRadius * 0.15, aoRadius, distance);
@@ -167,9 +190,23 @@ uniform vec3 uSkyLow;
 uniform vec3 uDomeHigh;
 uniform vec3 uDomeLow;
 
+#ifdef PERSPECTIVE
+uniform vec3 uRayX;
+uniform vec3 uRayY;
+uniform mat4 uToClip;
+// These two hang on how far off a pixel is: set for each, in main.
+float uFoot;
+float pxPerUnit;
+// From the eye through a pixel, to one unit deep.
+vec3 rayAt(vec2 uv) { return uCamZ + uRayX * uv.x + uRayY * uv.y; }
+vec3 placeAt(vec2 uv, float d) { return uCamO + rayAt(uv) * (d * span); }
+vec3 toEye(vec2 uv) { return -normalize(rayAt(uv)); }
+#else
 uniform float uFoot;
-
+uniform float pxPerUnit;
 vec3 placeAt(vec2 uv, float d) { return uCamO + uCamX * uv.x + uCamY * uv.y + uCamZ * d; }
+vec3 toEye(vec2 uv) { return -uCamZ / span; }
+#endif
 // The noise and the waves at the detail a pixel shows. Asked for by its level, not left to the GPU: these are read inside
 // branches, where it may not know how far apart neighbouring pixels look, and the water's edge would sparkle. A pixel
 // covers the same piece of flat ground all over the picture (uFoot), so 'often', the texture's repeats to a world unit,
@@ -228,6 +265,35 @@ uniform vec4 uMist;
 uniform highp sampler3D tLamps;
 uniform vec3 uFieldMin;
 uniform vec3 uFieldInv;
+#ifdef PERSPECTIVE
+vec3 misty(vec3 c, vec3 P) {
+  // The eye stands in it: from the eye out to what is seen, as far as that lies under the top of it.
+  float top = 1.5 + 0.9 * uMist.w;
+  vec3 D = P - uCamO;
+  float far = length(D);
+  D /= max(far, 1e-3);
+  far = min(far, 48.0);
+  float from = 0.0;
+  if (uCamO.y > top) {
+    if (D.y >= -1e-4) return c;
+    from = (top - uCamO.y) / D.y;
+  } else if (D.y > 1e-4) far = min(far, (top - uCamO.y) / D.y);
+  if (far <= from) return c;
+  vec2 w = uWaterWind * uTime;
+  float thick = 0.0;
+  vec3 glow = vec3(0.0);
+  for (int i = 0; i < 6; i++) {
+    vec3 q = uCamO + D * mix(from, far, (float(i) + 0.5) / 6.0);
+    float n = textureLod(tNoise, q.xz * 0.037 + w * 0.0035, 1.0).r * 0.6 + textureLod(tNoise, q.xz * 0.11 - w.yx * 0.006 + 0.3, 1.0).a * 0.4;
+    float here = smoothstep(0.30, 0.78, n) * clamp(1.0 - q.y / top, 0.0, 1.0);
+    thick += here;
+    glow += here * textureLod(tLamps, (q - uFieldMin).xzy * uFieldInv, 0.0).rgb;
+  }
+  float hidden = 1.0 - exp(-thick / 6.0 * (far - from) * uMist.w * 0.17);
+  vec3 light = uSunLit * max(uSunDir.y, 0.0) * 0.6 + uSkyLit * 1.25 + glow / max(thick, 1e-3) * 0.4;
+  return mix(c, uMist.rgb * light, hidden * 0.9);
+}
+#else
 vec3 misty(vec3 c, vec3 P) {
   vec3 V = -uCamZ / span;
   float top = 1.5 + 0.9 * uMist.w;
@@ -246,7 +312,8 @@ vec3 misty(vec3 c, vec3 P) {
   float hidden = 1.0 - exp(-thick * 0.25 * through * uMist.w * 0.7);
   vec3 light = uSunLit * max(uSunDir.y, 0.0) * 0.6 + uSkyLit * 1.25 + glow / max(thick, 1e-3) * 0.4;
   return mix(c, uMist.rgb * light, hidden * 0.92);
-}`;
+}
+#endif`;
 
 /**
  * The falling rain, over the finished picture: drawn with the world, the pond bent every streak that fell in front of it.
@@ -271,6 +338,23 @@ float streaks(vec2 p, float wide, float tall, float many, float seed) {
   float half1 = max(0.0055, 0.55 / pxPerUnit);
   return step(h, many) * body * (1.0 - smoothstep(half1 * 0.5, half1 * 1.3, abs(at)));
 }
+#ifdef PERSPECTIVE
+vec3 raining(vec3 c, vec3 P) {
+  // Three curtains round the eye, each drawn only over what stands behind it.
+  vec3 r = normalize(rayAt(vUv));
+  vec2 way = vec2(atan(r.x, r.z), r.y / max(length(r.xz), 0.15));
+  float far = distance(P, uCamO);
+  float near = 0.0;
+  pxPerUnit = uFocal / 2.6;
+  near += streaks(way * 2.6, 0.30, 1.9, 0.42 * uFallK, 3.0) * 0.30 * step(2.6, far);
+  pxPerUnit = uFocal / 5.0;
+  near += streaks(way * 5.0 + 5.3, 0.28, 2.1, 0.42 * uFallK, 11.0) * 0.24 * step(5.0, far);
+  pxPerUnit = uFocal / 9.0;
+  near += streaks(way * 9.0 + 9.7, 0.26, 2.3, 0.42 * uFallK, 23.0) * 0.17 * step(9.0, far);
+  vec3 lit = uSkyLit * 1.5 + uSunLit * 0.5 + textureLod(tLamps, (uCamO + r * 3.0 - uFieldMin).xzy * uFieldInv, 0.0).rgb * 0.7 + 0.05;
+  return mix(c, lit, near);
+}
+#else
 vec3 raining(vec3 c, vec3 P) {
   // The pixel's place in the camera's plane.
   vec2 p = vec2(dot(P, uCamX) / length(uCamX), dot(P, uCamY) / length(uCamY));
@@ -281,7 +365,8 @@ vec3 raining(vec3 c, vec3 P) {
   vec3 lit = uSkyLit * 1.5 + uSunLit * 0.5 + textureLod(tLamps, (P + vec3(0.0, 0.8, 0.0) - uFieldMin).xzy * uFieldInv, 0.0).rgb * 0.7 + 0.05;
   // From far out the streaks are as thin as can be drawn, and would be a curtain.
   return mix(c, lit, near * clamp(pxPerUnit / 75.0, 0.3, 1.0));
-}`;
+}
+#endif`;
 
 const COMPOSITE = /* glsl */ `
 ${DEPTH}
@@ -301,7 +386,6 @@ uniform float gradient;
 uniform float exposure;
 uniform float grade;
 uniform float night;
-uniform float pxPerUnit;
 uniform vec4 uSee;
 ${WATER}
 ${MIST}
@@ -339,6 +423,47 @@ float aoAt(float d, vec2 surfaceSlope) {
 // Looks up the screen from the water at 'uv' for what stands behind it. 'rise' is one unit up a mirrored ray, in uv.
 // Gives where on the picture that is, how much of it is seen, and how far up it stands.
 // 'reach' is how far up things are still seen in it: far on still water, a hand's breadth on a waxed floor.
+#ifdef PERSPECTIVE
+vec4 mirror(vec2 uv, float d, float bend, float level, float reach) {
+  vec3 ray = rayAt(uv);
+  vec3 S = uCamO + ray * d;
+  vec3 R = normalize(vec3(ray.x + bend * 9.0, -ray.y, ray.z));
+  float far = reach * 5.0;
+  float s = 0.06 + d * 0.01;
+  float grow = s;
+  float last = 0.0;
+  bool front = true;
+  for (int i = 0; i < 18; i++) {
+    vec4 q = uToClip * vec4(S + R * s, 1.0);
+    vec2 at = q.xy / q.w * 0.5 + 0.5;
+    if (q.w < 0.1 || s > far || at.x < 0.0 || at.x > 1.0 || at.y > 0.998 || at.y < 0.0) break;
+    bool behind = depthAt(at) < q.w - 0.02;
+    if (behind && front) {
+      float a = last;
+      float b = s;
+      for (int k = 0; k < 5; k++) {
+        float m = (a + b) * 0.5;
+        vec4 g = uToClip * vec4(S + R * m, 1.0);
+        if (depthAt(g.xy / g.w * 0.5 + 0.5) < g.w - 0.01) b = m; else a = m;
+      }
+      vec4 g = uToClip * vec4(S + R * b, 1.0);
+      vec2 hit = g.xy / g.w * 0.5 + 0.5;
+      float there = depthAt(hit);
+      float near = 0.05 + (b - a) * 3.0 + 0.02 * g.w;
+      float met = 1.0 - smoothstep(near, near * 3.0, g.w - there);
+      if (met > 0.0 && placeAt(hit, there / span).y > level + 0.01) {
+        float rim = smoothstep(1.0, 0.93, hit.y) * smoothstep(0.0, 0.05, hit.x) * smoothstep(1.0, 0.95, hit.x);
+        return vec4(hit, met * rim * smoothstep(far, far * 0.4, b), min(b * R.y, 3.0));
+      }
+    }
+    front = !behind;
+    last = s;
+    s += grow;
+    grow *= 1.3;
+  }
+  return vec4(0.0);
+}
+#else
 vec4 mirror(vec2 uv, float d, float bend, float level, float reach) {
   float rise = 2.0 * -uCamZ.y / span * uCamY.y / dot(uCamY, uCamY);
   float deeper = 1.0 - 2.0 * (uCamZ.y / span) * (uCamZ.y / span);
@@ -375,6 +500,7 @@ vec4 mirror(vec2 uv, float d, float bend, float level, float reach) {
   }
   return vec4(0.0);
 }
+#endif
 
 // What a mirror() found, smeared up and down the screen the way a wet or waxed floor smears it: more the higher it is.
 // The looks lie close enough that a thin bright edge becomes one streak, not a row of copies.
@@ -390,11 +516,18 @@ vec3 smeared(vec4 found, float blur) {
 }
 
 vec3 water(vec3 P, float d, bool open, out float surfaceDepth) {
-  vec3 V = -uCamZ / span;
+  vec3 V = toEye(vUv);
   // From what is seen up to the surface, along the line of sight.
   float through = max((uWaterY - P.y) / V.y, 0.0);
   vec3 S = P + V * through;
+#ifdef PERSPECTIVE
+  surfaceDepth = d - through / length(rayAt(vUv));
+  pxPerUnit = pxAt(surfaceDepth);
+  // A pixel lies long on water seen from low down.
+  uFoot = 1.0 / (pxPerUnit * sqrt(max(V.y, 0.02)));
+#else
   surfaceDepth = d - through;
+#endif
   bool pond = S.x > uPond.x && S.x < uPond.z && S.z > uPond.y && S.z < uPond.w;
   vec3 wave = waveAt(S.xz, pond);
   float ring = uRain > 0.0 ? drops(S.xz) : 0.0;
@@ -440,7 +573,9 @@ vec3 water(vec3 P, float d, bool open, out float surfaceDepth) {
   float high = reflect(-V, N).y;
   vec3 sky = mix(uSkyLow, uSkyHigh, pond ? clamp(0.56 + 0.34 * up - (wave.x + wave.y) * 0.9, 0.0, 1.0) : smoothstep(-0.12, 0.72, high));
   // The dome's clouds and stars are taken over, its own plain blue is not: the light script has this hour's.
+#ifndef PERSPECTIVE
   if (open && depthAt(domeUv) > span * 0.999) sky = max(sky + texture2D(tColor, domeUv).rgb - mix(uDomeLow, uDomeHigh, up), 0.0);
+#endif
   vec2 surfaceUv = vUv;
   vec4 seen = mirror(surfaceUv, surfaceDepth, aside.x * 0.01, uWaterY, 7.5);
   vec3 mirrored = mix(sky, texture2D(tColor, seen.xy).rgb, seen.z);
@@ -514,7 +649,12 @@ vec3 puddles(vec3 c, vec3 P, float d) {
 // It falls off linearly either side of an edge, so the two pixels an edge runs between share it: a threshold here
 // would turn every slanted edge into dashes.
 float turn(float a, float d, float b) {
+#ifdef PERSPECTIVE
+  // One over the depth is what falls away evenly over flat ground here.
+  float c = -(1.0 / a + 1.0 / b - 2.0 / d) * d * d * pxPerUnit;
+#else
   float c = (a + b - 2.0 * d) * pxPerUnit;
+#endif
   // Past a few pixels it is one thing in front of another, not one surface turning.
   return clamp(c, -2.0, 2.0) * (1.0 - smoothstep(3.0, 6.0, abs(c)));
 }
@@ -524,9 +664,20 @@ void main() {
   bool bg = d > span * 0.999;
   vec4 drawn = texture2D(tColor, vUv);
   vec3 color = drawn.rgb;
+#ifdef PERSPECTIVE
+  vec3 ray = rayAt(vUv);
+  // Nothing there and looking down: the open sea, out to the horizon. A bed is made up under it for the water to lie on.
+  bool sea = bg && uWaterY > -90.0 && ray.y < -1e-4;
+  if (sea) d = min((uWaterY - 3.0 - uCamO.y) / ray.y, 3000.0);
+  pxPerUnit = pxAt(d);
+  uFoot = 1.0 / (pxPerUnit * sqrt(max(-normalize(ray).y, 0.02)));
+  vec3 P = uCamO + ray * d;
+  bool wet = sea || (!bg && uWaterY > -90.0 && P.y < uWaterY);
+#else
   vec3 P = placeAt(vUv, d / span);
-  float far = d;
   bool wet = uWaterY > -90.0 && (bg || P.y < uWaterY);
+#endif
+  float far = d;
   if (!bg || wet) {
     float dl = depthAt(vUv - vec2(texel.x, 0.0));
     float dr = depthAt(vUv + vec2(texel.x, 0.0));
@@ -563,6 +714,9 @@ void main() {
     color = mix(skyHor, skyTop, smoothstep(0.05, 0.75, length(q)));
   }
   if (uFallK > 0.0) color = raining(color, placeAt(vUv, far / span));
+#ifdef PERSPECTIVE
+  pxPerUnit = pxAt(far);
+#endif
   // Whoever is seen through a crown or a roof stands in its shade: lift the light where the hole is.
   if (uSee.w > 0.0) color *= 1.0 + 0.85 * smoothstep(1.05, 0.35, distance(gl_FragCoord.xy, uSee.xy) / uSee.w);
   color += texture2D(tBloom, vUv).rgb * bloom;
@@ -653,7 +807,8 @@ export interface PostFrame {
   depth: THREE.Texture;
   width: number;
   height: number;
-  camera: THREE.OrthographicCamera;
+  /** Orthographic for `Post`, perspective for `Post(true)`. */
+  camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
   aoSamples: number;
   aoScale: number;
   bloom: boolean;
@@ -697,6 +852,9 @@ type Quad = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 export class Post {
   private readonly plane = new THREE.PlaneGeometry(2, 2);
   private readonly camera = new THREE.Camera();
+  /** First person: how near and far the camera sees, and its pixels to a unit at one unit's distance. */
+  private readonly nearFar = new THREE.Vector2(0.1, 100);
+  private readonly focal = { value: 700 };
   private readonly composite: Quad;
   private readonly aoQuad: Quad;
   private readonly blurQuad: Quad;
@@ -715,11 +873,13 @@ export class Post {
   private bloomKey = "";
   passes = 0;
 
-  constructor() {
+  /** `firstPerson`: for a perspective camera. */
+  constructor(private readonly firstPerson = false) {
     const quad = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>): Quad =>
       new THREE.Mesh(
         this.plane,
         new THREE.ShaderMaterial({
+          defines: firstPerson ? { PERSPECTIVE: "" } : {},
           vertexShader: VERTEX,
           fragmentShader,
           uniforms,
@@ -728,7 +888,13 @@ export class Post {
         }),
       );
     const v = <T>(value: T) => ({ value });
-    const depth = () => ({ tDepth: v(null), texel: v(new THREE.Vector2()), span: v(1) });
+    const depth = () => ({
+      tDepth: v(null),
+      texel: v(new THREE.Vector2()),
+      span: v(1),
+      uNearFar: { value: this.nearFar },
+      uFocal: this.focal,
+    });
     this.aoQuad = quad(AO_FRAGMENT, {
       ...depth(),
       pxPerUnit: v(40),
@@ -783,6 +949,9 @@ export class Post {
       uCamX: v(new THREE.Vector3()),
       uCamY: v(new THREE.Vector3()),
       uCamZ: v(new THREE.Vector3()),
+      uRayX: v(new THREE.Vector3()),
+      uRayY: v(new THREE.Vector3()),
+      uToClip: v(new THREE.Matrix4()),
       uTime: v(0),
       uWaterY: v(-99),
       uPond: v(new THREE.Vector4()),
@@ -841,7 +1010,7 @@ export class Post {
     a.tDepth!.value = f.depth;
     a.texel!.value.set(1 / f.width, 1 / f.height);
     a.span!.value = span;
-    a.pxPerUnit!.value = f.width / ((c.right - c.left) / c.zoom);
+    if (c instanceof THREE.OrthographicCamera) a.pxPerUnit!.value = f.width / ((c.right - c.left) / c.zoom);
     a.aoSamples!.value = f.aoSamples;
     a.aoStrength!.value = 2.5;
     this.draw(r, this.aoQuad, this.aoRaw);
@@ -913,7 +1082,11 @@ export class Post {
   render(r: THREE.WebGLRenderer, f: PostFrame, to: THREE.WebGLRenderTarget | null = null): void {
     this.passes = 0;
     const c = f.camera;
-    const span = c.far - c.near;
+    // In first person depth is the distance itself, and `span` the furthest there is.
+    const span = this.firstPerson ? c.far : c.far - c.near;
+    this.nearFar.set(c.near, c.far);
+    if (c instanceof THREE.PerspectiveCamera)
+      this.focal.value = f.height / (2 * Math.tan(THREE.MathUtils.degToRad(c.fov) / 2));
     const ao = this.drawAo(r, f, span);
     const bloom = this.drawBloom(r, f);
     const u = this.composite.material.uniforms;
@@ -936,7 +1109,6 @@ export class Post {
     u.exposure!.value = f.exposure;
     u.grade!.value = f.grade ? 1 : 0;
     u.night!.value = f.night;
-    u.pxPerUnit!.value = f.width / ((c.right - c.left) / c.zoom);
     // The picture's box in the world: any pixel's place is a corner plus so much right, up and away.
     const m = c.matrixWorld.elements;
     const [x, y, z] = [
@@ -944,15 +1116,27 @@ export class Post {
       new THREE.Vector3(m[4], m[5], m[6]),
       new THREE.Vector3(m[8], m[9], m[10]),
     ];
-    // Across it is a pixel's own width, up the picture that over the camera's slope: the middle of the two.
-    u.uFoot!.value = 1 / (u.pxPerUnit!.value * Math.sqrt(Math.max(z.y, 0.05)));
-    u.uCamO!.value.set(m[12]!, m[13]!, m[14]!)
-      .addScaledVector(x, c.left / c.zoom)
-      .addScaledVector(y, c.bottom / c.zoom)
-      .addScaledVector(z, -c.near);
-    u.uCamX!.value.copy(x).multiplyScalar((c.right - c.left) / c.zoom);
-    u.uCamY!.value.copy(y).multiplyScalar((c.top - c.bottom) / c.zoom);
-    u.uCamZ!.value.copy(z).multiplyScalar(-span);
+    if (c instanceof THREE.OrthographicCamera) {
+      u.pxPerUnit!.value = f.width / ((c.right - c.left) / c.zoom);
+      // Across it is a pixel's own width, up the picture that over the camera's slope: the middle of the two.
+      u.uFoot!.value = 1 / (u.pxPerUnit!.value * Math.sqrt(Math.max(z.y, 0.05)));
+      u.uCamO!.value.set(m[12]!, m[13]!, m[14]!)
+        .addScaledVector(x, c.left / c.zoom)
+        .addScaledVector(y, c.bottom / c.zoom)
+        .addScaledVector(z, -c.near);
+      u.uCamX!.value.copy(x).multiplyScalar((c.right - c.left) / c.zoom);
+      u.uCamY!.value.copy(y).multiplyScalar((c.top - c.bottom) / c.zoom);
+      u.uCamZ!.value.copy(z).multiplyScalar(-span);
+    } else {
+      // An eye, and the way through each corner of the picture.
+      const ty = Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
+      const tx = ty * c.aspect;
+      u.uCamO!.value.set(m[12]!, m[13]!, m[14]!);
+      u.uCamZ!.value.copy(z).negate().addScaledVector(x, -tx).addScaledVector(y, -ty);
+      u.uRayX!.value.copy(x).multiplyScalar(2 * tx);
+      u.uRayY!.value.copy(y).multiplyScalar(2 * ty);
+      u.uToClip!.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse);
+    }
     u.uTime!.value = f.time;
     u.uWaterWind!.value.copy(f.wind);
     u.uSunDir!.value.copy(f.sunDir);
@@ -976,7 +1160,8 @@ export class Post {
     u.uWaterY!.value = f.water ? f.water.level : -99;
     if (!f.water) u.uWet!.value = 0;
     u.uFallK!.value = f.water?.streaks ?? 0;
-    if (f.water) u.uFall!.value.set(f.water.fall.dot(x), f.water.fall.dot(y));
+    if (f.water)
+      u.uFall!.value.set(f.water.fall.dot(x), this.firstPerson ? f.water.fall.y : f.water.fall.dot(y));
     u.uGloss!.value = f.gloss;
     if (f.water) {
       this.waves ??= new Waves();

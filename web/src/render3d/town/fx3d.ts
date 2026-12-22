@@ -10,6 +10,7 @@ import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { CALM, fogOf, iceOver, type Light, moonPhase, type Weather } from "@tokenmaxxing/core/sky.ts";
 import * as THREE from "three";
 import { festiveGrade, festiveSky } from "../../game/festive-palette.ts";
+import { isEye, type Lens } from "../engine/lens.ts";
 import type { RoomLight } from "../engine/pipeline.ts";
 import { lookOn } from "../engine/shade.ts";
 import { ICE } from "./cold3d.ts";
@@ -134,6 +135,76 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
 }
 `;
+
+/**
+ * The same sky from eye level: a dome, worked out from the way each pixel looks. The sun stands where the light comes
+ * from; clouds lie on a ceiling and thin out to the horizon; and under it, for the tiers that draw no sea, a flat one.
+ */
+const DOME_VERT = /* glsl */ `
+uniform vec3 uRay0; uniform vec3 uRayX; uniform vec3 uRayY;
+varying vec3 vRay;
+void main(){
+  vec2 at = position.xy + 0.5;
+  vRay = uRay0 + uRayX * at.x + uRayY * at.y;
+  gl_Position = vec4(position.xy * 2.0, 1.0, 1.0);
+}
+`;
+const DOME_FRAG = SKY_FRAG.replace(
+  "varying vec2 vUv;",
+  "varying vec3 vRay; uniform vec3 uSunAt; uniform vec3 uSunCol; uniform vec3 uSea;",
+).replace(
+  /void main\(\)\{[\s\S]*$/,
+  /* glsl */ `void main(){
+  vec3 d = normalize(vRay);
+  float up = max(d.y, 0.0);
+  vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.75, up), 0.62));
+  // Haze lies on the horizon, brighter on the sun's side.
+  float toSun = dot(d, uSunAt);
+  c += uSunCol * (0.16 * pow(max(toSun, 0.0), 6.0) + 0.06 * pow(1.0 - up, 6.0)) * (1.0 - dark) * (1.0 - cloud * 0.7);
+  float night = dark * dark * (1.0 - cloud * 0.9);
+  if (night > 0.01 && d.y > 0.0) {
+    vec2 g = vec2(atan(d.x, d.z) * 28.0, d.y * 46.0); vec2 id = floor(g); float r = h(id);
+    float rad = 0.10 + 0.16 * h(id + 3.0);
+    float star = step(0.962, r) * smoothstep(rad, rad * 0.4, length(fract(g) - 0.5)) * (0.6 + 0.4 * sin(time * 2.0 + r * 60.0));
+    c += vec3(0.9, 0.93, 1.0) * star * night * smoothstep(0.02, 0.25, d.y);
+  }
+  // The sun, or at night the moon at its phase, where the shadows say it is.
+  vec3 side = normalize(cross(uSunAt, vec3(0.0, 1.0, 0.0)));
+  vec3 over = cross(side, uSunAt);
+  if (toSun > 0.0) {
+    vec2 q = vec2(dot(d, side), dot(d, over)) / 0.042;
+    float len = length(q);
+    float disc = smoothstep(1.0, 0.86, len);
+    float clear = 1.0 - cloud * 0.85;
+    c = mix(c, uSunCol * 1.5 + 0.35, disc * (1.0 - dark) * clear);
+    c += uSunCol * 0.5 * exp(-len * 0.55) * (1.0 - dark) * clear;
+    if (len < 1.0) {
+      float a = 6.2831853 * moonAge;
+      float nz = sqrt(1.0 - len * len);
+      float lit = smoothstep(-0.04, 0.04, dot(vec3(q, nz), vec3(sin(a), 0.0, -cos(a))));
+      c = mix(c, mix(vec3(0.16, 0.2, 0.33), vec3(0.96, 0.94, 0.86) - 0.06 * step(0.8, h(floor(q * 6.0))), lit), night);
+    } else c += vec3(0.8, 0.85, 1.0) * 0.10 * exp(-(len - 1.0) * 1.6) * night;
+  }
+  if (d.y > 0.004) {
+    // The ceiling the clouds hang on: near overhead, far away at the horizon.
+    vec2 p = d.xz / (d.y + 0.16) * 0.62;
+    float f = fbm(p * 1.9 + vec2(time * wind * 0.006, 0.0));
+    float m = smoothstep(0.62 - cloud * 0.36, 0.84 - cloud * 0.3, f) * smoothstep(0.0, 0.22, d.y + cloud * 0.12);
+    // Lit from the sun's side, their bellies in shade.
+    float thick = fbm(p * 1.9 + vec2(time * wind * 0.006, 0.0) - uSunAt.xz * 0.22);
+    vec3 lit = cloudCol * (0.80 + 0.32 * clamp(f - thick + 0.35, 0.0, 1.0));
+    c = mix(c, lit, m * (0.62 + 0.36 * cloud));
+    c += vec3(0.75, 0.8, 1.0) * flash * (0.35 + 0.65 * m);
+  } else if (d.y < 0.0) {
+    c = mix(c, uSea, smoothstep(0.0, -0.16, d.y) * 0.85);
+    float wave = n(vec2(d.x, d.z) / max(-d.y, 0.02) * 2.0 + time * 0.3);
+    c += (wave - 0.5) * 0.05 * smoothstep(0.0, -0.1, d.y);
+  }
+  c = mix(c, c * vec3(0.7, 0.74, 0.8), murk);
+  gl_FragColor = vec4(c, 1.0);
+}
+`,
+);
 
 const RAIN_MAX = 900;
 const SNOW_MAX = 700;
@@ -338,6 +409,8 @@ export class Fx {
   private readonly particles = new Particles();
   private readonly opts: FxOptions;
   private readonly sky: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  /** The sky from eye level (`DOME_FRAG`), made when somebody first looks. */
+  private dome: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
   /** 0..1 how deep the snow lies; shared by every patched material. */
   private readonly snowAmt = SNOW;
   private snowScan = 0;
@@ -481,7 +554,7 @@ export class Fx {
   }
 
   /** Jumps the light and weather to where the clock and weather say, with no blend: for a room just built. */
-  settle(t: number, camera: THREE.OrthographicCamera): void {
+  settle(t: number, camera: Lens): void {
     ICE.value = iceOver(this.opts.weather()) ? 1 : 0;
     this.fog = fogOf(this.opts.weather());
     const w = this.opts.weather();
@@ -495,7 +568,7 @@ export class Fx {
   }
 
   /** Call once a frame, after the stage's own update. */
-  update(_dt: number, t: number, camera: THREE.OrthographicCamera): void {
+  update(_dt: number, t: number, camera: Lens): void {
     // Our own frame time (the renderer clamps its dt, which would slow the weather on a slow machine).
     const dt = Math.min(0.5, Math.max(0.001, t - this.lastT));
     this.lastT = t;
@@ -560,13 +633,20 @@ export class Fx {
     // The dome.
     if (inTown) {
       if (this.sky.parent !== stage.scene) stage.scene.add(this.sky);
-      // Centred on the frustum, not the camera: the rig slides the window off-centre to clear the HUD.
-      skyAt.set((camera.left + camera.right) / 2, (camera.top + camera.bottom) / 2, -150);
-      this.sky.position.copy(skyAt.applyQuaternion(camera.quaternion)).add(camera.position);
-      this.sky.quaternion.copy(camera.quaternion);
-      const sw = (camera.right - camera.left) * 1.05;
-      const sh = (camera.top - camera.bottom) * 1.05;
-      this.sky.scale.set(sw, sh, 1);
+      const eye = isEye(camera);
+      this.sky.visible = !eye;
+      let [sw, sh] = [1.6, 1];
+      if (isEye(camera)) this.lookUp(camera, stage);
+      else {
+        if (this.dome) this.dome.visible = false;
+        // Centred on the frustum, not the camera: the rig slides the window off-centre to clear the HUD.
+        skyAt.set((camera.left + camera.right) / 2, (camera.top + camera.bottom) / 2, -150);
+        this.sky.position.copy(skyAt.applyQuaternion(camera.quaternion)).add(camera.position);
+        this.sky.quaternion.copy(camera.quaternion);
+        sw = (camera.right - camera.left) * 1.05;
+        sh = (camera.top - camera.bottom) * 1.05;
+        this.sky.scale.set(sw, sh, 1);
+      }
       const u = this.sky.material.uniforms;
       const day = fixed("#4f9be0");
       const dayH = fixed("#bfe3f7");
@@ -611,12 +691,13 @@ export class Fx {
       u.moonAge!.value = moonPhase(ms).age;
       u.murk!.value = murk * 0.5;
       // Fog fades the far end of the slab into the horizon. The full look lays its own over the finished picture.
-      if (haze > 0.05 && !lookOn()) {
+      if ((haze > 0.05 || eye) && !lookOn()) {
         if (!stage.scene.fog) stage.scene.fog = new THREE.Fog(hor.getHex(), 60, 90);
         const f = stage.scene.fog as THREE.Fog;
         f.color.copy(hor);
-        f.near = lerp(90, 46, haze);
-        f.far = lerp(120, 78, haze);
+        // From eye level there is always a little air between you and the far side of town.
+        f.near = eye ? lerp(26, 6, haze) : lerp(90, 46, haze);
+        f.far = eye ? lerp(150, 34, haze) : lerp(120, 78, haze);
       } else {
         stage.scene.fog = null;
       }
@@ -627,7 +708,7 @@ export class Fx {
     const gust = Math.min(1, shown.windMs / 10);
     windVec.set(-Math.sin(heading) * gust * 2.5, Math.cos(heading) * gust * 1.2);
     this.particles.group.visible = inTown;
-    this.particles.update(dt, t, shown, this.host.town.target, windVec);
+    this.particles.update(dt, t, shown, isEye(camera) ? camera.position : this.host.town.target, windVec);
 
     // Snow settles on up-facing surfaces and melts away; fog banks drift.
     const snowy = shown.kind === "snow" && shown.intensity > 0.05;
@@ -655,6 +736,43 @@ export class Fx {
       if (m.position.x > 40) m.position.x = -6;
       if (m.position.x < -6) m.position.x = 40;
     }
+  }
+
+  /** The dome behind a first-person picture: the same weather, seen from under it. */
+  private lookUp(camera: THREE.PerspectiveCamera, stage: FxStageRef): void {
+    if (!this.dome) {
+      const shared = this.sky.material.uniforms;
+      this.dome = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.ShaderMaterial({ vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, depthWrite: false }),
+      );
+      // The flat sky's own uniforms: whatever sets one sets the other.
+      this.dome.material.uniforms = {
+        ...shared,
+        uRay0: { value: new THREE.Vector3() },
+        uRayX: { value: new THREE.Vector3() },
+        uRayY: { value: new THREE.Vector3() },
+        uSunAt: { value: new THREE.Vector3(0, 1, 0) },
+        uSunCol: { value: new THREE.Color() },
+        uSea: { value: new THREE.Color() },
+      };
+      this.dome.frustumCulled = false;
+      this.dome.renderOrder = 1000;
+    }
+    const { dome } = this;
+    if (dome.parent !== stage.scene) stage.scene.add(dome);
+    dome.visible = true;
+    const u = dome.material.uniforms;
+    const e = camera.matrixWorld.elements;
+    const ty = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    const tx = ty * camera.aspect;
+    const [x, y, z] = [rainVel.fromArray(e, 0), rainDir.fromArray(e, 4), skyAt.fromArray(e, 8)];
+    u.uRay0!.value.copy(z).negate().addScaledVector(x, -tx).addScaledVector(y, -ty);
+    u.uRayX!.value.copy(x).multiplyScalar(2 * tx);
+    u.uRayY!.value.copy(y).multiplyScalar(2 * ty);
+    u.uSunAt!.value.copy(stage.sun.position).sub(stage.sun.target.position).normalize();
+    u.uSunCol!.value.copy(stage.sun.color);
+    u.uSea!.value.copy(u.top!.value).lerp(u.hor!.value, 0.25).multiplyScalar(0.62);
   }
 
   private applyLight(dark: number, warm: number, murk: number, ms: number, elevation: number): void {

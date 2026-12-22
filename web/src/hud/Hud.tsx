@@ -7,6 +7,7 @@ import { parsePhoneCode } from "@tokenmaxxing/core/pairing.ts";
 import type { Wallet } from "@tokenmaxxing/server/registry";
 import { typedSwitch } from "hanzio";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useFps } from "../fps/store.ts";
 import { jump } from "../game/input.ts";
 import { setSettings } from "../game/jukebox.ts";
 import { takePhoto } from "../game/stage.ts";
@@ -29,6 +30,8 @@ import { CompanyPanel } from "./CompanyPanel.tsx";
 import { CompanyShop } from "./CompanyShop.tsx";
 import { FestiveAccent, useFestiveNews } from "./Festive.tsx";
 import { Fishing } from "./Fishing.tsx";
+import { FpsBox } from "./fps/FpsBox.tsx";
+import { FpsHud } from "./fps/FpsHud.tsx";
 import { FpsMeter, GraphicsPanel, GraphicsToast } from "./Graphics.tsx";
 import { GreenBanner } from "./GreenHour.tsx";
 import { HallOfFame } from "./HallOfFame.tsx";
@@ -81,9 +84,11 @@ export function Hud() {
   const beside = useHud((s) => chatBeside(s.panel));
   const room = useHud((s) => s.room);
   const narrow = useNarrow();
+  const isShooting = useFps((s) => s.mode !== "off" || s.entering);
   const [tray, setTray] = useState<Tray | null>(null);
   if (status === "signedOut" || status === "expired")
     return tauri ? <AppSignIn /> : <SignedOut expired={status === "expired"} />;
+  if (isShooting) return <FpsHud />;
   return (
     <>
       <Hints />
@@ -178,6 +183,7 @@ function Corner() {
   return (
     <div className="corner">
       <MiniBoard />
+      <FpsBox />
       <GamesBox />
       <RoomsBox />
       <RaidBox />

@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { FLAT_FRAGMENT, FLAT_VERTEX, flatMaterial } from "../engine/flatlit.ts";
 import { seeded } from "../kit/kit.ts";
 import { hash, MARGIN } from "./ground3d.ts";
-import { drift, Island, LAWN_GLSL, TERRAIN, TURF_ENDS } from "./terrain3d.ts";
+import { drift, EYE_GRASS, Island, LAWN_GLSL, TERRAIN, TURF_ENDS } from "./terrain3d.ts";
 
 /** The side of a patch drawn at once, in world units. */
 const PATCH = 16;
@@ -52,15 +52,17 @@ ${LAWN_GLSL}
 uniform float uShow;
 uniform vec2 uBlade;
 uniform vec4 uFeet[${FEET}];
+uniform vec4 uEyeAt;
 void main() {
+  float shown = uShow * (1.0 - uEyeAt.w * smoothstep(${EYE_GRASS.from.toFixed(1)}, ${EYE_GRASS.to.toFixed(1)}, distance(aAt.xz, uEyeAt.xy)));
   // position: the blade's foot (x, z) and how far up it this corner is (y). blade: lean x, lean z, its height.
   // half1: from the blade's middle out to this corner.
   float c = cos(aAt.w);
   float s = sin(aAt.w);
   mat2 turn = mat2(c, s, -s, c);
   float kind = aLook.z;
-  float tall = aLook.x * blade.z * uShow;
-  vec2 foot = aAt.xz + turn * (position.xz * aLook.y * (0.4 + 0.6 * uShow) + half1 * uBlade.x);
+  float tall = aLook.x * blade.z * shown;
+  vec2 foot = aAt.xz + turn * (position.xz * aLook.y * (0.4 + 0.6 * shown) + half1 * uBlade.x);
   vec3 root = vec3(foot.x, aAt.y, foot.y);
   vec2 lean = turn * blade.xy;
   float up = position.y;
@@ -102,7 +104,7 @@ void main() {
   vec3 light = litAt(root + vec3(0.0, 0.10, 0.0), n, 0.25, 0.25);
   vec3 paint = mix(tone, tip, up * (0.45 + 0.55 * up));
   // As the blades sink into the ground they go its colour, or their dark feet would speckle it.
-  if (kind < 1.5) paint = mix(lawnTone(foot, broad, near4), paint, uShow);
+  if (kind < 1.5) paint = mix(lawnTone(foot, broad, near4), paint, shown);
   paint = mix(paint, vec3(0.90, 0.94, 0.99), uSnowE * smoothstep(0.15, 0.75, up) * 0.85);
   vPaint = paint * light;
   // Buried or sunk to nothing: gone, not a dark sliver lying on the snow.
@@ -466,6 +468,8 @@ export function pressGrass(people: Iterable<readonly [number, number]>, x: numbe
  * Returns whether any of it shows.
  */
 export function grassFor(grass: THREE.Object3D, px: number, growth: number): boolean {
+  if (TERRAIN.uEyeAt.value.w > 0) for (const m of grass.children) m.visible = true;
+  TERRAIN.uEyeAt.value.w = 0;
   // Far out, fewer and wider blades: one finer than a pixel comes and goes as the camera moves, and a lawn of them
   // glitters.
   const near = Math.min(1, px / CLOSE);
@@ -486,4 +490,27 @@ export function grassFor(grass: THREE.Object3D, px: number, growth: number): boo
   GRASS.uShow.value = show;
   TERRAIN.uGrassFar.value = 1 - show;
   return show > 0.02;
+}
+
+/**
+ * Fits the grass to an eye at (`x`, `z`): every tuft underfoot, fewer the further off a patch is, none past where the
+ * ground takes over (`EYE_GRASS`).
+ */
+export function grassFrom(grass: THREE.Object3D, x: number, z: number, growth: number): void {
+  TERRAIN.uEyeAt.value.set(x, z, 0, 1);
+  TERRAIN.uGrassFar.value = 0;
+  GRASS.uShow.value = 1;
+  GRASS.uBlade.value.set(1.35, 1);
+  // Forget the share the zoom had set: the next look from above works it out again.
+  grass.userData.share = undefined;
+  for (const o of grass.children) {
+    const g = (o as THREE.Mesh).geometry as THREE.InstancedBufferGeometry;
+    const s = g.boundingSphere!;
+    const far = Math.max(0, Math.hypot(s.center.x - x, s.center.z - z) - s.radius * 0.8);
+    o.visible = far < EYE_GRASS.to;
+    if (!o.visible) continue;
+    const near = 1 - Math.min(1, far / EYE_GRASS.to);
+    const share = o.name === "grass:lawn" ? (0.22 + 0.78 * near * near) * growth : 0.4 + 0.6 * near;
+    g.instanceCount = Math.ceil(g.getAttribute("aAt").count * Math.min(1, share));
+  }
 }

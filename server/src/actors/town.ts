@@ -11,6 +11,8 @@ import type { Gift } from "@tokenmaxxing/core/december.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
+import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
+import { GUN_IDS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
@@ -1922,6 +1924,18 @@ export const town = actor({
     },
 
     /** For `world` starting up: everyone, every company, every office and everything on a floor. */
+    /** What the shooter (`arena`) needs to know of somebody coming in: who they are, and the guns that are theirs. */
+    fpsKit: async (c, userId: number): Promise<{ info: Player["info"]; guns: GunId[] }> => {
+      requireInternal(callerOf(c));
+      const [core] = await playerCores(c.db, [userId]);
+      const { id, name, look, level, companyId } = must(
+        core,
+        () => new UserError("Unknown player.", { code: "not_found" }),
+      );
+      // Every gun is on the house until the gun shop opens.
+      return { info: { id, name, look, level, companyId }, guns: [...GUN_IDS] };
+    },
+
     /** Drops the town has no ground for any more (`world`, on waking), back to whoever dropped them. */
     returnDrops: async (c, ids: number[]): Promise<void> => {
       requireInternal(callerOf(c));

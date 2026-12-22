@@ -236,6 +236,11 @@ interface Runtime {
   /** Set when 3D failed to start or died: the game stays on 2D until reload. */
   failed3d: string | null;
   toast: { text: string; at: number; undo?: () => void } | null;
+  /**
+   * In the shooter, playing or watching: it needs 3D, so Low is Medium for as long as it lasts, frames come as fast as
+   * the screen shows them, and nothing steps the tier down (`web/src/fps/pace.ts` draws fewer pixels instead).
+   */
+  shooter: boolean;
 }
 
 export interface GraphicsState extends Saved {
@@ -255,7 +260,7 @@ export function createGraphics(storage?: Storage, prefersReducedMotion = () => f
   };
   let state: GraphicsState = {
     ...read(),
-    runtime: { governed: null, quick: null, scaleMul: 1, failed3d: null, toast: null },
+    runtime: { governed: null, quick: null, scaleMul: 1, failed3d: null, toast: null, shooter: false },
   };
   const listeners = new Set<() => void>();
 
@@ -277,7 +282,8 @@ export function createGraphics(storage?: Storage, prefersReducedMotion = () => f
     const { choice, detected, runtime } = state;
     const auto = runtime.governed ?? detected?.tier ?? runtime.quick ?? "medium";
     const t = choice === "auto" ? auto : choice;
-    return runtime.failed3d ? "low" : t;
+    if (runtime.failed3d) return "low";
+    return runtime.shooter && t === "low" ? "medium" : t;
   };
 
   return {
@@ -290,7 +296,12 @@ export function createGraphics(storage?: Storage, prefersReducedMotion = () => f
     /** The settings a renderer should use right now. */
     effective(): GraphicsSettings {
       const s = resolveSettings(tier(), state.overrides, prefersReducedMotion());
-      return { ...s, renderScale: clampScale(s.renderScale * state.runtime.scaleMul) };
+      const { scaleMul, shooter } = state.runtime;
+      return {
+        ...s,
+        renderScale: clampScale(s.renderScale * scaleMul),
+        ...(shooter && { fpsCap: 0 as const }),
+      };
     },
     /** A new tier choice drops the governor's adjustments, and gives 3D another go if it had stopped. */
     setChoice(choice: TierChoice) {

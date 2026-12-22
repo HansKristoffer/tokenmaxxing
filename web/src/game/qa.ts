@@ -1,5 +1,9 @@
 import { DANCES } from "@tokenmaxxing/core/dances.ts";
 import { route } from "@tokenmaxxing/core/world.ts";
+import { controls } from "../fps/keys.ts";
+import { live } from "../fps/live.ts";
+import { enter, fpsState, leave, watch } from "../fps/session.ts";
+import { fps } from "../fps/store.ts";
 import { conn, town } from "../net.ts";
 import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
@@ -37,6 +41,7 @@ export function exposeForQa(): void {
     dances: DANCES,
     showMyDance,
     conn: () => conn,
+    fps: { enter, leave, watch, live, controls, store: fps, state: fpsState },
   };
   // Live (Object.assign would copy the value): the festive theme now, `{ id, intensity, days }` or null.
   Object.defineProperty(tm, "festive", { get: festiveNow });

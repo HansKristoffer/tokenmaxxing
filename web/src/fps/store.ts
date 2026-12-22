@@ -1,0 +1,153 @@
+/** What the shooter's HUD shows (`FpsHud.tsx`), kept apart from the town's: it changes many times a second. */
+import { type GunId, isGunId } from "@tokenmaxxing/core/fps/guns.ts";
+import type { FighterInfo, KillNews, Score } from "@tokenmaxxing/core/fps/wire.ts";
+import { clamp } from "hanzio";
+import { useSyncExternalStore } from "react";
+import { storage } from "../storage.ts";
+import type { FpsMode } from "./live.ts";
+
+/** How somebody likes to play, kept on this device. */
+export interface FpsSettings {
+  /** Times the usual turn for a push of the mouse. */
+  sensitivity: number;
+  invertY: boolean;
+  /** The picture's width in degrees, on a 16 by 9 screen. */
+  fov: number;
+  volume: number;
+  /** The crosshair's colour. */
+  crosshair: string;
+  /** Aim by holding the button down, or press once for in and once for out. */
+  holdAim: boolean;
+  /** What they like to carry, dearest wish first. */
+  guns: GunId[];
+}
+export const FPS_KEY = "tokenmaxxing.fps";
+export const CROSSHAIRS = ["#6dff8f", "#ffffff", "#ffe14a", "#4fe3ff", "#ff6ad5", "#ff5a4a"];
+export const FOV = { min: 70, max: 115, usual: 92 } as const;
+
+const USUAL: FpsSettings = {
+  sensitivity: 1,
+  invertY: false,
+  fov: FOV.usual,
+  volume: 0.8,
+  crosshair: CROSSHAIRS[0]!,
+  holdAim: true,
+  // Of everything one could own, this is the one to learn on.
+  guns: ["m4"],
+};
+
+/** Whatever was stored, as settings: anything odd falls back on the usual. */
+export function parseSettings(raw: string | null): FpsSettings {
+  try {
+    const s = (JSON.parse(raw ?? "{}") ?? {}) as Partial<Record<keyof FpsSettings, unknown>>;
+    const num = (v: unknown, lo: number, hi: number, other: number) =>
+      typeof v === "number" && Number.isFinite(v) ? clamp(v, lo, hi) : other;
+    return {
+      sensitivity: num(s.sensitivity, 0.1, 6, USUAL.sensitivity),
+      invertY: s.invertY === true,
+      fov: num(s.fov, FOV.min, FOV.max, USUAL.fov),
+      volume: num(s.volume, 0, 1, USUAL.volume),
+      crosshair: CROSSHAIRS.find((c) => c === s.crosshair) ?? USUAL.crosshair,
+      holdAim: s.holdAim !== false,
+      guns: Array.isArray(s.guns) ? s.guns.filter(isGunId) : USUAL.guns,
+    };
+  } catch {
+    // Settings that do not parse count as none saved.
+    return { ...USUAL };
+  }
+}
+
+/** A line of the feed: who did for whom. */
+export interface FeedLine extends KillNews {
+  key: number;
+  at: number;
+}
+
+interface FpsState {
+  mode: FpsMode;
+  /** Going in: the picture and the line are still being fetched. */
+  entering: boolean;
+  /** The mouse is let go: the pause menu is up, and nothing you press moves you. */
+  paused: boolean;
+  /** The mouse can't be caught here (some app windows): it steers from where it is instead. */
+  loose: boolean;
+  hp: number;
+  alive: boolean;
+  /** When you come back, on the page's clock (ms). */
+  backAt: number;
+  killedBy: { id: number; gun: KillNews["gun"]; head: boolean } | null;
+  gun: GunId;
+  slots: readonly (GunId | null)[];
+  /** The guns that are yours to pick from. */
+  owned: readonly GunId[];
+  rounds: number;
+  reloading: boolean;
+  aiming: boolean;
+  scoped: boolean;
+  /** Half the cone a shot may stray in, in degrees: how wide the crosshair stands. */
+  spread: number;
+  roster: readonly FighterInfo[];
+  score: Score | null;
+  /** The server's clock less this page's, ms. */
+  skew: number;
+  feed: readonly FeedLine[];
+  /** Tab is down. */
+  board: boolean;
+  /** Who is being watched, watching. */
+  watching: number | null;
+  /** The round-trip time, ms. */
+  ping: number;
+  settings: FpsSettings;
+}
+
+let state: FpsState = {
+  mode: "off",
+  entering: false,
+  paused: false,
+  loose: false,
+  hp: 100,
+  alive: true,
+  backAt: 0,
+  killedBy: null,
+  gun: "pistol",
+  slots: [null, "pistol", "knife"],
+  owned: ["knife", "pistol"],
+  rounds: 0,
+  reloading: false,
+  aiming: false,
+  scoped: false,
+  spread: 0,
+  roster: [],
+  score: null,
+  skew: 0,
+  feed: [],
+  board: false,
+  watching: null,
+  ping: 0,
+  settings: parseSettings(storage.getItem(FPS_KEY)),
+};
+const listeners = new Set<() => void>();
+
+export const fps = {
+  get: () => state,
+  /** Changes what differs; nobody hears of a set that changes nothing. */
+  set(patch: Partial<FpsState>) {
+    const keys = Object.keys(patch) as (keyof FpsState)[];
+    if (keys.every((k) => Object.is(state[k], patch[k]))) return;
+    state = { ...state, ...patch };
+    for (const l of listeners) l();
+  },
+  subscribe(l: () => void) {
+    listeners.add(l);
+    return () => listeners.delete(l);
+  },
+  settings(patch: Partial<FpsSettings>) {
+    const settings = { ...state.settings, ...patch };
+    storage.setItem(FPS_KEY, JSON.stringify(settings));
+    fps.set({ settings });
+  },
+};
+
+export function useFps<T>(select: (s: FpsState) => T): T {
+  return useSyncExternalStore(fps.subscribe, () => select(state));
+}

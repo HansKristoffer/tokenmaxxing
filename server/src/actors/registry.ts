@@ -1,6 +1,7 @@
 import { setup } from "rivetkit";
 import { logSlowActions } from "../slow-actions.ts";
 import { arcade } from "./arcade.ts";
+import { arena } from "./arena.ts";
 import { match } from "./match.ts";
 import { player } from "./player.ts";
 import { town } from "./town.ts";
@@ -17,7 +18,7 @@ export const ENGINE_PORT = Number(process.env.RIVET_RUN_ENGINE_PORT ?? 6420);
  */
 export const ENGINE_TOKEN = "default";
 
-const actors = { town, player, world, arcade, match };
+const actors = { town, player, world, arcade, arena, match };
 // In place, before `setup`: the registry's type stays the actors' own.
 for (const [name, definition] of Object.entries(actors)) logSlowActions(name, definition);
 
@@ -46,6 +47,7 @@ export const registry = setup({
   shutdown: { gracePeriodMs: 5_000, disableSignalHandlers: true },
 });
 
+export type { FpsEntry, FpsTown, FpsWelcome } from "./arena.ts";
 export type { DeviceInfo } from "./player.ts";
 export type {
   AdminCompany,

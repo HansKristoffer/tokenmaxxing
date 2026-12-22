@@ -328,6 +328,9 @@ vec3 lawnTone(vec2 p, vec4 broad, vec4 near) {
   return c * (0.90 + 0.22 * near.r);
 }`;
 
+/** From eye level: how far off the blades start to sink into the ground, and where the last are gone. */
+export const EYE_GRASS = { from: 15, to: 27 } as const;
+
 const GROUND_PARS = /* glsl */ `
 varying float vShore;
 uniform sampler2D uKinds;
@@ -337,6 +340,7 @@ uniform vec4 uPlaza;
 uniform vec4 uCentre;
 uniform vec4 uLitter;
 uniform float uGrassFar;
+uniform vec4 uEyeAt;
 uniform float uWaterAt;
 uniform float uSnowE;
 ${LAWN_GLSL}
@@ -506,11 +510,12 @@ const GROUND_COLOR = /* glsl */ `
       // Soft ground: lawn, with paths worn through it. The mask is each one's share, blurred; the noise makes the
       // border wander, and the gravel gives way stone by stone.
       s = surfaceOf(gp, ${LAYER.turf}.0, gpx, gpy);
-      vec3 lawn = lawnTone(gp, broad, near) * mix(vec3(0.62) * s.rgb, vec3(0.93), uGrassFar);
+      float grassFar = max(uGrassFar, uEyeAt.w * smoothstep(${EYE_GRASS.from.toFixed(1)}, ${EYE_GRASS.to.toFixed(1)}, distance(vAt.xz, uEyeAt.xy)));
+      vec3 lawn = lawnTone(gp, broad, near) * mix(vec3(0.62) * s.rgb, vec3(0.93), grassFar);
       lawn *= 1.0 - mask.a * 0.35;
       c = lawn;
       lay = ${LAYER.turf}.0;
-      amount = 0.9 * (1.0 - uGrassFar);
+      amount = 0.9 * (1.0 - grassFar);
       if (mask.r > 0.02) {
         vec4 g = surfaceOf(gp, ${LAYER.gravel}.0, gpx, gpy);
         float worn = mask.r + wander * 0.52 + (g.a - 0.5) * 0.22;
@@ -591,6 +596,8 @@ export const TERRAIN = {
   uDry: { value: new THREE.Color() },
   /** 1 once the camera is so far out that the blades are not drawn: the ground takes on their tone. */
   uGrassFar: { value: 0 },
+  /** From eye level: where the eye is (x, z), and 1 in w. The blades sink into the ground as they get far from it. */
+  uEyeAt: { value: new THREE.Vector4(0, 0, 0, 0) },
   uLitter: { value: new THREE.Vector4(0.5, 0.2, 0.04, 0) },
 };
 

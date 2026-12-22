@@ -3,6 +3,7 @@ import type { Rot } from "@tokenmaxxing/core/office.ts";
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { houseTier, mapOf, ownerOfOffice } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
+import { live } from "../fps/live.ts";
 import { viewHooks } from "../game/camera.ts";
 import { ghost, startPlace } from "../game/furniture.ts";
 import { gameHits } from "../game/games.ts";
@@ -23,6 +24,7 @@ import { castAt } from "./engine/pick.ts";
 import { Pipeline } from "./engine/pipeline.ts";
 import { CameraRig } from "./engine/rig.ts";
 import { SEE } from "./engine/seethrough.ts";
+import { Eyes3D, offsetOf } from "./fps/eyes3d.ts";
 import { Drops } from "./furniture/drops.ts";
 import { Placer } from "./furniture/placer.ts";
 import { setGeometryDetail } from "./kit/kit.ts";
@@ -126,6 +128,9 @@ class Renderer3D implements Renderer {
   private readonly entities = new Entities(this.overlay);
   private readonly signs = new Signs(this.overlay);
   private readonly drops = new Drops();
+  /** The shooter: its fighters as they pass by, and its picture for whoever plays or watches. */
+  private readonly eyes = new Eyes3D(this.overlay);
+  private wasEyes = false;
   private readonly caster = new THREE.Raycaster();
   private stage: RoomStage | null = null;
   /** The town is kept while you are indoors: coming back out doesn't rebuild it. */
@@ -385,6 +390,8 @@ class Renderer3D implements Renderer {
       else old.dispose();
     }
     next.scene.add(this.entities.group, this.drops.group);
+    if (world.room === "town") this.eyes.mount(next.scene);
+    else this.eyes.unmount();
     this.stage = next;
     this.key = key;
     this.room = world.room;
@@ -597,6 +604,12 @@ class Renderer3D implements Renderer {
     const view = stage.view;
     const t = now / 1000;
     const calm = this.settings?.reduceMotion ?? false;
+    if (this.eyes.isOn) {
+      this.eyeFrame(stage, now, dt, calm);
+      this.stats.cpuMs += (performance.now() - started - this.stats.cpuMs) * 0.05;
+      return;
+    }
+    if (this.wasEyes) this.leaveEyes();
 
     // The camera: on you, off the room's edges, a pan easing back once you walk on.
     const me = this.entities.positionOf(world.selfId) ?? this.spotOf(view);
@@ -658,6 +671,9 @@ class Renderer3D implements Renderer {
       this.entities.update(now, dt, view, camera);
       this.signs.update(view, camera);
       this.drops.update(view, t);
+      if (world.room === "town" && (this.eyes.isBusy || this.fought))
+        this.eyes.update(now, dt, offsetOf(view), camera, [this.w, this.h], calm);
+      this.fought = this.eyes.isBusy;
       view.frame?.({
         now,
         t,
@@ -699,6 +715,64 @@ class Renderer3D implements Renderer {
     this.stats.lastGap = dt;
     if (!zooming) this.warmAhead(now);
     this.stats.cpuMs += (performance.now() - started - this.stats.cpuMs) * 0.05;
+  }
+
+  /** The shooter had something to draw last frame: one more, to clear it away. */
+  private fought = false;
+
+  /** A frame through the shooter's eyes. */
+  private eyeFrame(stage: RoomStage, now: number, dt: number, calm: boolean): void {
+    const { eyes, overlay } = this;
+    const { view } = stage;
+    const t = now / 1000;
+    if (!this.wasEyes) {
+      this.wasEyes = true;
+      overlay.layer.classList.add("eyes");
+      // Nothing is cut away round somebody who is looked out of.
+      SEE.value.w = 0;
+      this.pipe.followed = [];
+    }
+    if (this.reveal) overlay.snapFade(1);
+    else overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
+    overlay.stepFade(now);
+    const offset = offsetOf(view);
+    eyes.aim(this.w, this.h, offset);
+    const { camera } = eyes;
+    try {
+      this.entities.update(now, dt, view, camera);
+      this.drops.update(view, t);
+      this.pipe.shot = eyes.update(now, dt, offset, camera, [this.w, this.h], calm);
+      view.frame?.({
+        now,
+        t,
+        dt: dt / 1000,
+        camera,
+        overlay,
+        me: [camera.position.x, camera.position.z],
+        calm,
+        density: this.settings?.weather ?? 1,
+      });
+    } catch (e) {
+      if (this.errored++ % 300 === 0) console.error("3D shooter:", e);
+    }
+    const dark = stage.update(dt / 1000, t, eyes);
+    easeWalls(this.reveal ? 10 : dt / 1000);
+    view.tick(t, dt / 1000, eyes.towardCamera());
+    lightPipeline(this.pipe, stage, dark);
+    this.pipe.render(stage.scene, camera, this.w, this.h, eyes.detailView);
+    this.drawn.add(stage);
+    this.reveal = null;
+    live.drawnAt = now;
+    this.stats.frames++;
+    this.stats.lastGap = dt;
+  }
+
+  /** Back to the town from above: the camera on you again, wherever you came out. */
+  private leaveEyes(): void {
+    this.wasEyes = false;
+    this.pipe.shot = null;
+    this.overlay.layer.classList.remove("eyes");
+    this.selfAt = null;
   }
 
   /** While a room's code is on its way: the last room, frozen, under a closing veil. */
@@ -950,6 +1024,7 @@ class Renderer3D implements Renderer {
     this.signs.dispose();
     this.entities.dispose();
     this.drops.dispose();
+    this.eyes.dispose();
     if (this.stage && this.stage !== this.town?.stage) this.stage.dispose();
     this.town?.stage.dispose();
     this.dropAhead();

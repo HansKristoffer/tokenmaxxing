@@ -13,9 +13,9 @@ import { withTicks } from "../kit/kit.ts";
 import { ExitMarkers } from "../rooms/exit-markers.ts";
 import { type RoomCtx, type RoomView, registerRoom, type Sign } from "../rooms/rooms.ts";
 import { Fireworks3d } from "./fireworks3d.ts";
-import { setLeafKeep } from "./foliage3d.ts";
+import { plantsFrom, setLeafKeep } from "./foliage3d.ts";
 import { GamesLayer } from "./games3d.ts";
-import { grassFor, pressGrass } from "./grass3d.ts";
+import { grassFor, grassFrom, pressGrass } from "./grass3d.ts";
 import { Graveyard3D } from "./graveyard3d.ts";
 import { FallingLeaves } from "./leaves3d.ts";
 import { TownLife } from "./life3d.ts";
@@ -154,6 +154,9 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     });
   const shore = town.island ? COAST : 0;
   const grass = town.group.getObjectByName("grass");
+  const plants = town.group.getObjectByName("plants");
+  /** Whether the green was last fitted to an eye in the grass rather than to the zoom. */
+  let fromEye = false;
   return {
     id,
     group,
@@ -162,7 +165,24 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     bounds: { minX: -shore, maxX: width + shore, minZ: -shore, maxZ: depth + shore, height: 3 },
     lightBounds: { minX: -7, maxX: width + 7, minZ: -7, maxZ: depth + 7, height: 4.6 },
     water: town.water ?? undefined,
-    detail: town.island ? (px, growth, coarse) => fitGreen(grass, px, growth, coarse) : undefined,
+    detail: town.island
+      ? (px, growth, coarse, eye) => {
+          if (eye && !coarse) {
+            fromEye = true;
+            if (plants) plantsFrom(plants, eye, growth);
+            if (grass) {
+              grass.visible = true;
+              grassFrom(grass, eye.x, eye.z, growth);
+            }
+            return;
+          }
+          if (fromEye && !eye) {
+            fromEye = false;
+            if (plants) plantsFrom(plants, null, growth);
+          }
+          fitGreen(grass, px, growth, coarse);
+        }
+      : undefined,
     view: TOWN_VIEW,
     toWorld: (tx, ty) => town.toWorld(tx, ty),
     toTile: (x, z) => town.toTile(x, z),
