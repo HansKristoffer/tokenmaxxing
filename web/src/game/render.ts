@@ -209,6 +209,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
         "shop-pets",
         "shop-natmarked",
         "shop-market",
+        "shop-guns",
       ],
       () => "#1b1f2a",
     ),

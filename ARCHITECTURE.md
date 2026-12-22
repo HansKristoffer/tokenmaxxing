@@ -338,8 +338,12 @@ they are not in the arena at all.
   above, and `fps/pace.ts` draws fewer pixels instead.
 - **What stops a bullet is what you see**: a tree stands where `trunkAt` says in both. Change the size of a building or a
   prop in 3D and its box in `solids.ts` or `fronts.ts` goes with it.
+- **Guns are bought once, with coins, at Arsenalet** (`core/src/locker.ts`): `gun.<id>` rows in the bag, never traded.
+  Nobody goes indoors in a fight, so there it is a hatch in the wall (`fps/hatch.ts`, `arena.buy`). What somebody carries
+  is worked out by the server from what they own and what they would like (`loadoutOf`).
 - **A gun** is a row in `core/src/fps/guns.ts`, a model in `render3d/fps/guns3d.ts` and a sound in `fps/sound-bank.ts`; the
-  compiler asks for all three.
+  compiler asks for all three. Its place in `GUN_IDS` is in bags and on the wire: append only. `GUN_WALL` in
+  `shoprooms.ts` hangs it in the shop.
 
 ## Rules worth knowing before a change
 

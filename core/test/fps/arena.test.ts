@@ -11,8 +11,9 @@ import {
   ROUND_MS,
   SHIELD_MS,
 } from "../../src/fps/arena.ts";
-import { KEY, RUN, SPRINT, TICK_RATE } from "../../src/fps/body.ts";
+import { isClear, KEY, RUN, SPRINT, TICK_RATE } from "../../src/fps/body.ts";
 import { type GunId, loadoutOf, type Slot } from "../../src/fps/guns.ts";
+import { hatchOf, isAtHatch } from "../../src/fps/hatch.ts";
 import { propSolids } from "../../src/fps/props.ts";
 import { Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
@@ -455,5 +456,20 @@ describe("the real town", () => {
     expect(xmas.some((s) => s.y1 > 2)).toBe(true);
     expect(propSolids(Date.parse("2026-07-20T12:00:00Z"), null)).toEqual([]);
     expect(TOWN_SPAWN).toBeDefined();
+  });
+
+  test("there is room to stand at Arsenalet's hatch, however many houses there are", () => {
+    for (const n of [0, 1, 8, 30]) {
+      const plots = Array.from({ length: n }, (_, plot) => ({ plot, tier: plot % 6 }));
+      const map = townMap(plots.map((p) => p.plot));
+      const solids = townSolids(map, plots);
+      const hatch = hatchOf(map)!;
+      const stands = [0.5, 0.9, 1.4].filter((out) => isClear(hatch.x, hatch.z + out, solids));
+      expect(stands.length, `${n} houses`).toBeGreaterThan(0);
+      expect(isAtHatch({ x: hatch.x, z: hatch.z + stands[0]! }, hatch)).toBe(true);
+      // Inside is not somewhere you can be.
+      expect(isClear(hatch.x, hatch.z - 1.5, solids)).toBe(false);
+    }
+    expect(isAtHatch({ x: 0, z: 0 }, null)).toBe(false);
   });
 });

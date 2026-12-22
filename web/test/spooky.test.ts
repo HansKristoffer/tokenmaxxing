@@ -140,7 +140,7 @@ test("knocking: a door gives once a day, the candy counts, a new day opens it ag
   setSystemTime(new Date("2026-10-30T11:00:00Z"));
   expect(bucket().doors).toBe(0);
   expect(await knockAt(door)).toBe(true);
-  expect(hud.get().dialog).not.toContain("already");
+  expect(hud.get().dialog).not.toContain("knocked here already");
 });
 
 test("the Tavern's step knocks once, then lets E read its paper", async () => {

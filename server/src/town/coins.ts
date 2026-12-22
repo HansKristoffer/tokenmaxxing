@@ -8,6 +8,7 @@ import {
   streakNow,
 } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
+import { GUN_IDS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
 import { milestoneCoins } from "@tokenmaxxing/core/milestones.ts";
 import { OFFICE_LEVEL, rotOf, STARTER_OFFICE } from "@tokenmaxxing/core/office.ts";
 import { TREAT_COST, TREATS_PER_DAY } from "@tokenmaxxing/core/pets.ts";
@@ -24,6 +25,7 @@ import {
   coinsForTokens,
   type Item,
   isKeepsake,
+  isKeptForGood,
   isTradeable,
   itemById,
   itemsIn,
@@ -454,14 +456,25 @@ export async function buy(
 ): Promise<Wallet> {
   if (item.holiday && !onSale(item, now))
     throw new UserError(offSeason(item.holiday), { code: "not_for_sale" });
-  // A dance is learned once: a second copy would do nothing, and it can't be traded on.
-  if (item.slot === "dance" && (await holds(sql, userId, item.id)))
-    throw new UserError("You know that dance already.", { code: "owned" });
+  // A second copy of a dance or a gun would do nothing, and it can't be traded on.
+  if (isKeptForGood(item) && (await holds(sql, userId, item.id)))
+    throw new UserError(
+      item.slot === "dance" ? "You know that dance already." : "That one is yours already.",
+      {
+        code: "owned",
+      },
+    );
   const w = await afford(sql, userId, item.price, now, kept);
   // The item first: if the purchase write fails, it was free rather than paid for and lost.
   await giveItem(sql, userId, item.id, now);
   await addPurchase(sql, userId, item.id, item.price, now);
   return bought(w, item.id, item.price);
+}
+
+/** The guns in `userId`'s bag (`locker.ts`). The free ones are nobody's in particular and not listed. */
+export async function gunsOf(sql: Sql, userId: number): Promise<GunId[]> {
+  const rows = await bag(sql, userId);
+  return GUN_IDS.filter((id) => rows.some((r) => r.item === gunItem(id)));
 }
 
 /** `w` after one `itemId` came into the bag for `price`, without reading it all again. */

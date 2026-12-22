@@ -25,6 +25,10 @@ const shopBox =
     const [back, front] = SHOP_DEPTH[id] ?? [2.65, 0.97];
     put(-2.47, -back, 2.47, front, 0, 2.3, "wood");
     put(-2.6, -2.1, 2.6, 0.4, 2.3, 2.75, "stone");
+    if (id !== "guns") return;
+    // Arsenalet's sandbags, and the counter of its hatch.
+    put(-2.55, 1.2, -0.62, 1.5, 0, 0.45, "dirt");
+    put(0.82, 0.9, 2.42, 1.35, 0, 0.83, "wood");
   };
 
 export const FIXED_FRONTS: readonly FixedFront[] = [

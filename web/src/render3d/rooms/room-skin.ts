@@ -264,6 +264,7 @@ const SHOPKEEPER_BOT: Record<(typeof SHOP_IDS)[number], number> = {
   pets: -8,
   natmarked: -9,
   market: -10,
+  guns: -11,
 };
 const SHOP_VIEW: Partial<Record<(typeof SHOP_IDS)[number], number>> = {
   furniture: 11,
@@ -272,6 +273,7 @@ const SHOP_VIEW: Partial<Record<(typeof SHOP_IDS)[number], number>> = {
   pets: 8.5,
   natmarked: 9,
   market: 10.5,
+  guns: 9,
 };
 
 /** The company house, with its dropped furniture and posters and the company's desk fleet and colours. */

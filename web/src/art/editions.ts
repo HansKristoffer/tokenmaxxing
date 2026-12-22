@@ -1,6 +1,7 @@
 import { EDITION_BASE } from "@tokenmaxxing/core/editions.ts";
 import { type Item, itemAt } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
+import { CAMO_GLASSES, CAMO_HATS } from "./arsenalet-wear.ts";
 import { CANDLE_HAT, FLAT_CAP } from "./befrielsen-hats.ts";
 import { CASE_GLASSES, CASE_HATS } from "./case.ts";
 import { JULEMARKED_GLASSES, JULEMARKED_HATS } from "./case-julemarked.ts";
@@ -45,6 +46,7 @@ export const HATS: Record<string, Art> = {
   ...PRESTIGE_HATS,
   ...JULEMARKED_HATS,
   ...STALL_HATS,
+  ...CAMO_HATS,
   ...PAASKE_HATS,
   // Prompt wizard hat: a starry cone, bent at the tip, on a wide brim.
   "hat.100": {
@@ -200,6 +202,7 @@ export const GLASSES: Record<string, Art> = {
   ...RAGNAROK_GLASSES,
   ...JULEMARKED_GLASSES,
   ...STALL_GLASSES,
+  ...CAMO_GLASSES,
   // VR visor: one dark slab with a glint, strapped round the back.
   "glasses.100": {
     down: ["...oooooooooo...", "...ovwvvvvvvo...", "...oVVVVVVVVo..."],

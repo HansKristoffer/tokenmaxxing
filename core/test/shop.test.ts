@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { CROWN } from "../src/fastelavn.ts";
+import { GUN_IDS } from "../src/fps/guns.ts";
 import { HOME_PIECES } from "../src/home.ts";
 import { MAPS } from "../src/maps.ts";
 import { COMPANY_FURNITURE, PIECES, pieceOf } from "../src/office.ts";
@@ -63,6 +64,10 @@ test("the catalog: ids and names are unique, and a wearable is `<slot>.<index>`,
   for (const i of ITEMS) {
     if (i.slot === "furniture") expect(pieceOf(i.id.slice(5))?.name).toBe(i.name);
     if (i.slot === "furniture" || i.slot === "dance") continue;
+    if (i.slot === "gun") {
+      expect(i.id).toBe(`gun.${GUN_IDS[i.index]}`);
+      continue;
+    }
     expect(i.id).toBe(`${i.slot}.${i.index}`);
     expect(itemAt(i.slot, i.index)).toBe(i);
     expect(parseLook({ ...look, [i.slot]: i.index })?.[i.slot as "hat"]).toBe(i.index);

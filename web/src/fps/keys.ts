@@ -53,6 +53,8 @@ export interface KeyHooks {
   lastSlot(): Slot;
   menu(): void;
   chat(): void;
+  /** E: whatever is in front of you. */
+  use(): void;
   /** Watching: the next one along, or the other way. */
   next(step: 1 | -1): void;
 }
@@ -131,8 +133,11 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
       hooks.chat();
       return;
     }
-    // On the pause menu the keys are the page's: buttons, sliders.
-    if (!hooks.active()) return;
+    // On the pause menu the keys are the page's: buttons, sliders. But for E, which opened the shop and shuts it.
+    if (!hooks.active()) {
+      if (e.code === "KeyE" && !e.repeat && !(e.target instanceof HTMLSelectElement)) hooks.use();
+      return;
+    }
     if (fps.get().mode === "watch") {
       keep(e);
       if (!e.repeat && (e.code === "Space" || e.code === "KeyD" || e.code === "ArrowRight")) hooks.next(1);
@@ -146,6 +151,7 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
       if (!e.repeat) press(bit);
     } else if (slot !== undefined && hooks.slots()[slot]) controls.slot = slot;
     else if (e.code === "KeyQ" && !e.repeat) controls.slot = hooks.lastSlot();
+    else if (e.code === "KeyE" && !e.repeat) hooks.use();
   });
   on<KeyboardEvent>(window, "keyup", (e) => {
     if (e.code === "Tab") fps.set({ board: false });

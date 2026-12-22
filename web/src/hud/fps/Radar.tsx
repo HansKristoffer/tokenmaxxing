@@ -47,7 +47,24 @@ export function Radar() {
       g.globalAlpha = 0.85;
       g.drawImage(picture, map.x0, map.y0, picture.width / scale, picture.height / scale);
       g.globalAlpha = 1;
-      const { heard } = fpsState();
+      const { heard, hatch } = fpsState();
+      if (hatch) {
+        // Where the guns are: at the rim when it is further off than that.
+        const [dx, dz] = [hatch.x - live.eye.x, hatch.z - live.eye.z];
+        const k = Math.min(1, (REACH - 1.6) / Math.max(0.01, Math.hypot(dx, dz)));
+        g.save();
+        g.translate(live.eye.x + dx * k, live.eye.z + dz * k);
+        g.rotate(-live.yaw - Math.PI);
+        g.fillStyle = "#14181f";
+        g.fillRect(-1.6, -1.6, 3.2, 3.2);
+        g.fillStyle = "#f0a93c";
+        g.fillRect(-1.25, -1.25, 2.5, 2.5);
+        // A little gun, whichever way the map is turned.
+        g.fillStyle = "#14181f";
+        g.fillRect(-0.9, -0.5, 1.8, 0.6);
+        g.fillRect(0.15, 0, 0.5, 0.8);
+        g.restore();
+      }
       for (const ghost of live.ghosts.values()) {
         if (ghost.id === live.through) continue;
         const team = live.teams.get(ghost.id);

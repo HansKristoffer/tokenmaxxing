@@ -114,6 +114,21 @@ export const SHOPKEEPERS: BotDef[] = [
     ],
     every: [40_000, 120_000],
   }),
+  keeper("guns", -11, "down", {
+    look: lookWith({ style: 3, skin: 0, hair: 4, outfit: 1000, hat: 1000, glasses: 0 }),
+    bio: "Gerda keeps Arsenalet. Retired from incident response, where she was woken at three more often than you were.",
+    lines: [
+      "You break it, you bought it. You bought it, you break something else.",
+      "Ammunition is on the house. Reloading is on you.",
+      "Tap at a distance, hold up close, and pull down. That is the whole course.",
+      "The sniper rifle is not for running. Neither am I.",
+      "Snow camo in July is a choice. I sell it, I don't judge it.",
+      "Never argue indentation in here. Take it outside, with a team.",
+      "The pistol is free. So is the advice: aim for the head.",
+      "The circle has never once waited for anybody.",
+    ],
+    every: [40_000, 120_000],
+  }),
 ];
 
 /** What the keeper says when you step in or come up to the counter. */
@@ -133,6 +148,10 @@ export const GREETINGS: Record<ShopId, readonly string[]> = {
   market: [
     "Welcome to Torvehallen. Everything here belongs to someone else, and all of it is for sale.",
     "Hej! Browse the cases, or put something of your own on one.",
+  ],
+  guns: [
+    "Welcome to Arsenalet. Point them at the floor, please.",
+    "Hej. Everything on the wall is loaded with opinions. The guns are empty.",
   ],
   natmarked: [
     "Welcome to Natmarked. Mind the lanterns, they are older than they look.",

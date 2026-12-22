@@ -36,6 +36,7 @@ export type MapId =
   | "shop-pets"
   | "shop-natmarked"
   | "shop-market"
+  | "shop-guns"
   | "julemarked";
 export type SeatKind = "bench" | "sofa" | "bed" | "chair";
 
@@ -175,6 +176,7 @@ export const LEGEND: Record<string, TileKind> = {
   ð: { name: "pet shop door", portal: true },
   Ñ: { name: "night market door", portal: true },
   Ƭ: { name: "market hall door", portal: true },
+  Ĝ: { name: "gun shop door", portal: true },
   Ħ: { name: "shop front", text: "A shop front. The door is open: come on in." },
   // The Julemarked (`julemarked.ts`): the gate on its own block in town, and inside, four stalls and the tree.
   [JULE_GATE_BODY]: {
@@ -216,6 +218,11 @@ export const LEGEND: Record<string, TileKind> = {
     name: "display",
     shop: "market",
     text: "A glass case. Press E to see what's on it, or to put something of yours there.",
+  },
+  Ğ: {
+    name: "gun rack",
+    shop: "guns",
+    text: "A rack with a price tag and a chain. Press E to see what's on it.",
   },
   "‡": { name: "fixture", text: "Part of the shop's fittings." },
   x: { name: "exit", portal: true },
@@ -582,6 +589,7 @@ export const MAPS: Record<MapId, GameMap> = {
     floor: "natmarked",
   }),
   "shop-market": new GameMap("shop-market", SHOPS.market.name, SHOPS.market.rows),
+  "shop-guns": new GameMap("shop-guns", SHOPS.guns.name, SHOPS.guns.rows),
   // The Julemarked's courtyard, through the gate: a walled outdoor market (`julemarked.ts`), paved with the
   // square's paving and drawn outdoors (sky, snow, weather).
   julemarked: new GameMap("julemarked", "Julemarked", julemarkedRows()),

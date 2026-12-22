@@ -1,7 +1,14 @@
 /** The pause menu: back in, what you carry, how it handles, and the way out. */
-import { GUN_IDS, GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
-import { carry, leave, resume } from "../../fps/session.ts";
+import { GUN_IDS, GUNS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
+import { CAMO_ITEMS } from "@tokenmaxxing/core/locker.ts";
+import { itemById } from "@tokenmaxxing/core/shop.ts";
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
+import { buyAtHatch, carry, dressed, leave, resume } from "../../fps/session.ts";
 import { CROSSHAIRS, FOV, fps, useFps } from "../../fps/store.ts";
+import { useHud } from "../../store.ts";
+import { isWorn, withItem } from "../lookOps.ts";
+import { ItemImage, wear } from "../Shop.tsx";
+import { Balance, useRun } from "../ui.tsx";
 import { useGunPictures } from "./pictures.ts";
 
 const KEYS: [string, string][] = [
@@ -20,13 +27,24 @@ const KEYS: [string, string][] = [
 ];
 
 export function FpsMenu() {
+  const isShop = useFps((s) => s.atHatch || !s.alive);
+  const nudged = useFps((s) => s.nudged);
   return (
-    <div className="fps-menu" role="dialog" aria-label="Paused">
+    <div className="fps-menu" role="dialog" aria-label={isShop ? "Arsenalet" : "Paused"}>
       <div className="fps-menu-main">
-        <h2>Paused</h2>
-        <p className="muted small">The others are not. Find a bush first next time.</p>
-        <button type="button" className="primary big" onClick={() => void resume()}>
-          ▶ Back in
+        <h2>{isShop ? "Arsenalet" : "Paused"}</h2>
+        <p className="muted small">
+          {isShop
+            ? `${SHOPS.guns.keeperName}: "Make it quick. They can see you."`
+            : "The others are not. Find a bush first next time."}
+        </p>
+        <button
+          key={nudged}
+          type="button"
+          className={nudged ? "primary big nudge" : "primary big"}
+          onClick={() => void resume()}
+        >
+          ▶ Back in {isShop && <kbd>E</kbd>}
         </button>
         <button type="button" onClick={leave}>
           Leave the fight
@@ -41,15 +59,18 @@ export function FpsMenu() {
         </dl>
       </div>
       <div className="fps-menu-side">
-        <Guns />
-        <Settings />
+        <Guns isShop={isShop} />
+        {isShop ? <Clothes /> : <Settings />}
       </div>
     </div>
   );
 }
 
 /** One of each kind to carry: the long gun and the sidearm. */
-function Guns() {
+function Guns({ isShop }: { isShop: boolean }) {
+  const { error, run } = useRun();
+  const wallet = useHud((s) => s.wallet);
+  const atHatch = useFps((s) => s.atHatch);
   const owned = useFps((s) => s.owned);
   const slots = useFps((s) => s.slots);
   const pictures = useGunPictures();
@@ -60,7 +81,10 @@ function Guns() {
   };
   return (
     <section>
-      <h3>What you carry</h3>
+      <h3>
+        What you carry
+        {isShop && wallet && <Balance balance={wallet.balance} />}
+      </h3>
       <div className="fps-guns">
         {GUN_IDS.filter((id) => GUNS[id].slot !== 2).map((id) => {
           const isMine = owned.includes(id);
@@ -71,18 +95,72 @@ function Guns() {
               type="button"
               className={isOn ? "on" : ""}
               aria-pressed={isOn}
-              disabled={!isMine}
+              disabled={!isMine && (!isShop || (wallet?.balance ?? 0) < GUNS[id].price)}
               title={GUNS[id].blurb}
-              onClick={() => pick(id)}
+              onClick={isMine ? () => pick(id) : run(() => buyAtHatch(itemById(gunItem(id))!))}
             >
               {pictures && <img src={pictures[id].color} alt="" />}
               <span>{GUNS[id].name}</span>
-              <small className="muted">{GUNS[id].nick}</small>
+              {isMine ? (
+                <small className="muted">{GUNS[id].nick}</small>
+              ) : (
+                <small className="price">🪙 {GUNS[id].price}</small>
+              )}
             </button>
           );
         })}
       </div>
-      <p className="muted small">You get the new one when you next come back.</p>
+      {error && <p className="error small">{error}</p>}
+      <p className="muted small">
+        {atHatch
+          ? "Yours at once, and for good. Ammunition is on the house."
+          : isShop
+            ? "In your hands when you get up."
+            : "Another one is in your hands when you next come back, or at once at Arsenalet's hatch."}
+      </p>
+    </section>
+  );
+}
+
+/** Camouflage, bought and put on in the same breath. */
+function Clothes() {
+  const { error, run } = useRun();
+  const wallet = useHud((s) => s.wallet);
+  const look = useHud((s) => s.me?.look);
+  if (!wallet || !look) return null;
+  return (
+    <section>
+      <h3>Camouflage</h3>
+      <div className="fps-guns fps-camo">
+        {CAMO_ITEMS.map((item) => {
+          const isMine = wallet.owned.includes(item.id);
+          const isOn = isWorn(item, look);
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={isOn ? "on" : ""}
+              aria-pressed={isOn}
+              disabled={!isMine && wallet.balance < item.price}
+              title={item.blurb}
+              onClick={run(async () => {
+                if (!isMine) await buyAtHatch(item);
+                await wear(withItem(item, look, isMine ? !isOn : true));
+                dressed();
+              })}
+            >
+              <ItemImage item={item} look={look} />
+              <span>{item.name}</span>
+              {isMine ? (
+                <small className="muted">{isOn ? "On" : "Yours"}</small>
+              ) : (
+                <small className="price">🪙 {item.price}</small>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {error && <p className="error small">{error}</p>}
     </section>
   );
 }

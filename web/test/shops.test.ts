@@ -41,7 +41,7 @@ test("the storefronts are five tiles wide and four deep, with a door tile in the
   const town = townMap([]);
   for (const id of SHOP_IDS) {
     const [dx, dy] = town.find(
-      { furniture: "ƒ", clothes: "Ç", barber: "Ð", pets: "ð", natmarked: "Ñ", market: "Ƭ" }[id],
+      { furniture: "ƒ", clothes: "Ç", barber: "Ð", pets: "ð", natmarked: "Ñ", market: "Ƭ", guns: "Ĝ" }[id],
     )[0]!;
     const front = objectAt(town, dx - 2, dy - 3);
     expect(front?.canvas).toBeDefined();

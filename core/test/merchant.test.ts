@@ -83,7 +83,7 @@ describe("merchant editions", () => {
     expect(parseLook({ ...base, hat: EDITION_BASE })).toEqual({ ...base, hat: EDITION_BASE });
     expect(parseLook({ ...base, glasses: EDITION_BASE + 1 })).not.toBeNull();
     expect(parseLook({ ...base, hat: EDITION_BASE - 1 })).toBeNull();
-    expect(parseLook({ ...base, hat: EDITION_BASE + 900 })).toBeNull();
+    expect(parseLook({ ...base, hat: EDITION_BASE + 99_900 })).toBeNull();
     expect(parseLook({ ...base, pet: EDITION_BASE })).toBeNull();
   });
 

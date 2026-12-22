@@ -70,6 +70,7 @@ const FIXED_ROOMS = [
   "shop-pets",
   "shop-natmarked",
   "shop-market",
+  "shop-guns",
   "julemarked",
 ] as const;
 

@@ -36,6 +36,7 @@ export function FpsHud() {
       <Say />
       {mode === "play" ? <Mine /> : <Watching />}
       <Down />
+      <Hatch />
       <Round />
       <FpsMeter />
       {(board || isOver) && !paused && <FpsBoard />}
@@ -240,6 +241,21 @@ function Down() {
       <p className="small">{left > 0 ? `Back in ${(left / 1000).toFixed(1)}` : "Getting up…"}</p>
     </div>
   );
+}
+
+/** At the gun shop's hatch; and before you own anything longer than a pistol, where that is. */
+function Hatch() {
+  const isAt = useFps((s) => s.atHatch && s.alive && !s.paused);
+  const isPoor = useFps((s) => s.mode === "play" && s.alive && s.slots[0] === null);
+  if (isAt)
+    return (
+      <p className="fps-hint">
+        <kbd>E</kbd> Arsenalet: guns and camouflage
+      </p>
+    );
+  return isPoor ? (
+    <p className="fps-hint quiet">Bigger guns at Arsenalet: the yellow square on the radar</p>
+  ) : null;
 }
 
 /** Between two rounds: who took it. */

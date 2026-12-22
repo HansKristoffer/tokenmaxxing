@@ -515,7 +515,7 @@ html.fps #stage > canvas {
   inset: 0;
   display: flex;
   flex-wrap: wrap;
-  align-content: center;
+  align-content: safe center;
   justify-content: center;
   gap: 14px;
   padding: 20px;
@@ -545,6 +545,15 @@ html.fps #stage > canvas {
 .fps-menu .big {
   padding: 10px;
   font-size: 15px;
+}
+/* Escape can't catch the mouse again (no browser lets it): it points at what can. */
+.fps-menu .big.nudge {
+  animation: fps-nudge 420ms var(--ease-pop);
+}
+@keyframes fps-nudge {
+  40% {
+    scale: 1.06;
+  }
 }
 .fps-menu dl {
   margin: 8px 0 0;
@@ -674,4 +683,54 @@ html.fps #stage > canvas {
   .fps-hud .fps-meter {
     top: 150px;
   }
+}
+
+/* MARK: Arsenalet's hatch */
+
+.fps-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 24%;
+  translate: -50% 0;
+  padding: 5px 12px;
+  border-radius: 6px;
+  background: rgba(20, 24, 34, 0.75);
+}
+.fps-hint.quiet {
+  bottom: 18px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.fps-hint kbd {
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #14181f;
+  font: inherit;
+  font-weight: 700;
+  text-shadow: none;
+}
+.fps-menu h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.fps-guns .price {
+  color: var(--accent);
+}
+.fps-camo {
+  grid-template-columns: repeat(4, 1fr);
+}
+.fps-camo .avatar {
+  height: 52px;
+}
+.avatar.gun-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+.gun-icon img {
+  max-width: 100%;
+  max-height: 100%;
 }

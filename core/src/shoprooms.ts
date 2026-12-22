@@ -1,7 +1,7 @@
 /**
  * The physical shops as rooms: Møbelhuset (furniture), Thread & Token (clothes), Figaro's (barber), the pet shop,
- * Natmarked (the night market hall where cases are sold) and Torvehallen (the market hall where players sell to
- * each other). Their plans are the 3D shops' interiors tile for tile (web/src/render3d/shops): each map is the
+ * Natmarked (the night market hall where cases are sold), Torvehallen (the market hall where players sell to
+ * each other) and Arsenalet (the gun shop). Their plans are the 3D shops' interiors tile for tile (web/src/render3d/shops): each map is the
  * interior at the world-grid inset `SHOP_INSET` (two wall rows on top, one wall column on the left), so a 3D
  * builder can generate the room from this file alone: sizes, the door, the counter, the shopkeeper's spot,
  * the seats (`c` chairs, `b` beds) and the displays (`displays` in each shop: a tile and what E on it opens).
@@ -13,8 +13,16 @@
 export const CASE_BOARD_TILE = "Ŀ";
 export const CASE_BOARD_AT: readonly [number, number] = [14, 12];
 
-export type ShopId = "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market";
-export const SHOP_IDS: readonly ShopId[] = ["furniture", "clothes", "barber", "pets", "natmarked", "market"];
+export type ShopId = "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market" | "guns";
+export const SHOP_IDS: readonly ShopId[] = [
+  "furniture",
+  "clothes",
+  "barber",
+  "pets",
+  "natmarked",
+  "market",
+  "guns",
+];
 
 /**
  * What E on a display opens in the Shop page: an item slot's tab, or one of Møbelhuset's own: `furniture`,
@@ -36,7 +44,9 @@ export type ShopTab =
   | "company"
   | "look"
   | "case"
-  | "market";
+  | "market"
+  | "gun"
+  | "camo";
 
 /** The room's own size (what the 3D room is built at), without the walls the map adds. */
 export interface ShopLayout {
@@ -74,6 +84,7 @@ export const SHOP_DOOR_CHAR: Record<ShopId, string> = {
   pets: "ð",
   natmarked: "Ñ",
   market: "Ƭ",
+  guns: "Ĝ",
 };
 /** The tile of each shop's displays inside. */
 export const SHOP_DISPLAY_CHAR: Record<ShopId, string> = {
@@ -83,12 +94,19 @@ export const SHOP_DISPLAY_CHAR: Record<ShopId, string> = {
   pets: "¥",
   natmarked: "Ŧ",
   market: "Ƙ",
+  guns: "Ğ",
 };
 /** The storefront's body in the town: 5 wide, 4 deep, the door in the middle of its bottom row. */
 export const SHOP_BODY_CHAR = "Ħ";
 
 export type ShopRoomId =
-  "shop-furniture" | "shop-clothes" | "shop-barber" | "shop-pets" | "shop-natmarked" | "shop-market";
+  | "shop-furniture"
+  | "shop-clothes"
+  | "shop-barber"
+  | "shop-pets"
+  | "shop-natmarked"
+  | "shop-market"
+  | "shop-guns";
 export const SHOP_ROOM: Record<ShopId, ShopRoomId> = {
   furniture: "shop-furniture",
   clothes: "shop-clothes",
@@ -96,6 +114,7 @@ export const SHOP_ROOM: Record<ShopId, ShopRoomId> = {
   pets: "shop-pets",
   natmarked: "shop-natmarked",
   market: "shop-market",
+  guns: "shop-guns",
 };
 
 export const shopOfRoom = (room: string): ShopId | null =>
@@ -226,6 +245,25 @@ const MARKET_ROWS: readonly string[] = [
   "WWWWWWWWWWWWWWWWWWWWWWWW",
 ];
 
+/** Which guns hang where on Arsenalet's back wall, left to right: two tiles to each. */
+export const GUN_WALL = ["revolver", "smg", "shotgun", "m4", "sniper"] as const;
+
+const GUNS_ROWS: readonly string[] = [
+  "WWWWWWWWWWWWWWWWWW",
+  "WWWWWWWWWWWWWWWWWW",
+  "W‡‡ĞĞ_ĞĞ_ĞĞ_ĞĞĞĞ‡W",
+  "W________________W",
+  "WĞ______________ĞW",
+  "WĞ____‡‡__‡‡____ĞW",
+  "W________________W",
+  "WĞ______________ĞW",
+  "W‡____¢¢¢¢¢¢____‡W",
+  "W________________W",
+  "W‡______________‡W",
+  "W_______x________W",
+  "WWWWWWWWWWWWWWWWWW",
+];
+
 export const SHOPS: Record<ShopId, ShopLayout> = {
   furniture: {
     id: "furniture",
@@ -341,6 +379,21 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     // A display is a slot: its number is its place in this list, row by row (`slotAt` in market.ts).
     displays: displaysOf(MARKET_ROWS, SHOP_DISPLAY_CHAR.market, () => "market"),
   },
+  guns: {
+    id: "guns",
+    map: SHOP_ROOM.guns,
+    name: "Arsenalet",
+    sign: "ARSENALET",
+    w: 16,
+    d: 10,
+    door: [8, 11],
+    counter: [8, 8],
+    keeper: [8, 7],
+    keeperName: "Gerda",
+    rows: GUNS_ROWS,
+    // The guns hang on the back wall, two tiles to each; what you wear with them stands down the sides.
+    displays: displaysOf(GUNS_ROWS, SHOP_DISPLAY_CHAR.guns, (_, y) => (y === 2 ? "gun" : "camo")),
+  },
 };
 
 /** What E on tile (x, y) of a shop room opens, if it is one of the shop's displays. */
@@ -366,6 +419,7 @@ export const SHOP_SELLS: Record<ShopId, string> = {
   pets: "Pets and pet gear",
   natmarked: "Cases: a key opens one, and every case has its own hats, pets, outfits and furniture inside",
   market: "Whatever other players have put on display, at the price they set",
+  guns: "Guns for FPS mode, and camouflage to wear with them",
 };
 
 /** The shop that sells an item of this slot: where `buy` must be called from. */
@@ -384,6 +438,8 @@ export function shopForSlot(slot: string): ShopId | null {
     case "pet":
     case "petwear":
       return "pets";
+    case "gun":
+      return "guns";
     default:
       return null;
   }
@@ -397,6 +453,7 @@ export const SHOP_TABS: Record<ShopId, readonly ShopTab[]> = {
   pets: ["pet", "petwear"],
   natmarked: ["case"],
   market: ["market"],
+  guns: ["gun", "camo"],
 };
 
 /** "Go to Møbelhuset to buy that." */
