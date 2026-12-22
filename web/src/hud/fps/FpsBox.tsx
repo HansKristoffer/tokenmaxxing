@@ -4,7 +4,7 @@ import { enter, watch } from "../../fps/session.ts";
 import { useFps } from "../../fps/store.ts";
 import { hasWebGL2 } from "../../settings/detect.ts";
 import { graphics } from "../../settings/graphics.ts";
-import { useHud } from "../../store.ts";
+import { hud, useHud } from "../../store.ts";
 
 export function FpsBox() {
   const n = useHud((s) => s.fps);
@@ -15,9 +15,14 @@ export function FpsBox() {
   const canPlay = can && !matchMedia("(hover: none)").matches;
   return (
     <section className="panel games-box fps-box" aria-label="Shooter">
-      <span className="plaque">
-        🎯 FPS mode<small>{n === 0 ? "nobody yet" : `${n} playing`}</small>
-      </span>
+      <button
+        type="button"
+        className="plaque"
+        title="The scoreboard"
+        onClick={() => hud.set({ panel: { kind: "fpsBoard" } })}
+      >
+        🎯 FPS mode ›<small>{n === 0 ? "nobody yet" : `${n} playing`}</small>
+      </button>
       <p className="muted small">Tabs against Spaces, all over town.</p>
       <div className="fps-box-buttons">
         {canPlay && (

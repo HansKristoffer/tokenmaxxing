@@ -105,6 +105,8 @@ export interface Outcome {
   /** Somebody came, went, died or came back: the roster is sent again. */
   rosterChanged: boolean;
   scoreChanged: boolean;
+  /** A round has just been won: by whom, each of them. */
+  won: number[] | null;
 }
 
 export class Arena {
@@ -116,6 +118,7 @@ export class Arena {
   private kills: KillNews[] = [];
   private rosterChanged = true;
   private scoreChanged = true;
+  private won: number[] | null = null;
 
   constructor(
     public solids: Solids,
@@ -373,7 +376,9 @@ export class Arena {
       kills: this.kills,
       rosterChanged: this.rosterChanged,
       scoreChanged: this.scoreChanged,
+      won: this.won,
     };
+    this.won = null;
     this.shots = [];
     this.hits = [];
     this.hurts = [];
@@ -400,6 +405,8 @@ export class Arena {
     let winner: Score["winner"] = "draw";
     if (s.tabs !== s.spaces) winner = s.tabs > s.spaces ? "tabs" : "spaces";
     this.score = { ...s, phase: "over", winner, endsAt: now + PAUSE_MS };
+    if (winner !== "draw")
+      this.won = [...this.players.values()].filter((p) => p.team === winner).map((p) => p.info.id);
     this.scoreChanged = true;
   }
 

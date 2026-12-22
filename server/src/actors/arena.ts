@@ -1,6 +1,7 @@
 /**
  * The shooter in town: carries what its players do to the rules (core/src/fps/arena.ts) and what comes of it back to
- * them and to whoever watches. It keeps nothing: a fight that stops is over, and everyone is back in the town.
+ * them and to whoever watches. A fight that stops is over, and everyone is back in the town; all it keeps is how each
+ * has done (`arena-stats.ts`), for the scoreboard.
  *
  * It costs nothing while nobody plays: the loop runs from the first one in to the last one out.
  */
@@ -17,6 +18,7 @@ import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
 import { propSolids } from "@tokenmaxxing/core/fps/props.ts";
 import { type HouseAt, type Solid, type Solids, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import { spawnSpots } from "@tokenmaxxing/core/fps/spots.ts";
+import { type BoardRow, byToday } from "@tokenmaxxing/core/fps/stats.ts";
 import {
   type FighterInfo,
   readBatch,
@@ -27,20 +29,25 @@ import {
   writeTick,
 } from "@tokenmaxxing/core/fps/wire.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
+import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { actor, UserError } from "rivetkit";
+import { db } from "rivetkit/db";
 import { RateLimiter } from "../rate-limit.ts";
 import type { Wallet } from "../town/coins.ts";
 import { festiveNow } from "../weather.ts";
+import { STATS_TABLE, Tally } from "./arena-stats.ts";
 import {
   authenticate,
   background,
   type Caller,
   type ConnParams,
   callerFrom,
+  Memo,
   main,
   requireInternal,
   requireMain,
   requireUser,
+  type TxSql,
   waitForTick,
 } from "./shared.ts";
 
@@ -50,6 +57,9 @@ const INPUTS_PER_S = 80;
 const CHANGES_PER_MIN = 30;
 /** How often the town is looked at again: a new house, a holiday's props. */
 const TOWN_CHECK_MS = 10_000;
+/** How often the numbers are written down, and how old a scoreboard may be. */
+const WRITE_MS = 5000;
+const BOARD_MS = 1000;
 /** Nothing pressed and nothing turned for this long, and you are back in the town: you hold up a side. */
 const AWAY_MS = 3 * 60_000;
 
@@ -95,6 +105,10 @@ function makeVars() {
     passing: [] as SeenShot[],
     inputs: new RateLimiter(INPUTS_PER_S, 1000),
     changes: new RateLimiter(CHANGES_PER_MIN, 60_000),
+    tally: new Tally(),
+    wroteAt: 0,
+    /** The scoreboard, for everyone who has Tab down at the same time. */
+    board: new Memo<string, BoardRow[]>({ ttlMs: BOARD_MS, max: 1 }),
     ctx: null as Ctx | null,
   };
 }
@@ -102,16 +116,19 @@ type Vars = ReturnType<typeof makeVars>;
 interface Ctx {
   client: () => Parameters<typeof main>[0];
   signal: AbortSignal;
+  db: TxSql;
 }
 
 export const arena = actor({
+  db: db({ onMigrate: (d) => d.execute(STATS_TABLE).then(() => {}) }),
   createVars: () => makeVars(),
   onCreate: (c) => requireMain(c),
   onWake: (c) => {
-    c.vars.ctx = { client: () => c.client(), signal: c.abortSignal };
+    c.vars.ctx = { client: () => c.client(), signal: c.abortSignal, db: c.db };
   },
   onSleep: async (c) => {
     await c.vars.loop;
+    await c.vars.tally.flush(c.db);
   },
   onConnect: async (c, conn) => {
     const caller = await authenticate(conn.params as ConnParams | undefined, c.client());
@@ -252,6 +269,30 @@ export const arena = actor({
       if (tab && tab.mode !== "play") c.vars.tabs.delete(connId);
     },
 
+    /** Today's players, best first, and what each has done in all. */
+    board: async (c): Promise<BoardRow[]> => {
+      requireUser(callerFrom(c.vars.callers, c.conn.id));
+      const { tally, arena: fight, board } = c.vars;
+      const day = dayKey(Date.now());
+      return board.get(day, async () => {
+        const standings = await tally.standings(c.db, day, [...(fight?.players.keys() ?? [])]);
+        const faces = await main(c.client()).town.fpsFaces(standings.map((s) => s.id));
+        return standings
+          .flatMap((s) => {
+            const face = faces.find((f) => f.id === s.id);
+            return face ? [{ ...s, ...face }] : [];
+          })
+          .sort(byToday);
+      });
+    },
+
+    /** From `town`: an account is gone, and what it did here with it. */
+    forget: async (c, userId: number): Promise<void> => {
+      requireInternal(callerFrom(c.vars.callers, c.conn.id));
+      await c.vars.tally.forget(c.db, userId);
+      c.vars.board.clear();
+    },
+
     /** The world has them somewhere else now (a game began): they are out of here. */
     drop: async (c, userId: number): Promise<void> => {
       requireInternal(callerFrom(c.vars.callers, c.conn.id));
@@ -323,6 +364,7 @@ function run(v: Vars): void {
     }
     // One more, empty: whoever is watching sees the last one go.
     if (v.arena && !ctx.signal.aborted) send(v, v.arena.tick(Date.now()), true);
+    await v.tally.flush(ctx.db);
   }).finally(() => {
     v.loop = null;
     // Somebody came in while it was stopping.
@@ -342,6 +384,10 @@ function sweep(v: Vars, ctx: Ctx, now: number): void {
       }
     void goOut(v, id);
   }
+  if (now - v.wroteAt > WRITE_MS) {
+    v.wroteAt = now;
+    void v.tally.flush(ctx.db).catch((err) => console.warn(`[arena] the scores: ${String(err)}`));
+  }
   if (now - v.townAt < TOWN_CHECK_MS) return;
   v.townAt = now;
   void main(ctx.client())
@@ -352,8 +398,20 @@ function sweep(v: Vars, ctx: Ctx, now: number): void {
     .catch((err) => console.warn(`[arena] the town: ${String(err)}`));
 }
 
+/** What a tick did for anybody's numbers. */
+function count(v: Vars, out: Outcome, now: number): void {
+  if (out.kills.length === 0 && !out.won) return;
+  const day = dayKey(now);
+  for (const k of out.kills) {
+    if (k.killer !== null) v.tally.add(day, k.killer, { kills: 1, heads: k.head ? 1 : 0 });
+    v.tally.add(day, k.victim, { deaths: 1 });
+  }
+  for (const id of out.won ?? []) v.tally.add(day, id, { wins: 1 });
+}
+
 function send(v: Vars, out: Outcome, last = false): void {
   const { tick } = out;
+  count(v, out, tick.t);
   const wire = writeTick(tick);
   v.passing.push(...tick.shots);
   const isTownsTurn = last || v.ticks % TOWN_EVERY === 0;

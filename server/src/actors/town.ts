@@ -1888,6 +1888,7 @@ export const town = actor({
       // Out of the world with their drops; what others dropped in their office goes back to them.
       await giveBack(c.db, await main(client).world.removePlayer(user.id));
       await client.player.get([String(user.id)], internal).close();
+      await main(client).arena.forget(user.id);
     },
 
     adminRenameCompany: async (c, companyId: unknown, rawName: unknown): Promise<void> => {
@@ -1935,6 +1936,12 @@ export const town = actor({
         () => new UserError("Unknown player.", { code: "not_found" }),
       );
       return { info: { id, name, look, level, companyId }, guns: await gunsOf(c.db, userId) };
+    },
+
+    /** From `arena`: the names and faces on its scoreboard. */
+    fpsFaces: async (c, ids: number[]): Promise<Pick<PlayerCore, "id" | "name" | "look">[]> => {
+      requireInternal(callerOf(c));
+      return (await playerCores(c.db, ids)).map(({ id, name, look }) => ({ id, name, look }));
     },
 
     /** From `arena`: somebody at the gun shop's hatch, in the middle of a fight, buys what the shop sells. */
