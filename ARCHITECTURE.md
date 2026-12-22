@@ -190,8 +190,9 @@ events can't double count.
 
 ### `arena`: the shooter
 
-Carries what the fighters press to the rules (`core/src/fps/arena.ts`) and what comes of it back. It keeps nothing: its
-loop runs from the first one in to the last one out. `world` lends it a player (`fpsEnter`: state `fps`, off seats and
+Carries what the fighters press to the rules (`core/src/fps/arena.ts`) and what comes of it back. Its loop runs from the
+first one in to the last one out. All it keeps is the scoreboard's numbers, a row a player a day (`arena-stats.ts`),
+counted in memory and written every few seconds. `world` lends it a player (`fpsEnter`: state `fps`, off seats and
 out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). See _The shooter_.
 
 ## The client

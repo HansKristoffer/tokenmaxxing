@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { GUNS, type Slot } from "@tokenmaxxing/core/fps/guns.ts";
+import { noStats } from "@tokenmaxxing/core/fps/stats.ts";
 import type { HitNews, KillNews, Tick, Truth } from "@tokenmaxxing/core/fps/wire.ts";
 import { type FighterInfo, readTick, writeBatch } from "@tokenmaxxing/core/fps/wire.ts";
 import { CAMO_BASE } from "@tokenmaxxing/core/locker.ts";
@@ -136,5 +137,29 @@ describe("the shooter", () => {
     const again = await g.conn.enter(["m4"]);
     expect(again.guns).toEqual(["m4", "pistol", "knife"]);
     await g.conn.leave();
+  });
+
+  test("the scoreboard has today's best first with all they ever did, and nothing of who is deleted", async () => {
+    const a = await gunner("fs");
+    const b = await gunner("fv");
+    await a.conn.enter([]);
+    await b.conn.enter([]);
+    // Nothing done yet, but there: on the board, at nought.
+    const early = await a.conn.board();
+    expect(early.find((r) => r.id === a.userId)).toMatchObject({
+      name: a.name,
+      today: noStats(),
+      ever: noStats(),
+    });
+    expect(early.map((r) => r.today.kills)).toEqual(early.map((r) => r.today.kills).sort((x, y) => y - x));
+    await a.conn.leave();
+    await b.conn.leave();
+    // Whoever only looked in is not on it for good.
+    await Bun.sleep(1100);
+    expect((await b.conn.board()).some((r) => r.id === a.userId)).toBe(false);
+    await a.world.conn.dispose();
+    await a.conn.dispose();
+    await admin().adminDeleteUser(a.userId);
+    expect((await b.conn.board()).some((r) => r.id === a.userId)).toBe(false);
   });
 });

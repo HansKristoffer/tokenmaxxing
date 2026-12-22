@@ -23,7 +23,7 @@ import {
 } from "@tokenmaxxing/core/fps/wire.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
-import type { FpsEntry, FpsTown, FpsWelcome } from "@tokenmaxxing/server/registry";
+import type { BoardRow, FpsEntry, FpsTown, FpsWelcome } from "@tokenmaxxing/server/registry";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
 import { type ArenaConn, openArena, refreshMe } from "../net.ts";
@@ -302,6 +302,17 @@ export async function buyAtHatch(item: Item): Promise<void> {
   if (item.slot !== "gun") return void refreshMe();
   const id = GUN_IDS[item.index]!;
   await carry([id, ...guns.filter((g): g is GunId => g !== null && GUNS[g].slot !== GUNS[id].slot)]);
+}
+
+/** The scoreboard as it stands. Over the open line, or one opened to ask. */
+export async function readBoard(): Promise<BoardRow[]> {
+  if (line) return line.board();
+  const c = openArena();
+  try {
+    return await c.board();
+  } finally {
+    void c.dispose();
+  }
 }
 
 /** You have changed clothes: the others are told. */

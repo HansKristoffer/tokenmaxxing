@@ -25,6 +25,8 @@ export const FIRST_VISIT_KEY = "tokenmaxxing.pickedCompany";
 
 export type Panel =
   | { kind: "leaderboard" }
+  /** The shooter's scoreboard (`hud/fps/FpsBoard.tsx`). */
+  | { kind: "fpsBoard" }
   /** `focus: "capy"`: my own card at its Capy field (the app menu's Connect Capy…). */
   | { kind: "card"; userId: number; focus?: "capy" }
   | { kind: "companyCard"; companyId: number }

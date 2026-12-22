@@ -462,51 +462,87 @@ html.fps #stage > canvas {
   left: 50%;
   top: 150px;
   translate: -50% 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 180px);
+  overflow: auto;
   padding: 14px;
   border-radius: 10px;
-  background: rgba(20, 24, 34, 0.9);
+  background: rgba(20, 24, 34, 0.92);
+  text-shadow: none;
   animation: fade-in 80ms;
 }
-.fps-board table {
-  width: 330px;
+:is(.fps-board, .fps-board-page) table {
+  width: 100%;
   border-collapse: collapse;
+  white-space: nowrap;
 }
-.fps-board caption {
-  padding: 4px 8px;
-  font-weight: 700;
-  text-align: left;
-  color: #14181f;
-  text-shadow: none;
-  background: var(--team);
-  border-radius: 4px 4px 0 0;
-}
-.fps-board caption strong {
-  float: right;
-}
-.fps-board th {
+:is(.fps-board, .fps-board-page) th {
   font-size: 11px;
   font-weight: 500;
   color: var(--muted);
 }
-.fps-board :is(th, td) {
-  padding: 3px 8px;
+:is(.fps-board, .fps-board-page) th[scope="colgroup"] {
+  padding-bottom: 0;
+  text-align: center;
+  font-weight: 700;
+  color: var(--text);
+}
+:is(.fps-board, .fps-board-page) :is(th, td) {
+  padding: 3px 7px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.fps-board :is(th, td):first-child {
+:is(.fps-board, .fps-board-page) :is(th, td):nth-child(2) {
   text-align: left;
 }
-.fps-board td canvas,
-.fps-board td img {
+:is(.fps-board, .fps-board-page) tbody td:nth-child(2) {
+  border-left: 3px solid var(--team);
+}
+:is(.fps-board, .fps-board-page) :is(th, td).first {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+:is(.fps-board, .fps-board-page) td.strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent);
+}
+:is(.fps-board, .fps-board-page) td :is(canvas, img) {
   vertical-align: middle;
 }
-.fps-board tr.me {
+:is(.fps-board, .fps-board-page) tbody tr + tr {
+  border-top: 1px solid var(--line);
+}
+:is(.fps-board, .fps-board-page) tr.me {
   background: rgba(255, 255, 255, 0.12);
 }
-.fps-board tr.dead td {
+.fps-board-page {
+  overflow-x: auto;
+}
+.fps-board-round {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.fps-board-round > div {
+  padding: 5px 10px;
+  border-radius: 5px;
+  border-top: 3px solid var(--team);
+  background: rgba(255, 255, 255, 0.05);
+}
+.fps-board-round ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fps-board-round li span {
+  color: var(--muted);
+}
+.fps-board-round .dead {
   opacity: 0.45;
 }
 

@@ -30,6 +30,7 @@ import { CompanyPanel } from "./CompanyPanel.tsx";
 import { CompanyShop } from "./CompanyShop.tsx";
 import { FestiveAccent, useFestiveNews } from "./Festive.tsx";
 import { Fishing } from "./Fishing.tsx";
+import { FpsBoardPanel } from "./fps/FpsBoard.tsx";
 import { FpsBox } from "./fps/FpsBox.tsx";
 import { FpsHud } from "./fps/FpsHud.tsx";
 import { FpsMeter, GraphicsPanel, GraphicsToast } from "./Graphics.tsx";
@@ -515,6 +516,7 @@ function panelOf(panel: PanelState | null, inMyOffice: boolean) {
     marketSlot: (p) => <MarketSlot slot={p.slot} />,
     rouletteWatch: () => <RouletteWatch />,
     pokerWatch: () => <PokerWatch />,
+    fpsBoard: () => <FpsBoardPanel />,
     menu: () => (
       <Modal title="Menu">
         <nav className="menu">

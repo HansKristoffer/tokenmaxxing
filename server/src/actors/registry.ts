@@ -47,6 +47,7 @@ export const registry = setup({
   shutdown: { gracePeriodMs: 5_000, disableSignalHandlers: true },
 });
 
+export type { BoardRow } from "@tokenmaxxing/core/fps/stats.ts";
 export type { FpsEntry, FpsTown, FpsWelcome } from "./arena.ts";
 export type { DeviceInfo } from "./player.ts";
 export type {
