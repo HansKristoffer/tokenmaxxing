@@ -53,6 +53,62 @@ const seek = (page, foe) =>
     foe,
   );
 
+/** How far `page` turns by itself in a moment, in radians. */
+const drifts = (page) =>
+  run(page, async () => {
+    const { controls } = window.__tm.fps;
+    let was = controls.yaw;
+    let sum = 0;
+    const from = performance.now();
+    while (performance.now() - from < 400) {
+      await new Promise(requestAnimationFrame);
+      const by = controls.yaw - was;
+      sum += Math.abs(Math.atan2(Math.sin(by), Math.cos(by)));
+      was = controls.yaw;
+    }
+    return sum;
+  });
+
+/** In a window that keeps its mouse to itself, as the Mac app's does. `page` can't have had it caught before. */
+async function playLoose(page) {
+  await run(page, () => {
+    const ask = Element.prototype.requestPointerLock;
+    window.__refuses = true;
+    Element.prototype.requestPointerLock = function (options) {
+      return window.__refuses
+        ? Promise.reject(new DOMException("No.", "NotAllowedError"))
+        : ask.call(this, options);
+    };
+  });
+  check("in without the mouse caught", await goIn(page));
+  await blind(page, true);
+  const { width, height } = page.viewportSize();
+  const [mid, y] = [width / 2, height / 2];
+  await page.mouse.move(mid, y);
+  check("a loose mouse in the middle turns nobody", (await drifts(page)) === 0);
+  await page.mouse.move(width - 10, y);
+  check("at the edge it goes on turning", (await drifts(page)) > 0.3);
+  await page.mouse.move(width + 400, y);
+  check("out of the window it doesn't", (await drifts(page)) === 0);
+  await page.mouse.move(mid, y);
+  await page.mouse.down();
+  await page.mouse.move(width + 1500, y);
+  check("nor with a button held", (await drifts(page)) === 0);
+  await page.mouse.up();
+  await page.mouse.move(width - 10, y);
+  await run(page, () => {
+    window.__refuses = false;
+  });
+  await page.mouse.down();
+  await page.mouse.up();
+  const isCaught = () => !!document.pointerLockElement && !window.__tm.fps.store.get().loose;
+  check("a click catches it once it can be", await until(page, isCaught));
+  check("and it turns nobody from where it was", (await drifts(page)) === 0);
+  await blind(page, false);
+  await run(page, () => document.exitPointerLock());
+  await page.click("text=Leave the fight");
+}
+
 const [a, b, c] = await Promise.all([
   open("medium", "ann", SMALL),
   open("medium", "bob", SMALL),
@@ -156,6 +212,7 @@ try {
   await c.screenshot({ path: `${OUT}/watching.png` });
   await c.click("text=Back to town");
   check("and is back in the flat one after", await until(c, () => window.__tm.perf.renderer === "2d"));
+  await playLoose(c);
 
   await run(a, () => {
     clearInterval(window.__seek);
