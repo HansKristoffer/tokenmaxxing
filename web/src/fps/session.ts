@@ -9,6 +9,7 @@ import { aimOf, type Command, PITCH_MAX } from "@tokenmaxxing/core/fps/fighter.t
 import { FREE_GUNS, GUN_IDS, GUNS, type GunId, type Loadout } from "@tokenmaxxing/core/fps/guns.ts";
 import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
 import { castPerson, castTown, lookOf as rayOf } from "@tokenmaxxing/core/fps/rays.ts";
+import type { Royale } from "@tokenmaxxing/core/fps/royale.ts";
 import { type Solids, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import {
   type FighterInfo,
@@ -85,6 +86,12 @@ let drawnAt = 0;
 let gunShown: GunId | null = null;
 /** Watching: since when there is nobody to see through. */
 let emptySince = 0;
+/** Out of a Battle Royale, or too late for it: looking over the others' shoulders until it is over. */
+let lookingOn = false;
+/** Just put down somewhere new: which way to look is worked out with the next word of where. */
+let isDropped = false;
+/** How long the picture stays where you fell before it goes on to somebody else. */
+const FALL_FOR_MS = 2800;
 
 const newHands = (): Hands => ({
   gun: "pistol",
@@ -116,6 +123,7 @@ function openLine(): ArenaConn {
   });
   c.on("roster", (r: FighterInfo[]) => setRoster(r));
   c.on("score", (s: Score) => fps.set({ score: s }));
+  c.on("royale", (r: Royale | null) => onRoyale(r));
   c.on("town", (t: FpsTown) => buildTown(t));
   c.on("kill", (k: KillNews) => onKill(k));
   c.on("hit", (h: HitNews) => onHit(h));
@@ -160,7 +168,40 @@ function buildTown(t: FpsTown): void {
 function welcome(w: FpsWelcome): void {
   buildTown(w);
   setRoster(w.roster);
-  fps.set({ score: w.score, skew: w.now - Date.now() });
+  fps.set({ score: w.score, royale: w.royale, skew: w.now - Date.now() });
+}
+
+function onRoyale(r: Royale | null): void {
+  const was = fps.get().royale;
+  fps.set({ royale: r });
+  if (r?.phase === "on" && was?.phase !== "on") {
+    sounds.horn();
+    // Put down somewhere new, all of you: nothing of before is worth keeping.
+    fell = null;
+    lookingOn = false;
+    isDropped = true;
+    fps.set({ killedBy: null, feed: [], watching: null, place: null });
+  }
+  if (r?.phase === "over" && was?.phase === "on") sounds.horn();
+}
+
+/** The Battle Royale is on, or its winner is being cheered: no sides, no coming back. */
+export const isRoyale = (): boolean => (fps.get().royale?.phase ?? "soon") !== "soon";
+
+/** The last seconds before it begins, out loud. */
+let ticked = 0;
+function countDown(): void {
+  const { royale, skew } = fps.get();
+  if (royale?.phase !== "soon") return;
+  const left = Math.ceil((royale.startsAt - Date.now() - skew) / 1000);
+  if (left > 0 && left <= 5 && left !== ticked) sounds.tick();
+  ticked = left;
+}
+
+/** Calls a Battle Royale. Whoever isn't in the shooter goes in first. Call it from a click. */
+export async function callRoyale(): Promise<void> {
+  if (fps.get().mode !== "play") await enter();
+  if (lineMode === "play") await line?.royale().catch((e) => hud.set({ dialog: errorText(e) }));
 }
 
 // MARK: In and out
@@ -340,7 +381,7 @@ async function look(mode: "close" | "town"): Promise<void> {
 }
 
 function nextToWatch(step: 1 | -1): void {
-  const ids = [...others.ghosts.keys()].sort((a, b) => a - b);
+  const ids = [...others.ghosts.keys()].filter((id) => id !== world.selfId).sort((a, b) => a - b);
   if (ids.length === 0) return;
   const at = ids.indexOf(fps.get().watching ?? -1);
   fps.set({ watching: ids[(at + step + ids.length) % ids.length]! });
@@ -360,7 +401,8 @@ function settle(t: Truth): void {
     const { ping } = fps.get();
     fps.set({ ping: Math.round(ping ? ping + (now - sent - ping) * 0.1 : now - sent) });
   }
-  if ((!wasAlive || !wasPlaced) && me.alive) {
+  if ((!wasAlive || !wasPlaced || isDropped) && me.alive) {
+    isDropped = false;
     // Back on your feet: look into the town, not at the nearest hedge.
     fell = null;
     hands = newHands();
@@ -404,11 +446,15 @@ function onKill(k: KillNews): void {
     yaw: controls.yaw,
     pitch: controls.pitch,
   };
+  const { royale } = fps.get();
   fps.set({
     alive: false,
     hp: 0,
+    // Everyone still at it, and you were the last to go of the rest.
+    place: isRoyale() && royale ? royale.alive : null,
+    watching: k.killer,
     backAt: performance.now() + 3000,
-    killedBy: k.killer === null ? null : { id: k.killer, gun: k.gun, head: k.head },
+    killedBy: { id: k.killer, gun: k.gun, head: k.head },
   });
   sounds.died();
 }
@@ -422,9 +468,12 @@ function onHurt(h: HurtNews): void {
   if (!me) return;
   const { body } = me.fighter;
   // Which way it came from, as you look: 0 ahead, positive to the left.
-  const angle = Math.atan2(h.x - body.x, h.z - body.z) - controls.yaw;
-  head.flinch(angle, Math.min(1, 0.35 + h.damage / 60));
-  live.hurts.push({ angle, damage: h.damage });
+  // The circle has no side it comes from.
+  if (h.by !== null) {
+    const angle = Math.atan2(h.x - body.x, h.z - body.z) - controls.yaw;
+    head.flinch(angle, Math.min(1, 0.35 + h.damage / 60));
+    live.hurts.push({ angle, damage: h.damage });
+  }
   fps.set({ hp: h.hp });
   sounds.hurt(h.damage);
 }
@@ -455,6 +504,7 @@ export function fpsFrame(now: number): boolean {
   if (live.shots.length > 60) live.shots.length = 0;
   if (live.falls.length > 20) live.falls.length = 0;
   if (mode === "off") return entering;
+  countDown();
   if (pace.push(dt, now)) graphics.setRuntime({ scaleMul: pace.scale });
   if (mode === "play") play(now, dt);
   else overShoulder(now, dt);
@@ -540,9 +590,12 @@ function play(now: number, dt: number): void {
 
   const { arms, body } = p.fighter;
   if (!p.alive || fell) {
-    lying(now);
+    lookingOn = !p.alive && isRoyale() && (!fell || now - fell.at > FALL_FOR_MS);
+    if (lookingOn) overShoulder(now, dt);
+    else lying(now);
     return;
   }
+  lookingOn = false;
   const swing = p.swing(clock.share);
   const eye = p.eye(clock.share, dt);
   const gun = GUNS[gunNow(p)];
@@ -623,7 +676,7 @@ function fired(
     let at = wall?.at ?? reach;
     let met: SeenShot["ends"][number]["met"] = wall?.stuff ?? "sky";
     for (const g of others.ghosts.values()) {
-      if (g.id === world.selfId || live.teams.get(g.id) === live.myTeam) continue;
+      if (g.id === world.selfId || (!isRoyale() && live.teams.get(g.id) === live.myTeam)) continue;
       const hit = castPerson(ray, g, at);
       if (hit) [at, met] = [hit.at, "person"];
     }
@@ -642,7 +695,7 @@ function lying(now: number): void {
   const t = Math.min(1, (now - fell.at) / 650);
   const sink = 1 - (1 - t) ** 3;
   const by = fps.get().killedBy;
-  const killer = by ? others.ghosts.get(by.id) : undefined;
+  const killer = by?.id == null ? undefined : others.ghosts.get(by.id);
   if (killer) {
     const [dx, dz] = [killer.x - fell.x, killer.z - fell.z];
     let turn = (Math.atan2(dx, dz) - fell.yaw) % (Math.PI * 2);
@@ -712,7 +765,7 @@ function overShoulder(now: number, dt: number): void {
     empty: false,
   } satisfies Partial<Hands>);
   live.hands = live.scoped ? null : hands;
-  fps.set({ gun: g.gun, alive: true, scoped: live.scoped, reloading: g.reloading });
+  fps.set({ gun: g.gun, alive: fps.get().mode === "watch", scoped: live.scoped, reloading: g.reloading });
 }
 
 // MARK: Keys
@@ -737,6 +790,7 @@ export function startFps(host: HTMLElement): void {
       release();
       hud.set((s) => ({ chatFocus: s.chatFocus + 1 }));
     },
+    looksOn: () => fps.get().mode === "watch" || lookingOn,
     next: nextToWatch,
     use: () => {
       if (fps.get().paused) void resume();

@@ -6,6 +6,7 @@
 import { isRecord, isTruthy, typedKeys } from "hanzio";
 import { julemarkedOn } from "./december.ts";
 import type { Angling, Landing } from "./fishing.ts";
+import type { RoyaleNews } from "./fps/royale.ts";
 import type { Seat, Spot } from "./games/gather.ts";
 import type { BoardRow, GameId } from "./games/types.ts";
 import { JULE_GATE_DOOR } from "./julemarked.ts";
@@ -527,6 +528,8 @@ export interface Snapshot {
   raiders: Raiders | null;
   /** How many are in the shooter, for the box at the side; later changes arrive as the `fps` event. */
   fps: number;
+  /** The Battle Royale that is coming, on, or just over in it; later news arrives as the `royale` event. */
+  royale: RoyaleNews | null;
 }
 
 /** A game on show in town: where its table (or arena) is, who's at it, and how it's going. */

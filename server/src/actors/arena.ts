@@ -16,6 +16,7 @@ import {
 } from "@tokenmaxxing/core/fps/guns.ts";
 import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
 import { propSolids } from "@tokenmaxxing/core/fps/props.ts";
+import type { Royale, RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import { type HouseAt, type Solid, type Solids, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import { spawnSpots } from "@tokenmaxxing/core/fps/spots.ts";
 import { type BoardRow, byToday } from "@tokenmaxxing/core/fps/stats.ts";
@@ -82,6 +83,7 @@ export interface FpsWelcome extends FpsTown {
   now: number;
   roster: FighterInfo[];
   score: Score;
+  royale: Royale | null;
 }
 export interface FpsEntry extends FpsWelcome {
   guns: Loadout;
@@ -107,6 +109,8 @@ function makeVars() {
     changes: new RateLimiter(CHANGES_PER_MIN, 60_000),
     tally: new Tally(),
     wroteAt: 0,
+    /** The last of a Battle Royale the town was told, as it was sent. */
+    told: "null",
     /** The scoreboard, for everyone who has Tab down at the same time. */
     board: new Memo<string, BoardRow[]>({ ttlMs: BOARD_MS, max: 1 }),
     ctx: null as Ctx | null,
@@ -269,6 +273,20 @@ export const arena = actor({
       if (tab && tab.mode !== "play") c.vars.tabs.delete(connId);
     },
 
+    /**
+     * Calls a Battle Royale: whoever is in the shooter when its time is up is in it. Only from inside, so whoever calls
+     * one is there. False when there is one already.
+     */
+    royale: async (c): Promise<boolean> => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const p = v.arena?.players.get(userId);
+      if (!p || !v.arena) throw new UserError("Come and play first.", { code: "gone" });
+      if (!v.changes.take(String(userId), Date.now()))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      return v.arena.callRoyale(userId, Date.now());
+    },
+
     /** Today's players, best first, and what each has done in all. */
     board: async (c): Promise<BoardRow[]> => {
       requireUser(callerFrom(c.vars.callers, c.conn.id));
@@ -315,6 +333,7 @@ const welcome = (v: Vars, fight: Arena): FpsWelcome => ({
   now: Date.now(),
   roster: fight.roster(),
   score: fight.score,
+  royale: fight.royale,
 });
 
 /** Out of the arena, and told to the world, which puts them back on their feet. */
@@ -363,7 +382,12 @@ function run(v: Vars): void {
       if (++v.ticks % 30 === 0) sweep(v, ctx, now);
     }
     // One more, empty: whoever is watching sees the last one go.
-    if (v.arena && !ctx.signal.aborted) send(v, v.arena.tick(Date.now()), true);
+    if (v.arena && !ctx.signal.aborted) {
+      // With nobody in it there is no battle to come, either.
+      if (v.arena.players.size === 0 && v.arena.royale) v.arena.royale = null;
+      send(v, v.arena.tick(Date.now()), true);
+      tellTown(v);
+    }
     await v.tally.flush(ctx.db);
   }).finally(() => {
     v.loop = null;
@@ -375,7 +399,8 @@ function run(v: Vars): void {
 /** About once a second: who has fallen asleep at the keys, and whether the town is still the same. */
 function sweep(v: Vars, ctx: Ctx, now: number): void {
   for (const p of v.arena?.players.values() ?? []) {
-    if (now - p.stirredAt < AWAY_MS) continue;
+    // Looking on after a Battle Royale took them, there is nothing to press.
+    if (now - p.stirredAt < AWAY_MS || (v.arena?.isRoyale && !p.alive)) continue;
     const { id } = p.info;
     for (const t of v.tabs.values())
       if (t.userId === id && t.mode === "play") {
@@ -398,20 +423,43 @@ function sweep(v: Vars, ctx: Ctx, now: number): void {
     .catch((err) => console.warn(`[arena] the town: ${String(err)}`));
 }
 
+/** The whole town hears that a Battle Royale is coming, how many are left in it, and that it is over. */
+function tellTown(v: Vars): void {
+  const r = v.arena?.royale;
+  const news: RoyaleNews | null = r
+    ? {
+        phase: r.phase,
+        by:
+          v.arena?.players.get(r.phase === "over" && r.winner !== null ? r.winner : r.by)?.info.name ??
+          "Somebody",
+        startsAt: r.startsAt,
+        alive: r.alive,
+      }
+    : null;
+  const said = JSON.stringify(news);
+  if (!v.ctx || said === v.told) return;
+  v.told = said;
+  void main(v.ctx.client())
+    .world.fpsRoyale(news)
+    .catch((err) => console.warn(`[arena] the royale: ${String(err)}`));
+}
+
 /** What a tick did for anybody's numbers. */
 function count(v: Vars, out: Outcome, now: number): void {
-  if (out.kills.length === 0 && !out.won) return;
+  if (out.kills.length === 0 && !out.won && out.crowned === null) return;
   const day = dayKey(now);
   for (const k of out.kills) {
     if (k.killer !== null) v.tally.add(day, k.killer, { kills: 1, heads: k.head ? 1 : 0 });
     v.tally.add(day, k.victim, { deaths: 1 });
   }
   for (const id of out.won ?? []) v.tally.add(day, id, { wins: 1 });
+  if (out.crowned !== null) v.tally.add(day, out.crowned, { royales: 1 });
 }
 
 function send(v: Vars, out: Outcome, last = false): void {
   const { tick } = out;
   count(v, out, tick.t);
+  if (out.royaleChanged) tellTown(v);
   const wire = writeTick(tick);
   v.passing.push(...tick.shots);
   const isTownsTurn = last || v.ticks % TOWN_EVERY === 0;
@@ -432,6 +480,7 @@ function send(v: Vars, out: Outcome, last = false): void {
       conn.send("tick", wire, truths.get(userId));
     else conn.send("tick", wire);
     if (roster) conn.send("roster", roster);
+    if (out.royaleChanged) conn.send("royale", v.arena?.royale ?? null);
     if (mode === "town") continue;
     if (out.scoreChanged) conn.send("score", v.arena?.score);
     for (const k of out.kills) conn.send("kill", k);

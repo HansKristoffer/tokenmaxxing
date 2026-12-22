@@ -142,6 +142,7 @@ export function loadSnapshot(s: Snapshot): void {
     room: s.room,
     occupancy: s.occupancy,
     fps: s.fps,
+    royale: s.royale,
     weather: s.weather,
     seasonDay: s.seasonDay ?? null,
     festivePin: s.festivePin ?? null,

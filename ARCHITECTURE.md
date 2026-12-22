@@ -335,6 +335,11 @@ they are not in the arena at all.
   never goes into a wall, `Fighters3D` everybody else, `Shots3D` what a bullet leaves behind. The composite has a second
   build for a perspective camera (`PERSPECTIVE` in `engine/post.ts`): water, mist and haze are worked out along each
   pixel's own line of sight. The still shadows are drawn once for the whole town, not in a box that follows you.
+- **A Battle Royale** (`core/src/fps/royale.ts`) is the same arena with no sides, one life and a circle: anybody calls it
+  from the side box or the pause menu, whoever is in the shooter when `LOBBY_MS` is up is in it, and the usual rounds
+  start over when it is done. The circles are worked out from the last one backwards, so the next always lies inside the
+  one before and the end is somewhere one can stand. Clients are told the ring that is and the one that comes, never the
+  rest. The town hears of it through `world` (`fpsRoyale`).
 - **It never leaves 3D in the middle of a fight**: while you play, `graphics.runtime.shooter` holds the tier at Medium or
   above, and `fps/pace.ts` draws fewer pixels instead.
 - **What stops a bullet is what you see**: a tree stands where `trunkAt` says in both. Change the size of a building or a

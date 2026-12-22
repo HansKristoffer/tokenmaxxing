@@ -13,6 +13,7 @@ import type { Overlay } from "../engine/overlay.ts";
 import type { Viewpoint } from "../engine/stage3d.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
 import type { RoomView } from "../rooms/rooms.ts";
+import { Circle3D } from "./circle3d.ts";
 import { Fighters3D } from "./fighters3d.ts";
 import { Hands3D } from "./hands3d.ts";
 import { Shots3D } from "./shots3d.ts";
@@ -34,6 +35,7 @@ export class Eyes3D implements Viewpoint {
   readonly fighters: Fighters3D;
   private readonly hands = new Hands3D();
   private readonly shots = new Shots3D();
+  private readonly circle = new Circle3D();
   private readonly shot: FirstPersonShot = { hands: null, shadowReach: SHADOW_REACH };
   private readonly from = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
@@ -53,15 +55,16 @@ export class Eyes3D implements Viewpoint {
 
   /** Anything of the shooter's to draw in the town at all. */
   get isBusy(): boolean {
-    return live.ghosts.size > 0 || live.shots.length > 0 || live.falls.length > 0 || this.isOn;
+    const isRoyale = fps.get().royale !== null;
+    return live.ghosts.size > 0 || live.shots.length > 0 || live.falls.length > 0 || isRoyale || this.isOn;
   }
 
   mount(scene: THREE.Scene): void {
-    scene.add(this.fighters.group, this.shots.group, this.hands.group);
+    scene.add(this.fighters.group, this.shots.group, this.hands.group, this.circle.group);
   }
 
   unmount(): void {
-    for (const g of [this.fighters.group, this.shots.group, this.hands.group]) g.removeFromParent();
+    for (const o of [this.fighters, this.shots, this.hands, this.circle]) o.group.removeFromParent();
   }
 
   /** Which way the camera is from what it looks at, along the ground: for the walls that lower, and there are none. */
@@ -103,6 +106,8 @@ export class Eyes3D implements Viewpoint {
   ): FirstPersonShot | null {
     const isOn = this.isOn;
     this.fighters.update(now, dt, offset, camera, isOn);
+    const { royale, skew } = fps.get();
+    this.circle.update(royale, Date.now() + skew, now, offset, camera.position);
     if (isOn) this.handle(now, dt, size, calm);
     for (const s of live.shots) {
       const isMine = isOn && (s.mine || s.id === live.through);
@@ -178,6 +183,7 @@ export class Eyes3D implements Viewpoint {
     this.unmount();
     this.fighters.dispose();
     this.shots.dispose();
+    this.circle.dispose();
   }
 }
 

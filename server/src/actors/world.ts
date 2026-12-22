@@ -27,6 +27,7 @@ import {
   type ReelReply,
   rollCatch,
 } from "@tokenmaxxing/core/fishing.ts";
+import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import type { HouseAt } from "@tokenmaxxing/core/fps/solids.ts";
 import {
   findSpot,
@@ -492,6 +493,8 @@ async function makeVars(d: TxSql) {
     occupancy: "",
     /** How many are in the shooter, as last sent. */
     fpsCount: 0,
+    /** The Battle Royale the arena last told of. */
+    royale: null as RoyaleNews | null,
     /** The last `houses` sent to town, as JSON. */
     houses: "",
     /** Someone in a house moved, changed or left since then: `houses` is worked out again. */
@@ -1599,6 +1602,13 @@ export const world = actor({
       v.lastInput.set(userId, Date.now());
       v.dirty.add(p.id);
       sendFpsCount(c);
+    },
+
+    /** From `arena`: a Battle Royale is coming, is on, or is over (null: there is none). Everyone is told. */
+    fpsRoyale: (c, news: RoyaleNews | null): void => {
+      requireInternal(callerOf(c));
+      c.vars.royale = news;
+      c.broadcast("royale", news);
     },
 
     /** The houses as they stand now: the arena asks now and then, for a new one is a new wall. */
@@ -3201,6 +3211,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     doors: companyId === null ? [] : doorsOf(s, companyId),
     drops: dropsIn(room),
     fps: inFps(s, online),
+    royale: v.royale,
     weather,
     ...(SEASON_PIN === null ? {} : { seasonDay: SEASON_PIN }),
     ...(THEME_PIN === null ? {} : { festivePin: THEME_PIN }),

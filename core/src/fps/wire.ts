@@ -213,7 +213,8 @@ export interface HitNews {
   z: number;
 }
 export interface HurtNews {
-  by: number;
+  /** Null: the circle. */
+  by: number | null;
   damage: number;
   hp: number;
   /** Where it came from, for the mark at the edge of the picture. */

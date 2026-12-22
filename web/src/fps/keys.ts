@@ -55,7 +55,9 @@ export interface KeyHooks {
   chat(): void;
   /** E: whatever is in front of you. */
   use(): void;
-  /** Watching: the next one along, or the other way. */
+  /** Looking on: watching, or out of a Battle Royale. Clicks and arrows then go from one to the next. */
+  looksOn(): boolean;
+  /** The next one along, or the other way. */
   next(step: 1 | -1): void;
 }
 
@@ -138,7 +140,7 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
       if (e.code === "KeyE" && !e.repeat && !(e.target instanceof HTMLSelectElement)) hooks.use();
       return;
     }
-    if (fps.get().mode === "watch") {
+    if (hooks.looksOn()) {
       keep(e);
       if (!e.repeat && (e.code === "Space" || e.code === "KeyD" || e.code === "ArrowRight")) hooks.next(1);
       else if (!e.repeat && (e.code === "KeyA" || e.code === "ArrowLeft")) hooks.next(-1);
@@ -177,7 +179,7 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
   on<MouseEvent>(stage, "mousedown", (e) => {
     if (!hooks.active()) return;
     keep(e);
-    if (fps.get().mode === "watch") return hooks.next(e.button === 2 ? -1 : 1);
+    if (hooks.looksOn()) return hooks.next(e.button === 2 ? -1 : 1);
     if (e.button === 0) press(KEY.fire);
     if (e.button !== 2) return;
     if (fps.get().settings.holdAim) press(KEY.aim);

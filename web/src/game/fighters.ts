@@ -3,6 +3,7 @@
  * where they shoot. The arena says where they are (`fps/live.ts`), not the world.
  */
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import { circleAt } from "@tokenmaxxing/core/fps/royale.ts";
 import type { FighterInfo } from "@tokenmaxxing/core/fps/wire.ts";
 import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "../art/characters.ts";
@@ -108,6 +109,36 @@ export function drawFighters(f: Frame): void {
     });
     const [sx, sy] = f.toScreen(px + 8, top - 1);
     labels.push(() => pill(g, sx, sy, info.name, dpr, TEAM_COLOR[info.team], C.ink));
+  }
+
+  const { royale, skew } = fps.get();
+  if (royale?.ring && royale.phase !== "soon") {
+    // The circle, and the kits lying about in it.
+    const c = circleAt(royale.ring, Date.now() + skew);
+    items.push({
+      y: Number.POSITIVE_INFINITY,
+      draw: () => {
+        g.strokeStyle = "rgba(141, 91, 255, 0.9)";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(c.x * TILE, c.z * TILE, Math.max(1, c.r * TILE), 0, Math.PI * 2);
+        g.stroke();
+      },
+    });
+    for (const k of royale.kits)
+      items.push({
+        y: k.z * TILE + TILE / 2,
+        draw: () => {
+          const [x, y] = [Math.round(k.x * TILE) - 4, Math.round(k.z * TILE) - 3];
+          g.fillStyle = C.ink;
+          g.fillRect(x - 1, y - 1, 10, 8);
+          g.fillStyle = C.white;
+          g.fillRect(x, y, 8, 6);
+          g.fillStyle = C.flowerRed;
+          g.fillRect(x + 3, y + 1, 2, 4);
+          g.fillRect(x + 2, y + 2, 4, 2);
+        },
+      });
   }
 
   if (streaks.length > 0)

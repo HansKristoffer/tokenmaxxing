@@ -1,4 +1,5 @@
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
+import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import type { Frame, Lobby, MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
 import type { Stone } from "@tokenmaxxing/core/graveyard.ts";
 import type { Grid } from "@tokenmaxxing/core/grid.ts";
@@ -190,6 +191,14 @@ export function connect(token: string): void {
     world.officeLights = new Set(ids);
   });
   conn.on("fps", (n: number) => hud.set({ fps: n }));
+  conn.on("royale", (royale: RoyaleNews | null) => {
+    // Called just now: the town hears of it once, wherever one is.
+    if (royale?.phase === "soon" && hud.get().royale?.phase !== "soon")
+      hud.set({
+        banner: { text: `👑 ${royale.by} calls a Battle Royale! Join at the side`, at: Date.now() },
+      });
+    hud.set({ royale });
+  });
   conn.on("weather", (weather: Weather) => hud.set({ weather }));
   conn.on("occupancy", (o: Partial<Record<RoomId, number>>) => hud.set({ occupancy: o }));
   conn.on("chat", (line: ChatLine) => applyChat(line));
