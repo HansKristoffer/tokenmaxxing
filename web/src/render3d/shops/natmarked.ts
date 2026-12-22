@@ -14,7 +14,8 @@ import * as THREE from "three";
 import { HAIRS, SKINS } from "../../art/palette.ts";
 import { buildCaseBox } from "../case-box3d.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
-import { Model, ticks, tint } from "../kit/kit.ts";
+import { clad } from "../kit/cladding.ts";
+import { geometryDetail, glow, Model, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
@@ -42,10 +43,13 @@ const W = 18;
 const D = 12;
 
 /** A paper lantern hanging with its top at y = 0: lit red, a gold cap and foot, a tassel. */
-function lantern(m: Model, at: [number, number, number], r = 0.1, color = RED): void {
+function lantern(m: Model, at: [number, number, number], r = 0.1, color = RED, room = false): void {
   const [x, y, z] = at;
-  const body = m.ball(r, color, [x, y - r * 1.25, z], [1, 1.25, 1], 10);
-  nightGlow(body, "#ff9a52");
+  const lit = room && geometryDetail() > 0;
+  const body = m.ball(r, lit ? glow("#ff9a52") : color, [x, y - r * 1.25, z], [1, 1.25, 1], 10);
+  // In the full look the market inside is lit by them, at any hour: there is no window for the day to come in by.
+  if (lit) Object.assign(body.userData, { lamp: 3, reach: 5 });
+  else nightGlow(body, "#ff9a52");
   m.cyl(r * 0.5, 0.025, GOLD, [x, y - 0.02, z], r * 0.5, 8);
   m.cyl(r * 0.5, 0.02, GOLD, [x, y - r * 2.5 - 0.005, z], r * 0.5, 8);
   for (const dy of [-0.5, 0, 0.5])
@@ -71,7 +75,7 @@ function wire(m: Model, a: [number, number, number], b: [number, number, number]
   s.castShadow = false;
 }
 
-/** A string of `n` lanterns hung between two points, sagging by `sag` in the middle. */
+/** A string of `n` lanterns hung between two points, sagging by `sag` in the middle; `room`: they light one. */
 function lanternString(
   m: Model,
   a: [number, number, number],
@@ -79,6 +83,7 @@ function lanternString(
   n: number,
   sag: number,
   r = 0.1,
+  room = false,
 ): void {
   const at = (u: number): [number, number, number] => [
     a[0] + (b[0] - a[0]) * u,
@@ -89,7 +94,7 @@ function lanternString(
   for (let i = 0; i < segs; i++) wire(m, at(i / segs), at((i + 1) / segs));
   for (let i = 0; i < n; i++) {
     const p = at((i + 0.5) / n);
-    lantern(m, p, r, i % 4 === 3 ? "#f08a3c" : RED);
+    lantern(m, p, r, i % 4 === 3 ? "#f08a3c" : RED, room);
   }
 }
 
@@ -161,7 +166,11 @@ function steam(m: Model, at: [number, number, number], n = 4, rise = 0.7, size =
       opacity: 0,
       depthWrite: false,
     });
-    return { mat, mesh: m.ball(size, mat, at, [1, 1, 1], 8) };
+    mat.userData.soft = true;
+    return {
+      mat,
+      mesh: m.ball(size * (geometryDetail() ? 1.5 : 1), mat, at, [1, 1, 1], geometryDetail() ? 14 : 8),
+    };
   });
   for (const p of puffs) p.mesh.castShadow = false;
   ticks.push((t) => {
@@ -312,7 +321,7 @@ function exterior(): Model {
   m.name = "building:natmarked";
   const [w, d, h] = [4.9, 3.6, 2.3];
   m.box([w + 0.2, 0.16, d + 0.2], "#6b6470", [0, 0, -d / 2], 0.02);
-  m.box([w, h - 0.16, d], TIMBER, [0, 0.16, -d / 2], 0.02);
+  m.box([w, h - 0.16, d], clad(TIMBER, "boards"), [0, 0.16, -d / 2], 0.02);
   // Board-and-batten: vertical battens across the front and the sides.
   for (let i = 0; i <= 14; i++) {
     const x = -w / 2 + 0.1 + i * ((w - 0.2) / 14);
@@ -337,10 +346,10 @@ function exterior(): Model {
   const len = run / Math.cos(slope);
   const rise = Math.tan(slope) * run;
   for (const s of [1, -1]) {
-    const slab = m.box([w + 0.7, 0.1, len], ROOF, [0, 0, 0], 0.01);
+    const slab = m.box([w + 0.7, 0.1, len], clad(ROOF, "tile"), [0, 0, 0], 0.01);
     slab.position.set(0, h + rise / 2, -d / 2 + (s * run) / 2);
     slab.rotation.x = s * slope;
-    for (let i = 1; i < 6; i++) {
+    for (let i = 1; i < 6 && !geometryDetail(); i++) {
       const rib = m.box([w + 0.72, 0.03, 0.04], "#1f1d29", [0, 0, 0], 0.004);
       const u = i / 6;
       rib.position.set(0, h + rise * (1 - u) + 0.07, -d / 2 + s * run * u);
@@ -779,8 +788,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   curtain.rotation.y = Math.PI;
   room.group.add(curtain);
   const strings = new Model();
-  lanternString(strings, [0.1, 2.4, 4.4], [17.9, 2.4, 4.4], 14, 0.3);
-  lanternString(strings, [0.1, 2.4, 9.4], [17.9, 2.4, 9.4], 14, 0.3);
+  lanternString(strings, [0.1, 2.4, 4.4], [17.9, 2.4, 4.4], 14, 0.3, 0.1, true);
+  lanternString(strings, [0.1, 2.4, 9.4], [17.9, 2.4, 9.4], 14, 0.3, 0.1, true);
   room.group.add(strings);
 
   let last = 0;

@@ -6,6 +6,7 @@
  * left alone by the Voxel style's primitive swap (`blocky.ts`): it is already blocks.
  */
 import * as THREE from "three";
+import { alive } from "../engine/shade.ts";
 import { Model, toon, type V3 } from "../kit/kit.ts";
 
 /** Voxel edge in world units (a character's blocks are about the same). */
@@ -295,6 +296,7 @@ function bodyMaterial(opacity: number): THREE.MeshToonMaterial {
   if (!vertexToon) {
     vertexToon = toon("#ffffff").clone();
     vertexToon.vertexColors = true;
+    alive(vertexToon);
   }
   if (opacity >= 1) return vertexToon;
   let g = glassToons.get(opacity);

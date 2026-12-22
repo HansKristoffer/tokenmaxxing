@@ -10,6 +10,9 @@ export type Face = Expression | "blink" | "talk";
 
 const PX = 14;
 const PIXEL = {
+  /** Over any skin: a shade down for the nose, a flush for the cheeks. */
+  nose: "rgba(96,34,22,0.30)",
+  cheek: "rgba(236,86,78,0.26)",
   eye: "#1b1520",
   shine: "#ffffff",
   brow: "#2b2028",
@@ -57,6 +60,8 @@ function drawVoxelFace(g: CanvasRenderingContext2D, face: Face): void {
     rect(PIXEL.teeth, 5, 10, 4, 1);
     rect(PIXEL.mouth, 5, 11, 4, 1);
   };
+  rect(PIXEL.nose, 6, 8, 2, 2);
+  dot(PIXEL.cheek, 1, 9, 2, 9, 11, 9, 12, 9);
   const happyEyes = (x: number) => dot(E, x - 1, 7, x, 6, x + 1, 6, x + 2, 7);
   switch (face) {
     case "neutral":
@@ -139,15 +144,19 @@ function drawVoxelFace(g: CanvasRenderingContext2D, face: Face): void {
   }
 }
 
+/** Each pixel is drawn this big: up close an edge is still sharp, and from afar the mipmaps keep it from sparkling. */
+const PIXEL_SIZE = 6;
+
 function pixelTexture(draw: (g: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = PX;
-  canvas.height = PX;
-  draw(canvas.getContext("2d")!);
+  canvas.width = PX * PIXEL_SIZE;
+  canvas.height = PX * PIXEL_SIZE;
+  const g = canvas.getContext("2d")!;
+  g.scale(PIXEL_SIZE, PIXEL_SIZE);
+  draw(g);
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+  t.anisotropy = 4;
   return t;
 }
 

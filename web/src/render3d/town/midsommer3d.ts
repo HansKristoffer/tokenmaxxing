@@ -9,7 +9,7 @@ import { bonfireNow } from "../../game/sankthans.ts";
 import { lightsNow } from "../../game/sky.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
-import { Model, painted } from "../kit/kit.ts";
+import { canvasTexture, geometryDetail, Model, painted } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
@@ -90,10 +90,33 @@ function heksFrames(): THREE.CanvasTexture[] {
   return heksTextures;
 }
 
+let halo: THREE.Texture | null = null;
+/** A small hot middle in a soft glow, for the full tiers; Medium's dots are plain squares, like its pixels. */
+function haloMap(): THREE.Texture {
+  halo ??= canvasTexture(32, 32, (g) => {
+    const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, "rgba(255,255,255,1)");
+    r.addColorStop(0.16, "rgba(255,255,255,0.95)");
+    r.addColorStop(0.3, "rgba(255,255,255,0.3)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.clearRect(0, 0, 32, 32);
+    g.fillStyle = r;
+    g.fillRect(0, 0, 32, 32);
+  });
+  halo.userData.shared = true;
+  return halo;
+}
+
 /** A glowing dot that always faces the camera: a spark, a glow-worm. */
 function dot(color: string): THREE.Sprite {
   const m = new THREE.Sprite(
-    new THREE.SpriteMaterial({ color, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+    new THREE.SpriteMaterial({
+      color,
+      map: geometryDetail() ? haloMap() : null,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+    }),
   );
   m.userData.live = true;
   return m;

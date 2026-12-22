@@ -6,7 +6,18 @@
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import type { Asset } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, painted, planks, tint, toon, wallpaper } from "../kit/kit.ts";
+import { type Cladding, cladUv } from "../kit/cladding.ts";
+import {
+  canvasTexture,
+  geometryDetail,
+  glow,
+  Model,
+  painted,
+  planks,
+  tint,
+  toon,
+  wallpaper,
+} from "../kit/kit.ts";
 import { invalidateBaked } from "../perf/bake.ts";
 import { wallEase } from "./walls.ts";
 
@@ -29,16 +40,18 @@ export const WALL_T = 0.15;
  */
 export function floorSlab(W: number, D: number, top: THREE.Texture, edge: string): THREE.Mesh {
   const side = toon(edge);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, D), [
-    side,
-    side,
-    painted(top),
-    side,
-    side,
-    side,
-  ]);
+  const boards = geometryDetail() ? (top.userData.clad as Cladding | undefined) : undefined;
+  const face = boards ? toon(top.userData.cladColor as string) : painted(top);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 0.35, D), [side, side, face, side, side, side]);
   slab.position.set(W / 2, -0.175, D / 2);
   slab.receiveShadow = true;
+  if (boards) {
+    slab.updateMatrix();
+    slab.geometry.setAttribute(
+      "surf",
+      new THREE.BufferAttribute(cladUv(slab.geometry, slab.matrix, boards), 3),
+    );
+  }
   return slab;
 }
 
@@ -68,10 +81,73 @@ const DAY_SKY = glow("#fff", skyTexture(false));
 const NIGHT_SKY = glow("#fff", skyTexture(true));
 const windows: THREE.Mesh[] = [];
 
+/** A window's sill height, and its glass. */
+const SILL = 1.2;
+const PANE_W = 0.9;
+const PANE_H = 0.85;
+/** The way a room's sun falls, across the floor for each unit down (`RoomStage.place` stands it there). */
+const FALLS: readonly [number, number] = [11 / 14, -7 / 14];
+
+let sunPatch: { day: THREE.Material; night: THREE.Material } | null = null;
+/** Sunlight through a four-paned window, brightening whatever floor it falls on; gone at night. */
+function patchPaint() {
+  if (sunPatch) return sunPatch;
+  const map = canvasTexture(
+    64,
+    64,
+    (g) => {
+      g.fillStyle = "#000";
+      g.fillRect(0, 0, 64, 64);
+      g.filter = "blur(0.9px)";
+      g.fillStyle = "#fff0d2";
+      for (const x of [4, 34]) for (const y of [4, 34]) g.fillRect(x, y, 26, 26);
+      g.filter = "none";
+    },
+    true,
+  );
+  const day = new THREE.MeshBasicMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    // The floor's own colour times one and a bit more: light on the boards, not paint over them.
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.DstColorFactor,
+    blendDst: THREE.OneFactor,
+  });
+  const night = day.clone();
+  night.visible = false;
+  for (const m of [day, night]) m.userData.shared = true;
+  map.userData.shared = true;
+  sunPatch = { day, night };
+  return sunPatch;
+}
+
+/** The sun through the west wall's window at `z`, where it reaches the floor. */
+function sunOnFloor(z: number): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  const corner = (dz: number, y: number) => [FALLS[0] * y, 0.012, z + dz + FALLS[1] * y];
+  const [lo, hi, w] = [SILL + 0.03, SILL + PANE_H, PANE_W / 2];
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      [...corner(w, lo), ...corner(-w, lo), ...corner(-w, hi), ...corner(w, hi)],
+      3,
+    ),
+  );
+  g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 2, 1, 0, 3, 2]);
+  const { day, night } = patchPaint();
+  const patch = new THREE.Mesh(g, day);
+  patch.userData.nightGlow = { mesh: patch, day, night };
+  patch.userData.noLamp = true;
+  return patch;
+}
+
 /** A window on a wall's inner face, `x` along the wall from its centre. */
 function windowOn(wall: Model, x: number): void {
-  const frame = wall.part([x, 1.2, WALL_T / 2 + 0.01]);
-  const pane = frame.plane(0.9, 0.85, DAY_SKY, [0, 0.45, 0]);
+  const frame = wall.part([x, SILL, WALL_T / 2 + 0.01]);
+  const pane = frame.plane(PANE_W, PANE_H, DAY_SKY, [0, 0.45, 0]);
   pane.userData.nightGlow = { mesh: pane, day: DAY_SKY, night: NIGHT_SKY };
   windows.push(pane);
   frame.box([1.02, 0.07, 0.07], C.white, [0, -0.04, 0], 0.015);
@@ -81,6 +157,10 @@ function windowOn(wall: Model, x: number): void {
   frame.box([1.2, 0.05, 0.16], C.white, [0, -0.08, 0.05], 0.015);
   for (const s of [-1, 1]) frame.box([0.22, 1.0, 0.04], "#6d7fc4", [s * 0.6, -0.08, 0.04], 0.02);
   frame.box([1.4, 0.04, 0.06], C.woodDark, [0, 1.0, 0.04]);
+  // The wall itself casts nothing (the sun would not get in), so its trim must not either: it threw floating frames.
+  frame.traverse((o) => {
+    o.castShadow = false;
+  });
 }
 
 /** A door on a wall's inner face, `x` along the wall from its centre. */
@@ -189,6 +269,8 @@ export class Room {
       face.castShadow = false;
       piece.box([length + 0.02, 0.12, WALL_T + 0.04], C.woodDark, [0, 0, 0.01], 0.01);
       piece.box([length + 0.04, 0.08, WALL_T + 0.06], C.wallTop, [0, WALL_H, 0], 0.01);
+      // The walls let the light in, trim and all: their caps alone threw a bar across the floor.
+      for (const c of piece.children) c.castShadow = false;
 
       this.shell.add(piece);
       piece.userData.rigid = true;
@@ -216,7 +298,10 @@ export class Room {
     const opts = this.opts;
     for (const x of opts.north ?? [3, 10.5]) windowOn(north, x - W / 2);
     if (opts.door !== null) doorOn(north, (opts.door ?? 7.5) - W / 2);
-    for (const z of opts.west ?? [5.5, 8.5]) windowOn(west, D / 2 - z);
+    for (const z of opts.west ?? [5.5, 8.5]) {
+      windowOn(west, D / 2 - z);
+      this.shell.add(sunOnFloor(z));
+    }
     this.shellWindows = windows.slice(before);
   }
 

@@ -6,19 +6,40 @@
 import type { SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
-import { canvasTexture, glass, glow, Model, seeded, ticks, tint, toon, type V3 } from "../kit/kit.ts";
+import {
+  canvasTexture,
+  geometryDetail,
+  glass,
+  glow,
+  Model,
+  seeded,
+  ticks,
+  tint,
+  toon,
+  type V3,
+} from "../kit/kit.ts";
+import { plant } from "./foliage3d.ts";
+import { turnedFountain } from "./fountain3d.ts";
 
 /**
  * Lights that come on at night: `userData.night` is their intensity then. A `street` lamp's also dims
  * while power is expensive (`Fx`'s `lampDim`).
  */
-function light(m: Model, at: V3, color: string, intensity: number, distance = 5, street = false): void {
+function light(
+  m: Model,
+  at: V3,
+  color: string,
+  intensity: number,
+  distance = 5,
+  street = false,
+): THREE.PointLight {
   const lamp = new THREE.PointLight(color, 0, distance, 1.5);
   lamp.position.set(...at);
   lamp.userData.night = intensity;
   lamp.visible = false;
   if (street) lamp.userData.street = true;
   m.add(lamp);
+  return lamp;
 }
 
 /** Things that glow only at night (lamp heads, windows, light pools): swapped by `setPropsNight`. */
@@ -27,6 +48,7 @@ export interface NightGlow {
   day: THREE.Material;
   night: THREE.Material;
 }
+const PANE_HEAT = 0.22;
 const nightGlows: NightGlow[] = [];
 const nightListeners = new Set<(on: boolean) => void>();
 let propsNight = false;
@@ -37,6 +59,8 @@ export function nightGlow(mesh: THREE.Mesh, night: string | THREE.Material): voi
     day: mesh.material as THREE.Material,
     night: typeof night === "string" ? glow(night) : night,
   };
+  // Panes and lamp glass are broad: lit through, not white-hot.
+  if (typeof night === "string") entry.night.userData.hot = PANE_HEAT;
   // The static batching builds a day and a night copy and flips between them (`onPropsNight`).
   mesh.userData.nightGlow = entry;
   nightGlows.push(entry);
@@ -76,6 +100,22 @@ export const LEAF = ["#3f8f3a", "#4fa544", "#5fb84f", "#2f7a32"];
 /** A low white planter, `w`×`d`, with a hedge clipped square on top; `color` is its green on the day. */
 export function hedge(w: number, d = 0.55, h = 0.55, color = LEAF[1]!): Model {
   const m = new Model();
+  if (geometryDetail()) {
+    // A stone trough with a clipped hedge grown in it, a unit at a time along its length.
+    m.box([w, 0.24, d], "#e9e3d6", [0, 0, 0], 0.03);
+    m.box([w + 0.04, 0.05, d + 0.04], "#f4efe4", [0, 0.2, 0], 0.015);
+    const [long, across] = w > d ? [w, d] : [d, w];
+    const n = Math.max(1, Math.round(long));
+    for (let i = 0; i < n; i++) {
+      const p = plant("hedge", i + 3);
+      const f = ((i + 0.5) / n - 0.5) * (long - 0.06);
+      p.position.set(w > d ? f : 0, 0.22, w > d ? 0 : f);
+      p.rotation.y = w > d ? 0 : Math.PI / 2;
+      p.scale.set((long - 0.06) / n, h / 0.55, (across - 0.05) / 0.5);
+      m.add(p);
+    }
+    return m;
+  }
   const greens = color === LEAF[1] ? LEAF : [tint(color, -0.1), color, tint(color, 0.1), tint(color, -0.18)];
   m.box([w, 0.22, d], "#eeeae2", [0, 0, 0], 0.03);
   m.box([w - 0.06, h, d - 0.08], color, [0, 0.2, 0], 0.12);
@@ -106,8 +146,13 @@ export function treePlanter(): Model {
     [0.25, -0.2, 1],
     [-0.22, 0.24, 2],
     [0.23, 0.25, 3],
-  ] as const)
-    m.box([0.24, 0.12, 0.24], LEAF[k]!, [x, TREE_PLANTER_H, z], 0);
+  ] as const) {
+    if (geometryDetail()) {
+      const green = plant(k % 2 ? "bloom" : "bush", k * 7 + 2, 0.5);
+      green.position.set(x, TREE_PLANTER_H, z);
+      m.add(green);
+    } else m.box([0.24, 0.12, 0.24], LEAF[k]!, [x, TREE_PLANTER_H, z], 0);
+  }
   // Uplights in the corners, glowing at night (no light of their own: a lamp that lights the scene costs every
   // surface in it).
   for (const x of [-0.36, 0.36]) {
@@ -132,6 +177,12 @@ const BED_BLOOMS = [
  */
 export function flowerBed(seed: number, dormant = 0): Model {
   const m = new Model();
+  if (geometryDetail()) {
+    const bed = plant("bed", seed);
+    bed.position.y = 0.01;
+    m.add(bed);
+    return m;
+  }
   const rnd = seeded(seed);
   const blooms = BED_BLOOMS[Math.abs(seed) % BED_BLOOMS.length]!;
   const n = 4;
@@ -322,6 +373,10 @@ export function seasonalTree(species: Species, seed: number, size: number, look:
 
 export function bush(seed: number, color = LEAF[1]!): Model {
   const m = new Model();
+  if (geometryDetail()) {
+    m.add(plant(seed % 5 < 2 ? "bloom" : "bush", seed, 1.12));
+    return m;
+  }
   const rnd = seeded(seed);
   for (let i = 0; i < 4; i++) {
     const lobe = m.ball(
@@ -414,7 +469,10 @@ export function streetLamp(): Model {
   m.cyl(0.04, 2.3, "#3c4454", [0, 0.1, 0], 0.035, 10);
   m.box([0.08, 0.06, 0.5], "#3c4454", [0, 2.32, 0.2], 0.02);
   m.box([0.22, 0.08, 0.32], "#2b2f3a", [0, 2.28, 0.42], 0.03);
-  nightGlow(m.box([0.16, 0.02, 0.24], "#cfd8e8", [0, 2.27, 0.42], 0.005), "#fff4c8");
+  const head = m.box([0.16, 0.02, 0.24], "#cfd8e8", [0, 2.27, 0.42], 0.005);
+  // It hangs high over what it lights: for the light field, stronger and further than its small face would say.
+  Object.assign(head.userData, { street: true, lamp: 3.6, reach: 5.6 });
+  nightGlow(head, "#fff4c8");
   m.box([0.03, 0.03, 0.03], glow("#8fe3ff"), [0, 0.15, 0.1]);
   const pool = m.plane(2.8, 2.5, lampPool(0.025), [0, 0.025, 0.42]);
   pool.rotation.x = -Math.PI / 2;
@@ -435,42 +493,14 @@ export function lanternPillar(): Model {
   nightGlow(m.box([0.16, 0.22, 0.16], "#f5d98a", [0, 1.2, 0], 0.02), "#ffe28a");
   m.cyl(0.16, 0.14, "#2b2433", [0, 1.42, 0], 0.01, 4).rotation.y = Math.PI / 4;
   m.cyl(0.015, 0.2, "#c9a33a", [0, 1.55, 0], 0.01, 6);
-  light(m, [0, 1.3, 0], "#ffd27a", 2, 4, true);
+  // The square's own light: in the light field it carries further than Medium's shaders can afford.
+  Object.assign(light(m, [0, 1.3, 0], "#ffd27a", 2, 4, true).userData, { reach: 6.5, gain: 1.9 });
   return m;
 }
 
-/** The square's centrepiece: three tiers of water, lit from below, with the town's bolt on top. */
-export function grandFountain(): Model {
+/** The town's bolt, in gold, turning on top of the fountain. */
+function goldBolt(): Model {
   const m = new Model();
-  const water = glass("#23bbce", 0.86);
-  const stone = "#f4ead7";
-  const brass = "#c98c38";
-  // A low basin: a stone floor, water nearly to the brim, a rounded rim with lights set in it. Each pool of water
-  // floats a little over the stone it sits in, and inside its edge: on the same plane the two flicker.
-  m.cyl(1.78, 0.12, "#b7a596", [0, 0, 0], 1.73, 32);
-  m.cyl(1.7, 0.06, brass, [0, 0.12, 0], 1.69, 32);
-  m.cyl(1.45, 0.03, water, [0, 0.42, 0], 1.45, 32).castShadow = false;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.13, 10, 40), toon("#f4efe4"));
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.4;
-  rim.castShadow = rim.receiveShadow = true;
-  m.add(rim);
-  m.cyl(1.62, 0.22, stone, [0, 0.18, 0], 1.68, 32);
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    m.ball(0.06, glow("#8fe3ff"), [Math.cos(a) * 1.69, 0.26, Math.sin(a) * 1.69]);
-  }
-  m.cyl(0.46, 0.18, stone, [0, 0.39, 0], 0.34, 16);
-  m.cyl(0.34, 0.62, stone, [0, 0.57, 0], 0.24, 16);
-  m.cyl(0.3, 0.07, brass, [0, 1.12, 0], 0.38, 16);
-  m.cyl(0.34, 0.23, stone, [0, 1.19, 0], 0.89, 24);
-  m.cyl(0.89, 0.09, brass, [0, 1.42, 0], 0.91, 24);
-  m.cyl(0.82, 0.03, water, [0, 1.52, 0], 0.82, 24).castShadow = false;
-  m.cyl(0.2, 0.36, stone, [0, 1.5, 0], 0.16, 14);
-  m.cyl(0.16, 0.18, stone, [0, 1.86, 0], 0.46, 20);
-  m.cyl(0.46, 0.06, brass, [0, 2.04, 0], 0.48, 20);
-  m.cyl(0.4, 0.03, water, [0, 2.11, 0], 0.4, 20).castShadow = false;
-  // The bolt, in gold.
   const bolt = m.part([0, 2.1, 0]);
   const shape = new THREE.Shape();
   shape.moveTo(0.1, 0.62);
@@ -499,6 +529,46 @@ export function grandFountain(): Model {
   nightGlow(boltMesh, "#ffcb41");
   bolt.add(boltMesh);
   ticks.push((t) => (bolt.rotation.y = t * 0.6));
+  return m;
+}
+
+/** The square's centrepiece: three tiers of water, lit from below, with the town's bolt on top. */
+export function grandFountain(): Model {
+  const m = new Model();
+  if (geometryDetail()) {
+    m.add(turnedFountain(), goldBolt());
+    light(m, [0, 1.0, 0], "#8fe3ff", 3, 5);
+    return m;
+  }
+  const water = glass("#23bbce", 0.86);
+  const stone = "#f4ead7";
+  const brass = "#c98c38";
+  // A low basin: a stone floor, water nearly to the brim, a rounded rim with lights set in it. Each pool of water
+  // floats a little over the stone it sits in, and inside its edge: on the same plane the two flicker.
+  m.cyl(1.78, 0.12, "#b7a596", [0, 0, 0], 1.73, 32);
+  m.cyl(1.7, 0.06, brass, [0, 0.12, 0], 1.69, 32);
+  m.cyl(1.45, 0.03, water, [0, 0.42, 0], 1.45, 32).castShadow = false;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.13, 10, 40), toon("#f4efe4"));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.4;
+  rim.castShadow = rim.receiveShadow = true;
+  m.add(rim);
+  m.cyl(1.62, 0.22, stone, [0, 0.18, 0], 1.68, 32);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    m.ball(0.06, glow("#8fe3ff"), [Math.cos(a) * 1.69, 0.26, Math.sin(a) * 1.69]);
+  }
+  m.cyl(0.46, 0.18, stone, [0, 0.39, 0], 0.34, 16);
+  m.cyl(0.34, 0.62, stone, [0, 0.57, 0], 0.24, 16);
+  m.cyl(0.3, 0.07, brass, [0, 1.12, 0], 0.38, 16);
+  m.cyl(0.34, 0.23, stone, [0, 1.19, 0], 0.89, 24);
+  m.cyl(0.89, 0.09, brass, [0, 1.42, 0], 0.91, 24);
+  m.cyl(0.82, 0.03, water, [0, 1.52, 0], 0.82, 24).castShadow = false;
+  m.cyl(0.2, 0.36, stone, [0, 1.5, 0], 0.16, 14);
+  m.cyl(0.16, 0.18, stone, [0, 1.86, 0], 0.46, 20);
+  m.cyl(0.46, 0.06, brass, [0, 2.04, 0], 0.48, 20);
+  m.cyl(0.4, 0.03, water, [0, 2.11, 0], 0.4, 20).castShadow = false;
+  m.add(goldBolt());
 
   // The jets batch together. Their moving highlights follow the very same arcs in one instanced draw.
   const jets: THREE.QuadraticBezierCurve3[] = [];

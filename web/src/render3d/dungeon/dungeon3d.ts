@@ -12,7 +12,19 @@ import { C } from "../../art/palette.ts";
 import type { Palette } from "../../art/pixels.ts";
 import { TROPHY_ART } from "../../art/trophy-art.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
-import { canvasTexture, glass, glow, liveModel, Model, ticks, tint, toon, type V3 } from "../kit/kit.ts";
+import { fireCard } from "../kit/fire.ts";
+import {
+  canvasTexture,
+  geometryDetail,
+  glass,
+  glow,
+  liveModel,
+  Model,
+  ticks,
+  tint,
+  toon,
+  type V3,
+} from "../kit/kit.ts";
 import { petFrom2D } from "../pets/pets3d.ts";
 import { buildStairs } from "../rooms/exits3d.ts";
 import { buildBoss, buildTrophy, flash, type Sculpt } from "./bossvox.ts";
@@ -564,6 +576,12 @@ function torch(): Model {
   const flame = m.ball(0.1, outer, [0, 1.7, 0.19], [1, 1.5, 1], 8);
   const core = m.ball(0.055, inner, [0, 1.66, 0.2], [1, 1.5, 1], 8);
   const tip = m.cyl(0.05, 0.14, outer, [0, 1.72, 0.19], 0.005, 8);
+  if (geometryDetail()) {
+    flame.visible = core.visible = tip.visible = false;
+    const f = fireCard(0.38, 0.66, false);
+    f.position.set(0, 1.55, 0.19);
+    m.add(f);
+  }
   const l = new THREE.PointLight("#ff9a4a", 7, 6.5, 1.5);
   l.position.set(0, 1.75, 0.5);
   l.userData.night = 7;

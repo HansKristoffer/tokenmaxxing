@@ -15,7 +15,8 @@ import { SHOP_DISPLAY_CHAR, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import type * as THREE from "three";
 import { SKINS } from "../../art/palette.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
-import { checker, glass, glow, Model, seeded, ticks, tint } from "../kit/kit.ts";
+import { clad } from "../kit/cladding.ts";
+import { checker, geometryDetail, glass, glow, Model, seeded, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
@@ -367,10 +368,11 @@ function exterior(): Model {
   const [w, d, h] = [4.9, 3.6, 2.3];
   m.box([w + 0.2, 0.16, d + 0.2], "#8d857c", [0, 0, -d / 2], 0.02);
   // The hall: brick below, plaster above with timber framing.
-  m.box([w, 1.12, d], BRICK, [0, 0.16, -d / 2], 0.02);
-  m.box([w, h - 1.28, d], PLASTER, [0, 1.28, -d / 2], 0.02);
+  m.box([w, 1.12, d], clad(BRICK, "brick"), [0, 0.16, -d / 2], 0.02);
+  m.box([w, h - 1.28, d], clad(PLASTER, "plaster"), [0, 1.28, -d / 2], 0.02);
   m.box([w + 0.06, 0.08, d + 0.06], WOOD_D, [0, 1.26, -d / 2], 0.01);
-  for (let i = 0; i < 6; i++) m.box([w, 0.03, 0.02], BRICK_D, [0, 0.3 + i * 0.18, 0.012], 0.004);
+  for (let i = 0; i < 6 && !geometryDetail(); i++)
+    m.box([w, 0.03, 0.02], BRICK_D, [0, 0.3 + i * 0.18, 0.012], 0.004);
   for (const x of [-2.35, -1.2, 1.2, 2.35]) m.box([0.08, h - 1.34, 0.04], WOOD_D, [x, 1.32, 0.02], 0.008);
   m.box([w + 0.06, 0.08, 0.06], WOOD_D, [0, h - 0.06, 0.02], 0.01);
   for (const s of [-1, 1]) {
@@ -382,7 +384,7 @@ function exterior(): Model {
     side.box([0.04, 0.74, 0.06], WOOD_D, [0, 0.74, 0], 0.004);
   }
   // The false front: a parapet over the whole width, a gold cap and finials, the sign on its face.
-  m.box([w + 0.12, 0.8, 0.2], PLASTER, [0, h, -0.1], 0.02);
+  m.box([w + 0.12, 0.8, 0.2], clad(PLASTER, "plaster"), [0, h, -0.1], 0.02);
   m.box([w + 0.2, 0.08, 0.28], GOLD, [0, h + 0.8, -0.1], 0.02);
   m.box([w + 0.2, 0.06, 0.28], WOOD_D, [0, h - 0.03, -0.1], 0.015);
   for (const s of [-1, 0, 1]) {
@@ -403,7 +405,7 @@ function exterior(): Model {
   const len = run / Math.cos(slope);
   const rise = Math.tan(slope) * run;
   for (const s of [1, -1]) {
-    const slab = m.box([w + 0.5, 0.1, len + (s < 0 ? 0.4 : 0)], ROOF, [0, 0, 0], 0.01);
+    const slab = m.box([w + 0.5, 0.1, len + (s < 0 ? 0.4 : 0)], clad(ROOF, "tile"), [0, 0, 0], 0.01);
     slab.position.set(0, h + rise / 2, -d / 2 + (s * (run + (s < 0 ? 0.4 : 0))) / 2);
     slab.rotation.x = s * slope;
   }

@@ -12,7 +12,18 @@ import { LOOK_OPTIONS, type Look } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { canvasTexture, checker, glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
+import { clad } from "../kit/cladding.ts";
+import {
+  canvasTexture,
+  checker,
+  geometryDetail,
+  glass,
+  glow,
+  Model,
+  painted,
+  ticks,
+  tint,
+} from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import type { Avatar } from "../people/avatar.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
@@ -194,15 +205,18 @@ function exterior(): Model {
   const h = 2.0;
 
   m.box([w + 0.2, 0.16, d + 0.2], C.stone, [0, 0, -d / 2], 0.02);
-  const body = m.box([w, h - 0.26, d], tint(BRICK, -0.05), [0, 0.16, -d / 2], 0.02);
+  const body = m.box([w, h - 0.26, d], clad(tint(BRICK, -0.05), "brick"), [0, 0.16, -d / 2], 0.02);
   body.receiveShadow = true;
 
-  const brick = brickTexture();
-  brick.repeat.set(w * 1.2, (h - 0.16) * 1.2);
-  const front = m.plane(w, h - 0.16, painted(brick), [0, 0.16 + (h - 0.16) / 2, 0.012]);
-  front.receiveShadow = true;
+  // The full tiers' brick is the material's own; Medium wears a picture of it.
+  if (!geometryDetail()) {
+    const brick = brickTexture();
+    brick.repeat.set(w * 1.2, (h - 0.16) * 1.2);
+    const front = m.plane(w, h - 0.16, painted(brick), [0, 0.16 + (h - 0.16) / 2, 0.012]);
+    front.receiveShadow = true;
+  }
 
-  for (const side of [-1, 1]) {
+  for (const side of geometryDetail() ? [] : [-1, 1]) {
     const sideBrick = brickTexture();
     sideBrick.repeat.set(d * 1.2, (h - 0.16) * 1.2);
     const wallPlane = m.plane(d, h - 0.16, painted(sideBrick), [
@@ -216,7 +230,7 @@ function exterior(): Model {
   // Roof slab, parapets and a cornice along the front.
   m.box([w, 0.06, d], "#5d6470", [0, h - 0.066, -d / 2], 0.005);
   m.box([w + 0.14, 0.1, 0.16], TRIM, [0, h - 0.1, 0], 0.02);
-  m.box([w + 0.04, 0.22, 0.12], BRICK, [0, h - 0.04, -0.04], 0.02);
+  m.box([w + 0.04, 0.22, 0.12], clad(BRICK, "brick"), [0, h - 0.04, -0.04], 0.02);
   m.box([w + 0.04, 0.22, 0.12], BRICK, [0, h - 0.04, -d + 0.04], 0.02);
   for (const side of [-1, 1]) m.box([0.12, 0.22, d], BRICK, [side * (w / 2), h - 0.04, -d / 2], 0.02);
 
@@ -367,15 +381,15 @@ function exterior(): Model {
       ctx.fillStyle = "#f1ede0";
       ctx.textAlign = "center";
       ctx.font = "bold 15px system-ui, sans-serif";
-      ctx.fillText("WALK-INS", cw / 2, 22);
+      ctx.fillText("WALK-INS", cw / 2, 19);
 
-      ctx.font = "12px system-ui, sans-serif";
+      ctx.font = "11px system-ui, sans-serif";
       ctx.fillStyle = "#ffe28a";
       for (const [index, line] of ["Trim", "Colour", "Beard", "New face"].entries()) {
-        ctx.fillText(line, cw / 2, 44 + index * 18);
+        ctx.fillText(line, cw / 2, 35 + index * 13.5);
       }
       ctx.fillStyle = "#f08a8a";
-      ctx.fillText("free styles!", cw / 2, ch - 12);
+      ctx.fillText("free styles!", cw / 2, ch - 8);
     },
     { px: 96, frame: C.woodDark },
   );

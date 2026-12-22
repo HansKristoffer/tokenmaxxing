@@ -2,13 +2,21 @@ import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
 import * as THREE from "three";
 import { bonfireNow } from "../../game/sankthans.ts";
 import { mergeStill } from "../engine/merge3d.ts";
-import { glow, Model } from "../kit/kit.ts";
+import { fireCard } from "../kit/fire.ts";
+import { geometryDetail, glow, Model } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
 import type { LayerCtx } from "./seasonal3d.ts";
 
 const LOG = "#7a4f2b";
 const LOG_DARK = "#4f321b";
 const FLAMES = ["#e8582a", "#ffb43a", "#fff0a8"];
+/** The full tiers' fire: each card's place on the pile, its width and height. */
+const FIRES = [
+  [-0.34, 0.12, 1.15, 1.5],
+  [0.36, 0.05, 1.05, 1.35],
+  [0.02, 0.22, 1.7, 2.3],
+] as const;
+const FIRELIGHT = 5.5;
 
 /** The pile: logs leaning in to a point, a straw witch on a stick on top. Its middle at the origin. */
 function pileModel(): Model {
@@ -34,6 +42,8 @@ function pileModel(): Model {
 export class Bonfire3d {
   readonly group = new THREE.Group();
   private readonly flames: Model[] = [];
+  private readonly fires: THREE.Mesh[] = [];
+  private readonly shine: THREE.PointLight | null = null;
 
   constructor({ toWorld }: LayerCtx) {
     this.group.name = "sankthans";
@@ -47,7 +57,18 @@ export class Bonfire3d {
     mergeStill(pile);
     pile.position.set(0, 0, 0);
 
-    for (let i = 0; i < 6; i++) {
+    if (geometryDetail()) {
+      for (const [x, z, w, h] of FIRES) {
+        const f = fireCard(w, h, false);
+        f.position.set(x, 0.05, z);
+        this.fires.push(f);
+        this.group.add(f);
+      }
+      this.shine = new THREE.PointLight("#ffa552", 0, 10, 1.5);
+      this.shine.position.set(0, 1.2, 0);
+      this.group.add(this.shine);
+    }
+    for (let i = 0; i < 6 && !geometryDetail(); i++) {
       // A tongue of flame: a cone built with `Model.cyl` like the rest of the town, so it keeps the blocky look.
       const flame = new Model();
       flame.cyl(0.2, 0.9, glow(FLAMES[i % 3]!), [0, 0, 0], 0.01, 6);
@@ -70,6 +91,8 @@ export class Bonfire3d {
     const state = bonfireNow();
     this.group.visible = state !== null;
     const lit = state === "lit";
+    for (const f of this.fires) f.visible = lit;
+    if (this.shine) this.shine.intensity = lit ? FIRELIGHT : 0;
 
     for (const [i, f] of this.flames.entries()) {
       f.visible = lit;

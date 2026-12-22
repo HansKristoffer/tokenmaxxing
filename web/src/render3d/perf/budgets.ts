@@ -47,8 +47,11 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
   },
   // Chamfered boxes: High, and Ultra, which only differs in post and shadows.
   high: {
-    // The company logos across the roofs are 0.2 MB a branded house, at 96 pixels a unit.
-    town: room(360, 445_000, 110, 18.5),
+    // An island of leaves and grass (`foliage3d.ts`, `grass3d.ts`): some 1.7M of the triangles, all instanced, and
+    // most of the extra draws, a patch of ground each so that what is off screen is not drawn. This counts every leaf on
+    // the whole island: zoomed out half the leaves and all the grass are left out, zoomed in most patches are out of
+    // the picture. The ground is a shader over tileable materials, not a picture, so the textures shrank by 14 MB.
+    town: room(550, 2_020_000, 125, 5),
     hq: room(232, 41_000, 86, 1),
     office: room(43, 14_000, 26, 1),
     // Includes the request pile's board on the north wall (cork, four notes, a plank).

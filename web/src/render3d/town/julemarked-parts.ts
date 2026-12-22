@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { clad } from "../kit/cladding.ts";
 import { canvasTexture, glow, Model, tint, type V3 } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { nightGlow } from "./props.ts";
@@ -231,7 +232,7 @@ function hut(m: Model, x: number): void {
   const w = 1.8;
   const d = 1.9;
   m.box([w + 0.1, 0.22, d + 0.1], "#8a8682", [x, 0, 0], 0.02);
-  m.box([w, 2.2, d], BRICK, [x, 0.2, 0], 0.03);
+  m.box([w, 2.2, d], clad(BRICK, "boards"), [x, 0.2, 0], 0.03);
   for (const y of [0.55, 0.95, 1.35, 1.75, 2.15]) {
     m.box([w + 0.02, 0.04, d + 0.02], BRICK_D, [x, y, 0], 0.005);
   }

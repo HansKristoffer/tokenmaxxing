@@ -8,7 +8,8 @@ import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { light } from "../furniture/furniture.ts";
-import { glass, Model, ticks, tint, toon } from "../kit/kit.ts";
+import { clad } from "../kit/cladding.ts";
+import { geometryDetail, glass, Model, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { PETS_ASSETS, petFrom2D } from "../pets/pets3d.ts";
@@ -240,14 +241,14 @@ const gable = (m: Model, w: number, d: number, y: number, color: string, wall: s
   shape.lineTo(-half, 0);
   const geo = new THREE.ExtrudeGeometry(shape, { depth: w + 0.3, bevelEnabled: false });
   geo.translate(0, 0, -(w + 0.3) / 2);
-  const mesh = new THREE.Mesh(geo, toon(color));
+  const mesh = new THREE.Mesh(geo, clad(color, "tile"));
   mesh.rotation.y = Math.PI / 2;
   mesh.position.y = y;
   mesh.castShadow = mesh.receiveShadow = true;
   m.add(mesh);
   m.box([w + 0.36, 0.08, 0.14], tint(color, -0.25), [0, y + rise - 0.04, 0], 0.03);
   for (const s of [-1, 1])
-    for (const f of [0.3, 0.55, 0.8]) {
+    for (const f of geometryDetail() ? [] : [0.3, 0.55, 0.8]) {
       const c = m.box(
         [w + 0.3, 0.025, 0.04],
         tint(color, -0.18),
@@ -262,7 +263,7 @@ const gable = (m: Model, w: number, d: number, y: number, color: string, wall: s
   end.lineTo(d / 2, 0);
   const eg = new THREE.ExtrudeGeometry(end, { depth: w - 0.02, bevelEnabled: false });
   eg.translate(0, 0, -(w - 0.02) / 2);
-  const ends = new THREE.Mesh(eg, toon(wall));
+  const ends = new THREE.Mesh(eg, clad(wall, "plaster"));
   ends.rotation.y = Math.PI / 2;
   ends.position.y = y;
   m.add(ends);
@@ -300,7 +301,7 @@ function petsExterior(): Model {
   const [w, d, h] = [5, 4, 2.0];
   const wall = "#f9e2c4";
   m.box([w + 0.2, 0.2, d + 0.2], C.stone, [0, 0, -d / 2], 0.02);
-  m.box([w, h - 0.2, d], wall, [0, 0.2, -d / 2], 0.02);
+  m.box([w, h - 0.2, d], clad(wall, "plaster"), [0, 0.2, -d / 2], 0.02);
   m.box([w + 0.04, 0.5, 0.06], TEAL, [0, 0.2, 0], 0.01);
   m.box([w + 0.06, 0.12, 0.08], C.white, [0, h - 0.14, 0], 0.01);
   for (const x of [-w / 2, w / 2]) m.box([0.14, h - 0.2, 0.1], C.white, [x, 0.2, 0], 0.02);
@@ -381,7 +382,8 @@ function petsExterior(): Model {
     },
     { frame: C.woodDark, px: 70, smooth: true, lit: true, lift: h - 0.22 },
   );
-  sign.position.z = 0.08;
+  // In front of the eave, which hung over the top half of it.
+  sign.position.z = 0.36;
   m.add(sign);
   // A bone-shaped sign on a bracket.
   const hang = m.part([2.6, h - 0.35, 0.3]);

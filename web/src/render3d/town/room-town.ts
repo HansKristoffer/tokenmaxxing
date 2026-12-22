@@ -3,9 +3,9 @@ import { nextMilestone } from "@tokenmaxxing/core/stars.ts";
 import { STATUE_TILE } from "@tokenmaxxing/core/statue.ts";
 import * as THREE from "three";
 import { seasonLookNow } from "../../game/seasons.ts";
-import { lightsNow, weatherNow, windPush } from "../../game/sky.ts";
+import { darknessNow, lightsNow, weatherNow, windPush } from "../../game/sky.ts";
 import { starCount } from "../../game/stars.ts";
-import { world } from "../../game/world.ts";
+import { drawPos, world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
 import { GateLive } from "../dungeon/gate3d.ts";
 import { disposeObject } from "../engine/dispose.ts";
@@ -13,17 +13,32 @@ import { withTicks } from "../kit/kit.ts";
 import { ExitMarkers } from "../rooms/exit-markers.ts";
 import { type RoomCtx, type RoomView, registerRoom, type Sign } from "../rooms/rooms.ts";
 import { Fireworks3d } from "./fireworks3d.ts";
+import { setLeafKeep } from "./foliage3d.ts";
 import { GamesLayer } from "./games3d.ts";
+import { grassFor, pressGrass } from "./grass3d.ts";
 import { Graveyard3D } from "./graveyard3d.ts";
 import { FallingLeaves } from "./leaves3d.ts";
+import { TownLife } from "./life3d.ts";
 import { setPropsNight } from "./props.ts";
 import { StatueLayer } from "./statue3d.ts";
 import { TownEvents } from "./town-events.ts";
 import { TOWN_LAYERS } from "./town-layers.ts";
 import { buildTown3d, type Town3d } from "./town3d.ts";
 
+/** Pixels to a world unit from which every leaf is drawn; further out, fewer and bigger ones. */
+const EVERY_LEAF = 60;
+const FEWEST_LEAVES = 0.55;
+
+/** Leaves and grass for a zoom of `px` pixels to a unit, grown as thick as the tier has them. */
+function fitGreen(grass: THREE.Object3D | undefined, px: number, growth: number, coarse: boolean): void {
+  setLeafKeep(coarse ? 0.16 : Math.min(1, Math.max(FEWEST_LEAVES, (px / EVERY_LEAF) * (0.5 + 0.5 * growth))));
+  if (grass) grass.visible = grassFor(grass, px, growth);
+}
+
 /** The picture height the town starts at: the square and a few houses. */
 const TOWN_VIEW = 12;
+/** How much of the coast past the town the camera may show, in world units. */
+const COAST = 7;
 
 /**
  * The town, from `buildTown3d` (so its tiles are the 2D game's): houses for the real companies,
@@ -73,6 +88,16 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
   const leaves = new FallingLeaves(town.canopies);
   group.add(leaves.group);
   const wind = new THREE.Vector2();
+  const life = town.life ? new TownLife(town.life) : null;
+  if (life) events.group.add(life.group);
+  const breeze = new THREE.Vector2();
+  /** Where everyone in town is standing. */
+  function* feet(now: number): Generator<[number, number]> {
+    for (const a of world.avatars.values()) {
+      const at = drawPos(a, now);
+      yield town.toWorld(at.x, at.y);
+    }
+  }
 
   // The leaderboard on the square shows today's top five, as the HUD's mini board has them.
   let board: ReturnType<typeof hud.get>["board"] | null = null;
@@ -127,11 +152,17 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       }
       return [];
     });
+  const shore = town.island ? COAST : 0;
+  const grass = town.group.getObjectByName("grass");
   return {
     id,
     group,
     outdoors: true,
-    bounds: { minX: 0, maxX: width, minZ: 0, maxZ: depth, height: 3 },
+    // The island runs on past the town: far enough out to see its beaches and some sea.
+    bounds: { minX: -shore, maxX: width + shore, minZ: -shore, maxZ: depth + shore, height: 3 },
+    lightBounds: { minX: -7, maxX: width + 7, minZ: -7, maxZ: depth + 7, height: 4.6 },
+    water: town.water ?? undefined,
+    detail: town.island ? (px, growth, coarse) => fitGreen(grass, px, growth, coarse) : undefined,
     view: TOWN_VIEW,
     toWorld: (tx, ty) => town.toWorld(tx, ty),
     toTile: (x, z) => town.toTile(x, z),
@@ -160,7 +191,18 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       graveyard.update(f.now);
       statue.update(f);
 
+      if (life) {
+        const w = weatherNow();
+        const { look } = seasonLookNow();
+        const heading = (w.windDir * Math.PI) / 180;
+        const gust = Math.min(1, w.windMs / 10);
+        breeze.set(-Math.sin(heading) * gust * 2.5, Math.cos(heading) * gust * 1.2);
+        const wet = w.kind === "rain" || w.kind === "storm" || w.kind === "snow" || w.kind === "drizzle";
+        life.update(f.t, 1 - darknessNow(f.now), 1 - look.dormant, wet ? 0 : 1, breeze, f.calm);
+      }
+
       const [x, z] = f.me ?? [width / 2, depth / 2];
+      if (grass?.visible) pressGrass(feet(f.now), x, z);
       wind.set(windPush(weatherNow()) * 2.5, 0);
       leaves.update(f.dt, f.t, seasonLookNow().look.falling, f.density, wind, x, z);
     },
@@ -179,6 +221,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     night: (on) => setPropsNight(on),
     dispose() {
       markers.dispose();
+      life?.dispose();
       for (const layer of layers) layer.dispose?.();
       statue.dispose();
       fireworks.dispose();

@@ -6,6 +6,7 @@
  * In cubes: legs 9 tall (bending at the knee), a body 8 tall, a 7×7×7 head and a cube of hair on top.
  */
 import * as THREE from "three";
+import { alive } from "../engine/shade.ts";
 import { type Model, tint, toon, type V3 } from "../kit/kit.ts";
 import type { Avatar } from "./avatar.ts";
 import { faceTexture, voxelGlasses } from "./faces.ts";
@@ -76,7 +77,7 @@ const HIP = 9;
 const BODY = 8;
 const HEAD = 7;
 
-const VOX = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon(WHITE).gradientMap });
+const VOX = alive(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon(WHITE).gradientMap }));
 
 type Axis = 0 | 1 | 2;
 /** The six sides of a cube: the axis it faces along, and its corners, wound to face outwards. */
@@ -97,6 +98,12 @@ const SIDES = ([0, 1, 2] as const).flatMap((axis) =>
 
 /** Packs integer voxel coordinates in [-128, 127] into one integer key (zero string allocations). */
 const voxKey = (x: number, y: number, z: number): number => ((x + 128) << 16) | ((y + 128) << 8) | (z + 128);
+
+const TONE_SPREAD = 0.09;
+const cubeTone = (x: number, y: number, z: number): number => {
+  const h = Math.imul(x * 73856093 + y * 19349663 + z * 83492791, 1274126177);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+};
 
 /** A grid of coloured cubes; the cube at (x, y, z) fills [x, x+1] on each axis. */
 class Voxels {
@@ -155,9 +162,11 @@ class Voxels {
       const cx = (key >>> 16) - 128;
       const cy = ((key >>> 8) & 255) - 128;
       const cz = (key & 255) - 128;
-      const cr = c.r;
-      const cg = c.g;
-      const cb = c.b;
+      // No two cubes are quite the same: a little lighter or darker, by where they sit.
+      const tone = 1 + (cubeTone(cx, cy, cz) - 0.5) * TONE_SPREAD;
+      const cr = c.r * tone;
+      const cg = c.g * tone;
+      const cb = c.b * tone;
       for (let s = 0; s < SIDES.length; s++) {
         const side = SIDES[s]!;
         const nx = side.normal[0];
@@ -394,7 +403,8 @@ function moustache(h: Voxels, hair: string): void {
 }
 
 function humanHead(h: Voxels, look: Look, skin: string, hairColor: string): void {
-  h.fill(0, 2, 4, 1, 1, 1, tint(skin, -0.1));
+  // The nose is drawn on the face: a cube of it hid half the mouth from this high a camera. A moustache hangs on one.
+  if (look.beard) h.fill(0, 2, 4, 1, 1, 1, tint(skin, -0.1));
   h.fill(-4, 2, 0, 1, 2, 1, skin).fill(4, 2, 0, 1, 2, 1, skin);
   const hatted = look.hat !== "none" || !!look.officer || !!look.covered;
   hair(h, look, hairColor, look.age === "senior" && look.style <= 1, hatted && look.hat !== "headphones");

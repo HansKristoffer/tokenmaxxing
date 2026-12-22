@@ -17,8 +17,10 @@ import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { bandPlaying } from "../../game/tavern-performance.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
+import { fireCard } from "../kit/fire.ts";
 import {
   canvasTexture,
+  geometryDetail,
   glass,
   glow,
   Model,
@@ -113,9 +115,11 @@ function halo(m: Model, at: V3, size: number, color: string, seed = 0): THREE.Me
   s.position.set(...at);
   s.scale.setScalar(size);
   m.add(s);
+  // On the full tiers the flame lights the room and blooms: the disc is only the air round it.
+  const glowing = geometryDetail() ? 0.26 : 0.7;
   ticks.push((t) => {
     const k = 0.85 + 0.15 * Math.sin(t * 8 + seed * 2.1);
-    mat.opacity = (isLit() ? 0.7 : 0.12) * k;
+    mat.opacity = (isLit() ? glowing : 0.12) * k;
     s.scale.setScalar(size * (0.94 + 0.06 * k));
   });
   return s;
@@ -123,6 +127,12 @@ function halo(m: Model, at: V3, size: number, color: string, seed = 0): THREE.Me
 
 /** A little flame: a squashed glowing ball that flickers. */
 function littleFlame(m: Model, at: V3, size: number, seed: number): void {
+  if (geometryDetail()) {
+    const f = fireCard(size * 3.4, size * 7);
+    f.position.set(at[0], at[1] - size * 1.4, at[2]);
+    m.add(f);
+    return;
+  }
   const f = m.ball(size, glow("#f8c43a"), at, [0.7, 1.5, 0.7], 8);
   m.ball(size * 0.5, glow("#fff0a8"), [at[0], at[1] - size * 0.2, at[2]], [0.7, 1.3, 0.7], 6);
   ticks.push((t) => {
@@ -427,6 +437,18 @@ const hearthInner = (): Model => {
     [0.3, 0.2, 0, 0],
     [0, 0.4, -0.04, 0],
   ];
+  // The full tiers burn a real one (`kit/fire.ts`): a broad blaze, and a smaller one in front of it.
+  if (geometryDetail()) {
+    tongues.length = 0;
+    for (const [x, z, w, h] of [
+      [-0.03, -0.02, 0.98, 0.74],
+      [0.12, 0.1, 0.58, 0.42],
+    ] as const) {
+      const f = fireCard(w, h, false);
+      f.position.set(x, 0.09, z);
+      m.add(f);
+    }
+  }
   for (const [i, [x, h, z]] of tongues.entries()) {
     for (const [layer, col] of reds.entries()) {
       const k = 1 - layer * 0.2;
@@ -1082,8 +1104,8 @@ const easel = (): Model => {
   front.add(board);
   (m as Panel).redraw = board.redraw;
   // The back leg and a pair of front feet, splayed; chalk on the tray.
-  const back = m.box([0.05, 1.45, 0.04], WOOD_DARK, [0, 0, -0.34], 0.01);
-  back.rotation.x = 0.28;
+  const back = m.box([0.05, 1.45, 0.04], WOOD_DARK, [0, 0, -0.5], 0.01);
+  back.rotation.x = 0.17;
   m.box([0.9, 0.05, 0.1], WOOD_DARK, [0, 0.2, 0.16], 0.01);
   for (const s of [-1, 1]) {
     m.box([0.05, 0.45, 0.05], WOOD_DARK, [s * 0.4, 0, 0.1], 0.01).rotation.z = s * 0.06;

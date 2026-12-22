@@ -12,6 +12,7 @@ import {
   STATIC_LAYER,
   sceneEpoch,
   staticShadowEpoch,
+  stillEpoch,
   syncBaked,
   trackAdditions,
 } from "../perf/bake.ts";
@@ -20,6 +21,13 @@ import { updateDetails } from "../perf/details.ts";
 import { sweep, thawAll, view, watchAll } from "../perf/freeze.ts";
 import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
+import { bindSun, dropBlank, FLAT } from "./flatlit.ts";
+import { type FieldBox, LightField, unbindField } from "./lightfield.ts";
+import { moodOf, type SkyState } from "./lightscript.ts";
+import { Post, type WaterView } from "./post.ts";
+import { reliefFor, SHADE, setLook } from "./shade.ts";
+import { Steady } from "./steady.ts";
+import { bindSurfaces, dropSurfaces } from "./surfaces.ts";
 
 type RenderStyle = "classic" | "voxel";
 
@@ -42,7 +50,19 @@ type RenderStyle = "classic" | "voxel";
     const live = `dynShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowIntensity, directionalLightShadows[ 1 ].shadowBias, vDirectionalShadowCoord[ 1 ] )`;
     const patched = `#if NUM_DIR_LIGHT_SHADOWS > 1
 		#if UNROLLED_LOOP_INDEX == 0
+		#ifdef LOOK
+		// Thirteen looks into the shadow maps, most of what a pixel reads: not where the sun can't reach anyway.
+		if ( dot( geometryNormal, directLight.direction ) > -0.053 ) {
+			float seen = 1.0;
+			if ( directLight.visible && receiveShadow ) {
+				seen = ${lookup(0)};
+				if ( seen > 0.0 ) seen *= ${live};
+			}
+			directLight.color *= sunEdge( seen ) * cloudShade( vAt );
+		} else directLight.color = vec3( 0.0 );
+		#else
 		directLight.color *= ( directLight.visible && receiveShadow ) ? ${lookup(0)} * ${live} : 1.0; // shadowDyn
+		#endif
 		#endif
 		#else
 		${original}
@@ -88,7 +108,7 @@ float dynShadow( sampler2DShadow shadowMap, vec2 shadowMapSize, float shadowInte
 				vec2 ty = tentPair( 2.0 * float( y ) - width + 1.0, s.y, width );
 				for ( int x = 0; x < pairs; x++ ) {
 					vec2 tx = tentPair( 2.0 * float( x ) - width + 1.0, s.x, width );
-					sum += tx.y * ty.y * texture( map, vec3( b + vec2( tx.x, ty.x ) / size, c.z ) );
+					sum += tx.y * ty.y * textureLod( map, vec3( b + vec2( tx.x, ty.x ) / size, c.z ), 0.0 );
 				}
 			}
 			return sum / ( width * width * width * width );
@@ -124,18 +144,35 @@ uniform vec2 texel;
 uniform float span;
 uniform float outline;
 uniform float crease;
+uniform vec2 slip;
+uniform sampler2D tSolo;
+uniform sampler2D tSoloDepth;
+uniform float solo;
 varying vec2 vUv;
 
 float depthAt(vec2 uv) { return texture2D(tDepth, uv).x * span; }
+// The one the camera follows, drawn apart: their own depth, or nothing there.
+float soloAt(vec2 uv) { return solo > 0.5 ? texture2D(tSoloDepth, uv).x * span : span; }
+// The nearer of the two, one pixel over.
+float nearAt(vec2 at, vec2 over) { return min(depthAt(at + over), soloAt(vUv + over)); }
 #ifdef CREASE
 vec3 normalAt(vec2 uv) { return texture2D(tNormal, uv).xyz * 2.0 - 1.0; }
 #endif
 
 void main() {
-  vec3 color = texture2D(tColor, vUv).rgb;
-  float d = depthAt(vUv);
+  // The picture was drawn a fraction of a pixel off (steady.ts): here it goes back. The sky hangs still behind it, and
+  // whoever walks with the camera was never moved.
+  vec2 at = vUv + slip;
+  if (depthAt(at) > span * 0.999 && depthAt(vUv) > span * 0.999) at = vUv;
+  vec3 color = texture2D(tColor, at).rgb;
+  float d = depthAt(at);
+  float own = soloAt(vUv);
+  if (own < d) {
+    d = own;
+    color = texture2D(tSolo, vUv).rgb;
+  }
 #ifdef CREASE
-  vec3 n = normalAt(vUv);
+  vec3 n = normalAt(at);
 #endif
   vec2 dirs[4];
   dirs[0] = vec2(texel.x, 0.0);
@@ -145,12 +182,15 @@ void main() {
   float silhouette = 0.0;
   float edge = 0.0;
   for (int i = 0; i < 4; i++) {
-    float nd = depthAt(vUv + dirs[i]);
-    // Only the nearer side of a gap draws the line, so it's one pixel thick.
-    silhouette = max(silhouette, step(0.12, nd - d));
+    float nd = nearAt(at, dirs[i]);
+    // Only the nearer side of a gap draws the line, so it's one pixel thick. A gap is more than the surface was already
+    // falling away by: in a small window flat ground drops that far from pixel to pixel, and was ruled like paper.
+    vec2 back = at - dirs[i];
+    float falls = back.x < 0.0 || back.y < 0.0 || back.x > 1.0 || back.y > 1.0 ? 1e6 : max(0.0, d - nearAt(at, -dirs[i]));
+    silhouette = max(silhouette, step(0.12, nd - d - falls));
 #ifdef CREASE
     // Creases: a turn in the surface, drawn on the side that faces up or left.
-    vec3 nn = normalAt(vUv + dirs[i]);
+    vec3 nn = normalAt(at + dirs[i]);
     float bias = step(0.0, dot(n - nn, vec3(-1.0, 1.0, 0.0)));
     edge = max(edge, step(0.35, 1.0 - dot(n, nn)) * bias * step(abs(nd - d), 0.12));
 #endif
@@ -162,202 +202,6 @@ void main() {
   color = mix(color, color * 0.32, silhouette * outline);
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
-}
-`;
-
-/** Depth reads shared by the AO pass and its blur, both drawn at a fraction of the frame's size. */
-const AO_COMMON = /* glsl */ `
-uniform sampler2D tDepth;
-uniform vec2 texel;
-uniform float span;
-varying vec2 vUv;
-
-float depthAt(vec2 uv) { return texture2D(tDepth, uv).x * span; }
-// The full-size pixel this (smaller) pixel stands for: its centre sits on a corner, where a depth read is a coin toss.
-vec2 snap(vec2 uv) { return (floor(uv / texel) + 0.5) * texel; }
-// Depth change per full-size pixel along this pixel's surface, from the smaller one-sided step (so not across an edge).
-vec2 slope(vec2 uv, float d) {
-  float dl = depthAt(uv - vec2(texel.x, 0.0));
-  float dr = depthAt(uv + vec2(texel.x, 0.0));
-  float du = depthAt(uv + vec2(0.0, texel.y));
-  float dd = depthAt(uv - vec2(0.0, texel.y));
-  float sx = abs(dr - d) < abs(d - dl) ? dr - d : d - dl;
-  float sy = abs(du - d) < abs(d - dd) ? du - d : d - dd;
-  return clamp(vec2(sx, sy), -2.0, 2.0);
-}
-`;
-
-const VOXEL_FRAGMENT = /* glsl */ `
-${AO_COMMON}
-uniform sampler2D tColor;
-uniform sampler2D tAo;
-uniform vec2 aoSize;
-uniform float aoOn;
-uniform float tilt;
-uniform float haze;
-uniform vec3 hazeColor;
-uniform vec3 skyTop;
-uniform vec3 skyHor;
-uniform float gradient;
-uniform float exposure;
-uniform float grade;
-float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
-
-vec3 aces(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
-void main() {
-  float d = depthAt(vUv);
-  bool bg = d > span * 0.999;
-  // Tilt-shift: blur grows toward the top and bottom of the frame.
-  float off = max(0.0, abs(vUv.y - 0.5) - 0.28) * 2.0;
-  float br = tilt * off * off * 5.0;
-  vec3 color = texture2D(tColor, vUv).rgb;
-  if (br > 0.15) {
-    vec3 acc = color;
-    for (int i = 0; i < 8; i++) {
-      float a = float(i) * 0.785398;
-      acc += texture2D(tColor, vUv + vec2(cos(a), sin(a)) * texel * br).rgb;
-    }
-    color = acc / 9.0;
-  }
-  if (bg) {
-    if (gradient > 0.5) color = mix(skyHor, skyTop, smoothstep(0.1, 1.0, vUv.y));
-  } else {
-    // Ambient occlusion comes from its own (smaller) pass: a depth-aware blend of the four nearest samples.
-    float ao = 1.0;
-    vec3 glow = vec3(0.0);
-    if (aoOn > 0.5) {
-      vec2 p = vUv * aoSize - 0.5;
-      vec2 i0 = floor(p);
-      vec2 f = p - i0;
-      vec2 centerUv = snap(vUv);
-      vec2 surfaceSlope = slope(centerUv, d);
-      float acc = 0.0;
-      float wsum = 0.0;
-      for (int j = 0; j < 4; j++) {
-        vec2 o = vec2(float(j & 1), float(j >> 1));
-        vec2 uvc = (i0 + o + 0.5) / aoSize;
-        float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
-        vec2 sampleUv = snap(uvc);
-        vec4 light = texture2D(tAo, uvc);
-        glow += light.gba * w;
-        float dz = depthAt(sampleUv) - d - dot(surfaceSlope, (sampleUv - centerUv) / texel);
-        w *= 1.0 / (0.03 + dz * dz * 40.0) + 1e-4;
-        acc += light.r * w;
-        wsum += w;
-      }
-      ao = acc / wsum;
-    }
-    float lum = dot(color, vec3(0.299, 0.587, 0.114));
-    ao = mix(ao, 1.0, smoothstep(0.9, 1.5, lum) * 0.45);
-    color *= ao * mix(vec3(1.0), vec3(0.86, 0.94, 1.12), 1.0 - ao);
-    color += glow * 0.44;
-    // Atmospheric depth haze toward the sky colour.
-    float hz = haze * smoothstep(span * 0.35, span * 0.55, d);
-    color = mix(color, hazeColor, hz);
-  }
-  // Grade: exposure, filmic curve, a touch of saturation, warm lights and cool shadows.
-  color *= exposure;
-  if (grade > 0.5) {
-    color = aces(color);
-    float l = dot(color, vec3(0.2126, 0.7152, 0.0722));
-    color = mix(vec3(l), color, 1.055);
-    color *= mix(vec3(0.92, 0.97, 1.08), vec3(1.045, 1.0, 0.96), smoothstep(0.13, 0.76, l));
-    color += vec3(0.009, 0.011, 0.024) * (1.0 - l) * (1.0 - l);
-    vec2 q = vUv - 0.5;
-    color *= 1.0 - dot(q, q) * 0.45;
-  } else {
-    color = clamp(color, 0.0, 1.0);
-  }
-  gl_FragColor = vec4(max(color, 0.0), 1.0);
-  #include <colorspace_fragment>
-  // Half a display step of dither against banding, after the sRGB curve: before it, the curve's steep dark end
-  // stretched the same noise into a visible grain in every shadow.
-  if (grade > 0.5) gl_FragColor.rgb += (ign(gl_FragCoord.xy + 17.0) - 0.5) / 255.0;
-}
-`;
-
-/** A fixed sampling kernel avoids screen-anchored noise crawling over surfaces as the camera moves. */
-const AO_FRAGMENT = /* glsl */ `
-${AO_COMMON}
-uniform float pxPerUnit;
-uniform int aoSamples;
-uniform float aoRadius;
-uniform float aoStrength;
-uniform sampler2D tColor;
-uniform float glowStrength;
-
-void main() {
-  vec2 uv = snap(vUv);
-  float d = depthAt(uv);
-  if (d > span * 0.999) { gl_FragColor = vec4(1.0, 0.0, 0.0, 0.0); return; }
-  vec2 s = slope(uv, d);
-  vec3 normal = normalize(vec3(s * pxPerUnit, 1.0));
-  // Capped in pixels: zoomed in, a unit is over a hundred of them, and the few taps a pixel takes leave clouds.
-  float R = min(aoRadius * pxPerUnit, 48.0);
-  float occ = 0.0;
-  for (int i = 0; i < 24; i++) {
-    if (i >= aoSamples) break;
-    float f = (float(i) + 0.5) / float(aoSamples);
-    float a = (float(i) + 0.5) * 2.399963;
-    // Rounded to the pixel the depth read lands in: a steep plane's half-pixel error would read as occlusion.
-    vec2 o = floor(vec2(cos(a), sin(a)) * R * mix(f, sqrt(f), 0.4) + 0.5);
-    float ds = depthAt(uv + o * texel);
-    // Measure proximity in view space: raised furniture must not leave an AO copy on distant floor pixels.
-    vec3 delta = vec3(o / pxPerUnit, d - ds);
-    float distance = max(length(delta), 0.0001);
-    float facing = max(dot(normal, delta) / distance - 0.1, 0.0);
-    float nearby = 1.0 - smoothstep(aoRadius * 0.15, aoRadius, distance);
-    occ += facing * nearby;
-  }
-  occ /= float(aoSamples);
-  // Keep the bright parts of lamps and windows in the spare channels of the AO buffers.
-  vec3 glow = vec3(0.0);
-  if (glowStrength > 0.0) {
-    vec3 light = texture2D(tColor, vUv).rgb;
-    float lum = dot(light, vec3(0.2126, 0.7152, 0.0722));
-    // Coloured light blooms, white lettering and drifting snow stay crisp.
-    float chroma = max(max(light.r, light.g), light.b) - min(min(light.r, light.g), light.b);
-    glow = min(light, vec3(1.0)) * smoothstep(0.28, 0.72, lum) * smoothstep(0.06, 0.28, chroma) * glowStrength;
-  }
-  gl_FragColor = vec4(1.0 - clamp(occ * aoStrength, 0.0, 0.8), glow);
-}
-`;
-
-/**
- * Separable bilateral filtering smooths contact shading along surfaces without crossing silhouettes.
- */
-const AO_BLUR = /* glsl */ `
-${AO_COMMON}
-uniform sampler2D tAo;
-uniform vec2 blurStep;
-
-void main() {
-  vec2 uv = snap(vUv);
-  float d = depthAt(uv);
-  if (d > span * 0.999) { gl_FragColor = vec4(1.0, 0.0, 0.0, 0.0); return; }
-  vec2 s = slope(uv, d);
-  float acc = 0.0;
-  float wsum = 0.0;
-  vec3 glow = vec3(0.0);
-  float glowSum = 0.0;
-  for (int j = -3; j <= 3; j++) {
-    float offset = float(j);
-    vec2 at = vUv + offset * blurStep;
-    vec2 su = snap(at);
-    float dz = depthAt(su) - d - dot(s, (su - uv) / texel);
-    float spatial = exp(-offset * offset / 4.5);
-    float w = spatial / (0.02 + dz * dz * 40.0);
-    vec4 light = texture2D(tAo, at);
-    // The light can spread across a silhouette. Only the occlusion is depth-weighted.
-    glow += light.gba * spatial;
-    glowSum += spatial;
-    acc += light.r * w;
-    wsum += w;
-  }
-  gl_FragColor = vec4(acc / wsum, glow / glowSum);
 }
 `;
 
@@ -389,11 +233,16 @@ export interface PipelineOptions {
   tilt: boolean;
   haze: boolean;
   grade: boolean;
+  /** How thick grass and leaves grow, 0 to 1. */
+  growth: number;
 }
 
-const HEMI_SKY = new THREE.Color("#aacdff");
-const HEMI_GROUND = new THREE.Color("#bc9691");
-const SUN_WARM = new THREE.Color("#ffd9a8");
+/** Indoors the "sky" is a lit ceiling and the "sun" a soft light from the side: nearly neutral, a little warm. */
+const ROOM_SHADE = new THREE.Color("#c4cdf0");
+const ROOM_WARM = new THREE.Color("#ffd9ae");
+const ROOM_GROUND = new THREE.Color("#b08a78");
+/** Point lights sit on a layer no camera draws in the full look: the light field shines them (`lightfield.ts`). */
+const LAMP_LAYER = 9;
 
 interface LightRef {
   l: THREE.Light;
@@ -402,6 +251,9 @@ interface LightRef {
   ground: THREE.Color;
   intensity: number;
 }
+const DEFAULT_WIND = new THREE.Vector2(1, 0.4);
+/** How much of what stands on it a room's floor mirrors. */
+const FLOOR_GLOSS = 0.2;
 const BLOBS = 96;
 const blobMatrix = new THREE.Matrix4();
 interface BlobSet {
@@ -443,6 +295,32 @@ function newSplitLight(): THREE.DirectionalLight {
   dyn.castShadow = true;
   dyn.shadow.autoUpdate = false;
   return dyn;
+}
+
+/** What a stage tells the pipeline about its room, on its scene's `userData.room`; a scene without one is a preview. */
+export interface RoomLight {
+  bounds: FieldBox;
+  outdoors: boolean;
+  /** 0 to 1: how brightly the lamps and windows shine. */
+  glow: number;
+  /** How bright the street lamps among them burn (power is dear at times), 0 to 1. */
+  dim: number;
+  /** What the sky is doing, which the light follows (`lightscript.ts`). */
+  sky: SkyState;
+  /** How hard and which way the wind blows, along the floor. */
+  wind: THREE.Vector2;
+  /** Whatever else changes the colour of the ground (snow): the bounce is drawn again when it moves. */
+  tint: number;
+  water: WaterView | null;
+  /** Mist lying on the ground: its colour, how thick it is (0 to 1), and how much of it is fog that fills the distance too. */
+  mist: { color: THREE.Color; k: number; far: number };
+  /** The picture's sky, for what the water mirrors. */
+  skyHigh: THREE.Color;
+  skyLow: THREE.Color;
+  /** Seconds on the scene's clock. */
+  time: number;
+  /** Fits what the room draws to the zoom: `px` pixels to a world unit; `coarse` for the light field's many looks. */
+  detail?: (px: number, growth: number, coarse: boolean) => void;
 }
 
 /** The actors of one scene, kept between frames. */
@@ -499,6 +377,7 @@ export class Pipeline {
   outline = 1;
   crease = 1;
   private color?: THREE.WebGLRenderTarget;
+  private solo?: THREE.WebGLRenderTarget;
   private normal?: THREE.WebGLRenderTarget;
   private readonly normals = new THREE.MeshNormalMaterial();
   private readonly quad: Quad;
@@ -519,20 +398,19 @@ export class Pipeline {
   private opts: Partial<PipelineOptions> = {};
   private vox?: THREE.WebGLRenderTarget;
   private voxKey = "";
-  private readonly voxQuad: Quad;
-  private readonly aoQuad: Quad;
-  private ao?: THREE.WebGLRenderTarget;
-  private readonly aoBlurQuad: Quad;
-  private aoRaw?: THREE.WebGLRenderTarget;
-  private aoKey = "";
-  private readonly fill = new THREE.DirectionalLight("#9ec4ff", 0);
-  private fillScene: THREE.Scene | null = null;
+  private post?: Post;
+  /** Each room's soft light (`lightfield.ts`), kept while its scene is. */
+  private readonly fields = new WeakMap<THREE.Scene, LightField>();
   private readonly lights = new WeakMap<THREE.Scene, SceneLights>();
   private mode: BakeMode | null = null;
   private lastScene: THREE.Scene | null = null;
   private frameNo = 0;
   private sized = "";
   private shadowsWere: boolean | null = null;
+  private readonly steady = new Steady();
+  private readonly lowSize = new THREE.Vector2();
+  /** Who the camera follows (the player and their pet): the classic style draws them apart (`drawApart`). */
+  followed: readonly THREE.Object3D[] = NOBODY;
   /** Per-frame facts for the console and the perf harness. */
   readonly last = { passes: 0, shadowUpdated: false, staticBakes: 0 };
 
@@ -549,11 +427,29 @@ export class Pipeline {
     // The shadow map is redrawn on the pipeline's schedule (`shadowEvery`), not on every render() call.
     this.renderer.shadowMap.autoUpdate = false;
     this.staticCam.layers.set(STATIC_LAYER);
+    // Sees nothing: a render with it is only its shadow step.
+    this.blind.layers.disableAll();
     this.liveCam.layers.set(0);
     // The shadow step runs inside `render`; split shadows draw the baked and the live map with their own layers.
     const shadowMap = this.renderer.shadowMap;
     const stock = shadowMap.render.bind(shadowMap);
     shadowMap.render = (lights, scene, camera) => {
+      const bake = this.skyBake;
+      if (bake) {
+        // The light field draws the still casters from all over the sky: only inside a render can three do that.
+        this.skyBake = null;
+        // Also with shadows switched off: a room's soft shade is not one of them.
+        const on = shadowMap.enabled;
+        shadowMap.enabled = true;
+        bake((light) => {
+          light.shadow.needsUpdate = true;
+          shadowMap.needsUpdate = true;
+          stock([light], scene, this.staticCam);
+        });
+        shadowMap.enabled = on;
+        shadowMap.needsUpdate = false;
+        return;
+      }
       const plan = this.plan;
       if (!plan) return stock(lights, scene, camera);
       if (plan.fixed) {
@@ -569,66 +465,6 @@ export class Pipeline {
     };
     trackAdditions();
     const plane = new THREE.PlaneGeometry(2, 2);
-    this.voxQuad = new THREE.Mesh(
-      plane,
-      new THREE.ShaderMaterial({
-        vertexShader: VERTEX,
-        fragmentShader: VOXEL_FRAGMENT,
-        uniforms: {
-          tColor: { value: null },
-          tDepth: { value: null },
-          texel: { value: new THREE.Vector2() },
-          span: { value: 1 },
-          tAo: { value: null },
-          aoSize: { value: new THREE.Vector2(1, 1) },
-          aoOn: { value: 0 },
-          tilt: { value: 1 },
-          haze: { value: 0.3 },
-          hazeColor: { value: this.hazeColor },
-          skyTop: { value: this.skyTop },
-          skyHor: { value: this.skyHor },
-          gradient: { value: 0 },
-          exposure: { value: 1 },
-          grade: { value: 1 },
-        },
-      }),
-    );
-    this.aoQuad = new THREE.Mesh(
-      plane,
-      new THREE.ShaderMaterial({
-        vertexShader: VERTEX,
-        fragmentShader: AO_FRAGMENT,
-        depthTest: false,
-        depthWrite: false,
-        uniforms: {
-          tDepth: { value: null },
-          tColor: { value: null },
-          glowStrength: { value: 0 },
-          texel: { value: new THREE.Vector2() },
-          span: { value: 1 },
-          pxPerUnit: { value: 40 },
-          aoSamples: { value: 12 },
-          aoRadius: { value: 0.35 },
-          aoStrength: { value: 1.3 },
-        },
-      }),
-    );
-    this.aoBlurQuad = new THREE.Mesh(
-      plane,
-      new THREE.ShaderMaterial({
-        vertexShader: VERTEX,
-        fragmentShader: AO_BLUR,
-        depthTest: false,
-        depthWrite: false,
-        uniforms: {
-          tDepth: { value: null },
-          tAo: { value: null },
-          texel: { value: new THREE.Vector2() },
-          blurStep: { value: new THREE.Vector2() },
-          span: { value: 1 },
-        },
-      }),
-    );
     const classic = (creased: boolean) =>
       new THREE.Mesh(
         plane,
@@ -644,6 +480,10 @@ export class Pipeline {
             span: { value: 1 },
             outline: { value: 1 },
             crease: { value: 1 },
+            slip: { value: new THREE.Vector2() },
+            tSolo: { value: null },
+            tSoloDepth: { value: null },
+            solo: { value: 0 },
           },
           transparent: true,
         }),
@@ -678,6 +518,7 @@ export class Pipeline {
     tilt: true,
     haze: true,
     grade: true,
+    growth: 1,
   };
 
   /** What a voxel frame is drawn with right now: the explicit options, or what `quality` implies. */
@@ -697,6 +538,7 @@ export class Pipeline {
     out.tilt = o.tilt ?? q >= 2;
     out.haze = o.haze ?? true;
     out.grade = o.grade ?? true;
+    out.growth = o.growth ?? 1;
     return out;
   }
 
@@ -708,14 +550,18 @@ export class Pipeline {
     if (key === this.size) return;
     this.size = key;
     this.color?.dispose();
+    this.solo?.dispose();
     this.normal?.dispose();
     this.normal = undefined;
-    this.color = new THREE.WebGLRenderTarget(lw, lh, {
-      type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthTexture: new THREE.DepthTexture(lw, lh, THREE.FloatType),
-    });
+    const picture = () =>
+      new THREE.WebGLRenderTarget(lw, lh, {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthTexture: new THREE.DepthTexture(lw, lh, THREE.FloatType),
+      });
+    this.color = picture();
+    this.solo = picture();
     if (creased)
       this.normal = new THREE.WebGLRenderTarget(lw, lh, {
         minFilter: THREE.NearestFilter,
@@ -726,6 +572,8 @@ export class Pipeline {
       u.tColor!.value = this.color.texture;
       u.tDepth!.value = this.color.depthTexture;
       u.tNormal!.value = this.normal?.texture ?? null;
+      u.tSolo!.value = this.solo.texture;
+      u.tSoloDepth!.value = this.solo.depthTexture;
       u.texel!.value.set(1 / lw, 1 / lh);
     }
   }
@@ -754,11 +602,7 @@ export class Pipeline {
         ground: new THREE.Color(),
         intensity: 0,
       });
-      const d = l as THREE.DirectionalLight;
-      if (d.isDirectionalLight && (d.castShadow || d.userData.sunShadow)) {
-        d.userData.sunShadow = true;
-        found.sun = d;
-      }
+      if (isSun(l)) found.sun = l;
     });
     this.lights.set(scene, found);
     return found;
@@ -800,6 +644,10 @@ export class Pipeline {
     m.instanceMatrix.needsUpdate = true;
   }
 
+  /** Set for one render: the light field's work with the shadow machinery. */
+  private skyBake: ((cast: (light: THREE.DirectionalLight) => void) => void) | null = null;
+  private readonly blind = new THREE.Camera();
+  private dummy?: THREE.WebGLRenderTarget;
   /** What the next render's shadow step does (see `shadowsFor`); null leaves it to three. */
   private plan: ShadowPlan | null = null;
   private readonly planScratch: ShadowPlan = { sun: null!, dyn: null!, fixed: false, live: false };
@@ -808,7 +656,7 @@ export class Pipeline {
 
   /** A light is part of the scene's own lighting, not something the pipeline added. */
   private ours(o: THREE.Object3D): boolean {
-    return o === this.fill || !!o.userData.shadowDyn;
+    return !!o.userData.shadowDyn;
   }
 
   private shadowsFor(scene: THREE.Scene, size: number, every: number): void {
@@ -974,10 +822,43 @@ export class Pipeline {
     this.last.shadowUpdated = !!this.plan;
   }
 
-  /** Soft lit matte look: smooth diffuse, retuned lights, big soft shadows, then AO/haze/grade in one pass. */
+  /** The room's soft light, made on its first frame; null for a scene with no room round it. */
+  private fieldOf(scene: THREE.Scene, room: RoomLight | undefined): LightField | null {
+    if (!room) return null;
+    let f = this.fields.get(scene);
+    if (!f) {
+      f = new LightField(room.bounds, STATIC_LAYER);
+      f.outdoors = room.outdoors;
+      this.fields.set(scene, f);
+      const made = f;
+      const off = scene.userData.onDispose as (() => void) | undefined;
+      scene.userData.onDispose = () => {
+        off?.();
+        made.dispose();
+        this.fields.delete(scene);
+        if (this.lastScene === scene) this.lastScene = null;
+      };
+    }
+    return f;
+  }
+
+  /** Every real light but the sun and the sky goes to the light field: no material loops over lamps. */
+  private hideLamps(scene: THREE.Scene, hide: boolean): void {
+    for (const e of this.lightsOf(scene).refs) {
+      if ((e.l as THREE.PointLight).isPointLight) e.l.layers.set(hide ? LAMP_LAYER : 0);
+    }
+  }
+
+  private readonly frameSun = new THREE.Vector3();
+  private readonly frameSunLit = new THREE.Color();
+  private readonly frameSkyLit = new THREE.Color();
+  private readonly frameHaze = new THREE.Color();
+
+  /** The full look: a warm sun, a blue shade by how much sky a point sees, lamps, bounce, then `post.ts`. */
   private renderVoxel(scene: THREE.Scene, camera: THREE.OrthographicCamera, w: number, h: number): void {
     const r = this.renderer;
     const o = this.voxelOptions();
+    const room = scene.userData.room as RoomLight | undefined;
     const dpr = Math.min(window.devicePixelRatio || 1, o.dprCap) * o.renderScale;
     this.setSize(w, h, dpr);
     const lw = Math.max(1, Math.floor(w * dpr));
@@ -993,35 +874,13 @@ export class Pipeline {
         magFilter: THREE.LinearFilter,
         depthTexture: new THREE.DepthTexture(lw, lh, THREE.FloatType),
       });
-      const u = this.voxQuad.material.uniforms;
-      u.tColor!.value = this.vox.texture;
-      u.tDepth!.value = this.vox.depthTexture;
-      u.texel!.value.set(1 / lw, 1 / lh);
     }
-    const aoW = Math.max(1, Math.round(lw * o.aoScale));
-    const aoH = Math.max(1, Math.round(lh * o.aoScale));
-    const aoKey = o.aoSamples > 0 ? `${aoW}x${aoH}` : "";
-    if (aoKey !== this.aoKey) {
-      this.aoKey = aoKey;
-      this.ao?.dispose();
-      this.aoRaw?.dispose();
-      this.ao = this.aoRaw = undefined;
-      if (aoKey) {
-        const target = () =>
-          new THREE.WebGLRenderTarget(aoW, aoH, {
-            type: THREE.UnsignedByteType,
-            depthBuffer: false,
-            minFilter: THREE.NearestFilter,
-            magFilter: THREE.NearestFilter,
-          });
-        this.aoRaw = target();
-        this.ao = target();
-        this.voxQuad.material.uniforms.aoSize!.value.set(aoW, aoH);
-      }
-      this.voxQuad.material.uniforms.tAo!.value = this.aoRaw?.texture ?? null;
-    }
-    // Lights: cool sky over warm bounce, a warm sun with big soft shadows, a cool fill from the far side.
+    bindSurfaces(r);
     const { refs, sun } = this.lightsOf(scene);
+    this.hideLamps(scene, true);
+    const night = this.night;
+    const outdoors = room?.outdoors ?? false;
+    const lit = room && outdoors ? moodOf(room.sky) : null;
     for (const e of refs) {
       const l = e.l;
       e.color.copy(l.color);
@@ -1029,12 +888,23 @@ export class Pipeline {
       if (e.hemi) {
         const hemi = l as THREE.HemisphereLight;
         e.ground.copy(hemi.groundColor);
-        hemi.color.lerp(HEMI_SKY, 0.56 - 0.34 * this.night);
-        hemi.groundColor.lerp(HEMI_GROUND, 0.5);
-        hemi.intensity = e.intensity * 0.6;
+        if (lit) {
+          hemi.color.copy(lit.fill);
+          hemi.groundColor.copy(lit.ground);
+          hemi.intensity = lit.fillK;
+        } else {
+          hemi.color.lerp(ROOM_SHADE, 0.45);
+          hemi.groundColor.lerp(ROOM_GROUND, 0.5);
+          hemi.intensity = e.intensity * 0.86;
+        }
       } else if (l === sun) {
-        l.color.lerp(SUN_WARM, 0.28 * (1 - this.night));
-        l.intensity = e.intensity * 1.4;
+        if (lit) {
+          l.color.copy(lit.key);
+          l.intensity = lit.keyK;
+        } else {
+          l.color.lerp(ROOM_WARM, 0.35 * (1 - night));
+          l.intensity = e.intensity * 1.08;
+        }
       }
     }
     this.blobs(scene, o.blob);
@@ -1043,31 +913,75 @@ export class Pipeline {
       sun.userData.classic ??= { size: sh.mapSize.x, radius: sh.radius, bias: sh.bias };
       sh.radius = o.shadowSize >= 2048 ? 4 : 2;
       sh.bias = -0.00032;
-      if (this.fill.parent !== scene) {
-        this.restoreFillScene();
-        scene.add(this.fill, this.fill.target);
-        this.fillScene = scene;
-        const off = scene.userData.onDispose as (() => void) | undefined;
-        if (!scene.userData.fillCleanup) {
-          scene.userData.fillCleanup = true;
-          scene.userData.onDispose = () => {
-            off?.();
-            if (this.fillScene === scene) this.restoreFillScene();
-            if (this.lastScene === scene) {
-              this.lastScene = null;
-            }
-          };
-        }
-      }
-      const t = sun.target.position;
-      this.fill.target.position.copy(t);
-      this.fill.position.set(2 * t.x - sun.position.x, 6, 2 * t.z - sun.position.z);
-      this.fill.intensity = Math.min(1.2, sun.intensity * 0.22);
+    }
+
+    const now = performance.now();
+    // How big things are at the zoom being settled on, so detail does not flicker while it eases.
+    const pxPerUnit = view.pxPerUnit * (lw / w);
+    room?.detail?.(pxPerUnit, o.growth, false);
+    reliefFor(pxPerUnit);
+    const time = room?.time ?? now / 1000;
+    const field = this.fieldOf(scene, room);
+    const light = sun && { sun, glow: room?.glow ?? 0, dim: room?.dim ?? 1, tint: room?.tint ?? 0 };
+    if (field && light) {
+      const cast = (bake: (c: (l: THREE.DirectionalLight) => void) => void) => {
+        this.skyBake = bake;
+        room?.detail?.(pxPerUnit, o.growth, true);
+        this.dummy ??= new THREE.WebGLRenderTarget(1, 1);
+        r.setRenderTarget(this.dummy);
+        r.render(scene, this.blind);
+        this.skyBake = null;
+        room?.detail?.(pxPerUnit, o.growth, false);
+      };
+      field.before(r, scene, stillEpoch(scene), cast, light, now);
     }
     this.shadowsFor(scene, o.shadowSize, o.shadowEvery);
 
+    this.frameSun.set(0.3, 1, 0.4);
+    this.frameSunLit.setRGB(0.9, 0.85, 0.75);
+    if (sun) {
+      this.frameSun.copy(sun.position).sub(sun.target.position).normalize();
+      this.frameSunLit.copy(sun.color).multiplyScalar(sun.intensity / Math.PI);
+    }
+    const hemi = refs.find((e) => e.hemi)?.l;
+    this.frameSkyLit.setRGB(0.3, 0.3, 0.32);
+    if (hemi) this.frameSkyLit.copy(hemi.color).multiplyScalar(hemi.intensity / Math.PI);
+    SHADE.uSunW.value.copy(this.frameSun);
+    SHADE.uTime.value = time;
+    SHADE.uHot.value = outdoors ? 1 + 1.6 * night : 1.9;
+    const dusk = outdoors ? 1.15 * night : 0;
+    SHADE.uAlive.value.set(1.46 + dusk, 1.2 + dusk, 1 + dusk);
+    if (room) {
+      SHADE.uWind.value.set(room.wind.x, room.wind.y, Math.min(1.5, 0.25 + room.wind.length() * 0.35));
+      const k = SHADE.uCloudAt.value;
+      k.set((time * 0.0035) % 1, (time * 0.0022) % 1, 0.021, 0.36 + room.sky.cloud * 0.2);
+      SHADE.uShadeK.value.z = outdoors ? 0.5 * (1 - night) : 0;
+    } else SHADE.uShadeK.value.z = 0;
+    SHADE.uShadeK.value.w = 0.1;
+
+    SHADE.uAir.value.set(
+      this.frameSkyLit.r + this.frameSunLit.r * 0.55 + 0.04,
+      this.frameSkyLit.g + this.frameSunLit.g * 0.55 + 0.04,
+      this.frameSkyLit.b + this.frameSunLit.b * 0.55 + 0.05,
+    );
+    FLAT.uSunE.value.copy(this.frameSunLit).multiplyScalar(Math.PI);
+    FLAT.uSkyE.value.copy(this.frameSkyLit).multiplyScalar(Math.PI);
+    if (hemi)
+      FLAT.uGroundE.value.copy((hemi as THREE.HemisphereLight).groundColor).multiplyScalar(hemi.intensity);
+    FLAT.uSnowE.value = room?.tint ?? 0;
+    FLAT.uPicture.value.set(lw, lh);
+    // The maps are drawn inside the render below: the flat-lit things read them from the vertex shader after that.
+    bindSun(r, sun, this.splits.get(scene)?.dyn);
+    field?.bind();
+    this.steady.hold(camera, lw, lh, now);
     r.setRenderTarget(this.vox!);
     r.render(scene, camera);
+    if (field && light) field.after(r, scene, light, now);
+    // Other renderers (the bag's icons, a shop's preview) draw with the same materials: leave them a plain sky.
+    unbindField();
+    SHADE.uShadeK.value.z = 0;
+    SHADE.uHot.value = 1;
+    SHADE.uAir.value.set(1, 1, 1);
 
     for (const e of refs) {
       e.l.color.copy(e.color);
@@ -1075,78 +989,83 @@ export class Pipeline {
       if (e.hemi) (e.l as THREE.HemisphereLight).groundColor.copy(e.ground);
     }
 
-    const span = camera.far - camera.near;
-    if (this.ao) {
-      const a = this.aoQuad.material.uniforms;
-      a.tDepth!.value = this.vox!.depthTexture;
-      a.tColor!.value = this.vox!.texture;
-      a.glowStrength!.value = o.grade ? THREE.MathUtils.smoothstep(this.night, 0.32, 0.85) : 0;
-      a.texel!.value.set(1 / lw, 1 / lh);
-      a.span!.value = span;
-      a.pxPerUnit!.value = lw / ((camera.right - camera.left) / camera.zoom);
-      a.aoSamples!.value = o.aoSamples;
-      a.aoStrength!.value = 2.45 - 0.75 * this.night;
-      r.setRenderTarget(this.aoRaw!);
-      r.render(this.aoQuad, this.quadCamera);
-      const b = this.aoBlurQuad.material.uniforms;
-      b.tDepth!.value = this.vox!.depthTexture;
-      b.texel!.value.set(1 / lw, 1 / lh);
-      b.span!.value = span;
-      b.tAo!.value = this.aoRaw!.texture;
-      b.blurStep!.value.set(1 / aoW, 0);
-      r.setRenderTarget(this.ao);
-      r.render(this.aoBlurQuad, this.quadCamera);
-      b.tAo!.value = this.ao.texture;
-      b.blurStep!.value.set(0, 1 / aoH);
-      r.setRenderTarget(this.aoRaw!);
-      r.render(this.aoBlurQuad, this.quadCamera);
-    }
-    const u = this.voxQuad.material.uniforms;
-    u.span!.value = span;
-    u.aoOn!.value = this.ao ? 1 : 0;
-    u.tilt!.value = o.tilt ? 1 : 0;
-    u.haze!.value = scene.userData.noHaze || !o.haze ? 0 : 0.2;
-    u.gradient!.value = this.gradient ? 1 : 0;
-    u.exposure!.value = 0.96 + 0.47 * this.night;
-    u.grade!.value = o.grade ? 1 : 0;
-    r.setRenderTarget(null);
-    r.clear();
-    r.render(this.voxQuad, this.quadCamera);
-    this.last.passes = this.ao ? 5 : 2;
+    this.post ??= new Post();
+    const mist = outdoors ? room?.mist : undefined;
+    const fog = mist?.far ?? 0;
+    // Haze by depth: from the middle of the picture on, so what is near you is always clear.
+    const eye = camera.position;
+    const mid = Math.hypot(
+      eye.x - (sun?.target.position.x ?? 0),
+      eye.y,
+      eye.z - (sun?.target.position.z ?? 0),
+    );
+    this.post.render(r, {
+      color: this.vox!.texture,
+      depth: this.vox!.depthTexture!,
+      width: lw,
+      height: lh,
+      camera,
+      aoSamples: o.aoSamples,
+      aoScale: o.aoScale,
+      bloom: o.grade,
+      tilt: o.tilt,
+      haze: o.haze && outdoors ? 0.34 + 0.5 * fog : 0,
+      hazeColor: lit ? this.frameHaze.copy(lit.low).lerp(lit.high, 0.2) : this.hazeColor,
+      hazeFrom: mid + 12 - 16 * fog,
+      hazeTo: mid + 62 - 34 * fog,
+      mist: mist && mist.k > 0.01 ? mist : null,
+      field: field ?? null,
+      gradient: this.gradient,
+      skyTop: this.skyTop,
+      skyHor: this.skyHor,
+      exposure: lit ? lit.exposure : 0.98 + 0.32 * night,
+      grade: o.grade,
+      night: Math.max(night, outdoors ? 0 : 0.75),
+      time,
+      wind: room?.wind ?? DEFAULT_WIND,
+      water: room?.water ?? null,
+      gloss: room && !outdoors ? FLOOR_GLOSS : 0,
+      sunDir: this.frameSun,
+      sunLit: this.frameSunLit,
+      skyLit: this.frameSkyLit,
+      skyHigh: lit?.high ?? this.skyTop,
+      skyLow: lit?.low ?? this.skyHor,
+      domeHigh: room?.skyHigh ?? this.skyTop,
+      domeLow: room?.skyLow ?? this.skyHor,
+      slip: this.steady.back,
+    });
+    this.steady.release(camera);
+    this.last.passes = 1 + this.post.passes;
   }
 
   /** Frees the render targets, the composite passes and the renderer itself. */
   dispose(): void {
     this.lastScene = null;
-    this.restoreFillScene();
+    unbindField();
     this.color?.dispose();
+    this.solo?.dispose();
     this.normal?.dispose();
     this.vox?.dispose();
-    this.ao?.dispose();
-    this.aoRaw?.dispose();
-    this.color = this.normal = this.vox = this.ao = this.aoRaw = undefined;
-    this.aoKey = "";
-    for (const quad of [this.quad, this.quadCreased, this.voxQuad, this.aoQuad, this.aoBlurQuad]) {
+    this.dummy?.dispose();
+    this.color = this.solo = this.normal = this.vox = this.dummy = undefined;
+    this.post?.dispose();
+    this.post = undefined;
+    for (const quad of [this.quad, this.quadCreased]) {
       quad.geometry.dispose();
       quad.material.dispose();
     }
     this.normals.dispose();
-    this.fill.shadow.map?.dispose();
+    dropSurfaces(this.renderer);
+    dropBlank(this.renderer);
     this.renderer.dispose();
   }
 
-  /** Back to the classic styles: drop the fill light from every scene it joined. */
-  private leaveVoxel(): void {
-    this.restoreFillScene();
+  /** Back to the classic styles: the lamps light the scene themselves again, and the sun's shadow is its own. */
+  private leaveVoxel(scene: THREE.Scene): void {
+    this.hideLamps(scene, false);
     this.voxKey = "";
     this.vox?.dispose();
     this.vox = undefined;
-  }
-
-  private restoreFillScene(): void {
-    const scene = this.fillScene;
-    if (!scene) return;
-    scene.remove(this.fill, this.fill.target);
     scene.traverse((o) => {
       const l = o as THREE.DirectionalLight;
       const c = l.userData.classic as { size: number; radius: number; bias: number } | undefined;
@@ -1157,7 +1076,6 @@ export class Pipeline {
       l.shadow.radius = c.radius;
       l.shadow.bias = c.bias;
     });
-    this.fillScene = null;
   }
 
   render(
@@ -1258,10 +1176,12 @@ export class Pipeline {
     // Before the first frame of all (a room built behind the loading veil) the mode is the style's.
     this.mode ??= voxel ? "block" : "smooth";
     if (this.mode !== (voxel ? "block" : "smooth")) return;
+    setLook(voxel);
     syncBaked(scene, this.mode);
     if (voxel) {
       blockify(scene);
       scene.userData.blockEpoch = sceneEpoch();
+      this.hideLamps(scene, true);
     }
     // Batched now, so its shadow may split at once (`shadowsFor`): the frames that compile its shaders ahead see
     // the lights it will keep, rather than every material compiling again thirty frames after it is shown.
@@ -1280,6 +1200,12 @@ export class Pipeline {
     if (scene !== this.lastScene) this.frameNo = 0;
     this.lastScene = scene;
     setSmoothBands(this.style === "voxel");
+    if (setLook(this.style === "voxel")) {
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true;
+      });
+    }
     const mode: BakeMode = this.style === "voxel" ? "block" : "smooth";
     if (mode !== this.mode) {
       this.mode = mode;
@@ -1302,7 +1228,7 @@ export class Pipeline {
       scene.userData.blocky = false;
       scene.userData.blockyDone = false;
     }
-    if (this.fillScene) this.leaveVoxel();
+    if (this.voxKey) this.leaveVoxel(scene);
     this.setSize(w, h, 1);
     const creased = this.crease > 0;
     this.targets(w, h, creased);
@@ -1313,10 +1239,29 @@ export class Pipeline {
     u.span!.value = camera.far - camera.near;
     u.outline!.value = this.outline;
     u.crease!.value = this.crease;
+    const { width: lw, height: lh } = this.color!;
+    this.steady.hold(camera, lw, lh, performance.now());
+    u.slip!.value.copy(this.steady.slid).divide(this.lowSize.set(lw, lh));
+    const apart = creased ? NOBODY : this.followed.filter((o) => o.visible && isUnder(o, scene));
+    u.solo!.value = apart.length ? 1 : 0;
 
+    // What is see-through about them (an aura, a visor) is drawn with the world too, which may stand in its way.
+    const bodies: THREE.Object3D[] = [];
+    for (const o of apart)
+      o.traverseVisible((x) => {
+        const mat = (x as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        if (mat && x.layers.mask === 1 && (Array.isArray(mat) || !mat.transparent)) bodies.push(x);
+      });
+    for (const x of bodies) x.layers.mask = 0;
     r.setRenderTarget(this.color!);
     r.render(scene, camera);
+    for (const x of bodies) x.layers.mask = 1;
     this.last.passes = 2;
+    if (apart.length) {
+      this.steady.release(camera);
+      this.drawApart(scene, camera, apart);
+      this.last.passes = 3;
+    }
 
     if (creased) {
       // Normals of everything solid: see-through things (glass, faces, light cones) would draw lines.
@@ -1342,8 +1287,45 @@ export class Pipeline {
       this.last.passes = 3;
     }
 
+    this.steady.release(camera);
     r.setRenderTarget(null);
     r.clear();
     r.render(q, this.quadCamera);
   }
+
+  /**
+   * Draws `apart` alone, unslid, into a picture of their own. The scene is lent out with nothing but them and its lights
+   * in it, rather than moved to another: a material that meets two scenes looks its program up again at every change.
+   */
+  private drawApart(scene: THREE.Scene, camera: THREE.OrthographicCamera, apart: THREE.Object3D[]): void {
+    const { children, background } = scene;
+    const lit = this.lightsOf(scene).refs.filter(({ l }) => {
+      for (let p: THREE.Object3D | null = l; p; p = p.parent)
+        if (!p.visible || apart.includes(p)) return false;
+      return true;
+    });
+    scene.children = [...apart, ...lit.map(({ l }) => l)];
+    scene.background = null;
+    this.renderer.setRenderTarget(this.solo!);
+    this.renderer.render(scene, camera);
+    scene.children = children;
+    scene.background = background;
+  }
+}
+
+/**
+ * Whether `l` is a scene's sun. A stage marks its own: with shadows switched off it casts none, and lights the room all
+ * the same. In a scene without a stage (a preview) it is the light that casts a shadow.
+ */
+export function isSun(l: THREE.Light): l is THREE.DirectionalLight {
+  return (
+    (l as THREE.DirectionalLight).isDirectionalLight === true && (l.userData.sun === true || l.castShadow)
+  );
+}
+
+const NOBODY: THREE.Object3D[] = [];
+/** Whether `o` is somewhere in `scene`. */
+function isUnder(o: THREE.Object3D, scene: THREE.Scene): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === scene) return true;
+  return false;
 }
