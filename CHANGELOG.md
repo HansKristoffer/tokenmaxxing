@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.25.0](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.24.1...v1.25.0) (2026-12-22)
+
+
+### Features
+
+* **3d:** turn the town into a leafy island with real light and weather ([#218](https://github.com/HansKristoffer/tokenmaxxing/issues/218)) ([e481d21](https://github.com/HansKristoffer/tokenmaxxing/commit/e481d2153734c35aa7b5ff6b3ff1788f255749c0))
+* **cli:** import OmniRoute and 9Router token usage from SQLite ([40b398a](https://github.com/HansKristoffer/tokenmaxxing/commit/40b398aa178e8fa79d796be366aa8ae68c69431c))
+* **cli:** import OmniRoute and 9Router usage from SQLite on request ([b685277](https://github.com/HansKristoffer/tokenmaxxing/commit/b685277d3b6534c125b618a98f0bc2a48b1c71c0))
+* **fps:** add bots to make up the numbers ([074ec92](https://github.com/HansKristoffer/tokenmaxxing/commit/074ec92d39d0f65e14a8849c3a3685879ad1cb98))
+* **fps:** add bots to make up the numbers ([46dd945](https://github.com/HansKristoffer/tokenmaxxing/commit/46dd9454c85acf749afcde8eb4f83b6d29fcbbac))
+* **fps:** call a Battle Royale ([#223](https://github.com/HansKristoffer/tokenmaxxing/issues/223)) ([6fcc48a](https://github.com/HansKristoffer/tokenmaxxing/commit/6fcc48a2dc233f4bb72d4b529fd736d4ff947acf))
+* **fps:** drive the raid boss back home instead of killing it ([2423bfc](https://github.com/HansKristoffer/tokenmaxxing/commit/2423bfc617bb945d7c3b2547808f179022923316))
+* **fps:** keep the score, today's and all time ([#222](https://github.com/HansKristoffer/tokenmaxxing/issues/222)) ([05a47ef](https://github.com/HansKristoffer/tokenmaxxing/commit/05a47efb31b1ca9d421b380cfd754d22797348dc))
+* **fps:** let the raid boss out into the town ([09a2ae3](https://github.com/HansKristoffer/tokenmaxxing/commit/09a2ae345f2f45e4d7a5bcf4f1a0dec51d882d1d))
+* **fps:** let the raid boss out into the town, with gun paint, knives and a word when your agent is done ([224bd3a](https://github.com/HansKristoffer/tokenmaxxing/commit/224bd3aed9780f7fd4116ca9bc6f3394e7491065))
+* **fps:** open Arsenalet, the gun shop ([#221](https://github.com/HansKristoffer/tokenmaxxing/issues/221)) ([b806d4c](https://github.com/HansKristoffer/tokenmaxxing/commit/b806d4c1d3f493029692b6b083de1b598e41c62c))
+* **fps:** paint for the guns, and three knives, out of the Ship It case at Arsenalet ([09a2ae3](https://github.com/HansKristoffer/tokenmaxxing/commit/09a2ae345f2f45e4d7a5bcf4f1a0dec51d882d1d))
+* **fps:** say so in the shooter when one of your agents finishes its turn ([09a2ae3](https://github.com/HansKristoffer/tokenmaxxing/commit/09a2ae345f2f45e4d7a5bcf4f1a0dec51d882d1d))
+* **fps:** shoot each other all over town ([#220](https://github.com/HansKristoffer/tokenmaxxing/issues/220)) ([a710adf](https://github.com/HansKristoffer/tokenmaxxing/commit/a710adf99974f2af730a7811258f3abb9a713ac3))
+* **fps:** what you shoot off the raid boss stays off in the raid ([099d61a](https://github.com/HansKristoffer/tokenmaxxing/commit/099d61a977b664affdb30a1a29f61f8c8ce74100))
+* **town:** let the town place its own buildings ([#219](https://github.com/HansKristoffer/tokenmaxxing/issues/219)) ([6375d3e](https://github.com/HansKristoffer/tokenmaxxing/commit/6375d3e196c149fa323a312b0a869a261fd947d1))
+
+
+### Bug Fixes
+
+* **cli:** reject destination overrides and malformed router token data ([9196543](https://github.com/HansKristoffer/tokenmaxxing/commit/919654348a238b0100783e87dc7bfdd4be5464d8))
+* **fps:** keep the Play button clear of the minimap in a short window ([38b987b](https://github.com/HansKristoffer/tokenmaxxing/commit/38b987bc045bc5df8fb9fdd62190b3b8d23a63f6))
+* **fps:** no cursor while you play, and one to chat with ([6c6a6c5](https://github.com/HansKristoffer/tokenmaxxing/commit/6c6a6c5d16e3132e88f3e5b1d21dcc6c23faebed))
+* **fps:** no cursor while you play, and one to chat with ([17b0be0](https://github.com/HansKristoffer/tokenmaxxing/commit/17b0be00b94dc9793d1e9543164202bb0f65a33d))
+* **fps:** stop the spin when the cursor leaves the window ([8af09e7](https://github.com/HansKristoffer/tokenmaxxing/commit/8af09e787b41903f801716f294434e8a89aaab49))
+* **fps:** stop the spin when the cursor leaves the window ([50050f7](https://github.com/HansKristoffer/tokenmaxxing/commit/50050f7e8088cd87d67398fbc8a52b66292a6059))
+* **router:** reconcile matching usage and verify snapshot replays ([2e8f405](https://github.com/HansKristoffer/tokenmaxxing/commit/2e8f405de566ccd85e4a4662de3a8d129d6a338e))
+
 ## [1.24.1](https://github.com/HansKristoffer/tokenmaxxing/compare/v1.24.0...v1.24.1) (2026-12-13)
 
 
