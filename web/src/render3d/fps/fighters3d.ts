@@ -5,6 +5,7 @@
  */
 import { GUN_IDS, GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { FighterInfo, Team } from "@tokenmaxxing/core/fps/wire.ts";
+import { skinAt } from "@tokenmaxxing/core/skins.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { live } from "../../fps/live.ts";
@@ -18,7 +19,8 @@ import type { Overlay } from "../engine/overlay.ts";
 import { Model, toon } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
-import { type GunModel, gunModel } from "./guns3d.ts";
+import { finishMaterial } from "./finishes.ts";
+import { type Dressed, type GunModel, gunModel } from "./guns3d.ts";
 
 /** Guns in other people's hands are a little larger than life, so you can tell which it is. */
 const GUN_SCALE = 1.18;
@@ -32,46 +34,61 @@ const NAME_FAR = 26;
 
 interface Shape {
   geometry: THREE.BufferGeometry;
+  /** What a finish is painted on, for a gun that has one. */
+  coat: THREE.BufferGeometry | null;
   hold: GunModel["hold"];
   fore: THREE.Vector3;
   muzzle: THREE.Vector3;
 }
-const shapes = new Map<GunId, Shape>();
+const shapes = new Map<string, Shape>();
 const paint = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon("#fff").gradientMap });
 paint.userData.shared = true;
 
-/** A gun as one mesh: nobody across the square sees its magazine come out. */
-function shapeOf(id: GunId): Shape {
-  let s = shapes.get(id);
+const KEPT_PLAIN = ["position", "normal", "color"];
+const KEPT_COATED = [...KEPT_PLAIN, "uv"];
+/** Several parts as one, larger than life; null for none. */
+function joined(parts: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
+  if (parts.length === 0) return null;
+  const g = mergeGeometries(parts)!;
+  g.scale(GUN_SCALE, GUN_SCALE, GUN_SCALE);
+  g.userData.shared = true;
+  for (const p of parts) p.dispose();
+  return g;
+}
+
+/** A gun as one mesh, and one more for its paint: nobody across the square sees its magazine come out. */
+function shapeOf(id: GunId, skin?: Dressed): Shape {
+  const key = `${skin?.shape ?? id}|${skin?.finish ?? ""}`;
+  let s = shapes.get(key);
   if (s) return s;
-  const g = gunModel(id);
+  const g = gunModel(id, skin);
+  const coat = skin && finishMaterial(skin.finish);
   g.root.updateMatrixWorld(true);
-  const parts: THREE.BufferGeometry[] = [];
+  const [plain, coated]: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
   g.root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
+    const isCoat = mesh.material === coat;
     let part = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
     if (part.index) part = part.toNonIndexed();
     for (const name of Object.keys(part.attributes))
-      if (name !== "position" && name !== "normal") part.deleteAttribute(name);
+      if (!(isCoat ? KEPT_COATED : KEPT_PLAIN).includes(name)) part.deleteAttribute(name);
+    if (isCoat) return void coated.push(part);
     const { color } = mesh.material as THREE.MeshToonMaterial;
     const n = part.attributes.position!.count;
     const colors = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) color.toArray(colors, i * 3);
     part.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    parts.push(part);
+    plain.push(part);
   });
-  const geometry = mergeGeometries(parts)!;
-  geometry.scale(GUN_SCALE, GUN_SCALE, GUN_SCALE);
-  geometry.userData.shared = true;
-  for (const p of parts) p.dispose();
   s = {
-    geometry,
+    geometry: joined(plain) ?? new THREE.BufferGeometry(),
+    coat: joined(coated),
     hold: g.hold,
     fore: g.fore.clone().multiplyScalar(GUN_SCALE),
     muzzle: g.muzzle.clone().multiplyScalar(GUN_SCALE),
   };
-  shapes.set(id, s);
+  shapes.set(key, s);
   return s;
 }
 
@@ -81,7 +98,11 @@ interface Rig {
   avatar: Avatar;
   root: THREE.Group;
   gun: THREE.Mesh;
+  /** The paint on it, over the same bones. */
+  coat: THREE.Mesh;
   holds: GunId | null;
+  /** The skin on what they hold (`skins.ts`). */
+  skin: number | null;
   flash: THREE.Mesh;
   shield: THREE.Mesh;
   bib: THREE.Object3D | null;
@@ -133,8 +154,13 @@ export class Fighters3D {
     avatar.pose = "armed";
     const { mount } = avatar.arm();
     const gun = new THREE.Mesh(shapeOf("pistol").geometry, paint);
-    gun.castShadow = true;
-    gun.userData.noBlock = true;
+    const coat = new THREE.Mesh(shapeOf("pistol").geometry, paint);
+    coat.visible = false;
+    for (const m of [gun, coat]) {
+      m.castShadow = true;
+      m.userData.noBlock = true;
+    }
+    gun.add(coat);
     const flash = new THREE.Mesh(this.flashShape, this.flashPaint);
     flash.visible = false;
     flash.userData.noBlock = true;
@@ -157,7 +183,9 @@ export class Fighters3D {
       avatar,
       root,
       gun,
+      coat,
       holds: null,
+      skin: null,
       flash,
       shield,
       bib: null,
@@ -221,7 +249,7 @@ export class Fighters3D {
       const r = this.rigOf(info);
       r.seen = frame;
       r.fell = null;
-      this.stand(r, g, now, dt, offset);
+      this.stand(r, g, info, now, dt, offset);
       this.label(r, g, info, camera, eye);
     }
     for (const f of live.falls) {
@@ -261,7 +289,14 @@ export class Fighters3D {
     return r;
   }
 
-  private stand(r: Rig, g: Ghost, now: number, dt: number, offset: readonly [number, number]): void {
+  private stand(
+    r: Rig,
+    g: Ghost,
+    info: FighterInfo,
+    now: number,
+    dt: number,
+    offset: readonly [number, number],
+  ): void {
     const { avatar, root } = r;
     const { stance } = avatar.arm();
     const [x, z] = [g.x + offset[0], g.z + offset[1]];
@@ -272,7 +307,7 @@ export class Fighters3D {
     root.rotation.set(0, g.yaw, 0);
     root.scale.setScalar(1);
 
-    this.arm(r, g.gun);
+    this.arm(r, g.gun, info.skins[g.gun] ?? null);
     const shape = shapeOf(g.gun);
     const k = ease(dt, 70);
     stance.hold = shape.hold;
@@ -302,10 +337,17 @@ export class Fighters3D {
     avatar.update(dt / 1000, now / 1000, g.onGround ? moved : 0);
   }
 
-  private arm(r: Rig, id: GunId): void {
-    if (r.holds === id) return;
+  private arm(r: Rig, id: GunId, worn: number | null): void {
+    if (r.holds === id && r.skin === worn) return;
     r.holds = id;
-    r.gun.geometry = shapeOf(id).geometry;
+    r.skin = worn;
+    const skin = skinAt(worn);
+    const { geometry, coat } = shapeOf(id, skin);
+    r.gun.geometry = geometry;
+    r.coat.visible = coat !== null;
+    if (!coat || !skin) return;
+    r.coat.geometry = coat;
+    r.coat.material = finishMaterial(skin.finish);
   }
 
   /** A bib in the side's colour, over whatever they wear. */

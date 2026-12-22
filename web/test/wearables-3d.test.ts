@@ -17,7 +17,7 @@ const { buildCaseBox, buildCaseKey } = await import("../src/render3d/case-box3d.
 
 /** Every wearable a case, the pond or a coin stall gives: a new item is covered by being in its catalogue. */
 const WEARABLES: readonly Item[] = [...ALL_CASE_ITEMS, ...STALL_WEARABLES].filter(
-  (i) => i.slot !== "furniture",
+  (i) => i.slot !== "furniture" && i.slot !== "paint",
 );
 const WORN = WEARABLES.filter((i) => i.slot !== "pet");
 const PETS = WEARABLES.filter((i) => i.slot === "pet");

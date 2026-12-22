@@ -22,7 +22,14 @@ import { TOWN_SPAWN, townMap } from "../../src/maps.ts";
 import { defaultLook } from "../../src/world.ts";
 
 const field = new Solids([], { x0: 0, z0: 0, x1: 100, z1: 100 });
-const who = (id: number) => ({ id, name: `p${id}`, look: defaultLook(id), level: 3, companyId: null });
+const who = (id: number) => ({
+  id,
+  name: `p${id}`,
+  look: defaultLook(id),
+  level: 3,
+  companyId: null,
+  skins: {},
+});
 const kit = (id: GunId) => loadoutOf(new Set([id]), [id]);
 const T0 = 1_000_000;
 
@@ -67,6 +74,7 @@ describe("hits", () => {
   test("an enemy straight ahead is hit where they stand, and dies of it; a friend is not", () => {
     const { arena, players, put, step } = fight(3, "sniper");
     const [a, foe, friend] = players as [Player, Player, Player];
+    a.info.skins = { sniper: 7, pistol: 2 };
     put(a, 50, 50);
     put(friend, 50, 53);
     put(foe, 50, 60);
@@ -75,7 +83,10 @@ describe("hits", () => {
     expect(out.tick.shots).toHaveLength(1);
     expect(friend.hp).toBe(FULL_HP);
     expect(foe.alive).toBe(false);
-    expect(out.kills).toEqual([{ killer: a.info.id, victim: foe.info.id, gun: "sniper", head: false }]);
+    // The news says what paint was on it, too.
+    expect(out.kills).toEqual([
+      { killer: a.info.id, victim: foe.info.id, gun: "sniper", head: false, skin: 7 },
+    ]);
     expect(out.hits[0]).toEqual([a.info.id, expect.objectContaining({ killed: true, victim: foe.info.id })]);
     expect(arena.score[a.team]).toBe(1);
     expect(out.tick.shots[0]!.ends[0]!.met).toBe("person");
@@ -380,8 +391,11 @@ describe("the wire", () => {
         ],
       },
     ];
-    expect(readTick(writeTick({ t: 123456, seen, shots }))).toEqual({ t: 123456, seen, shots });
-    expect(readTick(writeTick({ t: 1, seen: [], shots: [] }))).toEqual({ t: 1, seen: [], shots: [] });
+    const quiet = { foes: [], orbs: [], popped: [] };
+    const tick = { t: 123456, seen, shots, ...quiet };
+    expect(readTick(writeTick(tick))).toEqual(tick);
+    const empty = { t: 1, seen: [], shots: [], ...quiet };
+    expect(readTick(writeTick(empty))).toEqual(empty);
   });
 
   test("a yaw wound round many times comes over as one turn", () => {
@@ -408,6 +422,9 @@ describe("the wire", () => {
             },
           ],
           shots: [],
+          foes: [],
+          orbs: [],
+          popped: [],
         }),
       ).seen[0]!.yaw;
     expect(at(-0.5)).toBeCloseTo(Math.PI * 2 - 0.5, 2);

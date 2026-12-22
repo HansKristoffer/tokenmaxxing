@@ -1,3 +1,4 @@
+import { casesOfShop } from "@tokenmaxxing/core/cases.ts";
 import { ON_SALE, onSale } from "@tokenmaxxing/core/costumes.ts";
 import { danceAt } from "@tokenmaxxing/core/dances.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
@@ -12,6 +13,7 @@ import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import { ITEMS, type Item, type MerchKind } from "@tokenmaxxing/core/shop.ts";
 import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOP_TABS, SHOPS, type ShopId, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
+import { SKINS } from "@tokenmaxxing/core/skins.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { type ReactNode, useEffect, useState } from "react";
 import { itemFrame } from "../art/characters.ts";
@@ -27,7 +29,7 @@ import type { IconSpec } from "../render3d/icons.ts";
 import { hud, type ShopPageTab, useHud } from "../store.ts";
 import { CompanyOrder } from "./CompanyShop.tsx";
 import { coins } from "./format.ts";
-import { useGunPictures } from "./fps/pictures.ts";
+import { useGunPicture } from "./fps/pictures.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
 import { ItemTag } from "./ItemTag.tsx";
 import { lootLine, rarityClass } from "./Loot.tsx";
@@ -50,6 +52,7 @@ const TABS = [
   ["desk", "Monitors"],
   ["gun", "Guns"],
   ["camo", "Camouflage"],
+  ["case", "📦 Paint"],
 ] as const;
 
 /**
@@ -128,6 +131,7 @@ function ShopPage({
   if (tab === "company") body = <CompanyOrder />;
   else if (tab === "decor") body = <DecorGoods buy />;
   else if (tab === "desk") body = <DeskGoods buy />;
+  else if (tab === "case") body = <CaseOnTheFloor />;
   else {
     body = (
       <ul className="shop">
@@ -195,9 +199,31 @@ export const wear = async (look: Look) => {
   await refreshMe();
 };
 
-/** Furniture, dances and guns are not worn, so they have no wear button and nothing to put on. */
-const isNotWearable = (item: Item) =>
-  item.slot === "furniture" || item.slot === "dance" || item.slot === "gun";
+/** Arsenalet's own case, from its counter: the way over to it. */
+function CaseOnTheFloor() {
+  const [def] = casesOfShop("guns");
+  if (!def) return null;
+  return (
+    <div className="shop-case">
+      <p>
+        <strong>{def.name}</strong>
+        <br />
+        <span className="muted">{def.blurb}</span>
+      </p>
+      <button
+        type="button"
+        className="primary"
+        onClick={() => hud.set({ panel: { kind: "caseShop", shop: "guns" } })}
+      >
+        Look inside · 🪙 {def.keyPrice}
+      </button>
+    </div>
+  );
+}
+
+/** Furniture, dances, guns and their paint are not worn, so they have no wear button and nothing to put on. */
+const NOT_WORN: readonly Item["slot"][] = ["furniture", "dance", "gun", "paint"];
+const isNotWearable = (item: Item) => NOT_WORN.includes(item.slot);
 
 const wearIt = (item: Item, look: Look, on: boolean) =>
   isNotWearable(item) ? Promise.resolve() : wear(withItem(item, look, on));
@@ -298,6 +324,7 @@ export function ItemImage(props: {
       </span>
     );
   if (item.slot === "gun") return <GunImage id={GUN_IDS[item.index]!} />;
+  if (item.slot === "paint") return <GunImage id={SKINS[item.index]!.gun} skin={item.index} />;
   return (
     <ItemIcon spec={itemIcon(item, look, bare, worn)} size={64} className="avatar">
       <ItemSprite {...props} />
@@ -333,9 +360,9 @@ function ItemSprite({ item, look, bare, worn }: { item: Item; look: Look; bare?:
 }
 
 /** A gun from its good side (`hud/fps/pictures.ts`): the model itself, once the 3D code is in. */
-function GunImage({ id }: { id: GunId }) {
-  const pictures = useGunPictures();
-  return <span className="avatar gun-icon">{pictures && <img src={pictures[id].color} alt="" />}</span>;
+function GunImage({ id, skin }: { id: GunId; skin?: number }) {
+  const picture = useGunPicture(id, skin);
+  return <span className="avatar gun-icon">{picture && <img src={picture.color} alt="" />}</span>;
 }
 
 const pieces = new Map<string, HTMLCanvasElement>();

@@ -9,8 +9,22 @@
 import { isBot } from "../bots.ts";
 import { straysOf } from "./arms.ts";
 import { eyeOf, isClear, STAGGER, TICK_RATE } from "./body.ts";
+import {
+  type BossDamage,
+  BREAKOUT_LOBBY_MS,
+  BREAKOUT_MS,
+  BREAKOUT_PAUSE_MS,
+  BREAKOUT_REST_MS,
+  type Breakout,
+  bossHp,
+  foeDamage,
+  type RaidStanding,
+  type SeenOrb,
+  softenedBy,
+} from "./breakout.ts";
+import { BreakoutSim, type FoeHurt, type FoeTarget } from "./breakout-sim.ts";
 import { aimOf, type Command, type Fighter, newFighter, PITCH_MAX, stepFighter } from "./fighter.ts";
-import { damageOf, GUNS, type GunId, type Loadout, type Zone } from "./guns.ts";
+import { BACKSTAB, damageOf, GUNS, type GunId, isGunId, type Loadout, type Zone } from "./guns.ts";
 import { canSee, castPerson, castTown, lookOf } from "./rays.ts";
 import {
   BOTS_LEFT_MS,
@@ -133,6 +147,10 @@ export interface Outcome {
   crowned: number | null;
   /** Something about the Battle Royale is new: it is sent again. */
   royaleChanged: boolean;
+  /** Something about the breakout is new: it is sent again. */
+  breakoutChanged: boolean;
+  /** A breakout's boss has just fallen: everybody still here who hurt it. */
+  felled: number[] | null;
 }
 
 export class Arena {
@@ -155,6 +173,17 @@ export class Arena {
   private royaleChanged = false;
   private kitId = 0;
   private bittenAt = 0;
+  /** The breakout that is coming, on, or just over; never at the same time as a Battle Royale. */
+  breakout: Breakout | null = null;
+  private sim: BreakoutSim | null = null;
+  /** Where its boss comes out. */
+  private gate = { x: 0, z: 0 };
+  /** ponytail: in memory only, so an arena that has gone to sleep forgets the rest. Write it down if that is gamed. */
+  private breakoutEndedAt = Number.NEGATIVE_INFINITY;
+  private breakoutChanged = false;
+  private felled: number[] | null = null;
+  private orbs: SeenOrb[] = [];
+  private popped: number[] = [];
 
   constructor(
     public solids: Solids,
@@ -174,6 +203,7 @@ export class Arena {
   rebuild(solids: Solids, spots: readonly (readonly [number, number])[]): void {
     this.solids = solids;
     this.spots = spots;
+    this.sim?.rebuild(solids);
     for (const p of this.players.values()) {
       const { x, z, y } = p.fighter.body;
       if (y < 0.05 && !isClear(x, z, solids, 0.1)) this.place(p, ...this.spawnFor(p));
@@ -261,7 +291,7 @@ export class Arena {
 
   /** `by` wants one. It begins when the rest have had time to join; false when there is one already. */
   callRoyale(by: number, now: number): boolean {
-    if (this.royale) return false;
+    if (this.royale || this.breakout) return false;
     this.royale = {
       phase: "soon",
       by,
@@ -417,6 +447,140 @@ export class Arena {
       this.hurt(p, r.ring!.bite, null, "circle", false, now, { ...p.fighter.body, y: 0 });
   }
 
+  // MARK: Breakout
+
+  /** It is out, or just over: everybody is on one side. */
+  get isBreakout(): boolean {
+    return this.breakout !== null && this.breakout.phase !== "soon";
+  }
+
+  /** How much longer the gate holds after the last one, ms; 0 when it may be opened. */
+  breakoutRest(now: number): number {
+    return Math.max(0, this.breakoutEndedAt + BREAKOUT_REST_MS - now);
+  }
+
+  /**
+   * `by` opens the gate: this week's boss comes out at `gate` once the rest have had time to join. False when one is
+   * coming or on already, or a Battle Royale is.
+   */
+  callBreakout(by: number, standing: RaidStanding, now: number, gate: { x: number; z: number }): boolean {
+    if (this.royale || this.breakout) return false;
+    const { boss, name, emoji, share } = standing;
+    this.gate = gate;
+    this.breakout = {
+      phase: "soon",
+      by,
+      boss,
+      name,
+      emoji,
+      softened: softenedBy(share),
+      hp: bossHp(boss, this.people.length),
+      startsAt: now + BREAKOUT_LOBBY_MS,
+      endsAt: 0,
+      won: null,
+      tally: [],
+    };
+    this.breakoutChanged = true;
+    return true;
+  }
+
+  private startBreakout(now: number): void {
+    const b = this.breakout!;
+    // It is for people: a bot that has not gone home by now goes at once.
+    for (const id of [...this.players.keys()]) if (isBot(id)) this.leave(id);
+    this.sim = new BreakoutSim({
+      boss: b.boss,
+      softened: b.softened,
+      players: this.players.size,
+      gate: this.gate,
+      solids: this.solids,
+      now,
+      random: this.random,
+    });
+    this.breakout = { ...b, phase: "on", hp: this.sim.maxHp, startsAt: now, endsAt: now + BREAKOUT_MS };
+    this.breakoutChanged = true;
+  }
+
+  private targets(now: number): FoeTarget[] {
+    const out: FoeTarget[] = [];
+    for (const p of this.players.values()) {
+      if (!p.alive) continue;
+      const { x, y, z, duck } = p.fighter.body;
+      out.push({ id: p.info.id, x, y, z, duck, shielded: now < p.shieldTill });
+    }
+    return out;
+  }
+
+  /** The breakout's part of a tick. */
+  private keepBreakout(now: number): void {
+    const b = this.breakout;
+    if (!b) return;
+    // Everybody has gone: there is nobody to have one.
+    if (this.players.size === 0) {
+      if (b.phase === "on") this.breakoutEndedAt = now;
+      this.clearBreakout();
+      return;
+    }
+    if (b.phase === "soon") {
+      if (now >= b.startsAt) this.startBreakout(now);
+      return;
+    }
+    const sim = this.sim!;
+    sim.fighters = this.players.size;
+    const did = sim.step(now, this.targets(now));
+    this.orbs.push(...did.orbs);
+    this.popped.push(...did.popped);
+    for (const hurt of did.hurts) this.hurtByFoe(hurt, now);
+    if (b.phase === "over") {
+      if (now < b.endsAt) return;
+      this.clearBreakout();
+      this.startRound(now);
+    } else if (did.fell) this.finishBreakout(true, now);
+    else if (now >= b.endsAt) this.finishBreakout(false, now);
+  }
+
+  private finishBreakout(won: boolean, now: number): void {
+    const sim = this.sim!;
+    if (!won) this.popped.push(...sim.retreat());
+    const tally = sim.tally();
+    this.breakout = { ...this.breakout!, phase: "over", won, endsAt: now + BREAKOUT_PAUSE_MS, tally };
+    this.breakoutEndedAt = now;
+    this.breakoutChanged = true;
+    if (won) this.felled = tally.filter((t) => t.damage > 0 && this.players.has(t.id)).map((t) => t.id);
+  }
+
+  private clearBreakout(): void {
+    this.breakout = null;
+    this.sim = null;
+    this.breakoutChanged = true;
+  }
+
+  private hurtByFoe({ id, damage, kind, x, z }: FoeHurt, now: number): void {
+    const victim = this.players.get(id);
+    if (victim) this.hurt(victim, damage, null, kind, false, now, { x, y: 0, z });
+  }
+
+  bossDamage(id: number): Readonly<BossDamage> {
+    return this.sim?.damageBy(id) ?? {};
+  }
+
+  private hurtFoe(
+    foe: number,
+    damage: number,
+    by: Player,
+    gun: GunId,
+    head: boolean,
+    now: number,
+    at: { x: number; y: number; z: number },
+  ): void {
+    const done = this.sim?.hit(foe, damage, by.info.id, gun, now);
+    if (!done) return;
+    const { kind, killed } = done;
+    const hit: HitNews = { victim: foe, foe: kind, damage: done.damage, head, killed, ...at };
+    if (kind === "boss") hit.boss = { gun, total: this.bossDamage(by.info.id)[gun]! };
+    this.hits.push([by.info.id, hit]);
+  }
+
   /** Other guns, from when they next come back (or at once, at the shop's hatch). */
   arm(id: number, guns: Loadout, atOnce: boolean): void {
     const p = this.players.get(id);
@@ -500,6 +664,7 @@ export class Arena {
     const seenAt = Math.max(now - REWIND_MS, Math.min(now, at));
     // A handful of pellets is one hit to each it reaches.
     const struck = new Map<Player, { damage: number; head: boolean; x: number; y: number; z: number }>();
+    const foesStruck = new Map<number, { damage: number; head: boolean; x: number; y: number; z: number }>();
     for (const [right, up] of straysOf(shot, cmd.seq)) {
       const [dx, dy, dz] = lookOf(yaw - right, Math.min(PITCH_MAX, pitch + up));
       const ray = { ...from, dx, dy, dz };
@@ -514,7 +679,20 @@ export class Arena {
         limit = hit.at;
         who = { player: o, zone: hit.zone };
       }
+      // A foe in front of all that takes it.
+      const foe = this.sim?.meet(ray, seenAt, limit) ?? null;
+      if (foe) {
+        limit = foe.at;
+        who = null;
+      }
       const end = { x: from.x + dx * limit, y: from.y + dy * limit, z: from.z + dz * limit };
+      if (foe) {
+        met = "person";
+        const s = foesStruck.get(foe.id) ?? { damage: 0, head: false, ...end };
+        s.damage += foeDamage(gun, foe.kind, foe.head, limit) * this.backstab(gun.id, p, foe);
+        s.head ||= foe.head;
+        foesStruck.set(foe.id, s);
+      }
       if (who) {
         met = "person";
         const s = struck.get(who.player) ?? { damage: 0, head: false, ...end };
@@ -527,22 +705,25 @@ export class Arena {
     this.shots.push(seen);
     for (const [victim, { damage, head, ...where }] of struck)
       this.hurt(victim, Math.round(damage), p, shot.gun, head, now, where);
+    for (const [id, { damage, head, ...where }] of foesStruck)
+      this.hurtFoe(id, damage, p, gun.id, head, now, where);
   }
 
   /** A blade in the back does it in one. */
-  private backstab(gun: GunId, p: Player, victim: Player): number {
+  private backstab(gun: GunId, p: Player, victim: { yaw: number }): number {
     if (gun !== "knife") return 1;
     const facing = Math.cos(p.yaw - victim.yaw);
-    return facing > 0.5 ? 3 : 1;
+    return facing > 0.5 ? BACKSTAB : 1;
   }
 
   areFriends(a: Player, b: Player): boolean {
-    return !this.isRoyale && a.team === b.team;
+    return !this.isRoyale && (this.isBreakout || a.team === b.team);
   }
 
   /** Nobody is hurt while the score is up. */
   get isPeace(): boolean {
-    return this.royale?.phase === "over" || (!this.isRoyale && this.score.phase === "over");
+    if (this.royale?.phase === "over" || this.breakout?.phase === "over") return true;
+    return !this.isRoyale && !this.isBreakout && this.score.phase === "over";
   }
 
   private hurt(
@@ -555,17 +736,18 @@ export class Arena {
     at: { x: number; y: number; z: number },
   ): void {
     if (!victim.alive || this.isPeace) return;
+    const foe = gun === "boss" || gun === "minion" ? gun : undefined;
     // The circle knows no shield.
-    if (by && now < victim.shieldTill) return;
+    if ((by || foe) && now < victim.shieldTill) return;
     victim.hp = Math.max(0, victim.hp - damage);
     victim.hurtAt = now;
-    if (by) victim.fighter.body.stagger = STAGGER;
+    if (by || foe) victim.fighter.body.stagger = STAGGER;
     const killed = victim.hp === 0;
     if (by) {
       const { x, z } = by.fighter.body;
       this.hits.push([by.info.id, { victim: victim.info.id, damage, head, killed, ...at }]);
       this.hurts.push([victim.info.id, { by: by.info.id, damage, hp: victim.hp, x, z }]);
-    } else this.hurts.push([victim.info.id, { by: null, damage, hp: victim.hp, x: at.x, z: at.z }]);
+    } else this.hurts.push([victim.info.id, { by: null, foe, damage, hp: victim.hp, x: at.x, z: at.z }]);
     if (killed) this.die(victim, by, gun, head, now);
   }
 
@@ -574,7 +756,9 @@ export class Arena {
     p.deaths++;
     p.backAt = now + RESPAWN_MS;
     if (by) by.kills++;
-    this.kills.push({ killer: by?.info.id ?? null, victim: p.info.id, gun, head });
+    // The paint is read as the shot lands: by the next tick they may have another, or be gone.
+    const skin = by && isGunId(gun) ? by.info.skins[gun] : undefined;
+    this.kills.push({ killer: by?.info.id ?? null, victim: p.info.id, gun, head, skin });
     this.rosterChanged = true;
     if (this.isRoyale) {
       // What they had on them for the next one, where they fell.
@@ -593,7 +777,9 @@ export class Arena {
     for (const p of this.players.values()) {
       this.work(p, now);
       const isUsual = !this.isRoyale;
-      if (isUsual && !p.alive && now >= p.backAt && this.score.phase === "play") this.revive(p, now);
+      // In a breakout one gets up again whatever the round's score was doing.
+      const isOn = this.isBreakout || this.score.phase === "play";
+      if (isUsual && !p.alive && now >= p.backAt && isOn) this.revive(p, now);
       if (isUsual && p.alive && p.hp < FULL_HP && now - p.hurtAt > HEAL_AFTER_MS)
         p.hp = Math.min(FULL_HP, p.hp + (HEAL_PER_S * 33) / 1000);
       const { x, y, z, duck } = p.fighter.body;
@@ -604,9 +790,18 @@ export class Arena {
       if (p.past.length > HISTORY) p.past.shift();
     }
     this.keepRoyale(now);
-    if (!this.isRoyale) this.keepScore(now);
+    this.keepBreakout(now);
+    // The round stands still while there is something else on.
+    if (!this.isRoyale && !this.isBreakout) this.keepScore(now);
     const out: Outcome = {
-      tick: { t: now, seen: this.seen(now), shots: this.shots },
+      tick: {
+        t: now,
+        seen: this.seen(now),
+        shots: this.shots,
+        foes: this.sim?.seen(now) ?? [],
+        orbs: this.orbs,
+        popped: this.popped,
+      },
       truths: [...this.players.values()].map((p) => [p.info.id, truthOf(p.seq, p.fighter, Math.ceil(p.hp))]),
       hits: this.hits,
       hurts: this.hurts,
@@ -616,9 +811,14 @@ export class Arena {
       won: this.won,
       crowned: this.crowned,
       royaleChanged: this.royaleChanged,
+      breakoutChanged: this.breakoutChanged,
+      felled: this.felled,
     };
     this.won = this.crowned = null;
-    this.royaleChanged = false;
+    this.royaleChanged = this.breakoutChanged = false;
+    this.felled = null;
+    this.orbs = [];
+    this.popped = [];
     this.shots = [];
     this.hits = [];
     this.hurts = [];
@@ -714,15 +914,16 @@ export class Arena {
 
   /** Somewhere at random, out of sight of every enemy and far from them; if nowhere is, the best there was. */
   private spawnFor(p: Player): [number, number] {
-    const foes = [...this.players.values()].filter((o) => o !== p && o.alive && !this.areFriends(p, o));
+    const enemies = [...this.players.values()].filter((o) => o !== p && o.alive && !this.areFriends(p, o));
+    // A breakout's foes count as enemies too.
+    const threats = [...enemies.map((o) => o.fighter.body), ...(this.sim?.about() ?? [])];
     let best = this.spots[0] ?? [0, 0];
     let bestScore = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < SPAWN_TRIES; i++) {
       const spot = this.spots[Math.floor(this.random() * this.spots.length)];
       if (!spot) break;
       let score = this.random() * 4;
-      for (const o of foes) {
-        const { x, y, z } = o.fighter.body;
+      for (const { x, y, z } of threats) {
         const far = Math.hypot(x - spot[0], z - spot[1]);
         if (far < SPAWN_FAR) score -= (SPAWN_FAR - far) * 3;
         const eye = { x, y: y + 1, z };

@@ -16,7 +16,7 @@ import { errorText } from "../errors.ts";
 import { refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { CaseOpening } from "./CaseOpening.tsx";
-import { itemChances, percent, spareCopies } from "./caseOdds.ts";
+import { itemChances, percent, shortName, spareCopies } from "./caseOdds.ts";
 import { coins } from "./format.ts";
 import { ItemImage } from "./Shop.tsx";
 import { Balance, Modal, Pixels, useRun } from "./ui.tsx";
@@ -61,6 +61,19 @@ const JULE_GREETINGS = [
   "Velkommen til Nissens bod. Don't touch the candle. Do touch the chest.",
 ];
 
+/** And Gerda, of the case on her floor. */
+const GERDA_GREETINGS = [
+  "It came in a crate marked URGENT. That was in March. Seventy-five and you can look.",
+  "Paint doesn't make you shoot better. It makes them hesitate. That is worth something.",
+  "There is a claw in one of them. I heard it. I did not look.",
+  "Somebody asked if it comes in beige. It comes in beige.",
+];
+const TITLES: Record<CaseShopId, string> = {
+  natmarked: "🏮 Natmarked",
+  julemarked: "🎄 Nissens bod",
+  guns: "🎯 Arsenalet",
+};
+
 /** Left/right on the keyboard, unless a key is meant for a field or a dialog is on top. */
 function pagerKey(e: KeyboardEvent): 1 | -1 | 0 {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return 0;
@@ -89,12 +102,12 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
   const SLIDES = CASES.length + (SOON ? 1 : 0);
   const me = useHud((s) => s.me);
   const wallet = useHud((s) => s.wallet);
-  const [hello] = useState(() =>
-    shop === "julemarked"
-      ? JULE_GREETINGS[Math.floor(Math.random() * JULE_GREETINGS.length)]!
-      : greeting("natmarked", Math.floor(Math.random() * 8)),
-  );
-  const title = shop === "julemarked" ? "🎄 Nissens bod" : "🏮 Natmarked";
+  const [hello] = useState(() => {
+    const lines = shop === "julemarked" ? JULE_GREETINGS : shop === "guns" ? GERDA_GREETINGS : null;
+    const n = Math.floor(Math.random() * 8);
+    return lines ? lines[n % lines.length]! : greeting("natmarked", n);
+  });
+  const title = TITLES[shop];
   const [failed, setFailed] = useState<string | null>(null);
   const [opening, setOpening] = useState<CaseDef | null>(null);
   const [sold, setSold] = useState<string | null>(null);
@@ -310,7 +323,7 @@ function CaseCard({
             return (
               <li key={item.id} title={item.blurb} style={{ "--r": RARITY_COLOR[tier] } as CSSProperties}>
                 <ItemImage item={item} look={LOOK} bare />
-                <span className="cs-name">{item.name}</span>
+                <span className="cs-name">{shortName(item)}</span>
                 <span className="cshop-odds">{percent(chance)}</span>
                 <span className="cs-slot" style={{ color: RARITY_COLOR[tier] }}>
                   {tier}

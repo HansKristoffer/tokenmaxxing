@@ -258,6 +258,69 @@ function chime(
   );
 }
 
+/** Something huge, from its chest: a growl that slides down, rough as gravel. */
+function roar(rate: number): Float32Array {
+  const noise = noiseOf(77);
+  const [throat, air] = [new Filter(rate, 0.35), new Filter(rate, 0.7)];
+  let at = 0;
+  return finish(
+    made(rate, 1.7, (t) => {
+      const hz = sweep(t, 96, 44, 0.5) * (1 + 0.05 * Math.sin(t * 31));
+      at += hz / rate;
+      // A saw, torn at some twenty times a second.
+      const saw = ((at % 1) * 2 - 1) * (0.6 + 0.4 * Math.sin(t * 23 * 6.283));
+      const n = noise();
+      const swell = Math.min(1, t / 0.12) * decay(t - 0.7, 0.32);
+      return (
+        (throat.run(saw + n * 0.35, 340 + 260 * Math.sin(Math.min(1, t / 0.5) * Math.PI)).low * 1.3 +
+          air.run(n, 1100).band * 0.22) *
+        (t < 0.7 ? Math.min(1, t / 0.12) : swell)
+      );
+    }),
+    0.85,
+    rate,
+  );
+}
+
+/** A blow the ground gives way to: deep, with its rubble. */
+function crash(rate: number, secs: number, hz: number, rubble: number): Float32Array {
+  const noise = noiseOf(Math.round(hz * 3));
+  const [low, bits] = [new Filter(rate, 0.8), new Filter(rate, 0.9)];
+  let at = 0;
+  return finish(
+    made(rate, secs, (t) => {
+      const n = noise();
+      at += sweep(t, hz * 2.4, hz, 0.05) / rate;
+      const boom = Math.sin(at * 6.283) * decay(t, secs * 0.22) * 1.5;
+      const dirt = low.run(n, sweep(t, 900, 160, secs * 0.18)).low * decay(t, secs * 0.16) * 1.6;
+      const stones =
+        bits.run(n, 1700).band *
+        rubble *
+        decay(t - 0.05, secs * 0.24) *
+        (0.5 + 0.5 * Math.sin(t * 71) * Math.sin(t * 173));
+      return Math.tanh((boom + dirt) * 1.3) + (t > 0.05 ? stones : 0);
+    }),
+    0.9,
+    rate,
+  );
+}
+
+/** A charge let go: a tone that falls, or climbs, with a shimmer on it. */
+function zap(rate: number, secs: number, from: number, to: number, rough: number): Float32Array {
+  const noise = noiseOf(Math.round(from));
+  let at = 0;
+  return finish(
+    made(rate, secs, (t) => {
+      at += sweep(t, from, to, secs * 0.3) / rate;
+      const tone =
+        Math.sin(at * 6.283) + 0.4 * Math.sin(at * 2.01 * 6.283) + 0.25 * Math.sin(at * 3.5 * 6.283);
+      return (tone + noise() * rough) * decay(t, secs * 0.28) * Math.min(1, t / 0.004);
+    }),
+    0.6,
+    rate,
+  );
+}
+
 /** What each sound is, by name: made the first time it is asked for. */
 export const BANK = {
   knife: whoosh,
@@ -372,6 +435,67 @@ export const BANK = {
       ],
       0.7,
     ),
+  roar,
+  slam: (r) => crash(r, 1.3, 38, 0.5),
+  stomp: (r) => crash(r, 0.5, 46, 0.2),
+  /** A throw of orbs, one robot's, and the end of one. */
+  volley: (r) => zap(r, 0.55, 220, 640, 0.25),
+  blaster: (r) => zap(r, 0.2, 1500, 420, 0.1),
+  pop: (r) => zap(r, 0.22, 700, 110, 0.7),
+  blink: (r) => zap(r, 0.7, 1900, 140, 0.2),
+  scrap: (r) =>
+    clicks(r, 0.5, [
+      [0, 1, 900],
+      [0.04, 0.8, 1700],
+      [0.11, 0.6, 1300],
+      [0.2, 0.5, 2300],
+      [0.31, 0.3, 1900],
+    ]),
+  /** The town has done it. */
+  fanfare: (r) =>
+    chime(
+      r,
+      2.2,
+      [
+        [392, 0, 0.16, 0.8],
+        [523, 0.13, 0.16, 0.8],
+        [659, 0.26, 0.16, 0.9],
+        [784, 0.4, 0.7, 1],
+        [523, 0.4, 0.7, 0.6],
+        [1047, 0.55, 0.8, 0.5],
+      ],
+      0.45,
+    ),
+  /** Your agent is done: two soft notes from outside the game, nothing like a gun. */
+  done: (r) =>
+    chime(
+      r,
+      1.3,
+      [
+        [659, 0, 0.2, 0.8],
+        [988, 0.14, 0.42, 1],
+      ],
+      0.12,
+    ),
+  /** A knife round a finger, and one thrown open and shut. */
+  spin: (r) =>
+    clicks(r, 0.8, [
+      [0.02, 0.35, 3600],
+      [0.17, 0.4, 3900],
+      [0.33, 0.45, 3700],
+      [0.62, 1.1, 2500],
+      [0.65, 0.5, 1700],
+    ]),
+  flip: (r) =>
+    clicks(r, 1, [
+      [0.03, 0.6, 3300],
+      [0.14, 0.5, 4100],
+      [0.28, 1, 2700],
+      [0.44, 0.45, 3900],
+      [0.55, 0.45, 3500],
+      [0.72, 1.2, 2400],
+      [0.75, 0.5, 3100],
+    ]),
 } satisfies Record<string, (rate: number) => Float32Array>;
 
 export type SoundName = keyof typeof BANK;

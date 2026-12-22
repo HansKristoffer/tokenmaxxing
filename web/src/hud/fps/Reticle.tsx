@@ -2,6 +2,7 @@
  * The middle of the picture and what springs up round it: the crosshair, the mark of a hit, the damage it did, and
  * which way the last one that hit you came from. Moved by hand once a frame, not by React: a gun fires ten times a second.
  */
+import { bossSays } from "@tokenmaxxing/core/fps/breakout.ts";
 import { useEffect, useRef } from "react";
 import { live } from "../../fps/live.ts";
 import { fps } from "../../fps/store.ts";
@@ -83,7 +84,7 @@ export function Reticle() {
         f.at = now;
         f.damage += h.damage;
         Object.assign(f, { x: h.x, y: h.y, z: h.z });
-        f.el.textContent = String(f.damage);
+        f.el.textContent = h.foe === "boss" ? bossSays(f.damage) : String(f.damage);
         f.el.className = `reticle-number${h.killed ? " kill" : h.head ? " head" : ""}`;
       }
       live.hits.length = 0;

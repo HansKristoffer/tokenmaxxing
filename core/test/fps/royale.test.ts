@@ -24,7 +24,14 @@ const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
   3 + Math.floor(i / 12) * 5,
 ]);
 const guns = loadoutOf(new Set(["m4"]), ["m4"]);
-const who = (id: number) => ({ id, name: `p${id}`, look: defaultLook(id), level: 3, companyId: null });
+const who = (id: number) => ({
+  id,
+  name: `p${id}`,
+  look: defaultLook(id),
+  level: 3,
+  companyId: null,
+  skins: {},
+});
 const seeded = (seed: number) => {
   let s = seed;
   return () => {

@@ -6,6 +6,7 @@
 import { type CaseDef, landingTier, tierOf, VENDOR_COINS } from "@tokenmaxxing/core/cases.ts";
 import { RARITIES, type Rarity } from "@tokenmaxxing/core/rarity.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
+import { skinAt, skinOn } from "@tokenmaxxing/core/skins.ts";
 
 /** The chance of landing in each tier: a tier with no items hands its chance on as `rollCase` does (`landingTier`). */
 export function tierChances(def: CaseDef): Record<Rarity, number> {
@@ -59,3 +60,14 @@ export function spareCopies(
   }
   return { copies, coins };
 }
+
+/**
+ * An item on a case's tile, where there is room for a word or two: gun paint by its own name, as the gun it is on is in the
+ * picture, and what that gun is in place of the slot.
+ */
+export const shortName = (item: Item): string =>
+  (item.slot === "paint" ? skinAt(item.index)?.name : undefined) ?? item.name;
+export const kindOf = (item: Item): string => {
+  const skin = item.slot === "paint" ? skinAt(item.index) : undefined;
+  return skin ? skinOn(skin) : item.slot;
+};

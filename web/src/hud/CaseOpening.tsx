@@ -9,7 +9,7 @@ import { ravenPointer } from "../art/case-ragnarok-box.ts";
 import { errorText } from "../errors.ts";
 import { audio, tone } from "../game/jukebox.ts";
 import { hud, useHud } from "../store.ts";
-import { itemChances, percent } from "./caseOdds.ts";
+import { itemChances, kindOf, percent, shortName } from "./caseOdds.ts";
 import { coins } from "./format.ts";
 import { ItemImage } from "./Shop.tsx";
 import { Modal, Pixels } from "./ui.tsx";
@@ -20,6 +20,7 @@ const THEME: Record<string, { emoji: string }> = {
   nusantara: { emoji: "⛵" },
   "ragnarok-eve": { emoji: "❄️" },
   julemarked: { emoji: "🎄" },
+  "ship-it": { emoji: "🎯" },
 };
 const themeOf = (def: CaseDef) => THEME[def.id] ?? THEME["night-market"]!;
 
@@ -119,8 +120,8 @@ function Tile({ item, won }: { item: Item; won?: boolean }) {
           <span className="cs-pic">
             <ItemImage item={item} look={LOOK} bare />
           </span>
-          <span className="cs-name">{item.name}</span>
-          <span className="cs-slot">{item.slot}</span>
+          <span className="cs-name">{shortName(item)}</span>
+          <span className="cs-slot">{kindOf(item)}</span>
         </>
       )}
     </li>
@@ -406,9 +407,9 @@ export function CaseOpening({
                 items.map((it) => (
                   <li key={it.id} title={it.blurb} className={wonIds.has(it.id) ? "got" : undefined}>
                     <ItemImage item={it} look={LOOK} bare />
-                    <span className="cs-name">{it.name}</span>
+                    <span className="cs-name">{shortName(it)}</span>
                     <span className="cs-slot">
-                      {it.slot}
+                      {kindOf(it)}
                       {` · ${percent(chances.get(it.id) ?? 0)}`}
                     </span>
                   </li>
@@ -459,9 +460,9 @@ function RevealAll({ items }: { items: readonly Item[] }) {
               <span className="cs-pic">
                 <ItemImage item={item} look={LOOK} bare />
               </span>
-              <strong>{item.name}</strong>
+              <strong>{shortName(item)}</strong>
               <span className="cs-rarity" style={{ color: RARITY_COLOR[rarity] }}>
-                {rarity} · {item.slot}
+                {rarity} · {kindOf(item)}
               </span>
             </li>
           );
@@ -481,9 +482,9 @@ function Reveal({ item }: { item: Item }) {
       </div>
       <div className="cs-reveal-text">
         <span className="cs-rarity" style={{ color: RARITY_COLOR[rarity] }}>
-          {rarity} · {item.slot}
+          {rarity} · {kindOf(item)}
         </span>
-        <strong>{item.name}</strong>
+        <strong>{shortName(item)}</strong>
         {item.blurb && <span className="muted">{item.blurb}</span>}
         <span className="muted small">Tradeable right away</span>
       </div>

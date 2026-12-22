@@ -3,8 +3,10 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AgentsNow, AgentsReport } from "@tokenmaxxing/core/agents-now.ts";
 import type { AppState, Command, Message } from "@tokenmaxxing/core/protocol.ts";
-import { client, origin, signUp } from "../../../server/test/rivet.ts";
+import { eventually } from "../../../server/test/eventually.ts";
+import { as, client, origin, signUp } from "../../../server/test/rivet.ts";
 import { Helper } from "../src/helper.ts";
 
 let dir: string;
@@ -65,11 +67,34 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function harness(capyFetch?: typeof fetch) {
+/** Stands in for the watch on this computer's agents: whether it's on, and a way to have it say something. */
+function fakeWatch() {
+  const watch = {
+    on: false,
+    starts: 0,
+    say: (_: AgentsReport) => {},
+    make: (onChange: (report: AgentsReport) => void) => {
+      watch.say = onChange;
+      return {
+        start: () => {
+          watch.on = true;
+          watch.starts++;
+        },
+        stop: () => {
+          watch.on = false;
+        },
+      };
+    },
+  };
+  return watch;
+}
+
+function harness(capyFetch?: typeof fetch, watch?: ReturnType<typeof fakeWatch>) {
   const messages: Message[] = [];
   const helper = new Helper({
     statePath: join(dir, "state.v2.json"),
     githubAccounts: null,
+    agentWatch: watch?.make ?? null,
     ...(capyFetch ? { capyFetch } : {}),
     write: (m) => messages.push(m),
     log: () => {},
@@ -245,6 +270,69 @@ describe("helper", () => {
     await send(init("999999.not-a-real-token-at-all-aaaaaaaaaaaaaaaaa"));
     expect(helper.state.phase).toBe("onboarding");
     expect(messages).toContainEqual({ event: "token", token: null });
+  });
+
+  test("watches the agents once signed in, tells my tabs what it sees, and stops with the helper", async () => {
+    const u = await signUp("agents");
+    const watch = fakeWatch();
+    const { helper, send } = harness(undefined, watch);
+    await send(init(null));
+    expect(watch.on).toBe(false);
+    await send(init(u.token));
+    expect(watch.on).toBe(true);
+
+    const tab = as(u.token).world.connect();
+    const heard: AgentsNow[] = [];
+    tab.on("agents", (a: AgentsNow) => heard.push(a));
+    await tab.join();
+    watch.say({ running: 1, done: [] });
+    await eventually(() => expect(heard).toEqual([{ running: 1, done: [] }]));
+
+    helper.stop();
+    expect(watch.on).toBe(false);
+    await tab.dispose();
+  });
+
+  test("a token the server refuses stops the watch, or never starts it", async () => {
+    const watch = fakeWatch();
+    const { helper, send } = harness(undefined, watch);
+    await send(init("999999.not-a-real-token-at-all-aaaaaaaaaaaaaaaaa"));
+    expect(watch.starts).toBe(0);
+    helper.stop();
+  });
+
+  test("news that can't be sent is dropped; a server too old for it is asked only once", async () => {
+    const u = await signUp("agentsold");
+    const watch = fakeWatch();
+    const logged: string[] = [];
+    const messages: Message[] = [];
+    const helper = new Helper({
+      statePath: join(dir, "state.v2.json"),
+      githubAccounts: null,
+      agentWatch: watch.make,
+      write: (m) => messages.push(m),
+      log: (m) => logged.push(m),
+    });
+    await helper.handle({ id: 1, ...init(u.token) });
+    await helper.tick();
+    const failures = [new Error("offline"), Object.assign(new Error("no"), { code: "action_not_found" })];
+    const player = spyOn(helper as unknown as { player: () => unknown }, "player").mockImplementation(() => ({
+      agentsNow: () => Promise.reject(failures.shift() ?? new Error("asked again")),
+    }));
+    try {
+      watch.say({ running: 1, done: [] });
+      await Bun.sleep(10);
+      expect(watch.on).toBe(true);
+      expect(logged).toEqual([]);
+      watch.say({ running: 2, done: [] });
+      await eventually(() => expect(watch.on).toBe(false));
+      expect(logged).toHaveLength(1);
+      expect(helper.state.phase).toBe("ready");
+      expect(messages).not.toContainEqual({ event: "token", token: null });
+    } finally {
+      player.mockRestore();
+      helper.stop();
+    }
   });
 
   test("offline: commands fail with `offline`, not a crash", async () => {

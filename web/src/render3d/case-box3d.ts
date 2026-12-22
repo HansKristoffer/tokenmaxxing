@@ -1,6 +1,6 @@
 /**
  * The cases and their keys in 3D (voxel/low-poly, built with the furniture kit like `night3d.ts`): the Night Market's
- * lacquered crate and coin, and the Nusantara's teak sea chest and brass anchor key. The Ragnarok Eve and Julemarked
+ * lacquered crate and coin, and the Nusantara's teak sea chest and brass anchor key. The Ragnarok Eve, Julemarked and Ship It
  * cases live in their own modules and are picked here by case id.
  *
  *   (each takes an optional case id last: "night-market" by default, or "nusantara" / "ragnarok-eve" / "julemarked" for those cases' own chest and key)
@@ -18,6 +18,7 @@ import * as THREE from "three";
 import { C } from "../art/palette.ts";
 import { buildJulemarkedBox, buildJulemarkedKey } from "./case-box3d-julemarked.ts";
 import { buildNorseBox, buildNorseKey } from "./case-box3d-norse.ts";
+import { buildShipItBox, buildShipItKey } from "./case-box3d-ship-it.ts";
 import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "./kit/kit.ts";
 
 /** The case whose art is drawn when none is asked for (`CaseDef.id` in core/src/cases.ts). */
@@ -510,6 +511,8 @@ export function buildCaseBox(open: boolean, id: string = DEFAULT_CASE_ID): Model
       return buildNorseBox(open, register);
     case "julemarked":
       return buildJulemarkedBox(open, register);
+    case "ship-it":
+      return buildShipItBox(open, register);
     default:
       return nightMarketBox(open);
   }
@@ -524,6 +527,8 @@ export function buildCaseKey(id: string = DEFAULT_CASE_ID): Model {
       return buildNorseKey(register);
     case "julemarked":
       return buildJulemarkedKey(register);
+    case "ship-it":
+      return buildShipItKey(register);
     default:
       return nightMarketKey();
   }

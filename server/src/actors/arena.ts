@@ -8,6 +8,8 @@
 import { isBot } from "@tokenmaxxing/core/bots.ts";
 import { Arena, type Outcome } from "@tokenmaxxing/core/fps/arena.ts";
 import { Bots } from "@tokenmaxxing/core/fps/bots.ts";
+import type { BossDamage, Breakout, BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
+import { gateOf } from "@tokenmaxxing/core/fps/breakout-sim.ts";
 import {
   GUN_IDS,
   type GunId,
@@ -27,18 +29,19 @@ import {
   readBatch,
   type Score,
   SEND_MS,
-  type SeenShot,
+  type Tick,
   TOWN_EVERY,
   writeTick,
 } from "@tokenmaxxing/core/fps/wire.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
+import { type Skins, skinsOf } from "@tokenmaxxing/core/skins.ts";
 import { actor, UserError } from "rivetkit";
 import { db } from "rivetkit/db";
 import { RateLimiter } from "../rate-limit.ts";
 import type { Wallet } from "../town/coins.ts";
 import { festiveNow } from "../weather.ts";
-import { STATS_TABLE, Tally } from "./arena-stats.ts";
+import { migrateStats, Tally } from "./arena-stats.ts";
 import {
   authenticate,
   background,
@@ -86,10 +89,15 @@ export interface FpsWelcome extends FpsTown {
   roster: FighterInfo[];
   score: Score;
   royale: Royale | null;
+  breakout: Breakout | null;
 }
 export interface FpsEntry extends FpsWelcome {
+  bossDamage: BossDamage;
   guns: Loadout;
   owned: GunId[];
+  /** The paint worn, and all the paint you own. */
+  skins: Skins;
+  ownedSkins: number[];
 }
 
 function makeVars() {
@@ -104,17 +112,21 @@ function makeVars() {
     townKey: "",
     townAt: 0,
     owned: new Map<number, ReadonlySet<GunId>>(),
+    /** As of when they came in: one sold since may stay on until they come in again. */
+    ownedSkins: new Map<number, ReadonlySet<number>>(),
     entering: new Set<number>(),
     loop: null as Promise<void> | null,
     ticks: 0,
-    /** Shots since the ones who only pass by were last told. */
-    passing: [] as SeenShot[],
+    /** Shots, orbs thrown and orbs burst since the ones who only pass by were last told. */
+    passing: { shots: [], orbs: [], popped: [] } as Pick<Tick, "shots" | "orbs" | "popped">,
     inputs: new RateLimiter(INPUTS_PER_S, 1000),
     changes: new RateLimiter(CHANGES_PER_MIN, 60_000),
     tally: new Tally(),
     wroteAt: 0,
     /** The last of a Battle Royale the town was told, as it was sent. */
     told: "null",
+    /** And of a breakout. */
+    toldBreakout: "null",
     /** The scoreboard, for everyone who has Tab down at the same time. */
     board: new Memo<string, BoardRow[]>({ ttlMs: BOARD_MS, max: 1 }),
     ctx: null as Ctx | null,
@@ -128,7 +140,7 @@ interface Ctx {
 }
 
 export const arena = actor({
-  db: db({ onMigrate: (d) => d.execute(STATS_TABLE).then(() => {}) }),
+  db: db({ onMigrate: (d) => migrateStats(d) }),
   createVars: () => makeVars(),
   onCreate: (c) => requireMain(c),
   onWake: (c) => {
@@ -151,8 +163,8 @@ export const arena = actor({
     if (tab?.mode === "play") await goOut(v, tab.userId);
   },
   actions: {
-    /** Into the fight, with the guns asked for as far as they are yours. Throws when you are busy elsewhere. */
-    enter: async (c, rawWish: unknown): Promise<FpsEntry> => {
+    /** Into the fight, with the guns and skins asked for as far as they are yours. Throws when you are busy elsewhere. */
+    enter: async (c, rawWish: unknown, rawSkins?: unknown): Promise<FpsEntry> => {
       const v = c.vars;
       const { conn } = c;
       const connId = conn.id;
@@ -182,11 +194,21 @@ export const arena = actor({
         const owned = new Set(kit.guns);
         v.owned.set(userId, owned);
         const guns = loadoutOf(owned, wishOf(rawWish));
+        const ownedSkins = new Set(kit.skins);
+        v.ownedSkins.set(userId, ownedSkins);
+        const skins = skinsOf(ownedSkins, rawSkins);
         fight.leave(userId);
-        fight.join(kit.info, guns, now);
+        fight.join({ ...kit.info, skins }, guns, now);
         v.tabs.set(connId, { conn, userId, mode: "play" });
         run(v);
-        return { ...welcome(v, fight), guns, owned: [...owned] };
+        return {
+          ...welcome(v, fight),
+          bossDamage: fight.bossDamage(userId),
+          guns,
+          owned: [...owned],
+          skins,
+          ownedSkins: kit.skins,
+        };
       } finally {
         v.entering.delete(userId);
       }
@@ -229,6 +251,19 @@ export const arena = actor({
       return guns;
     },
 
+    /** Other paint: on at once, and everybody sees it. */
+    paint: (c, rawSkins: unknown): Skins | null => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const p = v.arena?.players.get(userId);
+      if (!p || !v.arena) return null;
+      if (!v.changes.take(String(userId), Date.now()))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      const skins = skinsOf(v.ownedSkins.get(userId) ?? new Set(), rawSkins);
+      v.arena.introduce({ ...p.info, skins });
+      return skins;
+    },
+
     /** At the gun shop's hatch: buys `itemId` with your coins. Answers with your guns and what is left. */
     buy: async (c, itemId: unknown): Promise<{ owned: GunId[]; wallet: Wallet }> => {
       const v = c.vars;
@@ -255,7 +290,9 @@ export const arena = actor({
       if (!v.arena?.players.has(userId) || !v.changes.take(String(userId), Date.now())) return;
       const { town } = main(c.client());
       const { info } = await town.fpsKit(userId);
-      v.arena.introduce(info);
+      // Other clothes, the same paint: as it is now, not as it was before we asked.
+      const skins = v.arena.players.get(userId)?.info.skins ?? {};
+      v.arena.introduce({ ...info, skins });
     },
 
     /** Look on: over somebody's shoulder (`close`), or as they go by in town. */
@@ -289,6 +326,30 @@ export const arena = actor({
       if (!v.changes.take(String(userId), Date.now()))
         throw new UserError("Slow down a little.", { code: "rate_limited" });
       return v.arena.callRoyale(userId, Date.now());
+    },
+
+    /**
+     * Opens the gate: this week's raid boss comes out into the town, and whoever is in the shooter fights it. Only
+     * from inside, like a Battle Royale, and false when either is coming or on already.
+     */
+    breakout: async (c): Promise<boolean> => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const fight = v.arena;
+      if (!fight?.players.has(userId)) throw new UserError("Come and play first.", { code: "gone" });
+      if (!v.changes.take(String(userId), Date.now()))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      if (fight.breakout || fight.royale) return false;
+      const wait = fight.breakoutRest(Date.now());
+      if (wait > 0)
+        throw new UserError(`The gate holds a while yet. Try again in ${Math.ceil(wait / 60_000)} min.`, {
+          code: "resting",
+        });
+      const standing = await main(c.client()).town.fpsRaid();
+      const gate = gateOf(townMap(v.town.houses.map((h) => h.plot)));
+      // They may have walked off while we asked. Whether something else was called meanwhile, the arena knows.
+      if (!gate || !fight.players.has(userId)) return false;
+      return fight.callBreakout(userId, standing, Date.now(), gate);
     },
 
     /** Today's players, best first, and what each has done in all. */
@@ -339,12 +400,14 @@ const welcome = (v: Vars, fight: Arena): FpsWelcome => ({
   roster: fight.roster(),
   score: fight.score,
   royale: fight.royale,
+  breakout: fight.breakout,
 });
 
 /** Out of the arena, and told to the world, which puts them back on their feet. */
 async function goOut(v: Vars, userId: number): Promise<void> {
   const p = v.arena?.leave(userId);
   v.owned.delete(userId);
+  v.ownedSkins.delete(userId);
   if (!p || !v.ctx) return;
   const { x, z } = p.fighter.body;
   await main(v.ctx.client())
@@ -447,9 +510,39 @@ function tellTown(v: Vars): void {
     .catch((err) => console.warn(`[arena] the royale: ${String(err)}`));
 }
 
+/** The whole town hears that a boss is coming, that it is out, and how that went. */
+function tellBreakout(v: Vars): void {
+  const b = v.arena?.breakout;
+  const news: BreakoutNews | null = b
+    ? {
+        phase: b.phase,
+        by: v.arena?.players.get(b.by)?.info.name ?? "Somebody",
+        boss: b.boss,
+        name: b.name,
+        emoji: b.emoji,
+        startsAt: b.startsAt,
+        won: b.won,
+      }
+    : null;
+  const said = JSON.stringify(news);
+  if (!v.ctx || said === v.toldBreakout) return;
+  v.toldBreakout = said;
+  void main(v.ctx.client())
+    .world.fpsBreakout(news)
+    .catch((err) => console.warn(`[arena] the breakout: ${String(err)}`));
+}
+
+/** The boss fell to these: `town` pays each of them, once a day. */
+function reward(v: Vars, ids: number[], day: string): void {
+  if (!v.ctx || ids.length === 0) return;
+  void main(v.ctx.client())
+    .town.fpsReward(ids, day)
+    .catch((err) => console.warn(`[arena] the reward: ${String(err)}`));
+}
+
 /** What a tick did for anybody's numbers. Only what is between people counts: against bots it is practice. */
 function count(v: Vars, out: Outcome, now: number): void {
-  if (out.kills.length === 0 && !out.won && out.crowned === null) return;
+  if (out.kills.length === 0 && !out.won && out.crowned === null && !out.felled) return;
   const day = dayKey(now);
   for (const k of out.kills) {
     if (isBot(k.victim) || (k.killer !== null && isBot(k.killer))) continue;
@@ -458,17 +551,22 @@ function count(v: Vars, out: Outcome, now: number): void {
   }
   for (const id of out.won ?? []) v.tally.add(day, id, { wins: 1 });
   if (out.crowned !== null) v.tally.add(day, out.crowned, { royales: 1 });
+  for (const id of out.felled ?? []) v.tally.add(day, id, { bosses: 1 });
+  if (out.felled) reward(v, out.felled, day);
 }
 
 function send(v: Vars, out: Outcome, last = false): void {
   const { tick } = out;
   count(v, out, tick.t);
   if (out.royaleChanged) tellTown(v);
+  if (out.breakoutChanged) tellBreakout(v);
   const wire = writeTick(tick);
-  v.passing.push(...tick.shots);
+  v.passing.shots.push(...tick.shots);
+  v.passing.orbs.push(...tick.orbs);
+  v.passing.popped.push(...tick.popped);
   const isTownsTurn = last || v.ticks % TOWN_EVERY === 0;
-  const passing = isTownsTurn ? writeTick({ ...tick, shots: v.passing }) : "";
-  if (isTownsTurn) v.passing = [];
+  const passing = isTownsTurn ? writeTick({ ...tick, ...v.passing }) : "";
+  if (isTownsTurn) v.passing = { shots: [], orbs: [], popped: [] };
 
   const truths = new Map(out.truths);
   // Your own guess is seldom wrong, so the word on it comes every other tick, or at once when you were hit or died.
@@ -485,6 +583,7 @@ function send(v: Vars, out: Outcome, last = false): void {
     else conn.send("tick", wire);
     if (roster) conn.send("roster", roster);
     if (out.royaleChanged) conn.send("royale", v.arena?.royale ?? null);
+    if (out.breakoutChanged) conn.send("breakout", v.arena?.breakout ?? null);
     if (mode === "town") continue;
     if (out.scoreChanged) conn.send("score", v.arena?.score);
     for (const k of out.kills) conn.send("kill", k);

@@ -5,6 +5,7 @@
 import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { Stuff } from "@tokenmaxxing/core/fps/solids.ts";
 import type { HitNews } from "@tokenmaxxing/core/fps/wire.ts";
+import type { KnifeShape } from "@tokenmaxxing/core/skins.ts";
 import { audio } from "../game/jukebox.ts";
 import { world } from "../game/world.ts";
 import type { Ghost } from "./others.ts";
@@ -16,6 +17,9 @@ interface Place {
   y: number;
   z: number;
 }
+/** Something that stands on the ground. */
+type Ground = { x: number; z: number };
+const up = ({ x, z }: Ground): Place => ({ x, y: 1, z });
 /** Tiles at which a sound is half as loud: a shot carries, a step does not. */
 const SHOT_HALF = 16;
 const STEP_HALF = 3.2;
@@ -198,8 +202,10 @@ export const sounds = {
     if (name) playSound(name, { gain: 0.35, at, half: 5, vary: 0.12 });
   },
 
-  draw(gun: GunId): void {
-    playSound("draw", { gain: 0.35, rate: gun === "knife" ? 1.4 : gun === "sniper" ? 0.8 : 1 });
+  /** Taken out; `shape` for a knife that comes out with a trick. */
+  draw(gun: GunId, shape?: KnifeShape): void {
+    if (shape) playSound(shape === "karambit" ? "spin" : "flip", { gain: 0.4, vary: 0.02 });
+    else playSound("draw", { gain: 0.35, rate: gun === "knife" ? 1.4 : gun === "sniper" ? 0.8 : 1 });
   },
   dry: (): void => playSound("dry", { gain: 0.4 }),
 
@@ -223,6 +229,30 @@ export const sounds = {
   hurt: (damage: number): void => playSound("hurt", { gain: Math.min(0.9, 0.35 + damage / 90) }),
   died: (): void => playSound("died", { gain: 0.5, vary: 0 }),
   respawn: (): void => playSound("back", { gain: 0.35, vary: 0 }),
+  /** Held up to the light: cloth, and for some knives a show. */
+  inspect(gun: GunId, shape?: KnifeShape): void {
+    playSound("draw", { gain: 0.2, rate: 1.2 });
+    if (shape === "karambit") playSound("spin", { gain: 0.4, rate: 0.62, after: 1.3, vary: 0 });
+    else if (shape === "butterfly") {
+      playSound("flip", { gain: 0.35, after: 0.36, vary: 0 });
+      playSound("flip", { gain: 0.4, rate: 0.86, after: 2.02, vary: 0 });
+    } else if (gun !== "knife") playSound("bolt", { gain: 0.25, after: 1.5 });
+  },
+
+  // A breakout: what its boss and its robots do, from where they are.
+  roar: (at: Ground, rate = 1): void => playSound("roar", { gain: 1, rate, at: up(at), half: 26 }),
+  slam: (at: Ground): void => playSound("slam", { gain: 1, at: up(at), half: 20 }),
+  stomp: (at: Ground, gain: number): void => playSound("stomp", { gain, at: up(at), half: 11 }),
+  volley: (at: Ground): void => playSound("volley", { gain: 0.8, at: up(at), half: 14 }),
+  blaster: (at: Ground): void => playSound("blaster", { gain: 0.35, at: up(at), half: 7, vary: 0.1 }),
+  blink: (at: Ground): void => playSound("blink", { gain: 0.8, at: up(at), half: 18 }),
+  scrap: (at: Ground): void => playSound("scrap", { gain: 0.6, at: up(at), half: 8 }),
+  pop: (at: Place, isBig: boolean): void =>
+    playSound("pop", { gain: isBig ? 0.55 : 0.25, rate: isBig ? 0.8 : 1.4, at, half: 6, vary: 0.1 }),
+  fanfare: (): void => playSound("fanfare", { gain: 0.55, vary: 0 }),
+  /** Your agent is done with its turn. */
+  done: (): void => playSound("done", { gain: 0.6, vary: 0 }),
+
   tick: (): void => playSound("tick", { gain: 0.35, vary: 0 }),
   horn: (): void => playSound("horn", { gain: 0.5, vary: 0 }),
 };

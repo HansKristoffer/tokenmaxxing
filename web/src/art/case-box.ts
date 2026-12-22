@@ -3,7 +3,8 @@
  * emblem, gold straps and a hanging tag, and a gold market coin with a square hole on a red tassel. The
  * Nusantara's: a teak sea chest with rattan corners, turquoise rope handles, a batik kawung band on the lid and a
  * white sail on the front, daylight and jasmine petals when it opens, and a brass anchor-bow key on a knotted
- * batik ribbon. Ragnarok Eve's is drawn in `case-ragnarok-box.ts`.
+ * batik ribbon. Ragnarok Eve's is drawn in `case-ragnarok-box.ts`, Ship It's in
+ * `case-ship-it-box.ts`.
  *
  *   caseBoxSprite("closed")    // 24x28 canvas: the case, lid down
  *   caseBoxSprite("open", f)   // 24x28 canvas: lid up, light spilling out; f = 0 | 1 (sparkles shift)
@@ -17,6 +18,7 @@
 
 import { drawJulemarkedBox } from "./case-julemarked-box.ts";
 import { drawRagnarokBox } from "./case-ragnarok-box.ts";
+import { drawShipItBox } from "./case-ship-it-box.ts";
 import { C } from "./palette.ts";
 import { bake, cached, type Pen } from "./pixels.ts";
 
@@ -467,6 +469,7 @@ const OTHER_CASES: Record<string, CaseDraw> = {
   nusantara: drawNusantara,
   "ragnarok-eve": drawRagnarokBox,
   julemarked: drawJulemarkedBox,
+  "ship-it": drawShipItBox,
 };
 
 /**

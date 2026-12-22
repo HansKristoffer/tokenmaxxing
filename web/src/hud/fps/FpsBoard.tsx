@@ -53,6 +53,7 @@ function Cells({ s, strong = false }: { s: FpsStats; strong?: boolean }) {
       <td>{share(s.heads, s.kills)}</td>
       <td>{s.wins}</td>
       <td>{s.royales}</td>
+      <td>{s.bosses}</td>
     </>
   );
 }
@@ -64,6 +65,7 @@ const HEADS: [string, string][] = [
   ["HS", "Kills that were headshots"],
   ["W", "Rounds won"],
   ["👑", "Battle Royales won"],
+  ["💀", "Raid bosses brought down"],
 ];
 
 function Table() {

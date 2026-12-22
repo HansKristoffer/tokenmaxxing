@@ -11,15 +11,18 @@ export interface FpsStats {
   wins: number;
   /** Battle Royales they were the last one standing in. */
   royales: number;
+  /** Breakouts they had a hand in ending: the boss fell. */
+  bosses: number;
 }
 
-export const noStats = (): FpsStats => ({ kills: 0, deaths: 0, heads: 0, wins: 0, royales: 0 });
+export const noStats = (): FpsStats => ({ kills: 0, deaths: 0, heads: 0, wins: 0, royales: 0, bosses: 0 });
 export const STAT_KEYS = [
   "kills",
   "deaths",
   "heads",
   "wins",
   "royales",
+  "bosses",
 ] as const satisfies (keyof FpsStats)[];
 
 export const addStats = (a: FpsStats, b: Partial<FpsStats>): FpsStats => {

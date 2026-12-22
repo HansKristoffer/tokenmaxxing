@@ -143,6 +143,8 @@ export function loadSnapshot(s: Snapshot): void {
     occupancy: s.occupancy,
     fps: s.fps,
     royale: s.royale,
+    breakout: s.breakout,
+    agentsRunning: s.agents.running,
     weather: s.weather,
     seasonDay: s.seasonDay ?? null,
     festivePin: s.festivePin ?? null,

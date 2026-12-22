@@ -1,7 +1,9 @@
 /** Everything on the screen while you play the shooter, or look over somebody's shoulder. The town's own HUD is away. */
 import { FULL_HP, ROUND_KILLS } from "@tokenmaxxing/core/fps/arena.ts";
 import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
-import { TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts";
+import { type KillNews, TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts";
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
+import { skinAt, skinName } from "@tokenmaxxing/core/skins.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { enter, FEED_MS, leave, shutChat } from "../../fps/session.ts";
 import { type FeedLine, useFps } from "../../fps/store.ts";
@@ -10,9 +12,11 @@ import { conn } from "../../net.ts";
 import { useHud } from "../../store.ts";
 import { FpsMeter } from "../Graphics.tsx";
 import { useTicker } from "../ui.tsx";
+import { AgentsHud } from "./AgentsHud.tsx";
+import { BreakoutBar, BreakoutOver, BreakoutSoon, lastWords } from "./BreakoutHud.tsx";
 import { FpsBoard } from "./FpsBoard.tsx";
 import { FpsMenu } from "./FpsMenu.tsx";
-import { useGunPictures } from "./pictures.ts";
+import { useGunPicture } from "./pictures.ts";
 import { Radar } from "./Radar.tsx";
 import { Reticle } from "./Reticle.tsx";
 import { RoyaleBar, RoyaleOut, RoyaleOver, RoyaleSoon } from "./RoyaleHud.tsx";
@@ -27,23 +31,31 @@ export function FpsHud() {
   const scoped = useFps((s) => s.scoped);
   const crosshair = useFps((s) => s.settings.crosshair);
   const isRoyale = useFps((s) => s.royale !== null && s.royale.phase !== "soon");
+  const isBreakout = useFps((s) => s.breakout !== null && s.breakout.phase !== "soon");
+  const isUsual = !isRoyale && !isBreakout;
   return (
     <div className="fps-hud" style={{ "--crosshair": crosshair } as CSSProperties}>
       {scoped && <Scope />}
       <Edges />
       <Reticle />
       <Radar />
-      {isRoyale ? <RoyaleBar /> : <Scores />}
+      {isRoyale && <RoyaleBar />}
+      {isBreakout && <BreakoutBar />}
+      {isUsual && <Scores />}
       <RoyaleSoon />
+      <BreakoutSoon />
+      <AgentsHud />
       <Feed />
       <Say />
       {mode === "play" ? <Mine /> : <Watching />}
       <Down />
       <Hatch />
-      {isRoyale ? <RoyaleOver /> : <Round />}
+      {isRoyale && <RoyaleOver />}
+      {isBreakout && <BreakoutOver />}
+      {isUsual && <Round />}
       {mode === "play" && <RoyaleOut />}
       <FpsMeter />
-      {(board || (isOver && !isRoyale)) && !paused && <FpsBoard />}
+      {(board || (isOver && isUsual)) && !paused && <FpsBoard />}
       {paused && mode === "play" && <FpsMenu />}
       {entering && <div className="fps-entering">Lacing up your boots…</div>}
     </div>
@@ -132,13 +144,25 @@ function Name({ id }: { id: number | null }) {
   );
 }
 
-function GunShape({ id, className = "" }: { id: GunId; className?: string }) {
-  const pictures = useGunPictures();
-  return pictures ? (
-    <img className={`gun-shape ${className}`} src={pictures[id].shape} alt={GUNS[id].name} />
+/** A gun's outline; with `skin`, in its paint. */
+function GunShape({ id, skin, className = "" }: { id: GunId; skin?: number | null; className?: string }) {
+  const picture = useGunPicture(id, skin);
+  const worn = skinAt(skin);
+  const name = worn ? skinName(worn) : GUNS[id].name;
+  return picture ? (
+    <img className={`gun-shape ${className}`} src={worn ? picture.color : picture.shape} alt={name} />
   ) : (
-    <span>{GUNS[id].name}</span>
+    <span>{name}</span>
   );
+}
+
+/** What did it: a gun, the circle, or somebody out of the raid. */
+function Weapon({ of: k }: { of: KillNews }) {
+  const boss = useFps((s) => s.breakout?.emoji ?? "👹");
+  if (k.gun === "circle") return <span title="The circle">🌀</span>;
+  if (k.gun === "boss") return <span title="The boss">{boss}</span>;
+  if (k.gun === "minion") return <span title="A robot">🤖</span>;
+  return <GunShape id={k.gun} skin={k.skin ?? null} />;
 }
 
 /** Who got whom, and with what. */
@@ -161,7 +185,7 @@ function FeedRow({ line: f }: { line: FeedLine }) {
   return (
     <li className={isMine ? "mine" : ""}>
       {f.killer !== null && <Name id={f.killer} />}
-      {f.gun === "circle" ? <span title="The circle">🌀</span> : <GunShape id={f.gun} />}
+      <Weapon of={f} />
       {f.head && (
         <span className="head" title="Headshot">
           ⌖
@@ -180,8 +204,10 @@ function Mine() {
   const slots = useFps((s) => s.slots);
   const reloading = useFps((s) => s.reloading);
   const alive = useFps((s) => s.alive);
+  const skins = useFps((s) => s.skins);
   if (!alive) return null;
   const { mag, name, nick } = GUNS[gun];
+  const skin = skinAt(skins[gun]);
   return (
     <>
       <div className={`fps-health${hp <= 30 ? " low" : ""}`} role="status" aria-label={`Health ${hp}`}>
@@ -198,13 +224,13 @@ function Mine() {
               // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place
               <li key={i} className={id === gun ? "on" : ""}>
                 <kbd>{i + 1}</kbd>
-                <GunShape id={id} />
+                <GunShape id={id} skin={skins[id] ?? null} />
               </li>
             ) : null,
           )}
         </ol>
-        <p>
-          {name} <small>{nick}</small>
+        <p style={skin && { color: RARITY_COLOR[skin.rarity] }}>
+          {skin ? skinName(skin) : name} <small>{nick}</small>
         </p>
         {mag > 0 ? (
           <div className={`fps-ammo${rounds <= mag * 0.2 ? " low" : ""}`}>
@@ -228,7 +254,8 @@ function Down() {
   const mode = useFps((s) => s.mode);
   const by = useFps((s) => s.killedBy);
   const backAt = useFps((s) => s.backAt);
-  const isOver = useFps((s) => s.score?.phase === "over");
+  const breakout = useFps((s) => s.breakout);
+  const isOver = useFps((s) => s.score?.phase === "over" && s.breakout === null);
   const royale = useFps((s) => s.royale?.phase ?? "soon");
   useTicker(100, !alive && mode === "play");
   if (alive || mode !== "play" || !by || (isOver && royale === "soon")) return null;
@@ -238,12 +265,13 @@ function Down() {
   return (
     <div className="fps-down">
       <p>
-        {by.gun === "circle" ? "The circle" : <Name id={by.id} />} got you
+        <Culprit of={by} boss={breakout?.name ?? "The raid"} /> got you
         {by.head ? ", right in the head" : ""}
       </p>
-      {by.gun !== "circle" && (
+      {by.gun === "boss" && breakout && <p className="muted">“{lastWords(breakout.boss)}”</p>}
+      {by.gun !== "circle" && by.gun !== "boss" && by.gun !== "minion" && (
         <p className="muted">
-          <GunShape id={by.gun} /> {GUNS[by.gun].name} · {GUNS[by.gun].nick}
+          <GunShape id={by.gun} skin={by.skin ?? null} /> <With gun={by.gun} skin={by.skin} />
         </p>
       )}
       {royale === "soon" && (
@@ -252,12 +280,31 @@ function Down() {
     </div>
   );
 }
+function Culprit({ of: k, boss }: { of: KillNews; boss: string }) {
+  if (k.gun === "circle") return "The circle";
+  if (k.gun === "boss") return <b>{boss}</b>;
+  if (k.gun === "minion") return <b>One of its robots</b>;
+  return <Name id={k.killer} />;
+}
+/** The gun it was; painted, by its skin's name. */
+function With({ gun, skin }: { gun: GunId; skin: number | undefined }) {
+  const worn = skinAt(skin);
+  if (!worn)
+    return (
+      <>
+        {GUNS[gun].name} · {GUNS[gun].nick}
+      </>
+    );
+  return <span style={{ color: RARITY_COLOR[worn.rarity] }}>{skinName(worn)}</span>;
+}
 
 /** At the gun shop's hatch; and before you own anything longer than a pistol, where that is. */
 function Hatch() {
   const isAt = useFps((s) => s.atHatch && s.alive && !s.paused);
   // (Not in the middle of a Battle Royale: there is no time for shopping.)
-  const isPoor = useFps((s) => s.mode === "play" && s.alive && s.slots[0] === null && !s.royale);
+  const isPoor = useFps(
+    (s) => s.mode === "play" && s.alive && s.slots[0] === null && !s.royale && !s.breakout,
+  );
   if (isAt)
     return (
       <p className="fps-hint">
@@ -301,6 +348,7 @@ function Watching() {
   const alive = useFps((s) => s.alive);
   const roster = useFps((s) => s.roster);
   const gun = useFps((s) => s.gun);
+  const skin = useFps((s) => s.roster.find((f) => f.id === s.watching)?.skins[s.gun] ?? null);
   return (
     <div className="fps-watching">
       {roster.length === 0 ? (
@@ -308,7 +356,11 @@ function Watching() {
       ) : (
         <p>
           Watching <Name id={id} />{" "}
-          {alive ? <GunShape id={gun} /> : <small className="muted">down, back in a moment</small>}
+          {alive ? (
+            <GunShape id={gun} skin={skin} />
+          ) : (
+            <small className="muted">down, back in a moment</small>
+          )}
         </p>
       )}
       <p className="small muted">Click or → for the next one</p>

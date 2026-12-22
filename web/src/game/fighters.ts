@@ -1,13 +1,17 @@
 /**
  * The shooter's fighters as they pass through the flat town: the same little people, with a bib, a gun and a streak
- * where they shoot. The arena says where they are (`fps/live.ts`), not the world.
+ * where they shoot, and whatever a breakout has let out. The arena says where they are (`fps/live.ts`), not the world.
  */
+import { EMERGE_MS, FALL_MS, ORB, SLAM_MS, STRIKE_AT, waysOf } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { circleAt } from "@tokenmaxxing/core/fps/royale.ts";
 import type { FighterInfo } from "@tokenmaxxing/core/fps/wire.ts";
 import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
+import { BOSS_SIZE, bossSprite } from "../art/bosses.ts";
 import { characterFrame } from "../art/characters.ts";
+import { MINION_H, MINION_W, minionFrame } from "../art/minions.ts";
 import { C } from "../art/palette.ts";
+import type { Foe } from "../fps/foes.ts";
 import { live } from "../fps/live.ts";
 import type { Ghost } from "../fps/others.ts";
 import { fps } from "../fps/store.ts";
@@ -141,6 +145,8 @@ export function drawFighters(f: Frame): void {
       });
   }
 
+  drawFoes(f);
+
   if (streaks.length > 0)
     items.push({
       // Over whoever it passes.
@@ -156,6 +162,99 @@ export function drawFighters(f: Frame): void {
         g.stroke();
       },
     });
+}
+
+/** A boss is this many times its sprite out here: it stands over the houses. */
+const BOSS_UP = 3;
+
+/** A breakout: the boss, its robots, the ring under a blow, and the orbs in the air. */
+function drawFoes(f: Frame): void {
+  const { g, now, items, labels, dpr } = f;
+  const { breakout } = fps.get();
+  live.bursts.length = 0;
+  for (const foe of live.foes.values()) {
+    const [px, py] = [Math.round(foe.x * TILE), Math.round(foe.z * TILE)];
+    items.push({
+      y: py,
+      draw: () => {
+        if (foe.kind === "boss") drawBoss(g, foe, breakout?.boss ?? "", px, py, now);
+        else drawRobot(g, foe, px, py, now);
+      },
+    });
+    if (foe.kind !== "boss" || foe.act === "fall" || !breakout) continue;
+    const [sx, sy] = f.toScreen(px, py - BOSS_SIZE * BOSS_UP - 4);
+    const text = `${breakout.emoji} ${breakout.name} ${Math.ceil(foe.hp * 100)}%`;
+    labels.push(() => pill(g, sx, sy, text, dpr, "#ff5a4a", C.ink));
+  }
+  for (const o of live.orbs)
+    items.push({
+      y: Number.POSITIVE_INFINITY,
+      draw: () => {
+        const r = Math.max(1.5, ORB[o.kind].r * TILE);
+        g.fillStyle = o.kind === "boss" ? "#ff7a5c" : "#9dff8a";
+        g.beginPath();
+        g.arc(o.x * TILE, o.z * TILE - o.y * 8, r, 0, Math.PI * 2);
+        g.fill();
+      },
+    });
+}
+
+function drawBoss(
+  g: CanvasRenderingContext2D,
+  foe: Foe,
+  id: string,
+  px: number,
+  py: number,
+  now: number,
+): void {
+  const size = BOSS_SIZE * BOSS_UP;
+  // Coming up, or going down, it is cut off at the ground.
+  const up = foe.act === "rise" ? Math.min(1, foe.since / EMERGE_MS) : 1;
+  const down = foe.act === "fall" ? Math.min(1, foe.since / FALL_MS) : 0;
+  const landing = foe.since / (SLAM_MS * STRIKE_AT);
+  if (foe.act === "slam" && landing < 1) {
+    g.strokeStyle = "rgba(255, 90, 60, 0.85)";
+    g.fillStyle = "rgba(255, 90, 60, 0.22)";
+    g.lineWidth = 1.5;
+    const reach = waysOf(id).slamR * TILE;
+    for (const [r, isFull] of [
+      [reach, false],
+      [reach * landing, true],
+    ] as const) {
+      g.beginPath();
+      g.arc(px, py, r, 0, Math.PI * 2);
+      if (isFull) g.fill();
+      else g.stroke();
+    }
+  }
+  g.fillStyle = C.shadow;
+  g.fillRect(px - size * 0.32, py - 2, size * 0.64, 5);
+  const hop = foe.speed > 0.4 ? Math.abs(Math.sin(now / 170)) * 3 : 0;
+  g.save();
+  g.imageSmoothingEnabled = false;
+  g.globalAlpha = 1 - down;
+  const shown = up * (1 - down * 0.6);
+  const sprite = bossSprite(id, now - foe.hitAt < 70);
+  g.drawImage(
+    sprite,
+    0,
+    0,
+    BOSS_SIZE,
+    BOSS_SIZE * shown,
+    px - size / 2,
+    py - size * shown - hop,
+    size,
+    size * shown,
+  );
+  g.restore();
+}
+
+function drawRobot(g: CanvasRenderingContext2D, foe: Foe, px: number, py: number, now: number): void {
+  if (foe.act === "fall") return;
+  g.fillStyle = C.shadow;
+  g.fillRect(px - 4, py - 1, 8, 2);
+  const frame = minionFrame(Math.floor(now / 220 + foe.id) % 2);
+  g.drawImage(frame, px - MINION_W / 2, py - MINION_H - (foe.speed > 0.6 ? Math.floor(now / 110) % 2 : 0));
 }
 
 /** The gun, turned the way they aim: the one thing on them that isn't one of four ways. */

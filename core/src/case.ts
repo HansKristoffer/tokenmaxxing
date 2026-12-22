@@ -1,6 +1,7 @@
 /**
  * The Night Market case, and the shapes every case pack shares (the Nusantara's are in `case-nusantara.ts`,
- * Ragnarok Eve's in `case-ragnarok.ts`, the Julemarked's in `case-julemarked.ts`; `cases.ts` sells them):
+ * Ragnarok Eve's in `case-ragnarok.ts`, the Julemarked's in `case-julemarked.ts`; `cases.ts` sells them, and the
+ * Ship It case, whose gun skins are in `skins.ts`):
  * cosmetics and furniture only a case opening gives, never sold in a shop and never dropped by a raid. They are
  * worn through `Look` like the shop's, but each pack's indices start at its own base (the Night Market's at
  * `CASE_BASE`), so the shop, the loot and the packs never meet. The art is keyed by the same indices.

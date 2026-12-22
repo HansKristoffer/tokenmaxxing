@@ -1,4 +1,5 @@
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { caseBoxSprite } from "./case-box.ts";
 import { C } from "./palette.ts";
 import { bake, cached, once, type Pen } from "./pixels.ts";
 
@@ -150,6 +151,20 @@ export const camoStand = cached(
       ] as const)
         p.rect(x, j, w, 1, b);
       p.rect(8, 7, 1, 8, C.ink);
+    }),
+);
+
+/** The case of paint in the middle of the floor, over two tiles: the left half of it, or the right. */
+export const paintCase = cached(
+  (right: boolean) => `${right}`,
+  (right: boolean) =>
+    bake(TILE, 32, (p) => {
+      p.rect(0, 30, TILE, 2, C.shadow);
+      // A plinth, and the case on it (`case-ship-it-box.ts`).
+      p.rect(right ? 0 : 1, 23, 15, 8, C.ink);
+      p.rect(right ? 0 : 2, 24, 14, 6, STEEL);
+      p.rect(right ? 0 : 2, 26, 14, 1, AMBER);
+      p.g.drawImage(caseBoxSprite("closed", 0, "ship-it"), right ? -12 : 4, -1);
     }),
 );
 

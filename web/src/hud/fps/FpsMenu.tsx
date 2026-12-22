@@ -1,15 +1,28 @@
 /** The pause menu: back in, what you carry, how it handles, and the way out. */
-import { GUN_IDS, GUNS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
+import { bossSays, foeDamage } from "@tokenmaxxing/core/fps/breakout.ts";
+import { BACKSTAB, GUN_IDS, GUNS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
 import { CAMO_ITEMS } from "@tokenmaxxing/core/locker.ts";
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import { buyAtHatch, callRoyale, carry, dressed, leave, resume } from "../../fps/session.ts";
+import { SKINS, type Skin, skinName } from "@tokenmaxxing/core/skins.ts";
+import type { CSSProperties } from "react";
+import {
+  buyAtHatch,
+  callBreakout,
+  callRoyale,
+  carry,
+  dressed,
+  leave,
+  paint,
+  resume,
+} from "../../fps/session.ts";
 import { CROSSHAIRS, FOV, fps, useFps } from "../../fps/store.ts";
 import { useHud } from "../../store.ts";
 import { isWorn, withItem } from "../lookOps.ts";
 import { ItemImage, wear } from "../Shop.tsx";
 import { Balance, useRun } from "../ui.tsx";
-import { useGunPictures } from "./pictures.ts";
+import { useGunPicture, useGunPictures } from "./pictures.ts";
 
 const KEYS: [string, string][] = [
   ["W A S D", "Move"],
@@ -21,6 +34,7 @@ const KEYS: [string, string][] = [
   ["R", "Reload"],
   ["1 2 3, wheel", "Switch gun"],
   ["Q", "The last one"],
+  ["F", "Admire it"],
   ["Tab", "Scoreboard"],
   ["Enter", "Chat"],
   ["Esc", "This menu"],
@@ -29,7 +43,13 @@ const KEYS: [string, string][] = [
 export function FpsMenu() {
   const isShop = useFps((s) => s.atHatch || !s.alive);
   const nudged = useFps((s) => s.nudged);
-  const royale = useFps((s) => s.royale);
+  const isTaken = useFps((s) => s.royale !== null || s.breakout !== null);
+  const boss = useHud((s) => s.raid?.boss);
+  /** Something that begins when it is pressed, and is no use from behind a menu. */
+  const call = (what: () => Promise<void>) => () => {
+    void what();
+    void resume();
+  };
   return (
     <div className="fps-menu" role="dialog" aria-label={isShop ? "Arsenalet" : "Paused"}>
       <div className="fps-menu-main">
@@ -47,14 +67,13 @@ export function FpsMenu() {
         >
           ▶ Back in {isShop && <kbd>E</kbd>}
         </button>
-        {!royale && (
-          <button
-            type="button"
-            onClick={() => {
-              void callRoyale();
-              void resume();
-            }}
-          >
+        {!isTaken && boss && (
+          <button type="button" onClick={call(callBreakout)}>
+            {boss.emoji} Let {boss.name} out
+          </button>
+        )}
+        {!isTaken && (
+          <button type="button" onClick={call(callRoyale)}>
             👑 Call a Battle Royale
           </button>
         )}
@@ -72,6 +91,7 @@ export function FpsMenu() {
       </div>
       <div className="fps-menu-side">
         <Guns isShop={isShop} />
+        <Paint />
         {isShop ? <Clothes /> : <Settings />}
       </div>
     </div>
@@ -130,7 +150,96 @@ function Guns({ isShop }: { isShop: boolean }) {
             ? "In your hands when you get up."
             : "Another one is in your hands when you next come back, or at once at Arsenalet's hatch."}
       </p>
+      <BossDamageTable />
     </section>
+  );
+}
+
+function BossDamageTable() {
+  const breakout = useFps((s) => s.breakout !== null);
+  const damage = useFps((s) => s.bossDamage);
+  const current = useFps((s) => s.gun);
+  return (
+    <details className="fps-damage-table" open={breakout}>
+      <summary>Raid boss damage</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>Weapon</th>
+            <th>Body</th>
+            <th>Head</th>
+            {breakout && <th>You dealt</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {GUN_IDS.map((id) => {
+            const gun = GUNS[id];
+            const full = (head: boolean) =>
+              bossSays(Math.round(foeDamage(gun, "boss", head, 0) * gun.pellets));
+            const dealt = damage[id];
+            return (
+              <tr key={id} className={id === current ? "current" : ""}>
+                <th scope="row">{gun.name}</th>
+                <td>{full(false)}</td>
+                <td>{full(true)}</td>
+                {breakout && <td>{dealt ? bossSays(dealt) : "–"}</td>}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="small muted">
+        Close range, all pellets hitting. Damage can drop with distance. Knife from behind ×{BACKSTAB}.
+      </p>
+    </details>
+  );
+}
+
+/** The skins you own, for the guns in your hands: press one on, press it again off. */
+function Paint() {
+  const { error, run } = useRun();
+  const owned = useFps((s) => s.ownedSkins);
+  const slots = useFps((s) => s.slots);
+  const mine = SKINS.filter((s) => owned.includes(s.index));
+  // What you carry first; paint for a gun left at home is for another day.
+  const shown = slots.flatMap((id) => mine.filter((s) => s.gun === id));
+  return (
+    <section>
+      <h3>Paint</h3>
+      {shown.length > 0 ? (
+        <div className="fps-guns fps-skins">
+          {shown.map((s) => (
+            <SkinButton key={s.index} skin={s} run={run} />
+          ))}
+        </div>
+      ) : (
+        <p className="muted small">
+          {mine.length > 0
+            ? "None of yours is for these guns."
+            : "The Ship It case inside Arsenalet has paint for guns."}
+        </p>
+      )}
+      {error && <p className="error small">{error}</p>}
+    </section>
+  );
+}
+function SkinButton({ skin, run }: { skin: Skin; run: ReturnType<typeof useRun>["run"] }) {
+  const skins = useFps((s) => s.skins);
+  const picture = useGunPicture(skin.gun, skin.index);
+  const isOn = skins[skin.gun] === skin.index;
+  const { [skin.gun]: _, ...others } = skins;
+  return (
+    <button
+      type="button"
+      className={isOn ? "on" : ""}
+      aria-pressed={isOn}
+      title={skin.blurb}
+      style={{ "--rarity": RARITY_COLOR[skin.rarity] } as CSSProperties}
+      onClick={run(() => paint(isOn ? others : { ...others, [skin.gun]: skin.index }))}
+    >
+      {picture && <img src={picture.color} alt="" />}
+      <span>{skinName(skin)}</span>
+    </button>
   );
 }
 

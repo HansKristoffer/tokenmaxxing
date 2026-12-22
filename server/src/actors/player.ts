@@ -1,3 +1,4 @@
+import { parseReport } from "@tokenmaxxing/core/agents-now.ts";
 import { BURN_WINDOW_MS } from "@tokenmaxxing/core/cop.ts";
 import { MINUTE_CAP } from "@tokenmaxxing/core/games/tokenmaxxing.ts";
 import type { Usage } from "@tokenmaxxing/core/games/types.ts";
@@ -75,6 +76,8 @@ const MAX_SESSIONS = 20;
  */
 const INGESTS_PER_MIN = 60;
 const EVENTS_PER_DAY = 500_000;
+/** Per computer: the helper sends one when a turn begins or ends, and a repeat now and then. */
+const AGENT_REPORTS_PER_MIN = 30;
 /**
  * The most tokens a minute counts for, on the leaderboards and for coins: far past any real burst
  * (a busy day is ~1.5B, about 1M a minute), so it only stops made-up numbers. Battles cap harder
@@ -266,6 +269,7 @@ export const player = actor({
       serial: serial(),
       hasRouterEvents: await hasRouterUsage(c.db),
       ingests: new RateLimiter(INGESTS_PER_MIN, 60_000),
+      agentReports: new RateLimiter(AGENT_REPORTS_PER_MIN, 60_000),
       phoneCodes: new RateLimiter(5, 60_000),
       /** Guesses at a short phone code: 10 a minute against 40 bits and at most 5 live codes. */
       phoneRedeems: new RateLimiter(10, 60_000),
@@ -473,6 +477,20 @@ export const player = actor({
     tokensBetween: (c, from: number, to: number): Promise<Usage> => {
       requireInternal(callerOf(c));
       return tokensBetween(c.db, from, to);
+    },
+
+    /**
+     * What this computer's agents are at (`core/agents-now.ts`), passed straight on to my own game tabs.
+     * Nothing of it is written down.
+     */
+    agentsNow: (c, raw: unknown): Promise<void> => {
+      const computer = requireComputer(callerOf(c));
+      const now = Date.now();
+      if (!c.vars.agentReports.take(String(computer), now))
+        throw new UserError("Too many reports. Try again in a minute.", { code: "rate_limited" });
+      const report = parseReport(raw, now);
+      if (!report) throw new UserError("That isn't a report.", { code: "invalid_body" });
+      return main(c.client()).world.agentsNow(c.vars.state.userId, computer, report);
     },
 
     ingest: (c, events: unknown): Promise<IngestResponse & { skipped: number }> => {
@@ -778,6 +796,13 @@ function requireDevice(caller: Caller): void {
 /** The app or a linked computer: a token that sends usage, never a browser session. */
 function requireSyncingDevice(caller: Caller): void {
   if (caller.kind !== "user" || caller.via === "session") throw unauthorized();
+}
+
+/** The same, and which computer it is: to tell one player's apart. */
+function requireComputer(caller: Caller): number {
+  requireSyncingDevice(caller);
+  if (caller.kind !== "user" || caller.deviceId === undefined) throw unauthorized();
+  return caller.deviceId;
 }
 
 /** Recomputes `days` from raw events and hands them to `town`, then tells `world` how busy we are. */

@@ -15,6 +15,8 @@ import { lookFrom2D } from "../people/gear3d.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 import { Circle3D } from "./circle3d.ts";
 import { Fighters3D } from "./fighters3d.ts";
+import { finishClock } from "./finishes.ts";
+import { Foes3D } from "./foes3d.ts";
 import { Hands3D } from "./hands3d.ts";
 import { Shots3D } from "./shots3d.ts";
 
@@ -23,6 +25,11 @@ const NEAR = 0.05;
 const FAR = 240;
 /** The box the moving shadows are drawn in, round the eye. */
 const SHADOW_REACH = 17;
+/** How fast the ground calms down after a blow (ms), and how far the hardest one throws the eye (tiles). */
+const QUAKE_CALMS = 190;
+const QUAKE_FAR = 0.075;
+/** A finish's clock starts over after this many seconds: a float in a shader has only so many digits. */
+const CLOCK_ROUND = 3600;
 /** Impacts heard per shot: a shotgun's ten would be one long crunch. */
 const HEARD = 2;
 
@@ -36,6 +43,7 @@ export class Eyes3D implements Viewpoint {
   private readonly hands = new Hands3D();
   private readonly shots = new Shots3D();
   private readonly circle = new Circle3D();
+  private readonly foes: Foes3D;
   private readonly shot: FirstPersonShot = { hands: null, shadowReach: SHADOW_REACH };
   private readonly from = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
@@ -45,6 +53,7 @@ export class Eyes3D implements Viewpoint {
 
   constructor(overlay: Overlay) {
     this.fighters = new Fighters3D(overlay);
+    this.foes = new Foes3D(overlay);
     this.camera.rotation.order = "YXZ";
   }
 
@@ -55,16 +64,18 @@ export class Eyes3D implements Viewpoint {
 
   /** Anything of the shooter's to draw in the town at all. */
   get isBusy(): boolean {
-    const isRoyale = fps.get().royale !== null;
-    return live.ghosts.size > 0 || live.shots.length > 0 || live.falls.length > 0 || isRoyale || this.isOn;
+    const { royale, breakout } = fps.get();
+    const isSpecial = royale !== null || breakout !== null || live.foes.size > 0;
+    return live.ghosts.size > 0 || live.shots.length > 0 || live.falls.length > 0 || isSpecial || this.isOn;
   }
 
   mount(scene: THREE.Scene): void {
-    scene.add(this.fighters.group, this.shots.group, this.hands.group, this.circle.group);
+    scene.add(this.fighters.group, this.shots.group, this.hands.group, this.circle.group, this.foes.group);
   }
 
   unmount(): void {
-    for (const o of [this.fighters, this.shots, this.hands, this.circle]) o.group.removeFromParent();
+    for (const o of [this.fighters, this.shots, this.hands, this.circle, this.foes])
+      o.group.removeFromParent();
   }
 
   /** Which way the camera is from what it looks at, along the ground: for the walls that lower, and there are none. */
@@ -73,12 +84,18 @@ export class Eyes3D implements Viewpoint {
   }
 
   /** Puts the camera where the eye is. `offset` takes the arena's tiles to the town's units. */
-  aim(w: number, h: number, offset: readonly [number, number]): void {
+  aim(w: number, h: number, offset: readonly [number, number], now: number, calm: boolean): void {
     const { camera } = this;
     const { eye } = live;
-    camera.position.set(eye.x + offset[0], eye.y, eye.z + offset[1]);
+    // The ground shakes: the eye is thrown about, but never where it looks, for that is where a shot goes.
+    const q = calm ? 0 : live.quake * live.quake * QUAKE_FAR;
+    camera.position.set(
+      eye.x + offset[0] + Math.sin(now * 0.071) * q,
+      eye.y + Math.sin(now * 0.093 + 1) * q,
+      eye.z + offset[1] + Math.sin(now * 0.083 + 2) * q,
+    );
     // A camera looks down its own -z.
-    camera.rotation.set(live.pitch, live.yaw + Math.PI, live.roll);
+    camera.rotation.set(live.pitch, live.yaw + Math.PI, live.roll + Math.sin(now * 0.05) * q * 0.4);
     const lens = `${live.fov.toFixed(3)}|${(w / h).toFixed(4)}`;
     if (lens !== this.lens) {
       this.lens = lens;
@@ -106,7 +123,10 @@ export class Eyes3D implements Viewpoint {
   ): FirstPersonShot | null {
     const isOn = this.isOn;
     this.fighters.update(now, dt, offset, camera, isOn);
-    const { royale, skew } = fps.get();
+    const { royale, breakout, skew } = fps.get();
+    finishClock.value = (now / 1000) % CLOCK_ROUND;
+    live.quake *= Math.exp(-dt / QUAKE_CALMS);
+    this.foes.update(breakout, now, dt, offset, camera, isOn, this.shots);
     this.circle.update(royale, Date.now() + skew, now, offset, camera.position);
     if (isOn) this.handle(now, dt, size, calm);
     for (const s of live.shots) {
@@ -184,6 +204,7 @@ export class Eyes3D implements Viewpoint {
     this.fighters.dispose();
     this.shots.dispose();
     this.circle.dispose();
+    this.foes.dispose();
   }
 }
 

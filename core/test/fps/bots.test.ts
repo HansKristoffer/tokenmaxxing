@@ -3,6 +3,8 @@ import { BOTS, isBot } from "../../src/bots.ts";
 import { Arena, FULL_HP, type Outcome, PAUSE_MS, ROUND_KILLS } from "../../src/fps/arena.ts";
 import { isClear, RADIUS } from "../../src/fps/body.ts";
 import { BOTS_A_SIDE, BOTS_A_SIDE_ROYALE, Bots, botId } from "../../src/fps/bots.ts";
+import { BREAKOUT_LOBBY_MS, BREAKOUT_MS, BREAKOUT_PAUSE_MS, bossHp } from "../../src/fps/breakout.ts";
+import { gateOf } from "../../src/fps/breakout-sim.ts";
 import { CAST } from "../../src/fps/cast.ts";
 import { loadoutOf } from "../../src/fps/guns.ts";
 import { Nav } from "../../src/fps/nav.ts";
@@ -27,7 +29,14 @@ const town = townSolids(
   plots.map((plot) => ({ plot, tier: plot })),
 );
 const spots = spawnSpots(map, town);
-const who = (id: number) => ({ id, name: `p${id}`, look: defaultLook(id), level: 3, companyId: null });
+const who = (id: number) => ({
+  id,
+  name: `p${id}`,
+  look: defaultLook(id),
+  level: 3,
+  companyId: null,
+  skins: {},
+});
 
 /** The real town with bots in it, on a clock that is wound by hand. People only stand there. */
 function fight(people: number, seed = 5) {
@@ -101,6 +110,22 @@ describe("making up the numbers", () => {
     arena.score = { ...arena.score, tabs: 9 };
     join(2);
     expect(arena.score.tabs).toBe(0);
+  });
+
+  test("they sit a breakout out, count for nothing in it, and are back after", () => {
+    const { arena, run, now, theBots } = fight(1);
+    run(8000);
+    expect(theBots()).toHaveLength(BOTS_A_SIDE * 2 - 1);
+    const standing = { boss: "rate-limit", name: "The Rate Limit", emoji: "🚦", share: 0 };
+    expect(arena.callBreakout(1, standing, now(), gateOf(map)!)).toBe(true);
+    run(BREAKOUT_LOBBY_MS + 100);
+    expect(arena.breakout).toMatchObject({ phase: "on", hp: bossHp("rate-limit", 1) });
+    let seen = 0;
+    run(BREAKOUT_MS, () => (seen += theBots().length));
+    expect(seen).toBe(0);
+    run(BREAKOUT_PAUSE_MS + 8000);
+    expect(arena.breakout).toBeNull();
+    expect(theBots()).toHaveLength(BOTS_A_SIDE * 2 - 1);
   });
 });
 

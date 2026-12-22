@@ -1,8 +1,8 @@
 # Privacy: what leaves your computer
 
-Only **token counts, model names, timestamps and opaque session/message ids** leave your computer. Message
-content never does. The app reads local logs, OpenCode's and Antigravity's local databases, Cursor
-dashboard usage and, with your API key, Capy's usage API:
+Only **token counts, model names, timestamps and opaque session/message ids** leave your computer, and, while
+the app runs, [whose turn it is](#whose-turn-it-is). Message content never does. The app reads local logs,
+OpenCode's and Antigravity's local databases, Cursor dashboard usage and, with your API key, Capy's usage API:
 
 | Source | Where |
 | --- | --- |
@@ -79,3 +79,13 @@ candidates that is official, public and machine-readable. lmarena.ai itself is b
 Analysis needs an API key, OpenRouter's rankings measure tokens spent rather than quality, and SWE-bench ranks
 agent systems. If a read fails, the last leader stays up, and the admin page can pin another model over it.
 Nothing about you is sent.
+
+## Whose turn it is
+
+So the game can tell you to come back, the app (and `tokenmaxxing run` on a linked computer) notices when a turn
+begins and ends in the Claude Code, Claude Cowork and Codex logs above (`app/helper/src/agent-watch.ts`). It reads
+what was added to a log for each line's kind, stop reason and time. It sends how many agents are in the middle of
+a turn, and for each one that finishes: which of the three tools, how long the turn took and when it was done.
+No project, path, title or text goes with it. Only your own open game tabs hear it, not even your company. The
+server holds it in memory, for no longer than `REPORT_STALE_MS` (`core/src/agents-now.ts`) after a computer last
+said it, and stores none of it.

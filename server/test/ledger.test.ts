@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
+import { BREAKOUT_COINS } from "@tokenmaxxing/core/fps/breakout.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import {
@@ -13,6 +14,7 @@ import {
   heldIn,
   hold,
   pay,
+  payBreakout,
   pickUp,
   placed,
   refund,
@@ -451,5 +453,24 @@ describe("trades", () => {
     await sql.execute("DELETE FROM trades"); // withdrawn
     await expect(settleTrade(sql, one, NOW)).rejects.toMatchObject({ code: "not_found" });
     expect([await balance(1), await balance(2)]).toEqual([124, 75]);
+  });
+});
+
+describe("a breakout's reward", () => {
+  test("is paid once a world day to each who brought the boss down, and only to players there are", async () => {
+    const ref = "breakout:2026-12-22";
+    await payBreakout(sql, [1, 2, 99], "2026-12-22", NOW);
+    expect([await balance(1), await balance(2), await balance(3)]).toEqual([
+      124 + BREAKOUT_COINS,
+      75 + BREAKOUT_COINS,
+      35,
+    ]);
+    // A second boss the same day pays whoever missed the first, and nobody twice.
+    await payBreakout(sql, [1, 3, 3], "2026-12-22", NOW);
+    expect([await balance(1), await balance(3)]).toEqual([124 + BREAKOUT_COINS, 35 + BREAKOUT_COINS]);
+    expect(await sumOf(ref)).toBe(3 * BREAKOUT_COINS);
+    // Tomorrow it pays again.
+    await payBreakout(sql, [1], "2026-12-23", NOW);
+    expect(await balance(1)).toBe(124 + 2 * BREAKOUT_COINS);
   });
 });
