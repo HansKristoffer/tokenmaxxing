@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { Arena, FULL_HP, type Outcome, type Player } from "../../src/fps/arena.ts";
-import { isClear, KEY } from "../../src/fps/body.ts";
+import { isClear, KEY, TICK_RATE, ticksOf } from "../../src/fps/body.ts";
 import {
+  BOSS_BACKSTAB,
   BOSS_CLEAR,
   BOSS_HEAD,
+  BOSS_HIT,
   BOSS_WAYS,
   BREAKOUT_LOBBY_MS,
   BREAKOUT_MS,
@@ -11,6 +13,7 @@ import {
   BREAKOUT_REST_MS,
   bossHp,
   bossSays,
+  bossShot,
   EMERGE_MS,
   FALL_MS,
   foeDamage,
@@ -22,7 +25,7 @@ import {
   waysOf,
 } from "../../src/fps/breakout.ts";
 import { BreakoutSim, type FoeTarget, gateOf, type Stepped } from "../../src/fps/breakout-sim.ts";
-import { damageOf, GUNS, loadoutOf, type Slot } from "../../src/fps/guns.ts";
+import { BACKSTAB, damageOf, GUN_IDS, GUNS, type GunId, loadoutOf, type Slot } from "../../src/fps/guns.ts";
 import { Paths } from "../../src/fps/paths.ts";
 import { canSee } from "../../src/fps/rays.ts";
 import { type Solid, Solids, townSolids } from "../../src/fps/solids.ts";
@@ -228,9 +231,10 @@ describe("a breakout", () => {
     const head = hitOn(3).hit;
     expect(body).toMatchObject({ victim: 1, foe: "boss", head: false, killed: false });
     expect(head).toMatchObject({ foe: "boss", head: true });
-    const usual = damageOf(GUNS.pistol, "body", 8);
-    expect(body.damage).toBe(Math.round(usual));
-    expect(head.damage).toBe(Math.round(usual * BOSS_HEAD));
+    // Near enough for all of what a pistol does to it.
+    expect(damageOf(GUNS.pistol, "body", 8)).toBe(GUNS.pistol.damage);
+    expect(body.damage).toBe(BOSS_HIT.pistol);
+    expect(head.damage).toBe(BOSS_HIT.pistol * BOSS_HEAD);
     expect(head.boss).toEqual({ gun: "pistol", total: head.damage });
 
     const r = room(1);
@@ -247,8 +251,8 @@ describe("a breakout", () => {
     r.press(p, KEY.fire, Math.PI, 0, 2);
     expect(r.run(33)[0]!.hits[0]![1]).toMatchObject({
       foe: "boss",
-      damage: GUNS.knife.damage,
-      boss: { gun: "knife", total: GUNS.knife.damage },
+      damage: BOSS_HIT.knife,
+      boss: { gun: "knife", total: BOSS_HIT.knife },
     });
   });
 
@@ -318,6 +322,12 @@ describe("a breakout", () => {
     expect(r.arena.breakout).toMatchObject({ phase: "over", won: true });
     expect(r.arena.breakout!.tally.map((t) => t.id)).toEqual([1, 2]);
     expect(out.map((o) => o.felled).filter(Boolean)).toEqual([[1, 2]]);
+    // Said once, for the town to take off it in the raid; and what the town makes of that, everybody hears.
+    expect(out.map((o) => o.fought).filter(Boolean)).toEqual([r.arena.breakout!.tally]);
+    expect(r.arena.breakout!.stays).toBe(0);
+    r.arena.keepOff(12e6);
+    expect(r.run(33)[0]!.breakoutChanged).toBe(true);
+    expect(r.arena.breakout!.stays).toBe(12e6);
     expect(out.at(-1)!.tick.foes.every((f) => f.act === "fall")).toBe(true);
     // Nobody is hurt while it is over.
     const hp = a.hp;
@@ -337,9 +347,11 @@ describe("a breakout", () => {
   test("still up when the time is, it has had enough and goes back down", () => {
     const r = room(1);
     r.open();
+    r.inside().hit(1, 7e6, 1, "m4", r.now());
     const out = r.run(BREAKOUT_MS);
     expect(r.arena.breakout).toMatchObject({ phase: "over", won: false });
     expect(out.every((o) => o.felled === null)).toBe(true);
+    expect(out.map((o) => o.fought).filter(Boolean)).toEqual([[{ id: 1, damage: 7e6 }]]);
     expect(out.at(-1)!.tick.foes).toEqual([]);
     // Whatever was in the air is told to be gone.
     const thrown = new Set(out.flatMap((o) => o.tick.orbs.map((orb) => orb.id)));
@@ -359,34 +371,55 @@ describe("a breakout", () => {
     // It never came out, so the gate has nothing to rest from.
     expect(r.arena.breakoutRest(r.now())).toBe(0);
 
+    // Walked out on halfway, what was done to it counts all the same.
+    expect(out!.fought).toBeNull();
     r.join(2);
     r.open();
+    r.inside().hit(1, 3e6, 2, "m4", r.now());
     r.arena.leave(2);
-    r.run(33);
+    expect(r.run(33)[0]!.fought).toEqual([{ id: 2, damage: 3e6 }]);
     expect(r.arena.breakout).toBeNull();
     expect(r.arena.breakoutRest(r.now())).toBeGreaterThan(0);
   });
 });
 
-describe("what a hit on it reads as", () => {
-  test("hundreds of thousands, or a million and something, whatever you hit it with", () => {
-    for (const gun of Object.values(GUNS)) {
-      for (const head of [false, true]) {
-        const says = bossSays(Math.round(foeDamage(gun, "boss", head, 0) * gun.pellets));
-        expect(says).toMatch(/^([1-9]\d\dK|1(\.\d)?M)$/);
-      }
-    }
+describe("what the guns do to it", () => {
+  test("a hit is hundreds of thousands, or a million and something, whatever you hit it with", () => {
+    for (const id of GUN_IDS)
+      for (const head of [false, true])
+        expect(bossSays(bossShot(id, head))).toMatch(/^([1-9]\d\dK|1(\.\d\d?)?M)$/);
   });
 
-  test("a running total goes on up, without a nought after the point", () => {
-    expect([1, 99, 100, 125, 1000, 1234].map(bossSays)).toEqual([
-      "10K",
-      "990K",
+  test("a running total goes on up, without noughts after the point", () => {
+    expect([0, 130_000, 995_000, 1e6, 1.95e6, 10e6, 24.44e6].map(bossSays)).toEqual([
+      "0",
+      "130K",
+      "995K",
       "1M",
-      "1.3M",
+      "1.95M",
       "10M",
-      "12.3M",
+      "24.4M",
     ]);
+  });
+
+  test("what costs coins does more to it than the free pistol does, reloads and all", () => {
+    /** Tokens a second, holding on to the trigger from `far` tiles off. */
+    const rate = (id: GunId, far: number, head: boolean) => {
+      const gun = GUNS[id];
+      const magS = (gun.mag * ticksOf(gun.gapMs)) / TICK_RATE + gun.reloadMs / 1000;
+      return (foeDamage(gun, "boss", head, far) * gun.pellets * gun.mag) / magS;
+    };
+    for (const id of GUN_IDS.filter((g) => GUNS[g].price > 0))
+      for (const head of [false, true])
+        for (const far of [2, 8])
+          expect(rate(id, far, head), id).toBeGreaterThan(rate("pistol", far, head) * 1.25);
+  });
+
+  test("from behind a knife does a little more to it, and to a robot all it does to a person", () => {
+    const knife = (kind: "boss" | "minion") =>
+      foeDamage(GUNS.knife, kind, false, 1, true) / foeDamage(GUNS.knife, kind, false, 1);
+    expect(knife("boss")).toBeCloseTo(BOSS_BACKSTAB, 6);
+    expect(knife("minion")).toBe(BACKSTAB);
   });
 });
 

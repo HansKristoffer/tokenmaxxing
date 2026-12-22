@@ -204,16 +204,31 @@ try {
     const { store } = window.__tm.fps;
     const b = store.get().breakout;
     const tally = [
-      { id, damage: 5200 },
-      { id: -1, damage: 3100 },
+      { id, damage: 52e6 },
+      { id: -1, damage: 31e6 },
     ];
-    store.set({ breakout: { ...b, phase: "over", won: true, tally } });
+    store.set({ breakout: { ...b, phase: "over", won: true, tally, stays: 83e6 } });
   }, user.userId);
   await page.waitForTimeout(700);
   await shoot("won");
   check(
     "and who did what to it",
-    (await page.locator(".fps-round").textContent()).includes(`${bossSays(5200)} dmg`),
+    (await page.locator(".fps-round").textContent()).includes(`${bossSays(52e6)} dmg`),
+  );
+  // Out again: the last one gone ends it, and what was done to the boss comes off it in the raid.
+  const shotOff = () => window.__tmTown.raid().then((r) => ({ shots: r.shots, damage: r.damage, hp: r.hp }));
+  const raidBefore = await run(shotOff);
+  await page.keyboard.press("Escape");
+  await page.locator(".fps-menu-main button", { hasText: "Leave the fight" }).click();
+  let raidAfter = raidBefore;
+  for (let i = 0; i < 40 && raidAfter.shots === raidBefore.shots; i++) {
+    await page.waitForTimeout(250);
+    raidAfter = await run(shotOff);
+  }
+  check(
+    "what you shot off it is off it in the raid",
+    raidAfter.shots - raidBefore.shots === dealt && raidAfter.damage - raidBefore.damage === dealt,
+    `${bossSays(dealt)} of ${bossSays(raidAfter.hp)}`,
   );
   check(
     "nothing in the console",

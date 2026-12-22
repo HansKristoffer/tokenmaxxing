@@ -1,13 +1,14 @@
 /**
  * The raid breaks out: this week's boss (`raid.ts`) comes up through its gate into the town, robots and all, and whoever
- * is in the shooter fights it side by side. The raid itself is untouched by it (that is tokens, and nothing else), but it
- * goes the other way: what the town has already burned off the boss this week, it comes out without.
+ * is in the shooter fights it side by side. It is the raid's own boss both ways: what the town has already burned off it
+ * this week it comes out without, and what is shot off it out here stays off in the raid (`RAID_SHOTS_MOST`). So its
+ * health and every hit on it are in tokens; its robots and the players are in ordinary points.
  *
  * Here are the numbers, the shapes a bullet can hit and what goes over the line. What it does with them, tick by tick, is
  * `breakout-sim.ts`; `arena.ts` runs that in place of the usual rounds, as it does a Battle Royale.
  */
 import { compact } from "../format.ts";
-import { damageOf, type Gun, type GunId } from "./guns.ts";
+import { BACKSTAB, damageOf, GUNS, type Gun, type GunId } from "./guns.ts";
 import type { Ray } from "./rays.ts";
 
 /** From somebody opening the gate until it comes out. */
@@ -59,9 +60,9 @@ export const BOSS_WAYS: Record<string, BossWays> = {
 };
 export const waysOf = (boss: string): BossWays => BOSS_WAYS[boss] ?? BOSS_WAYS["rate-limit"]!;
 
-/** Its health when `players` stand against it, before what the raid has taken off. */
+/** Its health out here, in tokens, when `players` stand against it, before what the raid has taken off. */
 export const bossHp = (boss: string, players: number): number =>
-  Math.round((1000 + 6000 * Math.max(1, players)) * waysOf(boss).tough);
+  Math.round((5e6 + 28e6 * Math.max(1, players)) * waysOf(boss).tough);
 
 // MARK: What it does
 
@@ -124,21 +125,46 @@ export const MINION_SHAPE: Shape = {
 /** What a hit up there is times the usual: less than on a person, as it is as big as a door. */
 export const BOSS_HEAD = 1.5;
 export const MINION_HEAD = 2;
+/** And a knife from behind: it has its back to all of you but one, so that is no feat. A robot is a person here. */
+export const BOSS_BACKSTAB = 1.5;
 
-/** Damage per pellet before rounding the whole shot. Foes have their own head multipliers. */
-export function foeDamage(gun: Gun, kind: FoeKind, head: boolean, distance: number): number {
-  const multiplier = kind === "boss" ? BOSS_HEAD : MINION_HEAD;
-  return damageOf(gun, "body", distance) * (head ? multiplier : 1);
+/**
+ * What a whole shot from close by does to the boss's body, in tokens. Not what the gun does to people: that is about who
+ * falls first, and here nothing falls for a minute, so what counts is what it does a second, reloads and all. By that
+ * whatever costs coins does better than the free pistol: the SMG and the M4 for whoever holds the trigger down, the
+ * shotgun for whoever dares stand under its fists, the sniper rifle for whoever finds its head.
+ */
+export const BOSS_HIT: Record<GunId, number> = {
+  knife: 350_000,
+  pistol: 130_000,
+  revolver: 560_000,
+  smg: 100_000,
+  shotgun: 1_200_000,
+  m4: 140_000,
+  sniper: 1_300_000,
+};
+
+/** What a pellet does to a foe, before the whole shot is rounded: to the boss in tokens, to a robot in points. */
+export function foeDamage(gun: Gun, kind: FoeKind, head: boolean, distance: number, behind = false): number {
+  const usual = damageOf(gun, "body", distance);
+  if (kind === "minion") return usual * (head ? MINION_HEAD : 1) * (behind ? BACKSTAB : 1);
+  const close = BOSS_HIT[gun.id] / gun.pellets;
+  return close * (usual / gun.damage) * (head ? BOSS_HEAD : 1) * (behind ? BOSS_BACKSTAB : 1);
 }
+/** What a whole shot with `gun` does to the boss from close by. */
+export const bossShot = (gun: GunId, head: boolean): number =>
+  Math.round(foeDamage(GUNS[gun], "boss", head, 0) * GUNS[gun].pellets);
 
-/** One player's damage to the boss in this breakout, by weapon. */
+/** One player's damage to the boss in this breakout, by weapon, in tokens. */
 export type BossDamage = Partial<Record<GunId, number>>;
 export const damageTotal = (byGun: BossDamage): number => Object.values(byGun).reduce((a, b) => a + b, 0);
 
-/** What a point of damage reads as on the boss: its health is tokens, as in the raid. Only for show, nothing is reckoned in it. */
-const TOKENS_A_POINT = 10_000;
-/** Damage to the boss as people read it: hundreds of thousands from most weapons, over a million from the heaviest. */
-export const bossSays = (damage: number): string => compact(damage * TOKENS_A_POINT).replace(".0", "");
+/** Damage to the boss as people read it: "350K", "1.95M", "24.4M". */
+export function bossSays(tokens: number): string {
+  const n = Math.round(tokens / 5000) * 5000;
+  if (n < 1e6) return n === 0 ? "0" : `${n / 1e3}K`;
+  return n < 1e7 ? `${+(n / 1e6).toFixed(2)}M` : compact(n).replace(".0", "");
+}
 
 export const shapeOf = (kind: FoeKind): Shape => (kind === "boss" ? BOSS_SHAPE : MINION_SHAPE);
 
@@ -230,8 +256,12 @@ export interface Breakout {
   /** `over`: whether the town won. */
   won: boolean | null;
   /** `over`: what each did to it, most first. */
-  tally: { id: number; damage: number }[];
+  tally: BossTally;
+  /** `over`: how much of that stays off it in the raid, in tokens; 0 until the town has said. */
+  stays: number;
 }
+/** What each did to the boss, in tokens. */
+export type BossTally = { id: number; damage: number }[];
 
 /** What the rest of the town hears of it, for the box at the side. */
 export interface BreakoutNews {

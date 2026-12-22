@@ -343,20 +343,24 @@ they are not in the arena at all.
   start over when it is done. The circles are worked out from the last one backwards, so the next always lies inside the
   one before and the end is somewhere one can stand. Clients are told the ring that is and the one that comes, never the
   rest. The town hears of it through `world` (`fpsRoyale`).
-- **A breakout** (`breakout.ts` has the numbers and what goes over the line, `breakout-sim.ts` the fight, `paths.ts` the way
-  about town) lets this week's raid boss out through its gate, called like a Battle Royale and never at the same time as
-  one. The arena runs it in place of the rounds, everybody on one side. It reads the raid and never writes to it: what the
-  town's tokens have done to the boss is what it comes out without (`softenedBy`). Its foes are in every tick, shown a
-  moment ago like anybody else; their orbs are told once and fly by themselves, and a client shows those, and what a foe is
-  about to do, as they will be when its next step is heard (`fps/foes.ts`). A blow you saw coming is one you could dodge.
-  The boss is the dungeon's own sculpture (`render3d/fps/foes3d.ts`): its size there and its shape in `breakout.ts` go
-  together.
+- **A breakout** (`breakout.ts` has the numbers and what goes over the line, `breakout-sim.ts` the fight, `paths.ts` the
+  way about town) lets this week's raid boss out through its gate, called like a Battle Royale and never at the same
+  time as one. The arena runs it in place of the rounds, everybody on one side. It is the raid's boss both ways: what
+  the town has done to it is what it comes out without (`softenedBy`), and what is shot off it stays off in the raid. So
+  the boss's health and every hit on it are in tokens (`BOSS_HIT`), apart from what the guns do to people. When it is
+  over, however it ended, the arena tells `town` (`fpsFought`), which keeps it in `raid_shots`, a row a player a day, up
+  to `RAID_SHOTS_MOST`; `raidWeeks` adds it to the town's damage and to nobody's own, so it makes no raiders. Its foes
+  are in every tick, shown a moment ago like anybody else; their orbs are told once and fly by themselves, and a client
+  shows those, and what a foe is about to do, as they will be when its next step is heard (`fps/foes.ts`). A blow you
+  saw coming is one you could dodge. The boss is the dungeon's own sculpture (`render3d/fps/foes3d.ts`): its size there
+  and its shape in `breakout.ts` go together.
 - **Bots make up the numbers** (`core/src/fps/bots.ts`): a bot is a player in the arena whose commands are thought up on
-  the server instead of sent by a client, so every rule above holds for it, and nothing on the wire is new. It knows what
-  it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`nav.ts`). They fill each side up to
+  the server instead of sent by a client, so every rule above holds for it, and nothing on the wire is new. It knows
+  what it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`nav.ts`). They fill each side up to
   `BOTS_A_SIDE` and make the sides even, and leave one by one, unseen, as people come; when the last person goes, so do
-  they. A breakout is for people: they sit it out. How good they are is `skillOf`, who they are is `cast.ts`: negative ids, below the town characters'. Nothing
-  between a person and a bot reaches the scoreboard. `FPS_BOTS=off` turns them off.
+  they. A breakout is for people: they sit it out. How good they are is `skillOf`, who they are is `cast.ts`: negative
+  ids, below the town characters'. Nothing between a person and a bot reaches the scoreboard. `FPS_BOTS=off` turns them
+  off.
 - **It never leaves 3D in the middle of a fight**: while you play, `graphics.runtime.shooter` holds the tier at Medium or
   above, and `fps/pace.ts` draws fewer pixels instead.
 - **What stops a bullet is what you see**: a tree stands where `trunkAt` says in both. Change the size of a building or a

@@ -211,6 +211,10 @@ function Rules({ raid }: { raid: Raid }) {
         {rules.rewards.join(", ")} by rung.
       </li>
       <li>
+        When it breaks out into the square, what you shoot off it stays off: up to {compact(rules.shotsMost)}{" "}
+        a day each. That helps the town, but only tokens make you a raider.
+      </li>
+      <li>
         The desks, laptops and robots in the dungeon are the show. The hits are your synced tokens, and land
         with the next sync.
       </li>
@@ -266,6 +270,11 @@ export function RaidPanel() {
               <>Run an agent to join the fight. Every token you sync this week hits it.</>
             )}
             {me.weekCoins > 0 && <span className="muted"> · 🪙 {me.weekCoins} from kills</span>}
+          </p>
+        )}
+        {raid.shots > 0 && (
+          <p className="raid-me">
+            🎯 Shot off it in the square this week: <strong>{compact(raid.shots)}</strong>
           </p>
         )}
         {world.room !== "dungeon" && (

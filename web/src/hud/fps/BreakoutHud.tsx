@@ -94,7 +94,7 @@ export function BreakoutBar() {
 export function BreakoutOver() {
   const breakout = useFps((s) => s.breakout);
   if (breakout?.phase !== "over") return null;
-  const { won, emoji, name } = breakout;
+  const { won, emoji, name, stays } = breakout;
   return (
     <div className={won ? "fps-round fps-crowned" : "fps-round"}>
       <strong>
@@ -105,6 +105,11 @@ export function BreakoutOver() {
           ? `🪙 ${BREAKOUT_COINS} for everyone who hurt it, once a day.`
           : "It got bored of you. The gate is shut again."}
       </span>
+      {stays > 0 && (
+        <span>
+          ⚔️ <b>{bossSays(stays)}</b> stays off it in the raid.
+        </span>
+      )}
       <Tally breakout={breakout} />
     </div>
   );

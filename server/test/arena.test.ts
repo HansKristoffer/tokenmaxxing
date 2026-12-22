@@ -264,7 +264,9 @@ describe("the shooter", () => {
   test("what the raid says and what a breakout pays are the arena's alone to ask", async () => {
     const u = await signUp("kz");
     await expect(as(u.token).town.fpsRaid()).rejects.toThrow();
-    await expect(as(u.token).town.fpsReward([u.userId], "2026-12-22")).rejects.toThrow();
+    await expect(
+      as(u.token).town.fpsFought([{ id: u.userId, damage: 1e6 }], [u.userId], "2026-12-22"),
+    ).rejects.toThrow();
     await expect(as(u.token).world.fpsBreakout(null)).rejects.toThrow();
   });
   test("somebody alone gets bots to play against, who are not on the board and go when they do", async () => {

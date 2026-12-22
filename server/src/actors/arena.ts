@@ -8,7 +8,7 @@
 import { isBot } from "@tokenmaxxing/core/bots.ts";
 import { Arena, type Outcome } from "@tokenmaxxing/core/fps/arena.ts";
 import { Bots } from "@tokenmaxxing/core/fps/bots.ts";
-import type { BossDamage, Breakout, BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
+import type { BossDamage, BossTally, Breakout, BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
 import { gateOf } from "@tokenmaxxing/core/fps/breakout-sim.ts";
 import {
   GUN_IDS,
@@ -532,17 +532,21 @@ function tellBreakout(v: Vars): void {
     .catch((err) => console.warn(`[arena] the breakout: ${String(err)}`));
 }
 
-/** The boss fell to these: `town` pays each of them, once a day. */
-function reward(v: Vars, ids: number[], day: string): void {
-  if (!v.ctx || ids.length === 0) return;
+/**
+ * A breakout is over: `town` takes what was done to the boss off it in the raid, and pays whoever brought it down.
+ * Everybody still here is told how much stayed off.
+ */
+function settleFight(v: Vars, tally: BossTally, felled: number[], day: string): void {
+  if (!v.ctx || tally.length === 0) return;
   void main(v.ctx.client())
-    .town.fpsReward(ids, day)
-    .catch((err) => console.warn(`[arena] the reward: ${String(err)}`));
+    .town.fpsFought(tally, felled, day)
+    .then((stays) => v.arena?.keepOff(stays))
+    .catch((err) => console.warn(`[arena] the end of a breakout: ${String(err)}`));
 }
 
 /** What a tick did for anybody's numbers. Only what is between people counts: against bots it is practice. */
 function count(v: Vars, out: Outcome, now: number): void {
-  if (out.kills.length === 0 && !out.won && out.crowned === null && !out.felled) return;
+  if (out.kills.length === 0 && !out.won && out.crowned === null && !out.fought) return;
   const day = dayKey(now);
   for (const k of out.kills) {
     if (isBot(k.victim) || (k.killer !== null && isBot(k.killer))) continue;
@@ -552,7 +556,7 @@ function count(v: Vars, out: Outcome, now: number): void {
   for (const id of out.won ?? []) v.tally.add(day, id, { wins: 1 });
   if (out.crowned !== null) v.tally.add(day, out.crowned, { royales: 1 });
   for (const id of out.felled ?? []) v.tally.add(day, id, { bosses: 1 });
-  if (out.felled) reward(v, out.felled, day);
+  if (out.fought) settleFight(v, out.fought, out.felled ?? [], day);
 }
 
 function send(v: Vars, out: Outcome, last = false): void {

@@ -1,7 +1,7 @@
 /**
  * The weekly raid: a ladder of bosses in the town square that the whole town fights together. Every
- * token anyone syncs that week hits the boss on the current rung, and every PR they open is a special
- * attack. When a boss falls the next, harder one appears at once and the overflow carries over; when the
+ * token anyone syncs that week hits the boss on the current rung, every PR they open is a special
+ * attack, and what is shot off it when it breaks out into the town (`fps/breakout.ts`) stays off. When a boss falls the next, harder one appears at once and the overflow carries over; when the
  * fifth falls the ladder is cleared and the town waits for next Monday. Like coins, nothing is stored: a
  * week's damage, the ladder, its kills and who gets paid are worked out from the daily rollups, so a late
  * sync still lands its hits. Pure functions, shared by server and client.
@@ -82,6 +82,11 @@ export const HP_GROWTH = 1.5;
 export const MIN_HP = 2e9;
 /** A PR opened is a special attack. */
 export const PR_HIT = 25e6;
+/**
+ * The most of what one player shoots off the boss in a world day that stays off in the raid. It helps the town along
+ * and no more: the raid is about tokens, so shooting makes nobody a raider and pays for no kill.
+ */
+export const RAID_SHOTS_MOST = 100e6;
 /** Damage that week, up to the day of a kill, to count as one of its raiders and be paid for it. */
 export const RAIDER_AT = 10e6;
 /** What each raider gets when the boss on rungs 1 to 5 falls, on a level 1 ladder. */
@@ -169,6 +174,12 @@ export interface RaidDay {
   prs: number;
 }
 
+/** What was shot off the boss on one world day, by everybody, each up to `RAID_SHOTS_MOST`. */
+export interface RaidShots {
+  day: string;
+  damage: number;
+}
+
 /** What one player's day does to the boss: every token, no cap. */
 export const dayDamage = (d: { tokens: number; prs: number }): number => d.tokens + d.prs * PR_HIT;
 
@@ -225,8 +236,9 @@ export interface RaidWeek {
   level: number;
   /** Rung 1's HP; rung n has `rungHp(hp, n)`. */
   hp: number;
-  /** Everything the town hit that week. */
+  /** Everything the town hit that week, and how much of it was shot off in breakouts: nobody's in particular. */
   damage: number;
+  shots: number;
   /** The bosses that fell, in order. */
   kills: Kill[];
   /** Every boss has fallen: the ladder is done and nothing more happens till next Monday. */
@@ -240,16 +252,26 @@ export interface RaidWeek {
   raiders: { userId: number; damage: number }[];
 }
 
-/** One week's ladder of level `level`, from its days (all in that week). */
-function ladder(week: string, level: number, hp: number, days: readonly RaidDay[]): RaidWeek {
+/** One week's ladder of level `level`, from its days and its shots (all in that week). */
+function ladder(
+  week: string,
+  level: number,
+  hp: number,
+  days: readonly RaidDay[],
+  shots: readonly RaidShots[],
+): RaidWeek {
   const byDay = groupBy(days, "day");
+  const shotsByDay = groupBy(shots, "day");
   const perUser = new Map<number, number>();
   const kills: Kill[] = [];
   let rung = 1;
   let pool = 0;
   let total = 0;
-  for (const day of Object.keys(byDay).sort()) {
-    for (const d of byDay[day]!) {
+  for (const day of [...new Set([...Object.keys(byDay), ...Object.keys(shotsByDay)])].sort()) {
+    const shot = sumBy(shotsByDay[day] ?? [], "damage");
+    pool += shot;
+    total += shot;
+    for (const d of byDay[day] ?? []) {
       const hit = dayDamage(d);
       perUser.set(d.userId, (perUser.get(d.userId) ?? 0) + hit);
       pool += hit;
@@ -280,6 +302,7 @@ function ladder(week: string, level: number, hp: number, days: readonly RaidDay[
     level,
     hp,
     damage: total,
+    shots: sumBy(shots, "damage"),
     kills,
     cleared,
     current: {
@@ -307,9 +330,15 @@ export const firstHp = (days: readonly RaidDay[], start: string): number => {
  * (`firstHp`); every week after has the same ladder again, or, if the town cleared the whole ladder
  * that week, the next level's: its bosses "II", "III"… and 10% tougher (`nextWeekHp`).
  */
-export function raidWeeks(days: readonly RaidDay[], now: number, start: string): RaidWeek[] {
+export function raidWeeks(
+  days: readonly RaidDay[],
+  now: number,
+  start: string,
+  shots: readonly RaidShots[] = [],
+): RaidWeek[] {
   const current = raidWeekAt(now);
   const byWeek = groupBy(days, (d) => mondayOf(d.day));
+  const shotsByWeek = groupBy(shots, (s) => mondayOf(s.day));
   const first = firstHp(days, start);
   const out: RaidWeek[] = [];
   let hp = first;
@@ -320,7 +349,7 @@ export function raidWeeks(days: readonly RaidDay[], now: number, start: string):
       hp = nextWeekHp(hp, prev.kills.length);
       level++;
     }
-    out.push(ladder(week, level, hp, byWeek[week] ?? []));
+    out.push(ladder(week, level, hp, byWeek[week] ?? [], shotsByWeek[week] ?? []));
   }
   return out;
 }

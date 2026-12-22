@@ -11,6 +11,7 @@ import { straysOf } from "./arms.ts";
 import { eyeOf, isClear, STAGGER, TICK_RATE } from "./body.ts";
 import {
   type BossDamage,
+  type BossTally,
   BREAKOUT_LOBBY_MS,
   BREAKOUT_MS,
   BREAKOUT_PAUSE_MS,
@@ -151,6 +152,8 @@ export interface Outcome {
   breakoutChanged: boolean;
   /** A breakout's boss has just fallen: everybody still here who hurt it. */
   felled: number[] | null;
+  /** A breakout has just ended, one way or another: what everybody who was in it did to the boss. */
+  fought: BossTally | null;
 }
 
 export class Arena {
@@ -182,6 +185,7 @@ export class Arena {
   private breakoutEndedAt = Number.NEGATIVE_INFINITY;
   private breakoutChanged = false;
   private felled: number[] | null = null;
+  private fought: BossTally | null = null;
   private orbs: SeenOrb[] = [];
   private popped: number[] = [];
 
@@ -479,6 +483,7 @@ export class Arena {
       endsAt: 0,
       won: null,
       tally: [],
+      stays: 0,
     };
     this.breakoutChanged = true;
     return true;
@@ -517,7 +522,10 @@ export class Arena {
     if (!b) return;
     // Everybody has gone: there is nobody to have one.
     if (this.players.size === 0) {
-      if (b.phase === "on") this.breakoutEndedAt = now;
+      if (b.phase === "on") {
+        this.breakoutEndedAt = now;
+        this.fought = this.sim!.tally();
+      }
       this.clearBreakout();
       return;
     }
@@ -546,7 +554,15 @@ export class Arena {
     this.breakout = { ...this.breakout!, phase: "over", won, endsAt: now + BREAKOUT_PAUSE_MS, tally };
     this.breakoutEndedAt = now;
     this.breakoutChanged = true;
+    this.fought = tally;
     if (won) this.felled = tally.filter((t) => t.damage > 0 && this.players.has(t.id)).map((t) => t.id);
+  }
+
+  /** The town has written it down: `tokens` of what was done to the boss stays off it in the raid. */
+  keepOff(tokens: number): void {
+    if (this.breakout?.phase !== "over") return;
+    this.breakout = { ...this.breakout, stays: tokens };
+    this.breakoutChanged = true;
   }
 
   private clearBreakout(): void {
@@ -689,14 +705,14 @@ export class Arena {
       if (foe) {
         met = "person";
         const s = foesStruck.get(foe.id) ?? { damage: 0, head: false, ...end };
-        s.damage += foeDamage(gun, foe.kind, foe.head, limit) * this.backstab(gun.id, p, foe);
+        s.damage += foeDamage(gun, foe.kind, foe.head, limit, this.isBehind(gun.id, p, foe));
         s.head ||= foe.head;
         foesStruck.set(foe.id, s);
       }
       if (who) {
         met = "person";
         const s = struck.get(who.player) ?? { damage: 0, head: false, ...end };
-        s.damage += damageOf(gun, who.zone, limit) * this.backstab(gun.id, p, who.player);
+        s.damage += damageOf(gun, who.zone, limit) * (this.isBehind(gun.id, p, who.player) ? BACKSTAB : 1);
         s.head ||= who.zone === "head";
         struck.set(who.player, s);
       }
@@ -709,11 +725,9 @@ export class Arena {
       this.hurtFoe(id, damage, p, gun.id, head, now, where);
   }
 
-  /** A blade in the back does it in one. */
-  private backstab(gun: GunId, p: Player, victim: { yaw: number }): number {
-    if (gun !== "knife") return 1;
-    const facing = Math.cos(p.yaw - victim.yaw);
-    return facing > 0.5 ? BACKSTAB : 1;
+  /** A blade in the back: on a person that does it in one. */
+  private isBehind(gun: GunId, p: Player, victim: { yaw: number }): boolean {
+    return gun === "knife" && Math.cos(p.yaw - victim.yaw) > 0.5;
   }
 
   areFriends(a: Player, b: Player): boolean {
@@ -813,10 +827,12 @@ export class Arena {
       royaleChanged: this.royaleChanged,
       breakoutChanged: this.breakoutChanged,
       felled: this.felled,
+      fought: this.fought,
     };
     this.won = this.crowned = null;
     this.royaleChanged = this.breakoutChanged = false;
     this.felled = null;
+    this.fought = null;
     this.orbs = [];
     this.popped = [];
     this.shots = [];

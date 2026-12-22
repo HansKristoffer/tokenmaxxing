@@ -12,7 +12,7 @@ import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
-import type { RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
+import type { BossTally, RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
@@ -203,7 +203,7 @@ import { markPicnic } from "../town/picnic.ts";
 import { type PokerSettle, pokerRelease, pokerSettle, pokerSit } from "../town/poker.ts";
 import { myBadge, prestigeView, takeNextPrestige } from "../town/prestige.ts";
 import { freezeDays, questBoard, questEvent } from "../town/quests.ts";
-import { type Raid, raid, raidHistory, raidStart } from "../town/raid.ts";
+import { keepShots, type Raid, raid, raidHistory, raidStart } from "../town/raid.ts";
 import * as requests from "../town/requests.ts";
 import { type RetroScore, recordRetro, retroBoard } from "../town/retro.ts";
 import { rouletteBet, rouletteRefund, rouletteResolve } from "../town/roulette.ts";
@@ -1965,10 +1965,23 @@ export const town = actor({
       return { boss: r.boss.id, name: r.boss.name, emoji: r.boss.emoji, share };
     },
 
-    /** From `arena`: a breakout's boss fell to these (`payBreakout`). */
-    fpsReward: async (c, ids: number[], day: string): Promise<void> => {
+    /**
+     * From `arena`: a breakout is over. What each of `tally` shot off the boss is kept (`keepShots`), and `felled`, who
+     * brought it down, are paid (`payBreakout`). Returns how much stays off the boss now standing in the raid.
+     */
+    fpsFought: async (c, tally: BossTally, felled: number[], day: string): Promise<number> => {
       requireInternal(callerOf(c));
-      await c.vars.serial(() => c.db.transaction((tx) => payBreakout(tx, ids, day, Date.now())));
+      const now = Date.now();
+      // As in `kept`: before `serial`, never under it.
+      const { prelaunch, closed, cleared } = await raid(c.db, 0, await raidsOf(c, now), now);
+      const shots = await c.vars.serial(() =>
+        c.db.transaction(async (tx) => {
+          await payBreakout(tx, felled, day, now);
+          return keepShots(tx, tally, day);
+        }),
+      );
+      c.vars.raids.clear();
+      return prelaunch || closed || cleared ? 0 : shots;
     },
 
     /** From `arena`: the names and faces on its scoreboard. */

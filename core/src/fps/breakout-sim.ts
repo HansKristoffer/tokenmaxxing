@@ -11,6 +11,7 @@ import { isClear, RADIUS, TALL, tallOf } from "./body.ts";
 import {
   BOSS_CLEAR,
   type BossDamage,
+  type BossTally,
   BURST_GAP_MS,
   bossHp,
   castFoe,
@@ -335,7 +336,7 @@ export class BreakoutSim {
   }
 
   /** What each has done to the boss, most first. */
-  tally(): { id: number; damage: number }[] {
+  tally(): BossTally {
     return [...this.damage]
       .map(([id, byGun]) => ({ id, damage: damageTotal(byGun) }))
       .sort((a, b) => b.damage - a.damage || a.id - b.id);

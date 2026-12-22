@@ -146,6 +146,7 @@ test("a week's drops follow its kills", () => {
     level: 1,
     hp: 1,
     damage: 0,
+    shots: 0,
     cleared: false,
     kills: rungs.map((rung) => ({ rung, boss: bossAt(rung), day: w, coins: 20, raiders: [1, 2] })),
     current: { boss: bossAt(rungs.length + 1), hp: 1, damage: 0 },

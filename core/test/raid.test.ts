@@ -345,3 +345,29 @@ test("you can sit in the dungeon when you have a seat and are standing about", (
   expect(canSit("dungeon", seat, "playing")).toBe(false);
   expect(canSit("dungeon", seat, "sit")).toBe(false);
 });
+
+test("what is shot off the boss in the square stays off, but makes nobody a raider", () => {
+  const days = [hit(1, day(-3), 20e9), hit(1, day(0), 1.5e9), hit(2, day(1), 1e6)];
+  const shots = [
+    { day: day(1), damage: 0.4e9 },
+    { day: day(2), damage: 0.2e9 },
+    // Before there was a raid, and in the next one.
+    { day: day(-1), damage: 5e9 },
+    { day: day(7), damage: 0.3e9 },
+  ];
+  const now = noon(day(8));
+  const [week, next] = raidWeeks(days, now, START, shots);
+  // The first raid is no tougher for it.
+  expect(week!.hp).toBe(raids(days, now)[0]!.hp);
+  expect(week!.hp).toBe(2e9);
+  expect(week).toMatchObject({ damage: 2.101e9, shots: 0.6e9 });
+  // Together they brought it down, on a day nobody but the shooters was there for. Only tokens get paid.
+  expect(week!.kills).toMatchObject([{ rung: 1, day: day(2), raiders: [1] }]);
+  expect(week!.current.damage).toBeCloseTo(0.101e9, -3);
+  expect(week!.raiders).toEqual([
+    { userId: 1, damage: 1.5e9 },
+    { userId: 2, damage: 1e6 },
+  ]);
+  expect(next).toMatchObject({ damage: 0.3e9, shots: 0.3e9, raiders: [] });
+  expect(next!.current.damage).toBe(0.3e9);
+});

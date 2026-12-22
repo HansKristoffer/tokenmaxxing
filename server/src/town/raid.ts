@@ -1,3 +1,4 @@
+import type { BossTally } from "@tokenmaxxing/core/fps/breakout.ts";
 import {
   bossAt,
   firstHp,
@@ -10,8 +11,10 @@ import {
   PR_HIT,
   RAID_COINS,
   RAID_REWARDS,
+  RAID_SHOTS_MOST,
   RAIDER_AT,
   type RaidDay,
+  type RaidShots,
   type RaidWeek,
   REWARD_GROWTH,
   type RungBoss,
@@ -76,8 +79,9 @@ export interface Raid {
   damage: number;
   /** The bosses that fell this week, in order. */
   kills: RaidKill[];
-  /** Everything the town hit this week, across every rung. */
+  /** Everything the town hit this week, across every rung; and how much of it was shot off when the boss broke out. */
   totalDamage: number;
+  shots: number;
   /** Players with `raiderAt` damage this week. */
   raiders: number;
   top: RaidRow[];
@@ -89,6 +93,8 @@ export interface Raid {
   rules: {
     prHit: number;
     raiderAt: number;
+    /** The most of what one player shoots off the boss in a world day that counts. */
+    shotsMost: number;
     /** What rung 1 pays each raider. */
     coins: number;
     /** What rungs 1 to 5 pay each raider on a level 1 ladder; each level after pays ×`rewardGrowth`. */
@@ -115,6 +121,7 @@ const TOP = 5;
 const RULES: Raid["rules"] = {
   prHit: PR_HIT,
   raiderAt: RAIDER_AT,
+  shotsMost: RAID_SHOTS_MOST,
   coins: RAID_COINS,
   rewards: [...RAID_REWARDS],
   rewardGrowth: REWARD_GROWTH,
@@ -177,7 +184,47 @@ async function raidDays(sql: Sql, start: string): Promise<RaidDay[]> {
 /** Every raid so far: none before the launch, so nothing pays before it. */
 export async function raidHistory(sql: Sql, now: number): Promise<RaidWeek[]> {
   const start = await raidStart(sql, now);
-  return raidWeeks(await raidDays(sql, start), now, start);
+  const shots = await all<RaidShots>(
+    sql,
+    "SELECT day, SUM(damage) AS damage FROM raid_shots WHERE day >= ? GROUP BY day",
+    start,
+  );
+  return raidWeeks(await raidDays(sql, start), now, start, shots);
+}
+
+/**
+ * Keeps what each of `tally` shot off the boss on `day`, up to `RAID_SHOTS_MOST` each; only for players there are.
+ * Returns how much of it is new. Run it in a transaction, serialized with the other writes.
+ */
+export async function keepShots(sql: Sql, tally: BossTally, day: string): Promise<number> {
+  const had = new Map(
+    (
+      await all<{ id: number; damage: number }>(
+        sql,
+        `SELECT u.id, COALESCE(s.damage, 0) AS damage
+         FROM users u LEFT JOIN raid_shots s ON s.user_id = u.id AND s.day = ?
+         WHERE u.id IN (SELECT value FROM json_each(?))`,
+        day,
+        JSON.stringify(tally.map((t) => t.id)),
+      )
+    ).map((r) => [r.id, r.damage]),
+  );
+  let kept = 0;
+  for (const { id, damage } of tally) {
+    const before = had.get(id);
+    if (before === undefined) continue;
+    const after = Math.min(RAID_SHOTS_MOST, before + Math.max(0, Math.round(damage)));
+    if (after <= before) continue;
+    await sql.execute(
+      `INSERT INTO raid_shots (user_id, day, damage) VALUES (?, ?, ?)
+       ON CONFLICT (user_id, day) DO UPDATE SET damage = excluded.damage`,
+      id,
+      day,
+      after,
+    );
+    kept += after - before;
+  }
+  return kept;
 }
 
 /** The raid shown at `now` (`raidWeekAt`: last week until Monday 08:00) as `userId` sees it. */
@@ -230,6 +277,7 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
       paid: k.raiders.includes(userId),
     })),
     totalDamage: w?.damage ?? 0,
+    shots: w?.shots ?? 0,
     raiders: count(raiders),
     top: raiders
       .slice(0, TOP)
@@ -269,6 +317,7 @@ async function prelaunch(sql: Sql, start: string): Promise<Raid> {
     damage: 0,
     kills: [],
     totalDamage: 0,
+    shots: 0,
     raiders: 0,
     top: [],
     companies: [],

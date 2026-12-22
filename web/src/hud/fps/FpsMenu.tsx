@@ -1,7 +1,10 @@
 /** The pause menu: back in, what you carry, how it handles, and the way out. */
-import { bossSays, foeDamage } from "@tokenmaxxing/core/fps/breakout.ts";
-import { BACKSTAB, GUN_IDS, GUNS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
+
+import { compact } from "@tokenmaxxing/core/format.ts";
+import { BOSS_BACKSTAB, bossSays, bossShot } from "@tokenmaxxing/core/fps/breakout.ts";
+import { GUN_IDS, GUNS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
 import { CAMO_ITEMS } from "@tokenmaxxing/core/locker.ts";
+import { RAID_SHOTS_MOST } from "@tokenmaxxing/core/raid.ts";
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
@@ -174,14 +177,12 @@ function BossDamageTable() {
         <tbody>
           {GUN_IDS.map((id) => {
             const gun = GUNS[id];
-            const full = (head: boolean) =>
-              bossSays(Math.round(foeDamage(gun, "boss", head, 0) * gun.pellets));
             const dealt = damage[id];
             return (
               <tr key={id} className={id === current ? "current" : ""}>
                 <th scope="row">{gun.name}</th>
-                <td>{full(false)}</td>
-                <td>{full(true)}</td>
+                <td>{bossSays(bossShot(id, false))}</td>
+                <td>{bossSays(bossShot(id, true))}</td>
                 {breakout && <td>{dealt ? bossSays(dealt) : "–"}</td>}
               </tr>
             );
@@ -189,7 +190,8 @@ function BossDamageTable() {
         </tbody>
       </table>
       <p className="small muted">
-        Close range, all pellets hitting. Damage can drop with distance. Knife from behind ×{BACKSTAB}.
+        Close range, all pellets hitting. Damage can drop with distance. Knife from behind ×{BOSS_BACKSTAB}.
+        It comes off the boss in the raid as well, up to {compact(RAID_SHOTS_MOST)} a day from each of you.
       </p>
     </details>
   );
