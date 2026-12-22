@@ -26,6 +26,7 @@ async function runOnce(): Promise<void> {
   const helper = new Helper({
     statePath: join(stateDir, `once-${new URL(serverUrl).host}.json`),
     write: () => {},
+    agentWatch: null,
   });
   const started = Date.now();
   await helper.handle({ id: 1, cmd: "init", token, serverUrl });

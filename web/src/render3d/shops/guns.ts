@@ -12,6 +12,7 @@ import { SHOPKEEPERS } from "@tokenmaxxing/core/shopkeepers.ts";
 import { GUN_WALL, SHOP_DISPLAY_CHAR, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { lookWith } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
+import { buildCaseBox } from "../case-box3d.ts";
 import { gunModel } from "../fps/guns3d.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
@@ -273,6 +274,24 @@ function counter(w: number): Model {
   return m;
 }
 
+/** Steel, an amber edge, a sign, and the case itself where everybody walks into it. */
+function casePlinth(): Model {
+  const m = new Model();
+  m.box([1.7, 0.34, 0.84], STEEL, [0, 0, 0], 0.02);
+  m.box([1.74, 0.05, 0.88], AMBER, [0, 0.34, 0], 0.01);
+  m.box([1.5, 0.03, 0.7], INK, [0, 0.38, 0], 0.008);
+  const box = buildCaseBox(false, "ship-it");
+  box.position.set(0, 0.41, 0);
+  box.rotation.y = 0.16;
+  box.scale.setScalar(1.12);
+  m.add(box);
+  const sign = board(1.1, 0.2, "PAINT 75", INK, AMBER);
+  sign.position.set(0, 0.17, 0.43);
+  m.add(sign);
+  light(m, [0, 1.9, 0.5], "#ffe2a8", 1.4, 4);
+  return m;
+}
+
 const asset = (id: string, name: string, w: number, d: number, build: () => Model): Asset => ({
   id,
   name,
@@ -326,6 +345,10 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
       y - 2,
     );
   }
+
+  // The case of paint, on a plinth with a lamp of its own, over its two tiles.
+  const [caseAt] = SHOPS.guns.displays.filter(([, , tab]) => tab === "case");
+  if (caseAt) room.place(asset("guns:case", "Ship It case", 2, 1, casePlinth), caseAt[0] - 1, caseAt[1] - 2);
 
   // Everything else on the plan: the counter, and crates.
   const words = ["NOT BUGS", "3 AM CALLS", "SEMICOLONS", "TABS", "SPACES", "EDGE CASES", "HOTFIXES"];

@@ -119,10 +119,14 @@ async function today(c: Config): Promise<{ name: string; tokens: number } | null
   }
 }
 
-/** A helper for this computer's token; `onRevoked` runs when the server rejects it. */
-function helperFor(onRevoked: () => void): Helper {
+/**
+ * A helper for this computer's token; `onRevoked` runs when the server rejects it. `once` is for a single
+ * sync, which has no time to watch the agents.
+ */
+function helperFor(onRevoked: () => void, once = false): Helper {
   return new Helper({
     statePath: statePath(),
+    ...(once ? { agentWatch: null } : {}),
     write: (m: Message) => {
       if ("event" in m && m.event === "token" && m.token === null) onRevoked();
     },
@@ -184,7 +188,7 @@ async function syncOnce(c: Config): Promise<void> {
   let revoked = false;
   const helper = helperFor(() => {
     revoked = true;
-  });
+  }, true);
   await helper.handle({ id: 1, cmd: "init", token: c.token, serverUrl: c.server });
   await helper.tick();
   helper.stop();

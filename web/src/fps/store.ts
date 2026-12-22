@@ -1,10 +1,13 @@
 /** What the shooter's HUD shows (`FpsHud.tsx`), kept apart from the town's: it changes many times a second. */
-import { type GunId, isGunId } from "@tokenmaxxing/core/fps/guns.ts";
+import type { BossDamage, Breakout } from "@tokenmaxxing/core/fps/breakout.ts";
+import { GUN_IDS, type GunId, isGunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { Royale } from "@tokenmaxxing/core/fps/royale.ts";
 import type { FighterInfo, KillNews, Score } from "@tokenmaxxing/core/fps/wire.ts";
+import { type Skins, skinAt } from "@tokenmaxxing/core/skins.ts";
 import { clamp } from "hanzio";
 import { useSyncExternalStore } from "react";
 import { storage } from "../storage.ts";
+import type { DoneLine } from "./agents.ts";
 import type { FpsMode } from "./live.ts";
 
 /** How somebody likes to play, kept on this device. */
@@ -21,6 +24,8 @@ export interface FpsSettings {
   holdAim: boolean;
   /** What they like to carry, dearest wish first. */
   guns: GunId[];
+  /** The paint they like on each. What they don't own (any more) is left off by the server. */
+  skins: Skins;
 }
 export const FPS_KEY = "tokenmaxxing.fps";
 export const CROSSHAIRS = ["#6dff8f", "#ffffff", "#ffe14a", "#4fe3ff", "#ff6ad5", "#ff5a4a"];
@@ -35,7 +40,19 @@ const USUAL: FpsSettings = {
   holdAim: true,
   // Of everything one could own, this is the one to learn on.
   guns: ["m4"],
+  skins: {},
 };
+
+/** Paint on the gun it is made for; anything else is none. */
+function parseSkins(raw: unknown): Skins {
+  const out: Skins = {};
+  if (typeof raw !== "object" || raw === null) return out;
+  for (const id of GUN_IDS) {
+    const index = (raw as Record<string, unknown>)[id];
+    if (typeof index === "number" && skinAt(index)?.gun === id) out[id] = index;
+  }
+  return out;
+}
 
 /** Whatever was stored, as settings: anything odd falls back on the usual. */
 export function parseSettings(raw: string | null): FpsSettings {
@@ -51,6 +68,7 @@ export function parseSettings(raw: string | null): FpsSettings {
       crosshair: CROSSHAIRS.find((c) => c === s.crosshair) ?? USUAL.crosshair,
       holdAim: s.holdAim !== false,
       guns: Array.isArray(s.guns) ? s.guns.filter(isGunId) : USUAL.guns,
+      skins: parseSkins(s.skins),
     };
   } catch {
     // Settings that do not parse count as none saved.
@@ -80,13 +98,16 @@ interface FpsState {
   alive: boolean;
   /** When you come back, on the page's clock (ms). */
   backAt: number;
-  killedBy: { id: number | null; gun: KillNews["gun"]; head: boolean } | null;
+  killedBy: KillNews | null;
   gun: GunId;
   slots: readonly (GunId | null)[];
   /** At Arsenalet's hatch: guns can be bought, and changed at once. */
   atHatch: boolean;
   /** The guns that are yours to pick from. */
   owned: readonly GunId[];
+  /** The skins that are yours, and what is on your guns. */
+  ownedSkins: readonly number[];
+  skins: Skins;
   rounds: number;
   reloading: boolean;
   aiming: boolean;
@@ -97,11 +118,17 @@ interface FpsState {
   score: Score | null;
   /** The Battle Royale you are waiting for, in, or looking on at. */
   royale: Royale | null;
-  /** How far one got in it, 1 the winner; null while one is still at it, or never was. */
+  /** The breakout that is coming, on, or just over. */
+  breakout: Breakout | null;
+  bossDamage: BossDamage;
+  bossHit: { gun: GunId; damage: number; head: boolean; at: number } | null;
+  /** How far one got in a Battle Royale, 1 the winner; null while one is still at it, or never was. */
   place: number | null;
   /** The server's clock less this page's, ms. */
   skew: number;
   feed: readonly FeedLine[];
+  /** Agents of yours that finished lately. */
+  done: readonly DoneLine[];
   /** Tab is down. */
   board: boolean;
   /** Who is being watched, watching. */
@@ -126,6 +153,8 @@ let state: FpsState = {
   slots: [null, "pistol", "knife"],
   atHatch: false,
   owned: ["knife", "pistol"],
+  ownedSkins: [],
+  skins: {},
   rounds: 0,
   reloading: false,
   aiming: false,
@@ -134,9 +163,13 @@ let state: FpsState = {
   roster: [],
   score: null,
   royale: null,
+  breakout: null,
+  bossDamage: {},
+  bossHit: null,
   place: null,
   skew: 0,
   feed: [],
+  done: [],
   board: false,
   watching: null,
   ping: 0,

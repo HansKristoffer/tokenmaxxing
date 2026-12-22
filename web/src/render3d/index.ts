@@ -736,7 +736,7 @@ class Renderer3D implements Renderer {
     else overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
     overlay.stepFade(now);
     const offset = offsetOf(view);
-    eyes.aim(this.w, this.h, offset);
+    eyes.aim(this.w, this.h, offset, now, calm);
     const { camera } = eyes;
     try {
       this.entities.update(now, dt, view, camera);

@@ -3,7 +3,7 @@ import { caseById, MAX_OPEN, VENDOR_COINS } from "@tokenmaxxing/core/cases.ts";
 import { rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { UserError } from "rivetkit";
 import { caseLeaderboard, openCases, sellDuplicates } from "../src/town/cases.ts";
-import { bag, wallet } from "../src/town/coins.ts";
+import { bag, skinsHeld, wallet } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
 import { memorySql } from "./memory-sql.ts";
 
@@ -11,6 +11,7 @@ const night = caseById("night-market")!;
 const nus = caseById("nusantara")!;
 const eve = caseById("ragnarok-eve")!;
 const jul = caseById("julemarked")!;
+const ship = caseById("ship-it")!;
 const now = Date.now();
 /** The look a new account starts with: nothing worn beyond the defaults. */
 const DEFAULT_LOOK = { style: 0, skin: 0, hair: 0, outfit: 0, glasses: 0, hat: 0, pet: 0, petVariant: 0 };
@@ -332,5 +333,20 @@ describe("case leaderboard", () => {
     expect(board).toHaveLength(100);
     expect(board[0]!.userId).toBe(200);
     expect(board[99]!.userId).toBe(101);
+  });
+});
+
+describe("the Ship It case", () => {
+  test("gives skins, which are then yours in the shooter, and spares go to the vendor", async () => {
+    const sql = await setup(ship.keyPrice * MAX_OPEN);
+    expect(await skinsHeld(sql, 7)).toEqual([]);
+    const { items } = await openCases(sql, 7, "ship-it", MAX_OPEN, now, undefined, seededRand(5));
+    expect(items.every((i) => i.slot === "paint")).toBe(true);
+    const held = [...new Set(items.map((i) => i.index))].sort((a, b) => a - b);
+    expect(await skinsHeld(sql, 7)).toEqual(held);
+    // One of each kind is kept, whatever the vendor takes.
+    const [first] = items;
+    expect(await vendorPays(sql, first!, "ship-it")).toBeGreaterThanOrEqual(VENDOR_COINS[rarityOf(first!)]);
+    expect(await skinsHeld(sql, 7)).toEqual(held);
   });
 });

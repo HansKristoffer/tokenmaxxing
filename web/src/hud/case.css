@@ -794,3 +794,35 @@
 .cshop-board-table .is-me {
   background: rgba(255, 179, 71, 0.1);
 }
+
+/* Ship It: Arsenalet's olive and amber, with a hazard edge along the strip. */
+.cs-roulette[data-case="ship-it"] {
+  border-color: #f0a93c;
+  background:
+    repeating-linear-gradient(-45deg, #f0a93c 0 7px, #23262e 7px 14px) left top / 100% 5px no-repeat,
+    repeating-linear-gradient(-45deg, #f0a93c 0 7px, #23262e 7px 14px) left bottom / 100% 5px no-repeat,
+    linear-gradient(180deg, rgba(74, 84, 54, 0.92), rgba(38, 43, 30, 0.95));
+  --accent: #f0a93c;
+}
+.cs-roulette[data-case="ship-it"] .cs-marker {
+  background: #ffd27a;
+  box-shadow: 0 0 10px #f0a93c;
+}
+.cs-roulette[data-case="ship-it"] .cs-marker::before {
+  border-top-color: #ffd27a;
+}
+.cs-roulette[data-case="ship-it"] .cs-marker::after {
+  border-bottom-color: #ff5aa0;
+}
+/* A gun is wider than it is high, and it is all there is to see on its tile. */
+.cs-roulette[data-case="ship-it"] .gun-icon,
+.cs-reveal .gun-icon {
+  width: 88px;
+}
+.shop-case {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 4px;
+}

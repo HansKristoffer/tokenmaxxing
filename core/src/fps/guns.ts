@@ -382,6 +382,9 @@ export function loadoutOf(owned: ReadonlySet<GunId>, wish: readonly (GunId | nul
   return [pick(0), pick(1) ?? "pistol", pick(2) ?? "knife"];
 }
 
+/** Multiplier for a knife hit from behind, on players and foes alike. */
+export const BACKSTAB = 3;
+
 /** What a hit does, before health: by distance and where it lands. */
 export type Zone = "head" | "body" | "leg";
 export function damageOf(gun: Gun, zone: Zone, distance: number): number {

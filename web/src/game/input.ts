@@ -498,6 +498,10 @@ function shopInteract(x: number, y: number): boolean {
   if (!shop || !(kind.counter || kind.shop)) return false;
   const tab = kind.counter ? COUNTER_TAB[shop] : displayTab(shop, x, y);
   // Natmarked sells cases, not items: its counter opens the case page, and a shelf opens it on that shelf's case.
+  if (tab === "case" && shop === "guns") {
+    hud.set({ panel: { kind: "caseShop", shop } });
+    return true;
+  }
   if (tab === "case") {
     hud.set({ panel: { kind: "caseShop", shelf: kind.counter ? undefined : (shelfAt(x, y) ?? undefined) } });
     return true;

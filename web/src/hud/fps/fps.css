@@ -184,9 +184,11 @@ html.fps-fight .fps-hud * {
     0 0 0 2px rgba(255, 255, 255, 0.35),
     0 3px 10px rgba(0, 0, 0, 0.35);
 }
+/* Over your health: under the radar is where your agents are. */
 .fps-hud .fps-meter {
   left: 16px;
-  top: 194px;
+  top: auto;
+  bottom: 78px;
   text-shadow: none;
 }
 
@@ -436,10 +438,19 @@ html.fps-fight .fps-hud * {
   display: grid;
   min-width: 320px;
 }
+/* Out of the way of the boss, on its way home. */
+.fps-sent-off {
+  top: 10px;
+  width: max-content;
+  max-width: 92vw;
+}
 .fps-round strong {
   font-size: 30px;
   color: var(--team);
   filter: brightness(1.2);
+}
+.fps-sent-off strong {
+  font-size: 26px;
 }
 .fps-entering {
   position: absolute;
@@ -725,7 +736,7 @@ html.fps-fight .fps-hud * {
     scale: 0.75;
     transform-origin: 0 0;
   }
-  .fps-hud .fps-meter {
+  .fps-agents {
     top: 150px;
   }
 }
@@ -850,5 +861,272 @@ html.fps-fight .fps-hud * {
 @media (prefers-reduced-motion: reduce) {
   .fps-box.calling {
     animation: none;
+  }
+}
+
+/* MARK: Your agents */
+
+.fps-agents {
+  position: absolute;
+  left: 16px;
+  top: 194px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.fps-agents-run {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  background: rgba(20, 24, 34, 0.72);
+}
+.fps-agents-run i {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: #8fe3ff;
+  animation: fps-agent-beat 1.2s steps(2, jump-none) infinite;
+}
+@keyframes fps-agent-beat {
+  to {
+    background: #2f6f86;
+  }
+}
+/* Loud enough to be seen past a gun, and gone before it is in the way. */
+.fps-agents-done {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  width: 250px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #14181f;
+  background: #9dff8a;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 0 26px rgba(157, 255, 138, 0.45);
+  text-shadow: none;
+  animation: fps-agent-done linear both;
+}
+@keyframes fps-agent-done {
+  0% {
+    translate: -290px 0;
+  }
+  2.2% {
+    translate: 8px 0;
+  }
+  3.4%,
+  95% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 0;
+    opacity: 0;
+  }
+}
+.fps-agents-done > span {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #9dff8a;
+  background: #14181f;
+}
+.fps-agents-done strong {
+  font-size: 15px;
+  line-height: 18px;
+}
+.fps-agents-done small {
+  opacity: 0.85;
+}
+.fps-agents-done kbd {
+  padding: 0 5px;
+  border-radius: 3px;
+  font: inherit;
+  font-weight: 700;
+  color: #9dff8a;
+  background: #14181f;
+}
+
+/* MARK: The raid, loose in the town */
+
+.fps-soon.fps-loose {
+  background: linear-gradient(rgba(186, 48, 32, 0.92), rgba(128, 26, 20, 0.92));
+}
+.fps-boss {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  translate: -50% 0;
+  width: min(520px, 44vw);
+  text-align: center;
+}
+.fps-boss p {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.fps-boss strong {
+  font-size: 18px;
+}
+.fps-boss time {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fps-boss time.late {
+  color: var(--bad);
+}
+.fps-boss-bar {
+  position: relative;
+  height: 16px;
+  margin: 3px 0 4px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: rgba(20, 24, 34, 0.85);
+  overflow: hidden;
+}
+.fps-boss-bar :is(i, s, em) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.fps-boss-bar :is(i, s) {
+  left: 0;
+}
+.fps-boss-bar i {
+  width: var(--hp);
+  background: linear-gradient(#ff7a5c, #e0382a 55%, #b3231b);
+}
+/* What was just taken off it, on its way out. */
+.fps-boss-bar s {
+  width: var(--hp);
+  background: #ffe3a8;
+  transition: width 700ms 180ms var(--ease-out);
+}
+/* What the raid had done to it before it came: struck out from the far end. */
+.fps-boss-bar em {
+  right: 0;
+  width: var(--soft);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  overflow: hidden;
+  color: #ffd75e;
+  background: repeating-linear-gradient(-45deg, rgba(255, 215, 94, 0.28) 0 4px, transparent 4px 8px);
+}
+.fps-boss small {
+  opacity: 0.85;
+}
+.fps-boss-damage {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  width: fit-content;
+  margin: 6px auto 3px;
+  padding: 4px 9px;
+  background: rgba(20, 24, 34, 0.82);
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.fps-boss-damage b,
+.fps-damage-table .current {
+  color: var(--accent);
+}
+.fps-damage-table {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 9px;
+}
+.fps-damage-table summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.fps-damage-table table {
+  width: 100%;
+  margin: 6px 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.fps-damage-table :is(th, td) {
+  text-align: right;
+  padding: 3px 6px;
+}
+.fps-damage-table th:first-child {
+  text-align: left;
+}
+.fps-damage-table tbody th {
+  font-weight: normal;
+}
+.fps-damage-table tbody tr:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.05);
+}
+.fps-tally {
+  display: grid;
+  gap: 3px;
+  margin: 10px 0 4px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.fps-tally li {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(255, 122, 92, 0.42) var(--share), rgba(255, 255, 255, 0.07) 0);
+}
+.fps-tally li.me {
+  background: linear-gradient(90deg, rgba(255, 211, 92, 0.5) var(--share), rgba(255, 255, 255, 0.07) 0);
+}
+.fps-tally b {
+  font-variant-numeric: tabular-nums;
+}
+.fps-box.loose {
+  animation: fps-loose 1.1s ease-in-out infinite alternate;
+}
+@keyframes fps-loose {
+  to {
+    box-shadow: 0 0 0 3px rgba(255, 74, 58, 0.8);
+  }
+}
+
+/* MARK: Paint */
+
+.fps-skins button {
+  border-bottom: 3px solid var(--rarity);
+}
+.fps-skins button.on {
+  border-color: var(--rarity);
+  box-shadow: inset 0 0 0 1px var(--rarity);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fps-agents-run i,
+  .fps-box.loose {
+    animation: none;
+  }
+  .fps-agents-done {
+    animation-name: fps-agent-done-still;
+  }
+}
+@keyframes fps-agent-done-still {
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

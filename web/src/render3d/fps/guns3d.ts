@@ -4,8 +4,11 @@
  * parts that move in a reload (the magazine, the bolt) are their own groups.
  */
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import type { Skin } from "@tokenmaxxing/core/skins.ts";
 import * as THREE from "three";
 import { Model, toon } from "../kit/kit.ts";
+import { putOn } from "./finishes.ts";
+import { KNIVES } from "./knives3d.ts";
 
 export interface GunModel {
   root: Model;
@@ -21,7 +24,48 @@ export interface GunModel {
   fore: THREE.Vector3;
   /** Held in two hands, in one, or as a blade. */
   hold: "long" | "short" | "blade";
+  /** What a knife can do in the hand (`knives3d.ts`): how long each trick is, s, and its parts posed `t` seconds in. */
+  tricks?: { draw: number; look: number };
+  trick?: (kind: "draw" | "look", t: number) => Trick;
+  /** How a knife is held (`fists3d.ts`). */
+  grip?: Grip;
 }
+/** All of it in the camera's space: x right, y up, z towards you. */
+export interface Grip {
+  /** Which way the knife lies in the hand: its blade is +z of its own, its keen edge down. */
+  lies: [number, number, number];
+  /** Where on it the fist closes, and how far that leans over; `hooked`, with the first finger through its ring. */
+  at: [number, number, number];
+  lean: number;
+  /** Angle across the palm when the handle runs diagonally through the fingers. */
+  diagonal?: number;
+  hooked?: true;
+  /** Wrist turn at full extension. */
+  cut: readonly [number, number];
+  /** On the run: how high the hand rises, and which way it turns, for one that does not go as the guns do. */
+  runLift?: number;
+  runTurn?: readonly [number, number, number];
+  /** Where all of it rests in the picture, and where the elbow is, out of it. */
+  rest: { at: [number, number, number]; turn: [number, number, number] };
+  elbow: readonly [number, number, number];
+}
+/** The usual way: the back of the hand to you, the blade out past the thumb, left and up. */
+export const HELD: Grip = {
+  lies: [0, -Math.PI / 2, 0],
+  at: [0.004, 0, 0],
+  lean: 0,
+  cut: [-0.3, -0.7],
+  rest: { at: [0.126, -0.104, -0.35], turn: [0, -0.5, -0.4] },
+  elbow: [0.17, -0.6, -0.12],
+};
+/** A moment of one: how far the hand has let go, and where the wrist has it, on top of where it rests. */
+export interface Trick {
+  loose: number;
+  at: [number, number, number];
+  turn: [number, number, number];
+}
+/** What a skin does to a gun: its paint, and for some knives another shape. */
+export type Dressed = Pick<Skin, "finish" | "shape">;
 
 const INK = "#1f2329";
 const STEEL = "#343a44";
@@ -298,14 +342,16 @@ function knife(): GunModel {
     sight: v(0, 0.06, 0),
     fore: v(0, 0, 0),
     hold: "blade",
+    grip: HELD,
   };
 }
 
 const MAKE: Record<GunId, () => GunModel> = { knife, pistol, revolver, smg, shotgun, m4, sniper };
 
-/** A gun of its own: its parts move. */
-export function gunModel(id: GunId): GunModel {
-  const made = MAKE[id]();
+/** A gun of its own: its parts move. With a `skin`, painted (`finishes.ts`), or another knife (`knives3d.ts`). */
+export function gunModel(id: GunId, skin?: Dressed): GunModel {
+  const made = skin?.shape ? KNIVES[skin.shape]() : MAKE[id]();
+  if (skin) putOn(made, skin.finish);
   made.root.name = `gun:${id}`;
   // Moved by hand every frame: the still batches leave it alone.
   made.root.userData.live = true;

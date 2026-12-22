@@ -3,7 +3,7 @@
  * then: a kill in the middle of a fight waits for no disk.
  */
 import { addStats, type FpsStats, noStats, STAT_KEYS } from "@tokenmaxxing/core/fps/stats.ts";
-import { all, type Sql, type TxSql } from "./shared.ts";
+import { addColumns, all, type Sql, type TxSql } from "./shared.ts";
 
 export const STATS_TABLE = `CREATE TABLE IF NOT EXISTS fps_daily (
   day TEXT NOT NULL,
@@ -11,6 +11,12 @@ export const STATS_TABLE = `CREATE TABLE IF NOT EXISTS fps_daily (
   ${STAT_KEYS.map((k) => `${k} INTEGER NOT NULL DEFAULT 0`).join(",\n  ")},
   PRIMARY KEY (user_id, day)
 ) WITHOUT ROWID`;
+
+/** The table, and what it has gained since some databases made theirs. */
+export async function migrateStats(sql: Sql): Promise<void> {
+  await sql.execute(STATS_TABLE);
+  await addColumns(sql, "fps_daily", { bosses: "INTEGER NOT NULL DEFAULT 0" });
+}
 
 /** The most rows a scoreboard has: today's best. */
 const BOARD_MOST = 40;

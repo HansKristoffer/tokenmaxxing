@@ -2,7 +2,7 @@
 import { circleAt } from "@tokenmaxxing/core/fps/royale.ts";
 import { useEffect, useRef } from "react";
 import { live } from "../../fps/live.ts";
-import { fpsState, isRoyale } from "../../fps/session.ts";
+import { fpsState, isBreakout, isRoyale } from "../../fps/session.ts";
 import { fps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { mapPicture } from "../Minimap.tsx";
@@ -94,7 +94,7 @@ export function Radar() {
         const team = live.teams.get(ghost.id);
         if (!team) continue;
         const since = now - (heard.get(ghost.id) ?? Number.NEGATIVE_INFINITY);
-        const isSeen = live.mode === "watch" || (!isRoyale() && team === live.myTeam);
+        const isSeen = live.mode === "watch" || isBreakout() || (!isRoyale() && team === live.myTeam);
         if (!isSeen && since > HEARD_MS) continue;
         // Past the rim it is held at the edge.
         const [dx, dz] = [ghost.x - live.eye.x, ghost.z - live.eye.z];
@@ -115,6 +115,28 @@ export function Radar() {
         g.stroke();
         g.fill();
         g.restore();
+      }
+      for (const f of live.foes.values()) {
+        if (f.act === "fall") continue;
+        const isBoss = f.kind === "boss";
+        const [dx, dz] = [f.x - live.eye.x, f.z - live.eye.z];
+        const far = Math.hypot(dx, dz);
+        // A robot past the rim is nobody's worry; the boss always is.
+        if (!isBoss && far > REACH) continue;
+        const k = Math.min(1, (REACH - 2) / Math.max(0.01, far));
+        const r = isBoss ? 1.9 + 0.25 * Math.sin(now / 160) : 0.62;
+        g.fillStyle = "#ff3d2e";
+        g.strokeStyle = "#14181f";
+        g.lineWidth = isBoss ? 0.5 : 0.3;
+        g.beginPath();
+        g.arc(live.eye.x + dx * k, live.eye.z + dz * k, r, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        if (!isBoss) continue;
+        g.fillStyle = "#fff2dc";
+        g.beginPath();
+        g.arc(live.eye.x + dx * k, live.eye.z + dz * k, 0.75, 0, Math.PI * 2);
+        g.fill();
       }
       g.restore();
       // You, always in the middle, always looking up.

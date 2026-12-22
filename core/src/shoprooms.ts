@@ -254,7 +254,7 @@ const GUNS_ROWS: readonly string[] = [
   "W‡‡ĞĞ_ĞĞ_ĞĞ_ĞĞĞĞ‡W",
   "W________________W",
   "WĞ______________ĞW",
-  "WĞ____‡‡__‡‡____ĞW",
+  "WĞ____‡‡__ĞĞ____ĞW",
   "W________________W",
   "WĞ______________ĞW",
   "W‡____¢¢¢¢¢¢____‡W",
@@ -391,8 +391,12 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     keeper: [8, 7],
     keeperName: "Gerda",
     rows: GUNS_ROWS,
-    // The guns hang on the back wall, two tiles to each; what you wear with them stands down the sides.
-    displays: displaysOf(GUNS_ROWS, SHOP_DISPLAY_CHAR.guns, (_, y) => (y === 2 ? "gun" : "camo")),
+    // The guns hang on the back wall, two tiles to each; what you wear with them stands down the sides, and the
+    // case of paint for them in the middle of the floor.
+    displays: displaysOf(GUNS_ROWS, SHOP_DISPLAY_CHAR.guns, (x, y) => {
+      if (y === 2) return "gun";
+      return x === 1 || x === 16 ? "camo" : "case";
+    }),
   },
 };
 
@@ -417,9 +421,9 @@ export const SHOP_SELLS: Record<ShopId, string> = {
   clothes: "Outfits, hats, glasses, things to hold, back items, company merch and dances",
   barber: "Haircuts and colours (free), at the mirror",
   pets: "Pets and pet gear",
-  natmarked: "Cases: a key opens one, and every case has its own hats, pets, outfits and furniture inside",
+  natmarked: "Cases: a key opens one, with its own hats, pets, outfits and furniture inside",
   market: "Whatever other players have put on display, at the price they set",
-  guns: "Guns for FPS mode, and camouflage to wear with them",
+  guns: "Guns for FPS mode, camouflage to wear with them, and a case of paint for them",
 };
 
 /** The shop that sells an item of this slot: where `buy` must be called from. */
@@ -453,7 +457,7 @@ export const SHOP_TABS: Record<ShopId, readonly ShopTab[]> = {
   pets: ["pet", "petwear"],
   natmarked: ["case"],
   market: ["market"],
-  guns: ["gun", "camo"],
+  guns: ["gun", "camo", "case"],
 };
 
 /** "Go to Møbelhuset to buy that." */

@@ -8,6 +8,7 @@ import {
   streakNow,
 } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
+import { BREAKOUT_COINS } from "@tokenmaxxing/core/fps/breakout.ts";
 import { GUN_IDS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.ts";
 import { milestoneCoins } from "@tokenmaxxing/core/milestones.ts";
 import { OFFICE_LEVEL, rotOf, STARTER_OFFICE } from "@tokenmaxxing/core/office.ts";
@@ -35,6 +36,7 @@ import {
   PODIUM_COINS,
   type Side,
 } from "@tokenmaxxing/core/shop.ts";
+import { SKINS, skinItem } from "@tokenmaxxing/core/skins.ts";
 import type { Drop } from "@tokenmaxxing/core/world.ts";
 import { sumBy } from "hanzio";
 import { UserError } from "rivetkit";
@@ -126,6 +128,23 @@ export const ledgerAdd = (sql: Sql, userId: number, amount: number, kind: string
     ref,
     now,
   );
+
+/**
+ * `BREAKOUT_COINS` for each of `ids` who had a hand in bringing a breakout's boss down and hasn't been paid for one
+ * on `day`: a ledger line (kind `breakout`, ref `breakout:<day>`). Only for players there are. Run it in a
+ * transaction, serialized with the other coin writes.
+ */
+export async function payBreakout(sql: Sql, ids: readonly number[], day: string, now: number): Promise<void> {
+  const ref = `breakout:${day}`;
+  const due = await all<{ id: number }>(
+    sql,
+    `SELECT id FROM users WHERE id IN (SELECT value FROM json_each(?))
+       AND id NOT IN (SELECT user_id FROM ledger WHERE ref = ?)`,
+    JSON.stringify(ids),
+    ref,
+  );
+  for (const { id } of due) await ledgerAdd(sql, id, BREAKOUT_COINS, "breakout", ref, now);
+}
 
 /**
  * Hands out what `level` has reached, each once: the level rewards, and the office's desk and chair.
@@ -475,6 +494,12 @@ export async function buy(
 export async function gunsOf(sql: Sql, userId: number): Promise<GunId[]> {
   const rows = await bag(sql, userId);
   return GUN_IDS.filter((id) => rows.some((r) => r.item === gunItem(id)));
+}
+
+/** The indices of the skins in `userId`'s bag (`skins.ts`), for the shooter. */
+export async function skinsHeld(sql: Sql, userId: number): Promise<number[]> {
+  const held = new Set(await ownedItems(sql, userId));
+  return SKINS.filter((s) => held.has(skinItem(s.index))).map((s) => s.index);
 }
 
 /** `w` after one `itemId` came into the bag for `price`, without reading it all again. */

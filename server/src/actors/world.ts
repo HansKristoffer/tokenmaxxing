@@ -1,3 +1,4 @@
+import type { AgentDone, AgentsNow, AgentsReport } from "@tokenmaxxing/core/agents-now.ts";
 import { BARKEEP, mayRemark } from "@tokenmaxxing/core/barkeep.ts";
 import { chairAt, pokerChairs, rouletteSpots, rouletteTable, spotAt } from "@tokenmaxxing/core/basement.ts";
 import { BOTS, between, chase, isBot, lineFor, pick, toCoffee, wander } from "@tokenmaxxing/core/bots.ts";
@@ -27,6 +28,7 @@ import {
   type ReelReply,
   rollCatch,
 } from "@tokenmaxxing/core/fishing.ts";
+import type { BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import type { HouseAt } from "@tokenmaxxing/core/fps/solids.ts";
 import {
@@ -196,6 +198,7 @@ import {
 import { must, sortBy } from "hanzio";
 import { actor, UserError } from "rivetkit";
 import { db } from "rivetkit/db";
+import { AgentCounts } from "../agents-counts.ts";
 import { putAwayNotice } from "../furniture-notices.ts";
 import { fetchStars, STARS_EVERY_MS } from "../github-stars.ts";
 import { loadPlots, migrateGraveyard, savePlots } from "../graveyard.ts";
@@ -495,6 +498,8 @@ async function makeVars(d: TxSql) {
     fpsCount: 0,
     /** The Battle Royale the arena last told of. */
     royale: null as RoyaleNews | null,
+    /** And the breakout. */
+    breakout: null as BreakoutNews | null,
     /** The last `houses` sent to town, as JSON. */
     houses: "",
     /** Someone in a house moved, changed or left since then: `houses` is worked out again. */
@@ -520,6 +525,8 @@ async function makeVars(d: TxSql) {
     /** Badges for a keynote asked of `town` already (`keynoteId:userId`), so being there costs one call. */
     watched: new Set<string>(),
     cop: { burns: new Map(), ticketed: new Map(), chase: null, freeAt: 0 } as CopVars,
+    /** Who has agents at work right now, as their computers last said (`agentsNow`). */
+    agents: new AgentCounts(),
     /** Visits already sent to `town` today (`countVisit`), so a door in and out costs one write. */
     visited: { day: "", keys: new Set<string>() },
     /** The sky: one fetch for everyone (`weather.ts`), kept when a fetch fails. */
@@ -642,6 +649,8 @@ export const world = actor({
         const now = Date.now();
         if (++n % REST_CHECK_EVERY === 0) {
           for (const p of settle(v, now)) sendInfo(ctx, p, info(p, true));
+          // A computer gone silent takes its agents with it, and their player's tabs hear so.
+          for (const id of v.agents.lapse(now)) tellAgents(ctx, id, [], now);
         }
         // With nobody to see them, the bots stand still (and their walks aren't saved).
         if (n % BOT_STEP_EVERY === 0 && v.online.size > 0) {
@@ -1611,6 +1620,13 @@ export const world = actor({
       c.broadcast("royale", news);
     },
 
+    /** From `arena`: a breakout's boss is coming, is out, or is done with (null: there is none). Everyone is told. */
+    fpsBreakout: (c, news: BreakoutNews | null): void => {
+      requireInternal(callerOf(c));
+      c.vars.breakout = news;
+      c.broadcast("breakout", news);
+    },
+
     /** The houses as they stand now: the arena asks now and then, for a new one is a new wall. */
     fpsTown: (c): HouseAt[] => {
       requireInternal(callerOf(c));
@@ -2094,6 +2110,14 @@ export const world = actor({
       for (const d of [...DROPS.values()].flat()) {
         if (gone.has(d.id)) lift(c, d);
       }
+    },
+
+    /** From `player`: what one of a player's computers says of its agents. Only their own tabs hear it. */
+    agentsNow: (c, userId: number, computer: number, report: AgentsReport): void => {
+      requireInternal(callerOf(c));
+      const now = Date.now();
+      c.vars.agents.say(userId, computer, report.running, now);
+      tellAgents(c, userId, report.done, now);
     },
 
     /** From `player` after an ingest: offline players work at their desk while agents run. */
@@ -3212,6 +3236,8 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     drops: dropsIn(room),
     fps: inFps(s, online),
     royale: v.royale,
+    breakout: v.breakout,
+    agents: { running: v.agents.running(self.id, Date.now()), done: [] },
     weather,
     ...(SEASON_PIN === null ? {} : { seasonDay: SEASON_PIN }),
     ...(THEME_PIN === null ? {} : { festivePin: THEME_PIN }),
@@ -3637,6 +3663,17 @@ function sendToUser(c: Sender, userId: number, event: string, payload: unknown):
   for (const t of tabs) t.conn.send(event, payload);
 }
 
+/** `userId`'s own tabs: how many of their agents are at work, and which are done. */
+function tellAgents(
+  c: Sender & { vars: Pick<Vars, "agents"> },
+  userId: number,
+  done: AgentDone[],
+  now: number,
+): void {
+  const running = c.vars.agents.running(userId, now);
+  sendToUser(c, userId, "agents", { running, done } satisfies AgentsNow);
+}
+
 /** A player who changed room (a door, or sent to bed) gets the new room whole. */
 async function sendSnapshot(c: Sender & { vars: Vars; db: Sql }, p: WorldPlayer): Promise<void> {
   sendToUser(c, p.id, "snapshot", await snapshot(c.vars, p, chatOf(c, p.room)));
@@ -3663,7 +3700,12 @@ async function resend(c: Sender & { vars: Vars; db: Sql }, room: RoomId): Promis
   // Whoever left meanwhile gets their new room from `flush`.
   const current = v.tabsByRoom.get(room);
   if (!current) return;
-  for (const t of current) t.conn.send("snapshot", { ...snap, selfId: t.userId } satisfies Snapshot);
+  const now = Date.now();
+  for (const t of current) {
+    // Their agents are their own business, never those of whoever the snapshot was made for.
+    const agents = { running: v.agents.running(t.userId, now), done: [] };
+    t.conn.send("snapshot", { ...snap, selfId: t.userId, agents } satisfies Snapshot);
+  }
 }
 
 /**

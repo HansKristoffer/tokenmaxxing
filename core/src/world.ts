@@ -4,8 +4,10 @@
  */
 
 import { isRecord, isTruthy, typedKeys } from "hanzio";
+import type { AgentsNow } from "./agents-now.ts";
 import { julemarkedOn } from "./december.ts";
 import type { Angling, Landing } from "./fishing.ts";
+import type { BreakoutNews } from "./fps/breakout.ts";
 import type { RoyaleNews } from "./fps/royale.ts";
 import type { Seat, Spot } from "./games/gather.ts";
 import type { BoardRow, GameId } from "./games/types.ts";
@@ -530,6 +532,10 @@ export interface Snapshot {
   fps: number;
   /** The Battle Royale that is coming, on, or just over in it; later news arrives as the `royale` event. */
   royale: RoyaleNews | null;
+  /** The same for a breakout; later news arrives as the `breakout` event. */
+  breakout: BreakoutNews | null;
+  /** Your own agents, on every computer of yours; only you are told. Later news arrives as the `agents` event. */
+  agents: AgentsNow;
 }
 
 /** A game on show in town: where its table (or arena) is, who's at it, and how it's going. */

@@ -19,7 +19,7 @@ function play(lag: number, n: number, keys: (i: number) => number, shove?: { at:
   let now = 1_000_000;
   const arena = new Arena(solids, [[50, 50]], now, () => 0.5);
   const p: Player = arena.join(
-    { id: 1, name: "a", look: defaultLook(1), level: 1, companyId: null },
+    { id: 1, name: "a", look: defaultLook(1), level: 1, companyId: null, skins: {} },
     guns,
     now,
   );
@@ -112,7 +112,10 @@ describe("the others", () => {
     for (let now = 0; now < 2900; now += 1000 / 60) {
       while (heard[0] && heard[0].at <= now) {
         const { t, at } = heard.shift()!;
-        others.hear({ t, seen: [seen(((t - skew) / 1000) * 4)], shots: [] }, at);
+        others.hear(
+          { t, seen: [seen(((t - skew) / 1000) * 4)], shots: [], foes: [], orbs: [], popped: [] },
+          at,
+        );
       }
       const g = others.update(now).get(2);
       if (!g) continue;
@@ -130,7 +133,11 @@ describe("the others", () => {
     let now = 5_000_000;
     const skew = 777;
     const arena = new Arena(solids, [[50, 20]], now, () => 0.5);
-    const p = arena.join({ id: 2, name: "b", look: defaultLook(2), level: 1, companyId: null }, guns, now);
+    const p = arena.join(
+      { id: 2, name: "b", look: defaultLook(2), level: 1, companyId: null, skins: {} },
+      guns,
+      now,
+    );
     const others = new Others();
     const up: { at: number; commands: Command[] }[] = [];
     const down: { at: number; wire: string }[] = [];
@@ -170,20 +177,20 @@ describe("the others", () => {
 
   test("somebody who comes back to life elsewhere doesn't fly there", () => {
     const others = new Others();
-    others.hear({ t: 1000, seen: [seen(0)], shots: [] }, 0);
-    others.hear({ t: 1033, seen: [seen(30)], shots: [] }, 33);
+    others.hear({ t: 1000, seen: [seen(0)], shots: [], foes: [], orbs: [], popped: [] }, 0);
+    others.hear({ t: 1033, seen: [seen(30)], shots: [], foes: [], orbs: [], popped: [] }, 33);
     const xs = [100, 110, 120, 130, 140, 150].map((now) => others.update(now).get(2)!.x);
     for (const x of xs) expect([0, 30]).toContain(x);
   });
 
   test("who has left is gone, and turning goes the short way round", () => {
     const others = new Others();
-    others.hear({ t: 1000, seen: [seen(0, { yaw: 6.2 })], shots: [] }, 0);
-    others.hear({ t: 1100, seen: [seen(0, { yaw: 0.1 })], shots: [] }, 100);
+    others.hear({ t: 1000, seen: [seen(0, { yaw: 6.2 })], shots: [], foes: [], orbs: [], popped: [] }, 0);
+    others.hear({ t: 1100, seen: [seen(0, { yaw: 0.1 })], shots: [], foes: [], orbs: [], popped: [] }, 100);
     const half = others.update(50 + others.behind).get(2)!.yaw;
     expect(half).toBeGreaterThan(6.15);
-    others.hear({ t: 1200, seen: [], shots: [] }, 200);
-    others.hear({ t: 1300, seen: [], shots: [] }, 300);
+    others.hear({ t: 1200, seen: [], shots: [], foes: [], orbs: [], popped: [] }, 200);
+    others.hear({ t: 1300, seen: [], shots: [], foes: [], orbs: [], popped: [] }, 300);
     expect(others.update(700).has(2)).toBe(false);
     expect(SHIELD_MS).toBeGreaterThan(0);
   });

@@ -21,6 +21,7 @@ import {
   TOKEN_COIN_MULT_FROM,
   TOKEN_COINS_FROM,
 } from "../src/shop.ts";
+import { skinItem } from "../src/skins.ts";
 import { CANDY_BUCKET } from "../src/spooky.ts";
 import { defaultLook, LOOK_OPTIONS, parseLook } from "../src/world.ts";
 
@@ -64,6 +65,10 @@ test("the catalog: ids and names are unique, and a wearable is `<slot>.<index>`,
   for (const i of ITEMS) {
     if (i.slot === "furniture") expect(pieceOf(i.id.slice(5))?.name).toBe(i.name);
     if (i.slot === "furniture" || i.slot === "dance") continue;
+    if (i.slot === "paint") {
+      expect(i.id).toBe(skinItem(i.index));
+      continue;
+    }
     if (i.slot === "gun") {
       expect(i.id).toBe(`gun.${GUN_IDS[i.index]}`);
       continue;

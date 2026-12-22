@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { AgentsReport } from "@tokenmaxxing/core/agents-now.ts";
 import type { AppState, CapyStatus, Command, LinkComputer, Message } from "@tokenmaxxing/core/protocol.ts";
 import {
   capyOnThisComputer,
@@ -15,6 +16,7 @@ import type { SyncState, TokenEvent } from "@tokenmaxxing/core/types.ts";
 import type { registry } from "@tokenmaxxing/server/registry";
 import { trimTrailingSlash, typedSwitch } from "hanzio";
 import { createClient } from "rivetkit/client";
+import { AgentWatch } from "./agent-watch.ts";
 
 /** Often enough that your character sits down at the desk soon after your agents start. */
 const SYNC_INTERVAL_MS = 2 * 60_000;
@@ -39,6 +41,8 @@ interface HelperOptions {
   githubAccounts?: CollectOptions["githubAccounts"];
   /** How Capy's API is reached; defaults to `fetch` (tests pass a fake). */
   capyFetch?: typeof fetch;
+  /** Watches for agents starting and finishing turns; defaults to `AgentWatch`, null doesn't (one-shots, tests). */
+  agentWatch?: ((onChange: (report: AgentsReport) => void) => Pick<AgentWatch, "start" | "stop">) | null;
 }
 
 /** A failed call with a stable code the shell can map to a message. */
@@ -79,6 +83,7 @@ export class Helper {
   private ticking: Promise<void> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private every = 0;
+  private watching: Pick<AgentWatch, "start" | "stop"> | null = null;
   readonly state: AppState;
 
   constructor(private readonly opts: HelperOptions) {
@@ -101,6 +106,7 @@ export class Helper {
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.unwatch();
   }
 
   private async run(cmd: Command): Promise<unknown> {
@@ -173,7 +179,37 @@ export class Helper {
     this.token = token;
     this.state.phase = "ready";
     await this.refresh();
+    this.watch();
     void this.tick();
+  }
+
+  /** Starts telling the server whose turn it is, unless the token just turned out to be no good. */
+  private watch(): void {
+    this.unwatch();
+    if (!this.token || this.opts.agentWatch === null) return;
+    const make = this.opts.agentWatch ?? ((onChange) => new AgentWatch({ onChange }));
+    this.watching = make((report) => void this.tellAgents(report));
+    this.watching.start();
+  }
+
+  private unwatch(): void {
+    this.watching?.stop();
+    this.watching = null;
+  }
+
+  /**
+   * News of the agents, apart from syncing. One that doesn't arrive is dropped: the next change or repeat
+   * says it again. A server from before this can't take it, so it stops watching until the next start.
+   */
+  private async tellAgents(report: AgentsReport): Promise<void> {
+    if (!this.token) return;
+    try {
+      await this.call(() => this.player().agentsNow(report));
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.message !== "action_not_found" || !this.watching) return;
+      this.unwatch();
+      this.log("this server doesn't take news of agents yet; not sending any until the next start");
+    }
   }
 
   /** Syncs every `ms` (fast during a battle), restarting the timer only when that changes. */

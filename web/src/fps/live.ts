@@ -5,6 +5,7 @@
  */
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { HitNews, SeenShot, Team } from "@tokenmaxxing/core/fps/wire.ts";
+import type { Foe, Orb } from "./foes.ts";
 import type { Ghost } from "./others.ts";
 
 export type FpsMode = "off" | "play" | "watch";
@@ -12,6 +13,8 @@ export type FpsMode = "off" | "play" | "watch";
 /** What the hands are at. Times are the frame clock's, ms. */
 export interface Hands {
   gun: GunId;
+  /** The paint on it (`skins.ts`). */
+  skin: number | null;
   /** 0 just taken out, 1 up. */
   drawn: number;
   /** How far through a reload, or null. */
@@ -29,6 +32,8 @@ export interface Hands {
   landedAt: number;
   landedHard: number;
   empty: boolean;
+  /** Holding it up to the light since this moment; before the beginning of time for not at all. */
+  lookedAt: number;
 }
 
 /** A shot to draw and to hear: yours at once, others' as the server tells. */
@@ -69,6 +74,13 @@ export const live = {
   hurts: [] as { angle: number; damage: number }[],
   /** Who fell, and where they stood: a body to lay down. */
   falls: [] as { id: number; ghost: Ghost; from: { x: number; z: number } | null }[],
+  /** A breakout's boss and its robots, where they are now, and their orbs on the way. */
+  foes: new Map<number, Foe>() as ReadonlyMap<number, Foe>,
+  orbs: [] as readonly Orb[],
+  /** Orbs that came to an end since the last frame. */
+  bursts: [] as Orb[],
+  /** How hard the ground shakes under the eye, 0 to 1: whoever makes it shake adds to it, and it dies down. */
+  quake: 0,
 };
 
 /** What moves the picture when it is not you: the least that is polite to the stomach. */

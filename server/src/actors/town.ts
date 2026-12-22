@@ -12,6 +12,7 @@ import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
+import type { BossTally, RaidDent, RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
@@ -125,12 +126,14 @@ import {
   type PayKind,
   type Podium,
   pay,
+  payBreakout,
   pickUp,
   placed,
   podiums,
   refund,
   setBalance,
   settleTrade,
+  skinsHeld,
   TRADE_TTL,
   type Trade,
   takeOut,
@@ -200,7 +203,7 @@ import { markPicnic } from "../town/picnic.ts";
 import { type PokerSettle, pokerRelease, pokerSettle, pokerSit } from "../town/poker.ts";
 import { myBadge, prestigeView, takeNextPrestige } from "../town/prestige.ts";
 import { freezeDays, questBoard, questEvent } from "../town/quests.ts";
-import { type Raid, raid, raidHistory, raidStart } from "../town/raid.ts";
+import { keepShots, type Raid, raid, raidHistory, raidStart } from "../town/raid.ts";
 import * as requests from "../town/requests.ts";
 import { type RetroScore, recordRetro, retroBoard } from "../town/retro.ts";
 import { rouletteBet, rouletteRefund, rouletteResolve } from "../town/roulette.ts";
@@ -1927,15 +1930,61 @@ export const town = actor({
     },
 
     /** For `world` starting up: everyone, every company, every office and everything on a floor. */
-    /** What the shooter (`arena`) needs to know of somebody coming in: who they are, and the guns that are theirs. */
-    fpsKit: async (c, userId: number): Promise<{ info: Player["info"]; guns: GunId[] }> => {
+    /**
+     * What the shooter (`arena`) needs to know of somebody coming in: who they are, and the guns and skins that
+     * are theirs. Which skins they wear is the arena's to say.
+     */
+    fpsKit: async (
+      c,
+      userId: number,
+    ): Promise<{ info: Omit<Player["info"], "skins">; guns: GunId[]; skins: number[] }> => {
       requireInternal(callerOf(c));
       const [core] = await playerCores(c.db, [userId]);
       const { id, name, look, level, companyId } = must(
         core,
         () => new UserError("Unknown player.", { code: "not_found" }),
       );
-      return { info: { id, name, look, level, companyId }, guns: await gunsOf(c.db, userId) };
+      return {
+        info: { id, name, look, level, companyId },
+        guns: await gunsOf(c.db, userId),
+        skins: await skinsHeld(c.db, userId),
+      };
+    },
+
+    /**
+     * From `arena`: the raid's boss up now, for a breakout to bring out, and how much of it the town has already hit.
+     * Before the raid has launched that is the first one, untouched.
+     */
+    fpsRaid: async (c): Promise<RaidStanding> => {
+      requireInternal(callerOf(c));
+      const now = Date.now();
+      // Nobody's in particular: nothing of the reader's own is read from it.
+      const r = await raid(c.db, 0, await raidsOf(c, now), now);
+      let share = r.hp > 0 ? Math.min(1, r.damage / r.hp) : 0;
+      if (r.cleared) share = 1;
+      return { boss: r.boss.id, name: r.boss.name, emoji: r.boss.emoji, share };
+    },
+
+    /**
+     * From `arena`: a breakout is over. What each of `tally` shot off the boss is kept (`keepShots`), and `felled`, who
+     * drove it back, are paid (`payBreakout`). Returns what that did to the boss in the raid; null when it did nothing.
+     */
+    fpsFought: async (c, tally: BossTally, felled: number[], day: string): Promise<RaidDent | null> => {
+      requireInternal(callerOf(c));
+      const now = Date.now();
+      // As in `kept`: before `serial`, never under it.
+      const { prelaunch, closed, cleared, boss } = await raid(c.db, 0, await raidsOf(c, now), now);
+      const off = await c.vars.serial(() =>
+        c.db.transaction(async (tx) => {
+          await payBreakout(tx, felled, day, now);
+          return keepShots(tx, tally, day);
+        }),
+      );
+      c.vars.raids.clear();
+      if (off === 0 || prelaunch || closed || cleared) return null;
+      const after = await raid(c.db, 0, await raidsOf(c, now), now);
+      const isStanding = !after.cleared && after.boss.rung === boss.rung;
+      return { off, left: isStanding ? Math.max(0, after.hp - after.damage) : 0 };
     },
 
     /** From `arena`: the names and faces on its scoreboard. */
@@ -2188,13 +2237,14 @@ const inMarket = (c: ShopCtx, userId: number): Promise<void> =>
   inRoom(c, userId, SHOP_ROOM.market, "Go to Torvehallen to do that.");
 
 /**
- * A case opens only where it is sold: the Julemarked case at the market's Nissens bod, the rest in the
- * case shop. `CASE_SHOP_ID` has to be a `ShopId` with a `SHOP_ROOM` entry (`shoprooms.ts`); until it is,
- * only `SHOPS_ANYWHERE` lets anyone open a case.
+ * A case opens only where it is sold: the Julemarked case at the market's Nissens bod, the one with paint for
+ * guns at Arsenalet, the rest in the case shop. `CASE_SHOP_ID` has to be a `ShopId` with a `SHOP_ROOM` entry
+ * (`shoprooms.ts`); until it is, only `SHOPS_ANYWHERE` lets anyone open a case.
  */
 function inCaseShop(c: ShopCtx, userId: number, def: CaseDef): Promise<void> {
   if (def.shop === "julemarked")
     return inRoom(c, userId, "julemarked", "Go to the Julemarked to open this case.");
+  if (def.shop === "guns") return inRoom(c, userId, SHOP_ROOM.guns, "Go to Arsenalet to open this case.");
   const room = (SHOP_ROOM as Record<string, string | undefined>)[CASE_SHOP_ID];
   return inRoom(
     c,

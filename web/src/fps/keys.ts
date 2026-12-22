@@ -57,6 +57,8 @@ export interface KeyHooks {
   chat(): void;
   /** E: whatever is in front of you. */
   use(): void;
+  /** F: what is in your hands. */
+  inspect(): void;
   /** Looking on: watching, or out of a Battle Royale. Clicks and arrows then go from one to the next. */
   looksOn(): boolean;
   /** The next one along, or the other way. */
@@ -174,6 +176,7 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
     } else if (slot !== undefined && hooks.slots()[slot]) controls.slot = slot;
     else if (e.code === "KeyQ" && !e.repeat) controls.slot = hooks.lastSlot();
     else if (e.code === "KeyE" && !e.repeat) hooks.use();
+    else if (e.code === "KeyF" && !e.repeat) hooks.inspect();
   });
   on<KeyboardEvent>(window, "keyup", (e) => {
     if (e.code === "Tab") fps.set({ board: false });

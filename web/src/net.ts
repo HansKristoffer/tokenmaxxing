@@ -1,4 +1,6 @@
+import type { AgentsNow } from "@tokenmaxxing/core/agents-now.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
+import type { BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import type { Frame, Lobby, MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
 import type { Stone } from "@tokenmaxxing/core/graveyard.ts";
@@ -34,6 +36,7 @@ import {
 import type { Raid, registry } from "@tokenmaxxing/server/registry";
 import { createClient } from "rivetkit/client";
 import { errorCode } from "./errors.ts";
+import { heardOfAgents } from "./fps/agents.ts";
 import { setGraves } from "./game/graveyard.ts";
 import { setGrid } from "./game/grid.ts";
 import { playJukebox, stopJukebox } from "./game/jukebox.ts";
@@ -199,6 +202,17 @@ export function connect(token: string): void {
       });
     hud.set({ royale });
   });
+  conn.on("breakout", (breakout: BreakoutNews | null) => {
+    if (breakout?.phase === "soon" && hud.get().breakout?.phase !== "soon")
+      hud.set({
+        banner: {
+          text: `${breakout.emoji} ${breakout.by} opened the gate: ${breakout.name} is coming out! Join at the side`,
+          at: Date.now(),
+        },
+      });
+    hud.set({ breakout });
+  });
+  conn.on("agents", (a: AgentsNow) => heardOfAgents(a));
   conn.on("weather", (weather: Weather) => hud.set({ weather }));
   conn.on("occupancy", (o: Partial<Record<RoomId, number>>) => hud.set({ occupancy: o }));
   conn.on("chat", (line: ChatLine) => applyChat(line));

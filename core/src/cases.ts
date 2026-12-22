@@ -3,7 +3,7 @@
  * client) and grants the item; this file is the data and the pure roll. Everything is keyed by case id,
  * so a later case is one more `CaseDef`.
  */
-import { CASE_ITEMS, CASE_PIECES, type CaseItem, type CasePiece } from "./case.ts";
+import { CASE_ITEMS, CASE_PIECES, type CasePiece } from "./case.ts";
 import { JULEMARKED_ITEMS, JULEMARKED_PIECES } from "./case-julemarked.ts";
 import { NUSANTARA_ITEMS, NUSANTARA_PIECES } from "./case-nusantara.ts";
 import { RAGNAROK_ITEMS, RAGNAROK_PIECES } from "./case-ragnarok.ts";
@@ -11,6 +11,7 @@ import { FISHING_ITEMS } from "./fishing-loot.ts";
 import { PRESTIGE_ITEMS, PRESTIGE_PIECES } from "./prestige.ts";
 import { RARITIES, type Rarity } from "./rarity.ts";
 import type { Item } from "./shop.ts";
+import { SKIN_ITEMS } from "./skins.ts";
 
 /**
  * Every case's furniture, then the prestige trophies (earned by a run, not opened, but put down and drawn the
@@ -47,7 +48,8 @@ const PIECE_ITEMS = new Map<CasePiece, Item>(
 /**
  * Every case's cosmetics (indices 300 to 599 and 800 to 899), the pond's treasures (`fishing-loot.ts`, 600 to
  * 699) and the prestige rewards (700 to 799), which no case sells but which are worn and drawn the same way,
- * then all of their furniture. In `ITEMS` (`shop.ts`).
+ * then all of their furniture, then the paint for the shooter's guns (`skins.ts`), which no look wears. In
+ * `ITEMS` (`shop.ts`).
  */
 export const ALL_CASE_ITEMS: readonly Item[] = [
   ...CASE_ITEMS,
@@ -57,6 +59,7 @@ export const ALL_CASE_ITEMS: readonly Item[] = [
   ...FISHING_ITEMS,
   ...PRESTIGE_ITEMS,
   ...PIECE_ITEMS.values(),
+  ...SKIN_ITEMS,
 ];
 
 /**
@@ -64,8 +67,8 @@ export const ALL_CASE_ITEMS: readonly Item[] = [
  */
 export const CASE_SHOP_ID = "natmarked";
 
-/** Where a case is sold: Natmarked's shelves, or the seasonal Julemarked's Nissens bod. */
-export type CaseShopId = "natmarked" | "julemarked";
+/** Where a case is sold: Natmarked's shelves, the seasonal Julemarked's Nissens bod, or the crate in Arsenalet. */
+export type CaseShopId = "natmarked" | "julemarked" | "guns";
 
 export interface CaseDef {
   id: string;
@@ -110,8 +113,8 @@ export const CASE_SHELVES = 6;
 
 const caseDef = (
   def: Pick<CaseDef, "id" | "shop" | "name" | "blurb" | "keyPrice">,
-  items: readonly CaseItem[],
-  pieces: readonly CasePiece[],
+  items: readonly Item[],
+  pieces: readonly CasePiece[] = [],
 ): CaseDef => ({
   ...def,
   odds: STANDARD_ODDS,
@@ -164,6 +167,17 @@ export const CASES: readonly CaseDef[] = [
     },
     JULEMARKED_ITEMS,
     JULEMARKED_PIECES,
+  ),
+  // Arsenalet's: the first of its kind, at a first one's price.
+  caseDef(
+    {
+      id: "ship-it",
+      shop: "guns",
+      name: "Ship It case",
+      blurb: "Paint for your guns, and now and then a better knife.",
+      keyPrice: 75,
+    },
+    SKIN_ITEMS,
   ),
 ];
 

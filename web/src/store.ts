@@ -1,5 +1,6 @@
 import type { CaseShopId } from "@tokenmaxxing/core/cases.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
+import type { BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import type { GameId } from "@tokenmaxxing/core/games/types.ts";
 import type { Frame, Lobby, MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
@@ -19,7 +20,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { storage } from "./storage.ts";
 
 /** A tab of the Shop page: an item slot, or one of Møbelhuset's: wallpaper and floors, monitors, company supplies. */
-export type ShopPageTab = Item["slot"] | "decor" | "desk" | "company" | "camo";
+export type ShopPageTab = Item["slot"] | "decor" | "desk" | "company" | "camo" | "case";
 
 /** Set on the first visit to town (see FirstVisit in hud/Hud.tsx). */
 export const FIRST_VISIT_KEY = "tokenmaxxing.pickedCompany";
@@ -128,6 +129,10 @@ interface HudState {
   fps: number;
   /** The Battle Royale that is coming, on, or just over in it. */
   royale: RoyaleNews | null;
+  /** The raid coming out into the town, loose in it, or just seen off. */
+  breakout: BreakoutNews | null;
+  /** Your own agents in the middle of a turn, on every computer of yours. */
+  agentsRunning: number;
   companies: CompanyInfo[];
   chat: ChatLine[];
   panel: Panel | null;
@@ -201,6 +206,8 @@ let state: HudState = {
   occupancy: {},
   fps: 0,
   royale: null,
+  breakout: null,
+  agentsRunning: 0,
   companies: [],
   chat: [],
   panel: null,

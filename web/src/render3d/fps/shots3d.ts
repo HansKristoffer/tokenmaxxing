@@ -7,7 +7,7 @@ import type { Stuff } from "@tokenmaxxing/core/fps/solids.ts";
 import * as THREE from "three";
 
 const TRACERS = 48;
-const CHIPS = 360;
+const CHIPS = 720;
 const MARKS = 120;
 const PUFFS = 60;
 /** How fast a streak goes, tiles a second: slower than a bullet, or nobody would see it. */
@@ -169,6 +169,25 @@ export class Shots3D {
     this.puffs.setColorAt(p, tone.set(kind.puff));
     if (this.puffs.instanceColor) this.puffs.instanceColor.needsUpdate = true;
     if (met !== "person" && met !== "water" && met !== "leaf") this.mark(to, dir, now);
+  }
+
+  /** Bits every which way from `at`, in these colours: something came apart. `size` is a bit's, tiles. */
+  burst(at: THREE.Vector3, colors: readonly string[], n: number, speed: number, size: number): void {
+    for (let i = 0; i < n; i++) {
+      const k = this.nextChip++ % CHIPS;
+      const c = this.chip[k]!;
+      const turn = Math.random() * Math.PI * 2;
+      const up = Math.random();
+      const out = speed * (0.3 + 0.7 * Math.random()) * Math.sqrt(1 - up * up * 0.8);
+      c.at.copy(at);
+      c.v.set(Math.sin(turn) * out, speed * (0.25 + 0.75 * up), Math.cos(turn) * out);
+      c.spin = Math.random() * 12;
+      c.size = size * (0.5 + Math.random());
+      c.life = c.left = 0.6 + Math.random() * 0.8;
+      c.floor = 0.01;
+      this.chips.setColorAt(k, tone.set(colors[i % colors.length]!));
+    }
+    if (this.chips.instanceColor) this.chips.instanceColor.needsUpdate = true;
   }
 
   /** A dark spot on what was hit. Which way that faces isn't known exactly: the nearest of six ways will do in a town of boxes. */

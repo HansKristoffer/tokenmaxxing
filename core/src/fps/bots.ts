@@ -212,7 +212,8 @@ export class Bots {
     if (arena.players.size === 0 || arena.isRoyale || now < this.changeAt) return;
     const { people } = arena;
     const on = TEAMS.map((team) => people.filter((p) => p.team === team).length);
-    const want = Math.max(arena.royale ? BOTS_A_SIDE_ROYALE : BOTS_A_SIDE, ...on);
+    // The raid's boss is for people: while it is coming, or out, the bots go home.
+    const want = arena.breakout ? 0 : Math.max(arena.royale ? BOTS_A_SIDE_ROYALE : BOTS_A_SIDE, ...on);
     for (const [i, team] of TEAMS.entries()) {
       const mine = [...arena.players.values()].filter((p) => p.team === team && isBot(p.info.id));
       const short = want - on[i]! - mine.length;
@@ -235,7 +236,7 @@ export class Bots {
     const { id, name, look, gun, skill } = pick(free, this.random);
     const carries =
       GUNS[gun].slot === 0 ? ([gun, "pistol", "knife"] as const) : ([null, gun, "knife"] as const);
-    arena.join({ id, name, look, level: BOT_LEVEL, companyId: null }, carries, now, team);
+    arena.join({ id, name, look, level: BOT_LEVEL, companyId: null, skins: {} }, carries, now, team);
     this.bots.set(id, { gun, skill: skillOf(skill), seq: 0, due: 0, at: now, mind: null });
   }
 

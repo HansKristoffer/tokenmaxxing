@@ -5,13 +5,14 @@ import {
   opensAt,
   PR_HIT,
   RAID_REWARDS,
+  RAID_SHOTS_MOST,
   rewardFor,
   WEEKLY_GROWTH,
 } from "@tokenmaxxing/core/raid.ts";
 import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { wallet } from "../src/town/coins.ts";
-import { raid, raidHistory, raidStart } from "../src/town/raid.ts";
+import { keepShots, raid, raidHistory, raidStart } from "../src/town/raid.ts";
 import { addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
@@ -193,3 +194,31 @@ for (const [season, start] of [
     expect(after.damage).toBe(0.5e9);
     expect((await wallet(sql, 1, gate)).raids).toBe(rewardFor(1, 1, start) + rewardFor(2, 1, start));
   });
+
+test("what is shot off the boss counts up to so much a player a day, and comes off its health", async () => {
+  await use(1, day(1), 300e6);
+  const see = async (userId = 1) => raid(sql, userId, await raidHistory(sql, NOW), NOW);
+  const before = await see();
+  expect(before).toMatchObject({ damage: 300e6, shots: 0, rules: { shotsMost: RAID_SHOTS_MOST } });
+
+  const part = RAID_SHOTS_MOST * 0.6;
+  // 99 isn't anybody.
+  const tally = [
+    { id: 2, damage: part },
+    { id: 3, damage: 5e6 },
+    { id: 99, damage: 7e6 },
+  ];
+  expect(await keepShots(sql, tally, day(2))).toBe(part + 5e6);
+  // Again on the same day: only what there was room for. The next day there is room again.
+  expect(await keepShots(sql, [{ id: 2, damage: part }], day(2))).toBe(RAID_SHOTS_MOST - part);
+  expect(await keepShots(sql, [{ id: 2, damage: part }], day(2))).toBe(0);
+  expect(await keepShots(sql, [{ id: 2, damage: 1e6 }], day(3))).toBe(1e6);
+
+  const shots = RAID_SHOTS_MOST + 5e6 + 1e6;
+  const after = await see(2);
+  expect(after).toMatchObject({ hp: before.hp, damage: 300e6 + shots, totalDamage: 300e6 + shots, shots });
+  // It is the town's doing: nobody's rank, and nobody's pay.
+  expect(after.me).toEqual({ damage: 0, rank: null, weekCoins: 0, coins: 0 });
+  expect(after.raiders).toBe(1);
+  expect(after.top.map((r) => r.userId)).toEqual([1]);
+});

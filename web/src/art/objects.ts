@@ -14,6 +14,7 @@ import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import {
   CASE_BOARD_TILE,
+  displayTab,
   SHOP_DISPLAY_CHAR,
   SHOP_DOOR_CHAR,
   SHOP_IDS,
@@ -29,7 +30,7 @@ import {
 } from "@tokenmaxxing/core/town-tiles.ts";
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
-import { ammoCrate, camoStand, gunRack } from "./arsenalet.ts";
+import { ammoCrate, camoStand, gunRack, paintCase } from "./arsenalet.ts";
 import { bigScreen, SCREEN_H, SCREEN_TILES, tournamentBoard, wallTerminal } from "./basement.ts";
 import { itemFrame } from "./characters.ts";
 import { counter, windowPane, winsTile } from "./common.ts";
@@ -798,8 +799,10 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       const wall = x === map.x0 || y <= 1;
       return wall ? at(shopDisplay(shop, true, x, y), 0, 0) : at(shopDisplay(shop, false, x, y));
     }
-    // Arsenalet's racks: two tiles to a gun on the back wall, a dummy in camouflage down the sides.
+    // Arsenalet's racks: two tiles to a gun on the back wall, a dummy in camouflage down the sides, and the case of
+    // paint over two tiles in the middle of the floor.
     case "Ğ":
+      if (displayTab("guns", x, y) === "case") return at(paintCase(map.at(x - 1, y) === ch));
       return map.at(x, y - 1) === "W" && x > map.x0 + 1
         ? at(gunRack(tilesLeft(map, x, y, ch), x))
         : at(camoStand(y, x > map.width / 2));

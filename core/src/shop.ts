@@ -64,10 +64,10 @@ type Slot = "outfit" | "glasses" | "hat" | "pet" | "aura" | WardrobeSlot;
 export interface Item {
   /** `<slot>.<index>`, e.g. `pet.2`, `furn.<ch>` for furniture, `dance.<index>`, or `merch.<companyId>.<kind>`. */
   id: string;
-  slot: Slot | "furniture" | "merch" | "dance" | "gun";
+  slot: Slot | "furniture" | "merch" | "dance" | "gun" | "paint";
   /**
    * The value of `look[slot]` when worn; furniture's place in `PIECES` (office.ts) or `COMPANY_FURNITURE`;
-   * a dance's `index` (dances.ts); a gun's place in `GUN_IDS` (fps/guns.ts); merch's bit in `merchWorn`.
+   * a dance's `index` (dances.ts); a gun's place in `GUN_IDS` (fps/guns.ts); a gun's paint in `SKINS` (skins.ts); merch's bit in `merchWorn`.
    */
   index: number;
   name: string;
@@ -184,6 +184,10 @@ export const ITEMS: readonly Item[] = [
 export const levelItems = (level: number): Item[] =>
   ITEMS.filter((i) => i.level !== undefined && i.level <= level);
 
+/** Slots whose items no look wears. */
+const NOT_IN_A_LOOK: readonly string[] = ["furniture", "merch", "dance", "gun", "paint"];
+const isInALook = (item: Item): item is Item & { slot: Slot } => !NOT_IN_A_LOOK.includes(item.slot);
+
 /**
  * Items by id, and by what a look's slot holds (with their place in `ITEMS`): the client asks for every
  * avatar, every frame.
@@ -192,11 +196,10 @@ const BY_ID = new Map<string, Item>();
 const BY_SLOT = new Map<Slot, Map<number, { item: Item & { slot: Slot }; at: number }>>();
 ITEMS.forEach((item, at) => {
   if (!BY_ID.has(item.id)) BY_ID.set(item.id, item);
-  if (item.slot === "furniture" || item.slot === "merch" || item.slot === "dance" || item.slot === "gun")
-    return;
+  if (!isInALook(item)) return;
   const values = BY_SLOT.get(item.slot) ?? new Map();
   BY_SLOT.set(item.slot, values);
-  if (!values.has(item.index)) values.set(item.index, { item: item as Item & { slot: Slot }, at });
+  if (!values.has(item.index)) values.set(item.index, { item, at });
 });
 
 /**

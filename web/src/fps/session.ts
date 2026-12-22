@@ -5,6 +5,8 @@
  */
 import { straysOf } from "@tokenmaxxing/core/fps/arms.ts";
 import { eyeOf, ticksOf } from "@tokenmaxxing/core/fps/body.ts";
+import type { Breakout } from "@tokenmaxxing/core/fps/breakout.ts";
+import { castFoe } from "@tokenmaxxing/core/fps/breakout.ts";
 import { aimOf, type Command, PITCH_MAX } from "@tokenmaxxing/core/fps/fighter.ts";
 import { FREE_GUNS, GUN_IDS, GUNS, type GunId, type Loadout } from "@tokenmaxxing/core/fps/guns.ts";
 import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
@@ -24,12 +26,14 @@ import {
 } from "@tokenmaxxing/core/fps/wire.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
+import { type Skins, skinAt } from "@tokenmaxxing/core/skins.ts";
 import type { BoardRow, FpsEntry, FpsTown, FpsWelcome } from "@tokenmaxxing/server/registry";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
 import { type ArenaConn, openArena, refreshMe } from "../net.ts";
 import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
+import { Foes } from "./foes.ts";
 import { bindKeys, catchMouse, controls, dropMouse, release, takeKeys, turnAtEdge } from "./keys.ts";
 import { type Hands, live } from "./live.ts";
 import { Head, heightOf } from "./look.ts";
@@ -66,6 +70,9 @@ let hatch: ReturnType<typeof hatchOf> = null;
 let me: Predictor | null = null;
 let guns: Loadout = [null, "pistol", "knife"];
 const others = new Others();
+const foes = new Foes();
+/** Orbs the server says burst on somebody: the next frame does. */
+const popped = new Set<number>();
 const clock = new TickClock();
 const head = new Head();
 const pace = new Pace();
@@ -95,6 +102,7 @@ const FALL_FOR_MS = 2800;
 
 const newHands = (): Hands => ({
   gun: "pistol",
+  skin: null,
   drawn: 1,
   reload: null,
   aim: 0,
@@ -107,6 +115,7 @@ const newHands = (): Hands => ({
   landedAt: 0,
   landedHard: 0,
   empty: false,
+  lookedAt: -1e9,
 });
 let hands = newHands();
 
@@ -118,12 +127,16 @@ function openLine(): ArenaConn {
   line = c;
   let wasOpen = false;
   c.on("tick", (wire: string, truth?: Truth) => {
-    others.hear(readTick(wire), performance.now());
+    const tick = readTick(wire);
+    others.hear(tick, performance.now());
+    foes.hear(tick, solids);
+    for (const id of tick.popped) popped.add(id);
     if (truth) settle(truth);
   });
   c.on("roster", (r: FighterInfo[]) => setRoster(r));
   c.on("score", (s: Score) => fps.set({ score: s }));
   c.on("royale", (r: Royale | null) => onRoyale(r));
+  c.on("breakout", (b: Breakout | null) => onBreakout(b));
   c.on("town", (t: FpsTown) => buildTown(t));
   c.on("kill", (k: KillNews) => onKill(k));
   c.on("hit", (h: HitNews) => onHit(h));
@@ -142,8 +155,13 @@ function closeLine(): void {
   line = null;
   lineMode = "none";
   others.clear();
+  foes.clear();
+  popped.clear();
+  live.foes = foes.foes;
+  live.orbs = [];
   setRoster([]);
-  live.shots.length = live.falls.length = 0;
+  fps.set({ breakout: null, bossDamage: {}, bossHit: null });
+  live.shots.length = live.falls.length = live.bursts.length = 0;
 }
 
 async function rejoin(): Promise<void> {
@@ -168,7 +186,7 @@ function buildTown(t: FpsTown): void {
 function welcome(w: FpsWelcome): void {
   buildTown(w);
   setRoster(w.roster);
-  fps.set({ score: w.score, royale: w.royale, skew: w.now - Date.now() });
+  fps.set({ score: w.score, royale: w.royale, breakout: w.breakout, skew: w.now - Date.now() });
 }
 
 function onRoyale(r: Royale | null): void {
@@ -185,15 +203,27 @@ function onRoyale(r: Royale | null): void {
   if (r?.phase === "over" && was?.phase === "on") sounds.horn();
 }
 
+function onBreakout(b: Breakout | null): void {
+  const was = fps.get().breakout;
+  fps.set(b?.phase === "over" ? { breakout: b } : { breakout: b, bossDamage: {}, bossHit: null });
+  if (b?.phase === "over" && was?.phase !== "over") {
+    if (b.won) sounds.fanfare();
+    else sounds.horn();
+  }
+}
+/** The raid is out, or just seen off: everyone is on the same side. */
+export const isBreakout = (): boolean => (fps.get().breakout?.phase ?? "soon") !== "soon";
+
 /** The Battle Royale is on, or its winner is being cheered: no sides, no coming back. */
 export const isRoyale = (): boolean => (fps.get().royale?.phase ?? "soon") !== "soon";
 
 /** The last seconds before it begins, out loud. */
 let ticked = 0;
 function countDown(): void {
-  const { royale, skew } = fps.get();
-  if (royale?.phase !== "soon") return;
-  const left = Math.ceil((royale.startsAt - Date.now() - skew) / 1000);
+  const { royale, breakout, skew } = fps.get();
+  const coming = royale?.phase === "soon" ? royale : breakout?.phase === "soon" ? breakout : null;
+  if (!coming) return;
+  const left = Math.ceil((coming.startsAt - Date.now() - skew) / 1000);
   if (left > 0 && left <= 5 && left !== ticked) sounds.tick();
   ticked = left;
 }
@@ -202,6 +232,12 @@ function countDown(): void {
 export async function callRoyale(): Promise<void> {
   if (fps.get().mode !== "play") await enter();
   if (lineMode === "play") await line?.royale().catch((e) => hud.set({ dialog: errorText(e) }));
+}
+
+/** Opens the raid's gate: its boss comes out. Whoever isn't in the shooter goes in first. Call it from a click. */
+export async function callBreakout(): Promise<void> {
+  if (fps.get().mode !== "play") await enter();
+  if (lineMode === "play") await line?.breakout().catch((e) => hud.set({ dialog: errorText(e) }));
 }
 
 // MARK: In and out
@@ -263,9 +299,11 @@ function hasPicture(now: number): boolean {
 }
 
 async function goIn(): Promise<void> {
-  const entry: FpsEntry = await openLine().enter(fps.get().settings.guns);
+  const { settings } = fps.get();
+  const entry: FpsEntry = await openLine().enter(settings.guns, settings.skins);
   lineMode = "play";
   welcome(entry);
+  fps.set({ bossDamage: entry.bossDamage ?? {}, bossHit: null });
   guns = entry.guns;
   me = new Predictor(solids!, guns);
   outbox = [];
@@ -275,6 +313,7 @@ async function goIn(): Promise<void> {
   controls.slot = guns[0] ? 0 : 1;
   controls.pitch = 0;
   fps.set({ slots: guns, owned: [...FREE_GUNS, ...entry.owned], hp: 100, alive: true, killedBy: null });
+  fps.set({ skins: entry.skins, ownedSkins: entry.ownedSkins });
 }
 
 /** Without the mouse caught: it steers from where it is, unless it is only the browser wanting another click. */
@@ -350,6 +389,14 @@ export async function carry(wish: GunId[]): Promise<void> {
   const picked = wish[0];
   if (fps.get().atHatch && picked && now.includes(picked)) controls.slot = GUNS[picked].slot;
   else if (!guns[controls.slot]) controls.slot = 1;
+}
+
+/** Other paint on your guns, there at once. Out of a fight it is kept for the next one. */
+export async function paint(wish: Skins): Promise<void> {
+  fps.settings({ skins: wish });
+  if (lineMode !== "play" || !line) return;
+  const skins = await line.paint(wish);
+  if (skins) fps.set({ skins });
 }
 
 /** Buys something off the hatch; a gun goes into your hands at once. Throws with what the shop had to say. */
@@ -472,12 +519,19 @@ function onKill(k: KillNews): void {
     place: isRoyale() && royale ? royale.alive : null,
     watching: k.killer,
     backAt: performance.now() + 3000,
-    killedBy: { id: k.killer, gun: k.gun, head: k.head },
+    killedBy: k,
   });
   sounds.died();
 }
 
 function onHit(h: HitNews): void {
+  if (h.boss) {
+    const { gun, total } = h.boss;
+    fps.set({
+      bossDamage: { ...fps.get().bossDamage, [gun]: total },
+      bossHit: { gun, damage: h.damage, head: h.head, at: performance.now() },
+    });
+  }
   live.hits.push(h);
   sounds.hit(h);
 }
@@ -487,7 +541,7 @@ function onHurt(h: HurtNews): void {
   const { body } = me.fighter;
   // Which way it came from, as you look: 0 ahead, positive to the left.
   // The circle has no side it comes from.
-  if (h.by !== null) {
+  if (h.by !== null || h.foe) {
     const angle = Math.atan2(h.x - body.x, h.z - body.z) - controls.yaw;
     head.flinch(angle, Math.min(1, 0.35 + h.damage / 60));
     live.hurts.push({ angle, damage: h.damage });
@@ -506,6 +560,12 @@ export function fpsFrame(now: number): boolean {
   const { mode, entering } = fps.get();
   if (lineMode !== "none") {
     live.ghosts = others.update(now, laidDown);
+    foes.update(others.shownAt(now), others.serverNow(now), fps.get().ping, now, popped, (orb) =>
+      live.bursts.push(orb),
+    );
+    popped.clear();
+    live.foes = foes.foes;
+    live.orbs = foes.orbs;
     for (const shot of others.takeShots(now)) {
       // Your own you have already seen.
       if (shot.id === world.selfId && mode === "play") continue;
@@ -521,6 +581,7 @@ export function fpsFrame(now: number): boolean {
   // Nobody draws them just now (the 2D town in a hidden tab): they are not worth keeping.
   if (live.shots.length > 60) live.shots.length = 0;
   if (live.falls.length > 20) live.falls.length = 0;
+  if (live.bursts.length > 60) live.bursts.length = 0;
   if (mode === "off") return entering;
   countDown();
   if (pace.push(dt, now)) graphics.setRuntime({ scaleMul: pace.scale });
@@ -583,7 +644,7 @@ function play(now: number, dt: number): void {
     }
     if (done.swapped) {
       drawnAt = now;
-      sounds.draw(gunNow(p));
+      sounds.draw(gunNow(p), shapeNow(p));
     }
     if (done.startedReload) sounds.reload(gunNow(p));
     if (done.dry) sounds.dry();
@@ -630,8 +691,10 @@ function play(now: number, dt: number): void {
   live.through = world.selfId;
 
   const drawTicks = ticksOf(gun.drawMs);
+  const skin = fps.get().skins[gun.id] ?? null;
   Object.assign(hands, {
     gun: gun.id,
+    skin,
     drawn: Math.min(1, (now - drawnAt) / ((drawTicks * 1000) / 60)),
     reload: arms.reload > 0 ? 1 - (arms.reload - clock.share) / ticksOf(gun.reloadMs) : null,
     aim: swing.aim,
@@ -656,6 +719,8 @@ function play(now: number, dt: number): void {
 }
 
 const gunNow = (p: Predictor): GunId => p.fighter.arms.guns[p.fighter.arms.slot] ?? "knife";
+/** Which knife it is, for one that isn't the usual. */
+const shapeNow = (p: Predictor) => skinAt(fps.get().skins[gunNow(p)])?.shape;
 
 /** Half the cone a shot would stray in now, degrees: how wide the crosshair stands (`handleArms` has the real one). */
 function coneNow(p: Predictor): number {
@@ -694,14 +759,33 @@ function fired(
     let at = wall?.at ?? reach;
     let met: SeenShot["ends"][number]["met"] = wall?.stuff ?? "sky";
     for (const g of others.ghosts.values()) {
-      if (g.id === world.selfId || (!isRoyale() && live.teams.get(g.id) === live.myTeam)) continue;
+      if (g.id === world.selfId || isBreakout()) continue;
+      if (!isRoyale() && live.teams.get(g.id) === live.myTeam) continue;
       const hit = castPerson(ray, g, at);
+      if (hit) [at, met] = [hit.at, "person"];
+    }
+    for (const f of foes.foes.values()) {
+      const hit = f.act === "fall" ? null : castFoe(ray, f, at);
       if (hit) [at, met] = [hit.at, "person"];
     }
     ends.push({ x: from.x + dx * at, y: from.y + dy * at, z: from.z + dz * at, met });
   }
   live.shots.push({ id: world.selfId, gun: gunId, ends, from: { ...from }, mine: true });
   sounds.shot(gunId, null, true);
+}
+
+/** The foe that did it, as somewhere to look: the boss, or whichever robot is nearest. */
+function foeOf(k: KillNews | null): { x: number; y: number; z: number } | undefined {
+  if (!fell || (k?.gun !== "boss" && k?.gun !== "minion")) return undefined;
+  let best: { x: number; y: number; z: number } | undefined;
+  let near = Number.POSITIVE_INFINITY;
+  for (const f of foes.foes.values()) {
+    const far = Math.hypot(f.x - fell.x, f.z - fell.z);
+    if (f.kind !== k.gun || far > near) continue;
+    near = far;
+    best = { x: f.x, y: f.kind === "boss" ? 1.8 : 0, z: f.z };
+  }
+  return best;
 }
 
 /** Dead: the picture sinks to the ground and turns to whoever did it. */
@@ -713,7 +797,7 @@ function lying(now: number): void {
   const t = Math.min(1, (now - fell.at) / 650);
   const sink = 1 - (1 - t) ** 3;
   const by = fps.get().killedBy;
-  const killer = by?.id == null ? undefined : others.ghosts.get(by.id);
+  const killer = by?.killer == null ? foeOf(by) : others.ghosts.get(by.killer);
   if (killer) {
     const [dx, dz] = [killer.x - fell.x, killer.z - fell.z];
     let turn = (Math.atan2(dx, dz) - fell.yaw) % (Math.PI * 2);
@@ -774,6 +858,7 @@ function overShoulder(now: number, dt: number): void {
   const since = hands.reload === null ? 0 : hands.reload + dt / gun.reloadMs;
   Object.assign(hands, {
     gun: g.gun,
+    skin: fps.get().roster.find((f) => f.id === id)?.skins[g.gun] ?? null,
     drawn: Math.min(1, (now - drawnAt) / gun.drawMs),
     reload: g.reloading ? Math.min(0.99, since) : null,
     speed: g.speed,
@@ -811,6 +896,11 @@ export function startFps(host: HTMLElement): void {
       if (fps.get().paused) void resume();
       else if (fps.get().atHatch) pause();
     },
+    inspect: () => {
+      if (!me?.alive || fps.get().reloading || fps.get().aiming) return;
+      hands.lookedAt = performance.now();
+      sounds.inspect(gunNow(me), shapeNow(me));
+    },
   });
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement === host) {
@@ -834,4 +924,4 @@ export function startFps(host: HTMLElement): void {
 }
 
 /** The inside of it, for the radar and the QA scripts. */
-export const fpsState = () => ({ me, others, solids, clock, heard, hatch });
+export const fpsState = () => ({ me, others, foes, solids, clock, heard, hatch });

@@ -65,6 +65,7 @@ bun run qa:serve                       # this checkout's server, in the backgrou
 bun run qa:modals                      # every modal, on the 2D and the 3D skin, into .data/qa/modals/
 bun scripts/qa/tour.mjs                # walks through every room and checks each one draws
 bun scripts/qa/fps.mjs                 # the shooter: two browsers fight, a third looks on
+bun scripts/qa/breakout.mjs [tier]     # the raid let out, gun paint, and an agent that finishes meanwhile
 bun scripts/qa/fps-bots.mjs            # one browser against the bots; needs FPS_BOTS=on bun run qa:serve
 bun scripts/qa/<name>.mjs [tier]       # the rest; each file's first lines say what it checks
 bun run qa:stop                        # stops this checkout's server
