@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { GUN_IDS } from "@tokenmaxxing/core/fps/guns.ts";
+import { edgeAt } from "../src/fps/keys.ts";
 import { heightOf } from "../src/fps/look.ts";
 import { LEAST_SCALE, Pace } from "../src/fps/pace.ts";
 import { BANK, type SoundName } from "../src/fps/sound-bank.ts";
@@ -8,6 +9,23 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 const { facingOf } = await import("../src/game/fighters.ts");
+
+describe("a mouse the browser won't hand over", () => {
+  const at = (x: number, y = 300) => edgeAt(x, y, 1000, 600);
+
+  test("goes on turning you at the edges, never past full, and not in between", () => {
+    expect(at(500)).toBe(0);
+    expect(at(0)).toBe(-1);
+    expect(at(1000)).toBe(1);
+    expect(at(30)).toBeCloseTo(-at(970));
+    for (let x = 0; x <= 1000; x += 5) expect(Math.abs(at(x))).toBeLessThanOrEqual(1);
+  });
+
+  test("turns nobody from outside the window, where a held button still has it heard of", () => {
+    for (const x of [-1, -4000, 1001, 4000]) expect(at(x), String(x)).toBe(0);
+    for (const y of [-1, 601]) expect(at(990, y), String(y)).toBe(0);
+  });
+});
 
 describe("the shooter's sounds", () => {
   const RATE = 24_000;

@@ -30,7 +30,7 @@ import { world } from "../game/world.ts";
 import { type ArenaConn, openArena, refreshMe } from "../net.ts";
 import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
-import { bindKeys, catchMouse, controls, release, takeKeys, turnAtEdge } from "./keys.ts";
+import { bindKeys, catchMouse, controls, dropMouse, release, takeKeys, turnAtEdge } from "./keys.ts";
 import { type Hands, live } from "./live.ts";
 import { Head, heightOf } from "./look.ts";
 import { type Ghost, Others } from "./others.ts";
@@ -311,7 +311,10 @@ export function pause(): void {
 /** From the pause menu's button. */
 export async function resume(): Promise<void> {
   if (!stage || fps.get().mode !== "play") return;
-  if (fps.get().loose) return fps.set({ paused: false });
+  if (fps.get().loose) {
+    void catchMouse(stage);
+    return fps.set({ paused: false });
+  }
   // Right after Escape a browser says no for a second or so: ask again until it doesn't.
   for (let i = 0; i < 4; i++) {
     if (await catchMouse(stage)) return fps.set({ paused: false });
@@ -798,7 +801,13 @@ export function startFps(host: HTMLElement): void {
     },
   });
   document.addEventListener("pointerlockchange", () => {
-    if (document.pointerLockElement === host) hasCaught = true;
+    if (document.pointerLockElement === host) {
+      // A yes can come late: to a loose mouse, or to somebody back in the town, who needs theirs.
+      if (fps.get().mode !== "play") return document.exitPointerLock();
+      hasCaught = true;
+      dropMouse();
+      fps.set({ loose: false });
+    }
     // Escape lets go of the mouse without a word to the page: that is the pause menu.
     else if (fps.get().mode === "play" && !fps.get().loose) pause();
   });

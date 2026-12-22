@@ -1,7 +1,8 @@
 /**
  * Mouse and keys in the shooter. While you play it hears them before the town does and keeps them; typing, and
- * whatever the browser wants for itself, goes by. The mouse is caught (pointer lock) as you go in; where a window
- * can't do that, moving it over the picture turns you, and it goes on turning at the edges.
+ * whatever the browser wants for itself, goes by. The mouse is caught (pointer lock) as you go in. Where a window says
+ * no (the Mac app's always does), it is loose: moving it over the picture turns you, holding it at an edge goes on
+ * turning, out of the window it does nothing, and every click asks for it again.
  */
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { PITCH_MAX, roundAngle } from "@tokenmaxxing/core/fps/fighter.ts";
@@ -65,6 +66,8 @@ export const controls: Controls = { keys: 0, yaw: 0, pitch: 0, slot: 0 };
 /** Bits seen down since the last tick was made: a tap between two ticks still counts. */
 let tapped = 0;
 let edge = 0;
+/** Where the loose mouse was last seen. */
+let lastAt: { x: number; y: number } | null = null;
 let wheel = 0;
 
 /** What is down for this tick. */
@@ -77,7 +80,23 @@ export function takeKeys(): number {
 export function release(): void {
   controls.keys = 0;
   tapped = 0;
+  dropMouse();
+}
+
+/** The loose mouse is gone, out of the window or caught: it turns nobody, and where it was says nothing. */
+export function dropMouse(): void {
   edge = 0;
+  lastAt = null;
+}
+
+/**
+ * How hard a loose mouse on (x, y) of a `width` × `height` window goes on turning you: -1 at its left edge, 1 at its
+ * right. With a button held it is still heard of outside the window, where it is 0.
+ */
+export function edgeAt(x: number, y: number, width: number, height: number): number {
+  if (x < 0 || x > width || y < 0 || y > height) return 0;
+  const at = x / width;
+  return at < EDGE ? (at - EDGE) / EDGE : at > 1 - EDGE ? (at - 1 + EDGE) / EDGE : 0;
 }
 
 const press = (bit: number): void => {
@@ -161,7 +180,6 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
     if (bit) letGo(bit);
   });
 
-  let downAt: { x: number; y: number } | null = null;
   on<PointerEvent>(window, "pointermove", (e) => {
     if (!hooks.active() || fps.get().mode !== "play") return;
     const { loose } = fps.get();
@@ -171,15 +189,19 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
         look(e.movementX, e.movementY, hooks.zoom());
       return;
     }
-    if (downAt) look(e.clientX - downAt.x, e.clientY - downAt.y, hooks.zoom());
-    downAt = { x: e.clientX, y: e.clientY };
-    const x = e.clientX / window.innerWidth;
-    edge = x < EDGE ? (x - EDGE) / EDGE : x > 1 - EDGE ? (x - 1 + EDGE) / EDGE : 0;
+    if (lastAt) look(e.clientX - lastAt.x, e.clientY - lastAt.y, hooks.zoom());
+    lastAt = { x: e.clientX, y: e.clientY };
+    edge = edgeAt(e.clientX, e.clientY, window.innerWidth, window.innerHeight);
+  });
+  // Out of the window: no move will come to say so.
+  on<PointerEvent>(window, "pointerout", (e) => {
+    if (!e.relatedTarget) dropMouse();
   });
   on<MouseEvent>(stage, "mousedown", (e) => {
     if (!hooks.active()) return;
     keep(e);
     if (hooks.looksOn()) return hooks.next(e.button === 2 ? -1 : 1);
+    if (fps.get().loose) void catchMouse(stage);
     if (e.button === 0) press(KEY.fire);
     if (e.button !== 2) return;
     if (fps.get().settings.holdAim) press(KEY.aim);
