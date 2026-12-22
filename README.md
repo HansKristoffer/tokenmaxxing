@@ -73,8 +73,9 @@ today's tokens next to the ⚡. Choose **Open world** to step into town. The app
 </table>
 
 **🎯 FPS mode.** Pick it at the side and see the same town through your own eyes, gun in hand: Tabs against Spaces, or
-everybody against everybody in a Battle Royale. Guns and camouflage are at Arsenalet. Whoever is only out for a walk can
-watch, and can't be hit.
+everybody against everybody in a Battle Royale. When too few of you are in, bots named after famous entrepreneurs make up
+the numbers, so there is always somebody to play against. Guns and camouflage are at Arsenalet. Whoever is only out for a
+walk can watch, and can't be hit.
 
 **And more:** fish the town pond, with a saved journal and personal bests. Challenge anyone to a game in
 the square (rock-paper-scissors for founders, Liar's Dice, a typing race, or **Tokenmaxxing**: who burns

@@ -5,7 +5,9 @@
  *
  * It costs nothing while nobody plays: the loop runs from the first one in to the last one out.
  */
+import { isBot } from "@tokenmaxxing/core/bots.ts";
 import { Arena, type Outcome } from "@tokenmaxxing/core/fps/arena.ts";
+import { Bots } from "@tokenmaxxing/core/fps/bots.ts";
 import {
   GUN_IDS,
   type GunId,
@@ -95,6 +97,8 @@ function makeVars() {
     callers: new Map<string, Caller>(),
     tabs: new Map<string, Tab>(),
     arena: null as Arena | null,
+    /** Who makes up the numbers; null with `FPS_BOTS=off`. */
+    bots: process.env.FPS_BOTS === "off" ? null : new Bots(),
     town: { houses: [], props: [] } as FpsTown,
     /** What `town` was made of, to know when it changed. */
     townKey: "",
@@ -293,7 +297,8 @@ export const arena = actor({
       const { tally, arena: fight, board } = c.vars;
       const day = dayKey(Date.now());
       return board.get(day, async () => {
-        const standings = await tally.standings(c.db, day, [...(fight?.players.keys() ?? [])]);
+        const here = fight?.people.map((p) => p.info.id) ?? [];
+        const standings = await tally.standings(c.db, day, here);
         const faces = await main(c.client()).town.fpsFaces(standings.map((s) => s.id));
         return standings
           .flatMap((s) => {
@@ -378,13 +383,11 @@ function run(v: Vars): void {
   v.loop = background("arena", async () => {
     while (v.arena && v.arena.players.size > 0 && (await waitForTick(ctx.signal, SEND_MS))) {
       const now = Date.now();
-      send(v, v.arena.tick(now));
+      send(v, v.bots ? v.bots.tick(v.arena, now) : v.arena.tick(now));
       if (++v.ticks % 30 === 0) sweep(v, ctx, now);
     }
     // One more, empty: whoever is watching sees the last one go.
     if (v.arena && !ctx.signal.aborted) {
-      // With nobody in it there is no battle to come, either.
-      if (v.arena.players.size === 0 && v.arena.royale) v.arena.royale = null;
       send(v, v.arena.tick(Date.now()), true);
       tellTown(v);
     }
@@ -398,7 +401,7 @@ function run(v: Vars): void {
 
 /** About once a second: who has fallen asleep at the keys, and whether the town is still the same. */
 function sweep(v: Vars, ctx: Ctx, now: number): void {
-  for (const p of v.arena?.players.values() ?? []) {
+  for (const p of v.arena?.people ?? []) {
     // Looking on after a Battle Royale took them, there is nothing to press.
     if (now - p.stirredAt < AWAY_MS || (v.arena?.isRoyale && !p.alive)) continue;
     const { id } = p.info;
@@ -444,11 +447,12 @@ function tellTown(v: Vars): void {
     .catch((err) => console.warn(`[arena] the royale: ${String(err)}`));
 }
 
-/** What a tick did for anybody's numbers. */
+/** What a tick did for anybody's numbers. Only what is between people counts: against bots it is practice. */
 function count(v: Vars, out: Outcome, now: number): void {
   if (out.kills.length === 0 && !out.won && out.crowned === null) return;
   const day = dayKey(now);
   for (const k of out.kills) {
+    if (isBot(k.victim) || (k.killer !== null && isBot(k.killer))) continue;
     if (k.killer !== null) v.tally.add(day, k.killer, { kills: 1, heads: k.head ? 1 : 0 });
     v.tally.add(day, k.victim, { deaths: 1 });
   }

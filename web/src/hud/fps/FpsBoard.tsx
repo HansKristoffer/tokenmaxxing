@@ -10,7 +10,7 @@ import { readBoard } from "../../fps/session.ts";
 import { useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { AvatarImage, Modal } from "../ui.tsx";
-import { TEAM_COLOR } from "./teams.ts";
+import { nameOf, TEAM_COLOR } from "./teams.ts";
 
 /** While it is up it is read again this often: people go on shooting. */
 const EVERY_MS = 2000;
@@ -72,6 +72,15 @@ function Table() {
   if (!rows) return <p className="muted">{failed ?? "Counting…"}</p>;
   if (rows.length === 0) return <p className="muted">Nobody has fired a shot today. It could be you.</p>;
   const playing = new Map<number, FighterInfo>(roster.map((f) => [f.id, f]));
+  return (
+    <>
+      <BoardTable rows={rows} playing={playing} />
+      <p className="muted small">What people do to people. Bots are practice, and count for nothing here.</p>
+    </>
+  );
+}
+
+function BoardTable({ rows, playing }: { rows: BoardRow[]; playing: ReadonlyMap<number, FighterInfo> }) {
   return (
     <table>
       <thead>
@@ -138,7 +147,7 @@ export function FpsBoard() {
                 .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
                 .map((f) => (
                   <li key={f.id} className={f.alive ? "" : "dead"}>
-                    {f.name} <span>{`${f.kills} / ${f.deaths}`}</span>
+                    {nameOf(f)} <span>{`${f.kills} / ${f.deaths}`}</span>
                   </li>
                 ))}
             </ul>

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { isBot } from "@tokenmaxxing/core/bots.ts";
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { GUNS, type Slot } from "@tokenmaxxing/core/fps/guns.ts";
 import type { Royale, RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
@@ -183,4 +184,21 @@ describe("the shooter", () => {
     await a.conn.leave();
     await eventually(() => expect(news.at(-1)).toBeNull());
   });
+
+  test("somebody alone gets bots to play against, who are not on the board and go when they do", async () => {
+    const a = await gunner("fb");
+    const looker = await gunner("fw");
+    await looker.conn.watch("town");
+    await a.conn.enter([]);
+    const sides = () => a.heard.roster.map((r) => r.team);
+    await eventually(() => expect(a.heard.roster.filter((r) => isBot(r.id)).length).toBeGreaterThan(3));
+    await eventually(() => expect(sides().filter((t) => t === "tabs")).toHaveLength(sides().length / 2));
+    // They are about, for whoever walks by too.
+    await eventually(() => expect(looker.heard.ticks.at(-1)!.seen.some((s) => isBot(s.id))).toBe(true));
+    expect((await a.conn.board()).every((r) => r.id > 0)).toBe(true);
+    // The box at the side counts people.
+    expect((await looker.world.conn.join()).fps).toBe(1);
+    await a.conn.leave();
+    await eventually(() => expect(looker.heard.ticks.at(-1)!.seen).toEqual([]));
+  }, 30_000);
 });
