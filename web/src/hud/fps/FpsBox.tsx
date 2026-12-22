@@ -29,7 +29,7 @@ export function FpsBox() {
       >
         🎯 FPS mode ›<small>{n === 0 ? "nobody yet" : `${n} playing`}</small>
       </button>
-      <p className="muted small">Tabs against Spaces, all over town. Too few of you? Bots fill in.</p>
+      <p className="muted small">Tabs against Spaces. Too few of you? Bots fill in.</p>
       <div className="fps-box-buttons">
         {canPlay && (
           <button type="button" className="primary" disabled={entering} onClick={() => void enter()}>
