@@ -69,7 +69,9 @@ const drifts = (page) =>
     return sum;
   });
 
-/** In a window that keeps its mouse to itself, as the Mac app's does. `page` can't have had it caught before. */
+const cursor = () => getComputedStyle(document.querySelector("#stage canvas")).cursor;
+
+/** In a window that keeps its mouse to itself, as an older Mac app's does. `page` can't have had it caught before. */
 async function playLoose(page) {
   await run(page, () => {
     const ask = Element.prototype.requestPointerLock;
@@ -81,6 +83,7 @@ async function playLoose(page) {
     };
   });
   check("in without the mouse caught", await goIn(page));
+  check("and without a cursor", (await run(page, cursor)) === "none");
   await blind(page, true);
   const { width, height } = page.viewportSize();
   const [mid, y] = [width / 2, height / 2];
@@ -158,6 +161,24 @@ try {
   check("Tab shows the board", await until(a, () => document.querySelector(".fps-board")));
   await a.keyboard.up("Tab");
 
+  // There is a cursor to type with, and none to play with.
+  const playing = () => !!document.pointerLockElement && !window.__tm.fps.store.get().paused;
+  const typing = () => !document.pointerLockElement && document.activeElement?.ariaLabel === "Chat";
+  check("no cursor while you play", (await run(a, cursor)) === "none");
+  await a.keyboard.press("Enter");
+  check("Enter lets go of the mouse to type", await until(a, typing));
+  check(
+    "with a cursor, and no pause menu",
+    (await run(a, cursor)) === "default" && !(await run(a, () => window.__tm.fps.store.get().paused)),
+  );
+  await a.keyboard.type("wasd");
+  await a.keyboard.press("Enter");
+  check("said, it is caught again", (await until(a, playing)) && (await run(a, cursor)) === "none");
+  await a.keyboard.press("Enter");
+  await until(a, typing);
+  await a.keyboard.press("Escape");
+  check("thought better of, too", await until(a, playing));
+
   await seek(a, b.userId);
   await a.keyboard.down("KeyW");
   await a.keyboard.down("ShiftLeft");
@@ -219,6 +240,7 @@ try {
     document.exitPointerLock();
   });
   check("the mouse let go, it pauses", await until(a, () => window.__tm.fps.store.get().paused));
+  check("with a cursor for the menu", (await run(a, cursor)) === "default");
   await a.click("text=Leave the fight");
   const onFoot = () => window.__tm.fps.live.mode === "off" && window.__tm.self().state === "idle";
   check("out, and on their feet in the town", await until(a, onFoot));

@@ -1,7 +1,16 @@
 /* The shooter's HUD (`FpsHud.tsx`): the town's own ink and paper, but nothing in the way of the picture. */
 
+/* Playing, there is no cursor, caught or loose: the reticle is all that points, and nothing is there to be clicked.
+   Paused, typing or looking on, it is a plain arrow: not the town's hand, as there is nowhere to walk to. */
 html.fps #stage > canvas {
-  cursor: crosshair;
+  cursor: default;
+}
+html.fps-fight,
+html.fps-fight * {
+  cursor: none !important;
+}
+html.fps-fight .fps-hud * {
+  pointer-events: none;
 }
 
 .fps-hud {

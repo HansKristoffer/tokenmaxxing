@@ -19,10 +19,28 @@ export const until = (page, fn, arg = null, timeout = 12_000) =>
     () => false,
   );
 
+/**
+ * Catching the mouse, pretended: the small headless Chromium can't on a Mac, and all of Chromium may take the mouse of
+ * whoever runs this along with it.
+ */
+const pretendLock = (ctx) =>
+  ctx.addInitScript(() => {
+    let held = null;
+    const hold = (el) => {
+      held = el;
+      setTimeout(() => document.dispatchEvent(new Event("pointerlockchange")));
+    };
+    Object.defineProperty(document, "pointerLockElement", { get: () => held });
+    document.exitPointerLock = () => hold(null);
+    Element.prototype.requestPointerLock = async function () {
+      hold(this);
+    };
+  });
+
 export async function open(tier, name, viewport) {
   const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
   const user = await signUp(name);
-  const page = await openGame(browser, user, tier, { viewport });
+  const page = await openGame(browser, user, tier, { viewport, extra: pretendLock });
   await ready(page);
   return Object.assign(page, { browser, userId: user.userId });
 }

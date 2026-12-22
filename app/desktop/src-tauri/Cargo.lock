@@ -4717,9 +4717,11 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 name = "tokenmaxxing"
 version = "0.0.0"
 dependencies = [
+ "block2",
  "dirs 6.0.0",
  "keyring",
  "log",
+ "objc2",
  "security-framework",
  "serde",
  "serde_json",

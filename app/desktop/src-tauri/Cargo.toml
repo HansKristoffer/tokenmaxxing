@@ -32,6 +32,9 @@ tauri-plugin-clipboard-manager = "2"
 # Keep the existing macOS Keychain entry compatible with the signed Swift/Tauri apps.
 [target.'cfg(target_os = "macos")'.dependencies]
 security-framework = "3"
+# What wry is built on: its web view has to be told that the game may catch the mouse (src/mouse.rs).
+block2 = "0.6"
+objc2 = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 keyring = { version = "3.6.3", features = ["windows-native"] }

@@ -53,7 +53,7 @@ fn world_window(app: &AppHandle, path: &str) -> Result<(), String> {
     let origin = url.origin();
     let links = app.clone();
     let new_windows = app.clone();
-    WebviewWindowBuilder::new(app, WORLD, WebviewUrl::External(url))
+    let _window = WebviewWindowBuilder::new(app, WORLD, WebviewUrl::External(url))
         .title("Tokenmaxxing")
         .inner_size(1280.0, 800.0)
         .min_inner_size(720.0, 480.0)
@@ -76,6 +76,13 @@ fn world_window(app: &AppHandle, path: &str) -> Result<(), String> {
         })
         .build()
         .map_err(|e| e.to_string())?;
+    // SAFETY: Tauri hands over its live web view, on the main thread.
+    #[cfg(target_os = "macos")]
+    if let Err(e) =
+        _window.with_webview(|webview| unsafe { crate::mouse::may_be_caught(webview.inner()) })
+    {
+        log::warn!("the game can't catch the mouse: {e}");
+    }
     shown(app);
     Ok(())
 }

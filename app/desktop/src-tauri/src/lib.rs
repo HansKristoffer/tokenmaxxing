@@ -4,6 +4,8 @@
 
 mod helper;
 mod keychain;
+#[cfg(target_os = "macos")]
+mod mouse;
 mod tray;
 mod updates;
 mod world;

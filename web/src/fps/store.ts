@@ -72,7 +72,9 @@ interface FpsState {
   paused: boolean;
   /** Times Escape was pressed on the pause menu, which can't let you back in: the button that can says so. */
   nudged: number;
-  /** The mouse can't be caught here (some app windows): it steers from where it is instead. */
+  /** Typing in the chat: the mouse is let go here too, but you stand in the fight where you stood. */
+  chatting: boolean;
+  /** The mouse can't be caught here (some app windows): unseen, it steers from where it is instead. */
   loose: boolean;
   hp: number;
   alive: boolean;
@@ -114,6 +116,7 @@ let state: FpsState = {
   entering: false,
   paused: false,
   nudged: 0,
+  chatting: false,
   loose: false,
   hp: 100,
   alive: true,
@@ -160,6 +163,9 @@ export const fps = {
     fps.set({ settings });
   },
 };
+
+/** Is the mouse for turning and shooting, and nothing else? Then there is no cursor to be seen. */
+export const isFighting = (): boolean => state.mode === "play" && !state.paused && !state.chatting;
 
 export function useFps<T>(select: (s: FpsState) => T): T {
   return useSyncExternalStore(fps.subscribe, () => select(state));
