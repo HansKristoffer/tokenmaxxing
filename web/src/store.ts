@@ -1,5 +1,6 @@
 import type { CaseShopId } from "@tokenmaxxing/core/cases.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
+import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import type { GameId } from "@tokenmaxxing/core/games/types.ts";
 import type { Frame, Lobby, MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
 import type { JukeboxNow } from "@tokenmaxxing/core/jukebox.ts";
@@ -125,6 +126,8 @@ interface HudState {
   occupancy: Partial<Record<RoomId, number>>;
   /** How many are in the shooter right now. */
   fps: number;
+  /** The Battle Royale that is coming, on, or just over in it. */
+  royale: RoyaleNews | null;
   companies: CompanyInfo[];
   chat: ChatLine[];
   panel: Panel | null;
@@ -197,6 +200,7 @@ let state: HudState = {
   room: "town",
   occupancy: {},
   fps: 0,
+  royale: null,
   companies: [],
   chat: [],
   panel: null,

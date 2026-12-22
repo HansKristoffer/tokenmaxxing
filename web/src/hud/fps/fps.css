@@ -770,3 +770,76 @@ html.fps #stage > canvas {
   max-width: 100%;
   max-height: 100%;
 }
+
+/* MARK: Battle Royale */
+
+.fps-royale {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  min-width: 250px;
+  padding: 4px 18px 6px;
+  border-radius: 6px;
+  background: rgba(20, 24, 34, 0.78);
+  border-bottom: 3px solid #8d5bff;
+}
+.fps-royale strong {
+  font-size: 19px;
+}
+.fps-royale.closing span {
+  color: #d3beff;
+  font-weight: 700;
+}
+.fps-soon {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  padding: 7px 18px;
+  border-radius: 8px;
+  background: linear-gradient(rgba(90, 50, 190, 0.88), rgba(60, 34, 140, 0.88));
+  animation: drop-in 200ms var(--ease-out);
+}
+.fps-soon strong {
+  font-size: 18px;
+}
+.fps-outside {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-weight: 700;
+  background: rgba(150, 26, 20, 0.82);
+}
+.fps-crowned strong {
+  color: var(--accent);
+}
+.fps-box .row {
+  margin-top: 5px;
+}
+.fps-box .wide {
+  width: 100%;
+  margin-top: 4px;
+}
+/* Somebody is calling the town together: seen from the corner of an eye. */
+.fps-box.calling {
+  outline: 2px solid #8d5bff;
+  animation: fps-calling 1s ease-in-out infinite alternate;
+}
+@keyframes fps-calling {
+  to {
+    outline-color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fps-box.calling {
+    animation: none;
+  }
+}

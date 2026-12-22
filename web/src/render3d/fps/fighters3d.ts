@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { live } from "../../fps/live.ts";
 import type { Ghost } from "../../fps/others.ts";
+import { isRoyale } from "../../fps/session.ts";
 import { fps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { TEAM_COLOR } from "../../hud/fps/teams.ts";
@@ -295,7 +296,8 @@ export class Fighters3D {
       r.flash.scale.set(1, 1, 1.9);
     }
     r.shield.visible = g.shielded;
-    this.dress(r, live.teams.get(g.id) ?? null);
+    // In a Battle Royale nobody has a side, or a bib.
+    this.dress(r, isRoyale() ? null : (live.teams.get(g.id) ?? null));
     avatar.expression = since < 400 ? "focus" : "neutral";
     avatar.update(dt / 1000, now / 1000, g.onGround ? moved : 0);
   }
@@ -356,8 +358,10 @@ export class Fighters3D {
 
   /** Friends by name wherever they are; to those who only look on, everybody near. */
   private label(r: Rig, g: Ghost, info: FighterInfo, camera: THREE.Camera, eye: boolean): void {
-    const isFriend = live.mode === "play" && info.team === live.myTeam && g.id !== world.selfId;
-    const looksOn = live.mode !== "play";
+    const isMine = !isRoyale() && info.team === live.myTeam;
+    const isFriend = live.mode === "play" && isMine && g.id !== world.selfId;
+    // Whoever is out of it, or never was in it, may know who is who.
+    const looksOn = live.mode !== "play" || (!fps.get().alive && live.through !== world.selfId);
     const isShown = root(r).visible && (isFriend || looksOn);
     if (!isShown || (!eye && this.farFromMe(g))) {
       if (r.tag.style.display !== "none") r.tag.style.display = "none";

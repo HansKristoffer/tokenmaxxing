@@ -3,7 +3,7 @@ import { GUN_IDS, GUNS, type GunId, gunItem } from "@tokenmaxxing/core/fps/guns.
 import { CAMO_ITEMS } from "@tokenmaxxing/core/locker.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import { buyAtHatch, carry, dressed, leave, resume } from "../../fps/session.ts";
+import { buyAtHatch, callRoyale, carry, dressed, leave, resume } from "../../fps/session.ts";
 import { CROSSHAIRS, FOV, fps, useFps } from "../../fps/store.ts";
 import { useHud } from "../../store.ts";
 import { isWorn, withItem } from "../lookOps.ts";
@@ -29,6 +29,7 @@ const KEYS: [string, string][] = [
 export function FpsMenu() {
   const isShop = useFps((s) => s.atHatch || !s.alive);
   const nudged = useFps((s) => s.nudged);
+  const royale = useFps((s) => s.royale);
   return (
     <div className="fps-menu" role="dialog" aria-label={isShop ? "Arsenalet" : "Paused"}>
       <div className="fps-menu-main">
@@ -46,6 +47,17 @@ export function FpsMenu() {
         >
           ▶ Back in {isShop && <kbd>E</kbd>}
         </button>
+        {!royale && (
+          <button
+            type="button"
+            onClick={() => {
+              void callRoyale();
+              void resume();
+            }}
+          >
+            👑 Call a Battle Royale
+          </button>
+        )}
         <button type="button" onClick={leave}>
           Leave the fight
         </button>

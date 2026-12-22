@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { GUNS, type Slot } from "@tokenmaxxing/core/fps/guns.ts";
+import type { Royale, RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
 import { noStats } from "@tokenmaxxing/core/fps/stats.ts";
 import type { HitNews, KillNews, Tick, Truth } from "@tokenmaxxing/core/fps/wire.ts";
 import { type FighterInfo, readTick, writeBatch } from "@tokenmaxxing/core/fps/wire.ts";
@@ -161,5 +162,25 @@ describe("the shooter", () => {
     await a.conn.dispose();
     await admin().adminDeleteUser(a.userId);
     expect((await b.conn.board()).some((r) => r.id === a.userId)).toBe(false);
+  });
+
+  test("a Battle Royale is called from inside, once, and the whole town hears of it", async () => {
+    const a = await gunner("fr");
+    const looker = await gunner("fq");
+    const news: (RoyaleNews | null)[] = [];
+    looker.world.conn.on("royale", (r: RoyaleNews | null) => news.push(r));
+    await expect(a.conn.royale()).rejects.toThrow("play first");
+    await a.conn.enter([]);
+    const told: (Royale | null)[] = [];
+    a.conn.on("royale", (r: Royale | null) => told.push(r));
+    expect(await a.conn.royale()).toBe(true);
+    expect(await a.conn.royale()).toBe(false);
+    await eventually(() => expect(told.at(-1)).toMatchObject({ phase: "soon", by: a.userId }));
+    await eventually(() => expect(news.at(-1)).toMatchObject({ phase: "soon", by: a.name }));
+    // Whoever comes to town now hears of it too.
+    expect((await looker.world.conn.join()).royale).toMatchObject({ phase: "soon", by: a.name });
+    // The one who called it walks off, and nobody is left to have one.
+    await a.conn.leave();
+    await eventually(() => expect(news.at(-1)).toBeNull());
   });
 });

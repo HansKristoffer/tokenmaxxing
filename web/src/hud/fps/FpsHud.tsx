@@ -15,6 +15,7 @@ import { FpsMenu } from "./FpsMenu.tsx";
 import { useGunPictures } from "./pictures.ts";
 import { Radar } from "./Radar.tsx";
 import { Reticle } from "./Reticle.tsx";
+import { RoyaleBar, RoyaleOut, RoyaleOver, RoyaleSoon } from "./RoyaleHud.tsx";
 import { TEAM_COLOR } from "./teams.ts";
 
 export function FpsHud() {
@@ -25,21 +26,24 @@ export function FpsHud() {
   const isOver = useFps((s) => s.score?.phase === "over");
   const scoped = useFps((s) => s.scoped);
   const crosshair = useFps((s) => s.settings.crosshair);
+  const isRoyale = useFps((s) => s.royale !== null && s.royale.phase !== "soon");
   return (
     <div className="fps-hud" style={{ "--crosshair": crosshair } as CSSProperties}>
       {scoped && <Scope />}
       <Edges />
       <Reticle />
       <Radar />
-      <Scores />
+      {isRoyale ? <RoyaleBar /> : <Scores />}
+      <RoyaleSoon />
       <Feed />
       <Say />
       {mode === "play" ? <Mine /> : <Watching />}
       <Down />
       <Hatch />
-      <Round />
+      {isRoyale ? <RoyaleOver /> : <Round />}
+      {mode === "play" && <RoyaleOut />}
       <FpsMeter />
-      {(board || isOver) && !paused && <FpsBoard />}
+      {(board || (isOver && !isRoyale)) && !paused && <FpsBoard />}
       {paused && mode === "play" && <FpsMenu />}
       {entering && <div className="fps-entering">Lacing up your boots…</div>}
     </div>
@@ -225,20 +229,26 @@ function Down() {
   const by = useFps((s) => s.killedBy);
   const backAt = useFps((s) => s.backAt);
   const isOver = useFps((s) => s.score?.phase === "over");
+  const royale = useFps((s) => s.royale?.phase ?? "soon");
   useTicker(100, !alive && mode === "play");
-  if (alive || mode !== "play" || !by || isOver) return null;
+  if (alive || mode !== "play" || !by || (isOver && royale === "soon")) return null;
+  // In a Battle Royale the picture goes on to somebody else, and so does this.
+  if (royale !== "soon" && performance.now() - backAt > 0) return null;
   const left = Math.max(0, backAt - performance.now());
   return (
     <div className="fps-down">
       <p>
-        <Name id={by.id} /> got you{by.head ? ", right in the head" : ""}
+        {by.gun === "circle" ? "The circle" : <Name id={by.id} />} got you
+        {by.head ? ", right in the head" : ""}
       </p>
       {by.gun !== "circle" && (
         <p className="muted">
           <GunShape id={by.gun} /> {GUNS[by.gun].name} · {GUNS[by.gun].nick}
         </p>
       )}
-      <p className="small">{left > 0 ? `Back in ${(left / 1000).toFixed(1)}` : "Getting up…"}</p>
+      {royale === "soon" && (
+        <p className="small">{left > 0 ? `Back in ${(left / 1000).toFixed(1)}` : "Getting up…"}</p>
+      )}
     </div>
   );
 }
@@ -246,7 +256,8 @@ function Down() {
 /** At the gun shop's hatch; and before you own anything longer than a pistol, where that is. */
 function Hatch() {
   const isAt = useFps((s) => s.atHatch && s.alive && !s.paused);
-  const isPoor = useFps((s) => s.mode === "play" && s.alive && s.slots[0] === null);
+  // (Not in the middle of a Battle Royale: there is no time for shopping.)
+  const isPoor = useFps((s) => s.mode === "play" && s.alive && s.slots[0] === null && !s.royale);
   if (isAt)
     return (
       <p className="fps-hint">

@@ -11,6 +11,23 @@ import { eyeOf, isClear, STAGGER, TICK_RATE } from "./body.ts";
 import { aimOf, type Command, type Fighter, newFighter, PITCH_MAX, stepFighter } from "./fighter.ts";
 import { damageOf, GUNS, type GunId, type Loadout, type Zone } from "./guns.ts";
 import { canSee, castPerson, castTown, lookOf } from "./rays.ts";
+import {
+  type Circle,
+  circleAt,
+  circlesFor,
+  DROP_SHIELD_MS,
+  isOutside,
+  KIT_HP,
+  KIT_REACH,
+  KITS_A_RING,
+  kitsFor,
+  LOBBY_MS,
+  ROYALE_LEAST,
+  ROYALE_PAUSE_MS,
+  type Royale,
+  ringOf,
+  STAGES,
+} from "./royale.ts";
 import type { Solids } from "./solids.ts";
 import {
   type Batch,
@@ -93,6 +110,9 @@ export interface Player {
   past: Past[];
   /** When they last did anything. */
   stirredAt: number;
+  /** In a Battle Royale, in it from the start; and how far down the list they ended, 1 the winner. */
+  isIn: boolean;
+  place: number | null;
 }
 
 /** What one tick has for the outside. */
@@ -107,6 +127,10 @@ export interface Outcome {
   scoreChanged: boolean;
   /** A round has just been won: by whom, each of them. */
   won: number[] | null;
+  /** A Battle Royale has: by whom. */
+  crowned: number | null;
+  /** Something about the Battle Royale is new: it is sent again. */
+  royaleChanged: boolean;
 }
 
 export class Arena {
@@ -119,6 +143,13 @@ export class Arena {
   private rosterChanged = true;
   private scoreChanged = true;
   private won: number[] | null = null;
+  /** The Battle Royale that is coming, on, or just over; null, the two sides are at it as usual. */
+  royale: Royale | null = null;
+  private circles: Circle[] = [];
+  private crowned: number | null = null;
+  private royaleChanged = false;
+  private kitId = 0;
+  private bittenAt = 0;
 
   constructor(
     public solids: Solids,
@@ -179,19 +210,176 @@ export class Arena {
       deaths: 0,
       past: [],
       stirredAt: now,
+      isIn: false,
+      place: null,
     };
     this.players.set(info.id, p);
     this.revive(p, now);
     // Until their first command there is nobody at the keys yet: the picture is still on its way to them.
     p.shieldTill = now + ARRIVING_MS;
+    // Too late for this Battle Royale: they look on until the next thing.
+    if (this.isRoyale) p.alive = false;
     return p;
   }
 
   leave(id: number): Player | undefined {
     const p = this.players.get(id);
     this.players.delete(id);
-    if (p) this.rosterChanged = true;
+    if (!p) return undefined;
+    this.rosterChanged = true;
+    // Walking off is a way to lose, too.
+    if (p.isIn && p.alive) this.fallen(p);
     return p;
+  }
+
+  // MARK: Battle Royale
+
+  /** It is on, or just over: nobody has a side, and nobody comes back. */
+  get isRoyale(): boolean {
+    return this.royale !== null && this.royale.phase !== "soon";
+  }
+
+  /** `by` wants one. It begins when the rest have had time to join; false when there is one already. */
+  callRoyale(by: number, now: number): boolean {
+    if (this.royale) return false;
+    this.royale = {
+      phase: "soon",
+      by,
+      startsAt: now + LOBBY_MS,
+      ring: null,
+      kits: [],
+      alive: 0,
+      total: 0,
+      winner: null,
+      endsAt: 0,
+    };
+    this.royaleChanged = true;
+    return true;
+  }
+
+  private startRoyale(now: number): void {
+    const all = [...this.players.values()];
+    if (all.length < ROYALE_LEAST) {
+      this.royale = null;
+      this.royaleChanged = true;
+      return;
+    }
+    // Somewhere one can stand, not right by the shore: a last stand with your back to the sea is no fun.
+    const g = this.solids.ground;
+    const inland = this.spots.filter(
+      ([x, z]) => Math.min(x - g.x0, g.x1 - x) > 8 && Math.min(z - g.z0, g.z1 - z) > 8,
+    );
+    const end = this.pick(inland.length > 0 ? inland : this.spots) ?? [0, 0];
+    this.circles = circlesFor(g, end, this.random);
+    this.royale = {
+      ...this.royale!,
+      phase: "on",
+      startsAt: now,
+      ring: ringOf(this.circles, 0, now),
+      kits: [],
+      alive: all.length,
+      total: all.length,
+    };
+    this.bittenAt = now;
+    this.layKits(kitsFor(all.length), this.circles[0]!);
+    // Far from each other, as far as it goes.
+    const taken: (readonly [number, number])[] = [];
+    for (const p of all) {
+      p.isIn = true;
+      p.place = null;
+      p.kills = p.deaths = 0;
+      p.fighter = newFighter(0, 0, p.guns);
+      const spot = this.farFrom(taken);
+      taken.push(spot);
+      this.place(p, ...spot);
+      Object.assign(p, { hp: FULL_HP, alive: true, shieldTill: now + DROP_SHIELD_MS, stirredAt: now });
+    }
+    this.rosterChanged = this.royaleChanged = true;
+  }
+
+  private pick<T>(list: readonly T[]): T | undefined {
+    return list[Math.floor(this.random() * list.length)];
+  }
+
+  /** Of a few places, the one furthest from all of `taken`. */
+  private farFrom(taken: readonly (readonly [number, number])[]): readonly [number, number] {
+    let best = this.pick(this.spots) ?? [0, 0];
+    let most = -1;
+    for (let i = 0; i < SPAWN_TRIES; i++) {
+      const s = this.pick(this.spots);
+      if (!s) break;
+      const near = Math.min(...taken.map((t) => Math.hypot(t[0] - s[0], t[1] - s[1])), 99);
+      if (near > most) [most, best] = [near, s];
+    }
+    return best;
+  }
+
+  /** `n` kits somewhere inside `c`. */
+  private layKits(n: number, c: Circle): void {
+    const r = this.royale;
+    const open = this.spots.filter(([x, z]) => !isOutside({ x, z }, c));
+    for (let i = 0; i < n && r; i++) {
+      const spot = this.pick(open);
+      if (spot) r.kits.push({ id: ++this.kitId, x: spot[0], z: spot[1] });
+    }
+    this.royaleChanged = true;
+  }
+
+  /** One fewer. The last one left has won; if nobody is, it was whoever fell last. */
+  private fallen(p: Player): void {
+    const r = this.royale;
+    if (r?.phase !== "on") return;
+    const left = [...this.players.values()].filter((o) => o.isIn && o.alive && o !== p);
+    p.place = left.length + 1;
+    r.alive = left.length;
+    this.royaleChanged = true;
+    if (left.length > 1) return;
+    const winner = left[0] ?? p;
+    winner.place = 1;
+    Object.assign(r, { phase: "over", winner: winner.info.id, alive: left.length, endsAt: 0 });
+    this.crowned = winner.info.id;
+  }
+
+  /** The Battle Royale's part of a tick. */
+  private keepRoyale(now: number): void {
+    const r = this.royale;
+    if (!r) return;
+    if (r.phase === "soon") {
+      if (now >= r.startsAt) this.startRoyale(now);
+      return;
+    }
+    if (r.phase === "over") {
+      if (r.endsAt === 0) {
+        r.endsAt = now + ROYALE_PAUSE_MS;
+        this.royaleChanged = true;
+      }
+      if (now < r.endsAt) return;
+      this.royale = null;
+      this.royaleChanged = true;
+      this.startRound(now);
+      return;
+    }
+    const ring = r.ring!;
+    if (now >= ring.closedAt && ring.stage + 1 < STAGES.length) {
+      r.ring = ringOf(this.circles, ring.stage + 1, now);
+      this.layKits(KITS_A_RING, r.ring.to);
+    }
+    const alive = [...this.players.values()].filter((p) => p.isIn && p.alive);
+    for (const p of alive) {
+      const { x, z } = p.fighter.body;
+      const kit = p.hp < FULL_HP ? r.kits.find((k) => Math.hypot(k.x - x, k.z - z) < KIT_REACH) : undefined;
+      if (!kit) continue;
+      p.hp = Math.min(FULL_HP, p.hp + KIT_HP);
+      r.kits = r.kits.filter((k) => k !== kit);
+      this.royaleChanged = true;
+    }
+    // Once a second, whoever is outside.
+    if (now - this.bittenAt < 1000) return;
+    this.bittenAt += 1000;
+    const c = circleAt(r.ring!, now);
+    // The strongest last: if it takes them all at once, that is who was standing longest.
+    for (const p of alive.filter((o) => isOutside(o.fighter.body, c)).sort((a, b) => a.hp - b.hp))
+      this.hurt(p, r.ring!.bite, null, "circle", false, now, { ...p.fighter.body, y: 0 });
   }
 
   /** Other guns, from when they next come back (or at once, at the shop's hatch). */
@@ -314,7 +502,12 @@ export class Arena {
   }
 
   private areFriends(a: Player, b: Player): boolean {
-    return a.team === b.team;
+    return !this.isRoyale && a.team === b.team;
+  }
+
+  /** Nobody is hurt while the score is up. */
+  private get isPeace(): boolean {
+    return this.royale?.phase === "over" || (!this.isRoyale && this.score.phase === "over");
   }
 
   private hurt(
@@ -326,16 +519,18 @@ export class Arena {
     now: number,
     at: { x: number; y: number; z: number },
   ): void {
-    if (!victim.alive || now < victim.shieldTill || this.score.phase === "over") return;
+    if (!victim.alive || this.isPeace) return;
+    // The circle knows no shield.
+    if (by && now < victim.shieldTill) return;
     victim.hp = Math.max(0, victim.hp - damage);
     victim.hurtAt = now;
-    victim.fighter.body.stagger = STAGGER;
+    if (by) victim.fighter.body.stagger = STAGGER;
     const killed = victim.hp === 0;
     if (by) {
       const { x, z } = by.fighter.body;
       this.hits.push([by.info.id, { victim: victim.info.id, damage, head, killed, ...at }]);
       this.hurts.push([victim.info.id, { by: by.info.id, damage, hp: victim.hp, x, z }]);
-    }
+    } else this.hurts.push([victim.info.id, { by: null, damage, hp: victim.hp, x: at.x, z: at.z }]);
     if (killed) this.die(victim, by, gun, head, now);
   }
 
@@ -343,13 +538,18 @@ export class Arena {
     p.alive = false;
     p.deaths++;
     p.backAt = now + RESPAWN_MS;
-    if (by) {
-      by.kills++;
+    if (by) by.kills++;
+    this.kills.push({ killer: by?.info.id ?? null, victim: p.info.id, gun, head });
+    this.rosterChanged = true;
+    if (this.isRoyale) {
+      // What they had on them for the next one, where they fell.
+      const { x, z } = p.fighter.body;
+      this.royale?.kits.push({ id: ++this.kitId, x, z });
+      this.fallen(p);
+    } else if (by) {
       this.score = { ...this.score, [by.team]: this.score[by.team] + 1 };
       this.scoreChanged = true;
     }
-    this.kills.push({ killer: by?.info.id ?? null, victim: p.info.id, gun, head });
-    this.rosterChanged = true;
   }
 
   // MARK: Time
@@ -357,8 +557,9 @@ export class Arena {
   tick(now: number): Outcome {
     for (const p of this.players.values()) {
       this.work(p, now);
-      if (!p.alive && now >= p.backAt && this.score.phase === "play") this.revive(p, now);
-      if (p.alive && p.hp < FULL_HP && now - p.hurtAt > HEAL_AFTER_MS)
+      const isUsual = !this.isRoyale;
+      if (isUsual && !p.alive && now >= p.backAt && this.score.phase === "play") this.revive(p, now);
+      if (isUsual && p.alive && p.hp < FULL_HP && now - p.hurtAt > HEAL_AFTER_MS)
         p.hp = Math.min(FULL_HP, p.hp + (HEAL_PER_S * 33) / 1000);
       const { x, y, z, duck } = p.fighter.body;
       const t = this.momentOf(p, now);
@@ -367,7 +568,8 @@ export class Arena {
       if (!last || t > last.t) p.past.push({ t, x, y, z, duck });
       if (p.past.length > HISTORY) p.past.shift();
     }
-    this.keepScore(now);
+    this.keepRoyale(now);
+    if (!this.isRoyale) this.keepScore(now);
     const out: Outcome = {
       tick: { t: now, seen: this.seen(now), shots: this.shots },
       truths: [...this.players.values()].map((p) => [p.info.id, truthOf(p.seq, p.fighter, Math.ceil(p.hp))]),
@@ -377,8 +579,11 @@ export class Arena {
       rosterChanged: this.rosterChanged,
       scoreChanged: this.scoreChanged,
       won: this.won,
+      crowned: this.crowned,
+      royaleChanged: this.royaleChanged,
     };
-    this.won = null;
+    this.won = this.crowned = null;
+    this.royaleChanged = false;
     this.shots = [];
     this.hits = [];
     this.hurts = [];
@@ -391,14 +596,7 @@ export class Arena {
   private keepScore(now: number): void {
     const s = this.score;
     if (s.phase === "over") {
-      if (now < s.endsAt) return;
-      this.score = this.newScore(now);
-      this.scoreChanged = this.rosterChanged = true;
-      this.balance();
-      for (const p of this.players.values()) {
-        p.kills = p.deaths = 0;
-        this.revive(p, now);
-      }
+      if (now >= s.endsAt) this.startRound(now);
       return;
     }
     if (s.tabs < ROUND_KILLS && s.spaces < ROUND_KILLS && now < s.endsAt) return;
@@ -408,6 +606,19 @@ export class Arena {
     if (winner !== "draw")
       this.won = [...this.players.values()].filter((p) => p.team === winner).map((p) => p.info.id);
     this.scoreChanged = true;
+  }
+
+  /** Two even sides, nought to nought, and everybody on their feet. */
+  private startRound(now: number): void {
+    this.score = this.newScore(now);
+    this.scoreChanged = this.rosterChanged = true;
+    this.balance();
+    for (const p of this.players.values()) {
+      p.kills = p.deaths = 0;
+      p.isIn = false;
+      p.stirredAt = now;
+      this.revive(p, now);
+    }
   }
 
   /** Even sides for a new round: whoever has fewest kills goes over. */

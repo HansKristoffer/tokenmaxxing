@@ -1,7 +1,9 @@
 /** The town from above, turning with you: your side always, the others only for a moment after they fire. */
+import { circleAt } from "@tokenmaxxing/core/fps/royale.ts";
 import { useEffect, useRef } from "react";
 import { live } from "../../fps/live.ts";
-import { fpsState } from "../../fps/session.ts";
+import { fpsState, isRoyale } from "../../fps/session.ts";
+import { fps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { mapPicture } from "../Minimap.tsx";
 import { TEAM_COLOR } from "./teams.ts";
@@ -48,6 +50,28 @@ export function Radar() {
       g.drawImage(picture, map.x0, map.y0, picture.width / scale, picture.height / scale);
       g.globalAlpha = 1;
       const { heard, hatch } = fpsState();
+      const { royale, skew } = fps.get();
+      if (royale?.ring && royale.phase !== "soon") {
+        const c = circleAt(royale.ring, Date.now() + skew);
+        // Everything outside is dimmed; the next one is a thin white line.
+        g.fillStyle = "rgba(110, 60, 255, 0.42)";
+        g.beginPath();
+        g.rect(live.eye.x - REACH * 2, live.eye.z - REACH * 2, REACH * 4, REACH * 4);
+        g.arc(c.x, c.z, Math.max(0.01, c.r), 0, Math.PI * 2, true);
+        g.fill("evenodd");
+        for (const [ring, color] of [
+          [c, "#b79cff"],
+          [royale.ring.to, "#ffffff"],
+        ] as const) {
+          g.strokeStyle = color;
+          g.lineWidth = 0.45;
+          g.beginPath();
+          g.arc(ring.x, ring.z, Math.max(0.2, ring.r), 0, Math.PI * 2);
+          g.stroke();
+        }
+        g.fillStyle = "#7dffb0";
+        for (const k of royale.kits) g.fillRect(k.x - 0.6, k.z - 0.6, 1.2, 1.2);
+      }
       if (hatch) {
         // Where the guns are: at the rim when it is further off than that.
         const [dx, dz] = [hatch.x - live.eye.x, hatch.z - live.eye.z];
@@ -70,7 +94,7 @@ export function Radar() {
         const team = live.teams.get(ghost.id);
         if (!team) continue;
         const since = now - (heard.get(ghost.id) ?? Number.NEGATIVE_INFINITY);
-        const isSeen = live.mode === "watch" || team === live.myTeam;
+        const isSeen = live.mode === "watch" || (!isRoyale() && team === live.myTeam);
         if (!isSeen && since > HEARD_MS) continue;
         // Past the rim it is held at the edge.
         const [dx, dz] = [ghost.x - live.eye.x, ghost.z - live.eye.z];
@@ -79,7 +103,7 @@ export function Radar() {
         g.translate(live.eye.x + dx * k, live.eye.z + dz * k);
         g.rotate(-ghost.yaw);
         g.globalAlpha = isSeen ? 1 : 1 - since / HEARD_MS;
-        g.fillStyle = TEAM_COLOR[team];
+        g.fillStyle = isRoyale() ? "#ff5a4a" : TEAM_COLOR[team];
         g.strokeStyle = "#14181f";
         g.lineWidth = 0.35;
         g.beginPath();

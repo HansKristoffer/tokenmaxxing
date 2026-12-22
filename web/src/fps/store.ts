@@ -1,5 +1,6 @@
 /** What the shooter's HUD shows (`FpsHud.tsx`), kept apart from the town's: it changes many times a second. */
 import { type GunId, isGunId } from "@tokenmaxxing/core/fps/guns.ts";
+import type { Royale } from "@tokenmaxxing/core/fps/royale.ts";
 import type { FighterInfo, KillNews, Score } from "@tokenmaxxing/core/fps/wire.ts";
 import { clamp } from "hanzio";
 import { useSyncExternalStore } from "react";
@@ -77,7 +78,7 @@ interface FpsState {
   alive: boolean;
   /** When you come back, on the page's clock (ms). */
   backAt: number;
-  killedBy: { id: number; gun: KillNews["gun"]; head: boolean } | null;
+  killedBy: { id: number | null; gun: KillNews["gun"]; head: boolean } | null;
   gun: GunId;
   slots: readonly (GunId | null)[];
   /** At Arsenalet's hatch: guns can be bought, and changed at once. */
@@ -92,6 +93,10 @@ interface FpsState {
   spread: number;
   roster: readonly FighterInfo[];
   score: Score | null;
+  /** The Battle Royale you are waiting for, in, or looking on at. */
+  royale: Royale | null;
+  /** How far one got in it, 1 the winner; null while one is still at it, or never was. */
+  place: number | null;
   /** The server's clock less this page's, ms. */
   skew: number;
   feed: readonly FeedLine[];
@@ -125,6 +130,8 @@ let state: FpsState = {
   spread: 0,
   roster: [],
   score: null,
+  royale: null,
+  place: null,
   skew: 0,
   feed: [],
   board: false,

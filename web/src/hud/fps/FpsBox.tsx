@@ -1,10 +1,11 @@
 /** At the side, over the games: how many are at it in the town right now, and the way in. */
 import { useSyncExternalStore } from "react";
-import { enter, watch } from "../../fps/session.ts";
+import { callRoyale, enter, watch } from "../../fps/session.ts";
 import { useFps } from "../../fps/store.ts";
 import { hasWebGL2 } from "../../settings/detect.ts";
 import { graphics } from "../../settings/graphics.ts";
 import { hud, useHud } from "../../store.ts";
+import { useTicker } from "../ui.tsx";
 
 export function FpsBox() {
   const n = useHud((s) => s.fps);
@@ -13,8 +14,13 @@ export function FpsBox() {
   const can = !no3d && hasWebGL2();
   // A finger is no way to aim: a phone looks on, for now.
   const canPlay = can && !matchMedia("(hover: none)").matches;
+  const royale = useHud((s) => s.royale);
+  useTicker(500, royale?.phase === "soon");
   return (
-    <section className="panel games-box fps-box" aria-label="Shooter">
+    <section
+      className={`panel games-box fps-box${royale?.phase === "soon" ? " calling" : ""}`}
+      aria-label="Shooter"
+    >
       <button
         type="button"
         className="plaque"
@@ -36,10 +42,40 @@ export function FpsBox() {
           </button>
         )}
       </div>
+      {can && <RoyaleRow canPlay={canPlay} />}
       {!can && <p className="muted small">It needs 3D graphics, and this browser has none to give.</p>}
       {can && !canPlay && n === 0 && (
         <p className="muted small">Play it on a computer. Here you can watch.</p>
       )}
     </section>
+  );
+}
+
+/** The Battle Royale: call one, join the one that is coming, or hear how the one that is on is going. */
+function RoyaleRow({ canPlay }: { canPlay: boolean }) {
+  const royale = useHud((s) => s.royale);
+  const skew = useHud((s) => s.clockSkew);
+  const entering = useFps((s) => s.entering);
+  if (!royale)
+    return canPlay ? (
+      <button type="button" className="row" disabled={entering} onClick={() => void callRoyale()}>
+        👑 Start a Battle Royale
+      </button>
+    ) : null;
+  if (royale.phase === "over") return <p className="small">👑 {royale.by} won the Battle Royale</p>;
+  if (royale.phase === "on")
+    return <p className="small">👑 Battle Royale: {royale.alive} left. In from the next round.</p>;
+  const s = Math.max(0, Math.ceil((royale.startsAt - (Date.now() - skew)) / 1000));
+  return (
+    <>
+      <p className="small">
+        👑 {royale.by} calls a Battle Royale: <strong>{s} s</strong>
+      </p>
+      {canPlay && (
+        <button type="button" className="primary wide" disabled={entering} onClick={() => void enter()}>
+          Join it
+        </button>
+      )}
+    </>
   );
 }
