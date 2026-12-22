@@ -10,8 +10,9 @@ import {
   clockMinutes,
   PAPER,
   paperboyAt,
-  paperRides,
+  paperRound,
   cartOpen as polseOpen,
+  type Round,
   SNAIL,
   snailAt,
 } from "@tokenmaxxing/core/street.ts";
@@ -139,8 +140,8 @@ export class TownEvents {
   // The street
   private lastMinute: number | null = null;
   private readonly polseAt: [number, number];
-  private rides: ReturnType<typeof paperRides> | null = null;
-  private ridesFor: object | null = null;
+  private round: Round | null = null;
+  private roundFor: object | null = null;
 
   // The launch stand: built again only when its colours change (one provider's, or a rainbow).
   private readonly launchRoot = new THREE.Group();
@@ -629,12 +630,12 @@ export class TownEvents {
       const snail = snailAt(at);
       st.phase = snail.phase;
       st.snail = this.toWorld(snail.x, snail.y);
-      if (this.ridesFor !== world.map) {
-        this.ridesFor = world.map;
+      if (this.roundFor !== world.map) {
+        this.roundFor = world.map;
         const map = world.map;
-        this.rides = paperRides([...map.find("D"), ...map.find("I")], map.x0 + 1, map.x0 + map.width - 1);
+        this.round = paperRound(map, [...map.find("D"), ...map.find("I")]);
       }
-      const boy = minute >= PAPER.at ? paperboyAt(this.rides!, minute) : null;
+      const boy = minute >= PAPER.at ? paperboyAt(this.round!, minute) : null;
       st.boy = boy ? this.toWorld(boy.x, boy.y) : null;
       // The build finishing while you watch: confetti over the snail, once.
       if (crossed(this.lastMinute, minute, SNAIL.arrives)) {

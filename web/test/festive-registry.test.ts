@@ -1,6 +1,6 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { FESTIVE, type FestiveId } from "@tokenmaxxing/core/festive.ts";
-import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { frameAt, layerAt } from "./support.ts";
@@ -15,7 +15,7 @@ const { NPC_MODELS } = await import("../src/render3d/town/festive-npc3d.ts");
 const { Seasonal } = await import("../src/render3d/town/seasonal3d.ts");
 const { TOWN_LAYERS } = await import("../src/render3d/town/town-layers.ts");
 
-const map = townMap([plotId(-2, 0), plotId(0, 2), plotId(1, -1)]);
+const map = townMap([0, 1, 2]);
 const toWorld = (tx: number, ty: number): [number, number] => [tx - map.x0 + 1.5, ty - map.y0 + 1.5];
 const JUNE = new Date("2027-06-10T12:00:00Z");
 

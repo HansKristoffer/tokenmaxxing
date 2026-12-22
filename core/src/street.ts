@@ -3,9 +3,10 @@
  * every client sees them in the same place without the server keeping any state. The paperboy at
  * 07:00, the pølsevogn from 11 to 14, and the build snail crossing the square all day.
  */
-import { lerp, normalize, sortBy } from "hanzio";
-import { BLOCK_H } from "./maps.ts";
+import { lerp, normalize } from "hanzio";
+import { type GameMap, stepOf } from "./maps.ts";
 import { worldWall } from "./range.ts";
+import { AVENUE } from "./town-plan.ts";
 import { DIRS, type Facing } from "./world.ts";
 
 /** Minutes since midnight on the world's clock, with the seconds as a fraction (0 to 1440). */
@@ -82,45 +83,91 @@ export const snailTile = (ms: number): [number, number] => {
 /** When the paperboy sets off, and how fast he bikes (tiles a second). */
 export const PAPER = { at: 7 * 60, tilesPerSecond: 4 } as const;
 
-/** Where the paper lands for a door: on the grass just right of the path below it. */
-export const paperSpot = ([x, y]: readonly [number, number]): [number, number] => [x + 1, y + 1];
+/** Where the paper lands for a door: on the grass beside its step. */
+export const paperSpot = ([x, y]: readonly [number, number]): [number, number] => stepOf(x, y).right;
 
-/** One pass along a road, left to right: the road's row, its ends, and when it starts (minutes). */
-export interface Ride {
-  y: number;
-  from: number;
-  to: number;
-  at: number;
+/** The paperboy's round: the tiles he rides over, in order, and how far along it he passes each door. */
+export interface Round {
+  way: readonly (readonly [number, number])[];
+  /** By the door's tile, "x,y": the number of tiles ridden when he passes. */
+  passes: ReadonlyMap<string, number>;
 }
 
-/** The road under the block row that holds a door on row `y`. */
-const roadBelow = (y: number): number => (Math.floor(y / BLOCK_H) + 1) * BLOCK_H;
+/** What a bike rides on. */
+const isRoad = (ch: string): boolean => ch === "," || ch === ":";
 
 /**
- * The paperboy's round: along the road below each row of blocks that has a door, top to bottom,
- * one after the other, from `left` to `right`.
+ * The round in `map` (the town), past the step of every one of `doors`: in from the west along the avenue, always on
+ * to the nearest door left, and out the way he came. A door he can't ride to gets no paper.
  */
-export function paperRides(
+export function paperRound(
+  map: Pick<GameMap, "at" | "contains" | "width" | "x0" | "y0">,
   doors: readonly (readonly [number, number])[],
-  left: number,
-  right: number,
-): Ride[] {
-  const roads = sortBy([...new Set(doors.map(([, y]) => roadBelow(y)))]);
-  const minutes = (right - left) / PAPER.tilesPerSecond / 60;
-  return roads.map((y, i) => ({ y, from: left, to: right, at: PAPER.at + i * minutes }));
+): Round {
+  const slot = (x: number, y: number) => (y - map.y0) * map.width + (x - map.x0);
+  const start: [number, number] = [AVENUE.from, AVENUE.y];
+  const way: [number, number][] = [start];
+  const passes = new Map<string, number>();
+  const left = new Map(
+    doors.map((d) => {
+      const [x, y] = stepOf(...d).out;
+      return [slot(x, y), d] as const;
+    }),
+  );
+  const home = slot(...start);
+
+  /** Rides on from the end of the way to the nearest tile `goal` holds; the tile, or null when there is no road to one. */
+  const ride = (goal: (i: number) => boolean): number | null => {
+    const [sx, sy] = way.at(-1)!;
+    const from = slot(sx, sy);
+    const prev = new Map<number, number>([[from, -1]]);
+    const queue: [number, number][] = [[sx, sy]];
+    for (let k = 0; k < queue.length; k++) {
+      const [x, y] = queue[k]!;
+      const i = slot(x, y);
+      if (goal(i)) {
+        const back: number[] = [];
+        for (let j = i; j !== from; j = prev.get(j)!) back.push(j);
+        for (const j of back.reverse())
+          way.push([(j % map.width) + map.x0, Math.floor(j / map.width) + map.y0]);
+        return i;
+      }
+      for (const [dx, dy] of Object.values(DIRS)) {
+        const [nx, ny] = [x + dx, y + dy];
+        const j = slot(nx, ny);
+        if (prev.has(j) || !map.contains(nx, ny) || !isRoad(map.at(nx, ny))) continue;
+        prev.set(j, i);
+        queue.push([nx, ny]);
+      }
+    }
+    return null;
+  };
+
+  while (left.size > 0) {
+    const i = ride((j) => left.has(j));
+    if (i === null) break;
+    passes.set(left.get(i)!.join(","), way.length - 1);
+    left.delete(i);
+  }
+  ride((j) => j === home);
+  return { way, passes };
 }
 
-const rideMinutes = (r: Ride) => (r.to - r.from) / PAPER.tilesPerSecond / 60;
-
-/** Where the paperboy is at minute `m` of the day, or null when he isn't out. */
-export function paperboyAt(rides: readonly Ride[], m: number): { x: number; y: number } | null {
-  const r = rides.find((r) => m >= r.at && m < r.at + rideMinutes(r));
-  return r ? { x: r.from + (m - r.at) * PAPER.tilesPerSecond * 60, y: r.y } : null;
+/** Where the paperboy is at minute `m` of the day and which way he looks, or null when he isn't out. */
+export function paperboyAt(round: Round, m: number): { x: number; y: number; right: boolean } | null {
+  const along = (m - PAPER.at) * PAPER.tilesPerSecond * 60;
+  const i = Math.floor(along);
+  const [a, b] = [round.way[i], round.way[i + 1]];
+  if (!a || !b) return null;
+  // Up and down a lane he keeps looking the way he last turned.
+  let turn = i;
+  while (turn > 0 && round.way[turn]![0] === round.way[turn + 1]![0]) turn--;
+  const right = round.way[turn + 1]![0] >= round.way[turn]![0];
+  return { x: lerp(a[0], b[0], along - i), y: lerp(a[1], b[1], along - i), right };
 }
 
 /** When the paper for a door lands: as the paperboy passes it. Null if his round never comes by. */
-export function deliveredAt(rides: readonly Ride[], door: readonly [number, number]): number | null {
-  const [x] = paperSpot(door);
-  const r = rides.find((r) => r.y === roadBelow(door[1]));
-  return r ? r.at + Math.max(0, x - r.from) / PAPER.tilesPerSecond / 60 : null;
+export function deliveredAt(round: Round, door: readonly [number, number]): number | null {
+  const tiles = round.passes.get(door.join(","));
+  return tiles === undefined ? null : PAPER.at + tiles / PAPER.tilesPerSecond / 60;
 }

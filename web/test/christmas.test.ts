@@ -1,7 +1,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { GIFT_TILES, ORNAMENTS, TREE } from "@tokenmaxxing/core/christmas.ts";
 import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
-import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
@@ -14,7 +14,7 @@ const { blocksChristmas, christmasInteract, drawChristmas } = await import("../s
 const { world } = await import("../src/game/world.ts");
 const { hud } = await import("../src/store.ts");
 
-const map = townMap([plotId(-2, 0), plotId(0, 2), plotId(1, -1)]);
+const map = townMap([0, 1, 2]);
 /** The evening of the 22nd (Copenhagen is an hour ahead), and midsummer. */
 const DEC22 = new Date("2026-12-22T17:00:00Z");
 const JUNE = new Date("2027-06-10T12:00:00Z");

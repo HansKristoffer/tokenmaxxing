@@ -812,8 +812,8 @@ export function setLeafKeep(k: number): void {
 export const leafKeep = (): number => keep;
 
 /** The side of a patch of ground whose plants of a kind are one draw, in world units; the small ones' are wider. */
-const PATCH = 20;
-const SMALL_PATCH = 32;
+const PATCH = 14;
+const SMALL_PATCH = 28;
 /** A layer no camera draws. */
 const UNSEEN_LAYER = 10;
 const SMALL = new Set<PlantKind>(["bush", "bloom", "bed", "sill", "hedge", "birch", "apple"]);

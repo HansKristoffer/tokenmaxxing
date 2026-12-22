@@ -1,5 +1,6 @@
 import { doorSteps } from "@tokenmaxxing/core/halloween.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
+import { frontOf } from "@tokenmaxxing/core/maps.ts";
 import {
   batAt,
   batCount,
@@ -152,7 +153,9 @@ export class HalloweenTown3d extends Seasonal<Built> {
         // The web hangs from the corner: its middle is half its size in and down from it.
         const web = new THREE.PlaneGeometry(WEB.size, WEB.size);
         if (side > 0) web.scale(-1, 1, 1);
-        web.translate(x + side * (WEB.dx - WEB.size / 2), WEB.y - WEB.size / 2, z + WEB.dz);
+        web.translate(side * (WEB.dx - WEB.size / 2), WEB.y - WEB.size / 2, WEB.dz);
+        if (frontOf(...door) === "right") web.rotateY(Math.PI / 2);
+        web.translate(x, 0, z);
         webs.push(web);
       }
     }

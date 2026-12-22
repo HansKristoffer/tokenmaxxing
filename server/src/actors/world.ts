@@ -585,6 +585,13 @@ export const world = actor({
       for (const p of seed.players) upsert(v.state, p, v);
       v.state.seeded = true;
     }
+    // Where each company stands is `town`'s too: a release that moves the houses moves them there (`movePlots`).
+    const sites = new Map(seed.companies.map((co) => [String(co.id), co.plot]));
+    for (const [id, co] of Object.entries(v.state.companies)) {
+      const site = sites.get(id);
+      if (site === undefined) delete v.state.companies[id];
+      else co.plot = site;
+    }
     v.state.offices = seed.offices;
     v.plots = await loadPlots(c.db);
     v.graves = stonesOf(v.plots);
@@ -603,6 +610,12 @@ export const world = actor({
     // `seed` is every floor: what was here before sleeping (a drop whose call failed, say) goes.
     for (const room of DROPS.keys()) setDrops(room, []);
     for (const d of seed.drops) lay(ctx, d);
+    // What lies where a house stands since the last start goes back to whoever dropped it.
+    const buried = liftMisplaced(ctx, "town");
+    if (buried.length > 0)
+      void main(c.client())
+        .town.returnDrops(buried)
+        .catch((err) => console.warn(`[drops] return: ${String(err)}`));
     // The table is gone with the last actor: whoever the town still has seated gets their stack back.
     await main(c.client())
       .town.pokerRelease()

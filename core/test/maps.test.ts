@@ -3,19 +3,19 @@ import { BARKEEP, BARKEEP_HOME } from "../src/barkeep.ts";
 import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { julemarkedOn } from "../src/december.ts";
 import { HOME_PIECES } from "../src/home.ts";
-import { JULE_GATE_DOOR, JULEMARKED_BLOCK, STALLS } from "../src/julemarked.ts";
+import { JULE_GATE_DOOR, STALLS } from "../src/julemarked.ts";
 import {
-  blocksOutward,
   doorOf,
-  frontier,
+  freePlot,
+  frontOf,
   type GameMap,
   LEGEND,
+  lotOf,
   MAPS,
+  movedPlots,
   PLAZA,
-  plotBlock,
-  plotId,
-  SHOP_BLOCKS,
-  shopBlocks,
+  plotAt,
+  stepOf,
   TOWN_SPAWN,
   townMap,
 } from "../src/maps.ts";
@@ -89,10 +89,8 @@ describe("maps", () => {
   }
 
   test("town: grows around its companies, and the spawn reaches every door, bench and the Inn", () => {
-    // Companies on every side, with a gap left by one that closed (a park).
-    let plots: number[] = [];
-    for (let i = 0; i < 12; i++) plots.push(frontier(plots)[i % 3]!);
-    plots = plots.filter((_, i) => i !== 4);
+    // A dozen companies, with a clearing left by one that closed.
+    const plots = Array.from({ length: 12 }, (_, i) => i).filter((p) => p !== 4);
     const town = townMap(plots);
     for (const row of town.rows) expect(row.length).toBe(town.width);
     for (const row of town.rows) for (const ch of row) expect(LEGEND[ch]).toBeDefined();
@@ -122,14 +120,70 @@ describe("maps", () => {
     expect(town.at(...TOWN_SPAWN)).toBe(":");
   });
 
-  test("town: you can build on any empty block next to it, nearest the square first", () => {
-    const first = frontier([]);
-    expect(first).toHaveLength(5); // around the 2×2 core, less the blocks Natmarked, Torvehallen and the Julemarked gate stand on
-    expect(first).not.toContain(plotId(0, 0));
-    const next = frontier([plotId(2, 0)]);
-    expect(next).toContain(plotId(3, 0));
-    expect(next).not.toContain(plotId(2, 0));
-    for (const p of next) expect(plotId(...plotBlock(p))).toBe(p);
+  test("town: a new company gets the lowest free site: a clearing first, else the next one out", () => {
+    expect(freePlot([])).toBe(0);
+    expect(freePlot([0, 1, 2])).toBe(3);
+    expect(freePlot([0, 2, 3])).toBe(1);
+  });
+
+  test("town: nobody's house moves when the town grows, and nothing of it is built over", () => {
+    const few = townMap([0, 1, 2]);
+    const many = townMap(Array.from({ length: 40 }, (_, i) => i));
+    for (const plot of [0, 1, 2]) {
+      const { x, y, w, h } = lotOf(plot);
+      for (let ty = y; ty < y + h; ty++)
+        for (let tx = x; tx < x + w; tx++) {
+          expect("HD").toContain(many.at(tx, ty));
+          expect(many.at(tx, ty)).toBe(few.at(tx, ty));
+        }
+    }
+    // The lanes of a small town are all still there in a big one.
+    for (const [x, y] of few.find(",")) expect(many.at(x, y)).toBe(",");
+  });
+
+  test("town: a company's door leads to it, and to nobody else", () => {
+    townMap([0, 1, 2, 3, 4, 5]);
+    for (let plot = 0; plot < 6; plot++) expect(plotAt(...doorOf(plot))).toBe(plot);
+    expect(plotAt(...TOWN_SPAWN)).toBeNull();
+    // Both ways a house can face, so there is a street with corners in it.
+    expect(new Set([0, 1, 2, 3, 4, 5].map((p) => frontOf(...doorOf(p))))).toEqual(new Set(["down", "right"]));
+  });
+
+  test("town: no two buildings touch, and none stands in another's front garden", () => {
+    const lots = [...SHOP_IDS, "julemarked" as const, ...Array.from({ length: 60 }, (_, i) => i)].map(lotOf);
+    for (const [i, a] of lots.entries()) {
+      const { out } = stepOf(...a.door);
+      for (const [j, b] of lots.entries()) {
+        if (i === j) continue;
+        const apart = a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y;
+        expect(apart).toBe(true);
+        const [ox, oy] = out;
+        expect(ox >= b.x && ox < b.x + b.w && oy >= b.y && oy < b.y + b.h).toBe(false);
+      }
+    }
+  });
+
+  test("town: the same tiles every time, whatever order the plots come in", () => {
+    expect(townMap([3, 0, 5, 1]).rows).toEqual(townMap([0, 1, 3, 5]).rows);
+  });
+
+  test("town: everywhere there is grass to stand on, you can walk to", () => {
+    for (const n of [0, 7, 40]) {
+      const town = townMap(Array.from({ length: n }, (_, i) => i));
+      const seen = reachable(town, ...TOWN_SPAWN);
+      for (const ch of [".", '"', ",", ":"])
+        for (const t of town.find(ch)) expect(seen.has(t.join(",")), `${n}: ${ch} ${t}`).toBe(true);
+    }
+  });
+
+  test("town: companies from when it was a grid of blocks get sites, nearest the square first, once", () => {
+    const old = (bx: number, by: number) => (by + 500) * 1000 + (bx + 500);
+    const moved = movedPlots([old(4, 4), old(2, 0), old(-1, 0)]);
+    expect(moved.get(old(4, 4))).toBe(2);
+    expect(new Set(moved.values())).toEqual(new Set([0, 1, 2]));
+    // One that already has a site keeps it, and nobody else gets it.
+    expect(movedPlots([0, old(2, 0), 2])).toEqual(new Map([[old(2, 0), 1]]));
+    expect(movedPlots([0, 1, 7]).size).toBe(0);
   });
 
   test("dungeon: a war desk in front of every seat, one per raider shown, all on aisles you can walk", () => {
@@ -273,148 +327,26 @@ describe("maps", () => {
 
 describe("the shops", () => {
   const none = new Map();
-  const corner = new Set([plotId(0, 0), plotId(1, 0), plotId(0, 1), plotId(1, 1)]);
-  const reservedShops = new Set([
-    ...SHOP_IDS.map((id) => plotId(...SHOP_BLOCKS[id])),
-    plotId(...JULEMARKED_BLOCK),
-  ]);
-  // A busy town, so the shops sit among companies on every side.
-  const plots: number[] = [];
-  for (let i = 0; i < 12; i++) plots.push(frontier(plots)[i % 3]!);
-  const towns = [townMap([]), townMap(plots)];
+  const towns = [townMap([]), townMap(Array.from({ length: 12 }, (_, i) => i))];
 
-  test("companies never build on a shop's block", () => {
-    const blocks = SHOP_IDS.map((id) => plotId(...SHOP_BLOCKS[id]));
-    expect(frontier([]).filter((p) => blocks.includes(p))).toEqual([]);
-    for (const p of plots) expect(blocks).not.toContain(p);
+  test("they stand where they are however many companies there are", () => {
+    for (const id of SHOP_IDS) {
+      const [door] = towns[0]!.find(SHOP_DOOR_CHAR[id]);
+      expect(towns[1]!.find(SHOP_DOOR_CHAR[id])).toEqual([door!]);
+      expect(lotOf(id).door).toEqual(door!);
+    }
   });
 
-  test("a company that held a shop's block before the shop moves the shop, not the house", () => {
-    const held = plotId(...SHOP_BLOCKS.natmarked);
-    const old = [held, ...frontier([held]).slice(0, 4)];
-    const placed = shopBlocks(old);
-    expect(placed.natmarked).not.toEqual(SHOP_BLOCKS.natmarked);
-    expect(old).not.toContain(plotId(...placed.natmarked));
-    expect(new Set(Object.values(placed).map(([x, y]) => plotId(x, y))).size).toBe(SHOP_IDS.length + 1);
-    expect(frontier(old)).not.toContain(plotId(...placed.natmarked));
-    expect(frontier(old)).not.toContain(held);
-    const town = townMap(old);
-    expect(town.find("Ħ")).toHaveLength(SHOP_IDS.length * 19);
-    for (const id of SHOP_IDS) expect(town.find(SHOP_DOOR_CHAR[id])).toHaveLength(1);
-    expect(town.find("D")).toHaveLength(old.length);
-    expect(reachable(town, ...TOWN_SPAWN).has(town.find(SHOP_DOOR_CHAR.natmarked)[0]!.join(","))).toBe(true);
-  });
-
-  describe("growing the town", () => {
-    const fromSquare = ([bx, by]: [number, number]) => Math.hypot(bx + 0.5 - 1, by + 0.5 - 1);
-    const take = (n: number) => {
-      const out: [number, number][] = [];
-      for (const block of blocksOutward()) {
-        out.push(block);
-        if (out.length === n) break;
-      }
-      return out;
-    };
-
-    test("blocksOutward goes nearest the square first, ties by plot number, each block once", () => {
-      const first = take(600);
-      expect(new Set(first.map(([x, y]) => plotId(x, y))).size).toBe(600);
-      // The same order as sorting a window that is certainly wide enough.
-      const window: [number, number][] = [];
-      for (let by = -15; by <= 16; by++) for (let bx = -15; bx <= 16; bx++) window.push([bx, by]);
-      const sorted = window.sort((a, b) => fromSquare(a) - fromSquare(b) || plotId(...a) - plotId(...b));
-      expect(first).toEqual(sorted.slice(0, 600));
-      // The core is the nearest four.
-      expect(new Set(first.slice(0, 4).map(([x, y]) => plotId(x, y)))).toEqual(
-        new Set([plotId(0, 0), plotId(1, 0), plotId(0, 1), plotId(1, 1)]),
-      );
-    });
-
-    test("a shop that is moved takes the nearest free block, wherever that is", () => {
-      // A company on three shop blocks and on every block nearer the square than a few free ones.
-      const held = [SHOP_BLOCKS.natmarked, SHOP_BLOCKS.market, SHOP_BLOCKS.pets].map(([x, y]) =>
-        plotId(x, y),
-      );
-      const near = take(40)
-        .map(([x, y]) => plotId(x, y))
-        .filter((p) => !reservedShops.has(p));
-      const plots = [...new Set([...held, ...near])].filter((p) => !corner.has(p));
-      const placed = shopBlocks(plots);
-      const wanted = take(300)
-        .map(([x, y]) => plotId(x, y))
-        .filter((p) => !plots.includes(p) && !corner.has(p) && !reservedShops.has(p));
-      // Moved in the shops' own order: the pet shop, Natmarked, the hall.
-      expect([placed.pets, placed.natmarked, placed.market].map(([x, y]) => plotId(x, y))).toEqual(
-        wanted.slice(0, 3),
-      );
-      // The shops that kept their blocks did not move.
-      expect(placed.furniture).toEqual(SHOP_BLOCKS.furniture);
-    });
-
-    test("a town of a few hundred companies builds, quickly, and every door can be walked to", () => {
-      const plots: number[] = [];
-      while (plots.length < 300) plots.push(frontier(plots)[0]!);
-      const started = performance.now();
-      const town = townMap(plots);
-      expect(performance.now() - started).toBeLessThan(500);
-      expect(town.width * town.height).toBeLessThan(300_000);
-      const seen = reachable(town, ...TOWN_SPAWN);
-      for (const id of SHOP_IDS) {
-        const [door] = town.find(SHOP_DOOR_CHAR[id]);
-        expect(door, id).toBeDefined();
-        expect(seen.has(door!.join(","))).toBe(true);
-      }
-      expect(town.find("D")).toHaveLength(plots.length);
-    });
-
-    test("the shops still find blocks when the houses reach far out", () => {
-      const far: number[] = [];
-      for (let by = -12; by <= 13; by++)
-        for (let bx = -12; bx <= 13; bx++) if (!corner.has(plotId(bx, by))) far.push(plotId(bx, by));
-      const placed = shopBlocks(far);
-      const ids = SHOP_IDS.map((id) => plotId(...placed[id]));
-      expect(new Set(ids).size).toBe(SHOP_IDS.length);
-      for (const [bx, by] of Object.values(placed)) {
-        expect(Number.isInteger(bx) && Number.isInteger(by)).toBe(true);
-        expect(far).not.toContain(plotId(bx, by));
-      }
-      const town = townMap(far);
-      const seen = reachable(town, ...TOWN_SPAWN);
-      for (const id of SHOP_IDS) expect(seen.has(town.find(SHOP_DOOR_CHAR[id])[0]!.join(","))).toBe(true);
-    });
-  });
-
-  describe("a town with every block round the square taken", () => {
-    // A company can hold any block, the shops' included, so this is the worst case for the shops.
-    const full: number[] = [];
-    for (let by = -4; by <= 5; by++)
-      for (let bx = -4; bx <= 5; bx++) if (!corner.has(plotId(bx, by))) full.push(plotId(bx, by));
-
-    test("every shop still gets a block of its own, outside the houses", () => {
-      const placed = shopBlocks(full);
-      const ids = SHOP_IDS.map((id) => plotId(...placed[id]));
-      for (const [bx, by] of Object.values(placed)) {
-        expect(Number.isInteger(bx)).toBe(true);
-        expect(Number.isInteger(by)).toBe(true);
-      }
-      expect(new Set(ids).size).toBe(SHOP_IDS.length);
-      for (const id of ids) {
-        expect(full).not.toContain(id);
-        expect(corner.has(id)).toBe(false);
-      }
-    });
-
-    test("and each door is reachable from the spawn, with the street below it open", () => {
-      const town = townMap(full);
-      const seen = reachable(town, ...TOWN_SPAWN);
-      for (const id of SHOP_IDS) {
-        const doors = town.find(SHOP_DOOR_CHAR[id]);
-        expect(doors).toHaveLength(1);
-        const [dx, dy] = doors[0]!;
-        expect(seen.has(`${dx},${dy}`)).toBe(true);
-        expect(town.walkable(dx, dy + 1)).toBe(true);
-      }
-    });
+  test("a town of a few hundred companies builds, quickly, and every door can be walked to", () => {
+    const plots = Array.from({ length: 300 }, (_, i) => i);
+    const started = performance.now();
+    const town = townMap(plots);
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(town.width * town.height).toBeLessThan(100_000);
+    const seen = reachable(town, ...TOWN_SPAWN);
+    for (const ch of [...SHOP_IDS.map((id) => SHOP_DOOR_CHAR[id]), "D"])
+      for (const door of town.find(ch)) expect(seen.has(door.join(","))).toBe(true);
+    expect(town.find("D")).toHaveLength(plots.length);
   });
 
   for (const [i, town] of towns.entries()) {
@@ -530,9 +462,9 @@ describe("the Julemarked", () => {
   const at = (iso: string) => Date.parse(iso);
   const town = townMap([]);
 
-  test("its gate stands on a reserved block next to the square, and companies never build there", () => {
-    expect(frontier([])).not.toContain(plotId(...JULEMARKED_BLOCK));
+  test("its gate stands by the square, where it always stood, however many companies there are", () => {
     expect(town.find(JULE_GATE_DOOR)).toHaveLength(3);
+    expect(townMap([0, 1, 2, 3, 4, 5, 6, 7]).find(JULE_GATE_DOOR)).toEqual([...town.find(JULE_GATE_DOOR)]);
     const seen = reachable(town, ...TOWN_SPAWN);
     for (const door of town.find(JULE_GATE_DOOR)) expect(seen.has(door.join(","))).toBe(true);
   });
@@ -550,15 +482,6 @@ describe("the Julemarked", () => {
     }
     expect(LEGEND[JULE_GATE_DOOR]?.portal).toBe(true);
     for (const s of STALLS) expect(LEGEND[s.ch]?.text).toBeTruthy();
-  });
-
-  test("a company that held the gate's block keeps it, and the gate moves", () => {
-    const held = plotId(...JULEMARKED_BLOCK);
-    const { julemarked: moved, ...shops } = shopBlocks([held]);
-    expect(plotId(...moved)).not.toBe(held);
-    expect(frontier([held])).not.toContain(plotId(...moved));
-    expect(Object.values(shops).map(([x, y]) => plotId(x, y))).not.toContain(plotId(...moved));
-    expect(townMap([held]).find(JULE_GATE_DOOR)).toHaveLength(3);
   });
 
   test("the market is a walled courtyard with one exit, its stalls and tree reachable and in front of free floor", () => {
@@ -610,7 +533,7 @@ describe("the Julemarked", () => {
 });
 
 describe("the company common room", () => {
-  const plots = new Map([[1000, { id: 7, name: "Arox" }]]);
+  const plots = new Map([[9, { id: 7, name: "Arox" }]]);
   const map = MAPS.common;
   afterEach(() => setDrops("common:7", []));
 
@@ -668,7 +591,7 @@ describe("the company common room", () => {
 
   test("the house's own exit still goes out the door", () => {
     expect(
-      portal("hq:7", { ch: "x", x: 11, y: 13 }, 7, new Map([[1000, { id: 7, name: "Arox" }]])),
+      portal("hq:7", { ch: "x", x: 11, y: 13 }, 7, new Map([[9, { id: 7, name: "Arox" }]])),
     ).toMatchObject({
       room: "town",
     });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { BARKEEP } from "../src/barkeep.ts";
 import { BOTS, type BotDef, BUSY_CROWD, chase, EMPTY_CROWD, lineFor, toCoffee, wander } from "../src/bots.ts";
 import { MAX_LEVEL } from "../src/format.ts";
-import { MAPS, type MapId, plotId, townMap } from "../src/maps.ts";
+import { MAPS, type MapId, townMap } from "../src/maps.ts";
 import { worldClock } from "../src/range.ts";
 import { SHOPKEEPERS } from "../src/shopkeepers.ts";
 import { shopOfRoom } from "../src/shoprooms.ts";
@@ -24,7 +24,7 @@ describe("bots", () => {
   });
 
   test("wanders over walkable tiles only", () => {
-    const town = townMap([plotId(2, 0)]);
+    const town = townMap([0]);
     let walks = 0;
     for (let i = 0; i < 200; i++) {
       const path = wander(town, 9, 5);
@@ -41,7 +41,7 @@ describe("bots", () => {
   });
 
   test("chases someone and stops next to them", () => {
-    const town = townMap([plotId(2, 0)]);
+    const town = townMap([0]);
     let [x, y] = [9, 5];
     const [tx, ty] = [9, 12];
     for (let dir = chase(town, x, y, tx, ty); dir; dir = chase(town, x, y, tx, ty)) {

@@ -2,12 +2,12 @@ import { auraOf } from "@tokenmaxxing/core/dances.ts";
 import { effectiveDesk } from "@tokenmaxxing/core/desks.ts";
 import { compact } from "@tokenmaxxing/core/format.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { BLOCK_W } from "@tokenmaxxing/core/maps.ts";
 import { sideways, tilesOf, turnAt, withPieces } from "@tokenmaxxing/core/office.ts";
 import { petOutfit } from "@tokenmaxxing/core/pets.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import type { Weather } from "@tokenmaxxing/core/sky.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
+import { CAMPFIRE, STREET_LAMP } from "@tokenmaxxing/core/town-tiles.ts";
 import {
   baseMap,
   type CompanyInfo,
@@ -301,7 +301,8 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
       const o = objectAt(map, x, y);
       const ch = map.at(x, y);
       if (o) {
-        if (outdoors && ch === "L") lamps.push([x * TILE + TILE / 2, y * TILE - 11]);
+        if (outdoors && (ch === "L" || ch === STREET_LAMP || ch === CAMPFIRE))
+          lamps.push([x * TILE + TILE / 2, y * TILE - (ch === CAMPFIRE ? -4 : 11)]);
         if (outdoors && ch === "T") trees.push([x * TILE + o.dx, y * TILE + o.dy]);
         // Upside down or turned the other way: each tile mirrored about the piece's middle (a piece lying down its
         // column has no sideways art: it is drawn as it is at its top tile).
@@ -344,9 +345,10 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     const company = b.plot === null ? null : companyOnPlot(b.plot);
     if (b.plot !== null && !company) continue; // the town catches up with a company closing
     const tier = company ? houseTier(company.topTokens30d ?? company.tokens30d, company.members) : 0;
-    // A cellar hatch (tier 0) is already open; every other building's door swings, seen or not.
-    const swing = !company || tier > 0 ? doorSwing(b.x + 3, b.y + b.h - 1, now, spots) : 0;
-    const plan = company ? house(tier, company.brand) : null;
+    // A cellar hatch (tier 0) is already open, and a door round the corner is out of sight; the rest swing.
+    const swings = b.front === "down" && (!company || tier > 0);
+    const swing = swings ? doorSwing(...b.door, now, spots) : 0;
+    const plan = company ? house(tier, company.brand, b.front) : null;
     const sprite = plan?.canvas ?? inn();
     const left = b.x * TILE;
     const bottom = (b.y + b.h) * TILE;
@@ -354,7 +356,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     const inside = company ? (world.houses[company.id] ?? []) : [];
     // Nothing of it on screen, its sign and name chips included (they can be wider than it): skip it.
     const cx = left + (b.w * TILE) / 2;
-    const wide = Math.max((BLOCK_W - 0.5) * TILE * scale, inside.length ? chipsWidth(g, inside, dpr) : 0);
+    const wide = Math.max(SIGN_TILES * TILE * scale, inside.length ? chipsWidth(g, inside, dpr) : 0);
     const from = Math.min(left, cx - wide / 2 / scale);
     const to = Math.max(left + sprite.width, cx + wide / 2 / scale);
     const above = (21 * dpr) / scale;
@@ -400,7 +402,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     const text = company ? `🏢 ${company.name} · ${compact(company.todayTokens)} today` : "🛏 The Tavern";
     labels.push(() => {
       const y = sy - 6 * dpr;
-      const { w, h } = sign(g, sx, y, text, dpr, company !== null, (BLOCK_W - 0.5) * TILE * scale);
+      const { w, h } = sign(g, sx, y, text, dpr, company !== null, SIGN_TILES * TILE * scale);
       if (company) signHits.push({ x: sx - w / 2, y: y - h, w, h, id: company.id });
     });
     if (inside.length) labels.push(() => chips(g, sx, sy + 4 * dpr, inside, dpr));
@@ -576,6 +578,9 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   }
   for (const l of labels) l();
 }
+
+/** The widest a building's sign gets, in tiles: any wider and it lies over the neighbour's. */
+const SIGN_TILES = 9;
 
 /** The season's kind of a town sprite: a tree, a bush, or none (`seasons.ts`). */
 function plantOf(ch: string): Plant | null {

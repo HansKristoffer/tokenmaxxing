@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { LEGEND, MAPS, SHOP_BLOCKS, townMap } from "../src/maps.ts";
+import { LEGEND, lotOf, MAPS, townMap } from "../src/maps.ts";
 import { GREETINGS, SHOPKEEPERS } from "../src/shopkeepers.ts";
 import {
   displayTab,
@@ -23,7 +23,7 @@ describe("Natmarked, the case shop, is registered like every other shop", () => 
     expect(MAPS["shop-natmarked"].name).toBe("Natmarked");
     expect(SHOP_SELLS.natmarked.length).toBeGreaterThan(0);
     expect(SHOP_TABS.natmarked).toEqual(["case"]);
-    expect(SHOP_BLOCKS.natmarked).toBeDefined();
+    expect(lotOf("natmarked")).toBeDefined();
     expect(GREETINGS.natmarked.length).toBeGreaterThan(0);
   });
 

@@ -1,4 +1,4 @@
-import { plotId, setTown } from "@tokenmaxxing/core/maps.ts";
+import { setTown } from "@tokenmaxxing/core/maps.ts";
 import { doorsFor, setHq, setOffice } from "@tokenmaxxing/core/office.ts";
 import { SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
 import { TROPHIES, type Trophy } from "@tokenmaxxing/core/trophies.ts";
@@ -51,7 +51,7 @@ const SAMPLE_COMPANIES: readonly CompanyInfo[] = [
   company(
     1,
     "Nightshift Labs",
-    plotId(2, 0),
+    0,
     4,
     400e9,
     brand("#3f7a78", "#f6ecd6", "#d4a93a", "#1f2a3c", "N", "#d4a93a"),
@@ -59,27 +59,19 @@ const SAMPLE_COMPANIES: readonly CompanyInfo[] = [
   company(
     2,
     "Pixel Forge",
-    plotId(2, 1),
+    1,
     6,
     150e9,
     brand("#4f8fe0", "#fbf4e6", "#8a6d3b", "#ffffff", "P", "#4f8fe0"),
     3,
   ),
-  company(
-    3,
-    "Rubber Duck",
-    plotId(-1, 0),
-    3,
-    30e9,
-    brand("#e25d5d", "#ffffff", "#3b62a8", "#f5d14a", "D", "#e25d5d"),
-    1,
-  ),
-  company(4, "Solo", plotId(-1, 1), 1, 3e9, null),
-  company(5, "Hobby Hackers", plotId(0, 2), 5, 1e9, null),
+  company(3, "Rubber Duck", 2, 3, 30e9, brand("#e25d5d", "#ffffff", "#3b62a8", "#f5d14a", "D", "#e25d5d"), 1),
+  company(4, "Solo", 3, 1, 3e9, null),
+  company(5, "Hobby Hackers", 4, 5, 1e9, null),
   company(
     6,
     "Cellar Dwellers",
-    plotId(3, 0),
+    5,
     9,
     0.2e9,
     brand("#7a5a9a", "#d49c67", "#5b3fbf", "#e4f5fd", "C", "#5b3fbf"),

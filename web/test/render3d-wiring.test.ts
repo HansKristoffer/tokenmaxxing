@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { MAPS, SHOP_BLOCKS } from "@tokenmaxxing/core/maps.ts";
+import { lotOf, MAPS } from "@tokenmaxxing/core/maps.ts";
 import { withPieces } from "@tokenmaxxing/core/office.ts";
 import { SHOP_BODY_CHAR, SHOP_DOOR_CHAR, SHOP_IDS } from "@tokenmaxxing/core/shoprooms.ts";
 import { placedIn } from "../src/render3d/furniture/placed.ts";
@@ -16,19 +16,14 @@ beforeAll(async () => {
 test("the 3D town is the core map: each shop's front and door stand where the game's town has them", () => {
   const t = town.buildTown3d([]);
   for (const id of SHOP_IDS) {
-    const [bx, by] = SHOP_BLOCKS[id];
-    const door = [bx * 10 + 5, by * 9 + 6];
-    expect(t.map.at(door[0]!, door[1]!)).toBe(SHOP_DOOR_CHAR[id]);
-    expect(t.map.at(door[0]! - 2, door[1]!)).toBe(SHOP_BODY_CHAR);
+    const { door } = lotOf(id);
+    expect(t.map.at(...door)).toBe(SHOP_DOOR_CHAR[id]);
+    expect(t.map.at(door[0] - 2, door[1])).toBe(SHOP_BODY_CHAR);
     const d = t.doors.find((q) => q.id === `shop:${id}`);
-    expect(d?.tile).toEqual(door as [number, number]);
+    expect(d?.tile).toEqual([...door]);
   }
-  // The 3D map and the game's are one: not a tile differs, but the arcade park (3D only): its door, its path and the lawn.
-  const core = MAPS.town;
-  const differing = t.map.rows.flatMap((row, y) =>
-    [...row].filter((ch, x) => ch !== core.at(x + t.map.x0, y + t.map.y0)),
-  );
-  expect(differing.every((ch) => ".A,".includes(ch))).toBe(true);
+  // The 3D map and the game's are one: not a tile differs.
+  expect(t.map.rows).toEqual(MAPS.town.rows);
 });
 
 test("a company house's furniture is read off the map, a wide piece once", () => {

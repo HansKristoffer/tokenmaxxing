@@ -10,7 +10,7 @@ import type { Seat, Spot } from "./games/gather.ts";
 import type { BoardRow, GameId } from "./games/types.ts";
 import { JULE_GATE_DOOR } from "./julemarked.ts";
 import { LOOT_COUNT, LOOT_FIRST } from "./loot.ts";
-import { blockOf, doorOf, type GameMap, LEGEND, MAPS, plotId, TOWN_SPAWN } from "./maps.ts";
+import { doorOf, type GameMap, LEGEND, MAPS, plotAt, stepOf, TOWN_SPAWN } from "./maps.ts";
 import {
   canHang,
   type Door,
@@ -711,7 +711,7 @@ export function roomEntry(room: RoomId, ch = "x"): Place {
  * The town tile of a door: a plot's, the Inn's, the dungeon's, the Julemarked gate's or a shop's. Undefined
  * when the map has none.
  */
-function townDoorOf(plot: Parameters<typeof outsideDoor>[0]): [number, number] | undefined {
+function townDoorOf(plot: Parameters<typeof outsideDoor>[0]): readonly [number, number] | undefined {
   if (plot === "inn") return MAPS.town.find("I")[0];
   if (plot === "dungeon") return MAPS.town.find("G")[0];
   if (plot === "julemarked") {
@@ -726,9 +726,10 @@ function townDoorOf(plot: Parameters<typeof outsideDoor>[0]): [number, number] |
 /** Just outside a town door (a company's plot, the Inn, or the dungeon's gate), facing away from it. */
 export function outsideDoor(plot: number | "inn" | "dungeon" | "julemarked" | ShopId): Place {
   const door = townDoorOf(plot);
-  // A shop whose block a company holds has no door: back to the square.
+  // No such door in town: back to the square.
   if (!door) return townSpawn();
-  return { room: "town", x: door[0], y: door[1] + 1, facing: "down" };
+  const [x, y] = stepOf(...door).out;
+  return { room: "town", x, y, facing: x > door[0] ? "right" : "down" };
 }
 
 /**
@@ -765,7 +766,7 @@ export function portal(
         : { notice: "🎄 The Julemarked gate is shut. The market is open from J-dag to 26 December." };
     const shop = SHOP_IDS.find((id) => SHOP_DOOR_CHAR[id] === door.ch);
     if (shop) return roomEntry(SHOP_ROOM[shop]);
-    const holder = plots.get(plotId(...blockOf(door.x, door.y)));
+    const holder = plots.get(plotAt(door.x, door.y) ?? -1);
     if (!holder) return { notice: "Nobody lives here any more." };
     if (holder.id !== companyId) return { notice: `🔒 ${holder.name}'s house. Members only.` };
     return roomEntry(`hq:${holder.id}`);

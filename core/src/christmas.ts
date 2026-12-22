@@ -8,7 +8,8 @@
  * trunk and Knud (`blocksTile`).
  */
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
-import { FESTIVE_DOORS, type GameMap } from "./maps.ts";
+import { FESTIVE_DOORS, frontOf, type GameMap, stepOf } from "./maps.ts";
+import type { Front } from "./town-plan.ts";
 
 /** The tree, on the square's paving south of the fountain: it blocks its own tile. */
 export const TREE = { x: 10, y: 12 } as const;
@@ -125,6 +126,8 @@ export interface DoorSpot {
   inn: boolean;
   /** Which kind of door: the 3D buildings sit differently to their door tile. */
   kind: "inn" | "company" | "shop";
+  /** Which way it faces: the wreath hangs on the outside of it. */
+  front: Front;
 }
 
 /** Where the wreaths hang: each door in `map` (the town). */
@@ -135,6 +138,7 @@ export function wreathSpots(map: GameMap): DoorSpot[] {
       y,
       inn: ch === "I",
       kind: kindOfDoor(ch),
+      front: frontOf(x, y),
     })),
   );
 }
@@ -159,18 +163,16 @@ export interface NisseSpot {
 }
 
 /**
- * Where the small nisser sit: on the grass beside the path below each door (to its right, else its left: the
- * pumpkins take the left, the morning paper the right of the lower row), with a bowl of risalamande. Only on
- * grass, so never in a path.
+ * Where the small nisser sit: on the grass beside each doorstep (to its right, else its left), with a bowl of
+ * risalamande. Only on grass, so never in a path.
  */
 export function nisseSpots(map: GameMap): NisseSpot[] {
   const out: NisseSpot[] = [];
   for (const ch of FESTIVE_DOORS) {
     for (const [x, y] of map.find(ch)) {
-      const right = map.at(x + 1, y + 1) === ".";
-      const left = map.at(x - 1, y + 1) === ".";
-      if (right) out.push({ x: x + 1, y: y + 1, facing: "left" });
-      else if (left) out.push({ x: x - 1, y: y + 1, facing: "right" });
+      const { left, right } = stepOf(x, y);
+      const spot = [right, left].find((s) => map.at(...s) === ".");
+      if (spot) out.push({ x: spot[0], y: spot[1], facing: spot[0] > x ? "left" : "right" });
     }
   }
   return out;

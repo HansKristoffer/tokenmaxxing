@@ -1,5 +1,5 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { plotId, townMap } from "@tokenmaxxing/core/maps.ts";
+import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { EXTRA_STONES, GERDA, HAUNTS } from "@tokenmaxxing/core/spooky.ts";
 import type * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -13,7 +13,7 @@ const { graphics } = await import("../src/settings/graphics.ts");
 
 const NIGHT = new Date("2026-10-31T20:00:00Z");
 const JUNE = new Date("2027-06-10T12:00:00Z");
-const map = townMap([plotId(-2, 0), plotId(0, 2)]);
+const map = townMap([0, 1]);
 const toWorld = (tx: number, ty: number): [number, number] => [tx + 0.5, ty + 0.5];
 
 afterEach(() => setSystemTime());

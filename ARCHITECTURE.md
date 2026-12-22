@@ -289,6 +289,25 @@ server's origin filled in) fetches the binary for the OS and CPU and checks it a
 `SHA256SUMS`. Your own card lists your computers and removes them (`web/src/hud/Computers.tsx`); only the app's
 window can make a link code.
 
+## The town's layout
+
+The square with the Tavern, the pond and the mill is drawn by hand (`CORE` in `core/src/town-tiles.ts`) and never moves:
+ten holidays, the snail, the race and the market stand on its tiles. Everything round it the town places by itself.
+
+- **`town-plan.ts` puts the buildings down** one at a time, each on the nearest ground to the square it fits on, and
+  treads a lane from its door to the nearest one. The shops and the Julemarked gate go first, then the companies by the
+  number of their site. A site looks only at the sites before it, so the server and every client work out the same town
+  from the same plots, and nobody's house moves when somebody joins.
+- **A company's plot (`companies.plot`) is its site's number**, given by the town (`freePlot`) and kept for good: a
+  company that closes leaves a clearing, which the next new one gets. Plots from when the town was a grid of blocks are
+  turned into sites once, by `movePlots` in `town/schema.ts`.
+- **Houses face south or east** (`Front`): both fronts show from the default camera. Ask `stepOf(x, y)` for the tile
+  outside a door and the two beside it; never assume it is the one below. 2D draws an east-facing house from its gable
+  end (`sideHouse` in `web/src/art/buildings.ts`), 3D turns the model.
+- **`town-tiles.ts` fills in the rest:** woods, meadows, hedges, boulders, low walls, lamps, by where a tile is and what
+  is near it. No tree grows between a building and the camera (`VIEW_CLEAR`), and grass that scenery has shut in is
+  planted over, so nothing can lie where nobody can walk.
+
 ## Rules worth knowing before a change
 
 - **Look indices and item ids are persisted** (looks and bags). Each catalog has its own index range (listed at

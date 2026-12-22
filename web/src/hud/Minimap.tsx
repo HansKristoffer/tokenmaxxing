@@ -1,4 +1,5 @@
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
+import { BOULDER, STONE_WALL } from "@tokenmaxxing/core/town-tiles.ts";
 import { mapOf } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { C } from "../art/palette.ts";
@@ -19,6 +20,9 @@ const COLORS: Record<string, string> = {
   ",": C.path,
   ":": C.plaza,
   F: C.waterLight,
+  [BOULDER]: C.stone,
+  [STONE_WALL]: C.stone,
+  Ħ: C.woodLight,
   W: C.wallTop,
   _: C.floor,
   "=": C.rug,

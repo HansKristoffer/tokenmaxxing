@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { COSTUMES } from "../src/costumes.ts";
 import { GRAVES } from "../src/graveyard.ts";
 import { doorSteps, pumpkinSpots } from "../src/halloween.ts";
-import { blockOf, MAPS, plotId, townMap } from "../src/maps.ts";
+import { MAPS, townMap } from "../src/maps.ts";
 import {
   batAt,
   batCount,
@@ -20,6 +20,7 @@ import {
   treatAt,
   treatSays,
 } from "../src/spooky.ts";
+import { SQUARE } from "../src/town-plan.ts";
 
 const town = MAPS.town;
 
@@ -31,16 +32,16 @@ describe("where the Halloween things stand", () => {
     for (const c of CANDY_SPOTS) expect(town.at(Math.floor(c.x), Math.floor(c.y))).toBe(".");
   });
 
-  test("all of it is in the core, so a company's house never covers it (Gerda was inside one at -3,5)", () => {
-    const ring = [-1, 0, 1, 2].flatMap((bx) => [-1, 0, 1, 2].map((by) => plotId(bx, by)));
-    const full = townMap(ring);
+  test("all of it is on the square's own ground, so a company's house never covers it (Gerda was inside one at -3,5)", () => {
+    const full = townMap(Array.from({ length: 16 }, (_, i) => i));
     for (const [x, y] of [
       [GERDA_TILE.x, GERDA_TILE.y],
       [CAULDRON.x, CAULDRON.y],
       ...EXTRA_STONES.map((s) => [s.x, s.y]),
     ]) {
-      const [bx, by] = blockOf(x!, y!);
-      expect(bx >= 0 && bx <= 1 && by >= 0 && by <= 1).toBe(true);
+      expect(x! >= SQUARE.x && x! < SQUARE.x + SQUARE.w && y! >= SQUARE.y && y! < SQUARE.y + SQUARE.h).toBe(
+        true,
+      );
       expect(full.at(x!, y!)).toBe(".");
     }
   });
@@ -92,7 +93,7 @@ describe("where the Halloween things stand", () => {
 
 describe("trick-or-treat", () => {
   test("every doorstep has a door tile and a pumpkin on grass", () => {
-    const map = townMap([plotId(-2, 0), plotId(0, 2)]);
+    const map = townMap([0, 1]);
     const steps = doorSteps(map);
     expect(steps.length).toBeGreaterThan(5);
     for (const s of steps) expect(map.at(s.x, s.y)).toBe(".");

@@ -6,18 +6,28 @@
  */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import {
-  BLOCK_H,
-  BLOCK_W,
-  blockOf,
-  CORE_BLOCKS,
-  PLAZA,
-  plotId,
-  TOWN_SPAWN,
-} from "@tokenmaxxing/core/maps.ts";
+import { frontOf, PLAZA, plotAt, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
-import { CART, SNAIL } from "@tokenmaxxing/core/street.ts";
+import {
+  CART,
+  deliveredAt,
+  PAPER,
+  paperboyAt,
+  paperRound,
+  paperSpot,
+  SNAIL,
+} from "@tokenmaxxing/core/street.ts";
+import { type Front, inWoods } from "@tokenmaxxing/core/town-plan.ts";
+import {
+  BOULDER,
+  CAMPFIRE,
+  LOG_SEAT,
+  SHELTER,
+  STONE_WALL,
+  STREET_LAMP,
+  WOODPILE,
+} from "@tokenmaxxing/core/town-tiles.ts";
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
 import { houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
@@ -87,6 +97,7 @@ import {
   type StarCounter,
   starCounter,
 } from "./town3d-props.ts";
+import { boulder, campfire, logSeat, shelter, stoneWall, woodpile } from "./wild3d.ts";
 import { type Windmill, windmill } from "./windmill3d.ts";
 
 export { MARGIN };
@@ -105,6 +116,8 @@ interface TownDoor {
   /** The tile you step on to go through, and its middle in world units (x, z). */
   tile: [number, number];
   at: [number, number];
+  /** Which way it faces. */
+  front: Front;
 }
 
 interface TownSpots {
@@ -157,8 +170,27 @@ function hedgeColour(look: SeasonLook): string {
   return `#${c.getHexString()}`;
 }
 
+const SIDES = [
+  [0, 1],
+  [1, 0],
+  [-1, 0],
+  [0, -1],
+] as const;
+
 /** The town's trees, picked by tile: two in six blossom in spring, two are evergreen. */
 const SPECIES: Species[] = ["round", "cherry", "pine", "oak", "apple", "pine"];
+/** What seeds itself where nobody gardens: spruce, with beech and birch among them. An oak costs three spruces. */
+const WILD: Species[] = ["pine", "round", "pine", "pine", "round", "pine", "round", "pine"];
+/** Tiles from the nearest lane or house at which a tree is a wild one. */
+const WILD_FROM = 3;
+
+/** Out of reach of any garden: no house, lane or paving within `WILD_FROM` tiles. */
+function isWild(map: TownMap, tx: number, ty: number): boolean {
+  for (let dy = -WILD_FROM; dy <= WILD_FROM; dy++)
+    for (let dx = -WILD_FROM; dx <= WILD_FROM; dx++)
+      if (",:HĦD".includes(map.at(tx + dx, ty + dy))) return false;
+  return true;
+}
 
 /** Aarhus's wall clock, in minutes since midnight (`?clock=HH:MM` moves it). */
 function aarhusMinutes(): number {
@@ -202,11 +234,10 @@ function paintedSlab(map: TownMap, width: number, depth: number) {
 export function buildTown3d(companies: readonly Company[]): Town3d {
   const map = townMap(companies.map((c) => c.plot));
 
-  // The shops stand where the game's town has them (`shopBlocks`): the map already has each 5x4 front (`Ħ`)
-  // with its door tile (5, 6 in its block) and the path down to the road.
-  const shopSlots: { id: ShopId; bx: number; by: number }[] = SHOP_IDS.flatMap((id) => {
+  // The shops stand where the game's town has them: the map has each 5x4 front (`Ħ`) with its door tile.
+  const shopSlots: { id: ShopId; door: [number, number] }[] = SHOP_IDS.flatMap((id) => {
     const door = map.find(SHOP_DOOR_CHAR[id])[0];
-    return door ? [{ id, bx: Math.floor(door[0] / BLOCK_W), by: Math.floor(door[1] / BLOCK_H) }] : [];
+    return door ? [{ id, door }] : [];
   });
   const width = map.width + MARGIN * 2;
   const depth = map.height + MARGIN * 2;
@@ -218,12 +249,6 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     Math.floor(z) + map.y0 - MARGIN,
   ];
 
-  // The street in front of each shop door stays clear of trees, so the storefront shows.
-  const clearOf = (x: number, z: number): boolean =>
-    shopSlots.some((q) => {
-      const [cx, cz] = toWorld(q.bx * BLOCK_W + 5, q.by * BLOCK_H + 6);
-      return x - cx > -3.2 && x - cx < 7 && z > cz + 1.6;
-    });
   const g = new THREE.Group();
   // High and Ultra stand the town on an island (`terrain3d.ts`). Medium keeps the light one: a painted slab.
   const island = geometryDetail() ? new Island(map) : null;
@@ -295,15 +320,15 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       const surface: Surface = surfaceAt(map, tx, ty);
       switch (ch) {
         case "T": {
-          if (clearOf(cx, cz)) break;
           if (surface === "plaza") {
             // One kind all along the square, so the row reads as planted: cherries, in blossom every spring.
             add(treePlanter(), cx, cz);
             tree("cherry", Math.floor(r * 1e6), 1, cx, cz, TREE_PLANTER_H);
             break;
           }
+          const kinds = border || inWoods(tx, ty) || isWild(map, tx, ty) ? WILD : SPECIES;
           tree(
-            SPECIES[Math.floor(hash(tx, ty, 3) * SPECIES.length)]!,
+            kinds[Math.floor(hash(tx, ty, 3) * kinds.length)]!,
             Math.floor(r * 1e6),
             (border ? 1.1 : 1) + hash(tx, ty, 4) * 0.3,
             cx + (r - 0.5) * 0.5,
@@ -322,6 +347,54 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
         case "L":
           shade(cx, cz, 0.62);
           add(lanternPillar(), cx, cz);
+          break;
+        case STREET_LAMP: {
+          // Its arm reaches out over the lane it stands by.
+          const [dx, dz] = SIDES.find(([a, b]) => map.at(tx + a, ty + b) === ",") ?? [0, 1];
+          const lamp = streetLamp();
+          stripLights(lamp);
+          add(lamp, cx, cz, Math.atan2(dx, dz));
+          break;
+        }
+        case BOULDER:
+          shade(cx, cz, 0.86);
+          add(boulder(Math.floor(r * 1e6)), cx, cz);
+          break;
+        case STONE_WALL: {
+          const joins = {
+            left: map.at(tx - 1, ty) === ch,
+            right: map.at(tx + 1, ty) === ch,
+            up: map.at(tx, ty - 1) === ch,
+            down: map.at(tx, ty + 1) === ch,
+          };
+          const upright = joins.up || joins.down;
+          shade(cx, cz, upright ? 0.4 : 0.8, upright ? 0.8 : 0.4);
+          add(stoneWall(Math.floor(r * 1e6), joins), cx, cz);
+          break;
+        }
+        case WOODPILE: {
+          const alongZ = map.at(tx, ty - 1) === ch || map.at(tx, ty + 1) === ch;
+          shade(cx, cz, 0.8);
+          add(woodpile(Math.floor(r * 1e6), alongZ), cx, cz);
+          break;
+        }
+        case CAMPFIRE:
+          shade(cx, cz, 0.6);
+          add(campfire(), cx, cz);
+          break;
+        case LOG_SEAT: {
+          // Drawn up to the fire.
+          const [fx, fy] = map.find(CAMPFIRE)[0] ?? [tx, ty + 1];
+          const turn = Math.atan2(fx - tx, fy - ty);
+          shade(cx, cz, 0.6);
+          add(logSeat(turn), cx, cz);
+          seats.push({ at: [cx, cz], y: 0.3, turn });
+          break;
+        }
+        case SHELTER:
+          if (map.at(tx - 1, ty) === ch) break;
+          shade(cx + 1, cz, 1.9, 0.9);
+          add(shelter(), cx + 1, cz);
           break;
         case "B": {
           // Benches face the fountain square-on, along whichever axis it lies further.
@@ -356,7 +429,14 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
         case "G":
           shade(cx, cz + 0.25, 1.26, 0.78);
           add(dungeonGate(), cx, cz + 0.25);
-          doors.push({ id: "dungeon", kind: "dungeon", label: "Raid dungeon", tile: [tx, ty], at: [cx, cz] });
+          doors.push({
+            id: "dungeon",
+            kind: "dungeon",
+            label: "Raid dungeon",
+            tile: [tx, ty],
+            at: [cx, cz],
+            front: "down",
+          });
           break;
         case '"':
           // A bed in the paving is planted thick, in rows.
@@ -586,12 +666,12 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       const ring = Math.min(cx, cy, width - 1 - cx, depth - 1 - cy);
       if (ring >= MARGIN) continue;
       if (rnd() < 0.5 + ring * 0.15) continue;
-      const species = SPECIES[Math.floor(rnd() * SPECIES.length)]!;
+      const species = WILD[Math.floor(rnd() * WILD.length)]!;
       const seed = Math.floor(rnd() * 1e6);
       const size = 1 + rnd() * 0.4;
       const tx = cx + 0.5 + (rnd() - 0.5) * 0.6;
       const tz = cy + 0.5 + (rnd() - 0.5) * 0.6;
-      if (!clearOf(tx, tz)) tree(species, seed, size, tx, tz);
+      tree(species, seed, size, tx, tz);
     }
   }
 
@@ -603,25 +683,39 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     add(tavernBuilding(), cx, wz(iy) + 0.4);
     footprints.push([cx - 3.5, wz(iy) - 2.95, cx + 3.5, wz(iy) + 0.5]);
     shade(cx, wz(iy) - 0.9, 4.8, 2.45);
-    doors.push({ id: "inn", kind: "inn", label: "The Tavern", tile: [ix, iy], at: toWorld(ix, iy) });
+    doors.push({
+      id: "inn",
+      kind: "inn",
+      label: "The Tavern",
+      tile: [ix, iy],
+      at: toWorld(ix, iy),
+      front: "down",
+    });
   }
 
   // Company houses, on tile D.
   for (const [dx, dy] of map.find("D")) {
-    const plot = plotId(...blockOf(dx, dy));
+    const plot = plotAt(dx, dy);
+    if (plot === null) continue;
     const c = byPlot.get(plot);
+    const front = frontOf(dx, dy);
     const tier = c ? houseTier(c.topTokens30d ?? c.tokens30d, c.members) : 0;
     const model = companyHouse(tier, c?.name ?? "Vacant", c?.brand ?? null);
-    const [cx] = toWorld(dx, dy);
-    add(model, cx, wz(dy) + 0.25);
+    const [cx, cz] = toWorld(dx, dy);
+    // Its front wall stands a quarter of a tile in on its door's own row, or column.
     const foot = houseFootprint(tier);
-    footprints.push([
-      cx - foot.w / 2,
-      wz(dy) + 0.25 - foot.d - 0.05,
-      cx + foot.w / 2,
-      wz(dy) + 0.25 + foot.front,
-    ]);
-    shade(cx, wz(dy) - 1, tier >= 4 ? 4.75 : 3.6, 2.4);
+    const [deep, wide] = [foot.d + 0.05, foot.w / 2];
+    if (front === "down") {
+      const wall = wz(dy) + 0.25;
+      add(model, cx, wall);
+      footprints.push([cx - wide, wall - deep, cx + wide, wall + foot.front]);
+      shade(cx, wz(dy) - 1, tier >= 4 ? 4.75 : 3.6, 2.4);
+    } else {
+      const wall = wx(dx) + 0.25;
+      add(model, wall, cz, Math.PI / 2);
+      footprints.push([wall - deep, cz - wide, wall + foot.front, cz + wide]);
+      shade(wx(dx) - 1, cz, 2.4, tier >= 4 ? 4.75 : 3.6);
+    }
     houses.set(plot, model);
     doors.push({
       id: `hq:${plot}`,
@@ -631,19 +725,19 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       companyId: c?.id,
       tile: [dx, dy],
       at: toWorld(dx, dy),
+      front,
     });
-    // The morning paper's spot, on the grass right of the path below.
+    // The morning paper's spot, on the grass beside the step.
     const paper = paperRoll();
     paper.visible = false;
     paper.userData.door = [dx, dy];
-    add(paper, wx(dx + 1) + 0.5, wz(dy + 1) + 0.5, 0.5);
+    add(paper, ...toWorld(...paperSpot([dx, dy])), 0.5);
     papers.push(paper);
   }
 
   // The shops, on tiles ƒ ç ß π.
   for (const slot of shopSlots) {
-    const dx = slot.bx * BLOCK_W + 5;
-    const dy = slot.by * BLOCK_H + 6;
+    const [dx, dy] = slot.door;
     const [cx] = toWorld(dx, dy);
     add(SHOP_SPECS[slot.id].exterior(), cx, wz(dy) + 0.95);
     footprints.push([cx - 2.55, wz(dy) - 3.1, cx + 2.55, wz(dy) + 1.2]);
@@ -654,6 +748,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       shop: slot.id,
       tile: [dx, dy],
       at: toWorld(dx, dy),
+      front: "down",
     });
   }
 
@@ -671,18 +766,8 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       label: "Julemarked",
       tile: [gx, gy],
       at: toWorld(gx, gy),
+      front: "down",
     });
-  }
-
-  // Street lamps at every lot and park corner.
-  for (let by = Math.floor(map.y0 / BLOCK_H); by * BLOCK_H < map.y0 + map.height; by++) {
-    for (let bx = Math.floor(map.x0 / BLOCK_W); bx * BLOCK_W < map.x0 + map.width; bx++) {
-      if (CORE_BLOCKS.some(([cx, cy]) => cx === bx && cy === by)) continue;
-      if (!map.contains(bx * BLOCK_W + 1, by * BLOCK_H + 1)) continue;
-      const lamp = streetLamp();
-      stripLights(lamp);
-      add(lamp, wx(bx * BLOCK_W) + 0.5, wz(by * BLOCK_H + 1) + 0.5, Math.PI);
-    }
   }
 
   // Street life: the cart, the snail, the goal flag and the paperboy, all on the clock.
@@ -696,11 +781,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
   bike.visible = false;
   g.add(bike);
   let clock = aarhusMinutes;
-  const rides = rideList(
-    doors.filter((d) => d.kind === "hq").map((d) => d.tile),
-    map.x0,
-    map.x0 + map.width,
-  );
+  const round = paperRound(map, [...map.find("D"), ...map.find("I")]);
   let lastOpen: boolean | null = null;
   ticks.push((t) => {
     const minutes = clock();
@@ -713,18 +794,19 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     const p = Math.min(1, Math.max(0, (minutes - SNAIL.leaves) / (SNAIL.arrives - SNAIL.leaves)));
     snail.position.set(wx(SNAIL.from + (SNAIL.to - SNAIL.from) * p) + 0.5, 0, wz(SNAIL.y) + 0.5);
     snail.inch(t);
-    // The paperboy.
-    const ride = rides.find((r) => minutes >= r.at && minutes < r.at + (r.to - r.from) / 4 / 60);
-    bike.visible = !!ride;
-    if (ride) {
-      bike.position.set(wx(ride.from + (minutes - ride.at) * 4 * 60) + 0.5, 0, wz(ride.y) + 0.5);
+    // The paperboy, turned the way he rides.
+    const boy = minutes >= PAPER.at ? paperboyAt(round, minutes) : null;
+    bike.visible = !!boy;
+    if (boy) {
+      const [bx, bz] = toWorld(boy.x, boy.y);
+      const [ox, oz] = [bx - bike.position.x, bz - bike.position.z];
+      if (Math.abs(ox) + Math.abs(oz) > 1e-4) bike.rotation.y = -Math.atan2(oz, ox);
+      bike.position.set(bx, 0, bz);
       bike.pedal(t);
     }
     for (const paper of papers) {
-      const [dx, dy] = paper.userData.door as [number, number];
-      const road = (Math.floor(dy / BLOCK_H) + 1) * BLOCK_H;
-      const r = rides.find((q) => q.y === road);
-      paper.visible = !!r && minutes >= r.at + Math.max(0, dx + 1 - r.from) / 4 / 60;
+      const at = deliveredAt(round, paper.userData.door as [number, number]);
+      paper.visible = at !== null && minutes >= at;
     }
   });
 
@@ -732,14 +814,14 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     // Woods out by the coast: clumps, thinning towards the beach, with bushes at their hems.
     const wood = seeded(21);
     const taken: [number, number][] = [];
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < 600; i++) {
       const [x, z] = [wood() * (width + 12) - 6, wood() * (depth + 12) - 6];
       const [species, size, roll] = [wood(), wood(), wood()];
       const out = Math.max(MARGIN - x, x - (width - MARGIN), MARGIN - z, z - (depth - MARGIN));
       const s = island.shore(x, z);
       if (out < 0.35 || s < TURF_ENDS + 0.5) continue;
       const thick = drift(x * 0.17, z * 0.17, 9) + 0.18 - out * 0.05;
-      if (thick < 0 || clearOf(x, z)) continue;
+      if (thick < 0) continue;
       const low = thick < 0.16 || s < TURF_ENDS + 1.1;
       const room = low ? 0.75 : 1.25;
       if (taken.some(([a, b]) => Math.hypot(a - x, b - z) < room)) continue;
@@ -750,14 +832,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
         g.add(b);
         shade(x, z, 0.5);
       } else {
-        const pick = SPECIES[Math.floor(species * SPECIES.length)]!;
-        tree(
-          pick === "cherry" || pick === "apple" ? "round" : pick,
-          Math.floor(roll * 1e6),
-          0.95 + size * 0.45,
-          x,
-          z,
-        );
+        tree(WILD[Math.floor(species * WILD.length)]!, Math.floor(roll * 1e6), 0.95 + size * 0.45, x, z);
       }
     }
     // Everything marked to grow, wherever it was put down (gardens and planters too), then the grass round it all.
@@ -828,13 +903,4 @@ function smokeSpots(root: THREE.Object3D): [number, number, number][] {
     if (o.userData.smoke) out.push(o.getWorldPosition(new THREE.Vector3()).toArray());
   });
   return out;
-}
-
-/** The paperboy's rounds (`paperRides`): along the road below each row of blocks that has a door. */
-function rideList(doors: readonly [number, number][], left: number, right: number) {
-  const roads = [...new Set(doors.map(([, y]) => (Math.floor(y / BLOCK_H) + 1) * BLOCK_H))].sort(
-    (a, b) => a - b,
-  );
-  const minutes = (right - left) / 4 / 60;
-  return roads.map((y, i) => ({ y, from: left, to: right, at: 7 * 60 + i * minutes }));
 }

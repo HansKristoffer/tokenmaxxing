@@ -1,10 +1,9 @@
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, plural } from "@tokenmaxxing/core/format.ts";
-import { CORE_BLOCKS, frontier, plotBlock } from "@tokenmaxxing/core/maps.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { HOUSE_TOP, houseSeats, houseTierName, nextTierAt, topEach } from "@tokenmaxxing/core/world.ts";
 import type { WalletLine } from "@tokenmaxxing/server/registry";
-import { isTruthy, sumBy, typedSwitch } from "hanzio";
+import { sumBy, typedSwitch } from "hanzio";
 import { useEffect, useState } from "react";
 import { refreshMe, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
@@ -23,7 +22,6 @@ export function CompanyPanel() {
     });
   const co = me?.company;
   const branding = co?.branding;
-  const [plot, setPlot] = useState<number | null>(null);
   const [tab, setTab] = useState<"home" | "members" | "settings">("home");
   // Reading a website takes a little while; keep the panel current until it's done.
   useEffect(() => {
@@ -40,12 +38,14 @@ export function CompanyPanel() {
           Companies get a house in town. Members sleep there, work at its desks while their agents run, and
           share a private chat inside. You can also freelance for now and sleep at the Inn.
         </p>
-        <PlotPicker value={plot} onChange={setPlot} />
         <CompanyForm
           label="Start a company"
           placeholder="Company name"
-          onSubmit={(name) => run(() => town.createCompany(name, plot))()}
+          onSubmit={(name) => run(() => town.createCompany(name))()}
         />
+        <p className="muted small">
+          The town finds you a spot and builds the house. It grows with your tokens.
+        </p>
         <h3>Or ask to join one</h3>
         {me.application && (
           <p className="applied">
@@ -289,74 +289,6 @@ function brandingNote(branding: string | null | undefined): string {
   if (branding === "working") return "Painting your house in its colours…";
   if (branding === "failed") return "Couldn't read its colours and logo; the house keeps its own.";
   return "";
-}
-
-/** Which way a block lies from the square: "north-east". */
-function direction(plot: number): string {
-  const [bx, by] = plotBlock(plot);
-
-  let ns = "";
-  if (by < 0) ns = "north";
-  else if (by > 1) ns = "south";
-
-  let ew = "";
-  if (bx < 0) ew = "west";
-  else if (bx > 1) ew = "east";
-
-  return [ns, ew].filter(isTruthy).join("-");
-}
-
-/**
- * The town seen from above, a square per block: the town square, the companies, and every empty
- * block next to them to build on. `null` picks the one nearest the square.
- */
-function PlotPicker({ value, onChange }: { value: number | null; onChange: (plot: number) => void }) {
-  const companies = useHud((s) => s.companies);
-  const built = companies.map((c) => [c.plot, c.name] as const);
-  const free = frontier(built.map(([p]) => p));
-  const chosen = value !== null && free.includes(value) ? value : free[0]!;
-  const plots = [...built.map(([p]) => p), ...free];
-  const blocks = [...CORE_BLOCKS, ...plots.map(plotBlock)];
-  const minX = Math.min(...blocks.map(([x]) => x));
-  const minY = Math.min(...blocks.map(([, y]) => y));
-  const cols = Math.max(...blocks.map(([x]) => x)) - minX + 1;
-  const place = (plot: number) => {
-    const [bx, by] = plotBlock(plot);
-    return { gridColumn: bx - minX + 1, gridRow: by - minY + 1 };
-  };
-  return (
-    <fieldset className="plots">
-      <legend>Where to build</legend>
-      <div className="plot-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1.9em)` }}>
-        <span
-          className="plot-core"
-          style={{ gridColumn: `${1 - minX} / span 2`, gridRow: `${1 - minY} / span 2` }}
-        >
-          ⛲
-        </span>
-        {built.map(([p, name]) => (
-          <span key={p} className="plot-house" style={place(p)} title={name}>
-            🏠
-          </span>
-        ))}
-        {free.map((p) => (
-          <button
-            key={p}
-            type="button"
-            className="plot-free"
-            style={place(p)}
-            aria-pressed={p === chosen}
-            aria-label={`Build ${direction(p)} of the square`}
-            title={`${direction(p)} of the square`}
-            onClick={() => onChange(p)}
-          >
-            {p === chosen ? "📍" : ""}
-          </button>
-        ))}
-      </div>
-      <small className="muted">The town grows wherever you build: pick any spot next to it.</small>
-    </fieldset>
-  );
 }
 
 /** Every company in town, busiest first, with a button to ask to join. */
