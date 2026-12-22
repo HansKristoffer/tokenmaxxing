@@ -281,7 +281,8 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   `core/src/protocol.ts` (a fixture written by `app/helper/test/protocol.test.ts` is decoded by the Rust tests, so
   drift fails on both sides); `tray.rs` is the menu bar, rebuilt after every sync; `world.rs` is the game window;
   `keychain.rs` keeps the device token in the OS credential store (dev builds use their own entry and state dir);
-  `updates.rs` checks the latest release's `latest.json` and installs when no window is open.
+  `updates.rs` checks the latest release's `latest.json` and installs when no window is open; `mouse.rs` lets the
+  shooter catch the mouse on a Mac, which wry's web view refuses by itself.
 - **The page may ask the app only for a few things** (sign in, app updates, a link line), only from the server's
   origin: the capability is added in `lib.rs` because it names the server, and every other app command is denied.
   The server URL is baked in at build time (`TOKENMAXXING_SERVER_URL`); a release build refuses to build without it.
@@ -331,6 +332,8 @@ they are not in the arena at all.
   gathers a few ticks to one (`SEND_EVERY`), and sends at once only for a shot.
 - **`fps/live.ts` is what the picture is drawn from**, written once a frame by `fps/session.ts`; `fps/store.ts` is what
   the HUD (`hud/fps/`) shows. The renderer and the sounds only read. `fps/keys.ts` hears keys and mouse before the town.
+  There is no cursor while you play (`isFighting`), whether or not the browser would let the mouse be caught; the pause
+  menu and the chat have it back.
 - **The picture** (`render3d/fps/`): `Eyes3D` is the camera, `Hands3D` your own gun in a sliver of the depth buffer so it
   never goes into a wall, `Fighters3D` everybody else, `Shots3D` what a bullet leaves behind. The composite has a second
   build for a perspective camera (`PERSPECTIVE` in `engine/post.ts`): water, mist and haze are worked out along each

@@ -3,7 +3,7 @@ import { FULL_HP, ROUND_KILLS } from "@tokenmaxxing/core/fps/arena.ts";
 import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { enter, FEED_MS, leave } from "../../fps/session.ts";
+import { enter, FEED_MS, leave, shutChat } from "../../fps/session.ts";
 import { type FeedLine, useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { conn } from "../../net.ts";
@@ -328,29 +328,15 @@ const SAID_MS = 9000;
 /** The room's chat, out of the way: the last few lines for a while, and a place to type while you do. */
 function Say() {
   const chat = useHud((s) => s.chat);
-  const focus = useHud((s) => s.chatFocus);
-  const [isOpen, setOpen] = useState(false);
-  const [text, setText] = useState("");
-  const seen = useRef({ focus, last: chat.at(-1)?.id });
+  const isOpen = useFps((s) => s.chatting);
+  const last = useRef(chat.at(-1)?.id);
   const heard = useRef(new Map<number | string, number>());
-  const input = useRef<HTMLInputElement>(null);
   useTicker(1000);
-  useEffect(() => {
-    if (focus !== seen.current.focus) setOpen(true);
-    seen.current.focus = focus;
-  }, [focus]);
-  useEffect(() => {
-    if (isOpen) input.current?.focus();
-  }, [isOpen]);
   const now = Date.now();
   // Only what is said from now on: what was said before you came in is old news.
   for (const l of chat.slice(-5))
-    if (!heard.current.has(l.id)) heard.current.set(l.id, l.id === seen.current.last ? 0 : now);
+    if (!heard.current.has(l.id)) heard.current.set(l.id, l.id === last.current ? 0 : now);
   const lines = chat.slice(-5).filter((l) => isOpen || now - (heard.current.get(l.id) ?? 0) < SAID_MS);
-  const shut = () => {
-    setOpen(false);
-    setText("");
-  };
   return (
     <div className="fps-say">
       <ol>
@@ -360,29 +346,36 @@ function Say() {
           </li>
         ))}
       </ol>
-      {isOpen && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const t = text.trim();
-            if (t) void conn.say(t).catch(() => {});
-            shut();
-          }}
-        >
-          <input
-            ref={input}
-            aria-label="Chat"
-            value={text}
-            maxLength={200}
-            placeholder="Say something nice"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") shut();
-            }}
-            onBlur={shut}
-          />
-        </form>
-      )}
+      {isOpen && <Typing />}
     </div>
+  );
+}
+function Typing() {
+  const [text, setText] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  const shut = () => void shutChat();
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const t = text.trim();
+        if (t) void conn.say(t).catch(() => {});
+        shut();
+      }}
+    >
+      <input
+        ref={input}
+        aria-label="Chat"
+        value={text}
+        maxLength={200}
+        placeholder="Say something nice"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") shut();
+        }}
+        onBlur={shut}
+      />
+    </form>
   );
 }

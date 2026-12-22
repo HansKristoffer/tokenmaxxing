@@ -1,8 +1,9 @@
 /**
  * Mouse and keys in the shooter. While you play it hears them before the town does and keeps them; typing, and
  * whatever the browser wants for itself, goes by. The mouse is caught (pointer lock) as you go in. Where a window says
- * no (the Mac app's always does), it is loose: moving it over the picture turns you, holding it at an edge goes on
- * turning, out of the window it does nothing, and every click asks for it again.
+ * no (the Mac app's did before it had `mouse.rs`), it is loose: moving it over the picture turns you, holding it at an
+ * edge goes on turning, out of the window it does nothing, and every click asks for it again. Caught or loose, there is
+ * no cursor while you play (`html.fps-fight`): it is there for the pause menu and the chat.
  */
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { PITCH_MAX, roundAngle } from "@tokenmaxxing/core/fps/fighter.ts";
@@ -44,7 +45,7 @@ export interface Controls {
 }
 
 export interface KeyHooks {
-  /** Is somebody playing, with the mouse caught? */
+  /** Is somebody playing, or looking on: neither on the pause menu nor typing? */
   active(): boolean;
   /** Is the shooter up at all? Then Tab, Escape and the rest are ours. */
   up(): boolean;

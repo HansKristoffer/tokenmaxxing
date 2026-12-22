@@ -37,7 +37,7 @@ import { type Ghost, Others } from "./others.ts";
 import { Pace } from "./pace.ts";
 import { Predictor, TickClock } from "./predict.ts";
 import { sounds } from "./sound.ts";
-import { type FeedLine, fps } from "./store.ts";
+import { type FeedLine, fps, isFighting } from "./store.ts";
 
 /**
  * Ticks to a message, moving and doing nothing. A message costs the server more than what is in it, and nobody sees the
@@ -222,7 +222,7 @@ function setMode(mode: typeof live.mode): void {
   live.scoped = false;
   graphics.setRuntime({ shooter: mode !== "off" });
   document.documentElement.classList.toggle("fps", mode !== "off");
-  fps.set({ mode, board: false, killedBy: null, watching: null, scoped: false, feed: [] });
+  fps.set({ mode, board: false, chatting: false, killedBy: null, watching: null, scoped: false, feed: [] });
 }
 
 /** Asks to play. Call it from a click: the mouse is caught at once, while the browser still allows it. */
@@ -304,7 +304,7 @@ function goneOut(why: string | null): void {
 export function pause(): void {
   if (fps.get().mode !== "play" || fps.get().paused) return;
   release();
-  fps.set({ paused: true, nudged: 0 });
+  fps.set({ paused: true, chatting: false, nudged: 0 });
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -321,6 +321,21 @@ export async function resume(): Promise<void> {
     await new Promise((done) => setTimeout(done, 400));
   }
   if (!hasCaught) fps.set({ loose: true, paused: false });
+}
+
+/** Over to the chat: the cursor is back while you type, and what you held down is let go. */
+function openChat(): void {
+  release();
+  fps.set({ chatting: true });
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+/** Said, or thought better of: the mouse is caught again. Where the browser won't have that, it is the pause menu. */
+export async function shutChat(): Promise<void> {
+  if (!fps.get().chatting) return;
+  fps.set({ chatting: false });
+  if (!stage || fps.get().mode !== "play" || (await catchMouse(stage))) return;
+  if (isFighting()) loosen();
 }
 
 /** Other guns, dearest wish first: in your hands at once at the start of a life, else from the next. */
@@ -779,7 +794,7 @@ export function startFps(host: HTMLElement): void {
   bindKeys(host, {
     up: () => fps.get().mode !== "off",
     // (A panel the town opens meanwhile waits until you are back in it: nothing shows it here.)
-    active: () => fps.get().mode !== "off" && !fps.get().paused,
+    active: () => (fps.get().mode === "watch" ? !fps.get().chatting : isFighting()),
     zoom: () => live.zoom,
     slots: () => fps.get().slots,
     lastSlot: () => me?.fighter.arms.last ?? 0,
@@ -789,10 +804,7 @@ export function startFps(host: HTMLElement): void {
       else if (fps.get().loose) void resume();
       else fps.set({ nudged: fps.get().nudged + 1 });
     },
-    chat: () => {
-      release();
-      hud.set((s) => ({ chatFocus: s.chatFocus + 1 }));
-    },
+    chat: openChat,
     looksOn: () => fps.get().mode === "watch" || lookingOn,
     next: nextToWatch,
     use: () => {
@@ -802,15 +814,16 @@ export function startFps(host: HTMLElement): void {
   });
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement === host) {
-      // A yes can come late: to a loose mouse, or to somebody back in the town, who needs theirs.
-      if (fps.get().mode !== "play") return document.exitPointerLock();
+      // A yes can come late: to a loose mouse, or to somebody typing or back in the town, who needs theirs.
+      if (fps.get().mode !== "play" || fps.get().chatting) return document.exitPointerLock();
       hasCaught = true;
       dropMouse();
       fps.set({ loose: false });
     }
     // Escape lets go of the mouse without a word to the page: that is the pause menu.
-    else if (fps.get().mode === "play" && !fps.get().loose) pause();
+    else if (isFighting() && !fps.get().loose) pause();
   });
+  fps.subscribe(() => document.documentElement.classList.toggle("fps-fight", isFighting()));
   // One key too many next to W and the tab is gone: not without asking.
   window.addEventListener("beforeunload", (e) => {
     if (fps.get().mode === "play") e.preventDefault();
