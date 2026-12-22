@@ -340,6 +340,12 @@ they are not in the arena at all.
   start over when it is done. The circles are worked out from the last one backwards, so the next always lies inside the
   one before and the end is somewhere one can stand. Clients are told the ring that is and the one that comes, never the
   rest. The town hears of it through `world` (`fpsRoyale`).
+- **Bots make up the numbers** (`core/src/fps/bots.ts`): a bot is a player in the arena whose commands are thought up on
+  the server instead of sent by a client, so every rule above holds for it, and nothing on the wire is new. It knows what
+  it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`nav.ts`). They fill each side up to
+  `BOTS_A_SIDE` and make the sides even, and leave one by one, unseen, as people come; when the last person goes, so do
+  they. How good they are is `skillOf`, who they are is `cast.ts`: negative ids, below the town characters'. Nothing
+  between a person and a bot reaches the scoreboard. `FPS_BOTS=off` turns them off.
 - **It never leaves 3D in the middle of a fight**: while you play, `graphics.runtime.shooter` holds the tier at Medium or
   above, and `fps/pace.ts` draws fewer pixels instead.
 - **What stops a bullet is what you see**: a tree stands where `trunkAt` says in both. Change the size of a building or a

@@ -4,6 +4,7 @@ import { live } from "../../fps/live.ts";
 import { useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { useTicker } from "../ui.tsx";
+import { nameOf } from "./teams.ts";
 
 const clock = (ms: number): string => {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -72,7 +73,7 @@ export function RoyaleOut() {
   const watching = useFps((s) => s.watching);
   const place = useFps((s) => s.place);
   if (royale?.phase !== "on" || alive) return null;
-  const who = roster.find((f) => f.id === watching)?.name;
+  const who = roster.find((f) => f.id === watching);
   return (
     <div className="fps-watching">
       <p>
@@ -84,7 +85,7 @@ export function RoyaleOut() {
           "Too late for this one. You are in from the next round."
         )}
       </p>
-      {who && <p className="small muted">Looking over {who}'s shoulder. Click for the next one.</p>}
+      {who && <p className="small muted">Looking over {nameOf(who)}'s shoulder. Click for the next one.</p>}
     </div>
   );
 }
@@ -95,7 +96,8 @@ export function RoyaleOver() {
   const roster = useFps((s) => s.roster);
   if (royale?.phase !== "over") return null;
   const isMe = royale.winner === world.selfId;
-  const name = roster.find((f) => f.id === royale.winner)?.name ?? "Somebody";
+  const winner = roster.find((f) => f.id === royale.winner);
+  const name = winner ? nameOf(winner) : "Somebody";
   return (
     <div className="fps-round fps-crowned">
       <strong>👑 {isMe ? "You are the last one standing" : `${name} is the last one standing`}</strong>

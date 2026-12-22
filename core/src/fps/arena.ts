@@ -6,12 +6,14 @@
  * Nothing a client says is believed but what it holds down and where it looks. It moves by the same step everybody
  * does, no faster than the clock, and its shots are cast here, at where the others were when it saw them (`rewind`).
  */
+import { isBot } from "../bots.ts";
 import { straysOf } from "./arms.ts";
 import { eyeOf, isClear, STAGGER, TICK_RATE } from "./body.ts";
 import { aimOf, type Command, type Fighter, newFighter, PITCH_MAX, stepFighter } from "./fighter.ts";
 import { damageOf, GUNS, type GunId, type Loadout, type Zone } from "./guns.ts";
 import { canSee, castPerson, castTown, lookOf } from "./rays.ts";
 import {
+  BOTS_LEFT_MS,
   type Circle,
   circleAt,
   circlesFor,
@@ -125,9 +127,9 @@ export interface Outcome {
   /** Somebody came, went, died or came back: the roster is sent again. */
   rosterChanged: boolean;
   scoreChanged: boolean;
-  /** A round has just been won: by whom, each of them. */
+  /** A round has just been won from other people: by whom, each of them. Beating bots is practice. */
   won: number[] | null;
-  /** A Battle Royale has: by whom. */
+  /** A Battle Royale with more than one person in it has: by whom. */
   crowned: number | null;
   /** Something about the Battle Royale is new: it is sent again. */
   royaleChanged: boolean;
@@ -147,6 +149,9 @@ export class Arena {
   royale: Royale | null = null;
   private circles: Circle[] = [];
   private crowned: number | null = null;
+  /** How many people it began with; and since when only bots are left in it, 0 while they are not. */
+  private peopleIn = 0;
+  private peopleOutAt = 0;
   private royaleChanged = false;
   private kitId = 0;
   private bittenAt = 0;
@@ -177,13 +182,22 @@ export class Arena {
 
   // MARK: Coming and going
 
-  join(info: Player["info"], guns: Loadout, now: number): Player {
-    const count = (t: Team) => [...this.players.values()].filter((p) => p.team === t).length;
-    const [tabs, spaces] = [count("tabs"), count("spaces")];
-    // The smaller side; even, the one that is behind.
-    let team: Team = tabs <= spaces ? "tabs" : "spaces";
+  /** Everybody but the bots. */
+  get people(): Player[] {
+    return [...this.players.values()].filter((p) => !isBot(p.info.id));
+  }
+
+  /** The side with fewer people on it; even, the one that is behind. Bots make up the numbers after. */
+  private sideFor(): Team {
+    const { people } = this;
+    const tabs = people.filter((p) => p.team === "tabs").length;
+    const spaces = people.length - tabs;
     if (tabs === spaces && this.score.tabs !== this.score.spaces)
-      team = this.score.tabs < this.score.spaces ? "tabs" : "spaces";
+      return this.score.tabs < this.score.spaces ? "tabs" : "spaces";
+    return tabs <= spaces ? "tabs" : "spaces";
+  }
+
+  join(info: Player["info"], guns: Loadout, now: number, team: Team = this.sideFor()): Player {
     // The first one in starts a fresh round, not the tail of one nobody was there for.
     if (this.players.size === 0) {
       this.score = this.newScore(now);
@@ -229,6 +243,12 @@ export class Arena {
     this.rosterChanged = true;
     // Walking off is a way to lose, too.
     if (p.isIn && p.alive) this.fallen(p);
+    // Nobody left to play for: the bots go home, and there is no battle to come or to finish.
+    if (this.people.length === 0) {
+      this.players.clear();
+      this.royaleChanged ||= this.royale !== null;
+      this.royale = null;
+    }
     return p;
   }
 
@@ -281,6 +301,8 @@ export class Arena {
       total: all.length,
     };
     this.bittenAt = now;
+    this.peopleIn = this.people.length;
+    this.peopleOutAt = 0;
     this.layKits(kitsFor(all.length), this.circles[0]!);
     // Far from each other, as far as it goes.
     const taken: (readonly [number, number])[] = [];
@@ -334,10 +356,14 @@ export class Arena {
     r.alive = left.length;
     this.royaleChanged = true;
     if (left.length > 1) return;
-    const winner = left[0] ?? p;
+    this.crown(left[0] ?? p, left.length);
+  }
+
+  private crown(winner: Player, alive: number): void {
     winner.place = 1;
-    Object.assign(r, { phase: "over", winner: winner.info.id, alive: left.length, endsAt: 0 });
-    this.crowned = winner.info.id;
+    Object.assign(this.royale!, { phase: "over", winner: winner.info.id, alive, endsAt: 0 });
+    this.royaleChanged = true;
+    if (this.peopleIn > 1) this.crowned = winner.info.id;
   }
 
   /** The Battle Royale's part of a tick. */
@@ -365,6 +391,15 @@ export class Arena {
       this.layKits(KITS_A_RING, r.ring.to);
     }
     const alive = [...this.players.values()].filter((p) => p.isIn && p.alive);
+    // Nobody waits for bots to finish: a moment to look on, and it goes to the one in the best shape.
+    if (alive.every((p) => isBot(p.info.id))) {
+      this.peopleOutAt ||= now;
+      if (now - this.peopleOutAt > BOTS_LEFT_MS) {
+        const best = alive.reduce((a, b) => (b.hp > a.hp ? b : a));
+        this.crown(best, 1);
+        return;
+      }
+    }
     for (const p of alive) {
       const { x, z } = p.fighter.body;
       const kit = p.hp < FULL_HP ? r.kits.find((k) => Math.hypot(k.x - x, k.z - z) < KIT_REACH) : undefined;
@@ -501,12 +536,12 @@ export class Arena {
     return facing > 0.5 ? 3 : 1;
   }
 
-  private areFriends(a: Player, b: Player): boolean {
+  areFriends(a: Player, b: Player): boolean {
     return !this.isRoyale && a.team === b.team;
   }
 
   /** Nobody is hurt while the score is up. */
-  private get isPeace(): boolean {
+  get isPeace(): boolean {
     return this.royale?.phase === "over" || (!this.isRoyale && this.score.phase === "over");
   }
 
@@ -603,8 +638,9 @@ export class Arena {
     let winner: Score["winner"] = "draw";
     if (s.tabs !== s.spaces) winner = s.tabs > s.spaces ? "tabs" : "spaces";
     this.score = { ...s, phase: "over", winner, endsAt: now + PAUSE_MS };
-    if (winner !== "draw")
-      this.won = [...this.players.values()].filter((p) => p.team === winner).map((p) => p.info.id);
+    const { people } = this;
+    if (winner !== "draw" && people.some((p) => p.team !== winner))
+      this.won = people.filter((p) => p.team === winner).map((p) => p.info.id);
     this.scoreChanged = true;
   }
 
@@ -621,10 +657,10 @@ export class Arena {
     }
   }
 
-  /** Even sides for a new round: whoever has fewest kills goes over. */
+  /** As many people on either side for a new round: whoever has fewest kills goes over. */
   private balance(): void {
     for (;;) {
-      const of = (t: Team) => [...this.players.values()].filter((p) => p.team === t);
+      const of = (t: Team) => this.people.filter((p) => p.team === t);
       const [tabs, spaces] = [of("tabs"), of("spaces")];
       if (Math.abs(tabs.length - spaces.length) < 2) return;
       const big = tabs.length > spaces.length ? tabs : spaces;

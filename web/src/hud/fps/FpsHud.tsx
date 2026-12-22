@@ -16,7 +16,7 @@ import { useGunPictures } from "./pictures.ts";
 import { Radar } from "./Radar.tsx";
 import { Reticle } from "./Reticle.tsx";
 import { RoyaleBar, RoyaleOut, RoyaleOver, RoyaleSoon } from "./RoyaleHud.tsx";
-import { TEAM_COLOR } from "./teams.ts";
+import { nameOf, TEAM_COLOR } from "./teams.ts";
 
 export function FpsHud() {
   const mode = useFps((s) => s.mode);
@@ -127,7 +127,7 @@ function Name({ id }: { id: number | null }) {
       className={id === world.selfId ? "me" : ""}
       style={{ "--team": who ? TEAM_COLOR[who.team] : "#a7adbb" } as CSSProperties}
     >
-      {who?.name ?? "Somebody"}
+      {who ? nameOf(who) : "Somebody"}
     </b>
   );
 }

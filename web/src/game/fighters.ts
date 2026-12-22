@@ -11,7 +11,7 @@ import { C } from "../art/palette.ts";
 import { live } from "../fps/live.ts";
 import type { Ghost } from "../fps/others.ts";
 import { fps } from "../fps/store.ts";
-import { TEAM_COLOR } from "../hud/fps/teams.ts";
+import { nameOf, TEAM_COLOR } from "../hud/fps/teams.ts";
 import { type Frame, inView } from "./frame.ts";
 import { pill } from "./labels.ts";
 import { world } from "./world.ts";
@@ -108,7 +108,7 @@ export function drawFighters(f: Frame): void {
       },
     });
     const [sx, sy] = f.toScreen(px + 8, top - 1);
-    labels.push(() => pill(g, sx, sy, info.name, dpr, TEAM_COLOR[info.team], C.ink));
+    labels.push(() => pill(g, sx, sy, nameOf(info), dpr, TEAM_COLOR[info.team], C.ink));
   }
 
   const { royale, skew } = fps.get();

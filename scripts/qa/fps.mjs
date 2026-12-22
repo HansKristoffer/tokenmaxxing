@@ -1,68 +1,7 @@
 // The shooter, played for real: two signed-in browsers fight on Medium while a third walks the flat town on Low and
 // then looks on. Keys and clicks are real; only the aim is worked out. Pictures go to .data/qa/fps/.
 //   bun scripts/qa/fps.mjs
-import { mkdir } from "node:fs/promises";
-import { launch, openGame, ready, signUp } from "./lib.mjs";
-
-const OUT = ".data/qa/fps";
-const SMALL = { width: 960, height: 520 };
-const started = Date.now();
-let wrong = 0;
-const check = (what, is, extra = "") => {
-  if (!is) wrong++;
-  const at = ((Date.now() - started) / 1000).toFixed(1).padStart(5);
-  console.log(`${at}s ${is ? "ok  " : "FAIL"} ${what} ${extra}`);
-};
-const run = (page, fn, arg) => page.evaluate(fn, arg);
-/** Whether `fn` comes true in the page before `timeout` is up. */
-const until = (page, fn, arg = null, timeout = 12_000) =>
-  page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(
-    () => true,
-    () => false,
-  );
-
-async function open(tier, name, viewport) {
-  const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
-  const user = await signUp(name);
-  const page = await openGame(browser, user, tier, { viewport });
-  await ready(page);
-  return Object.assign(page, { browser, userId: user.userId });
-}
-
-/**
- * Drawing on the CPU takes a quarter of a second a frame, and nobody can fight like that: the picture is only drawn
- * when it is looked at. Everything else of the game runs as it does.
- */
-const blind = (page, on) =>
-  run(
-    page,
-    (isOn) => {
-      const { pipe } = window.__r3d;
-      if (isOn) pipe.render = () => {};
-      else delete pipe.render;
-    },
-    on,
-  );
-async function shoot(page, name) {
-  await blind(page, false);
-  const n = await run(page, () => window.__r3d.stats.frames);
-  await until(page, (frames) => window.__r3d.stats.frames >= frames, n + 2);
-  await page.screenshot({ path: `${OUT}/${name}.png` });
-  await blind(page, true);
-}
-
-async function goIn(page) {
-  await page.click(".fps-box button.primary", { timeout: 8000 });
-  return until(
-    page,
-    () => {
-      const { live, state, store } = window.__tm.fps;
-      return live.drawnAt > 0 && state().me?.placed && !store.get().entering;
-    },
-    null,
-    40_000,
-  );
-}
+import { blind, check, end, goIn, OUT, open, run, SMALL, shoot, until } from "./fps-lib.mjs";
 
 /** Turns `page` towards `foe` for as long as it runs: along the way there, then at them, the gun's climb held down. */
 const seek = (page, foe) =>
@@ -170,7 +109,6 @@ async function playLoose(page) {
   await page.click("text=Leave the fight");
 }
 
-await mkdir(OUT, { recursive: true });
 const [a, b, c] = await Promise.all([
   open("medium", "ann", SMALL),
   open("medium", "bob", SMALL),
@@ -293,10 +231,8 @@ try {
     [...new Set(errors)].slice(0, 4).join(" | ").slice(0, 900),
   );
 } catch (e) {
-  wrong++;
-  console.log("FAIL", String(e).slice(0, 900));
+  check(String(e).slice(0, 900), false);
 } finally {
   await Promise.all([a, b, c].map((p) => p.browser.close().catch(() => {})));
 }
-console.log(wrong ? `${wrong} wrong` : "all well");
-process.exit(wrong ? 1 : 0);
+end();

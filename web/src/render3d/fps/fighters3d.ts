@@ -12,7 +12,7 @@ import type { Ghost } from "../../fps/others.ts";
 import { isRoyale } from "../../fps/session.ts";
 import { fps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
-import { TEAM_COLOR } from "../../hud/fps/teams.ts";
+import { nameOf, TEAM_COLOR } from "../../hud/fps/teams.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import type { Overlay } from "../engine/overlay.ts";
 import { Model, toon } from "../kit/kit.ts";
@@ -370,7 +370,7 @@ export class Fighters3D {
     const key = `${info.name}|${info.team}`;
     if (r.tagKey !== key) {
       r.tagKey = key;
-      r.tag.textContent = info.name;
+      r.tag.textContent = nameOf(info);
       r.tag.style.setProperty("--team", TEAM_COLOR[info.team]);
     }
     this.v.set(r.x, g.y + 1.34 - 0.33 * g.duck, r.z);

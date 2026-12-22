@@ -13,6 +13,8 @@ export const ROYALE_LEAST = 2;
 export const DROP_SHIELD_MS = 4000;
 /** After it is over: who won, before everyone is back to the usual. */
 export const ROYALE_PAUSE_MS = 10_000;
+/** With only bots left in it, it goes on for this long and no longer. */
+export const BOTS_LEFT_MS = 8000;
 
 /** What a kit gives back, and how near one has to be to pick it up. */
 export const KIT_HP = 45;

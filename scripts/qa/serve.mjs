@@ -75,6 +75,8 @@ for (let attempt = 1; ; attempt++) {
       RAID_START_WEEK: monday.toISOString().slice(0, 10),
       SHOPS_ANYWHERE: "1",
       MARKET_ANY_AGE: "1",
+      // `fps.mjs` is a duel, and looks for exactly two. `fps-bots.mjs` wants them on.
+      FPS_BOTS: "off",
       FIRECRAWL_API_KEY: "",
       ANTHROPIC_API_KEY: "",
       ...process.env,
