@@ -23,11 +23,13 @@ import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { ownHearts } from "../../game/christmas.ts";
 import { festiveInTown } from "../../game/festive.ts";
+import { seasonLookNow } from "../../game/seasons.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
-import { glow, liveModel, Model, toon } from "../kit/kit.ts";
+import { geometryDetail, glow, liveModel, Model, toon } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
 import { cordGeometry } from "./bunting3d.ts";
+import { growPlants, plant } from "./foliage3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#b3262e";
@@ -75,6 +77,8 @@ function treeBody(m: Model): void {
   m.cyl(0.3, 0.22, RED, [0, 0, 0], 0.27, 12);
   m.cyl(0.285, 0.03, SNOW, [0, 0.21, 0], 0.285, 12);
   m.cyl(0.07, 0.35, "#6b4a2a", [0, 0.2, 0], 0.06, 8);
+  // The full tiers grow a spruce in it (`build`).
+  if (geometryDetail()) return;
   const tiers: [number, number, number, string][] = [
     [0.7, 0.55, 0.42, GREEN],
     [0.58, 0.5, 0.88, GREEN_LIGHT],
@@ -324,6 +328,16 @@ export class Christmas3d extends Seasonal<true> {
     const [tx, tz] = this.toWorld(TREE.x, TREE.y);
     const tree = props.part([tx, 0, tz]);
     treeBody(tree);
+    if (geometryDetail()) {
+      const mark = new THREE.Group();
+      const spruce = plant("spruce", 5, 1.04);
+      spruce.position.set(tx, 0.14, tz);
+      mark.add(spruce);
+      const { group } = growPlants(mark, seasonLookNow().look);
+      // It came after the town was batched: with what moves, or the still shadows would not have it.
+      for (const c of group.children) if (c.name.startsWith("plants")) c.layers.set(0);
+      this.group.add(group);
+    }
 
     // The lamp posts, striped red and white like candy canes, with a bow.
     for (const [lx, ly] of SQUARE_LAMPS) {

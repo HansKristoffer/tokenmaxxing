@@ -318,7 +318,7 @@ export function merchantCart(goods: readonly string[] = ["#c9b6ff", "#f5d14a", "
 /** The pitch while the cart is away: a little signpost with a cart on it. */
 export function signpost(): Model {
   const m = new Model();
-  m.cyl(0.04, 1.0, "#5e3d28", [0, 0, 0], 0.04, 8);
+  m.cyl(0.04, 1.0, "#5e3d28", [0, 0, -0.05], 0.04, 8);
   const tex = canvasTexture(
     32,
     20,

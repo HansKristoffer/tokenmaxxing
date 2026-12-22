@@ -10,6 +10,8 @@ import { worldWall } from "@tokenmaxxing/core/range.ts";
 import { CALM, fogOf, iceOver, type Light, moonPhase, type Weather } from "@tokenmaxxing/core/sky.ts";
 import * as THREE from "three";
 import { festiveGrade, festiveSky } from "../../game/festive-palette.ts";
+import type { RoomLight } from "../engine/pipeline.ts";
+import { lookOn } from "../engine/shade.ts";
 import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
 import { snowOn } from "./snow3d.ts";
@@ -82,7 +84,12 @@ const MIST = "#b9a6d8";
 
 const SKY_VERT = /* glsl */ `
 varying vec2 vUv;
-void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+void main(){
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // As far off as can be, so it only fills what nothing stands in front of.
+  gl_Position.z = gl_Position.w;
+}
 `;
 const SKY_FRAG = /* glsl */ `
 varying vec2 vUv;
@@ -131,6 +138,9 @@ void main(){
 const RAIN_MAX = 900;
 const SNOW_MAX = 700;
 const REACH = 17;
+
+/** How fast the rain falls, in world units a second. */
+const fallSpeed = (w: Weather): number => (w.kind === "drizzle" ? 9 : w.kind === "storm" ? 17 : 14);
 
 /** The lightning's brightness `e` seconds after a strike: a double flicker, then a fade out. */
 function flashCurve(e: number): number {
@@ -235,7 +245,9 @@ class Particles {
   update(dt: number, t: number, w: Weather, centre: THREE.Vector3, wind: THREE.Vector2): void {
     const falls = w.kind === "rain" || w.kind === "drizzle" || w.kind === "storm";
     const snows = w.kind === "snow";
-    const rainN = falls
+    // The full look lays its own rain over the finished picture (`engine/post.ts`), and its rings on the wet ground.
+    const drawn = falls && !lookOn();
+    const rainN = drawn
       ? Math.round(w.intensity * RAIN_MAX * this.density * (w.kind === "drizzle" ? 0.7 : 1))
       : 0;
     const snowN = snows ? Math.round(w.intensity * SNOW_MAX * this.density) : 0;
@@ -244,8 +256,7 @@ class Particles {
     this.group.position.set(centre.x, 0, centre.z);
     // Rain: streaks slanted with the wind.
     if (rainN) {
-      const speed = w.kind === "drizzle" ? 9 : w.kind === "storm" ? 17 : 14;
-      rainVel.set(wind.x * 3, -speed, wind.y * 3);
+      rainVel.set(wind.x * 3, -fallSpeed(w), wind.y * 3);
       rainDir.copy(rainVel).normalize().negate();
       this.q.setFromUnitVectors(UP_Y, rainDir);
       const k = w.kind === "drizzle" ? 0.6 : w.kind === "storm" ? 1.4 : 1;
@@ -282,7 +293,7 @@ class Particles {
     for (const r of this.ripples) {
       r.age += dt;
       const k = r.age / 0.45;
-      r.m.visible = k < 1 && falls;
+      r.m.visible = k < 1 && drawn;
       if (r.m.visible) {
         r.m.scale.setScalar(1 + k * 3);
         (r.m.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - k);
@@ -333,13 +344,19 @@ export class Fx {
   private readonly fogBank: THREE.Mesh[] = [];
   private weather: Weather = { ...CALM };
   private shown: Weather = { ...this.weather };
+  /** 0..1 how wet the ground is: quickly in a shower, dry again a minute or two after. */
+  private wet = 0;
   /** 0..1 how thick the fog is, eased (`fogOf`). */
   private fog = 0;
+  /** 0..1 how thick a festive mist lies on the ground. */
+  private mist = 0;
   /** The glow and dimmer the lamps were last set to, so they are only touched when these move. */
   private lampsApplied = { glow: 0, dim: 1 };
   /** The street lamps' dimmer, eased toward `lampDim` so they fade rather than blink. */
   private dim = 1;
   private lit = { dark: 0, warm: 0, glow: 0 };
+  /** The sun's height in degrees, as last lit. */
+  private elevation = 40;
   private nightOn = false;
   /** The festive theme in play, as of the last frame. */
   private festive: Festive | null = null;
@@ -384,12 +401,12 @@ export class Fx {
           moonAge: { value: 0.5 },
           murk: { value: 0 },
         },
-        depthTest: false,
         depthWrite: false,
       }),
     );
     this.sky.frustumCulled = false;
-    this.sky.renderOrder = -1000;
+    // After everything solid: most of the picture is town, and would only be painted over.
+    this.sky.renderOrder = 1000;
     // Snow settles on every upward-facing surface (ground, roofs, benches) via a shader patch, see `whiten`.
     this.whiten(host.town.scene);
     // Fog banks: soft white slabs drifting over the ground.
@@ -416,6 +433,39 @@ export class Fx {
     return this.lit.dark;
   }
 
+  /** Tells the full look's light what the sky is doing (`RoomLight` in `engine/pipeline.ts`). */
+  describe(l: RoomLight): void {
+    const u = this.sky.material.uniforms;
+    l.glow = clamp01((this.lit.glow - 0.3) / 0.45);
+    l.dim = this.dim;
+    l.sky.elevation = this.elevation;
+    l.sky.dark = this.lit.dark;
+    l.sky.cloud = this.shown.cloud;
+    l.sky.flash = this.flashBoost;
+    l.sky.tintK = 0;
+    if (this.festive) {
+      const g = festiveGrade(this.festive, this.lit.dark, this.lit.warm);
+      l.sky.tint.copy(srgb(g.rgb as [number, number, number]));
+      l.sky.tintK = Math.min(1, g.k * 1.5);
+    }
+    l.wind.copy(windVec);
+    l.tint = this.snowAmt.value;
+    l.mist.k = Math.max(this.fog, this.mist);
+    l.mist.far = this.fog;
+    l.mist.color.copy(fixed(this.mist > this.fog ? MIST : "#e4e9ee"));
+    l.skyHigh.copy(u.top!.value);
+    l.skyLow.copy(u.hor!.value);
+    if (l.water) {
+      const w = this.shown;
+      const wet = w.kind === "rain" || w.kind === "drizzle" || w.kind === "storm";
+      l.water.rain = wet ? clamp01(w.intensity) : 0;
+      l.water.streaks = l.water.rain * this.particles.density * (w.kind === "drizzle" ? 0.7 : 1);
+      l.water.fall.set(windVec.x * 3, -fallSpeed(w), windVec.y * 3);
+      l.water.wet = this.wet;
+      l.water.ice = ICE.value;
+    }
+  }
+
   /** Whether the sky dome is in the scene being shown (the town) rather than a plain background. */
   hasSky(): boolean {
     return this.sky.parent !== null;
@@ -434,6 +484,10 @@ export class Fx {
   settle(t: number, camera: THREE.OrthographicCamera): void {
     ICE.value = iceOver(this.opts.weather()) ? 1 : 0;
     this.fog = fogOf(this.opts.weather());
+    const w = this.opts.weather();
+    this.wet =
+      w.kind === "rain" || w.kind === "storm" || w.kind === "drizzle" ? clamp01(0.45 + w.intensity * 0.8) : 0;
+    this.snowAmt.value = w.kind === "snow" && w.intensity > 0.05 ? 1 : 0;
     for (let i = 0; i < 3; i++) {
       this.lastT = t - 0.5;
       this.update(0, t, camera);
@@ -473,6 +527,7 @@ export class Fx {
     this.festive = this.opts.festive?.() ?? null;
     // Halloween's mist rides on the night; the weather's fog (`fog`) still alone greys the sky.
     const mist = festiveFog(this.festive) * (0.3 + 0.7 * this.lit.dark);
+    this.mist = lerp(this.mist, mist, k);
     const haze = Math.max(fog, mist);
 
     // The light of the sky, with clouds dimming it.
@@ -488,6 +543,7 @@ export class Fx {
     this.lit.glow = lerp(this.lit.glow, glowTarget, blend);
     const { dark, warm, glow } = this.lit;
     this.flashBoost = this.particles.flash;
+    this.elevation = l.elevation;
     this.applyLight(dark, warm, murk, ms, l.elevation);
 
     // Lamps and windows come on once it's dim enough.
@@ -554,8 +610,8 @@ export class Fx {
       u.wind!.value = shown.windMs;
       u.moonAge!.value = moonPhase(ms).age;
       u.murk!.value = murk * 0.5;
-      // Fog fades the far end of the slab into the horizon.
-      if (haze > 0.05) {
+      // Fog fades the far end of the slab into the horizon. The full look lays its own over the finished picture.
+      if (haze > 0.05 && !lookOn()) {
         if (!stage.scene.fog) stage.scene.fog = new THREE.Fog(hor.getHex(), 60, 90);
         const f = stage.scene.fog as THREE.Fog;
         f.color.copy(hor);
@@ -578,6 +634,12 @@ export class Fx {
     this.snowAmt.value = lerp(this.snowAmt.value, snowy ? 1 : 0, Math.min(1, dt * 0.5));
     // The pond freezes below 0 °C and thaws above it, over half a minute or so.
     ICE.value = clamp01(ICE.value + (iceOver(w) ? 1 : -1) * dt * 0.04);
+    const raining = shown.kind === "rain" || shown.kind === "storm" || shown.kind === "drizzle";
+    const soak = raining ? clamp01(0.45 + shown.intensity * 0.8) : 0;
+    this.wet = clamp01(
+      this.wet +
+        Math.sign(soak - this.wet) * Math.min(Math.abs(soak - this.wet), dt * (raining ? 0.12 : 0.012)),
+    );
     this.snowScan -= dt;
     if (this.snowScan <= 0) {
       this.snowScan = 1.5;
@@ -588,7 +650,7 @@ export class Fx {
       const want = 0.14 * fog + 0.2 * Math.max(0, mist - fog);
       mat.color.copy(fixed(mist > fog ? MIST : "#e4e9ee"));
       mat.opacity = lerp(mat.opacity, want, Math.min(1, dt));
-      m.visible = mat.opacity > 0.01 && inTown;
+      m.visible = mat.opacity > 0.01 && inTown && !lookOn();
       m.position.x += m.userData.speed * dt * (windVec.x >= 0 ? 1 : -1);
       if (m.position.x > 40) m.position.x = -6;
       if (m.position.x < -6) m.position.x = 40;
@@ -604,12 +666,16 @@ export class Fx {
     const nightSun = fixed("#9fb0ff");
     const wall = worldWall(ms);
     const hours = wall.hour + wall.minute / 60;
-    // Morning on the left, evening on the right; at night the moon takes the same arc.
-    const az = Math.max(-1.3, Math.min(1.3, (hours - 13) / 6));
     const flash = this.flashBoost;
     const darkPow = clamp01(dark ** 1.4);
+    // Morning on the left, evening on the right. The moon has an arc of its own, highest at midnight: on the sun's, the
+    // light (and every shadow) jumped across the sky as the day turned over. One hands over to the other at dusk.
+    const sunAz = Math.max(-1.3, Math.min(1.3, (hours - 13) / 6));
+    const moonAz = (hours >= 12 ? hours - 24 : hours) / 6;
+    const az = lerp(sunAz, moonAz, darkPow);
     const elev = clamp01(elevation / 55);
-    const sunY = lerp(7, 15, Math.max(elev, dark * 0.6));
+    // Low sun, long shadows: a winter's noon in Denmark throws them as far as a summer's evening.
+    const sunY = lerp(4.8, 15, Math.max(elev, dark * 0.6));
     const hemiInt = lerp(1.6, 0.55, dark) * (1 - murk * 0.25) * (1 - warm * 0.08) + flash * 2.4;
     const sunInt = Math.max(0.15, lerp(lerp(2.4, 1.8, warm), 0.35, dark) * (1 - murk * 1.1));
     mixTo(tmpHemi, dayHemi, warmHemi, warm * 0.8).lerp(nightHemi, darkPow);

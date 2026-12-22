@@ -9,7 +9,19 @@ import { type Brand, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { light } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, painted, seeded, ticks, tint, toon } from "../kit/kit.ts";
+import { clad } from "../kit/cladding.ts";
+import {
+  canvasTexture,
+  geometryDetail,
+  glow,
+  Model,
+  painted,
+  seeded,
+  ticks,
+  tint,
+  toon,
+} from "../kit/kit.ts";
+import { plant } from "./foliage3d.ts";
 import { bush, hedge, mailbox, nightGlow } from "./props.ts";
 
 interface Style {
@@ -31,6 +43,8 @@ const HOUSE_STYLES: readonly Style[] = [
 const FLOOR = 1.0;
 const PLINTH = 0.2;
 
+/** How bright a logo board shines at night on the full tiers, as a share of its paint. */
+const LOGO_NIGHT = 0.2;
 /** Each logo once it has loaded, or the redraws waiting for it. */
 const logos = new Map<string, HTMLImageElement | (() => void)[]>();
 
@@ -85,8 +99,15 @@ function logoBoard(brand: Brand, w: number, h: number, frame: string): Model {
   };
   const tex = canvasTexture(cw, ch, draw, true);
   tex.userData.mutable = true;
-  const face = m.plane(w, h, painted(tex), [0, (h + 0.12) / 2, 0.045]);
-  nightGlow(face, glow("#fff", tex));
+  const face = m.plane(w, h, painted(tex, geometryDetail() ? "#ebe7df" : "#ffffff"), [
+    0,
+    (h + 0.12) / 2,
+    0.045,
+  ]);
+  const lit = glow("#fff", tex);
+  // The full tiers' night is darker than a white board at full strength: it outshone the town.
+  if (geometryDetail()) lit.color.setScalar(LOGO_NIGHT);
+  nightGlow(face, lit);
   return m;
 }
 
@@ -157,8 +178,20 @@ function roofTiles(): THREE.CanvasTexture {
   return shingles;
 }
 
+/** A roof's paint after some winters: a company's colour, but no longer the brightest thing in town. */
+const weathered = (color: string): string =>
+  `#${new THREE.Color(color).lerp(new THREE.Color("#7d766e"), 0.16).getHexString()}`;
+
 /** A gable roof over a `w`×`d` house with eaves at `y`; the ridge runs along x. Returns the rise. */
-function gableRoof(m: Model, w: number, d: number, y: number, color: string, gable: string): number {
+function gableRoof(
+  m: Model,
+  w: number,
+  d: number,
+  y: number,
+  color: string,
+  gable: string,
+  wall: "clap" | "plaster" = "clap",
+): number {
   const half = d / 2 + 0.2;
   const rise = Math.min(1.25, d * 0.42);
   const shape = new THREE.Shape();
@@ -176,7 +209,10 @@ function gableRoof(m: Model, w: number, d: number, y: number, color: string, gab
     if (normal.getY(i) > 0) uv.setXY(i, position.getZ(i) / 3.2, position.getY(i) / rise);
     else uv.setXY(i, 0.06, 0.08);
   }
-  const mesh = new THREE.Mesh(geo, painted(roofTiles(), color));
+  const mesh = new THREE.Mesh(
+    geo,
+    geometryDetail() ? clad(weathered(color), "tile") : painted(roofTiles(), color),
+  );
   mesh.rotation.y = Math.PI / 2;
   mesh.position.y = y;
   mesh.castShadow = mesh.receiveShadow = true;
@@ -202,7 +238,7 @@ function gableRoof(m: Model, w: number, d: number, y: number, color: string, gab
   // End panels sit outside the roof caps; a second solid prism would overlap the roof's underside.
   const eg = new THREE.ShapeGeometry(end);
   for (const s of [-1, 1]) {
-    const face = new THREE.Mesh(eg, toon(gable));
+    const face = new THREE.Mesh(eg, clad(gable, wall));
     face.rotation.y = (s * Math.PI) / 2;
     face.position.set(s * ((w + 0.3) / 2 + 0.008), y, 0);
     face.receiveShadow = true;
@@ -211,20 +247,30 @@ function gableRoof(m: Model, w: number, d: number, y: number, color: string, gab
   return rise;
 }
 
-/** A window on a wall face (a part looking along +z), centred at `x`, sill at `y`. */
-function windowOn(face: Model, x: number, y: number, trim: string, box = false): void {
+/**
+ * A window on a wall face (a part looking along +z), centred at `x`, sill at `y`. `home` (0 to 1) is who is behind it at
+ * night, on the full tiers: nobody at the low end, then someone with only a lamp on.
+ */
+function windowOn(face: Model, x: number, y: number, trim: string, box = false, home = 1): void {
   face.box([0.5, 0.56, 0.05], C.white, [x, y - 0.04, 0], 0.015);
   const pane = face.box([0.38, 0.44, 0.05], "#a8dcf7", [x, y + 0.02, 0.01], 0.005);
   pane.userData.officeWindow = true;
   pane.castShadow = false;
-  nightGlow(pane, "#ffd98a");
+  if (home > 0.3 || !geometryDetail()) nightGlow(pane, home > 0.46 ? "#ffd98a" : "#c98f4e");
   face.box([0.03, 0.44, 0.06], C.white, [x, y + 0.02, 0.01]).userData.detailSize = 0.03;
   face.box([0.38, 0.03, 0.06], C.white, [x, y + 0.22, 0.01]).userData.detailSize = 0.03;
   face.box([0.58, 0.05, 0.1], C.white, [x, y - 0.06, 0.03], 0.01);
   for (const s of [-1, 1]) {
     face.box([0.1, 0.54, 0.03], tint(trim, 0.05), [x + s * 0.33, y - 0.03, 0.02], 0.01);
   }
-  if (box) face.box([0.5, 0.08, 0.12], C.leafLight, [x, y - 0.12, 0.08], 0.03);
+  if (!box) return;
+  if (geometryDetail()) {
+    // A window box with flowers in it.
+    face.box([0.54, 0.1, 0.15], C.woodDark, [x, y - 0.17, 0.09], 0.01);
+    const greens = plant("sill", Math.round((x + 9) * 31));
+    greens.position.set(x, y - 0.08, 0.1);
+    face.add(greens);
+  } else face.box([0.5, 0.08, 0.12], C.leafLight, [x, y - 0.12, 0.08], 0.03);
 }
 
 /** The front door in the middle of a wall, in the company's trim colour. */
@@ -237,6 +283,32 @@ function doorOn(m: Model, trim: string, width = 0.62): void {
   nightGlow(m.box([0.08, 0.16, 0.08], "#f4e6c0", [width / 2 + 0.18, 0.7, 0.07], 0.02), "#ffe28a");
 }
 
+/** A run of picket fence `len` long round `x`: two rails, pointed pickets no two quite alike, a post at each end. */
+function pickets(part: Model, x: number, len: number): void {
+  const wood = ["#b98d63", "#c39a70", "#ae825a", "#bd946b"];
+  for (const y of [0.13, 0.29]) part.box([len, 0.045, 0.03], "#a47a53", [x, y, -0.02], 0.005);
+  const n = Math.max(2, Math.round(len / 0.165));
+  for (let i = 0; i < n; i++) {
+    const at = x - len / 2 + ((i + 0.5) / n) * len;
+    const r = Math.abs(Math.sin((at + x * 3.7) * 91.7 + len * 13));
+    const tall = 0.35 + r * 0.035;
+    const board = part.box([0.088, tall, 0.022], wood[Math.floor(r * 3.99)]!, [at, 0.03, 0.012], 0.006);
+    board.rotation.z = (r - 0.5) * 0.03;
+    // Its point: a little square stood on its corner, half sunk in the board's top.
+    const tip = part.box(
+      [0.062, 0.062, 0.021],
+      wood[Math.floor(r * 3.99)]!,
+      [at, tall - 0.012, 0.012],
+      0.004,
+    );
+    tip.rotation.z = Math.PI / 4;
+  }
+  for (const s of [-1, 1]) {
+    part.box([0.1, 0.46, 0.1], "#9b7049", [x + (s * len) / 2, 0, 0], 0.012);
+    part.box([0.13, 0.035, 0.13], "#ad8259", [x + (s * len) / 2, 0.46, 0], 0.01);
+  }
+}
+
 /**
  * One run of the lot's fence, as the 2D art draws it: a thick rail and chunky posts every half tile, in ink-edged
  * light wood.
@@ -245,6 +317,10 @@ function picket(m: Model, x0: number, x1: number, z: number, alongZ = false, sol
   const part = alongZ ? m.part([z, 0, 0], -Math.PI / 2) : m.part([0, 0, z]);
   const a = Math.min(x0, x1);
   const len = Math.abs(x1 - x0);
+  if (geometryDetail()) {
+    pickets(part, (x0 + x1) / 2, len);
+    return;
+  }
   if (solid) {
     // The side runs are drawn solid in 2D: a board the length of the run.
     part.box([len, 0.34, 0.07], C.ink, [(x0 + x1) / 2, 0.05, 0], 0.01);
@@ -373,13 +449,14 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
   m.box([w + 0.15, PLINTH, d + 0.15], C.stone, [0, 0, -d / 2], 0.02);
   if (t === 1) {
     // Planks.
-    m.box([w, h - PLINTH, d], s.wall, [0, PLINTH, -d / 2], 0.02);
-    for (let x = -w / 2 + 0.25; x < w / 2; x += 0.25) {
+    m.box([w, h - PLINTH, d], clad(s.wall, "boards"), [0, PLINTH, -d / 2], 0.02);
+    for (let x = -w / 2 + 0.25; x < w / 2 && !geometryDetail(); x += 0.25) {
       m.box([0.015, h - PLINTH - 0.04, 0.02], tint(s.wall, -0.14), [x, PLINTH + 0.02, 0.01]);
     }
   } else {
-    m.box([w - 0.008, h - PLINTH - 0.008, d - 0.016], s.wall, [0, PLINTH, -d / 2], 0.02);
-    for (let y = PLINTH + 0.15; y < h - 0.1; y += 0.2) {
+    m.box([w - 0.008, h - PLINTH - 0.008, d - 0.016], clad(s.wall, "clap"), [0, PLINTH, -d / 2], 0.02);
+    // The full tiers' weatherboards are the material's own.
+    for (let y = PLINTH + 0.15; y < h - 0.1 && !geometryDetail(); y += 0.2) {
       m.box([w + 0.005, 0.012, d + 0.005], tint(s.wall, -0.07), [0, y, -d / 2], 0.002);
     }
   }
@@ -401,11 +478,13 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
   while ((n + 2) * 0.5 + (n + 1) * 0.5 <= w - 0.3) n += 2;
   const step = (w - 0.6) / Math.max(1, n);
   const face = m.part([0, 0, 0]);
+  // The same windows every night: a company's own.
+  const home = geometryDetail() ? seeded([...name].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)) : () => 1;
   for (let f = 0; f < floors; f++) {
     for (let i = 0; i < n; i++) {
       if (f === 0 && i === (n - 1) / 2) continue;
       const x = n === 1 ? 0 : -((n - 1) * step) / 2 + i * step;
-      windowOn(face, x, 0.52 + PLINTH + f * FLOOR - 0.05, s.trim, f === 0 && t === 2);
+      windowOn(face, x, 0.52 + PLINTH + f * FLOOR - 0.05, s.trim, f === 0 && t === 2, home());
     }
   }
 
@@ -414,7 +493,8 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
     const cols = Math.max(1, Math.floor(d / 1.2));
     for (let f = 0; f < floors; f++) {
       for (let c = 0; c < cols; c++) {
-        windowOn(sf, -((cols - 1) * 0.55) + c * 1.1, 0.52 + PLINTH + f * FLOOR - 0.05, s.trim);
+        const x = -((cols - 1) * 0.55) + c * 1.1;
+        windowOn(sf, x, 0.52 + PLINTH + f * FLOOR - 0.05, s.trim, false, home());
       }
     }
   };
@@ -428,7 +508,7 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
     const cx = w / 2 - 0.55;
     m.box(
       [0.36, 0.5 + rise + 0.25, 0.36],
-      t === 1 ? C.metalLight : "#b0443a",
+      t === 1 ? C.metalLight : clad("#b0443a", "brick"),
       [cx, eave, -d / 2 - 0.2],
       0.03,
     );
@@ -438,6 +518,7 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
       [cx, eave + 0.75 + rise * 0.5, -d / 2 - 0.2],
       0.02,
     );
+    if (t % 2) smokes(m.part([cx, 0, -d / 2 - 0.2]), eave + 0.85 + rise * 0.5);
   }
   if (wide) {
     // Two columns and a lintel framing the door, a balcony ledge over it.
@@ -473,6 +554,25 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
   return m;
 }
 
+/** How wide and deep the house of a tier is, walls and steps, from the middle of its front wall. */
+export function houseFootprint(tier: number): { w: number; d: number; front: number } {
+  const t = Math.max(0, Math.min(tier, HOUSE_STYLES.length - 1));
+  const [w, d] = [
+    [3.2, 1.6],
+    [3, 2.1],
+    [5, 2.8],
+    [5, 3.0],
+    [7, 3.3],
+    [7, 3.5],
+  ][t] as [number, number];
+  return { w: w + 0.1, d: d + (t ? 0 : -0.5), front: t >= 4 ? 0.75 : t ? 0.12 : 0.45 };
+}
+
+/** Marks the top of a chimney, `y` up `m`, for the town to raise smoke from. */
+function smokes(m: Model, y: number): void {
+  m.part([0, y, 0]).userData.smoke = true;
+}
+
 /** Puts a model at a spot and gives it back. */
 function placed<T extends THREE.Object3D>(o: T, x: number, z: number): T {
   o.position.set(x, 0, z);
@@ -485,7 +585,7 @@ function tower(m: Model, d: number, h: number, rise: number, s: Style, brand: Br
   const th = 1.9;
   const top = h + rise * 0.7;
   const t = m.part([0, 0, -d + 0.9]);
-  t.box([tw, top + th - 0.2, tw], s.wall, [0, 0.1, 0], 0.02);
+  t.box([tw, top + th - 0.2, tw], clad(s.wall, "clap"), [0, 0.1, 0], 0.02);
   t.box([tw + 0.1, 0.08, tw + 0.1], s.trim, [0, top + 0.2, 0], 0.01);
   const roof = new THREE.Mesh(new THREE.ConeGeometry(tw * 0.85, 1.0, 4), toon(s.roof));
   roof.rotation.y = Math.PI / 4;
@@ -551,7 +651,7 @@ export function tavernBuilding(): Model {
   const wall = "#e9d7b5";
   const roofC = "#408868";
   m.box([w + 0.2, 0.22, d + 0.2], C.stone, [0, 0, -d / 2], 0.02);
-  m.box([w, h - 0.22, d], wall, [0, 0.22, -d / 2], 0.02);
+  m.box([w, h - 0.22, d], clad(wall, "plaster"), [0, 0.22, -d / 2], 0.02);
   // Timber framing.
   for (let x = -w / 2; x <= w / 2 + 0.01; x += w / 8) {
     m.box([0.12, h - 0.22, 0.05], C.woodDark, [x, 0.22, 0], 0.01);
@@ -559,7 +659,7 @@ export function tavernBuilding(): Model {
   m.box([w + 0.05, 0.12, 0.06], C.woodDark, [0, h - 0.14, 0], 0.01);
   m.box([w + 0.05, 0.1, 0.06], C.woodDark, [0, 0.22, 0], 0.01);
   const roofGroup = m.part([0, 0, -d / 2]);
-  gableRoof(roofGroup, w, d, h, roofC, tint(wall, -0.04));
+  gableRoof(roofGroup, w, d, h, roofC, tint(wall, -0.04), "plaster");
 
   // Windows: two a side of the door.
   const face = m.part([0, 0, 0.02]);
@@ -613,10 +713,14 @@ export function tavernBuilding(): Model {
   ticks.push((time) => (swing.rotation.z = Math.sin(time * 1.6) * 0.08));
   // The chimney, with smoke.
   const chimney = m.part([-2.3, h, -d / 2 + 0.6]);
-  chimney.box([0.45, 1.72, 0.45], "#a36a50", [0, 0, 0], 0.03);
-  chimney.box([0.55, 0.12, 0.55], "#7a4a38", [0, 1.62, 0], 0.02);
+  chimney.box([0.45, 1.72, 0.45], clad("#a36a50", "brick"), [0, 0, 0], 0.03);
+  chimney.box([0.55, 0.12, 0.55], clad("#7a4a38", "brick"), [0, 1.62, 0], 0.02);
   chimney.box([0.34, 0.02, 0.34], "#3a2a1c", [0, 1.74, 0], 0);
-  const puffs = [0, 1, 2].map(() => chimney.ball(0.14, "#f1efe9", [0, 1.85, 0], [1, 0.8, 1], 8));
+  smokes(chimney, 1.8);
+  // Medium's smoke is three balls; the full tiers' is in `life3d.ts`.
+  const puffs = (geometryDetail() ? [] : [0, 1, 2]).map(() =>
+    chimney.ball(0.14, "#f1efe9", [0, 1.85, 0], [1, 0.8, 1], 8),
+  );
   ticks.push((time) => {
     puffs.forEach((p, i) => {
       const f = (time * 0.3 + i / 3) % 1;

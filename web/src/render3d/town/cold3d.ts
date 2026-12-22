@@ -10,13 +10,14 @@ import { Model } from "../kit/kit.ts";
 /** 0..1 how iced over the pond is. `Fx` eases it towards the weather; the pond (`town3d.ts`) reads it each frame. */
 export const ICE = { value: 0 };
 
-const PUFF = new THREE.SphereGeometry(1, 8, 6);
+const PUFF = new THREE.SphereGeometry(1, 12, 9);
 const PUFF_MAT = new THREE.MeshBasicMaterial({
   color: "#f4f7fc",
   transparent: true,
   opacity: 0.75,
   depthWrite: false,
 });
+PUFF_MAT.userData.soft = true;
 // Everyone's breath is made of these two: freeing a person must leave them for the rest.
 PUFF.userData.shared = PUFF_MAT.userData.shared = true;
 

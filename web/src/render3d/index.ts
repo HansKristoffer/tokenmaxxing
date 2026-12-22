@@ -691,6 +691,7 @@ class Renderer3D implements Renderer {
       this.drawAhead();
       lightPipeline(this.pipe, stage, dark);
     }
+    this.pipe.followed = this.entities.bodiesOf(world.selfId);
     this.pipe.render(stage.scene, camera, this.w, this.h, this.rig.detailView);
     this.drawn.add(stage);
     this.reveal = null;

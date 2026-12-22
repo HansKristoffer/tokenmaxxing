@@ -53,8 +53,8 @@ export const TIER_BLURBS: Record<TierChoice, string> = {
   auto: "Picks for this machine and eases off if it stutters.",
   low: "The original pixel canvas. Lightest on old laptops and batteries.",
   medium: "Pixel-style 3D at reduced resolution. No shadows or effects.",
-  high: "Voxel look with ambient occlusion, soft shadows, haze and colour grade.",
-  ultra: "Everything: 4K shadows, full effects.",
+  high: "The leafy island: sun, sky and lamplight, soft shadows, water and reflections.",
+  ultra: "Everything: 4K shadows, every blade of grass, a lens that blurs the distance.",
 };
 
 const ALL_POST: Post = { haze: true, tiltShift: true, grade: true };

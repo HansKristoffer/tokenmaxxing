@@ -55,12 +55,21 @@ export async function signUp(prefix = "qa", perTurn = 40_000, company = false, a
 /** Playwright, from this repo's devDependencies. */
 export const playwright = () => import("playwright");
 
+/**
+ * WebGL on whatever this machine has. Without a GPU, asking Linux for ANGLE on Vulkan gets the software renderer with
+ * a fast shader compiler: a room opens in seconds, where the default takes the better part of a minute.
+ */
+export const GL_ARGS =
+  process.platform === "darwin"
+    ? ["--use-angle=metal"]
+    : ["--use-gl=angle", "--use-angle=vulkan", "--enable-unsafe-swiftshader"];
+
 /** Headless Chromium with WebGL let through (`--ignore-gpu-blocklist`), plus any `extra` switches. */
 export async function launch(extra = []) {
   const pw = await playwright();
   return pw.chromium.launch({
     headless: true,
-    args: ["--use-angle=metal", "--ignore-gpu-blocklist", ...extra],
+    args: [...GL_ARGS, "--ignore-gpu-blocklist", ...extra],
   });
 }
 

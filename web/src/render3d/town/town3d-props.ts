@@ -24,6 +24,9 @@ const SAMPLE_ROWS: BoardRow[] = [
   { name: "Cellar Dwellers", value: "12M" },
 ];
 
+/** What a board keeps clear beside its lettering: a wider system font is squeezed, not cut off at the frame. */
+const LETTER_ROOM = 14;
+
 export interface Board extends Model {
   /** Repaint the board's rows (top five). */
   show: (rows: readonly BoardRow[]) => void;
@@ -42,11 +45,11 @@ export function leaderboard(): Board {
     g.font = "900 24px system-ui, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("LEADERBOARD", w / 2, 19);
+    g.fillText("LEADERBOARD", w / 2, 19, w - LETTER_ROOM);
     if (!rows.length) {
       g.fillStyle = "#8a93ad";
       g.font = "700 15px system-ui, sans-serif";
-      g.fillText("Nobody yet today", w / 2, h / 2 + 14);
+      g.fillText("Nobody yet today", w / 2, h / 2 + 14, w - LETTER_ROOM);
     }
     rows.slice(0, 5).forEach((r, i) => {
       const y = 44 + i * 27;
@@ -139,13 +142,13 @@ export function starCounter(): StarCounter {
     g.font = "900 19px system-ui, sans-serif";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.fillText("GITHUB STARS", w / 2, 16);
+    g.fillText("GITHUB STARS", w / 2, 16, w - LETTER_ROOM);
     g.font = "900 40px system-ui, sans-serif";
     g.fillStyle = "#ffd23f";
-    g.fillText(`★ ${count}`, w / 2, h / 2 + 8);
+    g.fillText(`★ ${count}`, w / 2, h / 2 + 8, w - LETTER_ROOM);
     g.font = "700 13px system-ui, sans-serif";
     g.fillStyle = "#8a93ad";
-    g.fillText(next, w / 2, h - 13);
+    g.fillText(next, w / 2, h - 13, w - LETTER_ROOM);
   };
   for (const x of [-0.42, 0.42]) m.box([0.09, 1.4, 0.09], C.woodDark, [x, 0, -0.04], 0.02);
   const face = panel(1.05, 0.85, paint("–", "Press E to star it"), {
@@ -189,12 +192,12 @@ export function chalkboard(): Chalkboard {
     g.textAlign = "center";
     g.textBaseline = "middle";
     g.font = "900 22px system-ui, sans-serif";
-    g.fillText("TODAY'S SPECIAL", w / 2, 22);
+    g.fillText("TODAY'S SPECIAL", w / 2, 22, w - 2 * LETTER_ROOM);
     g.fillRect(14, 38, w - 28, 2);
     g.font = "700 18px system-ui, sans-serif";
     g.fillStyle = "#ffe28a";
     lines.slice(0, 4).forEach((l, i) => {
-      g.fillText(l, w / 2, 62 + i * 24);
+      g.fillText(l, w / 2, 62 + i * 24, w - 2 * LETTER_ROOM);
     });
     g.fillStyle = "#f4efe4";
     g.fillRect(14, h - 20, w - 28, 2);

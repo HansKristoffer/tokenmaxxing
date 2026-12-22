@@ -234,6 +234,13 @@ export class Entities {
     return r ? [r.x, r.z] : null;
   }
 
+  /** The models of a player and their pet, as they are now. */
+  bodiesOf(id: number): THREE.Object3D[] {
+    const r = this.rigs.get(id);
+    if (!r) return [];
+    return r.pet ? [r.root, r.pet.root] : [r.root];
+  }
+
   /** The player whose body the ray hits first, if any. */
   pick(ray: THREE.Ray): number | null {
     this.ray.ray.copy(ray);

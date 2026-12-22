@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { assetById, light } from "../furniture/furniture.ts";
+import { clad } from "../kit/cladding.ts";
 import { canvasTexture, glass, glow, Model, ticks, tint, type V3 } from "../kit/kit.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { nightGlow } from "../town/props.ts";
@@ -557,7 +558,7 @@ export function furnitureStorefront(): Model {
   m.box([w + 0.18, 0.22, d + 0.18], C.stone, [0, 0, -d / 2], 0.02);
 
   // The body behind the display niches.
-  m.box([w, h - 0.22, d - niche], wall, [0, 0.22, -niche - (d - niche) / 2], 0.02);
+  m.box([w, h - 0.22, d - niche], clad(wall, "plaster"), [0, 0.22, -niche - (d - niche) / 2], 0.02);
   m.box([w - 0.1, h - 0.22, 0.05], "#e8d2a6", [0, 0.22, -niche], 0.01);
 
   // Side walls and a back wall of the niche run.
@@ -574,7 +575,7 @@ export function furnitureStorefront(): Model {
     m.box([0.3, h - 0.23, 0.12], wall, [side * (w / 2 - 0.15), 0.22, -0.06], 0.01);
     m.box([0.34, 1.25, 0.12], wall, [side * 0.67, 0.22, -0.06], 0.01);
   }
-  m.box([w, h - 1.31, 0.12], wall, [0, 1.3, -0.06], 0.01);
+  m.box([w, h - 1.31, 0.12], clad(wall, "plaster"), [0, 1.3, -0.06], 0.01);
   m.box([w + 0.06, 0.1, 0.18], trim, [0, h - 0.1, -0.04], 0.01);
   m.box([w + 0.05, 0.085, 0.15], trim, [0, 0.215, -0.035], 0.01);
 
@@ -695,7 +696,7 @@ export function furnitureStorefront(): Model {
   });
 
   // The roof: a low parapet, a skylight and the big yellow armchair.
-  m.box([w + 0.16, 0.1, d + 0.16], "#7b7f8c", [0, h, -d / 2], 0.02);
+  m.box([w + 0.16, 0.1, d + 0.16], clad("#85868c", "stone"), [0, h, -d / 2], 0.02);
   for (const [x, z, width, depth] of [
     [0, 0.04, w + 0.2, 0.12],
     [0, -d - 0.04, w + 0.2, 0.12],
@@ -707,7 +708,7 @@ export function furnitureStorefront(): Model {
   m.box([w + 0.24, 0.05, 0.16], trim, [0, h + 0.26, 0.04], 0.01);
   roofArmchair(m, [0, h + 0.1, -0.9]);
   m.box([1.1, 0.14, 0.9], glass("#bfe4f2", 0.6), [-1.4, h + 0.1, -2.1], 0.02);
-  m.box([0.5, 0.5, 0.5], "#a36a50", [1.6, h + 0.1, -2.6], 0.03);
+  m.box([0.5, 0.5, 0.5], clad("#a36a50", "brick"), [1.6, h + 0.1, -2.6], 0.03);
 
   // The pavement in front: flower boxes, potted plants, a sandwich board, a rolled rug.
   for (const side of [-1, 1]) {

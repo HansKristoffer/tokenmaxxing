@@ -5,33 +5,50 @@ import { bakeStatic } from "../src/render3d/perf/bake.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import type { RoomView } from "../src/render3d/rooms/rooms.ts";
 import { dropPropsNight, setPropsNight, setStreetLampDim, streetLamp } from "../src/render3d/town/props.ts";
+import { resolveSettings } from "../src/settings/graphics.ts";
 
 installHeadlessGlobals();
 
 let RoomStage: typeof import("../src/render3d/engine/stage3d.ts").RoomStage;
+let isSun: typeof import("../src/render3d/engine/pipeline.ts").isSun;
 beforeAll(async () => {
   ({ RoomStage } = await import("../src/render3d/engine/stage3d.ts"));
+  ({ isSun } = await import("../src/render3d/engine/pipeline.ts"));
+});
+
+const roomOf = (group: Model): RoomView => ({
+  id: "lighting",
+  group,
+  outdoors: false,
+  bounds: { minX: -4, maxX: 4, minZ: -4, maxZ: 4, height: 3 },
+  view: 8,
+  toWorld: (x, y) => [x, y],
+  toTile: (x, z) => [x, z],
+  seatY: () => 0,
+  tick() {},
+  signs: () => [],
+  night: setPropsNight,
+  dispose: () => dropPropsNight(group),
+});
+
+test("a room keeps its sun when the player switches shadows off", () => {
+  const stage = new RoomStage(roomOf(new Model()), { clock: () => {} });
+  try {
+    for (const shadows of ["high", "off"] as const) {
+      stage.applySettings(resolveSettings("high", { shadows }));
+      expect(stage.sun.castShadow).toBe(shadows === "high");
+      expect(isSun(stage.sun)).toBe(true);
+    }
+  } finally {
+    stage.dispose();
+  }
 });
 
 for (const night of [false, true]) {
   test(`batching a ${night ? "night" : "day"} scene preserves its lamp lighting`, () => {
     const group = new Model();
     group.add(streetLamp());
-    const view: RoomView = {
-      id: "lighting",
-      group,
-      outdoors: false,
-      bounds: { minX: -4, maxX: 4, minZ: -4, maxZ: 4, height: 3 },
-      view: 8,
-      toWorld: (x, y) => [x, y],
-      toTile: (x, z) => [x, z],
-      seatY: () => 0,
-      tick() {},
-      signs: () => [],
-      night: setPropsNight,
-      dispose: () => dropPropsNight(group),
-    };
-    const stage = new RoomStage(view, { clock: () => {} });
+    const stage = new RoomStage(roomOf(group), { clock: () => {} });
     setPropsNight(night);
     const layer = bakeStatic(group)!;
     try {

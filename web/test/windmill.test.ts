@@ -64,4 +64,5 @@ test("the sails face where the wind comes from, the same way round in 3D as in 2
     if (Math.abs(front.z) > 0.2) expect(Math.sign(hy)).toBe(Math.sign(front.z));
     else expect(Math.abs(hy)).toBeLessThanOrEqual(1);
   }
-});
+  // Builds a town of its own, which takes a few seconds on a busy machine.
+}, 30_000);

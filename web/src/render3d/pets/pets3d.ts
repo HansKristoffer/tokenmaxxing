@@ -128,7 +128,9 @@ function makeCrown(rig: Rig, lift: number): { group: Model; stars: Mesh[] } {
 /** A little lit "z" made of three bars. */
 function zGlyph(): Model {
   const z = new Model();
+  // Seen in the dark, but no lamp: the full look burns what glows.
   const lit = glow("#eef4ff");
+  lit.userData.hot = 0;
   z.box([0.12, 0.035, 0.035], lit, [0, 0.1, 0], 0.008);
   z.box([0.12, 0.035, 0.035], lit, [0, 0, 0], 0.008);
   z.box([0.15, 0.035, 0.035], lit, [0, 0.05, 0], 0.008).rotation.z = 0.85;

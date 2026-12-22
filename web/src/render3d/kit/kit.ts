@@ -77,7 +77,10 @@ export function toon(color: string): THREE.MeshToonMaterial {
 
 /** Lit from inside: screens, lamps, neon. Ignores the lights. */
 export function glow(color: string, map?: THREE.Texture): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ color: map ? "#ffffff" : color, map: map ?? null });
+  const m = new THREE.MeshBasicMaterial({ color: map ? "#ffffff" : color, map: map ?? null });
+  // A tube, a bulb, an ember: the full look burns it hotter than the picture can show, so it blooms (`engine/shade.ts`).
+  if (!map) m.userData.hot = 1;
+  return m;
 }
 
 export function glass(color: string, opacity = 0.45): THREE.MeshToonMaterial {
@@ -93,6 +96,11 @@ export function glass(color: string, opacity = 0.45): THREE.MeshToonMaterial {
 /** A toon material with a painted texture. */
 export function painted(map: THREE.Texture, color = "#ffffff"): THREE.MeshToonMaterial {
   const material = new THREE.MeshToonMaterial({ color, map, gradientMap: BANDS });
+  // A picture of a material (planks) says so: the full tiers draw the material itself in its place (`perf/bake.ts`).
+  if (map.userData.clad) {
+    material.userData.clad = map.userData.clad;
+    material.userData.cladColor = map.userData.cladColor;
+  }
   if (map.userData.pixelSurface) {
     addPatch(material, "pixel-surface", (shader) => {
       // Blend only the screen pixel that straddles a texel edge. Keep the original derivatives for mip selection.
@@ -486,6 +494,8 @@ export function planks(base: string, seed = 1): THREE.CanvasTexture {
     }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.userData.clad = "boards";
+  t.userData.cladColor = base;
   return pixelSurface(t);
 }
 

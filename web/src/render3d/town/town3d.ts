@@ -26,9 +26,23 @@ import { C } from "../../art/palette.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
 import { clockPin } from "../../game/sky.ts";
 import { type Company, type TownMap, townMap } from "../data/town.ts";
-import { canvasTexture, glass, Model, painted, seeded, textureCap, ticks, toon } from "../kit/kit.ts";
+import type { WaterView } from "../engine/post.ts";
+import {
+  canvasTexture,
+  geometryDetail,
+  glass,
+  Model,
+  painted,
+  seeded,
+  textureCap,
+  ticks,
+  toon,
+} from "../kit/kit.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_SPECS, type ShopId } from "../shops/catalog.ts";
+import { coast, pondside } from "./coast3d.ts";
 import { ICE } from "./cold3d.ts";
+import { growPlants, type PlantKind, plant } from "./foliage3d.ts";
+import { type Footprint, sow } from "./grass3d.ts";
 import {
   groundShade,
   groundTexture,
@@ -40,6 +54,7 @@ import {
   surfaceAt,
 } from "./ground3d.ts";
 import { julemarkedGate3d } from "./julemarked-parts.ts";
+import type { LifeSpots } from "./life3d.ts";
 import {
   bush,
   flowerBed,
@@ -55,7 +70,8 @@ import {
   TREE_PLANTER_H,
   treePlanter,
 } from "./props.ts";
-import { companyHouse, tavernBuilding } from "./town3d-houses.ts";
+import { drift, Island, type Land, TURF_ENDS, terrain, WATER_LEVEL } from "./terrain3d.ts";
+import { companyHouse, houseFootprint, tavernBuilding } from "./town3d-houses.ts";
 import {
   type Board,
   buildSnail,
@@ -123,6 +139,11 @@ export interface Town3d {
   setWeather: (weather: () => Weather) => void;
   /** The windmills, by their top-left tile ("x,y"). */
   windmills: Map<string, Windmill>;
+  /** Where the full tiers' small life lives (`life3d.ts`). */
+  life: LifeSpots | null;
+  /** On the full tiers: the island the town stands on, and the water round and in it. */
+  island: Island | null;
+  water: WaterView | null;
 }
 
 /**
@@ -153,6 +174,30 @@ function aarhusMinutes(): number {
   return part("hour") * 60 + part("minute") + part("second") / 60;
 }
 
+/** Medium's ground: the map painted once on one canvas, on a slab of soil whose layers show on the edge. */
+function paintedSlab(map: TownMap, width: number, depth: number) {
+  const px = Math.max(8, Math.min(32, Math.floor(textureCap() / Math.max(width, depth))));
+  const soil = soilTexture();
+  const edge = (along: number) => {
+    const t = soil.clone();
+    t.repeat.set(along / (SLAB_DEPTH * 2), 1);
+    return painted(t);
+  };
+  const [alongX, alongZ] = [edge(depth), edge(width)];
+  const groundMap = groundTexture(map, px);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, SLAB_DEPTH, depth), [
+    alongX,
+    alongX,
+    painted(groundMap),
+    toon("#4f3727"),
+    alongZ,
+    alongZ,
+  ]);
+  mesh.position.set(width / 2, -SLAB_DEPTH / 2, depth / 2);
+  mesh.receiveShadow = true;
+  return { mesh, shade: groundShade(groundMap, px) };
+}
+
 /** Builds the town for these companies. */
 export function buildTown3d(companies: readonly Company[]): Town3d {
   const map = townMap(companies.map((c) => c.plot));
@@ -180,28 +225,20 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       return x - cx > -3.2 && x - cx < 7 && z > cz + 1.6;
     });
   const g = new THREE.Group();
-  const px = Math.max(8, Math.min(32, Math.floor(textureCap() / Math.max(width, depth))));
-  // The island: the painted ground on a slab of soil, its layers showing on the edge.
-  const soil = soilTexture();
-  const edge = (along: number) => {
-    const t = soil.clone();
-    t.repeat.set(along / (SLAB_DEPTH * 2), 1);
-    return painted(t);
-  };
-  const [alongX, alongZ] = [edge(depth), edge(width)];
-  const groundMap = groundTexture(map, px);
-  const shade = groundShade(groundMap, px);
-  const ground = new THREE.Mesh(new THREE.BoxGeometry(width, SLAB_DEPTH, depth), [
-    alongX,
-    alongX,
-    painted(groundMap),
-    toon("#4f3727"),
-    alongZ,
-    alongZ,
-  ]);
-  ground.position.set(width / 2, -SLAB_DEPTH / 2, depth / 2);
-  ground.receiveShadow = true;
-  g.add(ground);
+  // High and Ultra stand the town on an island (`terrain3d.ts`). Medium keeps the light one: a painted slab.
+  const island = geometryDetail() ? new Island(map) : null;
+  let shade: (x: number, z: number, rx: number, rz?: number) => void;
+  let land: Land | null = null;
+  if (island) {
+    const made = terrain(island);
+    land = made;
+    g.add(land.mesh);
+    shade = (x, z, rx, rz = rx) => made.shade(x, z, Math.max(rx, rz));
+  } else {
+    const slab = paintedSlab(map, width, depth);
+    g.add(slab.mesh);
+    shade = slab.shade;
+  }
 
   const add = (m: THREE.Object3D, x: number, z: number, turn = 0, scale = 1) => {
     m.position.set(x, 0, z);
@@ -214,9 +251,16 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
   const season = bakedLook(seasonLookNow().look);
   const hedgeGreen = hedgeColour(season);
   const canopies: [number, number, number][] = [];
+  /** Where the buildings stand, for the grass to grow up to. */
+  const footprints: Footprint[] = [];
   /** A tree for the season; a broadleaf's crown is where leaves fall from. */
-  const plant = (species: Species, seed: number, size: number, x: number, z: number, y = 0) => {
-    add(seasonalTree(species, seed, size, season), x, z).position.y = y;
+  const tree = (species: Species, seed: number, size: number, x: number, z: number, y = 0) => {
+    // The full tiers grow it from leaves; every third of the round ones is a birch.
+    const kind: PlantKind =
+      species === "round" ? (seed % 3 ? "beech" : "birch") : species === "pine" ? "spruce" : species;
+    const model = island ? plant(kind, seed, size * 1.12) : seasonalTree(species, seed, size, season);
+    model.position.set(x, y, z);
+    g.add(model);
     shade(x, z, size * (species === "oak" ? 1.35 : 0.96));
     if (species !== "pine") canopies.push([x, y + 1.35 * size * (species === "oak" ? 1.6 : 1), z]);
   };
@@ -255,10 +299,10 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
           if (surface === "plaza") {
             // One kind all along the square, so the row reads as planted: cherries, in blossom every spring.
             add(treePlanter(), cx, cz);
-            plant("cherry", Math.floor(r * 1e6), 1, cx, cz, TREE_PLANTER_H);
+            tree("cherry", Math.floor(r * 1e6), 1, cx, cz, TREE_PLANTER_H);
             break;
           }
-          plant(
+          tree(
             SPECIES[Math.floor(hash(tx, ty, 3) * SPECIES.length)]!,
             Math.floor(r * 1e6),
             (border ? 1.1 : 1) + hash(tx, ty, 4) * 0.3,
@@ -343,8 +387,8 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
   // The beds in the square's paving, in bloom from spring to autumn.
   for (const [x, z, seed] of beds) add(flowerBed(seed, season.dormant), x, z);
 
-  // The jetty: a post at each corner of its boards, standing in the water.
-  for (const [x, z, north] of jetties) {
+  // The jetty: a post at each corner of its boards, standing in the water (the full tiers build theirs).
+  for (const [x, z, north] of island ? [] : jetties) {
     const posts = new Model();
     for (const side of [-0.47, 0.47]) {
       for (const along of [-0.42, 0.42]) {
@@ -369,8 +413,8 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       for (const mill of windmills.values()) mill.update(dt, w);
     });
 
-  // Flower meadows: a few blossoms on every flower tile, one instanced mesh.
-  if (flowers.length) {
+  // Flower meadows: a few blossoms on every flower tile, one instanced mesh (the full tiers sow theirs).
+  if (flowers.length && !island) {
     const colours = ["#e8584f", "#f5d14a", "#fbf7ef", "#c86bd8", "#ff8a5c", "#ff7ab6", "#8fb8ff"];
     const per = 6;
     const blossoms = new THREE.InstancedMesh(
@@ -403,8 +447,8 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     g.add(tufts, blossoms);
   }
 
-  // The pond: shallow water with a sparkle that drifts, a rim of stones, lily pads.
-  if (water.length) {
+  // Medium's pond: shallow water with a sparkle that drifts, a rim of stones, lily pads. The full tiers dig one.
+  if (water.length && !island) {
     const glint = canvasTexture(
       128,
       128,
@@ -537,7 +581,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
 
   // The forest in the margin round the town. Trees are sparser the nearer a tile is to the town.
   const rnd = seeded(21);
-  for (let cy = 0; cy < depth; cy++) {
+  for (let cy = 0; cy < depth && !island; cy++) {
     for (let cx = 0; cx < width; cx++) {
       const ring = Math.min(cx, cy, width - 1 - cx, depth - 1 - cy);
       if (ring >= MARGIN) continue;
@@ -547,7 +591,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       const size = 1 + rnd() * 0.4;
       const tx = cx + 0.5 + (rnd() - 0.5) * 0.6;
       const tz = cy + 0.5 + (rnd() - 0.5) * 0.6;
-      if (!clearOf(tx, tz)) plant(species, seed, size, tx, tz);
+      if (!clearOf(tx, tz)) tree(species, seed, size, tx, tz);
     }
   }
 
@@ -557,6 +601,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     const [ix, iy] = inn;
     const [cx] = toWorld(ix, iy);
     add(tavernBuilding(), cx, wz(iy) + 0.4);
+    footprints.push([cx - 3.5, wz(iy) - 2.95, cx + 3.5, wz(iy) + 0.5]);
     shade(cx, wz(iy) - 0.9, 4.8, 2.45);
     doors.push({ id: "inn", kind: "inn", label: "The Tavern", tile: [ix, iy], at: toWorld(ix, iy) });
   }
@@ -569,6 +614,13 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     const model = companyHouse(tier, c?.name ?? "Vacant", c?.brand ?? null);
     const [cx] = toWorld(dx, dy);
     add(model, cx, wz(dy) + 0.25);
+    const foot = houseFootprint(tier);
+    footprints.push([
+      cx - foot.w / 2,
+      wz(dy) + 0.25 - foot.d - 0.05,
+      cx + foot.w / 2,
+      wz(dy) + 0.25 + foot.front,
+    ]);
     shade(cx, wz(dy) - 1, tier >= 4 ? 4.75 : 3.6, 2.4);
     houses.set(plot, model);
     doors.push({
@@ -594,6 +646,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     const dy = slot.by * BLOCK_H + 6;
     const [cx] = toWorld(dx, dy);
     add(SHOP_SPECS[slot.id].exterior(), cx, wz(dy) + 0.95);
+    footprints.push([cx - 2.55, wz(dy) - 3.1, cx + 2.55, wz(dy) + 1.2]);
     doors.push({
       id: `shop:${slot.id}`,
       kind: "shop",
@@ -675,6 +728,45 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     }
   });
 
+  if (island && land) {
+    // Woods out by the coast: clumps, thinning towards the beach, with bushes at their hems.
+    const wood = seeded(21);
+    const taken: [number, number][] = [];
+    for (let i = 0; i < 1500; i++) {
+      const [x, z] = [wood() * (width + 12) - 6, wood() * (depth + 12) - 6];
+      const [species, size, roll] = [wood(), wood(), wood()];
+      const out = Math.max(MARGIN - x, x - (width - MARGIN), MARGIN - z, z - (depth - MARGIN));
+      const s = island.shore(x, z);
+      if (out < 0.35 || s < TURF_ENDS + 0.5) continue;
+      const thick = drift(x * 0.17, z * 0.17, 9) + 0.18 - out * 0.05;
+      if (thick < 0 || clearOf(x, z)) continue;
+      const low = thick < 0.16 || s < TURF_ENDS + 1.1;
+      const room = low ? 0.75 : 1.25;
+      if (taken.some(([a, b]) => Math.hypot(a - x, b - z) < room)) continue;
+      taken.push([x, z]);
+      if (low) {
+        const b = plant(roll < 0.35 ? "bloom" : "bush", Math.floor(roll * 1e6), 1.1 + size * 0.7);
+        b.position.set(x, island.height(x, z), z);
+        g.add(b);
+        shade(x, z, 0.5);
+      } else {
+        const pick = SPECIES[Math.floor(species * SPECIES.length)]!;
+        tree(
+          pick === "cherry" || pick === "apple" ? "round" : pick,
+          Math.floor(roll * 1e6),
+          0.95 + size * 0.45,
+          x,
+          z,
+        );
+      }
+    }
+    // Everything marked to grow, wherever it was put down (gardens and planters too), then the grass round it all.
+    const plants = growPlants(g, season);
+    g.add(plants.group, sow(island, season, land.pathAt, land.shadeAt, footprints));
+    const shoreline = coast(island);
+    g.add(pondside(island, jetties, season.dormant), shoreline.still, shoreline.afloat);
+  }
+
   // Where people walk: round the square.
   const ring: [number, number][] = [
     toWorld(PLAZA.left, PLAZA.top),
@@ -703,11 +795,39 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
       clock = f;
     },
     canopies,
+    life: island && {
+      meadows: [...flowers, ...beds].map(([x, z]) => [x, z] as const),
+      pond: water,
+      chimneys: smokeSpots(g),
+      size: [width, depth],
+    },
+    island,
+    water: island
+      ? {
+          level: WATER_LEVEL,
+          pond: island.pondBox(),
+          ice: 0,
+          rain: 0,
+          wet: 0,
+          fall: new THREE.Vector3(0, -1, 0),
+          streaks: 0,
+        }
+      : null,
     setWeather: (f) => {
       weather = f;
     },
     windmills,
   };
+}
+
+/** The chimney tops marked in the town, in world units. */
+function smokeSpots(root: THREE.Object3D): [number, number, number][] {
+  const out: [number, number, number][] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (o.userData.smoke) out.push(o.getWorldPosition(new THREE.Vector3()).toArray());
+  });
+  return out;
 }
 
 /** The paperboy's rounds (`paperRides`): along the road below each row of blocks that has a door. */

@@ -171,9 +171,18 @@ function convert(mesh: THREE.Mesh, textured: boolean): THREE.BufferGeometry | nu
   }
 }
 
+/** Whether a mesh belongs to someone drawn in blocks: under an actor, or flagged so by its builder. */
+function voxelled(mesh: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = mesh; p; p = p.parent)
+    if (p.userData.actor || p.userData.voxel) return true;
+  return false;
+}
+
 /** The block geometry a static mesh gets in the Voxel style, or null when it keeps its own. */
 export function blockStandIn(mesh: THREE.Mesh): THREE.BufferGeometry | null {
   const mat = mesh.material;
+  // People, pets and what they wear are the voxel ones; the world round them keeps the shapes it was modelled in.
+  if (!voxelled(mesh)) return null;
   if (Array.isArray(mat) || mesh.userData.noBlock) return null;
   const textured = !!(mat as THREE.MeshToonMaterial).map;
   let per = table.get(mesh.geometry);

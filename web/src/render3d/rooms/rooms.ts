@@ -2,6 +2,7 @@ import type { GameMap, SeatKind } from "@tokenmaxxing/core/maps.ts";
 import type { CompanyInfo, RoomId } from "@tokenmaxxing/core/world.ts";
 import type * as THREE from "three";
 import type { Overlay } from "../engine/overlay.ts";
+import type { WaterView } from "../engine/post.ts";
 import type { Bounds } from "../engine/rig.ts";
 import type { ShopRoom } from "../shops/catalog.ts";
 
@@ -64,6 +65,12 @@ export interface RoomView {
   readonly bounds: Bounds;
   /** The picture height the camera starts with. */
   readonly view: number;
+  /** Fits what the room draws to the zoom (`RoomLight.detail` in `engine/pipeline.ts`). */
+  detail?(px: number, growth: number, coarse: boolean): void;
+  /** What the light field covers (`engine/lightfield.ts`), when that is more than the floor. */
+  readonly lightBounds?: Bounds;
+  /** Water in the room: its level and the box round the pond (the composite draws it: `engine/post.ts`). */
+  readonly water?: WaterView;
   /** The middle of a tile in world units (x, z), and back. Tiles are the core map's own. */
   toWorld(tx: number, ty: number): [number, number];
   toTile(x: number, z: number): [number, number];

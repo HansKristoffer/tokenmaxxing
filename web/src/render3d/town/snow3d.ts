@@ -9,15 +9,20 @@ import * as THREE from "three";
 import { addPatch } from "../kit/patches.ts";
 
 /** Snow in the light, in a drift's hollow, and the odd bright grain. */
-const SNOW = { value: new THREE.Color("#c2d1e4") };
-const HOLLOW = { value: new THREE.Color("#9db1cd") };
-const GLINT = { value: new THREE.Color("#e4edf8") };
-
+const SNOW = { value: new THREE.Color() };
+const HOLLOW = { value: new THREE.Color() };
+const GLINT = { value: new THREE.Color() };
 /** How much the snow on the ground is brightened: the classic (pixel) style lights flat ground dimly. */
 const LIFT = { value: 1 };
-export const liftSnow = (classic: boolean): void => {
+
+/** The snow's paint for a look: the classic one's toon bands are bright, the full one's light needs it nearly white. */
+export function liftSnow(classic: boolean): void {
+  SNOW.value.set(classic ? "#c2d1e4" : "#eef2f7");
+  HOLLOW.value.set(classic ? "#9db1cd" : "#c9d5e6");
+  GLINT.value.set(classic ? "#e4edf8" : "#ffffff");
   LIFT.value = classic ? 1.7 : 1;
-};
+}
+liftSnow(false);
 
 const VERTEX_HEAD = /* glsl */ `
 varying float vSnowUp;
@@ -63,11 +68,15 @@ const FRAGMENT_LAY = /* glsl */ `
     // At ground level what isn't green is a path, paving or water: snow lies thin there.
     float aloft = smoothstep(0.03, 0.12, vSnowAt.y);
     float cover = mix(mix(0.3, 0.88, grass), 0.86, aloft) + (drift - 0.5) * 0.3 + (grain - 0.5) * 0.1;
+#ifdef LOOK
+    // The full tiers lay it thick: no tile or plank shows through on a roof.
+    cover = max(cover, aloft * 1.05);
+#endif
     vec3 snow = mix(uSnowHollow, uSnowLit, smoothstep(0.28, 0.72, drift));
     snow *= 0.96 + 0.08 * grain;
     if (grain > 0.985) snow = uSnowGlint;
     snow *= mix(uSnowLift, 1.0, aloft);
-    diffuseColor.rgb = mix(diffuseColor.rgb, snow, clamp(cover, 0.0, 0.95) * smoothstep(0.5, 0.8, vSnowUp) * uSnow);
+    diffuseColor.rgb = mix(diffuseColor.rgb, snow, clamp(cover, 0.0, 1.0) * smoothstep(0.5, 0.8, vSnowUp) * uSnow);
   }`;
 
 /** Lays snow on `mat`, as deep as `amount` says (0..1). */
@@ -89,6 +98,11 @@ export function snowOn(mat: THREE.MeshToonMaterial, amount: { value: number }): 
       .replace("#include <project_vertex>", `#include <project_vertex>${VERTEX_AT}`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>${FRAGMENT_HEAD}`)
-      .replace("#include <color_fragment>", `#include <color_fragment>${FRAGMENT_LAY}`);
+      .replace("#include <color_fragment>", `#include <color_fragment>${FRAGMENT_LAY}`)
+      // And smooth: what is under it has no relief left (`CLAD_NORMAL` in `engine/shade.ts`).
+      .replace(
+        "float clearOfSnow = 1.0;",
+        "float clearOfSnow = 1.0 - 0.9 * uSnow * smoothstep(0.5, 0.8, vSnowUp);",
+      );
   });
 }

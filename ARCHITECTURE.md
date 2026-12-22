@@ -207,7 +207,8 @@ events can't double count.
   with no server state. In 3D a room's `RoomView.frame` runs once a frame after the people (`LiveFrame`), and
   anything that moves is `userData.live` in a `userData.nobatch` group so batching leaves it alone.
 - **Art is code.** Every 2D sprite is a palette-string grid baked into a canvas at runtime (`web/src/art/`); the
-  3D models are built from a small kit (`render3d/kit/`). The game ships no image assets.
+  3D models are built from a small kit (`render3d/kit/`), its materials drawn by a shader. The game ships no image
+  assets.
 - `web/src/storage.ts` wraps `localStorage` and falls back to memory, so private mode never throws.
 - Graphics settings, hardware detection and the governor are pure and tested (`settings/graphics.ts`, `detect.ts`,
   `score.ts`, `governor.ts`). Auto never picks Ultra.
@@ -220,14 +221,48 @@ events can't double count.
   frame needs only the town. Built rooms are kept in an LRU and freed with their textures (`engine/dispose.ts`).
 - **Static batching** (`perf/bake.ts`): a room is thousands of tiny meshes. Roots marked `userData.bake` are watched
   for a few frames; whatever never moves is merged per cell into meshes sharing a material, and the originals stop
-  updating. `userData.live` opts out, `userData.rigid` marks things that move as a whole. Code that changes a
-  room's shape after batching calls `invalidateBaked`. Small painted textures share an atlas (`perf/atlas.ts`).
+  updating. `userData.live` opts out, `userData.rigid` marks things that move as a whole (one draw each). Code that
+  changes a room's shape after batching calls `invalidateBaked`. Small painted textures share an atlas
+  (`perf/atlas.ts`).
 - **Freezing** (`perf/freeze.ts`): a person or pet standing, sitting or asleep is merged in that pose; past the
   tier's crowd size, distant walkers are drawn frozen too.
 - **Shadows** on High and Ultra bake static casters once into a big map and draw moving ones into a small one each
   frame; Medium draws a disc under each person instead.
-- **Tiers** (`perf/tiers.ts`, `applyGraphics`): Medium is plain geometry, no AO, smaller textures; High adds AO,
-  haze and MSAA; Ultra is opt-in. A tier change rebuilds the rooms.
+- **The full look** (High and Ultra; `setLook` in `engine/shade.ts`) is a patch on every toon material's prototype, so
+  an asset never asks for it. Medium keeps three's own toon bands. What it adds:
+  - **The light script** (`engine/lightscript.ts`): outdoors the sun, sky, ground and exposure come from a mood per hour
+    (noon, golden hour, dusk, night) under a lid of cloud, not from the colours the room's own lights are set to.
+  - **The light field** (`engine/lightfield.ts`): each room has a coarse 3D grid that knows how much sky each cell sees
+    (from `SKY_DIRS` depth maps of its still geometry) and what the lamps and lit windows round it give, and a small
+    picture of the lit floor from above for the light that bounces off it. No material loops over point lights: a
+    `PointLight` or a `nightGlow` is found and folded into the grid. `userData.noLamp` keeps something out of it.
+    A room already on screen that changes is worked out again `DIRS_A_FRAME` at a time. A flame is a card with a
+    shader on it (`kit/fire.ts`), and lights the room the same way. People and pets take the shade warmer (`alive`).
+  - **Materials** (`kit/cladding.ts`, `engine/surfaces.ts`): wood grain, brick, plaster and the like are layers of one
+    texture array, drawn by a shader at start (still no image files). The kit's colours say what most things are made
+    of; `clad(colour, material)` says it outright. It rides on each vertex of a static batch, so it costs no draws.
+  - **The picture** (`engine/post.ts`): contact shade, bloom, edges and creases, water, wet ground, a room's waxed floor
+    and the grade, all from one colour and one depth buffer. **Water is not a surface**: the camera is orthographic and
+    water is flat, so the composite works out where each pixel's line of sight meets `WaterView.level`; whatever is
+    lower in the depth buffer is seen through it, and reflections are found straight up the screen. The waves are one
+    repeating tile drawn afresh each frame (`engine/waves.ts`). Mist lies on the ground the same way: a layer the line of
+    sight runs through, lit by the light field's lamps. Rain is laid over the finished picture there too.
+- **The island** (`town/terrain3d.ts`) replaces Medium's painted slab: the tiles still say what is where, a shader says
+  what it looks like, and a player's world stays flat at height 0. `town/foliage3d.ts` grows a plant wherever a builder
+  puts a `plant()` marker, `grass3d.ts` sows the lawns, `coast3d.ts` and `life3d.ts` are scenery. Leaves, grass and
+  petals are lit once per vertex (`engine/flatlit.ts`). Their number follows the zoom and the tier (`RoomView.detail`,
+  `PipelineOptions.growth`), so a leaf is never much smaller than a pixel.
+- **The picture holds still on its pixels** (`engine/steady.ts`, both styles): the camera is slid by under half a pixel so
+  that the world's origin lands on a pixel's corner, or every edge would crawl as the player walks. What it was slid by is
+  put back as the picture is shown, or the player would tremble. The classic style's pixels are too big for that, so it
+  draws the player and their pet as a layer of their own (`Pipeline.followed`).
+- **What is drawn when** saves the most on a slow GPU: slips first, because they are cheap and hide a lot, then
+  everything solid, the ground after that and the sky last (`renderOrder`), so what is hidden is never shaded.
+- **People, pets and what they wear are the only blocks** (`kit/blocky.ts`): the world round them keeps the shapes it
+  was modelled in. Something else that should be blocky sets `userData.voxel`.
+- **Tiers** (`perf/tiers.ts`, `applyGraphics`): Medium is plain geometry, no AO, smaller textures and the painted slab;
+  High has the full look; Ultra, opt-in, adds tilt-shift, more samples and every blade of grass. A tier change rebuilds
+  the rooms.
 - **Budgets:** `render3d/perf/budgets.ts` holds draw calls, triangles, materials and texture memory per room and
   tier; `web/test/perf-budget.test.ts` builds every room headlessly and fails above them, and
   `bun scripts/perf/counts.ts medium --check` checks Medium. Raise a number only with a reason in the commit.

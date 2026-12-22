@@ -10,7 +10,17 @@ import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { canvasTexture, codeScreen, glow, Model, seeded, ticks, tint, type V3 } from "../kit/kit.ts";
+import {
+  canvasTexture,
+  codeScreen,
+  geometryDetail,
+  glow,
+  Model,
+  seeded,
+  ticks,
+  tint,
+  type V3,
+} from "../kit/kit.ts";
 import {
   type BoardRow,
   cut,
@@ -473,24 +483,34 @@ const rack = (): Model => {
 
 const neon = (): Model => {
   const model = new Model();
-  const tex = canvasTexture(72, 22, (g) => {
-    g.fillStyle = "#1b1f2a";
-    g.fillRect(0, 0, 72, 22);
-    g.strokeStyle = NEON;
-    g.lineWidth = 1;
-    g.strokeRect(2.5, 2.5, 67, 17);
-    g.fillStyle = "#ffd3f1";
-    g.font = "bold 12px 'Arial Black', Arial, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.shadowColor = NEON;
-    g.shadowBlur = 4;
-    g.fillText("NET CAFE", 36, 12);
-  });
+  // Drawn finer for the full tiers, where its glow is real: a painted blur doubled the letters.
+  const fine = geometryDetail() ? 5 : 1;
+  const tex = canvasTexture(
+    72 * fine,
+    22 * fine,
+    (g) => {
+      g.scale(fine, fine);
+      g.fillStyle = "#1b1f2a";
+      g.fillRect(0, 0, 72, 22);
+      g.strokeStyle = NEON;
+      g.lineWidth = 1;
+      g.strokeRect(2.5, 2.5, 67, 17);
+      g.fillStyle = "#ffd3f1";
+      g.font = "bold 12px 'Arial Black', Arial, sans-serif";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.shadowColor = NEON;
+      g.shadowBlur = fine > 1 ? 0 : 4;
+      g.fillText("NET CAFE", 36, 12);
+    },
+    fine > 1,
+  );
   const mat = glow("#fff", tex);
   const z = -0.42;
-  model.box([1.9, 0.62, 0.05], "#1b1f2a", [0, 1.45, z], 0.02);
-  model.plane(1.84, 0.56, mat, [0, 1.75, z + 0.026]);
+  // Clear of the tournament board beside it.
+  const x = 0.42;
+  model.box([1.9, 0.62, 0.05], "#1b1f2a", [x, 1.45, z], 0.02);
+  model.plane(1.84, 0.56, mat, [x, 1.75, z + 0.026]);
   const neonLight = new THREE.PointLight(NEON, 1.4, 5, 1.4);
   neonLight.position.set(0, 1.7, 0.4);
   neonLight.userData.night = 1.4;
@@ -556,9 +576,10 @@ export function dimBasement(
   hemi: THREE.HemisphereLight,
   sun: THREE.DirectionalLight,
 ): void {
-  hemi.intensity = 0.95;
+  // Dim, but you can see the floor: the neon does the rest.
+  hemi.intensity = geometryDetail() ? 2.1 : 0.95;
   hemi.color.set("#8d86d8");
-  sun.intensity = 0.28;
+  sun.intensity = geometryDetail() ? 0.6 : 0.28;
   sun.color.set("#aab0ff");
   (scene.background as THREE.Color).set("#0b0a16");
   scene.traverse((o) => {

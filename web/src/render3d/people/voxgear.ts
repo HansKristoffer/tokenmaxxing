@@ -9,6 +9,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { alive } from "../engine/shade.ts";
 import { Model, type Paint, toon, type V3 } from "../kit/kit.ts";
 
 /** One body cube, in metres (`voxel.ts`). */
@@ -361,7 +362,9 @@ export function voxShape(
   return place(m, g, p, at);
 }
 
-const vertexToon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon("#fff").gradientMap });
+const vertexToon = alive(
+  new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toon("#fff").gradientMap }),
+);
 const vertexLit = new THREE.MeshBasicMaterial({ vertexColors: true });
 
 /**

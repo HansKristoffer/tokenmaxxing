@@ -6,6 +6,7 @@
  */
 import { C } from "../../art/palette.ts";
 import { light } from "../furniture/furniture.ts";
+import { clad } from "../kit/cladding.ts";
 import { glass, Model, ticks } from "../kit/kit.ts";
 import { nightGlow } from "../town/props.ts";
 import { mannequin } from "./clothes-items.ts";
@@ -134,7 +135,7 @@ export function clothesExterior(): Model {
   const h = 2.3;
 
   m.box([w + 0.2, 0.18, d + 0.2], C.stone, [0, 0, -d / 2], 0.02);
-  m.box([w, h - 0.18, d], WALL, [0, 0.18, -d / 2], 0.02);
+  m.box([w, h - 0.18, d], clad(WALL, "plaster"), [0, 0.18, -d / 2], 0.02);
 
   // Vertical pilasters and the plum cornice.
   for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) m.box([0.14, h - 0.18, 0.1], PLUM, [x, 0.18, 0.04], 0.01);

@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { markMiddle } from "../engine/seethrough.ts";
 import { blockMoves, blockStandIn } from "../kit/blocky.ts";
-import { ticks } from "../kit/kit.ts";
+import { type Cladding, clad, claddingOf, cladUv } from "../kit/cladding.ts";
+import { geometryDetail, ticks } from "../kit/kit.ts";
 import { isPropsNight, type NightGlow, onPropsNight } from "../town/props.ts";
 import {
   type Atlas,
@@ -42,6 +43,8 @@ const BAKE = "bake";
 
 /** The side of a batch cell in tiles. */
 const CELL = 8;
+/** Two places this close are the same one: what turns with its root comes out of the matrices a rounding error off. */
+const SAME = 1e-5;
 /** The times (s) `sampleTicks` runs the tick functions and a root's `userData.sample` at. */
 export const SAMPLE_TIMES = [0.37, 3.91, 11.3, 29.77];
 
@@ -56,6 +59,17 @@ export const STATIC_LAYER = 2;
 let shadowEpoch = 0;
 /** Bumps whenever the set of static shadow casters changed (a room was batched, dropped or invalidated). */
 export const staticShadowEpoch = (): number => shadowEpoch;
+/**
+ * How often one scene's still geometry has changed: its light field is baked for it. Trim left out as the camera
+ * zooms changes the shadows, not this, and neither does another room being built.
+ */
+export const stillEpoch = (scene: THREE.Object3D): number =>
+  (scene.userData.still as number | undefined) ?? 0;
+function noteStill(root: THREE.Object3D): void {
+  let top = root;
+  while (top.parent) top = top.parent;
+  top.userData.still = stillEpoch(top) + 1;
+}
 export const bumpStaticShadow = (): void => void shadowEpoch++;
 
 let epoch = 0;
@@ -162,6 +176,7 @@ function matKey(m: THREE.Material, atlasTag?: string): string {
     a.vertexColors ? 1 : 0,
     a.fog ? 1 : 0,
     m.depthWrite ? 1 : 0,
+    m.userData.hot ?? 0,
   ].join("|");
 }
 
@@ -240,7 +255,7 @@ function noteMoved(a: Snap, b: Snap, moved: Set<number>): void {
       continue;
     }
     for (let k = i * 16; k < i * 16 + 16; k++) {
-      if (a.m[k] !== b.m[k]) {
+      if (Math.abs(a.m[k]! - b.m[k]!) > SAME) {
         moved.add(i);
         break;
       }
@@ -281,6 +296,7 @@ function prepared(
   src: THREE.BufferGeometry,
   matrix: THREE.Matrix4,
   color?: THREE.Color,
+  surf?: Float32Array,
 ): THREE.BufferGeometry {
   // Cloning a primitive builds its default shape before replacing it. Copy only the buffers the batch uses.
   const g = new THREE.BufferGeometry();
@@ -306,6 +322,7 @@ function prepared(
     }
     g.setAttribute("color", new THREE.BufferAttribute(c, 3));
   }
+  if (surf) g.setAttribute("surf", new THREE.BufferAttribute(surf, 3));
   g.applyMatrix4(matrix);
   // The source piece's middle, for the see-through cut (`engine/seethrough.ts`): it decides per piece, not per pixel.
   markMiddle(g);
@@ -344,6 +361,8 @@ interface Source {
   local: THREE.Matrix4;
   /** Set when the colour goes into the vertices. */
   color?: THREE.Color;
+  /** The mesh's own material, which says what it is made of (`kit/cladding.ts`). */
+  paint: THREE.Material;
   /** A lamp or window that glows at night: one source per state, only the current one shows. */
   glow?: "day" | "night";
 }
@@ -381,7 +400,9 @@ export class BakedLayer {
 
   /** The static shadow map is stale, unless this batch belongs to something that moves (those cast their own shadow). */
   private bump(): void {
-    if (!dynamicRoot(this.root)) shadowEpoch++;
+    if (dynamicRoot(this.root)) return;
+    shadowEpoch++;
+    noteStill(this.root);
   }
 
   get sourceMeshes(): THREE.Mesh[] {
@@ -633,7 +654,12 @@ export class BakedLayer {
         grp = { parts: [], mat: material, cast: m.castShadow, recv: m.receiveShadow, glow: s.glow };
         groups.set(key, grp);
       }
-      const part = prepared(geo, tmp, s.color);
+      // What it is made of, for the full look: only where plain colours are folded together, never on people.
+      const surf =
+        s.color && mode === "block" && !this.options.literal
+          ? cladUv(geo, tmp, claddingOf(m, s.paint))
+          : undefined;
+      const part = prepared(geo, tmp, s.color, surf);
       if (rect && atlas && !remapped) remapUv(part, rect, atlas);
       scaleVec.setFromMatrixScale(tmp);
       const detail = (m.userData.detailSize as number | undefined) ?? 0;
@@ -788,12 +814,18 @@ function layerOf(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>)
   const sources: Source[] = [];
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const p = new THREE.Vector3();
-  const add = (m: THREE.Mesh, mat: THREE.Material, glow?: "day" | "night") => {
+  // What moves as one is seen as one: sails round their hub would be four cells, and four draws.
+  const whole = !!root.userData[RIGID];
+  const add = (m: THREE.Mesh, own: THREE.Material, glow?: "day" | "night") => {
+    // A painted picture of planks gives way to the boards themselves on the full tiers.
+    const color = own.userData.cladColor as string | undefined;
+    const mat = color && geometryDetail() ? clad(color, own.userData.clad as Cladding) : own;
     p.setFromMatrixPosition(m.matrixWorld).applyMatrix4(inverse);
     sources.push({
       mesh: m,
+      paint: mat,
       ...sharedMaterial(reps, mat),
-      cell: `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`,
+      cell: whole ? "" : `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`,
       local: new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld),
       glow,
     });
@@ -849,6 +881,7 @@ const layers = new WeakMap<THREE.Object3D, BakedLayer | null>();
  */
 export function invalidateBaked(obj: THREE.Object3D): void {
   shadowEpoch++;
+  noteStill(obj);
   for (let p: THREE.Object3D | null = obj; p; p = p.parent) {
     const l = layers.get(p);
     if (l) {
@@ -968,6 +1001,7 @@ export function freezeLayer(root: THREE.Object3D, mode: BakeMode = "smooth"): Ba
     if (!m.isMesh || m.userData.bakedSource || hiddenAbove(m, root) || !bakeable(m, true)) return;
     sources.push({
       mesh: m,
+      paint: m.material as THREE.Material,
       ...sharedMaterial(reps, m.material as THREE.Material),
       cell: "0",
       local: new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld),

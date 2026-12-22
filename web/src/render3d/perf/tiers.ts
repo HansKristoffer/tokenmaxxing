@@ -46,6 +46,7 @@ export function pipelineOptions(s: GraphicsSettings): Partial<PipelineOptions> {
     tilt: s.post.tiltShift,
     haze: s.post.haze,
     grade: s.post.grade,
+    growth: ultra ? 1 : 0.72,
   };
 }
 

@@ -56,7 +56,7 @@ const stop = () => {
 };
 process.on("exit", stop);
 
-const { openGame, playwright, ready, signUp, through, ORIGIN } = await import("../qa/lib.mjs");
+const { GL_ARGS, openGame, playwright, ready, signUp, through, ORIGIN } = await import("../qa/lib.mjs");
 const { mapOf, portal, route, stepTarget } = await import("../../core/src/world.ts");
 const { createClient } = await import(
   Bun.resolveSync("rivetkit/client", new URL("../../server/", import.meta.url).pathname)
@@ -140,7 +140,7 @@ const pw = await playwright();
 const browser = await pw.chromium.launch({
   headless: true,
   args: [
-    "--use-angle=metal",
+    ...GL_ARGS,
     "--ignore-gpu-blocklist",
     "--disable-frame-rate-limit",
     "--disable-gpu-vsync",

@@ -135,6 +135,8 @@ function build(s: IconSpec): Built {
         const held = a.root.getObjectByName("held");
         if (held) {
           root.updateMatrixWorld(true);
+          // Out of the hand it is still someone's: drawn in blocks, as they are.
+          held.userData.voxel = true;
           root.attach(held);
           a.root.visible = false;
         }

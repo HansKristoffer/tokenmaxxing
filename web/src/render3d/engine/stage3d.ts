@@ -10,7 +10,7 @@ import { easeWalls } from "../rooms/walls.ts";
 import { Fx, meltSnow } from "../town/fx3d.ts";
 import { isPropsNight } from "../town/props.ts";
 import { disposeObject } from "./dispose.ts";
-import type { Pipeline } from "./pipeline.ts";
+import type { Pipeline, RoomLight } from "./pipeline.ts";
 import type { CameraRig } from "./rig.ts";
 import { PlayerOcclusion, seeThrough } from "./seethrough.ts";
 
@@ -66,6 +66,8 @@ export class RoomStage {
   readonly target = new THREE.Vector3();
   readonly fx: Fx | null;
   readonly occlusion: PlayerOcclusion;
+  /** What the full look's light needs to know of the room (`pipeline.ts`), kept up to date by `update`. */
+  private readonly light: RoomLight;
   private reach = 0;
   private darkness = 0;
   private settled = false;
@@ -103,6 +105,22 @@ export class RoomStage {
       this.fx = null;
     }
 
+    this.light = {
+      bounds: view.lightBounds ?? view.bounds,
+      outdoors: view.outdoors,
+      glow: 0,
+      dim: 1,
+      sky: { elevation: 40, dark: 0, cloud: 0, tint: new THREE.Color(), tintK: 0, flash: 0 },
+      wind: new THREE.Vector2(1, 0.4),
+      tint: 0,
+      water: view.water ?? null,
+      mist: { color: new THREE.Color(), k: 0, far: 0 },
+      skyHigh: new THREE.Color(ROOM_BACKGROUND),
+      skyLow: new THREE.Color(ROOM_BACKGROUND),
+      time: 0,
+      detail: view.detail?.bind(view),
+    };
+    scene.userData.room = this.light;
     seeThrough(view.group);
     this.occlusion = new PlayerOcclusion(view.group);
     batchRoom(view, hooks);
@@ -158,11 +176,14 @@ export class RoomStage {
       this.fx.spread = Math.max(1, Math.min(2.4, rig.viewShown / 12));
       this.fx.update(dt, t, camera);
       this.darkness = this.fx.clockDark();
+      this.fx.describe(this.light);
     } else {
       this.place();
       // Indoors nothing is snowed on, though the furniture shares the town's snowy materials.
       meltSnow();
+      this.light.glow = isPropsNight() ? 1 : 0;
     }
+    this.light.time = t;
     return this.darkness;
   }
 

@@ -10,7 +10,8 @@ import type { Weather } from "@tokenmaxxing/core/sky.ts";
 import { type Mill, newMill, turnMill } from "@tokenmaxxing/core/windmill.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
-import { Model, toon } from "../kit/kit.ts";
+import { clad } from "../kit/cladding.ts";
+import { geometryDetail, Model, toon } from "../kit/kit.ts";
 
 const BRICK = "#b0503f";
 const OCTAGON = Math.PI / 8;
@@ -27,42 +28,16 @@ function sail(rotor: Model, turn: number): void {
   const blade = rotor.part();
   blade.rotation.z = turn;
   blade.box([0.07, 2.25, 0.07], C.woodDark, [0, 0.05, 0], 0.01);
+  if (geometryDetail()) {
+    // Cloth set two thirds of the way out along an open lattice, seen from both sides.
+    blade.box([0.36, 1.08, 0.014], "#efe6d2", [0.25, 0.62, 0], 0);
+    for (const x of [0.05, 0.25, 0.45]) blade.box([0.026, 1.7, 0.05], C.woodDark, [x, 0.6, 0], 0);
+    for (let k = 0; k < 10; k++) blade.box([0.44, 0.022, 0.05], C.woodDark, [0.25, 0.6 + k * 0.186, 0], 0);
+    return;
+  }
   blade.box([0.4, 1.65, 0.02], C.white, [0.25, 0.6, -0.03], 0);
   for (const x of [0.05, 0.45]) blade.box([0.035, 1.65, 0.04], C.woodDark, [x, 0.6, 0], 0);
   for (let k = 0; k < 6; k++) blade.box([0.44, 0.03, 0.04], C.woodDark, [0.25, 0.6 + k * 0.32, 0], 0);
-}
-
-/**
- * Moves where each of `rigid`'s meshes sits into its geometry, so they all sit at its middle. The batching groups a
- * rigid part's meshes by where they sit (`bake.ts`), and sails round their hub would be four batches instead of one.
- * A part rigid of its own inside it is left alone.
- */
-function oneBatch(rigid: THREE.Object3D): void {
-  rigid.updateMatrixWorld(true);
-  const into = rigid.matrixWorld.clone().invert();
-
-  // A mesh inside a rigid part of its own belongs to that part, so it is not moved here.
-  const insideOtherRigid = (o: THREE.Object3D) => {
-    for (let p = o.parent; p && p !== rigid; p = p.parent) {
-      if (p.userData.rigid) return true;
-    }
-    return false;
-  };
-  const meshes: THREE.Mesh[] = [];
-  rigid.traverse((o) => {
-    const isOwnMesh = (o as THREE.Mesh).isMesh && !insideOtherRigid(o) && !o.userData.rigid;
-    if (isOwnMesh) meshes.push(o as THREE.Mesh);
-  });
-
-  for (const mesh of meshes) {
-    const local = into.clone().multiply(mesh.matrixWorld);
-    // A plain copy: the Voxel style would rebuild a primitive from its parameters, in the wrong place.
-    mesh.geometry = new THREE.BufferGeometry().copy(mesh.geometry).applyMatrix4(local);
-    mesh.position.set(0, 0, 0);
-    mesh.rotation.set(0, 0, 0);
-    mesh.scale.set(1, 1, 1);
-    rigid.add(mesh);
-  }
 }
 
 /** A windmill standing on 2×2 tiles round its middle; its sails face +z until the wind says otherwise. */
@@ -71,7 +46,7 @@ export function windmill(): Windmill {
 
   // The brick base on a stone plinth, a door in front.
   m.cyl(1.08, 0.12, C.stone, [0, 0, 0], 1.06, 8).rotation.y = OCTAGON;
-  m.cyl(1.0, 1.3, BRICK, [0, 0.1, 0], 0.95, 8).rotation.y = OCTAGON;
+  m.cyl(1.0, 1.3, clad(BRICK, "brick"), [0, 0.1, 0], 0.95, 8).rotation.y = OCTAGON;
   m.box([0.46, 0.78, 0.06], C.ink, [0, 0.12, 0.9], 0.01);
   m.box([0.38, 0.72, 0.06], C.woodDark, [0, 0.12, 0.92], 0.01);
 
@@ -121,8 +96,6 @@ export function windmill(): Windmill {
   rotor.userData.rigid = true;
   rotor.ball(0.13, C.woodDark);
   for (let i = 0; i < 4; i++) sail(rotor, (i * Math.PI) / 2);
-  oneBatch(rotor);
-  oneBatch(cap);
 
   let state: Mill | null = null;
   m.update = (dt, wind) => {
