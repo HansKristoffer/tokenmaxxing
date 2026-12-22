@@ -5,7 +5,15 @@
  * It costs nothing while nobody plays: the loop runs from the first one in to the last one out.
  */
 import { Arena, type Outcome } from "@tokenmaxxing/core/fps/arena.ts";
-import { GUN_IDS, type GunId, isGunId, type Loadout, loadoutOf } from "@tokenmaxxing/core/fps/guns.ts";
+import {
+  GUN_IDS,
+  type GunId,
+  gunItem,
+  isGunId,
+  type Loadout,
+  loadoutOf,
+} from "@tokenmaxxing/core/fps/guns.ts";
+import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
 import { propSolids } from "@tokenmaxxing/core/fps/props.ts";
 import { type HouseAt, type Solid, type Solids, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import { spawnSpots } from "@tokenmaxxing/core/fps/spots.ts";
@@ -21,6 +29,7 @@ import {
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { actor, UserError } from "rivetkit";
 import { RateLimiter } from "../rate-limit.ts";
+import type { Wallet } from "../town/coins.ts";
 import { festiveNow } from "../weather.ts";
 import {
   authenticate,
@@ -190,8 +199,38 @@ export const arena = actor({
       const guns = loadoutOf(v.owned.get(userId) ?? new Set(), wishOf(rawWish));
       // Before the first shot of a life it is still the same life: change at once.
       const isFresh = Date.now() < p.shieldTill;
-      v.arena.arm(userId, guns, isFresh);
+      const isIn = isFresh || isAtHatch(p.fighter.body, hatchOf(townMap(v.town.houses.map((h) => h.plot))));
+      v.arena.arm(userId, guns, isIn);
       return guns;
+    },
+
+    /** At the gun shop's hatch: buys `itemId` with your coins. Answers with your guns and what is left. */
+    buy: async (c, itemId: unknown): Promise<{ owned: GunId[]; wallet: Wallet }> => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const p = v.arena?.players.get(userId);
+      if (!p) throw new UserError("You are not in the fight.", { code: "gone" });
+      if (!v.changes.take(String(userId), Date.now()))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      const hatch = hatchOf(townMap(v.town.houses.map((h) => h.plot)));
+      // Lying in the grass waiting to get up, you may as well shop.
+      if (p.alive && !isAtHatch(p.fighter.body, hatch))
+        throw new UserError("Come to the hatch at Arsenalet to buy that.", { code: "not_in_shop" });
+      const { town } = main(c.client());
+      const wallet = await town.fpsBuy(userId, itemId);
+      const owned = GUN_IDS.filter((id) => wallet.owned.includes(gunItem(id)));
+      v.owned.set(userId, new Set(owned));
+      return { owned, wallet };
+    },
+
+    /** You have put something else on: the others see it too. */
+    dress: async (c): Promise<void> => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      if (!v.arena?.players.has(userId) || !v.changes.take(String(userId), Date.now())) return;
+      const { town } = main(c.client());
+      const { info } = await town.fpsKit(userId);
+      v.arena.introduce(info);
     },
 
     /** Look on: over somebody's shoulder (`close`), or as they go by in town. */

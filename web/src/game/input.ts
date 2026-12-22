@@ -488,6 +488,7 @@ const COUNTER_TAB = {
   pets: "pet",
   natmarked: "case",
   market: "market",
+  guns: "gun",
 } as const;
 
 /** E in a shop room on its counter or a display: the Shop page on the matching tab (the barber opens the Bag on You). */

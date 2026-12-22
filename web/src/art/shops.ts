@@ -1,5 +1,6 @@
 import type { ShopId } from "@tokenmaxxing/core/shoprooms.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { gunFront } from "./arsenalet.ts";
 import { marketFront } from "./market.ts";
 import { natmarkedFront } from "./natmarked.ts";
 import { C } from "./palette.ts";
@@ -61,6 +62,14 @@ const SKINS: Record<ShopId, Skin> = {
     text: "TORVEHALLEN",
     name: "market",
   },
+  guns: {
+    wall: "#5f6b45",
+    wallDark: "#4a5436",
+    awning: ["#7d868c", "#5c656c"],
+    sign: "#343a44",
+    text: "ARSENALET",
+    name: "guns",
+  },
   pets: {
     wall: "#e3efd3",
     wallDark: "#bfd4a6",
@@ -118,6 +127,10 @@ export const storefront = cached(
       }
       if (shop === "market") {
         p.g.drawImage(marketFront(), 0, 0);
+        return;
+      }
+      if (shop === "guns") {
+        p.g.drawImage(gunFront(), 0, 0);
         return;
       }
       const s = SKINS[shop];
@@ -198,6 +211,7 @@ const SAMPLE_COLORS: Record<ShopId, string[]> = {
   pets: ["#c9853a", "#f4efe4", "#6b4226", "#8d5a3c"],
   natmarked: ["#d8402f", "#e9b73d", "#243a73", "#f4efe4"],
   market: ["#2f6b4f", "#e9b73d", "#9c5a45", "#f4efe4"],
+  guns: ["#5f6b45", "#c2a878", "#343a44", "#f0a93c"],
 };
 
 /** On a wall (the top wall's face, or the west wall): a framed sample board in the shop's colours. */

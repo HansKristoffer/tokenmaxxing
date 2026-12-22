@@ -29,6 +29,7 @@ import {
 } from "@tokenmaxxing/core/town-tiles.ts";
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { ammoCrate, camoStand, gunRack } from "./arsenalet.ts";
 import { bigScreen, SCREEN_H, SCREEN_TILES, tournamentBoard, wallTerminal } from "./basement.ts";
 import { itemFrame } from "./characters.ts";
 import { counter, windowPane, winsTile } from "./common.ts";
@@ -797,7 +798,13 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       const wall = x === map.x0 || y <= 1;
       return wall ? at(shopDisplay(shop, true, x, y), 0, 0) : at(shopDisplay(shop, false, x, y));
     }
+    // Arsenalet's racks: two tiles to a gun on the back wall, a dummy in camouflage down the sides.
+    case "Ğ":
+      return map.at(x, y - 1) === "W" && x > map.x0 + 1
+        ? at(gunRack(tilesLeft(map, x, y, ch), x))
+        : at(camoStand(y, x > map.width / 2));
     case "‡": {
+      if (map.id === "shop-guns") return at(ammoCrate());
       if (map.id === "shop-market") return at(marketFixture(map.at(x, y - 1) === "W"));
       if (map.id !== "shop-natmarked") return at(fixture());
       // Natmarked's fixtures: a stall's counter (a run of them), a tea table between two stools, else a lantern post.

@@ -43,6 +43,7 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     "shop-pets": room(318, 362_000, 145, 2),
     "shop-natmarked": room(125, 30_500, 64, 1),
     "shop-market": room(58, 11_000, 22, 1),
+    "shop-guns": room(120, 40_000, 64, 1),
     julemarked: room(50, 20_000, 16, 1),
   },
   // Chamfered boxes: High, and Ultra, which only differs in post and shadows.
@@ -66,6 +67,7 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     "shop-pets": room(318, 387_000, 145, 2),
     "shop-natmarked": room(125, 45_000, 64, 1),
     "shop-market": room(58, 18_500, 22, 1),
+    "shop-guns": room(120, 60_000, 64, 1),
     julemarked: room(50, 34_000, 16, 1),
   },
 };

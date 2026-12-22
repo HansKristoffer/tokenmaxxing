@@ -17,6 +17,7 @@ for (const k of [
   "shop-pets",
   "shop-natmarked",
   "shop-market",
+  "shop-guns",
   "julemarked",
 ])
   registerRoomPrep(k, skinned);

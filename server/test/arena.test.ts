@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
-import type { Slot } from "@tokenmaxxing/core/fps/guns.ts";
+import { GUNS, type Slot } from "@tokenmaxxing/core/fps/guns.ts";
 import type { HitNews, KillNews, Tick, Truth } from "@tokenmaxxing/core/fps/wire.ts";
 import { type FighterInfo, readTick, writeBatch } from "@tokenmaxxing/core/fps/wire.ts";
+import { CAMO_BASE } from "@tokenmaxxing/core/locker.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { eventually } from "./eventually.ts";
-import { as, signUp } from "./rivet.ts";
+import { admin, as, signUp } from "./rivet.ts";
 import { connect } from "./world-client.ts";
 
 /** Somebody in town with a line to the arena, and what comes over it. */
@@ -47,7 +48,7 @@ describe("the shooter", () => {
     const a = await gunner("fa");
     const looker = await gunner("fl");
     const entry = await a.conn.enter(["m4", "pistol"]);
-    expect(entry.guns).toEqual(["m4", "pistol", "knife"]);
+    expect(entry.guns).toEqual([null, "pistol", "knife"]);
     expect(entry.roster.map((r) => r.id)).toContain(a.userId);
     expect((await stateOf(looker)).state).not.toBe("fps");
     expect((await stateOf(a)).state).toBe("fps");
@@ -104,5 +105,36 @@ describe("the shooter", () => {
     await expect(as(u.token).arena.drop(u.userId)).rejects.toThrow();
     await expect(as(u.token).world.fpsLeave(u.userId, null)).rejects.toThrow();
     await expect(as(u.token).town.fpsKit(u.userId)).rejects.toThrow();
+  });
+
+  test("guns are bought once at Arsenalet, there or at its hatch, and are yours in the next fight", async () => {
+    const g = await gunner("fg");
+    const t = as(g.token).town;
+    await admin().adminSetCoins(g.userId, 5000);
+    await admin().adminStrictShops(g.userId);
+    const first = await g.conn.enter(["m4"]);
+    // Nobody is ever unarmed, and nobody starts with more.
+    expect(first.guns).toEqual([null, "pistol", "knife"]);
+    expect(first.owned).toEqual([]);
+    // Out in the field there is nobody to buy from.
+    await expect(g.conn.buy("gun.m4")).rejects.toThrow("hatch");
+    await expect(g.conn.buy("pet.1")).rejects.toThrow();
+    await g.conn.leave();
+    await expect(t.buy("gun.m4")).rejects.toThrow("Arsenalet");
+
+    await eventually(async () => expect((await stateOf(g)).state).toBe("idle"));
+    await g.world.conn.goTo("shop-guns");
+    const before = (await t.wallet()).balance;
+    const after = await t.buy("gun.m4");
+    expect(after.owned).toContain("gun.m4");
+    expect(before - after.balance).toBe(GUNS.m4.price);
+    await expect(t.buy("gun.m4")).rejects.toThrow("yours already");
+    // The free ones are not for sale, and camouflage is clothes like any other.
+    await expect(t.buy("gun.pistol")).rejects.toThrow();
+    expect((await t.buy(`outfit.${CAMO_BASE}`)).owned).toContain(`outfit.${CAMO_BASE}`);
+
+    const again = await g.conn.enter(["m4"]);
+    expect(again.guns).toEqual(["m4", "pistol", "knife"]);
+    await g.conn.leave();
   });
 });

@@ -24,6 +24,7 @@ import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
 import { GEAR, type HatModel } from "./gearModels.ts";
 // Every file that adds models to `GEAR` (`addGear`), so a look finds them all.
 import "./gear3dAura.ts";
+import "./gear3dCamo.ts";
 import "./gear3dCase.ts";
 import "./gear3dFishing.ts";
 import "./gear3dFishingAura.ts";

@@ -51,7 +51,7 @@ export interface ShopItem {
 }
 
 export interface ShopSpec {
-  id: "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market";
+  id: "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market" | "guns";
   name: string;
   sign: string;
   items: ShopItem[];

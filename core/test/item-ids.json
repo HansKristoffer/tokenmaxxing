@@ -441,7 +441,20 @@
     "dance.16": "Unbothered",
     "dance.17": "Power-up",
     "dance.18": "Domain expansion",
-    "dance.19": "Levitation"
+    "dance.19": "Levitation",
+    "gun.revolver": "Revolver",
+    "gun.smg": "SMG",
+    "gun.shotgun": "Shotgun",
+    "gun.m4": "M4",
+    "gun.sniper": "Sniper rifle",
+    "outfit.1000": "Woodland camo",
+    "outfit.1001": "Desert camo",
+    "outfit.1002": "Snow camo",
+    "outfit.1003": "Night camo",
+    "outfit.1004": "Diff camo",
+    "hat.1000": "Boonie hat",
+    "hat.1001": "Combat helmet",
+    "glasses.1000": "War paint"
   },
   "petVariants": {
     "1": ["mallard", "rubber", "pekin", "swedish", "duckling", "ghost"],

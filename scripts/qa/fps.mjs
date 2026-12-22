@@ -172,12 +172,27 @@ try {
   await a.keyboard.up("KeyW");
   await a.waitForTimeout(250);
   await shoot(a, "found");
-  await a.mouse.down();
-  check("and hits them", await until(b, () => window.__tm.fps.store.get().hp < 100));
   // What is said to who went down is there for as long as they are.
-  const told = until(b, () => /got you/.test(document.querySelector(".fps-down")?.textContent ?? ""));
-  check("until they are down", await until(b, () => !window.__tm.fps.store.get().alive));
-  await a.mouse.up();
+  const told = until(
+    b,
+    () => /got you/.test(document.querySelector(".fps-down")?.textContent ?? ""),
+    null,
+    25_000,
+  );
+  // The pistol everybody starts with fires once a click.
+  const isDown = () => !window.__tm.fps.store.get().alive;
+  let hits = false;
+  let down = false;
+  for (let i = 0; i < 60 && !down; i++) {
+    await a.mouse.down();
+    await a.waitForTimeout(60);
+    await a.mouse.up();
+    await a.waitForTimeout(130);
+    hits ||= await run(b, () => window.__tm.fps.store.get().hp < 100);
+    down = await run(b, isDown);
+  }
+  check("and hits them", hits || down);
+  check("until they are down", down);
   check("they are told who it was", await told);
   const inFeed = () => document.querySelector(".fps-feed li");
   check("the feed says so to both", (await until(a, inFeed)) && (await until(b, inFeed)));
@@ -186,7 +201,7 @@ try {
   const whole = () => window.__tm.fps.store.get().alive && window.__tm.fps.store.get().hp === 100;
   check("back on their feet, whole", await until(b, whole));
   await a.keyboard.press("KeyR");
-  check("R reloads", await until(a, () => window.__tm.fps.store.get().rounds === 30));
+  check("R reloads", await until(a, () => window.__tm.fps.store.get().rounds === 12));
   await a.keyboard.press("Digit2");
   check(
     "2 takes the sidearm",
@@ -197,7 +212,7 @@ try {
   );
   check("nobody was put right by the server", Math.max(...corrected) === 0, corrected.join(" and "));
 
-  await c.click(".fps-box button:not(.primary)");
+  await c.click("text=👁 Watch");
   const watching = () => window.__tm.fps.live.drawnAt > 0 && window.__tm.fps.live.through !== null;
   check("whoever walked the town looks on, in 3D", await until(c, watching, null, 30_000));
   await c.screenshot({ path: `${OUT}/watching.png` });

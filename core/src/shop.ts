@@ -13,9 +13,11 @@ import { HEADWEAR_ITEMS } from "./headwear.ts";
 import type { HolidayId } from "./holidays.ts";
 import { HOME_PIECES } from "./home.ts";
 import { type ShopStallId, STALL_WEARABLES } from "./julemarked-shop.ts";
+import { CAMO_ITEMS, GUN_ITEMS } from "./locker.ts";
 import { LOOT, type Rarity as LootRarity } from "./loot.ts";
 import { COMPANY_FURNITURE, FURNITURE, type Piece } from "./office.ts";
 import type { Rarity } from "./rarity.ts";
+import { type ShopId, shopForSlot } from "./shoprooms.ts";
 import { WARDROBE, type WardrobeSlot } from "./wardrobe.ts";
 import type { Look } from "./world.ts";
 
@@ -62,10 +64,10 @@ type Slot = "outfit" | "glasses" | "hat" | "pet" | "aura" | WardrobeSlot;
 export interface Item {
   /** `<slot>.<index>`, e.g. `pet.2`, `furn.<ch>` for furniture, `dance.<index>`, or `merch.<companyId>.<kind>`. */
   id: string;
-  slot: Slot | "furniture" | "merch" | "dance";
+  slot: Slot | "furniture" | "merch" | "dance" | "gun";
   /**
    * The value of `look[slot]` when worn; furniture's place in `PIECES` (office.ts) or `COMPANY_FURNITURE`;
-   * a dance's `index` (dances.ts); merch's bit in `merchWorn`.
+   * a dance's `index` (dances.ts); a gun's place in `GUN_IDS` (fps/guns.ts); merch's bit in `merchWorn`.
    */
   index: number;
   name: string;
@@ -90,6 +92,8 @@ export interface Item {
   home?: true;
   /** Sold only at this Julemarked stall, inside the market (`julemarked-shop.ts`). */
   stall?: ShopStallId;
+  /** Sold only in this shop, whatever its slot says (`shopOf`). */
+  shop?: ShopId;
   /** Merch: whose. */
   companyId?: number;
   /** A holiday costume: sold only round this holiday (`costumes.ts` `onSale`). */
@@ -171,6 +175,9 @@ export const ITEMS: readonly Item[] = [
   ...COMPANY_FURNITURE.map((f, i) => furniture(f, i, { tradeable: false, company: true })),
   // Learned once, never traded: the dance bar's (`dances.ts`).
   ...DANCE_ITEMS,
+  // Arsenalet's: guns, bought once and never traded, and camouflage (`locker.ts`).
+  ...GUN_ITEMS,
+  ...CAMO_ITEMS,
 ];
 
 /** The level items `level` has earned. */
@@ -185,7 +192,8 @@ const BY_ID = new Map<string, Item>();
 const BY_SLOT = new Map<Slot, Map<number, { item: Item & { slot: Slot }; at: number }>>();
 ITEMS.forEach((item, at) => {
   if (!BY_ID.has(item.id)) BY_ID.set(item.id, item);
-  if (item.slot === "furniture" || item.slot === "merch" || item.slot === "dance") return;
+  if (item.slot === "furniture" || item.slot === "merch" || item.slot === "dance" || item.slot === "gun")
+    return;
   const values = BY_SLOT.get(item.slot) ?? new Map();
   BY_SLOT.set(item.slot, values);
   if (!values.has(item.index)) values.set(item.index, { item: item as Item & { slot: Slot }, at });
@@ -196,7 +204,7 @@ ITEMS.forEach((item, at) => {
  * meets another: the shop's, the head pack's, the wardrobe's and the raid's loot below 100 (`LOOK_OPTIONS`), the
  * merchant's editions from 100, the holiday costumes from 200, the cases from 300 (Night Market), 400
  * (Nusantara), 500 (Ragnarok Eve) and 800 (Julemarked), the pond's treasures from 600, prestige from 700 and the
- * Julemarked's stalls from 900.
+ * Julemarked's stalls from 900 and the gun shop's camouflage from 1000.
  */
 export const itemAt = (slot: string, index: number): Item | undefined =>
   BY_SLOT.get(slot as Slot)?.get(index)?.item;
@@ -261,6 +269,12 @@ export const merchIn = (look: Look): string[] => {
   if (look.merch === 0) return [];
   return MERCH.filter((m) => look.merchWorn & m.bit).map((m) => merchId(look.merch, m.kind));
 };
+
+/** The shop that sells `item`: where `buy` must be called from. */
+export const shopOf = (item: Item): ShopId | null => item.shop ?? shopForSlot(item.slot);
+
+/** Bought once and for good: a second one would do nothing, and it can't be passed on. */
+export const isKeptForGood = (item: Item): boolean => item.slot === "dance" || item.slot === "gun";
 
 /** Items that can change hands: everything but level rewards and earned pieces. */
 export const isTradeable = (id: unknown): boolean => itemById(id)?.tradeable ?? false;

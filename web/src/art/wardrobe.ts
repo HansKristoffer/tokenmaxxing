@@ -1,6 +1,7 @@
 import type { Item } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { typedSwitch } from "hanzio";
+import { CAMO_OUTFITS } from "./arsenalet-wear.ts";
 import { CASE_BACKS, CASE_HELD, CASE_OUTFITS } from "./case-body.ts";
 import { JULEMARKED_WEAR_WALK } from "./case-julemarked.ts";
 import { JULEMARKED_BACKS, JULEMARKED_HELD, JULEMARKED_OUTFITS } from "./case-julemarked-body.ts";
@@ -674,7 +675,15 @@ const BACKS: (Back | null)[] = [
 
 // The packs, each from its own base index: the cases (`case-body.ts`), Ragnarok Eve, the Julemarked, its coin
 // stalls, the pond treasures and the prestige tracks. Sparse slots, looked up by index like the rest.
-Object.assign(OUTFITS, CASE_OUTFITS, RAGNAROK_OUTFITS, JULEMARKED_OUTFITS, STALL_OUTFITS, PRESTIGE_OUTFITS);
+Object.assign(
+  OUTFITS,
+  CASE_OUTFITS,
+  RAGNAROK_OUTFITS,
+  JULEMARKED_OUTFITS,
+  STALL_OUTFITS,
+  PRESTIGE_OUTFITS,
+  CAMO_OUTFITS,
+);
 Object.assign(HELD, CASE_HELD, RAGNAROK_HELD, JULEMARKED_HELD, STALL_HELD, FISHING_HELD);
 Object.assign(
   BACKS,

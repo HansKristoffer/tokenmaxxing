@@ -206,6 +206,7 @@ const NEXT: Record<string, readonly string[]> = {
     "shop-pets",
     "shop-natmarked",
     "shop-market",
+    "shop-guns",
     "julemarked",
   ],
   julemarked: ["town"],

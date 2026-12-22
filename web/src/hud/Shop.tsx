@@ -1,6 +1,7 @@
 import { ON_SALE, onSale } from "@tokenmaxxing/core/costumes.ts";
 import { danceAt } from "@tokenmaxxing/core/dances.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
+import { GUN_IDS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { dateLabel, HOLIDAYS } from "@tokenmaxxing/core/holidays.ts";
 import { STALLS } from "@tokenmaxxing/core/julemarked.ts";
 import { type ShopStallId, STALL_HELLO, STALL_TABS } from "@tokenmaxxing/core/julemarked-shop.ts";
@@ -26,6 +27,7 @@ import type { IconSpec } from "../render3d/icons.ts";
 import { hud, type ShopPageTab, useHud } from "../store.ts";
 import { CompanyOrder } from "./CompanyShop.tsx";
 import { coins } from "./format.ts";
+import { useGunPictures } from "./fps/pictures.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
 import { ItemTag } from "./ItemTag.tsx";
 import { lootLine, rarityClass } from "./Loot.tsx";
@@ -46,6 +48,8 @@ const TABS = [
   ["furniture", "Furniture"],
   ["decor", "Wallpaper, floors & space"],
   ["desk", "Monitors"],
+  ["gun", "Guns"],
+  ["camo", "Camouflage"],
 ] as const;
 
 /**
@@ -96,7 +100,9 @@ function ShopPage({
   // The goods this page lists: a stall's own, or a shop's, which never lists a stall's.
   const goods = ITEMS.filter(
     (i) =>
-      i.slot === tab &&
+      // The gun shop's clothes hang together, whatever slot each goes in.
+      (tab === "camo" ? i.shop === "guns" && i.slot !== "gun" : i.slot === tab) &&
+      (stall || shop === null || (i.shop ?? shop) === shop) &&
       (stall ? i.stall === stall : !i.stall) &&
       !editionById(i.id) &&
       !i.earned &&
@@ -189,8 +195,9 @@ export const wear = async (look: Look) => {
   await refreshMe();
 };
 
-/** Furniture and dances are not worn, so they have no wear button and nothing to put on. */
-const isNotWearable = (item: Item) => item.slot === "furniture" || item.slot === "dance";
+/** Furniture, dances and guns are not worn, so they have no wear button and nothing to put on. */
+const isNotWearable = (item: Item) =>
+  item.slot === "furniture" || item.slot === "dance" || item.slot === "gun";
 
 const wearIt = (item: Item, look: Look, on: boolean) =>
   isNotWearable(item) ? Promise.resolve() : wear(withItem(item, look, on));
@@ -215,7 +222,7 @@ export function WearButton({
 }
 
 /**
- * The last cell of a shop row: a dance you own is a note, a dance you do not is a buy button, a raid drop and a
+ * The last cell of a shop row: a dance or a gun you own is a note, one you do not is a buy button, a raid drop and a
  * level-locked item show their lock while unowned, and anything else is a buy button.
  */
 function rowAction(item: Item, owned: boolean, balance: number, onBuy: () => Promise<void>) {
@@ -226,6 +233,8 @@ function rowAction(item: Item, owned: boolean, balance: number, onBuy: () => Pro
   );
   if (item.slot === "dance")
     return owned ? <span className="muted small">✓ On your dance bar</span> : buyButton;
+  if (item.slot === "gun")
+    return owned ? <span className="muted small">✓ Yours in FPS mode</span> : buyButton;
   if (item.loot) {
     return owned ? null : (
       <button type="button" disabled>
@@ -288,6 +297,7 @@ export function ItemImage(props: {
         {danceAt(item.index)?.emoji}
       </span>
     );
+  if (item.slot === "gun") return <GunImage id={GUN_IDS[item.index]!} />;
   return (
     <ItemIcon spec={itemIcon(item, look, bare, worn)} size={64} className="avatar">
       <ItemSprite {...props} />
@@ -320,6 +330,12 @@ function ItemSprite({ item, look, bare, worn }: { item: Item; look: Look; bare?:
       facing={item.slot === "back" ? "right" : "down"}
     />
   );
+}
+
+/** A gun from its good side (`hud/fps/pictures.ts`): the model itself, once the 3D code is in. */
+function GunImage({ id }: { id: GunId }) {
+  const pictures = useGunPictures();
+  return <span className="avatar gun-icon">{pictures && <img src={pictures[id].color} alt="" />}</span>;
 }
 
 const pieces = new Map<string, HTMLCanvasElement>();

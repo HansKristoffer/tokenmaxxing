@@ -12,7 +12,7 @@ import { editionById } from "@tokenmaxxing/core/editions.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
-import { GUN_IDS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
@@ -34,10 +34,11 @@ import {
   itemsIn,
   merchIn,
   parseSide,
+  shopOf,
   TRADE_COINS_CAP,
   TRADE_ITEMS_CAP,
 } from "@tokenmaxxing/core/shop.ts";
-import { goToShop, SHOP_ROOM, type ShopId, shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
+import { goToShop, SHOP_ROOM, type ShopId } from "@tokenmaxxing/core/shoprooms.ts";
 import type { Knock } from "@tokenmaxxing/core/spooky.ts";
 import type { StatueAdmin } from "@tokenmaxxing/core/statue.ts";
 import type { TournamentBoard } from "@tokenmaxxing/core/tournament.ts";
@@ -113,6 +114,7 @@ import {
   floors,
   giveBack,
   grantRewards,
+  gunsOf,
   type HoldKind,
   heldIn,
   hold,
@@ -685,7 +687,7 @@ export const town = actor({
           code: "not_for_sale",
         });
       // The Julemarked stalls' goods are sold only in the market room; everything else in its own shop.
-      await inShop(c, userId, stallOfItem(item.id) ? "julemarked" : shopForSlot(item.slot));
+      await inShop(c, userId, stallOfItem(item.id) ? "julemarked" : shopOf(item));
       const k = await kept(c, Date.now());
       if (item.slot === "merch") return c.vars.serial(() => buyMerch(c.db, userId, item, Date.now(), k));
       return c.vars.serial(() => buy(c.db, userId, item, Date.now(), k));
@@ -1932,8 +1934,17 @@ export const town = actor({
         core,
         () => new UserError("Unknown player.", { code: "not_found" }),
       );
-      // Every gun is on the house until the gun shop opens.
-      return { info: { id, name, look, level, companyId }, guns: [...GUN_IDS] };
+      return { info: { id, name, look, level, companyId }, guns: await gunsOf(c.db, userId) };
+    },
+
+    /** From `arena`: somebody at the gun shop's hatch, in the middle of a fight, buys what the shop sells. */
+    fpsBuy: async (c, userId: number, itemId: unknown): Promise<Wallet> => {
+      requireInternal(callerOf(c));
+      const item = itemById(itemId);
+      if (!item || shopOf(item) !== "guns")
+        throw new UserError("They don't have that at the hatch.", { code: "not_for_sale" });
+      const k = await kept(c, Date.now());
+      return c.vars.serial(() => buy(c.db, userId, item, Date.now(), k));
     },
 
     /** Drops the town has no ground for any more (`world`, on waking), back to whoever dropped them. */

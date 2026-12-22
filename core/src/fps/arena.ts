@@ -199,6 +199,14 @@ export class Arena {
     if (atOnce && p.alive) p.fighter.arms = newFighter(0, 0, guns).arms;
   }
 
+  /** Who they are has changed: other clothes, another name. */
+  introduce(info: Player["info"]): void {
+    const p = this.players.get(info.id);
+    if (!p) return;
+    p.info = info;
+    this.rosterChanged = true;
+  }
+
   roster(): FighterInfo[] {
     return [...this.players.values()].map((p) => ({
       ...p.info,

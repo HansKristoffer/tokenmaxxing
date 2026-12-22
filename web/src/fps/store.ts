@@ -69,6 +69,8 @@ interface FpsState {
   entering: boolean;
   /** The mouse is let go: the pause menu is up, and nothing you press moves you. */
   paused: boolean;
+  /** Times Escape was pressed on the pause menu, which can't let you back in: the button that can says so. */
+  nudged: number;
   /** The mouse can't be caught here (some app windows): it steers from where it is instead. */
   loose: boolean;
   hp: number;
@@ -78,6 +80,8 @@ interface FpsState {
   killedBy: { id: number; gun: KillNews["gun"]; head: boolean } | null;
   gun: GunId;
   slots: readonly (GunId | null)[];
+  /** At Arsenalet's hatch: guns can be bought, and changed at once. */
+  atHatch: boolean;
   /** The guns that are yours to pick from. */
   owned: readonly GunId[];
   rounds: number;
@@ -104,6 +108,7 @@ let state: FpsState = {
   mode: "off",
   entering: false,
   paused: false,
+  nudged: 0,
   loose: false,
   hp: 100,
   alive: true,
@@ -111,6 +116,7 @@ let state: FpsState = {
   killedBy: null,
   gun: "pistol",
   slots: [null, "pistol", "knife"],
+  atHatch: false,
   owned: ["knife", "pistol"],
   rounds: 0,
   reloading: false,

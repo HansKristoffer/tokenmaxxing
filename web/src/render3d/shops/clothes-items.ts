@@ -6,7 +6,7 @@
 
 import { onSale } from "@tokenmaxxing/core/costumes.ts";
 import { RARITIES, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
-import { FREE_OUTFITS, ITEMS, itemById, MERCH } from "@tokenmaxxing/core/shop.ts";
+import { FREE_OUTFITS, ITEMS, itemById, MERCH, shopOf } from "@tokenmaxxing/core/shop.ts";
 import { type Model, ticks } from "../kit/kit.ts";
 import { Avatar, type Look } from "../people/avatar.ts";
 import {
@@ -41,12 +41,13 @@ interface ClothesRow {
   boss?: string;
 }
 
-/** The rails: every wearable but the free tees, the case and Julemarked stall items and the ones earned elsewhere. */
+/** The rails: every wearable but the free tees, the ones earned elsewhere and what a case, a stall or another shop sells. */
 export const CLOTHES: readonly ClothesRow[] = ITEMS.filter(
   (item) =>
     SLOTS.has(item.slot) &&
     !item.case &&
     !item.stall &&
+    shopOf(item) === "clothes" &&
     !item.earned &&
     !(item.slot === "outfit" && item.index < FREE_OUTFITS),
 ).map((item) => ({

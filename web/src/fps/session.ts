@@ -6,7 +6,8 @@
 import { straysOf } from "@tokenmaxxing/core/fps/arms.ts";
 import { eyeOf, ticksOf } from "@tokenmaxxing/core/fps/body.ts";
 import { aimOf, type Command, PITCH_MAX } from "@tokenmaxxing/core/fps/fighter.ts";
-import { GUNS, type GunId, type Loadout } from "@tokenmaxxing/core/fps/guns.ts";
+import { FREE_GUNS, GUN_IDS, GUNS, type GunId, type Loadout } from "@tokenmaxxing/core/fps/guns.ts";
+import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
 import { castPerson, castTown, lookOf as rayOf } from "@tokenmaxxing/core/fps/rays.ts";
 import { type Solids, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import {
@@ -21,10 +22,11 @@ import {
   writeBatch,
 } from "@tokenmaxxing/core/fps/wire.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
+import type { Item } from "@tokenmaxxing/core/shop.ts";
 import type { FpsEntry, FpsTown, FpsWelcome } from "@tokenmaxxing/server/registry";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
-import { type ArenaConn, openArena } from "../net.ts";
+import { type ArenaConn, openArena, refreshMe } from "../net.ts";
 import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import { bindKeys, catchMouse, controls, release, takeKeys, turnAtEdge } from "./keys.ts";
@@ -58,6 +60,8 @@ let line: ArenaConn | null = null;
 let lineMode: "none" | "town" | "close" | "play" = "none";
 let idleSince = 0;
 let solids: Solids | null = null;
+/** Where guns are sold without going in. */
+let hatch: ReturnType<typeof hatchOf> = null;
 let me: Predictor | null = null;
 let guns: Loadout = [null, "pistol", "knife"];
 const others = new Others();
@@ -147,7 +151,9 @@ function setRoster(roster: FighterInfo[]): void {
 }
 
 function buildTown(t: FpsTown): void {
-  solids = townSolids(townMap(t.houses.map((h) => h.plot)), t.houses, t.props);
+  const map = townMap(t.houses.map((h) => h.plot));
+  solids = townSolids(map, t.houses, t.props);
+  hatch = hatchOf(map);
   if (me) me.solids = solids;
 }
 
@@ -227,7 +233,7 @@ async function goIn(): Promise<void> {
   hands = newHands();
   controls.slot = guns[0] ? 0 : 1;
   controls.pitch = 0;
-  fps.set({ slots: guns, owned: entry.owned, hp: 100, alive: true, killedBy: null });
+  fps.set({ slots: guns, owned: [...FREE_GUNS, ...entry.owned], hp: 100, alive: true, killedBy: null });
 }
 
 /** Without the mouse caught: it steers from where it is, unless it is only the browser wanting another click. */
@@ -257,7 +263,7 @@ function goneOut(why: string | null): void {
 export function pause(): void {
   if (fps.get().mode !== "play" || fps.get().paused) return;
   release();
-  fps.set({ paused: true });
+  fps.set({ paused: true, nudged: 0 });
   if (document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -281,8 +287,25 @@ export async function carry(wish: GunId[]): Promise<void> {
   if (!now) return;
   guns = now;
   fps.set({ slots: now });
-  if (!guns[controls.slot]) controls.slot = 1;
+  // Handed over the counter, it is the one you hold.
+  const picked = wish[0];
+  if (fps.get().atHatch && picked && now.includes(picked)) controls.slot = GUNS[picked].slot;
+  else if (!guns[controls.slot]) controls.slot = 1;
 }
+
+/** Buys something off the hatch; a gun goes into your hands at once. Throws with what the shop had to say. */
+export async function buyAtHatch(item: Item): Promise<void> {
+  if (!line || lineMode !== "play") return;
+  const { owned, wallet } = await line.buy(item.id);
+  hud.set({ wallet });
+  fps.set({ owned: [...FREE_GUNS, ...owned] });
+  if (item.slot !== "gun") return void refreshMe();
+  const id = GUN_IDS[item.index]!;
+  await carry([id, ...guns.filter((g): g is GunId => g !== null && GUNS[g].slot !== GUNS[id].slot)]);
+}
+
+/** You have changed clothes: the others are told. */
+export const dressed = (): void => void line?.dress().catch(() => {});
 
 /** Over somebody's shoulder: `id`'s, or whoever is there. */
 export async function watch(id: number | null = null): Promise<void> {
@@ -546,6 +569,7 @@ function play(now: number, dt: number): void {
     aiming: swing.aim > 0.5,
     scoped: live.scoped,
     spread: Math.round(coneNow(p) * 10) / 10,
+    atHatch: isAtHatch(body, hatch),
   });
 }
 
@@ -694,14 +718,19 @@ export function startFps(host: HTMLElement): void {
     lastSlot: () => me?.fighter.arms.last ?? 0,
     menu: () => {
       if (fps.get().mode === "watch") goneOut(null);
-      else if (fps.get().paused) void resume();
-      else pause();
+      else if (!fps.get().paused) pause();
+      else if (fps.get().loose) void resume();
+      else fps.set({ nudged: fps.get().nudged + 1 });
     },
     chat: () => {
       release();
       hud.set((s) => ({ chatFocus: s.chatFocus + 1 }));
     },
     next: nextToWatch,
+    use: () => {
+      if (fps.get().paused) void resume();
+      else if (fps.get().atHatch) pause();
+    },
   });
   document.addEventListener("pointerlockchange", () => {
     if (document.pointerLockElement === host) hasCaught = true;
@@ -718,4 +747,4 @@ export function startFps(host: HTMLElement): void {
 }
 
 /** The inside of it, for the radar and the QA scripts. */
-export const fpsState = () => ({ me, others, solids, clock, heard });
+export const fpsState = () => ({ me, others, solids, clock, heard, hatch });
