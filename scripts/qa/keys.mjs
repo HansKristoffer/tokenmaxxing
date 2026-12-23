@@ -1,4 +1,5 @@
-// bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, Q R + - 0 keys; a chat bubble's pointer events.
+// bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, a
+// diagonal, Shift, Ctrl (squat), V (follow view), Q R + - 0 keys; a chat bubble's pointer events.
 // Needs a local server and Playwright (see lib.mjs).
 import { launch, openGame, ready, signUp } from "./lib.mjs";
 
@@ -27,7 +28,7 @@ console.log("start", JSON.stringify(await pos()));
 await page.keyboard.press("Enter");
 await page.waitForTimeout(300);
 console.log("after Enter", JSON.stringify(await pos()));
-await page.keyboard.type("wasd le qr+-0 x  hi", { delay: 30 });
+await page.keyboard.type("wasd le qr+-0 x c v  hi", { delay: 30 });
 await page.waitForTimeout(500);
 console.log("typed", JSON.stringify(await pos()), await page.evaluate(() => document.activeElement.value));
 await page.keyboard.press("Escape");
@@ -41,6 +42,31 @@ await page.waitForTimeout(700);
 await page.keyboard.up("ArrowLeft");
 await page.waitForTimeout(500);
 console.log("left", JSON.stringify(await pos()));
+// Two keys walk diagonally, Shift runs, Ctrl squats and Ctrl with a walking key stays ours.
+for (const keys of [
+  ["w", "d"],
+  ["Shift", "s", "a"],
+  ["Control", "s"],
+  ["c", "a"],
+]) {
+  for (const k of keys) await page.keyboard.down(k);
+  await page.waitForTimeout(700);
+  const held = await page.evaluate(() => window.__tm.self().info.sneaking ?? false);
+  for (const k of keys.toReversed()) await page.keyboard.up(k);
+  await page.waitForTimeout(500);
+  console.log(keys.join("+"), "squatting", held, JSON.stringify(await pos()));
+}
+// The follow view and back (3D tiers).
+for (const k of ["v", "w", "v"]) {
+  await page.keyboard.down(k);
+  await page.waitForTimeout(400);
+  await page.keyboard.up(k);
+  console.log(
+    k,
+    JSON.stringify(await pos()),
+    await page.evaluate(() => localStorage.getItem("tokenmaxxing.view")),
+  );
+}
 // rotate/zoom keys on canvas
 for (const k of ["q", "r", "+", "-", "0"]) {
   await page.keyboard.press(k);

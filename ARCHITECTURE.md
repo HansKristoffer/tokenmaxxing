@@ -206,9 +206,18 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   (`game/world.ts`) and the HUD's store (`store.ts`, read with `useSyncExternalStore`). React draws only the HUD;
   game state never passes through React. A panel is one case of the `Panel` union, so the compiler finds every
   place a new one must be handled.
-- **Movement:** your own steps are predicted and corrected by the server. The server's echo of your position is a
+- **Movement:** a step goes to one of the eight tiles round you; a diagonal costs as much more time as it is longer, and is
+  only taken when both tiles beside it are open. Your own steps are predicted and corrected by the server. The server's echo of your position is a
   round trip late, so the tiles you walked off recently (`game/trail.ts`) are your own steps coming back, not the
   server moving you. Turning (`game/turn.ts`) walks only once a key has been held `TURN_DELAY_MS`, so a tap turns.
+- **Two ways to see it.** From above, or from behind yourself (V, _How you play_ in the settings): `ChaseCamera`
+  (`render3d/engine/chase.ts`), shared with the cars. From behind you walk freely (`game/stroll.ts`): your own figure has a
+  place between the tiles and slides along what is shut, and the client sends the steps its tiles make, so the server and
+  everybody else stay on tiles. A test runs it at every angle against the server's step budget. The mouse turns the camera
+  and is given back to whatever needs a pointer (`game/mouse.ts`, a small state machine). Indoors the camera steps out
+  through the outer wall at your back, and the room lowers that wall as it does for the view from above (`outOf`).
+- **What E does and what the line at the bottom says are one chain** (`act(label, run)` in `game/prompt.ts`): a new thing to
+  do goes through it, or it has no prompt.
 - **World events read state, never simulate.** The street, holidays, the weather, the merchant and the like are
   pure functions of the clock (`skyNow()`), the server's state and the map, so every client draws the same thing
   with no server state. In 3D a room's `RoomView.frame` runs once a frame after the people (`LiveFrame`), and
@@ -299,22 +308,65 @@ window can make a link code.
 
 ## The town's layout
 
-The square with the Tavern, the pond and the mill is drawn by hand (`CORE` in `core/src/town-tiles.ts`) and never moves:
-ten holidays, the snail, the race and the market stand on its tiles. Everything round it the town places by itself.
+Three hands draw the town. The square with the Tavern, the pond and the mill is drawn by hand (`CORE` in
+`core/src/town-tiles.ts`) and never moves: ten holidays, the snail, the race and the market stand on its tiles. Round it
+the old town, the roads, the garage and the harbour are drawn by hand too, as data (`core/src/old-town.ts`), and so are the
+two quarters east of them (`core/src/districts/`). The companies' houses the town places by itself on the ground that is
+left.
 
-- **`town-plan.ts` puts the buildings down** one at a time, each on the nearest ground to the square it fits on, and
-  treads a lane from its door to the nearest one. The shops and the Julemarked gate go first, then the companies by the
-  number of their site. A site looks only at the sites before it, so the server and every client work out the same town
-  from the same plots, and nobody's house moves when somebody joins.
+- **`town-plan.ts` puts the houses down** one at a time, each on the nearest ground to the square it fits on, and treads a
+  lane from its door to the nearest one, a pavement or a cobbled street included. What is drawn by hand is kept free first.
+  A site looks only at the sites before it, so the server and every client work out the same town from the same plots, and
+  nobody's house moves when somebody joins.
 - **A company's plot (`companies.plot`) is its site's number**, given by the town (`freePlot`) and kept for good: a
   company that closes leaves a clearing, which the next new one gets. Plots from when the town was a grid of blocks are
   turned into sites once, by `movePlots` in `town/schema.ts`.
 - **Houses face south or east** (`Front`): both fronts show from the default camera. Ask `stepOf(x, y)` for the tile
   outside a door and the two beside it; never assume it is the one below. 2D draws an east-facing house from its gable
   end (`sideHouse` in `web/src/art/buildings.ts`), 3D turns the model.
-- **`town-tiles.ts` fills in the rest:** woods, meadows, hedges, boulders, low walls, lamps, by where a tile is and what
-  is near it. No tree grows between a building and the camera (`VIEW_CLEAR`), and grass that scenery has shut in is
-  planted over, so nothing can lie where nobody can walk.
+- **`town-tiles.ts` writes it all into the map** and fills in the rest: woods, meadows, hedges, boulders, low walls, lamps,
+  by where a tile is and what is near it. No tree grows between a building and the camera (`VIEW_CLEAR`), and grass that
+  scenery has shut in is planted over, so nothing can lie where nobody can walk.
+- **South is the sea.** No house and no lane goes past `COAST`; the town grows every other way. The harbour is planks over
+  water, and the 3D island is cut from the land, not from the map's box.
+- **One list for the map, the walls and the picture.** Streets, sites, walls, gates and what stands about are data that the
+  map, the solids (`fps/solids.ts`), both renderers and the big map all read. The models are built to the solids' heights
+  (`TOWN_HEIGHTS`): move one with the other, or a car stops in thin air.
+- **Cars stay out of the old town** and the quarters because something stands in the way: walls, hedges, houses, posts. There
+  is no invisible line. `core/test/old-town.test.ts` floods the map with a circle as wide as the narrowest car and fails on
+  a leak.
+
+### Quarters and things to use
+
+A quarter (`core/src/district.ts`) is a box of ground and a list of `Thing`s: where each stands, how high, what E says, and
+for a good many what one can do with it (`use`). The old town has such a list too. A new quarter is one data file, one builder
+(`BuildQuarter` in `render3d/town/quarter3d.ts`) and its 2D sprites.
+
+A use is for show. The client says which way of the thing it used, `world` checks that the player stands by it, and passes it
+on to everybody in town (`thingUsed`); what `stays` (a flag, lanterns) the world remembers for whoever comes later. What one
+sees and hears hangs on `onThing(id, ...)` in `web/src/game/things.ts`; sounds are synthesised (`thing-sounds.ts`), quieter
+with distance. Your own use shows at once, not when the server's word of it is back.
+
+## Cars
+
+Everybody drives in the same town as everybody walks in. `core/src/cars.ts` has the models, the seats and the wire format,
+`core/src/drive.ts` how a car handles.
+
+- **Three kinds.** The town's own cars are anybody's; a company's, bought by its owner from the company wallet, are for
+  everybody who works there; your own is yours to drive, and others ride along. Cars are items (`car.<model>`), kept for good
+  like a gun. They stand in `world`'s memory only: a waking world parks the town's and the companies' in their bays again.
+- **The driver's client drives.** It runs `stepCar` each frame and reports where the car is (`carReport`); the world checks
+  that nothing went further than its model can in the time gone by, nor into a wall, and answers with a correction when it
+  did. Nothing of value hangs on where a car is, so this is enough, and driving feels the same on a slow line.
+- **Everybody else's car is shown a moment ago** (`web/src/drive/fleet.ts`), like the shooter's fighters. News of cars goes to
+  the town once a tick as text (`writeCars`), only for cars that changed.
+- **Who is in a car is lent to it:** `PlayerState` `drive`, their tile the car's, so that rooms, chat and head counts go on
+  working. Nobody is ever hit: whoever stands in the way is drawn stepping aside.
+- **What a car runs into is what a bullet does**, `townSolids`, and the other cars.
+- **The chase camera** is the one on foot from behind yourself, a second kind of perspective viewpoint beside the
+  shooter's, on the same path through the pipeline.
+- **The models** (`render3d/drive/car3d*.ts`) are lofted from a side view in the real car's metres, then set in the
+  catalogue's box; `art/car-lines.ts` has the measurements the 2D sprites are drawn from too.
 
 ## The shooter
 
