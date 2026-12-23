@@ -11,6 +11,7 @@ import { gameHits } from "./games.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { FONT } from "./labels.ts";
 import { drawPoker } from "./poker.ts";
+import { act } from "./prompt.ts";
 import { hpLeft } from "./raidfx.ts";
 import { drawRoulette } from "./roulette.ts";
 import { skyNow } from "./sky.ts";
@@ -346,31 +347,26 @@ export function basementInteract(x: number, y: number): boolean {
     const game = CABINET_GAMES[i];
     if (!game) return false;
     // Cabinets 0 to 3 open the retro panel. The rest are table games.
-    if (i < 4) {
-      hud.set({ panel: { kind: "retro", cabinet: i } });
-      return true;
-    }
-    // Already at a table or in a match: the lobby, where yours is. Otherwise this game's table.
-    const lobby = hud.get().lobby;
-    const busy =
-      lobby && (lobby.me.table !== null || lobby.matches.some((m) => !m.outcome && m.id === lobby.me.match));
-    hud.set({ panel: busy ? { kind: "arcade" } : { kind: "newTable", game } });
-    return true;
+    if (i < 4) return act("Play the cabinet", () => hud.set({ panel: { kind: "retro", cabinet: i } }));
+    return act("Play at this table", () => {
+      // Already at a table or in a match: the lobby, where yours is. Otherwise this game's table.
+      const lobby = hud.get().lobby;
+      const busy =
+        lobby &&
+        (lobby.me.table !== null || lobby.matches.some((m) => !m.outcome && m.id === lobby.me.match));
+      hud.set({ panel: busy ? { kind: "arcade" } : { kind: "newTable", game } });
+    });
   }
-  if (ch === "i") {
-    hud.set({ panel: { kind: "tournament" } });
-    return true;
-  }
+  if (ch === "i") return act("See the tournament", () => hud.set({ panel: { kind: "tournament" } }));
   if (ch === "M") {
-    const tiles = world.map.find("M");
-    hud.set({ panel: { kind: x === tiles[0]![0] ? "leaderboard" : "raid" } });
-    return true;
+    const board = x === world.map.find("M")[0]![0] ? "leaderboard" : "raid";
+    const label = board === "raid" ? "See the raid board" : "Read the leaderboard";
+    return act(label, () => hud.set({ panel: { kind: board } }));
   }
   if (ch === "E") {
     const first = feed(world.games.values())[0];
     if (!first) return false;
-    openMatch(first.id);
-    return true;
+    return act("Watch the match", () => openMatch(first.id));
   }
   return false;
 }

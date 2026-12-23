@@ -1,5 +1,73 @@
 import { viewHooks, zoom } from "./camera.ts";
 
+/** The thumb stick as pushed now, [right, forward], 0 to 1 long. It walks you in the follow view. */
+export const thumb: [x: number, y: number] = [0, 0];
+
+/** How much of the picture's left is the stick's, how far the thumb goes for a full push, and when it is no tap. */
+const STICK_SIDE = 0.45;
+const STICK_PX = 56;
+const TAP_PX = 10;
+
+/**
+ * A finger down on the left in the follow view is a stick where it landed; a drag anywhere else looks round (the
+ * renderer's own). Its events go no further, so it is neither half of a pinch nor a drag of the view; a tap that
+ * never moved still clicks.
+ */
+function bindStick(el: HTMLElement): void {
+  let stick: { id: number; x: number; y: number; moved: boolean; ring: HTMLElement } | null = null;
+  let endedAt = -Infinity;
+  const end = (e: PointerEvent) => {
+    if (stick?.id !== e.pointerId) return;
+    e.stopImmediatePropagation();
+    if (stick.moved) endedAt = performance.now();
+    stick.ring.remove();
+    stick = null;
+    thumb[0] = thumb[1] = 0;
+  };
+  el.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (stick || e.pointerType !== "touch" || (viewHooks.freeYaw?.() ?? null) === null) return;
+      if (e.clientX > window.innerWidth * STICK_SIDE) return;
+      e.stopImmediatePropagation();
+      const ring = document.createElement("div");
+      ring.className = "thumb-stick";
+      ring.style.left = `${e.clientX}px`;
+      ring.style.top = `${e.clientY}px`;
+      ring.append(document.createElement("i"));
+      document.body.append(ring);
+      stick = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, ring };
+    },
+    true,
+  );
+  el.addEventListener(
+    "pointermove",
+    (e) => {
+      if (stick?.id !== e.pointerId) return;
+      e.stopImmediatePropagation();
+      const dx = e.clientX - stick.x;
+      const dy = e.clientY - stick.y;
+      const far = Math.hypot(dx, dy);
+      stick.moved ||= far > TAP_PX;
+      const push = stick.moved ? Math.min(1, far / STICK_PX) / (far || 1) : 0;
+      thumb[0] = dx * push;
+      thumb[1] = -dy * push;
+      const knob = stick.ring.firstElementChild as HTMLElement;
+      knob.style.transform = `translate(${thumb[0] * STICK_PX}px, ${-thumb[1] * STICK_PX}px)`;
+    },
+    true,
+  );
+  el.addEventListener("pointerup", end, true);
+  el.addEventListener("pointercancel", end, true);
+  el.addEventListener(
+    "click",
+    (e) => {
+      if (performance.now() - endedAt < SETTLE_MS) e.stopImmediatePropagation();
+    },
+    true,
+  );
+}
+
 /** How much the fingers' distance changes for one zoom step, and how far they twist for one turn of the view. */
 const PINCH_STEP = 1.35;
 /** Finger positions get noisy when the fingers meet or cross. */
@@ -13,6 +81,7 @@ const SETTLE_MS = 350;
  * same). Without it a phone can only tap to walk.
  */
 export function bindTouch(el: HTMLElement): void {
+  bindStick(el);
   const fingers = new Map<number, { x: number; y: number }>();
   let last: { d: number; a: number } | null = null;
   let gestureEnd = -Infinity;

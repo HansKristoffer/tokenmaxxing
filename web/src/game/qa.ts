@@ -14,6 +14,7 @@ import { ghost, undoStack } from "./furniture.ts";
 import { walkTo } from "./input.ts";
 import { myPetTile } from "./pets.ts";
 import { holdStill, perf, pickTile } from "./stage.ts";
+import { wayNow } from "./things.ts";
 import { self, showMyDance, world } from "./world.ts";
 
 /**
@@ -41,6 +42,7 @@ export function exposeForQa(): void {
     dances: DANCES,
     showMyDance,
     conn: () => conn,
+    wayNow,
     fps: { enter, leave, watch, live, controls, store: fps, state: fpsState },
   };
   // Live (Object.assign would copy the value): the festive theme now, `{ id, intensity, days }` or null.

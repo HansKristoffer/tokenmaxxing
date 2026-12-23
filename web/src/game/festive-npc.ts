@@ -7,6 +7,7 @@ import { festiveNow } from "./festive.ts";
 import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, sign } from "./labels.ts";
+import { act } from "./prompt.ts";
 import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
 
@@ -72,7 +73,6 @@ export const festiveNpc: TownEvent = {
   avoid: "always",
   interact: (x, y) => {
     if (!festiveNpcAt(x, y)) return false;
-    talkToFestiveNpc();
-    return true;
+    return act("Talk", talkToFestiveNpc);
   },
 };

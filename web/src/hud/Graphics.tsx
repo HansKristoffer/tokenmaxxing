@@ -1,4 +1,7 @@
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { fps } from "../fps/store.ts";
+import { townView } from "../game/follow.ts";
+import { type MouseMode, mouseMode } from "../game/mouse.ts";
 import { perf } from "../game/stage.ts";
 import { gpuName } from "../settings/detect.ts";
 import {
@@ -12,6 +15,7 @@ import {
   TIERS,
   type TierChoice,
 } from "../settings/graphics.ts";
+import { useHud } from "../store.ts";
 import { Modal, Pills, useFresh, useTicker } from "./ui.tsx";
 
 function useGraphics<T>(select: (s: GraphicsState) => T): T {
@@ -33,6 +37,76 @@ const SHADOWS: readonly (readonly [Shadows, string])[] = [
   ["low", "Low"],
   ["high", "High"],
 ];
+
+const VIEWS: readonly (readonly [string, string])[] = [
+  ["above", "From above"],
+  ["behind", "From behind yourself"],
+];
+const MOUSE: readonly (readonly [MouseMode, string])[] = [
+  ["always", "Always looks around"],
+  ["right", "Only while the right button is held"],
+];
+
+/** Which way the town is seen, and what the mouse does in the view from behind. */
+function HowYouPlay({ flat }: { flat: boolean }) {
+  const behind = useHud((s) => s.followView);
+  const { sensitivity, invertY } = useSyncExternalStore(fps.subscribe, () => fps.get().settings);
+  const [mouse, setMouse] = useState(mouseMode.get);
+  return (
+    <fieldset className="graphics-adv">
+      <legend>How you play</legend>
+      {flat ? (
+        <p className="muted small">On Low the town is seen from above.</p>
+      ) : (
+        <>
+          <span>
+            View{" "}
+            <Pills
+              value={behind ? "behind" : "above"}
+              options={VIEWS}
+              onChange={(v) => townView.set(v === "behind")}
+            />
+          </span>
+          {behind && (
+            <>
+              <span>
+                Mouse{" "}
+                <Pills
+                  value={mouse}
+                  options={MOUSE}
+                  onChange={(v) => {
+                    mouseMode.set(v);
+                    setMouse(v);
+                  }}
+                />
+              </span>
+              <label>
+                Mouse speed {sensitivity.toFixed(2)}
+                <input
+                  type="range"
+                  min={0.1}
+                  max={3}
+                  step={0.05}
+                  value={sensitivity}
+                  onChange={(e) => fps.settings({ sensitivity: Number(e.target.value) })}
+                />
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={invertY}
+                  onChange={(e) => fps.settings({ invertY: e.target.checked })}
+                />{" "}
+                Invert up and down
+              </label>
+              <p className="muted small">Speed and up and down are the shooter's too.</p>
+            </>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}
 
 /** Esc menu, Graphics: the quality tier, the detected hardware, and the individual settings. */
 export function GraphicsPanel() {
@@ -64,6 +138,7 @@ export function GraphicsPanel() {
       <span>
         Labels <Pills value={effective.labels} options={LABELS} onChange={(v) => set("labels", v)} />
       </span>
+      <HowYouPlay flat={effective.renderer === "2d"} />
       <details>
         <summary>Advanced</summary>
         <p className="muted small">

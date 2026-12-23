@@ -27,6 +27,8 @@ test("a shop's page carries only its own slots", () => {
 test("every item you can buy is sold by exactly one shop", () => {
   for (const i of ITEMS) {
     if (i.earned || i.level !== undefined || i.loot || i.price === 0) continue;
+    // Cars are sold at the garage's door, which is no shop.
+    if (i.slot === "car") continue;
     const shop = shopForSlot(i.slot);
     expect(shop, i.id).not.toBeNull();
     if (i.slot !== "merch") expect(shopSlots(shop!), i.id).toContain(i.slot as never);

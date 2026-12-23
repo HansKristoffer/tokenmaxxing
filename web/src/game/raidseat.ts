@@ -2,6 +2,7 @@ import { canSit, ownSeatAt } from "@tokenmaxxing/core/raid.ts";
 import type { Facing, StepResult } from "@tokenmaxxing/core/world.ts";
 import { conn } from "../net.ts";
 import { hud } from "../store.ts";
+import { act } from "./prompt.ts";
 import { seatTile } from "./raid.ts";
 import { self, world } from "./world.ts";
 
@@ -60,6 +61,5 @@ export function sit(x: number, y: number): boolean {
   if (dx < 0) dir = "left";
   else if (dx > 0) dir = "right";
   else if (dy < 0) dir = "up";
-  apply(conn.sit(dir));
-  return true;
+  return act("Take your desk", () => apply(conn.sit(dir)));
 }

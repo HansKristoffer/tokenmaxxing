@@ -251,9 +251,15 @@ export function Modal({
   wide,
   beside,
   aside,
+  tools,
+  className,
 }: {
   title: ReactNode;
   children: ReactNode;
+  /** After the title: what turns the whole panel over (the garage's tabs). */
+  tools?: ReactNode;
+  /** For a panel that lays itself out (the garage, the map). */
+  className?: string;
   /** Beside the title: the one number the panel turns on (the coins you have). */
   aside?: ReactNode;
   /** Wider than the usual panel; "xl" for a whole workspace (the Bag's dressing room). */
@@ -277,13 +283,14 @@ export function Modal({
       <section
         ref={ref}
         tabIndex={-1}
-        className={`panel modal${wide ? " wide" : ""}${wide === "xl" ? " xl" : ""}`}
+        className={`panel modal${wide ? " wide" : ""}${wide === "xl" ? " xl" : ""}${className ? ` ${className}` : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
         <header className="modal-head">
           <h2 id={titleId}>{title}</h2>
+          {tools}
           {aside && <span className="modal-aside">{aside}</span>}
           <button type="button" className="icon" aria-label="Close" onClick={() => hud.set({ panel: null })}>
             ✕

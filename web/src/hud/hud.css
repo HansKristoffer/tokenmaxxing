@@ -504,6 +504,141 @@ html[data-tier]:not([data-tier="low"]) .bar > .hero:hover {
   }
 }
 
+/* The key prompt (`game/prompt.ts`): the piece hint's bar, one key and what it does at a time. */
+.key-prompt {
+  display: flex;
+  gap: 14px;
+  padding: 3px 10px;
+}
+
+.key-prompt kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+}
+/* End of the key prompt. */
+
+/* The follow view's mouse (`game/mouse.ts`): where it aims, and the line asking for it. */
+.aim-dot {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border: 1px solid rgba(20, 22, 34, 0.7);
+  border-radius: 50%;
+  background: rgba(251, 247, 239, 0.9);
+  pointer-events: none;
+}
+
+.look-line {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* The follow view's thumb stick (`game/touch.ts`), where the finger landed. */
+.thumb-stick {
+  position: fixed;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 3px solid rgba(251, 247, 239, 0.8);
+  border-radius: 50%;
+  background: rgba(20, 22, 34, 0.25);
+  pointer-events: none;
+}
+
+.thumb-stick i {
+  position: absolute;
+  inset: 32px;
+  border-radius: 50%;
+  background: rgba(251, 247, 239, 0.9);
+}
+
+/* At an instrument in town (`ThingKeys.tsx`): its notes, a key each, over the key prompt. */
+.thing-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+  animation: fade-in 120ms ease-out;
+}
+
+.thing-keys .line {
+  max-width: 460px;
+  font-size: 13px;
+  text-align: center;
+  background: rgba(251, 247, 239, 0.97);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+}
+
+.thing-keys .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* The 3D tiers paint every button dark (`html[data-tier]`): these are bronze. */
+html[data-tier] .thing-keys .row button {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 3px 7px;
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+  background: #e0a93a;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  pointer-events: auto;
+  /* Two thumbs on two notes are two taps, never a zoom. */
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.thing-keys button kbd {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+html[data-tier] .thing-keys .row button.struck {
+  background: #ffe7a0;
+  transform: translateY(2px);
+}
+
+@media (max-width: 1150px) {
+  .thing-keys {
+    bottom: 270px;
+  }
+}
+/* End of the instrument's keys. */
+
 /* In your own office: what you can put down, a slot a kind along the bottom (Minecraft's hotbar). */
 .hotbar {
   position: absolute;
@@ -1455,6 +1590,11 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   image-rendering: pixelated;
   border-radius: 4px;
   cursor: pointer;
+}
+
+/* The town is drawn finer than it is shown. */
+.minimap canvas.town {
+  image-rendering: auto;
 }
 
 /* An input with @-suggestions above it (MentionInput). */

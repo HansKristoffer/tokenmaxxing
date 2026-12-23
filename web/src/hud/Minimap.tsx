@@ -1,18 +1,21 @@
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { BOULDER, STONE_WALL } from "@tokenmaxxing/core/town-tiles.ts";
 import { mapOf } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { C } from "../art/palette.ts";
 import { viewHooks, zoom } from "../game/camera.ts";
 import { fighterAt } from "../game/fighters.ts";
-import { buildings, companyOnPlot } from "../game/houses.ts";
-import { walkTo } from "../game/input.ts";
+import { swapView, walkTo } from "../game/input.ts";
 import { roomName, world } from "../game/world.ts";
 import { graphics } from "../settings/graphics.ts";
-import { useHud } from "../store.ts";
+import { hud, useHud } from "../store.ts";
+import { roofsNow } from "./drive/roofs.ts";
+import { townPicture } from "./drive/townmap.ts";
 
-/** Widest the map may be, in CSS pixels; each tile gets a whole number of pixels. */
+/** Widest the map may be, in CSS pixels; each tile of a room gets a whole number of pixels. */
 const MAX_WIDTH = 200;
+/** The town has more tiles than that: its picture (`drive/townmap.ts`) is drawn this many pixels to one, and shown smaller. */
+const TOWN_PX = 4;
+const RADAR_PX = 8;
 
 const COLORS: Record<string, string> = {
   T: C.leafDark,
@@ -21,9 +24,6 @@ const COLORS: Record<string, string> = {
   ",": C.path,
   ":": C.plaza,
   F: C.waterLight,
-  [BOULDER]: C.stone,
-  [STONE_WALL]: C.stone,
-  Ħ: C.woodLight,
   W: C.wallTop,
   _: C.floor,
   "=": C.rug,
@@ -81,8 +81,7 @@ function base(map: GameMap, scale: number): HTMLCanvasElement {
       // outside the map is its top, and stays plain.
       const below = map.at(worldX, worldY + 1);
       const isPlainWall = ch === "W" && ("WR".includes(below) || !map.contains(worldX, worldY + 1));
-      const fallback = map.id === "town" ? C.grass : C.woodDark;
-      g.fillStyle = (isPlainWall ? COLORS[ch] : colors[ch]) ?? fallback;
+      g.fillStyle = (isPlainWall ? COLORS[ch] : colors[ch]) ?? C.woodDark;
       g.fillRect(x * scale, y * scale, scale, scale);
     }
   }
@@ -90,26 +89,22 @@ function base(map: GameMap, scale: number): HTMLCanvasElement {
   return canvas;
 }
 
-/** The map as `Minimap` draws it, for the shooter's radar: `scale` pixels to a tile, houses and all. */
-export function mapPicture(map: GameMap): { picture: HTMLCanvasElement; scale: number } {
-  const scale = Math.max(1, Math.floor(MAX_WIDTH / map.width));
-  if (housed?.map === map && housed.companies === world.companies) return { picture: housed.picture, scale };
-  const picture = document.createElement("canvas");
-  const under = base(map, scale);
-  picture.width = under.width;
-  picture.height = under.height;
-  const g = picture.getContext("2d")!;
-  g.drawImage(under, 0, 0);
-  for (const b of buildings(map)) {
-    g.fillStyle = C.ink;
-    g.fillRect((b.x - map.x0) * scale, (b.y - map.y0) * scale, b.w * scale, b.h * scale);
-    g.fillStyle = C.roofRed;
-    g.fillRect((b.x - map.x0) * scale + 1, (b.y - map.y0) * scale + 1, b.w * scale - 2, b.h * scale - 2);
-  }
-  housed = { map, companies: world.companies, picture };
-  return { picture, scale };
+/** The town from above, for the shooter's radar: `scale` pixels to a tile, houses and all. */
+export const mapPicture = (map: GameMap): { picture: HTMLCanvasElement; scale: number } => ({
+  picture: townPicture(map, roofsNow(map), RADAR_PX),
+  scale: RADAR_PX,
+});
+
+/** V, for whoever has no keys or has not met it: between the town from above and walking behind yourself. */
+function ViewButton() {
+  const follows = useHud((s) => s.followView);
+  const title = follows ? "See the town from above (V)" : "Walk behind yourself (V)";
+  return (
+    <button type="button" aria-label={title} title={title} aria-pressed={follows} onClick={swapView}>
+      👁
+    </button>
+  );
 }
-let housed: { map: GameMap; companies: typeof world.companies; picture: HTMLCanvasElement } | null = null;
 
 /** Always in the bottom-right corner: the room you're in, everyone in it, and you. Click to walk there. */
 export function Minimap() {
@@ -120,8 +115,10 @@ export function Minimap() {
   // Turning the view is the 3D renderer's.
   const turnable = useSyncExternalStore(graphics.subscribe, () => graphics.effective().renderer === "3d");
   const map = mapOf(room);
-  const scale = Math.max(1, Math.floor(MAX_WIDTH / map.width));
+  const isTown = map.id === "town";
+  const scale = isTown ? TOWN_PX : Math.max(1, Math.floor(MAX_WIDTH / map.width));
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the town's picture has my company's house in gold
   useEffect(() => {
     // What the last drawing showed: it's only drawn again when one of them changed.
     let drawn: { map: GameMap; companies: typeof world.companies; avatars: string } | null = null;
@@ -140,15 +137,10 @@ export function Minimap() {
         drawn?.map === now && drawn.companies === world.companies && drawn.avatars === avatars;
       if (unchanged) return;
       drawn = { map: now, companies: world.companies, avatars };
-      g.drawImage(base(now, scale), 0, 0);
-      for (const b of buildings(map)) {
-        const company = b.plot === null ? null : companyOnPlot(b.plot);
-        g.fillStyle = b.plot === null ? C.leaf : company?.id === myCompany ? C.flowerYellow : C.roofRed;
-        g.fillRect((b.x - map.x0) * scale, (b.y - map.y0) * scale, b.w * scale, b.h * scale);
-      }
+      g.drawImage(isTown ? townPicture(now, roofsNow(now), scale) : base(now, scale), 0, 0);
       for (const a of world.avatars.values()) {
         const me = a.info.id === world.selfId;
-        const r = me ? scale + 2 : scale;
+        const r = me ? scale * (isTown ? 2 : 1) + 2 : scale * (isTown ? 1.5 : 1);
         // In the shooter they are where the arena has them.
         const at = fighterAt(a.info.id) ?? a;
         const cx = (at.x - map.x0) * scale + scale / 2;
@@ -163,13 +155,24 @@ export function Minimap() {
     // Five times a second keeps the dots moving; a redraw that changed nothing returns early.
     const id = setInterval(draw, 200);
     return () => clearInterval(id);
-  }, [room, map, scale, myCompany]);
+  }, [room, map, isTown, scale, myCompany]);
 
   return (
     <section className="panel minimap" aria-label="Map">
       <header className="box-head">
         <span className="plaque">{roomName(room)}</span>
         <span className="zoom">
+          {isTown && (
+            <button
+              type="button"
+              aria-label="The big map"
+              title="The big map (M)"
+              onClick={() => hud.set({ panel: { kind: "map" } })}
+            >
+              ⤢
+            </button>
+          )}
+          {turnable && isTown && <ViewButton />}
           {turnable && (
             <>
               <button
@@ -202,6 +205,8 @@ export function Minimap() {
         ref={ref}
         width={map.width * scale}
         height={map.height * scale}
+        className={isTown ? "town" : undefined}
+        style={isTown ? { width: MAX_WIDTH } : undefined}
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
           // As a fraction of the canvas shown: CSS can draw it bigger or smaller than its pixels.

@@ -30,6 +30,7 @@ export function ownStep(
   y: number,
   now: number,
 ): boolean {
-  if (Math.abs(x - me.x) + Math.abs(y - me.y) <= 1) return true;
+  // A tile from it is any of the eight round us: a diagonal step's echo comes from there.
+  if (Math.max(Math.abs(x - me.x), Math.abs(y - me.y)) <= 1) return true;
   return trail.some((t) => t.x === x && t.y === y && now - t.at <= TRAIL_MS);
 }

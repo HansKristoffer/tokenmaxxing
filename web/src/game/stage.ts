@@ -1,3 +1,4 @@
+import { carsBusy } from "../drive/session.ts";
 import { live } from "../fps/live.ts";
 import { startDetection } from "../settings/detect.ts";
 import { Governor, percentile, refreshInterval, type Step } from "../settings/governor.ts";
@@ -57,7 +58,8 @@ export function takePhoto(pose?: () => void): void {
 /** Someone is walking, hopping, popping in or out, or talking: the scene is not quiet. Asked on every animation frame. */
 function someoneActive(): boolean {
   for (const a of world.avatars.values())
-    if (a.from || a.queue.length || a.jump !== null || a.warp || a.burst || a.bubble) return true;
+    if (a.from || a.free?.speed || a.queue.length || a.jump !== null || a.warp || a.burst || a.bubble)
+      return true;
   return false;
 }
 
@@ -174,6 +176,7 @@ export function startStage(host: HTMLElement, tick: (now: number) => boolean): v
       world.games.size > 0 ||
       world.room === "dungeon" ||
       live.mode !== "off" ||
+      carsBusy() ||
       // Fighters are running through the town: at a dozing pace they would hop.
       (live.ghosts.size > 0 && world.room === "town") ||
       someoneActive();

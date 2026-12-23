@@ -32,6 +32,7 @@ import { festiveInTown, festiveNow } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { candlesLit } from "./halloween.ts";
+import { act } from "./prompt.ts";
 import { lightsNow, skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 
@@ -132,18 +133,19 @@ let line = 0;
 /** E on the memorial: lights one of your candles and says who it is for. False when it is not the memorial. */
 function befrielsenInteract(x: number, y: number): boolean {
   if (!befrielsenOn() || !inMemorial(x, y)) return false;
-  const n = myCandles();
-  if (n >= MAX_MINE) {
-    hud.set({ dialog: CANDLES_FULL });
-    return true;
-  }
-  const key = keyOf();
-  storage.setItem(key, String(n + 1));
-  mineSeen = { key, n: n + 1 };
-  hud.set({
-    dialog: `${CANDLE_LINES[line++ % CANDLE_LINES.length]} (${n + 1} of your ${MAX_MINE} candles burn here.)`,
+  return act("Light a candle", () => {
+    const n = myCandles();
+    if (n >= MAX_MINE) {
+      hud.set({ dialog: CANDLES_FULL });
+      return;
+    }
+    const key = keyOf();
+    storage.setItem(key, String(n + 1));
+    mineSeen = { key, n: n + 1 };
+    hud.set({
+      dialog: `${CANDLE_LINES[line++ % CANDLE_LINES.length]} (${n + 1} of your ${MAX_MINE} candles burn here.)`,
+    });
   });
-  return true;
 }
 
 export const befrielsen: TownEvent = {

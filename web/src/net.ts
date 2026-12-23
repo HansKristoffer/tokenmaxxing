@@ -1,4 +1,5 @@
 import type { AgentsNow } from "@tokenmaxxing/core/agents-now.ts";
+import type { ThingUsed } from "@tokenmaxxing/core/district.ts";
 import type { Barrel } from "@tokenmaxxing/core/fastelavn.ts";
 import type { BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
@@ -35,6 +36,7 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import type { Raid, registry } from "@tokenmaxxing/server/registry";
 import { createClient } from "rivetkit/client";
+import { applyCars, applyHorn, loadCars } from "./drive/fleet.ts";
 import { errorCode } from "./errors.ts";
 import { heardOfAgents } from "./fps/agents.ts";
 import { setGraves } from "./game/graveyard.ts";
@@ -49,6 +51,7 @@ import { setOutage } from "./game/picnic.ts";
 import { noteRaid, setRaiders } from "./game/raid.ts";
 import { setStars } from "./game/stars.ts";
 import { setStatue } from "./game/statue.ts";
+import { applyThing, loadThings } from "./game/things.ts";
 import {
   applyBubble,
   applyCallout,
@@ -177,9 +180,11 @@ export function connect(token: string): void {
     playRoomMusic(s.room);
     // The hall's shelves fill as you walk in, not at the next poll.
     if (s.room === "shop-market") void refreshMarket().catch(() => {});
-    loadSnapshot(s);
-    setRaiders(s.raiders);
+    arrive(s);
   });
+  conn.on("cars", (wire: string) => applyCars(wire));
+  conn.on("horn", (id: number) => applyHorn(id));
+  conn.on("thingUsed", (u: ThingUsed) => applyThing(u));
   conn.on("raiders", (r: Raiders) => setRaiders(r));
   conn.on("moves", (m: string) => applyMoves(readMoves(m)));
   conn.on("info", (info: PlayerInfo) => {
@@ -286,7 +291,7 @@ export function connect(token: string): void {
   // Every (re)connect: join the world again and take a fresh snapshot.
   conn.onOpen(async () => {
     try {
-      loadSnapshot(await conn.join());
+      arrive(await conn.join());
       hud.set({ status: "ready" });
       await Promise.all([refreshMe(), refreshStats(), refreshTournament(true)]);
       // Sales while I was away.
@@ -295,6 +300,14 @@ export function connect(token: string): void {
       if (isUnauthorized(err)) signedOut();
     }
   });
+}
+
+/** Puts down all a snapshot has: walking into a room, and joining again after a reload or a dropped line. */
+function arrive(s: Snapshot): void {
+  loadSnapshot(s);
+  loadCars(s.cars);
+  loadThings(s.things);
+  setRaiders(s.raiders);
 }
 
 /** `next`, or `prev` when it says the same: what shows it doesn't re-render (or refetch) for a poll. */

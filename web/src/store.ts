@@ -17,10 +17,14 @@ import type { TournamentBoard } from "@tokenmaxxing/core/tournament.ts";
 import type { ChatLine, CompanyInfo, Notice, RoomId } from "@tokenmaxxing/core/world.ts";
 import type { Me, Raid, Today, Wallet } from "@tokenmaxxing/server/registry";
 import { type ReactNode, useSyncExternalStore } from "react";
+import type { Prompt } from "./game/follow.ts";
 import { storage } from "./storage.ts";
 
 /** A tab of the Shop page: an item slot, or one of Møbelhuset's: wallpaper and floors, monitors, company supplies. */
 export type ShopPageTab = Item["slot"] | "decor" | "desk" | "company" | "camo" | "case";
+
+/** The garage's sides (`hud/drive/Garage.tsx`). */
+export type GarageTab = "mine" | "showroom" | "company";
 
 /** Set on the first visit to town (see FirstVisit in hud/Hud.tsx). */
 export const FIRST_VISIT_KEY = "tokenmaxxing.pickedCompany";
@@ -82,7 +86,12 @@ export type Panel =
   /** The next prestige: what it gives, what is kept, and the confirm (`hud/Prestige.tsx`). */
   | { kind: "prestige" }
   | { kind: "graphics" }
-  | { kind: "menu" }
+  /** Cars: mine, the ones for sale and the company's. */
+  | { kind: "garage"; tab?: GarageTab }
+  /** The whole island (`hud/drive/MapPanel.tsx`); `at`: something to find on it. */
+  | { kind: "map"; at?: { name: string; x: number; y: number } }
+  /** In a car this is the driver's own (`hud/drive/DriveMenu.tsx`), unless `isTown`. */
+  | { kind: "menu"; isTown?: true }
   | { kind: "changelog" };
 
 /** The jukebox's mute and volume, kept on this device. */
@@ -140,6 +149,15 @@ interface HudState {
   dialog: string | null;
   /** Facing one of my own pieces of furniture: what G and M do to it (null: none). */
   pieceHint: string | null;
+  /** What the keys do right now, on the bottom line (`game/prompt.ts`). */
+  prompts: Prompt[];
+  /** The town is seen from behind me (`game/follow.ts`). */
+  followView: boolean;
+  /** The mouse in the follow view (`game/mouse.ts`): caught (a dot in the middle), or the line asking for it. */
+  mouseLook: "caught" | "click" | "hold" | null;
+  /** The thing in town I stand at whose ways have keys (an instrument), and the last line it said (`game/things.ts`). */
+  thingKeys: string | null;
+  thingLine: { text: string; at: number } | null;
   /** The dance I'm doing (`DANCES`), 0 for none: lit on the dance bar. */
   dancing: number;
   /** My pet's menu (stroke, treat, trick) is open over the world. */
@@ -213,6 +231,11 @@ let state: HudState = {
   panel: null,
   dialog: null,
   pieceHint: null,
+  prompts: [],
+  followView: false,
+  mouseLook: null,
+  thingKeys: null,
+  thingLine: null,
   dancing: 0,
   petMenu: false,
   banner: null,

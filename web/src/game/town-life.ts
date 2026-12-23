@@ -5,6 +5,7 @@ import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import { PigeonMotion, type PigeonPose } from "./animal-motion.ts";
 import type { Frame } from "./frame.ts";
+import { act } from "./prompt.ts";
 import { skyNow } from "./sky.ts";
 import { self, world } from "./world.ts";
 
@@ -48,15 +49,16 @@ function animalAt(x: number, y: number): "cat" | "bird" | null {
 export function interactAnimal(x: number, y: number): boolean {
   const animal = animalAt(x, y);
   if (!animal) return false;
-  if (animal === "cat") {
-    petUntil = performance.now() + 2500;
-    hud.set({ dialog: "The town cat purrs and leans into your hand. 🐈" });
-  } else {
+  if (animal === "cat")
+    return act("Pet the cat", () => {
+      petUntil = performance.now() + 2500;
+      hud.set({ dialog: "The town cat purrs and leans into your hand. 🐈" });
+    });
+  return act("Shoo the pigeon", () => {
     const animals = townAnimals()!;
     const index = animals.birds.findIndex(([bx, by]) => bx === x && by === y);
     if (index >= 0) birdMotion[index]!.scare(performance.now());
-  }
-  return true;
+  });
 }
 export function animalMotion(index: number, x: number, y: number, now: number): PigeonPose {
   const me = self();
@@ -72,12 +74,15 @@ export function interactTownProp(x: number, y: number): boolean {
   if (world.room !== "town") return false;
   const ch = world.map.at(x, y);
   if (ch !== "T" && ch !== "^" && ch !== "L") return false;
-  const key = `${x},${y}`;
-  taps = key === lastProp ? taps + 1 : 1;
-  lastProp = key;
-  hud.set({ dialog: propDialog(ch, taps >= 3) });
-  return true;
+  return act(PROP_PROMPT[ch], () => {
+    const key = `${x},${y}`;
+    taps = key === lastProp ? taps + 1 : 1;
+    lastProp = key;
+    hud.set({ dialog: propDialog(ch, taps >= 3) });
+  });
 }
+
+const PROP_PROMPT = { T: "Rustle the tree", "^": "Rustle the bush", L: "Look at the lamp" } as const;
 
 /** What a tapped prop says. The third tap in a row finds something inside it. */
 function propDialog(ch: "T" | "^" | "L", thirdTap: boolean): string {
