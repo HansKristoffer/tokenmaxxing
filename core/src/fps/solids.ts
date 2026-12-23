@@ -1,10 +1,28 @@
 /**
- * What stands in the way in the shooter: the town's houses, fences, trunks, walls and boulders as boxes and posts,
- * worked out from the same map everyone walks on. Coordinates are tiles, going on inside them: tile (3, 4) runs from
- * 3 to 4 along x and from 4 to 5 along z, and y is up. The sizes are the 3D models' (`render3d/town/`), measured, not
- * guessed: move one with the other, or bullets stop in thin air.
+ * What stands in the way in the shooter, and in a car's: the town's houses, fences, trunks, walls and boulders as boxes
+ * and posts, worked out from the same map everyone walks on and the lists the old town is drawn from (`old-town.ts`).
+ * Coordinates are tiles, going on inside them: tile (3, 4) runs from 3 to 4 along x and from 4 to 5 along z, and y is up.
+ * The sizes are the 3D models' (`render3d/town/`), measured, not guessed: move one with the other, or bullets stop in
+ * thin air.
  */
+import { DISTRICTS, districtAt, THINGS, type Thing } from "../district.ts";
 import { type GameMap, lotOf } from "../maps.ts";
+import {
+  BOLLARDS,
+  CAFE_CHAIR,
+  CAFE_TABLE,
+  COBBLE,
+  CORNER_TOWERS,
+  GARAGE_SITE,
+  GATES,
+  HALL,
+  LIGHT,
+  PASSAGE,
+  SEA,
+  TOWN_WALL,
+  TOWNHOUSES,
+  type Townhouse,
+} from "../old-town.ts";
 import { CART } from "../street.ts";
 import type { Front } from "../town-plan.ts";
 import { BOULDER, CAMPFIRE, LOG_SEAT, SHELTER, STONE_WALL, STREET_LAMP, WOODPILE } from "../town-tiles.ts";
@@ -39,6 +57,30 @@ export interface Ground {
 
 /** Nothing in town is taller than this, so nothing above it needs looking at. */
 export const CEILING = 9;
+
+/** How high what the old town and the coast have stands: the 3D models are built to these. */
+export const TOWN_HEIGHTS = {
+  /** A townhouse to its eaves; its roof goes on top. */
+  eave: { cottage: 1.35, timber: 2.2, gable: 2.9 } satisfies Record<Townhouse["style"], number>,
+  hall: 3.2,
+  /** The clock tower up to its spire, `towerWide` square, over the door: its middle is `towerBack` in from the front. */
+  tower: 7.5,
+  towerWide: 2.1,
+  towerBack: 1.14,
+  garage: 2.6,
+  /** The standing wall, and how thick it is. */
+  wall: 2.1,
+  wallThick: 0.7,
+  /** The round towers on its corners, and how far out from their middle they come. */
+  cornerTower: 3.2,
+  cornerRound: 0.86,
+  /** Where a gate's arch begins, over heads; how high it goes on is the gate's (`GATES`). */
+  arch: 2,
+  /** Where the rooms over Munkeporten begin. */
+  passage: 1.5,
+  bollard: 0.6,
+  lighthouse: 6,
+} as const;
 
 export class Solids {
   private readonly cells = new Map<number, Solid[]>();
@@ -134,6 +176,84 @@ export interface HouseAt {
   tier: number;
 }
 
+/** Two steps of roof over (x0, z0)-(x1, z1) from `y` up: the ridge lies along x, or along z when `deep`. */
+function ridge(out: Solid[], x0: number, z0: number, x1: number, z1: number, y: number, deep: boolean): void {
+  const [w, d] = [x1 - x0, z1 - z0];
+  const rise = Math.min(1.25, (deep ? w : d) * 0.42);
+  for (const [inset, from, to] of [
+    [0.14, 0, 0.45],
+    [0.34, 0.45, 0.92],
+  ] as const) {
+    const [ix, iz] = deep ? [w * inset, 0] : [0, d * inset];
+    out.push({
+      x0: x0 + ix,
+      z0: z0 + iz,
+      x1: x1 - ix,
+      z1: z1 - iz,
+      y0: y + rise * from,
+      y1: y + rise * to,
+      stuff: "stone",
+    });
+  }
+}
+
+/** A block on tiles (x, y) to (x + w, y + h), from the ground to `y1`. */
+const block = (s: { x: number; y: number; w: number; h: number }, y1: number, stuff: Stuff): Solid => ({
+  x0: s.x,
+  z0: s.y,
+  x1: s.x + s.w,
+  z1: s.y + s.h,
+  y0: 0,
+  y1,
+  stuff,
+});
+
+/** What is drawn by hand and is not read off a tile: the old houses, the town hall, the garage, the posts and arches. */
+function oldTown(out: Solid[]): void {
+  const H = TOWN_HEIGHTS;
+  for (const house of TOWNHOUSES) {
+    const { x, y, w, h, style, front } = house;
+    out.push(block(house, H.eave[style], "plaster"));
+    // A merchant's gable looks out over the street; the others show it their eaves.
+    ridge(out, x, y, x + w, y + h, H.eave[style], (style === "gable") === (front === "down"));
+  }
+  out.push(block(HALL, H.hall, "stone"));
+  ridge(out, HALL.x, HALL.y, HALL.x + HALL.w, HALL.y + HALL.h, H.hall, false);
+  const towerAt = HALL.y + HALL.h - H.towerBack;
+  out.push(box(HALL.x + HALL.w / 2, towerAt, H.towerWide / 2, H.towerWide / 2, H.tower, "stone"));
+  out.push(block(GARAGE_SITE, H.garage, "metal"));
+  for (const [x, y] of [...BOLLARDS, ...DISTRICTS.flatMap((d) => d.posts ?? [])])
+    out.push(post(x, y, 0.1, H.bollard, "metal"));
+  for (const [x, y] of CORNER_TOWERS) out.push(post(x + 0.5, y + 0.5, H.cornerRound, H.cornerTower, "stone"));
+  for (const {
+    box: [x0, y0, x1, y1],
+    towers,
+    top,
+  } of GATES) {
+    for (const [x, y] of [
+      [x0, y0],
+      [x1, y1],
+    ] as const)
+      out.push(box(x + 0.5, y + 0.5, 0.5, 0.5, towers, "stone"));
+    // The open tiles between the two.
+    const across = y0 === y1;
+    const [ax0, az0, ax1, az1] = across ? [x0 + 1, y0, x1, y1 + 1] : [x0, y0 + 1, x1 + 1, y1];
+    out.push({ x0: ax0, z0: az0, x1: ax1, z1: az1, y0: H.arch, y1: top, stuff: "stone" });
+  }
+  const [px0, py0, px1, py1] = PASSAGE;
+  const rooms = { x0: px0, z0: py0, x1: px1 + 1, z1: py1 + 1 };
+  out.push({ ...rooms, y0: H.passage, y1: H.eave.timber, stuff: "plaster" });
+  ridge(out, rooms.x0, rooms.z0, rooms.x1, rooms.z1, H.eave.timber, false);
+  out.push(post(LIGHT[0] + 1, LIGHT[1] + 1, 0.95, H.lighthouse, "stone"));
+}
+
+/** A thing of a quarter's or the old town's: its `solid` boxes, or all its ground, and nothing for what one walks or shoots over. */
+function thing(out: Solid[], { x, y, w, h, high, stuff, solid, is }: Thing): void {
+  if (high === 0 || is === "floor") return;
+  for (const [x0, z0, x1, z1] of solid ?? [[0, 0, w - 1, h - 1]])
+    out.push({ x0: x + x0, z0: y + z0, x1: x + x1 + 1, z1: y + z1 + 1, y0: 0, y1: high, stuff });
+}
+
 const box = (x: number, z: number, hw: number, hd: number, y1: number, stuff: Stuff, y0 = 0): Solid => ({
   x0: x - hw,
   z0: z - hd,
@@ -162,23 +282,44 @@ export function townSolids(map: GameMap, houses: readonly HouseAt[], props: read
     if (door) wall(framed(door[0] + 0.5, door[1], "down", out));
   }
 
-  const isPaved = (x: number, y: number) =>
-    [map.at(x - 1, y), map.at(x + 1, y), map.at(x, y + 1), map.at(x, y - 1)].includes(":");
+  oldTown(out);
+  for (const t of THINGS) thing(out, t);
+  const beside = (x: number, y: number, ch: string) =>
+    [map.at(x - 1, y), map.at(x + 1, y), map.at(x, y + 1), map.at(x, y - 1)].includes(ch);
+  const isWall = (x: number, y: number) => map.at(x, y) === STONE_WALL || map.at(x, y) === TOWN_WALL;
+  /** A wall's tile: straight across it, or where it turns or forks an arm to each of its neighbours. */
+  const wall = (tx: number, ty: number, thick: number, y1: number) => {
+    const [x, z, half] = [tx + 0.5, ty + 0.5, thick / 2];
+    const [n, s, w, e] = [isWall(tx, ty - 1), isWall(tx, ty + 1), isWall(tx - 1, ty), isWall(tx + 1, ty)];
+    const stone = (x0: number, z0: number, x1: number, z1: number) =>
+      out.push({ x0, z0, x1, z1, y0: 0, y1, stuff: "stone" });
+    if (!(n || s)) return stone(tx, z - half, tx + 1, z + half);
+    if (!(w || e)) return stone(x - half, ty, x + half, ty + 1);
+    if (n) stone(x - half, ty, x + half, z + half);
+    if (s) stone(x - half, z - half, x + half, ty + 1);
+    if (w) stone(tx, z - half, x + half, z + half);
+    if (e) stone(x - half, z - half, tx + 1, z + half);
+  };
   for (let ty = map.y0 + 1; ty < map.y0 + map.height - 1; ty++)
     for (let tx = map.x0 + 1; tx < map.x0 + map.width - 1; tx++) {
       const ch = map.at(tx, ty);
       const [x, z] = [tx + 0.5, ty + 0.5];
       switch (ch) {
         case "T":
-          // On the square a tree stands in a planter, dead in the middle; elsewhere a little off it (`trunkAt`).
-          if (isPaved(tx, ty)) out.push(box(x, z, 0.46, 0.46, 0.38, "wood"), post(x, z, 0.13, 1.7, "wood"));
+          // On the square a tree stands in a planter, dead in the middle, and the old town's limes in a bed in the
+          // cobbles; elsewhere a little off it (`trunkAt`).
+          if (beside(tx, ty, ":"))
+            out.push(box(x, z, 0.46, 0.46, 0.38, "wood"), post(x, z, 0.13, 1.7, "wood"));
+          else if (beside(tx, ty, COBBLE)) out.push(post(x, z, 0.1, 1.7, "wood"));
           else out.push(post(...trunkAt(tx, ty), 0.17, 1.6, "wood"));
           break;
         case "^":
-          // Round the square, clipped hedges. Out in the grass a bush is nothing to a bullet, or to you.
-          if (isPaved(tx, ty)) out.push(box(x, z, 0.48, 0.31, 0.5, "leaf"));
+          // Round the square and in the quarters, clipped hedges. Out in the grass a bush is nothing to a bullet, or to you.
+          if (beside(tx, ty, ":") || beside(tx, ty, COBBLE) || districtAt(tx, ty))
+            out.push(box(x, z, 0.48, 0.31, 0.5, "leaf"));
           break;
         case "~":
+        case SEA:
           out.push({ ...box(x, z, 0.5, 0.5, CEILING, "water"), clip: true });
           break;
         case BOULDER:
@@ -189,11 +330,18 @@ export function townSolids(map: GameMap, houses: readonly HouseAt[], props: read
           out.push(alongZ ? box(x, z, 0.33, 0.5, 0.88, "wood") : box(x, z, 0.5, 0.33, 0.88, "wood"));
           break;
         }
-        case STONE_WALL: {
-          const upright = map.at(tx, ty - 1) === ch || map.at(tx, ty + 1) === ch;
-          out.push(upright ? box(x, z, 0.18, 0.5, 0.5, "stone") : box(x, z, 0.5, 0.18, 0.5, "stone"));
+        case STONE_WALL:
+          wall(tx, ty, 0.36, 0.5);
           break;
-        }
+        case TOWN_WALL:
+          wall(tx, ty, TOWN_HEIGHTS.wallThick, TOWN_HEIGHTS.wall);
+          break;
+        case CAFE_TABLE:
+          out.push(post(x, z, 0.3, 0.6, "metal"));
+          break;
+        case CAFE_CHAIR:
+          out.push(post(x, z, 0.2, 0.45, "wood"));
+          break;
         case STREET_LAMP:
           out.push(post(x, z, 0.08, 2.3, "metal"));
           break;

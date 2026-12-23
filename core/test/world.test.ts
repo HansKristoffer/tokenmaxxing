@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { doorOf, MAPS, stepOf, townMap } from "../src/maps.ts";
+import { doorOf, GameMap, MAPS, stepOf, townMap } from "../src/maps.ts";
 import { doorsFor, setHq } from "../src/office.ts";
 import { MAX_PET_LOOKS, PET_VARIANTS, petLooks, wearPet } from "../src/pets.ts";
 import { addDays, dayKey, rangeDays } from "../src/range.ts";
@@ -10,6 +10,7 @@ import {
   type Drop,
   defaultLook,
   drinkCoffee,
+  facingOf,
   houseTier,
   LOOK_OPTIONS,
   MAX_CUPS,
@@ -28,7 +29,10 @@ import {
   readMoves,
   restSpot,
   roomEntry,
+  route,
+  STEP_BURST,
   setDrops,
+  stepCost,
   stepTarget,
   takeStep,
   writeMoves,
@@ -57,6 +61,68 @@ describe("steps", () => {
     expect(takeStep(0, t, t + 10)).toBeNull(); // teleport-fast
     t += RUN_STEP_MS;
     expect(takeStep(0, 0, t)).not.toBeNull();
+  });
+});
+
+describe("diagonal steps", () => {
+  const room = (rows: string[]) => new GameMap("town", "Test", rows, 0, 0);
+
+  test("go onto plain floor with both sides open: no corner of a wall is cut", () => {
+    const map = room(["...", "...", "..."]);
+    expect(stepTarget(map, 1, 1, "up-right")).toEqual({ kind: "move", x: 2, y: 0 });
+    expect(stepTarget(room([".T.", "...", "..."]), 1, 1, "up-right").kind).toBe("blocked");
+    expect(stepTarget(room(["...", "..T", "..."]), 1, 1, "up-right").kind).toBe("blocked");
+    expect(stepTarget(room(["..T", "...", "..."]), 1, 1, "up-right").kind).toBe("blocked");
+  });
+
+  test("never into a door or a seat", () => {
+    for (const ch of ["D", "B"])
+      expect(stepTarget(room([`..${ch}`, "...", "..."]), 1, 1, "up-right").kind).toBe("blocked");
+  });
+
+  test("keep the facing when it is one of the two", () => {
+    expect(facingOf("up-right", "right")).toBe("right");
+    expect(facingOf("up-right", "up")).toBe("up");
+    expect(facingOf("up-right", "left")).toBe("up");
+    expect(facingOf("left", "up")).toBe("left");
+  });
+
+  test("cost their length, so the budget lets nobody get further by going diagonally", () => {
+    /** How far a cheater who asks every 10 ms gets in ten seconds. */
+    const ground = (cost: number) => {
+      let budget = STEP_BURST;
+      let at = 0;
+      let gone = 0;
+      for (let now = 0; now <= 10_000; now += 10) {
+        const next = takeStep(budget, at, now, 1, cost);
+        if (next === null) continue;
+        budget = next;
+        at = now;
+        gone += cost;
+      }
+      return gone;
+    };
+    expect(ground(stepCost("up-left"))).toBeLessThanOrEqual(ground(1) + stepCost("up-left"));
+  });
+
+  test("a route takes them only when asked, and only where they are safe", () => {
+    const map = room(["....", "....", "....", "...."]);
+    expect(route(map, [0, 0], [3, 3])).toHaveLength(6);
+    expect(route(map, [0, 0], [3, 3], undefined, { diagonals: true })).toEqual([
+      "down-right",
+      "down-right",
+      "down-right",
+    ]);
+    // Round a tree: straight past its corner.
+    const tree = room(["..", "T."]);
+    expect(route(tree, [0, 0], [1, 1], undefined, { diagonals: true })).toEqual(["right", "down"]);
+    // What is avoided is not cut past either, and the last step into a desk is straight.
+    expect(route(map, [0, 0], [1, 1], (x, y) => x === 1 && y === 0, { diagonals: true })).toEqual([
+      "down",
+      "right",
+    ]);
+    const desk = room(["...", "...", "..T"]);
+    expect(route(desk, [0, 0], [2, 2], undefined, { diagonals: true })!.at(-1)).toMatch(/^(down|right)$/);
   });
 });
 

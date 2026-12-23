@@ -4,8 +4,25 @@
  * One character per tile; `LEGEND` says what it is.
  */
 import { ALL_CASE_PIECES } from "./cases.ts";
+import { THING, THING_FLOOR, THING_POURS, THING_SEAT } from "./district.ts";
 import { HOME_PIECES } from "./home.ts";
 import { JULE_GATE_BODY, JULE_GATE_DOOR, JULE_TREE, julemarkedRows, STALLS } from "./julemarked.ts";
+import {
+  CAFE_CHAIR,
+  CAFE_TABLE,
+  COBBLE,
+  CROSSING,
+  GARAGE,
+  GARAGE_DOOR,
+  LIGHTHOUSE,
+  PLANKS,
+  ROAD,
+  SAND,
+  SEA,
+  TOWN_HALL,
+  TOWN_WALL,
+  TOWNHOUSE,
+} from "./old-town.ts";
 import { POSTERS } from "./posters.ts";
 import { CASE_BOARD_TILE, SHOP_DOOR_CHAR, SHOPS, type ShopId } from "./shoprooms.ts";
 import { doorstep, type Front, fixedLot, type Lot, siteAtDoor, siteLot } from "./town-plan.ts";
@@ -97,6 +114,35 @@ export const LEGEND: Record<string, TileKind> = {
   [LOG_SEAT]: { name: "log", seat: "bench", text: "A log to sit on. The bark is mostly gone." },
   [CAMPFIRE]: { name: "campfire", text: "A campfire. Bring your own marshmallows." },
   [SHELTER]: { name: "shelter", text: "A shelter for sleeping out. Free, first come, no Wi-Fi." },
+  // The old town, the roads and the coast (`old-town.ts`).
+  [ROAD]: { name: "road", walk: true },
+  [CROSSING]: { name: "zebra crossing", walk: true },
+  [COBBLE]: { name: "cobbles", walk: true },
+  [PLANKS]: { name: "planks", walk: true },
+  [SAND]: { name: "sand", walk: true },
+  [SEA]: { name: "sea", text: "The sea. Cold, grey and without a rate limit." },
+  [TOWN_WALL]: { name: "town wall", text: "The town wall. A firewall, from when that meant a wall." },
+  // Each says its own (`townhouseAt`); this is for whoever asks only the legend.
+  [TOWNHOUSE]: { name: "townhouse", text: "An old townhouse. Listed, like every dependency in it." },
+  [TOWN_HALL]: {
+    name: "town hall",
+    text: "The town hall. The clock in its tower is the one source of truth.",
+  },
+  [GARAGE]: { name: "garage", text: "The garage. It smells of oil and unmerged branches." },
+  // Not a portal: E on it opens the garage's panel.
+  [GARAGE_DOOR]: { name: "garage door", text: "The garage door. It works on my machine." },
+  [CAFE_TABLE]: { name: "cafe table", text: "A café table. One espresso buys the seat all afternoon." },
+  [CAFE_CHAIR]: {
+    name: "cafe chair",
+    seat: "chair",
+    text: "A café chair. The waiter is eventually consistent.",
+  },
+  [LIGHTHOUSE]: { name: "lighthouse", text: "The lighthouse. High availability since 1843." },
+  // What stands in the quarters and about the old town (`district.ts`): each thing is named, and has its say, by `thingAt`.
+  [THING]: { name: "thing", text: "Something from round here." },
+  [THING_SEAT]: { name: "seat", seat: "bench", text: "Somewhere to sit." },
+  [THING_POURS]: { name: "counter", pours: true, text: "Somewhere they pour you a coffee." },
+  [THING_FLOOR]: { name: "boards", walk: true },
   H: { name: "building" },
   W: { name: "wall" },
   b: { name: "bed", seat: "bed", text: "A bed. Unmade. Someone shipped late last night." },

@@ -1,3 +1,4 @@
+import { COMPANY_CARS, carItem, carModel } from "@tokenmaxxing/core/cars.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { coinsForTokens, type Item } from "@tokenmaxxing/core/shop.ts";
@@ -38,13 +39,15 @@ export interface MyCompany {
   deskFleet: number;
   /** Company furniture off the floor, per kind: any member can put it out again. */
   stored: { item: string; count: number }[];
+  /** The cars its wallet has bought, `car.<model>` each, oldest first: they stand in town for everybody in it. */
+  cars: { id: number; item: string }[];
   /** The wallet's latest moves, newest first: who earned, bought or paid what. */
   log: WalletLine[];
 }
 
 export interface WalletLine {
   at: number;
-  kind: "match" | "merch" | "furniture" | "desk" | "admin";
+  kind: "match" | "merch" | "furniture" | "desk" | "car" | "admin";
   /** Who earned it, bought it or paid it; null once they're deleted. */
   name: string | null;
   /** The world day matched, or the item bought. */
@@ -155,6 +158,7 @@ export async function myCompany(sql: Sql, companyId: number, viewer: number): Pr
     wallet: await companyWallet(sql, companyId),
     deskFleet: info?.deskFleet ?? 0,
     stored: await storedPieces(sql, companyId),
+    cars: await companyCars(sql, companyId),
     log: await walletLog(sql, companyId),
   };
 }
@@ -239,11 +243,25 @@ async function walletLog(sql: Sql, companyId: number): Promise<WalletLine[]> {
   );
 }
 
+/** A company's rows that are cars, not furniture: they are never in a room or the storeroom. */
+const IS_CAR = "item LIKE 'car.%'";
+
+/** The company's cars, oldest first. */
+export const companyCars = (sql: Sql, companyId: number): Promise<{ id: number; item: string }[]> =>
+  all(sql, `SELECT id, item FROM items WHERE company_id = ? AND ${IS_CAR} ORDER BY id`, companyId);
+
+/** Every company's cars, for `world` starting up (`seed`). */
+export const allCompanyCars = (sql: Sql): Promise<{ id: number; companyId: number; item: string }[]> =>
+  all(
+    sql,
+    `SELECT id, company_id AS companyId, item FROM items WHERE company_id IS NOT NULL AND ${IS_CAR} ORDER BY id`,
+  );
+
 /** Company furniture off the floor, per kind. */
 export const storedPieces = (sql: Sql, companyId: number): Promise<{ item: string; count: number }[]> =>
   all(
     sql,
-    `SELECT item, COUNT(*) AS count FROM items WHERE company_id = ? AND room IS NULL
+    `SELECT item, COUNT(*) AS count FROM items WHERE company_id = ? AND room IS NULL AND NOT ${IS_CAR}
      GROUP BY item ORDER BY MIN(id)`,
     companyId,
   );
@@ -260,7 +278,8 @@ export async function buyPiece(
   item: Item,
   now: number,
 ): Promise<number> {
-  if (!item.company) throw new UserError("That's not for company buildings.", { code: "not_found" });
+  if (!item.company || item.slot === "car")
+    throw new UserError("That's not for company buildings.", { code: "not_found" });
   if ((await companyWallet(sql, company.id)) < item.price)
     throw new UserError("The company wallet can't cover that yet.", { code: "too_poor" });
   const [row] = await all<{ id: number }>(
@@ -276,6 +295,36 @@ export async function buyPiece(
   return row!.id;
 }
 
+/**
+ * Buys a company car from the wallet: its row is the company's and stays in no room. Only the owner orders, only
+ * the models made for companies, and `COMPANY_CARS` at most. Run it serialized, like `buyPiece`.
+ */
+export async function buyCar(
+  sql: Sql,
+  company: CompanyRow,
+  userId: number,
+  modelId: unknown,
+  now: number,
+): Promise<string> {
+  const model = carModel(modelId);
+  if (!model?.company) throw new UserError("That's not a company car.", { code: "not_found" });
+  if (company.ownerId !== userId)
+    throw new UserError("Only the owner orders company cars.", { code: "not_owner" });
+  if ((await companyCars(sql, company.id)).length >= COMPANY_CARS)
+    throw new UserError("The company has all the cars it can park.", { code: "limit" });
+  if ((await companyWallet(sql, company.id)) < model.price)
+    throw new UserError("The company wallet can't cover that yet.", { code: "too_poor" });
+  const item = carItem(model.id);
+  await sql.execute(
+    "INSERT INTO items (owner_id, item, at, company_id) VALUES (NULL, ?, ?, ?)",
+    item,
+    now,
+    company.id,
+  );
+  await companyLedgerAdd(sql, company.id, userId, -model.price, "car", item, now);
+  return model.name;
+}
+
 /** One of `item` out of the storeroom, for `world` to put down where `userId` stands. */
 export async function unstore(
   sql: Sql,
@@ -287,7 +336,8 @@ export async function unstore(
   const [row] = await all<{ id: number }>(
     sql,
     `UPDATE items SET dropped_by = ?, dropped_at = ? WHERE id =
-       (SELECT id FROM items WHERE company_id = ? AND room IS NULL AND item = ? LIMIT 1) RETURNING id`,
+       (SELECT id FROM items WHERE company_id = ? AND room IS NULL AND item = ? AND NOT ${IS_CAR} LIMIT 1)
+     RETURNING id`,
     userId,
     now,
     companyId,
@@ -299,7 +349,7 @@ export async function unstore(
 
 /**
  * A company with nobody left in it closes: its plot and logo are freed, its applications dropped, and its
- * furniture goes with it, stored or on the floor (where `world` lifts it).
+ * furniture goes with it, stored or on the floor (where `world` lifts it), and its cars.
  */
 export async function dropCompany(sql: Sql, companyId: number): Promise<void> {
   await sql.execute("DELETE FROM companies WHERE id = ?", companyId);

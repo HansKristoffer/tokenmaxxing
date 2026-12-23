@@ -5,6 +5,7 @@
  */
 import { lerp, normalize } from "hanzio";
 import { type GameMap, stepOf } from "./maps.ts";
+import { COBBLE, CROSSING, ROAD } from "./old-town.ts";
 import { worldWall } from "./range.ts";
 import { AVENUE } from "./town-plan.ts";
 import { DIRS, type Facing } from "./world.ts";
@@ -94,7 +95,7 @@ export interface Round {
 }
 
 /** What a bike rides on. */
-const isRoad = (ch: string): boolean => ch === "," || ch === ":";
+const RIDDEN = new Set([",", ":", COBBLE, ROAD, CROSSING]);
 
 /**
  * The round in `map` (the town), past the step of every one of `doors`: in from the west along the avenue, always on
@@ -135,7 +136,7 @@ export function paperRound(
       for (const [dx, dy] of Object.values(DIRS)) {
         const [nx, ny] = [x + dx, y + dy];
         const j = slot(nx, ny);
-        if (prev.has(j) || !map.contains(nx, ny) || !isRoad(map.at(nx, ny))) continue;
+        if (prev.has(j) || !map.contains(nx, ny) || !RIDDEN.has(map.at(nx, ny))) continue;
         prev.set(j, i);
         queue.push([nx, ny]);
       }

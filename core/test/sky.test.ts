@@ -3,6 +3,7 @@ import { clockTime } from "../src/range.ts";
 import {
   breathShows,
   copenhagenToMs,
+  flagTimes,
   fogOf,
   iceOver,
   isWinter,
@@ -23,6 +24,17 @@ import {
 } from "../src/sky.ts";
 
 const mins = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+
+describe("Dannebrog", () => {
+  test("goes up at eight in summer and with the sun in winter, and is down by sunset", () => {
+    const summer = copenhagenToMs("2026-06-21T23:30")!;
+    expect(clockTime(flagTimes(summer).up)).toBe("08:00");
+    expect(flagTimes(summer).down).toBe(sunTimes(summer).sunset);
+    const winter = copenhagenToMs("2026-12-23T00:10")!;
+    expect(flagTimes(winter).up).toBe(sunTimes(winter).sunrise);
+    expect(flagTimes(winter).up).toBeGreaterThan(copenhagenToMs("2026-12-23T08:00")!);
+  });
+});
 
 describe("sun", () => {
   test("midsummer and midwinter sunrise and sunset in local time", () => {

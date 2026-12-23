@@ -5,6 +5,7 @@
  * (`office.ts`) and dances (`dances.ts`). Everything bought or earned is a row in the bag.
  */
 import { isRecord } from "hanzio";
+import { CAR_ITEMS } from "./cars.ts";
 import { ALL_CASE_ITEMS } from "./cases.ts";
 import { COSTUMES } from "./costumes.ts";
 import { DANCE_ITEMS } from "./dances.ts";
@@ -62,12 +63,12 @@ export const PODIUM_COINS = [25, 15, 10] as const;
 type Slot = "outfit" | "glasses" | "hat" | "pet" | "aura" | WardrobeSlot;
 
 export interface Item {
-  /** `<slot>.<index>`, e.g. `pet.2`, `furn.<ch>` for furniture, `dance.<index>`, or `merch.<companyId>.<kind>`. */
+  /** `<slot>.<index>`, e.g. `pet.2`, `furn.<ch>` for furniture, `dance.<index>`, `car.<model>`, or `merch.<companyId>.<kind>`. */
   id: string;
-  slot: Slot | "furniture" | "merch" | "dance" | "gun" | "paint";
+  slot: Slot | "furniture" | "merch" | "dance" | "gun" | "paint" | "car";
   /**
    * The value of `look[slot]` when worn; furniture's place in `PIECES` (office.ts) or `COMPANY_FURNITURE`;
-   * a dance's `index` (dances.ts); a gun's place in `GUN_IDS` (fps/guns.ts); a gun's paint in `SKINS` (skins.ts); merch's bit in `merchWorn`.
+   * a dance's `index` (dances.ts); a gun's place in `GUN_IDS` (fps/guns.ts); a gun's paint in `SKINS` (skins.ts); a car's in `CAR_MODELS` (cars.ts); merch's bit in `merchWorn`.
    */
   index: number;
   name: string;
@@ -178,6 +179,8 @@ export const ITEMS: readonly Item[] = [
   // Arsenalet's: guns, bought once and never traded, and camouflage (`locker.ts`).
   ...GUN_ITEMS,
   ...CAMO_ITEMS,
+  // The garage's: cars, yours or a company's (`cars.ts`).
+  ...CAR_ITEMS,
 ];
 
 /** The level items `level` has earned. */
@@ -185,7 +188,7 @@ export const levelItems = (level: number): Item[] =>
   ITEMS.filter((i) => i.level !== undefined && i.level <= level);
 
 /** Slots whose items no look wears. */
-const NOT_IN_A_LOOK: readonly string[] = ["furniture", "merch", "dance", "gun", "paint"];
+const NOT_IN_A_LOOK: readonly string[] = ["furniture", "merch", "dance", "gun", "paint", "car"];
 const isInALook = (item: Item): item is Item & { slot: Slot } => !NOT_IN_A_LOOK.includes(item.slot);
 
 /**
@@ -277,7 +280,7 @@ export const merchIn = (look: Look): string[] => {
 export const shopOf = (item: Item): ShopId | null => item.shop ?? shopForSlot(item.slot);
 
 /** Bought once and for good: a second one would do nothing, and it can't be passed on. */
-export const isKeptForGood = (item: Item): boolean => item.slot === "dance" || item.slot === "gun";
+export const isKeptForGood = (item: Item): boolean => ["dance", "gun", "car"].includes(item.slot);
 
 /** Items that can change hands: everything but level rewards and earned pieces. */
 export const isTradeable = (id: unknown): boolean => itemById(id)?.tradeable ?? false;

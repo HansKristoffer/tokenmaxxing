@@ -6,6 +6,7 @@
 import { isRecord, isTruthy, typedKeys } from "hanzio";
 import type { AgentsNow } from "./agents-now.ts";
 import { julemarkedOn } from "./december.ts";
+import type { ThingLeft } from "./district.ts";
 import type { Angling, Landing } from "./fishing.ts";
 import type { BreakoutNews } from "./fps/breakout.ts";
 import type { RoyaleNews } from "./fps/royale.ts";
@@ -41,6 +42,8 @@ export const TILE = 16;
 /** Client animation time per step; the server only enforces the running pace. */
 export const WALK_STEP_MS = 220;
 export const RUN_STEP_MS = 130;
+/** A sneak: walking while squatting (`PlayerInfo.sneaking`). */
+export const SNEAK_STEP_MS = 420;
 /** A hop on Space: how long it's in the air, and the fastest the server passes them on. */
 export const JUMP_MS = 360;
 /** How often the world sends batched moves. */
@@ -56,11 +59,15 @@ export const CHAT_HISTORY = 50;
 export const COMPANY_CAP = 50;
 
 export type Facing = "up" | "down" | "left" | "right";
+export type Diagonal = `${"up" | "down"}-${"left" | "right"}`;
+/** A way to step: the four, and the four between them. Which way somebody faces stays one of the four. */
+export type Way = Facing | Diagonal;
 /**
  * `playing`: at a game table in town, until the match ends (see core/src/games/gather.ts). `fps`: in the shooter
- * (core/src/fps/), where the arena moves them, not the world: their tile is where they went in.
+ * (core/src/fps/), where the arena moves them, not the world: their tile is where they went in. `drive`: in a car
+ * (`cars.ts`), at the wheel or beside it, and their tile is the car's.
  */
-export type PlayerState = "idle" | "sit" | "away" | "working" | "playing" | "fps";
+export type PlayerState = "idle" | "sit" | "away" | "working" | "playing" | "fps" | "drive";
 const FIXED_ROOMS = [
   "town",
   "inn",
@@ -96,6 +103,26 @@ export const DIRS: Record<Facing, [number, number]> = {
 };
 export const isFacing = (v: unknown): v is Facing =>
   v === "up" || v === "down" || v === "left" || v === "right";
+
+export const WAYS: Record<Way, [number, number]> = {
+  ...DIRS,
+  "up-left": [-1, -1],
+  "up-right": [1, -1],
+  "down-left": [-1, 1],
+  "down-right": [1, 1],
+};
+export const isWay = (v: unknown): v is Way => typeof v === "string" && Object.hasOwn(WAYS, v);
+export const isDiagonal = (way: Way): way is Diagonal => !isFacing(way);
+
+/** Which of the four somebody faces after stepping `way`: the way they faced, when it is one of a diagonal's two. */
+export function facingOf(way: Way, current: Facing): Facing {
+  if (!isDiagonal(way)) return way;
+  const [vertical, horizontal] = way.split("-") as [Facing, Facing];
+  return current === horizontal ? horizontal : vertical;
+}
+
+/** How long a step `way` takes and costs, in straight steps: a diagonal covers that much more ground. */
+export const stepCost = (way: Way): number => (isDiagonal(way) ? Math.SQRT2 : 1);
 
 export const companyOfRoom = (room: RoomId): number | null =>
   room.startsWith("hq:") ? Number(room.slice(3)) : null;
@@ -353,6 +380,8 @@ export interface PlayerInfo {
   /** The dance they're doing (`DANCES` in dances.ts), 0 for none, since `danceSince` (epoch ms). Absent from older servers: none. */
   dance?: number;
   danceSince?: number;
+  /** Squatting, and sneaking when they walk (`sneak`). Absent: standing. */
+  sneaking?: true;
   /** Their line in the pond, if they're fishing (`fishing.ts`). Absent from older servers: none. */
   angling?: Angling | null;
   /** Their last catch, held up for `LANDED_MS` from its `at`. Absent from older servers: none. */
@@ -534,6 +563,10 @@ export interface Snapshot {
   royale: RoyaleNews | null;
   /** The same for a breakout; later news arrives as the `breakout` event. */
   breakout: BreakoutNews | null;
+  /** Only in town: every car (`writeCars`, whole); later changes arrive as the `cars` event. */
+  cars: string;
+  /** Only in town: how the things of the quarters that `stays` were left (`district.ts`); later as `thingUsed`. */
+  things: Record<string, ThingLeft>;
   /** Your own agents, on every computer of yours; only you are told. Later news arrives as the `agents` event. */
   agents: AgentsNow;
 }
@@ -578,6 +611,7 @@ const STATE_CODE: Record<PlayerState, string> = {
   working: "w",
   playing: "p",
   fps: "f",
+  drive: "c",
 };
 const decoder = <T extends string>(codes: Record<T, string>): Record<string, T> =>
   Object.fromEntries(Object.entries(codes).map(([value, code]) => [code, value])) as Record<string, T>;
@@ -683,11 +717,12 @@ export const STEP_BURST = 4;
 
 /**
  * A token bucket that refills at running pace (times `pace`: a pølse makes it quicker). Returns the
- * new budget, or null when the step comes too fast.
+ * new budget, or null when the step comes too fast. `cost` is the step's length (`stepCost`), so going
+ * diagonally is no quicker over the ground.
  */
-export function takeStep(budget: number, lastAt: number, now: number, pace = 1): number | null {
+export function takeStep(budget: number, lastAt: number, now: number, pace = 1, cost = 1): number | null {
   const refilled = Math.min(STEP_BURST, budget + (now - lastAt) / (RUN_STEP_MS * 0.8 * pace));
-  return refilled >= 1 ? refilled - 1 : null;
+  return refilled >= cost ? refilled - cost : null;
 }
 
 type StepTarget =
@@ -695,11 +730,22 @@ type StepTarget =
   | { kind: "portal"; ch: string; x: number; y: number }
   | { kind: "blocked" };
 
+/**
+ * Whether a diagonal step may be taken: onto plain floor (a door or a seat takes a straight step), with both
+ * tiles beside it walkable, so no corner of a wall is cut.
+ */
+function diagonalOpen(map: GameMap, x: number, y: number, dx: number, dy: number): boolean {
+  const kind = map.kind(x + dx, y + dy);
+  return !!kind.walk && !kind.portal && !kind.seat && map.walkable(x + dx, y) && map.walkable(x, y + dy);
+}
+
 /** One step from (x, y). Seats and furniture block; you can always step off a seat. */
-export function stepTarget(map: GameMap, x: number, y: number, dir: Facing): StepTarget {
-  const [dx, dy] = DIRS[dir];
+export function stepTarget(map: GameMap, x: number, y: number, dir: Way): StepTarget {
+  const [dx, dy] = WAYS[dir];
   const nx = x + dx;
   const ny = y + dy;
+  if (isDiagonal(dir))
+    return diagonalOpen(map, x, y, dx, dy) ? { kind: "move", x: nx, y: ny } : { kind: "blocked" };
   const kind = map.kind(nx, ny);
   if (kind.portal) return { kind: "portal", ch: map.at(nx, ny), x: nx, y: ny };
   return kind.walk ? { kind: "move", x: nx, y: ny } : { kind: "blocked" };
@@ -844,7 +890,7 @@ const STEPS = FACINGS.map((f) => DIRS[f]);
 /**
  * Shortest walk from `from` to `to` as steps (BFS over walkable tiles). The
  * target itself may be a door or seat: the last step walks into it. Null when
- * there's no way.
+ * there's no way. With `diagonals` it is the walk that takes least time, going diagonally where `stepTarget` allows.
  */
 export function route(
   map: GameMap,
@@ -852,7 +898,22 @@ export function route(
   to: [number, number],
   /** Tiles the walk must go round (a prop or a person standing on them); the target itself is always allowed. */
   avoid?: (x: number, y: number) => boolean,
-): Facing[] | null {
+): Facing[] | null;
+export function route(
+  map: GameMap,
+  from: [number, number],
+  to: [number, number],
+  avoid: ((x: number, y: number) => boolean) | undefined,
+  options: { diagonals: true },
+): Way[] | null;
+export function route(
+  map: GameMap,
+  from: [number, number],
+  to: [number, number],
+  avoid?: (x: number, y: number) => boolean,
+  options?: { diagonals: true },
+): Way[] | null {
+  if (options?.diagonals) return quickest(map, from, to, avoid);
   const goal = map.index(...to);
   const start = map.index(...from);
   if (start === goal) return [];
@@ -889,6 +950,59 @@ export function route(
       queueX[tail] = nx;
       queueY[tail] = ny;
       tail++;
+    }
+  }
+  return null;
+}
+
+const ALL_WAYS = typedKeys(WAYS);
+
+/**
+ * `route` with diagonals: the least time, over two queues. Straight steps all cost the same and so do
+ * diagonals, so each queue stays in order of time by itself and the nearer of the two heads is the nearest of all.
+ */
+function quickest(
+  map: GameMap,
+  from: [number, number],
+  to: [number, number],
+  avoid?: (x: number, y: number) => boolean,
+): Way[] | null {
+  if (map.index(...from) === map.index(...to)) return [];
+  type Node = { x: number; y: number; time: number; way: Way | null; prev: Node | null };
+  const best = new Map<number, number>([[map.index(...from), 0]]);
+  const straight: Node[] = [{ x: from[0], y: from[1], time: 0, way: null, prev: null }];
+  const slant: Node[] = [];
+  let s = 0;
+  let d = 0;
+  const open = (x: number, y: number) => map.walkable(x, y) && !avoid?.(x, y);
+  while (s < straight.length || d < slant.length) {
+    const node =
+      d >= slant.length || (s < straight.length && straight[s]!.time <= slant[d]!.time)
+        ? straight[s++]!
+        : slant[d++]!;
+    if (node.x === to[0] && node.y === to[1]) {
+      const out: Way[] = [];
+      for (let n: Node = node; n.prev; n = n.prev) out.push(n.way!);
+      return out.reverse();
+    }
+    if (node.time > best.get(map.index(node.x, node.y))!) continue;
+    for (const way of ALL_WAYS) {
+      const [dx, dy] = WAYS[way];
+      const x = node.x + dx;
+      const y = node.y + dy;
+      if (!map.contains(x, y)) continue;
+      if (isDiagonal(way)) {
+        // The target is always allowed, but what a diagonal passes between is not the target.
+        if (!diagonalOpen(map, node.x, node.y, dx, dy)) continue;
+        if (avoid?.(node.x + dx, node.y) || avoid?.(node.x, node.y + dy)) continue;
+        if (avoid?.(x, y) && !(x === to[0] && y === to[1])) continue;
+      } else if (!(x === to[0] && y === to[1]) && !open(x, y)) continue;
+      const time = node.time + stepCost(way);
+      const k = map.index(x, y);
+      // A hair's tolerance: the same walk added up in another order is not a quicker one.
+      if (time >= (best.get(k) ?? Infinity) - 1e-9) continue;
+      best.set(k, time);
+      (isDiagonal(way) ? slant : straight).push({ x, y, time, way, prev: node });
     }
   }
   return null;

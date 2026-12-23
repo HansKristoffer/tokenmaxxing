@@ -4,7 +4,9 @@
  * catch (never the client), from the world clock and the weather, so a few fish only bite at certain times:
  * the 1337 bass at 13:37, the 404 at 04:04, the ghost carp after midnight, the puffer on a Friday deploy.
  */
+
 import type { GameMap } from "./maps.ts";
+import { PLANKS, SEA } from "./old-town.ts";
 import { worldClock } from "./range.ts";
 import type { Rarity } from "./rarity.ts";
 import type { WeatherKind } from "./sky.ts";
@@ -169,16 +171,17 @@ export type ReelReply =
 
 export const fishById = (id: string): Fish | undefined => FISH.find((f) => f.id === id);
 
-/** Only the town pond's water can be cast into, from an adjacent walkable bank. */
+/** Only the town can be fished: the pond from a walkable bank, the sea from the harbour's planks. */
 export function fishingWater(map: GameMap, x: number, y: number, facing: Facing): [number, number] | null {
   const [dx, dy] = DIRS[facing];
   const waterX = x + dx;
   const waterY = y + dy;
 
-  const isTownPond = map.id === "town";
+  const isTown = map.id === "town";
   const isBankWalkable = map.walkable(x, y);
-  const isWater = map.at(waterX, waterY) === "~";
-  return isTownPond && isBankWalkable && isWater ? [waterX, waterY] : null;
+  const water = map.at(waterX, waterY);
+  const isWater = water === "~" || (water === SEA && map.at(x, y) === PLANKS);
+  return isTown && isBankWalkable && isWater ? [waterX, waterY] : null;
 }
 
 export function newCast(

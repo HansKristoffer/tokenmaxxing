@@ -110,6 +110,7 @@ import {
   bag,
   buy,
   buyMerch,
+  carsOf,
   checkTrade,
   type Entry,
   floors,
@@ -147,9 +148,11 @@ import {
   wallet,
 } from "../town/coins.ts";
 import {
+  allCompanyCars,
   applicationOf,
   apply,
   approve,
+  buyCar,
   buyPiece,
   companyById,
   companyInfos,
@@ -209,7 +212,7 @@ import { type RetroScore, recordRetro, retroBoard } from "../town/retro.ts";
 import { rouletteBet, rouletteRefund, rouletteResolve } from "../town/roulette.ts";
 import { migrate } from "../town/schema.ts";
 import { paperFacts } from "../town/street.ts";
-import { brand, push, pushOffice, pushPlayers } from "../town/sync.ts";
+import { brand, push, pushCars, pushOffice, pushPlayers } from "../town/sync.ts";
 import { giveTicket } from "../town/tickets.ts";
 import * as tourney from "../town/tournament.ts";
 import { trophyStep } from "../town/trophy-awards.ts";
@@ -686,11 +689,16 @@ export const town = actor({
       if (item.case) throw new UserError("That one only comes out of a case.", { code: "not_for_sale" });
       if (item.loot) throw new UserError("That one drops in the raid.", { code: "not_for_sale" });
       if (item.company)
-        throw new UserError("That one is for company buildings, from the company wallet.", {
-          code: "not_for_sale",
-        });
-      // The Julemarked stalls' goods are sold only in the market room; everything else in its own shop.
-      await inShop(c, userId, stallOfItem(item.id) ? "julemarked" : shopOf(item));
+        throw new UserError(
+          item.slot === "car"
+            ? "That one is a company car: the owner orders it from the company wallet."
+            : "That one is for company buildings, from the company wallet.",
+          { code: "not_for_sale" },
+        );
+      // Cars are sold at the garage's door; the Julemarked stalls' goods only in the market room; everything else
+      // in its own shop.
+      if (item.slot === "car") await atGarage(c, userId);
+      else await inShop(c, userId, stallOfItem(item.id) ? "julemarked" : shopOf(item));
       const k = await kept(c, Date.now());
       if (item.slot === "merch") return c.vars.serial(() => buyMerch(c.db, userId, item, Date.now(), k));
       return c.vars.serial(() => buy(c.db, userId, item, Date.now(), k));
@@ -761,9 +769,31 @@ export const town = actor({
     buyPiece: async (c, itemId: unknown): Promise<{ notice: string; company: MyCompany }> => {
       const userId = requireUser(callerOf(c));
       const item = itemById(itemId);
-      if (!item?.company) throw new UserError("That's not for company buildings.", { code: "not_found" });
+      if (!item?.company || item.slot === "car")
+        throw new UserError("That's not for company buildings.", { code: "not_found" });
       await inShop(c, userId, "furniture");
       return furnish(c, userId, "buy", (company, now) => buyPiece(c.db, company, userId, item, now));
+    },
+
+    /** The owner orders a company car at the garage, from the company wallet: it is parked by the house. */
+    buyCompanyCar: async (c, model: unknown): Promise<{ notice: string; company: MyCompany }> => {
+      const userId = requireUser(callerOf(c));
+      await atGarage(c, userId);
+      const u = await userById(c.db, userId);
+      const company = u.companyId === null ? undefined : await companyById(c.db, u.companyId);
+      if (!company) throw new UserError("Join a company first.", { code: "not_member" });
+      const name = await c.vars.serial(() => buyCar(c.db, company, userId, model, Date.now()));
+      await pushCars(c.db, c.client<typeof registry>(), company.id);
+      return {
+        notice: `The ${name} is parked by the house.`,
+        company: await myCompany(c.db, company.id, userId),
+      };
+    },
+
+    /** From `world`: the models of the cars `userId` owns, for taking one out. */
+    carsOf: (c, userId: number): Promise<string[]> => {
+      requireInternal(callerOf(c));
+      return carsOf(c.db, userId);
     },
 
     /** Any member puts a piece from the storeroom down in front of them, in the building. */
@@ -795,7 +825,7 @@ export const town = actor({
       const notice = await c.vars.serial(async () => {
         const stored = await all<{ id: number; item: string }>(
           c.db,
-          "SELECT id, item FROM items WHERE company_id = ? AND room IS NULL ORDER BY id",
+          "SELECT id, item FROM items WHERE company_id = ? AND room IS NULL AND item NOT LIKE 'car.%' ORDER BY id",
           company.id,
         );
         if (stored.length === 0) return "The storeroom is empty.";
@@ -2016,6 +2046,7 @@ export const town = actor({
       companies: CompanyInfo[];
       offices: Record<number, Office>;
       drops: Drop[];
+      cars: { id: number; companyId: number; item: string }[];
     }> => {
       requireInternal(callerOf(c));
       return {
@@ -2023,6 +2054,7 @@ export const town = actor({
         companies: await companyInfos(c.db, "all"),
         offices: await offices(c.db),
         drops: await floors(c.db),
+        cars: await allCompanyCars(c.db),
       };
     },
   },
@@ -2230,6 +2262,12 @@ async function inShop(c: ShopCtx, userId: number, shop: ShopId | "julemarked" | 
   }
   if (shop === "julemarked") return inRoom(c, userId, "julemarked", "Go to the Julemarked to buy that.");
   return inRoom(c, userId, SHOP_ROOM[shop], goToShop(shop));
+}
+
+/** The garage has no room: a car is bought standing at its door. */
+async function atGarage(c: ShopCtx, userId: number): Promise<void> {
+  if (sellsAnywhere(c, userId) || (await main(c.client()).world.nearGarage(userId))) return;
+  throw new UserError("Go to the garage on Coast Road for that.", { code: "not_in_shop" });
 }
 
 /** Torvehallen's door rule: putting something on display and buying it happen in the hall. */
