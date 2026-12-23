@@ -36,6 +36,8 @@ import { SLEEP_H, SLEEP_W, sleepingFrame } from "../art/pet-sleep.ts";
 import { PET_H, PET_W, petFrame } from "../art/pets.ts";
 import { initialsOf, perObject } from "../art/pixels.ts";
 import { bakeGround, drawWaterGlints, repaintGround } from "../art/tiles.ts";
+import { stepAside } from "../drive/aside.ts";
+import { carFocus, carLights, drawCars } from "../drive/draw2d.ts";
 import { graphics } from "../settings/graphics.ts";
 import { drawBasement, lightBasement } from "./basement.ts";
 import { camera, zoomScale } from "./camera.ts";
@@ -109,6 +111,7 @@ import { drawStreet } from "./street.ts";
 import { drawTavern, lightTavern } from "./tavern.ts";
 import { TOWN_EVENTS } from "./town-events.ts";
 import { drawTownAnimals } from "./town-life.ts";
+import { drawBeyond, drawTownscape, lightTownscape } from "./townscape.ts";
 import { tremor2d, tremorPhase } from "./tremor.ts";
 import { drawTrophies } from "./trophies.ts";
 import { drawWindmills } from "./windmill.ts";
@@ -174,7 +177,8 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   const viewW = w / scale;
   const viewH = h / scale;
   const me = world.avatars.get(world.selfId);
-  const focus = me ? drawPos(me, now) : { x: map.x0 + map.width / 2, y: map.y0 + map.height / 2 };
+  const focus =
+    carFocus() ?? (me ? drawPos(me, now) : { x: map.x0 + map.width / 2, y: map.y0 + map.height / 2 });
   focusLabels(me ? focus : null, graphics.get().overrides.labels === "all", now);
   const clampCam = (center: number, view: number, start: number, size: number) =>
     start + (size <= view ? (size - view) / 2 : clamp(center - start - view / 2, 0, size - view));
@@ -245,6 +249,8 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     }
     g.globalAlpha = 1;
   };
+  if (map.id === "town")
+    drawBeyond({ g, view: { x0: camX, y0: camY, x1: camX + viewW, y1: camY + viewH } }, map);
   const ground = groundOf(map);
   snowy(ground, map.x0 * TILE, map.y0 * TILE, "", true);
   if (ice > 0.01) {
@@ -252,12 +258,11 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     g.drawImage(iceLayer(ground), map.x0 * TILE, map.y0 * TILE);
     g.globalAlpha = 1;
   }
-  if (snow < 0.7 && ice < 0.5) drawWaterGlints(g, map, now);
-
   const x0 = Math.max(map.x0, Math.floor(camX / TILE) - 1);
   const y0 = Math.max(map.y0, Math.floor(camY / TILE) - 1);
   const x1 = Math.min(map.x0 + map.width, Math.ceil((camX + viewW) / TILE) + 1);
   const y1 = Math.min(map.y0 + map.height, Math.ceil((camY + viewH) / TILE) + 3);
+  if (snow < 0.7 && ice < 0.5) drawWaterGlints(g, map, now, [x0, y0, x1, y1]);
   const f: Frame = {
     g,
     items: [],
@@ -321,7 +326,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
               // The company building's pieces are indoors, out of the snow.
               g.drawImage(fancyCanvas(o.fancy, now), x * TILE + o.dx, y * TILE + o.dy);
             } else {
-              snowy(o.canvas, x * TILE + o.dx, y * TILE + o.dy, ch);
+              snowy(o.canvas, x * TILE + o.dx, y * TILE + o.dy, o.hedge ? HEDGE : ch);
             }
             if (mirrored) g.restore();
           },
@@ -341,9 +346,19 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   drawTrophies(f);
 
   // Where everyone is drawn this frame, for the doors (`doorSwing`) and the people themselves.
-  // (Whoever is in the shooter is drawn by it: `drawFighters`.)
-  const everyone = [...world.avatars.values(), ...world.leaving].filter((a) => a.state !== "fps");
-  const spots = everyone.map((a) => drawPos(a, now));
+  // (Whoever is in the shooter is drawn by it: `drawFighters`; whoever is in a car, with it: `drawCars`.)
+  const everyone = [...world.avatars.values(), ...world.leaving].filter(
+    (a) => a.state !== "fps" && a.state !== "drive",
+  );
+  const dt = Math.min(100, now - lastFrame);
+  lastFrame = now;
+  const spots = everyone.map((a) => {
+    const at = drawPos(a, now);
+    if (map.id !== "town") return at;
+    // Out of a moving car's way (drawn only).
+    const aside = stepAside(a.info.id, at.x + 0.5, at.y + 0.5, now, dt);
+    return { x: at.x + aside.dx, y: at.y + aside.dy - aside.lift };
+  });
   for (const b of buildings(map)) {
     const company = b.plot === null ? null : companyOnPlot(b.plot);
     if (b.plot !== null && !company) continue; // the town catches up with a company closing
@@ -430,6 +445,9 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     }
   }
 
+  drawTownscape(f, map, snow, { lamps, windows, glow: outdoors ? lightsNow(now) : 0 });
+  drawCars(f);
+  if (outdoors) lamps.push(...carLights());
   drawGames(f);
   drawStreet(f);
   drawWindmills(f);
@@ -461,8 +479,6 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     );
   }
 
-  const dt = Math.min(100, now - lastFrame);
-  lastFrame = now;
   prunePets();
   // In their own office the pet goes to its bed and sleeps there, whoever's looking.
   const owner = ownerOfOffice(world.room);
@@ -570,6 +586,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     if (glow > 0.05) {
       g.setTransform(scale, 0, 0, scale, -camX * scale, -camY * scale);
       drawLights(g, lamps, windows, glow, lampDim());
+      lightTownscape(f, glow);
       for (const e of TOWN_EVENTS) if (!e.dusk) e.light?.(g, glow, now);
       g.setTransform(1, 0, 0, 1, 0, 0);
     }
@@ -586,10 +603,12 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
 /** The widest a building's sign gets, in tiles: any wider and it lies over the neighbour's. */
 const SIGN_TILES = 9;
 
+/** A clipped hedge, in place of its tile's own character: a bush to the season, and nothing to the wind. */
+const HEDGE = "hedge";
 /** The season's kind of a town sprite: a tree, a bush, or none (`seasons.ts`). */
 function plantOf(ch: string): Plant | null {
   if (ch === "T") return "tree";
-  if (ch === "^") return "bush";
+  if (ch === "^" || ch === HEDGE) return "bush";
   return null;
 }
 
@@ -617,6 +636,21 @@ function fancyCanvas(piece: FancyPiece, now: number): HTMLCanvasElement {
   const company = id === null ? undefined : world.companies.get(id);
   if (!company) return fancySprite(piece.id, frame);
   return neonSprite(neonText(company), frame, coloursOf(company.id).glow);
+}
+
+/** How many pixels lower someone squatting stands, and how long it takes to get there. */
+const SQUAT_PX = 4;
+const SQUAT_MS = 120;
+const squats = new WeakMap<Avatar, { k: number; at: number }>();
+
+/** This frame's squat, eased, in whole pixels. */
+function squatOf(a: Avatar, now: number): number {
+  const s = squats.get(a) ?? { k: 0, at: now };
+  const step = (now - s.at) / SQUAT_MS;
+  s.k = a.info.sneaking ? Math.min(1, s.k + step) : Math.max(0, s.k - step);
+  s.at = now;
+  squats.set(a, s);
+  return Math.round(s.k * SQUAT_PX);
 }
 
 function drawAvatar(
@@ -705,10 +739,16 @@ function drawAvatar(
     // A sneeze dips the whole figure a pixel.
     const sneeze = sneezeOf(a);
     const sneezing = sneeze !== null && sneezeJolt(sneeze) > 0.5;
-    const top = py - 2 - lift - (pose === "walkA" ? 1 : 0) + (sneezing ? 1 : 0);
+    let top = py - 2 - lift - (pose === "walkA" ? 1 : 0) + (sneezing ? 1 : 0);
+    const squat = squatOf(a, now);
     if (isCop(a)) drawCop(g, a, pose, px, top, py, now);
     else if (moves) drawDancing(g, characterFrame(look, facing, pose), px, top, moves);
-    else g.drawImage(characterFrame(look, facing, pose), px, top);
+    else {
+      // Squatting: the sprite pressed down towards its feet.
+      const sprite = characterFrame(look, facing, pose);
+      top += squat;
+      g.drawImage(sprite, px, top, sprite.width, sprite.height - squat);
+    }
     cold(px, top, facing);
   }
   g.globalAlpha = 1;

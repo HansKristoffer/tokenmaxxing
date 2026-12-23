@@ -4,7 +4,7 @@ import { gunFront } from "./arsenalet.ts";
 import { marketFront } from "./market.ts";
 import { natmarkedFront } from "./natmarked.ts";
 import { C } from "./palette.ts";
-import { bake, cached, hash, once, type Pen } from "./pixels.ts";
+import { bake, cached, hash, once, type Pen, textWidth } from "./pixels.ts";
 
 /**
  * The four shops' art: the storefront for the town (5×4 tiles), and the tiles inside (the counter, each
@@ -27,7 +27,7 @@ const SKINS: Record<ShopId, Skin> = {
     wallDark: "#cdbf9f",
     awning: ["#3f8f8a", "#f1e6d2"],
     sign: "#2f5f5c",
-    text: "MOBELHUSET",
+    text: "MØBELHUSET",
     name: "furniture",
   },
   clothes: {
@@ -146,9 +146,7 @@ export const storefront = cached(
       // The sign board, with the shop's name in the 3x5 font.
       p.rect(8, 9, W - 16, 11, C.ink);
       p.rect(9, 10, W - 18, 9, s.sign);
-      // The 3×5 font advances 4 pixels a letter; the last letter has no gap after it.
-      const textW = s.text.length * 4 - 1;
-      p.text(s.text, Math.round((W - textW) / 2), 12, C.white);
+      p.text(s.text, Math.round((W - textWidth(s.text)) / 2), 12, C.white);
       // The awning: stripes with a scalloped edge.
       for (let x = 2; x < W - 2; x += 4) {
         const stripe = s.awning[(x / 4) % 2 === 0 ? 0 : 1];

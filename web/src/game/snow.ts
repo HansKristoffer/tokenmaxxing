@@ -2,6 +2,7 @@ import { iceOver, snowCover } from "@tokenmaxxing/core/sky.ts";
 import { clamp } from "hanzio";
 import { C, rgbOf } from "../art/palette.ts";
 import { hash } from "../art/pixels.ts";
+import { roofColours } from "../art/town-kit.ts";
 import { skyNow, weatherNow } from "./sky.ts";
 
 /**
@@ -62,6 +63,26 @@ const GROUND = new Map<number, [number, number, number]>(
       [C.flowerRed, [199, 214, 232]],
       [C.flowerYellow, [199, 214, 232]],
       [C.flowerWhite, [199, 214, 232]],
+      // The roads are ploughed to slush, the pavements swept, the quay and the beach left as they fell. The sea is salt.
+      [C.road, [124, 126, 140]],
+      [C.roadDark, [110, 112, 126]],
+      [C.roadLight, [156, 160, 174]],
+      [C.roadPaint, [206, 212, 222]],
+      [C.paving, [196, 203, 215]],
+      [C.pavingDark, [161, 169, 185]],
+      [C.pavingLight, [218, 226, 237]],
+      [C.cobble, [186, 193, 206]],
+      [C.cobbleDark, [143, 148, 162]],
+      [C.cobbleLight, [208, 215, 227]],
+      [C.cobbleWarm, [192, 196, 206]],
+      [C.slab, [203, 210, 221]],
+      [C.plank, [198, 202, 212]],
+      [C.plankDark, [134, 120, 116]],
+      [C.plankLight, [217, 224, 234]],
+      [C.sand, [221, 226, 233]],
+      [C.sandDark, [201, 207, 217]],
+      [C.sandLight, [236, 241, 247]],
+      [C.sandWet, [188, 178, 160]],
     ] as const
   ).map(([hex, to]) => [key(...rgbOf(hex)), [...to] as [number, number, number]]),
 );
@@ -131,8 +152,14 @@ export function iceLayer(ground: HTMLCanvasElement): HTMLCanvasElement {
 /**
  * The snowy twin of a baked canvas: `ground` for the town's opaque ground, else a sprite (caps and dust). `plain` is
  * the canvas in the town's own palette, when `src` is its season's twin: what is grass, path or pond is read there.
+ * `dust` is the share of a sprite's leaves the snow takes; 0 where what is green is paint.
  */
-function bake(src: HTMLCanvasElement, ground: boolean, plain: HTMLCanvasElement): HTMLCanvasElement {
+function bake(
+  src: HTMLCanvasElement,
+  ground: boolean,
+  plain: HTMLCanvasElement,
+  dust: number,
+): HTMLCanvasElement {
   const out = document.createElement("canvas");
   out.width = src.width;
   out.height = src.height;
@@ -172,12 +199,12 @@ function bake(src: HTMLCanvasElement, ground: boolean, plain: HTMLCanvasElement)
         if (rim) put(x, y, [214, 230, 243]);
         else if (speckled) put(x, y, [184, 199, 220]);
         else put(x, y, to);
-      } else if (
-        !ground &&
-        leafy(was[i]!, was[i + 1]!, was[i + 2]!) &&
-        hash(x, y, 43) < (h > 60 ? 0.88 : 0.3)
-      ) {
+      } else if (!ground && leafy(was[i]!, was[i + 1]!, was[i + 2]!) && hash(x, y, 43) < dust) {
         put(x, y, [196, 213, 232]); // dusted canopy
+      } else if (!ground && roofColours.has(k)) {
+        // On a roof it lies in patches, with the courses showing through.
+        if (hash(x >> 2, y >> 1, 44) * 0.7 + hash(x, y, 45) * 0.3 < 0.62)
+          put(x, y, y % 4 === 3 ? [186, 201, 223] : [216, 227, 241]);
       }
     }
   }
@@ -212,19 +239,21 @@ function bake(src: HTMLCanvasElement, ground: boolean, plain: HTMLCanvasElement)
 
 /**
  * What to draw for `src` at snow `amount`: the plain canvas, its snowy twin, or both with the twin's alpha
- * while the snow is settling or melting. `plain` is `src` before the season painted it (`seasons.ts`).
+ * while the snow is settling or melting. `plain` is `src` before the season painted it (`seasons.ts`), and `dust` how
+ * much of what is green in a sprite is dusted white: all but a little of a tall one, unless told.
  */
 export function snowLayers(
   src: HTMLCanvasElement,
   amount: number,
   ground = false,
   plain = src,
+  dust = src.height > 60 ? 0.88 : 0.3,
 ): readonly (readonly [HTMLCanvasElement, number])[] {
   // Under 1% is bare ground, and over 99% is all snow: then only one canvas is drawn.
   if (amount < 0.01) return [[src, 1]];
   let twin = twins.get(src);
   if (!twin) {
-    twin = bake(src, ground, plain);
+    twin = bake(src, ground, plain, dust);
     twins.set(src, twin);
   }
   return amount > 0.99
