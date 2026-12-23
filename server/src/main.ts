@@ -1,10 +1,11 @@
 import { existsSync } from "node:fs";
-import { basename, join } from "node:path";
+import { dirname, join } from "node:path";
 import pkg from "../../package.json" with { type: "json" };
 import { LOGO_DIR, LOGO_FILE } from "./brand.ts";
 import { loadConfig } from "./config.ts";
 import { stopEngine } from "./engine.ts";
 import { feedOff } from "./feeds.ts";
+import { filesIn, gameFiles } from "./game.ts";
 import { type Page, pageHeaders } from "./headers.ts";
 import { coalescedProbe, healthCheck } from "./health.ts";
 import { installScript } from "./install.ts";
@@ -38,27 +39,17 @@ if (isUnmovedV2Town) {
   throw new Error(message);
 }
 
-// The game and the admin page are bundled here, before the registry starts: once RivetKit's native
-// runtime is up, Bun's HTML bundler fails in this process (and its dev server resolves rivetkit's Node build).
-const web = await Bun.build({
-  entrypoints: [join(import.meta.dir, "../../web/index.html"), join(import.meta.dir, "../../web/admin.html")],
-  target: "browser",
-  // The 3D renderer (Three.js) is a dynamic import: its own chunk, fetched only on the 3D tiers.
-  splitting: true,
-  minify: !config.development,
-  sourcemap: config.development ? "inline" : "none",
-});
-if (!web.success) throw new AggregateError(web.logs, "building the game failed");
-const assets = new Map(web.outputs.map((o) => [`/${basename(o.path)}`, o]));
+// Before the registry starts: from source this bundles the game, and once RivetKit's native runtime is up,
+// Bun's HTML bundler fails in this process (and its dev server resolves rivetkit's Node build).
+const assets = await gameFiles(config.development);
 
-// The marketing site at `/`: static files built by Astro beforehand (`bun run site:build`; the
-// Dockerfile does it). Tests and a fresh checkout run without it.
-const SITE = join(import.meta.dir, "../../site/dist");
+// The marketing site at `/`: static files built by Astro beforehand (`bun run site:build`). The compiled
+// server has them next to it. Tests and a fresh checkout run without it.
+const SITE = Bun.isStandaloneExecutable
+  ? join(dirname(process.execPath), "site")
+  : join(import.meta.dir, "../../site/dist");
 if (!existsSync(SITE) && !config.development) throw new Error("build the site first: bun run site:build");
-const site = new Map<string, Bun.BunFile>();
-if (existsSync(SITE)) {
-  for (const path of new Bun.Glob("**/*").scanSync(SITE)) site.set(`/${path}`, Bun.file(join(SITE, path)));
-}
+const site: Map<string, Blob> = existsSync(SITE) ? filesIn(SITE) : new Map();
 
 const { ENGINE_PORT, ENGINE_TOKEN, registry } = await import("./actors/registry.ts");
 const { createClient } = await import("rivetkit/client");
@@ -193,7 +184,7 @@ function siteCacheControl(path: string): string {
   return "no-cache";
 }
 
-const html = (file: Bun.BuildArtifact | undefined, page: Page) => (req: Request) =>
+const html = (file: Blob | undefined, page: Page) => (req: Request) =>
   new Response(file, { headers: headersFor(page, req, { "cache-control": "no-cache" }) });
 
 const server = Bun.serve({
