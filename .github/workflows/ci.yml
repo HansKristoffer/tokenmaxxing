@@ -33,6 +33,18 @@ jobs:
       # once stall the engines (an actor's creation or a room's events wait 30 s), so two here.
       - run: bun test --parallel=2
 
+  # What Railway builds and deploys on a merge: the compiled server has to build, start and answer.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t tokenmaxxing .
+      - run: |
+          docker run -d --name server -p 8787:8787 -e FEEDS=off tokenmaxxing
+          curl -sf --retry 60 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/health &&
+            curl -sf -o /dev/null http://127.0.0.1:8787/play ||
+            { docker logs server; exit 1; }
+
   desktop:
     runs-on: macos-15
     steps:

@@ -6,11 +6,12 @@
  * online (the sleeping town every real world carries in state); `--syncers` of those sync usage every 2
  * minutes like the app. Clients run in worker processes, so their decoding isn't what's measured.
  * `--secs` measured after `--warm`; `--direct` skips `proxy.ts`; `--profile` leaves a CPU profile of each
- * server in `--out`. Prints one row per N; `--json file` writes the rows there too.
+ * server in `--out`. `--server server/dist/server` runs the compiled one (`bun run server:build`).
+ * Prints one row per N; `--json file` writes the rows there too.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { createClient as CreateClient } from "rivetkit/client";
 import { type GameMap, MAPS } from "../../core/src/maps.ts";
 import {
@@ -182,7 +183,8 @@ async function start(profileDir: string | null) {
   if (profileDir) mkdirSync(profileDir, { recursive: true });
   const prof = profileDir ? ["--cpu-prof", "--cpu-prof-md", `--cpu-prof-dir=${profileDir}`] : [];
   // Started as `src/main.ts` from `server/`, so a `pkill -f server/src/main.ts` aimed at a dev server misses it.
-  const server = Bun.spawn(["bun", ...prof, "src/main.ts"], {
+  const compiled = arg("server", "");
+  const server = Bun.spawn(compiled ? [resolve(compiled), "main"] : ["bun", ...prof, "src/main.ts"], {
     cwd: join(import.meta.dir, "../../server"),
     env: {
       ...process.env,

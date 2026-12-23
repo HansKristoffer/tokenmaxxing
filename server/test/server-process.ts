@@ -5,7 +5,7 @@
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { createClient } from "rivetkit/client";
 import type { registry as Registry } from "../src/actors/registry.ts";
 import { stopEngine } from "../src/engine.ts";
@@ -70,7 +70,10 @@ const output = (path: string) =>
 export async function spawnServer(storage: string, engine = enginePort(), ms = 60_000) {
   const port = freePort();
   const log = `${storage}.log`;
-  const server = Bun.spawn(["bun", join(import.meta.dir, "../src/main.ts")], {
+  // `COMPILED_SERVER=server/dist/server bun run test` runs the suite against what production runs.
+  const compiled = process.env.COMPILED_SERVER;
+  const main = compiled ? [resolve(compiled), "main"] : ["bun", join(import.meta.dir, "../src/main.ts")];
+  const server = Bun.spawn(main, {
     env: {
       ...process.env,
       PORT: String(port),

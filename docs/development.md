@@ -129,9 +129,18 @@ no window is open, and otherwise show an "Update" button in the game.
 
 ## Production
 
-Railway builds the `Dockerfile` and deploys every push to `main`, a merged Release PR included. The image runs
-`bun server/src/start.ts`, which starts the Rivet engine and then `main.ts` (ARCHITECTURE.md, _Serving_). The site
+Railway builds the `Dockerfile` and deploys every push to `main`, a merged Release PR included. The image runs the
+server compiled ahead of time with [`bun compile`](https://bun.com/docs/compiler/aot): `start.ts`, which starts the
+Rivet engine and then `main.ts` (ARCHITECTURE.md, _Serving_). The site
 and the game are at <https://tokenmaxxing.dk>; `/health` answers `{"ok":true,"version":"…"}`.
+
+**The compiled server differs from the source in [a few ways](https://bun.com/docs/compiler/compatibility)**, and a
+type error stops its build. CI builds the image and starts it. To run the whole suite against it:
+
+```sh
+bun run site:build && bun run server:build     # server/dist/
+COMPILED_SERVER=server/dist/server bun run test
+```
 
 **One deploy at a time.** A new deploy replaces the one before it, also while that one is still starting, so a
 merge that lands during a deploy can stop a release mid-start. Before merging into `main`, wait until the last
