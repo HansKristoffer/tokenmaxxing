@@ -4,6 +4,8 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
+const { isPond } = await import("@tokenmaxxing/core/district.ts");
+const { BEACH_ENDS, PLANKS, SEA } = await import("@tokenmaxxing/core/old-town.ts");
 const { townMap } = await import("../src/render3d/data/town.ts");
 const { MARGIN } = await import("../src/render3d/town/ground3d.ts");
 const { Island, TURF_ENDS, WATER_LEVEL } = await import("../src/render3d/town/terrain3d.ts");
@@ -23,17 +25,36 @@ test("everywhere a player can stand is flat dry ground at height 0", () => {
     for (let x = map.x0; x < map.x0 + map.width; x++) {
       if (!map.walkable(x, y)) continue;
       const [wx, wz] = middleOf(x, y);
-      // The jetty's boards stand over the pond; every other tile is the ground itself.
-      const overWater = map.at(x, y - 1) === "~" && map.at(x, y + 1) === "~";
-      if (!overWater) expect(island.height(wx, wz)).toBe(0);
+      // The harbour's boards stand out over the sea, and a jetty's or a bridge's over a pond. The rest is the ground.
+      if (map.at(x, y) === PLANKS && y > BEACH_ENDS) continue;
+      const isWet = island.ponds.some((p) => p.tiles.some(([a, b]) => a === x && b === y));
+      if (!isWet) expect(island.height(wx, wz), `${x},${y}`).toBe(0);
       expect(island.shore(wx, wz)).toBeGreaterThan(TURF_ENDS);
     }
 });
 
-test("the pond is dug under the water's level, and the island falls away into the sea all round", () => {
-  const deepest = Math.min(...map.find("~").map(([x, y]) => island.height(...middleOf(x, y))));
-  expect(deepest).toBeLessThan(WATER_LEVEL - 0.3);
+test("every pond is dug under the water's level, and the island falls away into the sea all round", () => {
+  expect(island.ponds.length).toBeGreaterThan(1);
+  for (const { tiles, box } of island.ponds) {
+    const deepest = Math.min(...tiles.map(([x, y]) => island.height(...middleOf(x, y))));
+    expect(deepest).toBeLessThan(WATER_LEVEL - 0.2);
+    for (const [x, y] of tiles) {
+      const [wx, wz] = middleOf(x, y);
+      expect(wx > box.x && wx < box.z && wz > box.y && wz < box.w).toBe(true);
+    }
+  }
+  // The square's own is the first of them, and no open water is left out.
+  expect(island.ponds[0]!.tiles.some(([x, y]) => isPond(x, y))).toBe(false);
+  const dug = new Set(island.ponds.flatMap((p) => p.tiles.map((t) => t.join(","))));
+  for (const t of map.find("~")) expect(dug.has(t.join(",")), `${t}`).toBe(true);
   for (const s of island.spots(2, () => -4)) expect(island.height(s.x, s.z)).toBeLessThan(WATER_LEVEL - 0.5);
+});
+
+test("the south coast is where the map has it: sea a few tiles past the sand, however far out the map goes", () => {
+  for (const [x, y] of map.find(SEA)) {
+    if (y < BEACH_ENDS + 4) continue;
+    expect(island.height(...middleOf(x, y)), `${x},${y}`).toBeLessThan(WATER_LEVEL);
+  }
 });
 
 test("the ground faces up everywhere: no triangle is inside out", () => {

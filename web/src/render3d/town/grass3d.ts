@@ -5,6 +5,21 @@
  * From far out blades are finer than a pixel: they shrink into the ground, which takes on their tone.
  */
 
+import {
+  BEACH_ENDS,
+  COAST,
+  COBBLE,
+  CROSSING,
+  GARAGE,
+  GARAGE_DOOR,
+  LIGHTHOUSE,
+  PLANKS,
+  ROAD,
+  SAND,
+  SEA,
+  TOWN_HALL,
+  TOWNHOUSE,
+} from "@tokenmaxxing/core/old-town.ts";
 import type { SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { FLAT_FRAGMENT, FLAT_VERTEX, flatMaterial } from "../engine/flatlit.ts";
@@ -36,9 +51,6 @@ const GRASS = {
   uBlade: { value: new THREE.Vector2(1, 1) },
   uFeet: { value: Array.from({ length: FEET }, () => new THREE.Vector4(0, 0, 0, 0)) },
 };
-
-/** Lawn, long grass, reeds, marram: what a tuft is. */
-type Kind = 0 | 1 | 2 | 3;
 
 const TUFT_VERTEX = /* glsl */ `
 attribute vec3 blade;
@@ -250,18 +262,71 @@ function flowerGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** Tiles whose ground nothing grows on: the fountain, stalls and boards. A lot's lawn grows up to its house. */
-const BUILT = /[FGNo★♛KŴǺȢ]/;
+/**
+ * Tiles whose ground nothing grows on: the fountain, stalls and boards, what the old town is built of, the roads, the
+ * beach and the sea. A lot's lawn grows up to its house.
+ */
+const BUILT = new Set([
+  ..."FGNo★♛KŴǺȢ",
+  COBBLE,
+  CROSSING,
+  GARAGE,
+  GARAGE_DOOR,
+  LIGHTHOUSE,
+  PLANKS,
+  ROAD,
+  SAND,
+  SEA,
+  TOWN_HALL,
+  TOWNHOUSE,
+]);
 /** Ground a building stands on: min x, min z, max x, max z. */
 export type Footprint = readonly [number, number, number, number];
 
-interface Tuft {
-  x: number;
-  y: number;
-  z: number;
-  tall: number;
-  spread: number;
-  kind: Kind;
+/** Says whether (x, z) is within any of `footprints`. It is asked for every blade of grass, so it looks by the tile. */
+export function takenBy(footprints: readonly Footprint[]): (x: number, z: number) => boolean {
+  const on = new Map<number, Footprint[]>();
+  const key = (i: number, j: number) => j * 8192 + i;
+  for (const f of footprints)
+    for (let j = Math.floor(f[1]); j <= f[3]; j++)
+      for (let i = Math.floor(f[0]); i <= f[2]; i++) {
+        const here = on.get(key(i, j));
+        if (here) here.push(f);
+        else on.set(key(i, j), [f]);
+      }
+  return (x, z) => {
+    for (const f of on.get(key(Math.floor(x), Math.floor(z))) ?? NOTHING)
+      if (x > f[0] && x < f[2] && z > f[1] && z < f[3]) return true;
+    return false;
+  };
+}
+const NOTHING: readonly Footprint[] = [];
+
+/**
+ * Numbers kept for a tuft or a flower: where it stands (x, y, z), how tall, how wide, and what it is: lawn, long grass,
+ * reeds or marram, or which of `PETALS`.
+ */
+const EACH = 6;
+/**
+ * What is sown, by the patch it is drawn with. Plain numbers in a row: there are a few hundred thousand blades, and an
+ * object for each was most of what sowing them cost.
+ */
+class Seedbed {
+  readonly patches = new Map<number, number[]>();
+  private key = Number.NaN;
+  private patch: number[] = [];
+
+  add(x: number, y: number, z: number, tall: number, wide: number, kind: number): void {
+    const key = Math.floor(x / PATCH) * 4096 + Math.floor(z / PATCH);
+    // The next one is nearly always in the same patch.
+    if (key !== this.key) {
+      this.key = key;
+      const known = this.patches.get(key);
+      this.patch = known ?? [];
+      if (!known) this.patches.set(key, this.patch);
+    }
+    this.patch.push(x, y, z, tall, wide, kind);
+  }
 }
 
 /**
@@ -277,19 +342,18 @@ export function sow(
 ): THREE.Group {
   const { map, width: W, depth: D } = island;
   const rnd = seeded(4177);
-  const lawn: Tuft[] = [];
-  const tall: Tuft[] = [];
-  const flowers: { x: number; y: number; z: number; tall: number; size: number; kind: number }[] = [];
+  const [lawn, tall, flowers] = [new Seedbed(), new Seedbed(), new Seedbed()];
   const edge = 7;
   const surface = (i: number, j: number) =>
     i < 0 || j < 0 || i >= W || j >= D ? "." : map.at(i - MARGIN + map.x0, j - MARGIN + map.y0);
-  const built = (x: number, z: number) =>
-    footprints.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+  const built = takenBy(footprints);
   const inTown = (i: number, j: number) => i >= MARGIN && j >= MARGIN && i < W - MARGIN && j < D - MARGIN;
-  for (let j = -edge; j < D + edge; j++)
+  // Not on the beach, nor out where only the harbour is.
+  const lawns = island.beach - (BEACH_ENDS + 1 - COAST);
+  for (let j = -edge; j < lawns; j++)
     for (let i = -edge; i < W + edge; i++) {
       const ch = inTown(i, j) ? surface(i, j) : ".";
-      if (BUILT.test(ch) || ch === ":") continue;
+      if (BUILT.has(ch) || ch === ":") continue;
       const wild = !inTown(i, j);
       const meadow = ch === '"' && pathAt(i + 0.5, j + 0.5) < 0.2;
       const n = wild ? 24 : 34;
@@ -315,7 +379,7 @@ export function sow(
           shade * q * 0.1 +
           drifted * 0.09 +
           (meadow ? 0.05 + q * 0.13 : 0);
-        lawn.push({ x, y, z, tall: h, spread: 1, kind: h > 0.17 ? 1 : 0 });
+        lawn.add(x, y, z, h, 1, h > 0.17 ? 1 : 0);
       }
       if (meadow && hash(i, j, 9) >= look.dormant) {
         for (let k = 0; k < 11; k++) {
@@ -323,7 +387,7 @@ export function sow(
           const [x, z] = [i + rnd(), j + rnd()];
           const [r, q] = [rnd(), rnd()];
           if (pathAt(x, z) > 0.3 || built(x, z)) continue;
-          flowers.push({ x, y: 0, z, tall: 0.17 + r * 0.13, size: 0.042 + q * 0.02, kind });
+          flowers.add(x, 0, z, 0.17 + r * 0.13, 0.042 + q * 0.02, kind);
         }
       } else if (ch === "." || ch === "H" || wild) {
         // Daisies and dandelions in the lawns, thrift by the sea, in loose drifts.
@@ -335,28 +399,24 @@ export function sow(
           const s = wild ? island.shore(x, z) : 9;
           if (pathAt(x, z) > 0.2 || s < TURF_ENDS + 0.2 || built(x, z)) continue;
           const kind = wild ? (rnd() < 0.55 ? 6 : 0) : rnd() < 0.72 ? 0 : 7;
-          flowers.push({
-            x,
-            y: island.height(x, z),
-            z,
-            tall: 0.09 + rnd() * 0.06 + (wild ? 0.05 : 0),
-            size: 0.028 + rnd() * 0.012,
-            kind,
-          });
+          const high = 0.09 + rnd() * 0.06 + (wild ? 0.05 : 0);
+          flowers.add(x, island.height(x, z), z, high, 0.028 + rnd() * 0.012, kind);
         }
       }
     }
-  // Reeds in clumps where the pond is shallow. Few on the side the camera looks from: they would hide the water.
-  const pond = island.pondBox();
-  for (const [tx, ty] of map.find("~")) {
+  const open = island.ponds.flatMap(({ box, tiles }) =>
+    tiles.filter(([x, y]) => map.at(x, y) === "~").map(([x, y]) => [box, x, y] as const),
+  );
+  // Reeds in clumps where a pond is shallow. Few on the side the camera looks from: they would hide the water.
+  for (const [pond, tx, ty] of open) {
     const [i, j] = [tx - map.x0 + MARGIN, ty - map.y0 + MARGIN];
     for (let k = 0; k < 40; k++) {
       const [x, z, q] = [i + rnd(), j + rnd(), rnd()];
       const y = island.height(x, z);
-      if (y > -0.04 || y < -0.36) continue;
+      if (y > -0.04 || y < -0.36 || built(x, z)) continue;
       const near = (x - pond.x) / (pond.z - pond.x) + (z - pond.y) / (pond.w - pond.y) - 1;
       if (drift(x * 0.8, z * 0.8, 7) < 0.16 + 0.3 * Math.max(0, near + 0.35) || q < near * 1.1) continue;
-      tall.push({ x, y, z, tall: 0.42 + rnd() * 0.36 - y * 0.6, spread: 0.7, kind: 2 });
+      tall.add(x, y, z, 0.42 + rnd() * 0.36 - y * 0.6, 0.7, 2);
     }
   }
   // Marram on the dunes: tussocks along the turf's edge.
@@ -365,8 +425,8 @@ export function sow(
     const n = 2 + Math.floor(rnd() * 4);
     for (let k = 0; k < n; k++) {
       const [x, z] = [o.x + (rnd() - 0.5) * 0.4, o.z + (rnd() - 0.5) * 0.4];
-      if (island.shore(x, z) < 1.6) continue;
-      tall.push({ x, y: island.height(x, z) - 0.01, z, tall: 0.24 + rnd() * 0.22, spread: 0.85, kind: 3 });
+      if (island.shore(x, z) < 1.6 || pathAt(x, z) > 0.3 || built(x, z)) continue;
+      tall.add(x, island.height(x, z) - 0.01, z, 0.24 + rnd() * 0.22, 0.85, 3);
     }
   }
 
@@ -390,42 +450,50 @@ export function sow(
     flowerGeometry(),
   ];
   const own: THREE.BufferGeometry[] = [];
-  const lay = <T extends { x: number; y: number; z: number }>(
-    list: T[],
-    base: THREE.BufferGeometry,
-    mat: THREE.Material,
-    look4: (t: T) => [number, number, number, number],
-    name: string,
-  ) => {
-    const patches = new Map<string, T[]>();
-    for (const t of list) {
-      const key = `${Math.floor(t.x / PATCH)},${Math.floor(t.z / PATCH)}`;
-      const p = patches.get(key);
-      if (p) p.push(t);
-      else patches.set(key, [t]);
-    }
-    for (const p of patches.values()) {
+  const lay = (sown: Seedbed, base: THREE.BufferGeometry, mat: THREE.Material, name: string) => {
+    for (const p of sown.patches.values()) {
+      const n = p.length / EACH;
       // In no order, so that any share of a patch is an even thinning of it.
-      for (let i = p.length - 1; i > 0; i--) {
+      const order = new Uint32Array(n);
+      for (let i = 0; i < n; i++) order[i] = i;
+      for (let i = n - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
-        [p[i], p[j]] = [p[j]!, p[i]!];
+        const one = order[i]!;
+        order[i] = order[j]!;
+        order[j] = one;
+      }
+      const at = new Float32Array(n * 4);
+      const lk = new Float32Array(n * 4);
+      const box = new THREE.Box3();
+      const { min, max } = box;
+      for (let i = 0; i < n; i++) {
+        const from = order[i]! * EACH;
+        const o = i * 4;
+        const x = p[from]!;
+        const y = p[from + 1]!;
+        const z = p[from + 2]!;
+        at[o] = x;
+        at[o + 1] = y;
+        at[o + 2] = z;
+        // Which way it is turned, and a number of its own.
+        at[o + 3] = rnd() * Math.PI * 2;
+        lk[o] = p[from + 3]!;
+        lk[o + 1] = p[from + 4]!;
+        lk[o + 2] = p[from + 5]!;
+        lk[o + 3] = rnd();
+        if (x < min.x) min.x = x;
+        if (y < min.y) min.y = y;
+        if (z < min.z) min.z = z;
+        if (x > max.x) max.x = x;
+        if (y > max.y) max.y = y;
+        if (z > max.z) max.z = z;
       }
       const g = new THREE.InstancedBufferGeometry();
       for (const [k, a] of Object.entries(base.attributes)) g.setAttribute(k, a);
-      const at = new Float32Array(p.length * 4);
-      const lk = new Float32Array(p.length * 4);
-      const box = new THREE.Box3();
-      const v = new THREE.Vector3();
-      p.forEach((t, i) => {
-        at.set([t.x, t.y, t.z, rnd() * Math.PI * 2], i * 4);
-        lk.set(look4(t), i * 4);
-        box.expandByPoint(v.set(t.x, t.y, t.z));
-      });
       g.setAttribute("aAt", new THREE.InstancedBufferAttribute(at, 4));
       g.setAttribute("aLook", new THREE.InstancedBufferAttribute(lk, 4));
-      g.instanceCount = p.length;
-      box.expandByScalar(0.6);
-      g.boundingBox = box;
+      g.instanceCount = n;
+      g.boundingBox = box.expandByScalar(0.6);
       g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
       const m = new THREE.Mesh(g, mat);
       m.name = name;
@@ -439,9 +507,9 @@ export function sow(
       group.add(m);
     }
   };
-  lay(lawn, bases[0]!, blades, (t) => [t.tall, t.spread, t.kind, rnd()], "grass:lawn");
-  lay(tall, bases[1]!, blades, (t) => [t.tall, t.spread, t.kind, rnd()], "grass:tall");
-  lay(flowers, bases[2]!, heads, (t) => [t.tall, t.size, t.kind, rnd()], "grass:flowers");
+  lay(lawn, bases[0]!, blades, "grass:lawn");
+  lay(tall, bases[1]!, blades, "grass:tall");
+  lay(flowers, bases[2]!, heads, "grass:flowers");
   group.userData.onDispose = () => {
     for (const g of [...own, ...bases]) g.dispose();
     blades.dispose();

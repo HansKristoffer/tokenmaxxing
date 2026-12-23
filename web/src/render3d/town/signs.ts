@@ -17,6 +17,7 @@ const STATE_ICON = {
   working: "💻 ",
   playing: "",
   fps: "",
+  drive: "🚗 ",
 } as const satisfies Record<PlayerState, string>;
 
 interface Shown {

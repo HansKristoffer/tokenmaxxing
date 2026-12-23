@@ -1,6 +1,4 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { markMiddle } from "../engine/seethrough.ts";
 import { blockMoves, blockStandIn } from "../kit/blocky.ts";
 import { type Cladding, clad, claddingOf, cladUv } from "../kit/cladding.ts";
 import { geometryDetail, ticks } from "../kit/kit.ts";
@@ -16,6 +14,8 @@ import {
   uvInside,
 } from "./atlas.ts";
 import type { DetailRange } from "./details.ts";
+import { Moves } from "./moves.ts";
+import { cornersOf, type Piece, writePieces } from "./pieces.ts";
 
 /**
  * Static batching. A room is hundreds to thousands of tiny meshes (a tree is a trunk and five balls), each its
@@ -43,8 +43,6 @@ const BAKE = "bake";
 
 /** The side of a batch cell in tiles. */
 const CELL = 8;
-/** Two places this close are the same one: what turns with its root comes out of the matrices a rounding error off. */
-const SAME = 1e-5;
 /** The times (s) `sampleTicks` runs the tick functions and a root's `userData.sample` at. */
 export const SAMPLE_TIMES = [0.37, 3.91, 11.3, 29.77];
 
@@ -110,16 +108,6 @@ function dynamicRoot(root: THREE.Object3D): boolean {
   return false;
 }
 
-function isLive(o: THREE.Object3D, root: THREE.Object3D): boolean {
-  for (let p: THREE.Object3D | null = o; p; p = p.parent) {
-    const isKept = p.userData[LIVE] || p.userData.nobatch || p.userData.noBake;
-    const isOwnRigid = p !== root && p.userData[RIGID];
-    if (isKept || isOwnRigid) return true;
-    if (p === root) break;
-  }
-  return false;
-}
-
 function hiddenAbove(o: THREE.Object3D, root: THREE.Object3D): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) {
     if (p !== root && !p.visible) return true;
@@ -152,6 +140,8 @@ type Lit = THREE.MeshToonMaterial & { flatShading?: boolean; fog?: boolean };
  * vertices.
  */
 function foldable(m: THREE.Material): boolean {
+  // Castings have their colours on their corners already (`town/cast3d.ts`).
+  if (m.userData.cast) return true;
   const a = m as Lit;
   if (m.type !== "MeshToonMaterial" && m.type !== "MeshBasicMaterial") return false;
   if (a.map || m.alphaTest || (m.opacity !== 1 && !m.transparent) || a.vertexColors) return false;
@@ -173,7 +163,7 @@ function matKey(m: THREE.Material, atlasTag?: string): string {
     m.transparent ? 1 : 0,
     a.flatShading ? 1 : 0,
     m.alphaTest,
-    a.vertexColors ? 1 : 0,
+    a.vertexColors && !fold ? 1 : 0,
     a.fog ? 1 : 0,
     m.depthWrite ? 1 : 0,
     m.userData.hot ?? 0,
@@ -207,7 +197,8 @@ function sharedMaterial(
     material = foldable(mat) ? folded(mat) : mat;
     reps.set(key, material);
   }
-  return { key, material, color: foldable(mat) ? (mat as Lit).color : undefined };
+  const isPlain = foldable(mat) && !mat.userData.cast;
+  return { key, material, color: isPlain ? (mat as Lit).color : undefined };
 }
 
 function matState(m: THREE.Material): string {
@@ -215,141 +206,46 @@ function matState(m: THREE.Material): string {
 }
 
 const tmp = new THREE.Matrix4();
-const inv = new THREE.Matrix4();
 const scaleVec = new THREE.Vector3();
 
-interface Snap {
-  m: Float32Array;
-  state: string[];
+/** Something above may animate its parts by its own means (an avatar's gear moves when it walks): it says how to sample that. */
+function sampleOf(root: THREE.Object3D): ((t: number) => void) | undefined {
+  for (let p: THREE.Object3D | null = root; p; p = p.parent)
+    if (p.userData.sample) return p.userData.sample as (t: number) => void;
+  return undefined;
 }
 
-function snapshot(root: THREE.Object3D, meshes: THREE.Mesh[]): Snap {
-  root.updateMatrixWorld(true);
-  const m = new Float32Array(meshes.length * 16);
-  const state: string[] = [];
-  // Many pieces share a paint. Read it once per sample, as the next tick can change it in place.
-  const paints = new Map<THREE.Material, string>();
-  // Relative to the root: a rigid root (a wall) may itself move, what is inside must not.
-  inv.copy(root.matrixWorld).invert();
-  meshes.forEach((mesh, i) => {
-    m.set(tmp.multiplyMatrices(inv, mesh.matrixWorld).elements, i * 16);
-    // A night glow's swap of materials is batched as a day and a night copy (`layerOf`): sampling the hours must not
-    // count it as moving, or every lamp and window in town stays out of the batches.
-    const glow = mesh.userData.nightGlow as NightGlow | undefined;
-    const mat = glow ? glow.day : (mesh.material as THREE.Material);
-    let key = paints.get(mat);
-    if (key === undefined) {
-      key = matState(mat);
-      paints.set(mat, key);
-    }
-    state.push(mesh.visible ? key : `hidden|${key}`);
-  });
-  return { m, state };
-}
-
-function noteMoved(a: Snap, b: Snap, moved: Set<number>): void {
-  for (let i = 0; i < a.state.length; i++) {
-    if (moved.has(i)) continue;
-    if (a.state[i] !== b.state[i]) {
-      moved.add(i);
-      continue;
-    }
-    for (let k = i * 16; k < i * 16 + 16; k++) {
-      if (Math.abs(a.m[k]! - b.m[k]!) > SAME) {
-        moved.add(i);
-        break;
-      }
-    }
+/**
+ * Runs every tick function at a few times and notes what they move under these roots. All of them are looked at each
+ * time: a town has dozens of pieces that move as one, and its ticks are not run anew for each.
+ */
+function sampleTicks(roots: readonly { root: THREE.Object3D; moves: Moves }[]): void {
+  const by = new Map<((t: number) => void) | undefined, Moves[]>();
+  for (const { root, moves } of roots) {
+    const sample = sampleOf(root);
+    const same = by.get(sample);
+    if (same) same.push(moves);
+    else by.set(sample, [moves]);
   }
-}
-
-/** Runs every tick function at a few times and notes what they move (world matrices, materials). */
-function sampleTicks(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>): void {
-  const base = snapshot(root, meshes);
-  // Something above may animate its parts by its own means (an avatar's gear moves when it walks): it says how to sample that.
-  let sample: ((t: number) => void) | undefined;
-  for (let p: THREE.Object3D | null = root; p && !sample; p = p.parent)
-    sample = p.userData.sample as typeof sample;
-  if (sample) {
+  const at = (t: number, run: (t: number) => void) => {
+    try {
+      run(t);
+    } catch {
+      /* it belongs to something torn down */
+    }
+  };
+  for (const [sample, all] of by) {
+    if (!sample) continue;
     for (const t of SAMPLE_TIMES) {
-      try {
-        sample(t);
-      } catch {
-        /* a model torn down */
-      }
-      noteMoved(base, snapshot(root, meshes), moved);
+      at(t, sample);
+      for (const moves of all) moves.compare();
     }
   }
+  if (!ticks.length) return;
   for (const t of SAMPLE_TIMES) {
-    for (const tick of ticks) {
-      try {
-        tick(t);
-      } catch {
-        /* a tick that belongs to something torn down */
-      }
-    }
-    noteMoved(base, snapshot(root, meshes), moved);
+    for (const tick of ticks) at(t, tick);
+    for (const { moves } of roots) moves.compare();
   }
-}
-
-function prepared(
-  src: THREE.BufferGeometry,
-  matrix: THREE.Matrix4,
-  color?: THREE.Color,
-  surf?: Float32Array,
-): THREE.BufferGeometry {
-  // Cloning a primitive builds its default shape before replacing it. Copy only the buffers the batch uses.
-  const g = new THREE.BufferGeometry();
-  if (src.index) g.setIndex(src.index.clone());
-  for (const key of ["position", "normal", "uv", "color"]) {
-    const attr = src.getAttribute(key);
-    if (attr && !(key === "color" && color)) g.setAttribute(key, attr.clone());
-  }
-  if (!g.getAttribute("uv")) {
-    g.setAttribute(
-      "uv",
-      new THREE.BufferAttribute(new Float32Array(g.getAttribute("position").count * 2), 2),
-    );
-  }
-  if (!g.getAttribute("normal")) g.computeVertexNormals();
-  if (color) {
-    const n = g.getAttribute("position").count;
-    const c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      c[i * 3] = color.r;
-      c[i * 3 + 1] = color.g;
-      c[i * 3 + 2] = color.b;
-    }
-    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
-  }
-  if (surf) g.setAttribute("surf", new THREE.BufferAttribute(surf, 3));
-  g.applyMatrix4(matrix);
-  // The source piece's middle, for the see-through cut (`engine/seethrough.ts`): it decides per piece, not per pixel.
-  markMiddle(g);
-  if (matrix.determinant() < 0) {
-    // A mirrored copy turns inside out: flip the winding.
-    if (g.index) {
-      const ix = g.index.array as Uint16Array | Uint32Array;
-      for (let i = 0; i < ix.length; i += 3) {
-        const t = ix[i + 1]!;
-        ix[i + 1] = ix[i + 2]!;
-        ix[i + 2] = t;
-      }
-    } else {
-      for (const a of Object.values(g.attributes) as THREE.BufferAttribute[]) {
-        const n = a.itemSize;
-        const arr = a.array as Float32Array;
-        for (let i = 0; i < a.count; i += 3) {
-          for (let k = 0; k < n; k++) {
-            const t = arr[(i + 1) * n + k]!;
-            arr[(i + 1) * n + k] = arr[(i + 2) * n + k]!;
-            arr[(i + 2) * n + k] = t;
-          }
-        }
-      }
-    }
-  }
-  return g;
 }
 
 interface Source {
@@ -496,7 +392,9 @@ export class BakedLayer {
     const groups = new Map<
       string,
       {
-        parts: { geometry: THREE.BufferGeometry; detail: number }[];
+        parts: (Piece & { detail: number })[];
+        /** Its material's key. */
+        paint: string;
         mat: THREE.Material;
         cast: boolean;
         recv: boolean;
@@ -599,7 +497,9 @@ export class BakedLayer {
             delete g.userData.shared;
             m.geometry = g;
           }
-          remapUv(g, r, smoothAtlas);
+          const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+          remapUv(uv.array as Float32Array, r, smoothAtlas);
+          uv.needsUpdate = true;
           m.material = am;
           it.s.material = am;
           it.s.key = matKey(am);
@@ -628,16 +528,30 @@ export class BakedLayer {
         for (const am of atlasMats.values()) am.userData.baked = true;
       }
     }
+    // A material's key is long, and there are thousands of pieces: they go by its number.
+    const numbers = new Map<string, number>();
+    const numberOf = (key: string): number => {
+      let n = numbers.get(key);
+      if (n === undefined) {
+        n = numbers.size;
+        numbers.set(key, n);
+      }
+      return n;
+    };
+    const shades = new Map<THREE.Material, string>();
+    // Medium has none, so what casts them and what does not need not be told apart there.
+    const hasShadows = geometryDetail() > 0;
     for (const { s, geo, rect, atlas, atlasTag, remapped } of items) {
       const m = s.mesh;
       tmp.copy(s.local);
-      const shadows = `${m.castShadow ? 1 : 0}${m.receiveShadow ? 1 : 0}`;
-      const place = `${shadows}|${s.cell}${s.glow ? `|${s.glow}` : ""}`;
-      let key = `${s.key}|${place}`;
+      const shadows = hasShadows ? `${m.castShadow ? 1 : 0}${m.receiveShadow ? 1 : 0}` : "";
+      const place = `${shadows}|${s.cell}|${s.glow ?? ""}`;
+      let paint = s.key;
       let material = s.material;
       if (rect && atlas && atlasTag && !remapped) {
-        const shade = matKey(s.material, atlasTag);
-        key = `${shade}|${place}|${atlasTag}`;
+        const shade = shades.get(s.material) ?? matKey(s.material, atlasTag);
+        shades.set(s.material, shade);
+        paint = shade;
         let am = atlasMats.get(shade);
         if (!am) {
           am = s.material.clone();
@@ -649,9 +563,10 @@ export class BakedLayer {
         }
         material = am;
       }
+      const key = `${numberOf(paint)}|${place}`;
       let grp = groups.get(key);
       if (!grp) {
-        grp = { parts: [], mat: material, cast: m.castShadow, recv: m.receiveShadow, glow: s.glow };
+        grp = { parts: [], paint, mat: material, cast: m.castShadow, recv: m.receiveShadow, glow: s.glow };
         groups.set(key, grp);
       }
       // What it is made of, for the full look: only where plain colours are folded together, never on people.
@@ -659,50 +574,44 @@ export class BakedLayer {
         s.color && mode === "block" && !this.options.literal
           ? cladUv(geo, tmp, claddingOf(m, s.paint))
           : undefined;
-      const part = prepared(geo, tmp, s.color, surf);
-      if (rect && atlas && !remapped) remapUv(part, rect, atlas);
       scaleVec.setFromMatrixScale(tmp);
       const detail = (m.userData.detailSize as number | undefined) ?? 0;
-      grp.parts.push({ geometry: part, detail: detail * Math.min(scaleVec.x, scaleVec.y, scaleVec.z) });
+      grp.parts.push({
+        geometry: geo,
+        matrix: s.local,
+        color: s.color,
+        surf,
+        picture: rect && atlas && !remapped ? { rect, atlas } : undefined,
+        detail: detail * Math.min(scaleVec.x, scaleVec.y, scaleVec.z),
+      });
     }
-    for (const [key, grp] of groups) {
+    for (const grp of groups.values()) {
       grp.parts.sort((a, b) => {
         if (a.detail === b.detail) return 0;
         return (b.detail || Infinity) - (a.detail || Infinity);
       });
-      // A single flat piece used to expand every indexed neighbour into separate triangle corners.
-      // Give just the flat pieces consecutive indices instead. These are private, prepared copies.
-      const indexed = grp.parts.some((p) => p.geometry.index);
       const ranges: DetailRange[] = [];
       let end = 0;
-      const parts = grp.parts.map(({ geometry, detail: size }) => {
-        const count = geometry.index?.count ?? geometry.getAttribute("position").count;
-        if (indexed && !geometry.index) geometry.setIndex(Array.from({ length: count }, (_, i) => i));
-        end += count;
+      for (const { geometry, detail: size } of grp.parts) {
+        end += cornersOf(geometry);
         const last = ranges.at(-1);
         if (last && last.size === size) last.end = end;
         else ranges.push({ size, end });
-        return geometry;
-      });
-      const merged = mergeGeometries(parts, false);
-      for (const part of parts) part.dispose();
-      if (!merged) continue;
-      merged.computeBoundingBox();
+      }
+      const merged = writePieces(grp.parts);
       const mesh = new THREE.Mesh(merged, grp.mat);
       if (ranges.some((r) => r.size > 0)) mesh.userData.detailRanges = ranges;
       if (grp.mat.transparent) {
         // Blended things are drawn back to front by where their object sits: put the batch in the middle of what it holds.
         const c = merged.boundingBox!.getCenter(new THREE.Vector3());
         merged.translate(-c.x, -c.y, -c.z);
-        merged.computeBoundingBox();
         mesh.position.copy(c);
         mesh.updateMatrix();
       }
-      merged.computeBoundingSphere();
       mesh.castShadow = grp.cast;
       mesh.receiveShadow = grp.recv;
       mesh.matrixAutoUpdate = false;
-      mesh.name = `baked:${key.split("|").slice(0, 2).join(":")}`;
+      mesh.name = `baked:${grp.paint.split("|").slice(0, 2).join(":")}`;
       if (grp.glow) {
         mesh.userData.glow = grp.glow;
         mesh.visible = grp.glow === (isPropsNight() ? "night" : "day");
@@ -789,6 +698,7 @@ export class BakedLayer {
   }
 }
 
+/** The meshes under `root` that can be batched with it, and what moves as one in it (but not in another such). */
 function collect(root: THREE.Object3D): {
   meshes: THREE.Mesh[];
   rigids: THREE.Object3D[];
@@ -796,21 +706,27 @@ function collect(root: THREE.Object3D): {
   const meshes: THREE.Mesh[] = [];
   const rigids: THREE.Object3D[] = [];
   root.updateMatrixWorld(true);
-  root.traverse((o) => {
-    if (o !== root && o.userData[RIGID]) {
-      let nested = false;
-      for (let p = o.parent; p && p !== root; p = p.parent) nested ||= !!p.userData[RIGID];
-      if (!nested) rigids.push(o);
+  /** `isOut`: something above keeps it out of this root's batches, being live or hidden or moving as one. */
+  const walk = (o: THREE.Object3D, isOut: boolean, isInRigid: boolean) => {
+    const { userData } = o;
+    if (o !== root) {
+      if (userData[RIGID]) {
+        if (!isInRigid) rigids.push(o);
+        isOut = isInRigid = true;
+      }
+      isOut ||= !o.visible;
     }
-    const m = o as THREE.Mesh;
-    if (!m.isMesh) return;
-    if (!isLive(m, root) && !hiddenAbove(m, root) && bakeable(m)) meshes.push(m);
-  });
+    isOut ||= !!(userData[LIVE] || userData.nobatch || userData.noBake);
+    if (!isOut && (o as THREE.Mesh).isMesh && bakeable(o as THREE.Mesh)) meshes.push(o as THREE.Mesh);
+    for (const c of o.children) walk(c, isOut, isInRigid);
+  };
+  walk(root, false, false);
   return { meshes, rigids };
 }
 
 function layerOf(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>): BakedLayer | null {
   const reps = new Map<string, THREE.Material>();
+  const shared = new Map<THREE.Material, ReturnType<typeof sharedMaterial>>();
   const sources: Source[] = [];
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const p = new THREE.Vector3();
@@ -821,10 +737,15 @@ function layerOf(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>)
     const color = own.userData.cladColor as string | undefined;
     const mat = color && geometryDetail() ? clad(color, own.userData.clad as Cladding) : own;
     p.setFromMatrixPosition(m.matrixWorld).applyMatrix4(inverse);
+    let drawn = shared.get(mat);
+    if (!drawn) {
+      drawn = sharedMaterial(reps, mat);
+      shared.set(mat, drawn);
+    }
     sources.push({
       mesh: m,
       paint: mat,
-      ...sharedMaterial(reps, mat),
+      ...drawn,
       cell: whole ? "" : `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`,
       local: new THREE.Matrix4().multiplyMatrices(inverse, m.matrixWorld),
       glow,
@@ -845,12 +766,19 @@ function layerOf(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>)
 
 /** Batches the static meshes under `root` right now, trusting the tick sampling and the `live` flags. */
 export function bakeStatic(root: THREE.Object3D): BakedLayer | null {
-  const { meshes, rigids } = collect(root);
-  for (const r of rigids) bakeStatic(r)?.show("smooth");
-  if (!meshes.length) return null;
-  const moved = new Set<number>();
-  sampleTicks(root, meshes, moved);
-  return layerOf(root, meshes, moved);
+  type Watched = { root: THREE.Object3D; meshes: THREE.Mesh[]; moves: Moves };
+  /** The root itself first, then what moves as one in it, and in that. */
+  const watched = (r: THREE.Object3D): Watched[] => {
+    const { meshes, rigids } = collect(r);
+    return [{ root: r, meshes, moves: new Moves(r, meshes, matState) }, ...rigids.flatMap(watched)];
+  };
+  const all = watched(root);
+  sampleTicks(all);
+  const [own, ...others] = all.map((w) =>
+    w.meshes.length ? layerOf(w.root, w.meshes, w.moves.moved) : null,
+  );
+  for (const l of others) l?.show("smooth");
+  return own ?? null;
 }
 
 const watching = new Map<THREE.Object3D, Watch>();
@@ -867,8 +795,7 @@ const WARMUP = [3, 10, 24];
 
 interface Watch {
   meshes: THREE.Mesh[];
-  base: Snap;
-  moved: Set<number>;
+  moves: Moves;
   frames: number;
   orphan: number;
 }
@@ -933,7 +860,7 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
     const watch = (o: THREE.Object3D) => {
       if (layers.has(o) || watching.has(o)) return;
       const { meshes, rigids } = collect(o);
-      watching.set(o, { meshes, base: snapshot(o, meshes), moved: new Set(), frames: 0, orphan: 0 });
+      watching.set(o, { meshes, moves: new Moves(o, meshes, matState), frames: 0, orphan: 0 });
       for (const r of rigids) watch(r);
     };
     const look = (o: THREE.Object3D, depth: number) => {
@@ -946,6 +873,7 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
     s.epoch = epoch;
   }
   if (watching.size) {
+    const ready: { root: THREE.Object3D; meshes: THREE.Mesh[]; moves: Moves }[] = [];
     for (const [root, w] of [...watching]) {
       let top: THREE.Object3D | null = root;
       while (top?.parent) top = top.parent;
@@ -955,11 +883,14 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
         continue;
       }
       w.frames++;
-      if (WARMUP.includes(w.frames)) noteMoved(w.base, snapshot(root, w.meshes), w.moved);
+      if (WARMUP.includes(w.frames)) w.moves.compare();
       if (w.frames < WARMUP.at(-1)! && !rushed.has(root)) continue;
       watching.delete(root);
-      sampleTicks(root, w.meshes, w.moved);
-      const l = layerOf(root, w.meshes, w.moved);
+      ready.push({ root, meshes: w.meshes, moves: w.moves });
+    }
+    if (ready.length) sampleTicks(ready);
+    for (const { root, meshes, moves } of ready) {
+      const l = layerOf(root, meshes, moves.moved);
       layers.set(root, l);
       if (l) s.layers.push(l);
       s.epoch = epoch;

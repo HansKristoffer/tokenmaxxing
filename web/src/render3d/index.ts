@@ -1,24 +1,40 @@
 import { GameMap } from "@tokenmaxxing/core/maps.ts";
 import type { Rot } from "@tokenmaxxing/core/office.ts";
 import { worldWall } from "@tokenmaxxing/core/range.ts";
-import { houseTier, mapOf, ownerOfOffice } from "@tokenmaxxing/core/world.ts";
+import { DIRS, type Facing, houseTier, mapOf, ownerOfOffice, type Way } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
+import { townGround } from "../drive/ground.ts";
+import { live as cars, myCar } from "../drive/live.ts";
 import { live } from "../fps/live.ts";
 import { viewHooks } from "../game/camera.ts";
+import { follow, townView } from "../game/follow.ts";
 import { ghost, startPlace } from "../game/furniture.ts";
 import { gameHits } from "../game/games.ts";
+import { MAP_UP, vectorOf, wayFromYaw } from "../game/heading.ts";
 import { peekHits } from "../game/houses.ts";
 import { hudInset } from "../game/inset.ts";
 import { chipHits, signHits } from "../game/labels.ts";
+import { lookBy } from "../game/mouse.ts";
 import { hover, hoverStrength } from "../game/near.ts";
 import type { Renderer, Tile } from "../game/renderer.ts";
 import { seasonLookNow } from "../game/seasons.ts";
 import { skyNow } from "../game/sky.ts";
+import { SPEED } from "../game/stroll.ts";
 import { loadTrophies } from "../game/trophies.ts";
 import { world } from "../game/world.ts";
 import type { GraphicsSettings } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
+import { Cars3D } from "./drive/cars3d.ts";
+import {
+  ChaseCamera,
+  type ChaseTarget,
+  type Obstructed,
+  obstructedBy,
+  outOf,
+  roomObstructed,
+} from "./engine/chase.ts";
 import { tagCap } from "./engine/declutter.ts";
+import type { FirstPersonShot, Lens } from "./engine/lens.ts";
 import { Overlay } from "./engine/overlay.ts";
 import { castAt } from "./engine/pick.ts";
 import { Pipeline } from "./engine/pipeline.ts";
@@ -29,7 +45,7 @@ import { Drops } from "./furniture/drops.ts";
 import { Placer } from "./furniture/placer.ts";
 import { setGeometryDetail } from "./kit/kit.ts";
 import { Entities } from "./people/entities.ts";
-import { keyDirection } from "./people/motion.ts";
+import { angleDelta, keyDirection } from "./people/motion.ts";
 import { applyGraphics } from "./perf/tiers.ts";
 import {
   buildRoom,
@@ -106,6 +122,28 @@ const TEXTURES_PER_FRAME = 6;
 const STILL_MS = 600;
 /** How far a press moves (CSS pixels) before it is a drag of the picture, not a click. */
 const DRAG_PX = 6;
+/** The box the moving shadows are drawn for round the follow view's eye, in world units. */
+const CHASE_SHADOWS: FirstPersonShot = { hands: null, shadowReach: 20 };
+/** What the follow view looks at over your shoulder: its height, how far back and above, and how far ahead. */
+const ON_FOOT = { eye: 1.2, distance: 3, rise: 0.75, lead: 1, side: 0.45, close: 2.4, swingMs: 1100 };
+/** Indoors it stands closer and looks down more: the rooms have no ceilings. */
+const INDOORS = {
+  ...ON_FOOT,
+  eye: 1.25,
+  distance: 2.5,
+  rise: 1.3,
+  lead: 0.6,
+  side: 0.3,
+  close: 1.5,
+  lowest: 0.3,
+};
+/** Nearer my own head than this, I am in the camera's way. */
+const TOO_NEAR = 0.8;
+/** It swings in behind a walk that goes away from it or across, never one that comes back toward it. */
+const SWING_WITHIN = (Math.PI * 100) / 180;
+
+/** Where a picture is taken from at eye level: the shooter's eyes, or the follow view. */
+type EyeLevel = Eyes3D | ChaseCamera;
 
 /**
  * A room shown for the first time stays under the veil until its shaders are compiled (off the main thread), so the
@@ -128,9 +166,25 @@ class Renderer3D implements Renderer {
   private readonly entities = new Entities(this.overlay);
   private readonly signs = new Signs(this.overlay);
   private readonly drops = new Drops();
+  private readonly cars = new Cars3D(this.overlay);
   /** The shooter: its fighters as they pass by, and its picture for whoever plays or watches. */
   private readonly eyes = new Eyes3D(this.overlay);
   private wasEyes = false;
+  private readonly chase = new ChaseCamera();
+  /** The last frame was taken by the follow view. */
+  private chasing = false;
+  /** The room whose doors stand empty (`openDoors`). */
+  private opened: RoomStage | null = null;
+  /** The walls lowered for the follow view indoors (`outOf`). */
+  private readonly cutSide = new THREE.Vector3();
+  /** The room the follow view was last in: walking into another starts it behind you again. */
+  private chased = "";
+  private solids: { of: unknown; obstructed: Obstructed } | null = null;
+  /** The follow view was on a car last frame. */
+  private onCar = false;
+  private readonly head = new THREE.Vector3();
+  /** The camera that drew the last frame: what clicks and labels go through. */
+  private lens: Lens = this.rig.camera;
   private readonly caster = new THREE.Raycaster();
   private stage: RoomStage | null = null;
   /** The town is kept while you are indoors: coming back out doesn't rebuild it. */
@@ -200,15 +254,28 @@ class Renderer3D implements Renderer {
     // The 2D game's click targets are in canvas pixels; they are not ours.
     for (const hits of [chipHits, signHits, peekHits, gameHits]) hits.length = 0;
     this.hooks3d = {
-      zoom: (step) => this.rig.zoom(step),
-      zoomBy: (steps) => this.rig.zoom(steps, true),
-      rotate: (step) => this.rig.rotate(step),
-      key: (dir) => keyDirection(dir as never, this.rig.quarter) as never,
+      zoom: (step) => (this.chasing ? this.chase.zoom(step) : this.rig.zoom(step)),
+      zoomBy: (steps) => (this.chasing ? this.chase.zoom(steps) : this.rig.zoom(steps, true)),
+      rotate: (step) => (this.chasing ? this.chase.turn(step) : this.rig.rotate(step)),
+      way: (x, y, analog) => this.way(x, y, analog),
+      freeYaw: () => (this.chasing ? this.chase.yaw : null),
+      busy: () => this.shops?.panel.isOpen ?? false,
+      look: (dx, dy) => {
+        if (this.chasing) this.chase.orbitBy(dx, dy);
+      },
+      swap: () => townView.swap(),
       shop: (_shop, x, y) => this.openShelf(x, y),
       toss: (x, y) => this.stage?.view.onToss?.(x, y),
       ghost: (g) => this.showGhost(g),
     };
     Object.assign(viewHooks, this.hooks3d);
+    cars.pick = (x, y) => {
+      const ray = this.rayAt(x, y);
+      return ray && world.room === "town" ? this.cars.pick(ray) : null;
+    };
+    this.off.push(() => {
+      cars.pick = null;
+    });
     const saveZoom = () => this.rig.flushZoom();
     window.addEventListener("pagehide", saveZoom);
     this.off.push(() => window.removeEventListener("pagehide", saveZoom));
@@ -220,12 +287,20 @@ class Renderer3D implements Renderer {
     const down = (e: PointerEvent) => {
       dragged = false;
       if (e.pointerType === "touch") fingers.add(e.pointerId);
-      if (fingers.size > 1 || (e.button !== 0 && e.button !== 1)) {
+      // In the follow view the right button drags the view round too.
+      const last = this.chasing ? 2 : 1;
+      if (fingers.size > 1 || e.button < 0 || e.button > last) {
         this.drag = null;
         return;
       }
       if (e.button === 1) e.preventDefault();
       this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId, moving: e.button === 1 };
+      // Holding the right button looks round, with no cursor in the way.
+      if (this.chasing && e.button === 2) {
+        this.drag.moving = true;
+        this.canvas.setPointerCapture(e.pointerId);
+        this.canvas.style.cursor = "none";
+      }
     };
     const move = (e: PointerEvent) => {
       const d = this.drag;
@@ -235,15 +310,18 @@ class Renderer3D implements Renderer {
         d.moving = true;
         this.canvas.setPointerCapture(e.pointerId);
       }
-      this.rig.panBy(e.clientX - d.x, e.clientY - d.y, this.h);
+      const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
+      if (this.chasing) this.chase.orbitBy(...(e.buttons & 2 ? lookBy(dx, dy) : ([dx, dy] as const)));
+      else this.rig.panBy(e.clientX - d.x, e.clientY - d.y, this.h);
       d.x = e.clientX;
       d.y = e.clientY;
     };
     const up = (e: PointerEvent) => {
       fingers.delete(e.pointerId);
       if (this.drag?.id !== e.pointerId) return;
-      dragged = this.drag.moving;
+      dragged = this.drag.moving && e.button !== 2;
       this.drag = null;
+      this.canvas.style.cursor = "";
     };
     // In the capture phase and before the shops' own: nothing else hears the click.
     const click = (e: MouseEvent) => {
@@ -256,6 +334,12 @@ class Renderer3D implements Renderer {
     this.canvas.addEventListener("pointercancel", up);
     this.canvas.addEventListener("click", click, true);
     this.canvas.addEventListener("auxclick", (e) => e.preventDefault());
+    // The right button looks round in the follow view: no walking there to take something.
+    this.canvas.addEventListener("contextmenu", (e) => {
+      if (!this.chasing) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    });
     this.off.push(() => {
       this.canvas.removeEventListener("pointerdown", down);
       this.canvas.removeEventListener("pointermove", move);
@@ -367,7 +451,11 @@ class Renderer3D implements Renderer {
     const old = this.stage;
     this.entities.group.removeFromParent();
     this.drops.group.removeFromParent();
-    if (roomChanged) this.entities.clear();
+    this.cars.group.removeFromParent();
+    if (roomChanged) {
+      this.entities.clear();
+      this.cars.clear();
+    }
     this.drops.clear();
     let next: RoomStage;
     if (world.room === "town" && this.town?.key === key) next = this.town.stage;
@@ -390,6 +478,7 @@ class Renderer3D implements Renderer {
       else old.dispose();
     }
     next.scene.add(this.entities.group, this.drops.group);
+    if (world.room === "town") next.scene.add(this.cars.group);
     if (world.room === "town") this.eyes.mount(next.scene);
     else this.eyes.unmount();
     this.stage = next;
@@ -609,10 +698,21 @@ class Renderer3D implements Renderer {
       this.stats.cpuMs += (performance.now() - started - this.stats.cpuMs) * 0.05;
       return;
     }
-    if (this.wasEyes) this.leaveEyes();
+    const driven = world.room === "town" ? this.drivenTarget(view) : null;
+    // A car seen from above keeps the town view, whatever the view on foot.
+    if (this.onCar && !myCar()) townView.leftCar();
+    this.onCar = driven !== null;
+    // Furniture is placed from above: it is easier to aim.
+    if ((driven || (townView.follow && !myCar())) && !ghost.mode) {
+      this.chaseFrame(stage, now, dt, calm, driven);
+      this.stats.cpuMs += (performance.now() - started - this.stats.cpuMs) * 0.05;
+      return;
+    }
+    if (this.wasEyes || this.chasing) this.leaveEyeLevel();
+    this.lens = this.rig.camera;
 
     // The camera: on you, off the room's edges, a pan easing back once you walk on.
-    const me = this.entities.positionOf(world.selfId) ?? this.spotOf(view);
+    const me = this.carSpot(view) ?? this.entities.positionOf(world.selfId) ?? this.spotOf(view);
     const focus = me ?? [
       (view.bounds.minX + view.bounds.maxX) / 2,
       (view.bounds.minZ + view.bounds.maxZ) / 2,
@@ -659,18 +759,14 @@ class Renderer3D implements Renderer {
     else if (this.overlay.faded > 0 && !world.portalPending)
       this.overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
     this.overlay.stepFade(now);
-    const reveal = hoverStrength(now);
-    this.overlay.focusAt(
-      this.labelsAll ? null : me,
-      reveal > 0 ? view.toWorld(hover.x, hover.y) : null,
-      reveal,
-    );
+    this.focusLabels(view, me, now);
 
     const e0 = performance.now();
     try {
       this.entities.update(now, dt, view, camera);
       this.signs.update(view, camera);
       this.drops.update(view, t);
+      if (world.room === "town") this.cars.update(now, dt, view, camera, calm);
       if (world.room === "town" && (this.eyes.isBusy || this.fought))
         this.eyes.update(now, dt, offsetOf(view), camera, [this.w, this.h], calm);
       this.fought = this.eyes.isBusy;
@@ -696,17 +792,7 @@ class Renderer3D implements Renderer {
     view.tick(t, dt / 1000, this.rig.towardCamera());
     lightPipeline(this.pipe, stage, dark);
     this.seeSelf(stage, me, camera, dt / 1000, calm);
-    // The town built behind this veil: its textures and one draw now too, while nothing shows, so the first frame
-    // outside links no shaders (the compile misses the shadow and blocky passes, and they are most of it).
-    const w = this.warming;
-    if (this.reveal && w && w.stage === this.town?.stage && w.stage !== stage) {
-      for (const tex of w.textures ?? []) this.pipe.renderer.initTexture(tex);
-      Object.assign(w, { textures: [], compiled: true, draw: true });
-    }
-    if (this.warming?.draw && (this.reveal || now - this.stillSince > STILL_MS)) {
-      this.drawAhead();
-      lightPipeline(this.pipe, stage, dark);
-    }
+    this.drawPending(stage, now, dark);
     this.pipe.followed = this.entities.bodiesOf(world.selfId);
     this.pipe.render(stage.scene, camera, this.w, this.h, this.rig.detailView);
     this.drawn.add(stage);
@@ -720,17 +806,41 @@ class Renderer3D implements Renderer {
   /** The shooter had something to draw last frame: one more, to clear it away. */
   private fought = false;
 
+  /** The labels near the player, and near what the pointer is on, are the ones that show. */
+  private focusLabels(view: RoomView, me: readonly [number, number] | null, now: number): void {
+    const reveal = hoverStrength(now);
+    this.overlay.focusAt(
+      this.labelsAll ? null : (me as [number, number] | null),
+      reveal > 0 ? view.toWorld(hover.x, hover.y) : null,
+      reveal,
+    );
+  }
+
+  /**
+   * The town built behind the veil: its textures and one draw now too, while nothing shows, so the first frame
+   * outside links no shaders (the compile misses the shadow and blocky passes, and they are most of it).
+   */
+  private drawPending(stage: RoomStage, now: number, dark: number): void {
+    const w = this.warming;
+    if (this.reveal && w && w.stage === this.town?.stage && w.stage !== stage) {
+      for (const tex of w.textures ?? []) this.pipe.renderer.initTexture(tex);
+      Object.assign(w, { textures: [], compiled: true, draw: true });
+    }
+    if (this.warming?.draw && (this.reveal || now - this.stillSince > STILL_MS)) {
+      this.drawAhead();
+      lightPipeline(this.pipe, stage, dark);
+    }
+  }
+
   /** A frame through the shooter's eyes. */
   private eyeFrame(stage: RoomStage, now: number, dt: number, calm: boolean): void {
     const { eyes, overlay } = this;
     const { view } = stage;
-    const t = now / 1000;
     if (!this.wasEyes) {
+      if (this.chasing) this.leaveEyeLevel();
       this.wasEyes = true;
       overlay.layer.classList.add("eyes");
-      // Nothing is cut away round somebody who is looked out of.
-      SEE.value.w = 0;
-      this.pipe.followed = [];
+      this.atEyeLevel();
     }
     if (this.reveal) overlay.snapFade(1);
     else overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
@@ -738,41 +848,208 @@ class Renderer3D implements Renderer {
     const offset = offsetOf(view);
     eyes.aim(this.w, this.h, offset, now, calm);
     const { camera } = eyes;
+    this.lens = camera;
     try {
       this.entities.update(now, dt, view, camera);
-      this.drops.update(view, t);
+      this.drops.update(view, now / 1000);
+      this.cars.update(now, dt, view, camera, calm);
       this.pipe.shot = eyes.update(now, dt, offset, camera, [this.w, this.h], calm);
-      view.frame?.({
-        now,
-        t,
-        dt: dt / 1000,
-        camera,
-        overlay,
-        me: [camera.position.x, camera.position.z],
-        calm,
-        density: this.settings?.weather ?? 1,
-      });
+      this.animate(view, camera, now, dt, calm, [camera.position.x, camera.position.z]);
     } catch (e) {
       if (this.errored++ % 300 === 0) console.error("3D shooter:", e);
     }
-    const dark = stage.update(dt / 1000, t, eyes);
+    this.drawEyeLevel(stage, eyes, now, dt);
+    live.drawnAt = now;
+  }
+
+  /** A frame from behind you, or behind the car a driver says to follow. */
+  private chaseFrame(
+    stage: RoomStage,
+    now: number,
+    dt: number,
+    calm: boolean,
+    driven: ChaseTarget | null,
+  ): void {
+    const { chase, overlay } = this;
+    const { view } = stage;
+    if (this.wasEyes) this.leaveEyeLevel();
+    // Coming through a door, or into the view, starts behind you. A rebuilt room is the same place.
+    const entering = !this.chasing || this.chased !== world.room;
+    if (entering) {
+      chase.snap();
+      this.chased = world.room;
+    }
+    if (!this.chasing) {
+      this.chasing = true;
+      this.atEyeLevel();
+    }
+    const me = this.carSpot(view) ?? this.entities.positionOf(world.selfId) ?? this.spotOf(view);
+    const target = driven ?? this.walkTarget(view, me, calm, entering);
+    chase.setAspect(this.w / this.h);
+    chase.lookBack(follow.lookBack);
+    const town = world.room === "town";
+    const obstructed = town ? this.obstructed(view) : roomObstructed(world.map, (x, z) => view.toTile(x, z));
+    chase.update(dt, target, obstructed, calm);
+    const { camera } = chase;
+    this.lens = camera;
+    this.entities.hideSelf = !!me && camera.position.distanceTo(this.head.set(me[0], 1, me[1])) < TOO_NEAR;
+
+    if (this.reveal) overlay.snapFade(1);
+    else if (world.portalPending && !calm) overlay.fadeTowards(1, FADE_OUT_MS, now);
+    else if (overlay.faded > 0 && !world.portalPending) overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
+    overlay.stepFade(now);
+    this.focusLabels(view, me, now);
+    const mine = world.avatars.get(world.selfId);
+    if (town && mine && !world.portalPending && now - this.since > WARM_AFTER_MS && this.stats.lastGap < 40)
+      warmNearShops(world.map, mine.x, mine.y);
+    if (!me || !this.stillAt || Math.hypot(me[0] - this.stillAt[0], me[1] - this.stillAt[1]) > 0.05) {
+      this.stillAt = me ? [me[0], me[1]] : null;
+      this.stillSince = now;
+    }
+    this.pipe.shot = CHASE_SHADOWS;
+    try {
+      this.entities.update(now, dt, view, camera);
+      this.signs.update(view, camera);
+      this.drops.update(view, now / 1000);
+      this.cars.update(now, dt, view, camera, calm);
+      // The shooter's fighters are still in the streets, seen from here too.
+      if (town && (this.eyes.isBusy || this.fought))
+        this.eyes.update(now, dt, offsetOf(view), camera, [this.w, this.h], calm);
+      this.fought = this.eyes.isBusy;
+      this.animate(view, camera, now, dt, calm, me);
+    } catch (e) {
+      if (this.errored++ % 300 === 0) console.error("3D follow view:", e);
+    }
+    this.drawEyeLevel(stage, chase, now, dt);
+    this.warmAhead(now);
+  }
+
+  /** Nothing is cut away round somebody at eye level. */
+  private atEyeLevel(): void {
+    SEE.value.w = 0;
+    this.pipe.followed = [];
+  }
+
+  private animate(
+    view: RoomView,
+    camera: Lens,
+    now: number,
+    dt: number,
+    calm: boolean,
+    me: [number, number] | null,
+  ): void {
+    view.frame?.({
+      now,
+      t: now / 1000,
+      dt: dt / 1000,
+      camera,
+      overlay: this.overlay,
+      me,
+      calm,
+      density: this.settings?.weather ?? 1,
+    });
+  }
+
+  /** The end of a frame at eye level: the sky and shadows for that viewpoint, and the picture. */
+  private drawEyeLevel(stage: RoomStage, from: EyeLevel, now: number, dt: number): void {
+    const { view } = stage;
+    const t = now / 1000;
+    const dark = stage.update(dt / 1000, t, from);
     easeWalls(this.reveal ? 10 : dt / 1000);
-    view.tick(t, dt / 1000, eyes.towardCamera());
+    const cut = view.outdoors ? from.towardCamera() : outOf(from.camera.position, view.bounds, this.cutSide);
+    view.tick(t, dt / 1000, cut);
+    this.openDoors(stage, !view.outdoors && cut.lengthSq() > 0);
     lightPipeline(this.pipe, stage, dark);
-    this.pipe.render(stage.scene, camera, this.w, this.h, eyes.detailView);
+    if (from === this.chase) {
+      this.drawPending(stage, now, dark);
+      this.pipe.shot = CHASE_SHADOWS;
+    }
+    this.pipe.render(stage.scene, from.camera, this.w, this.h, from.detailView);
     this.drawn.add(stage);
     this.reveal = null;
-    live.drawnAt = now;
     this.stats.frames++;
     this.stats.lastGap = dt;
   }
 
+  /** Whether the way out stands empty (`userData.leaf`), for a camera that looks in through it. */
+  private openDoors(stage: RoomStage, open: boolean): void {
+    if (this.opened === (open ? stage : null)) return;
+    for (const s of new Set([this.opened, stage]))
+      s?.scene.traverse((o) => {
+        if (o.userData.leaf) o.visible = !(open && s === stage);
+      });
+    this.opened = open ? stage : null;
+  }
+
   /** Back to the town from above: the camera on you again, wherever you came out. */
-  private leaveEyes(): void {
+  private leaveEyeLevel(): void {
     this.wasEyes = false;
+    this.chasing = false;
+    if (this.stage) this.openDoors(this.stage, false);
+    this.entities.hideSelf = false;
     this.pipe.shot = null;
     this.overlay.layer.classList.remove("eyes");
     this.selfAt = null;
+  }
+
+  /** The follow view's target on foot: you, and the way you are walking unless that is back toward the camera. */
+  private walkTarget(
+    view: RoomView,
+    me: [number, number] | null,
+    calm: boolean,
+    entering: boolean,
+  ): ChaseTarget {
+    const a = world.avatars.get(world.selfId);
+    const shape = world.room === "town" ? ON_FOOT : INDOORS;
+    // Walking freely the figure is where the controls have it, this very frame.
+    const [x, z] = a?.free ? view.toWorld(a.free.x, a.free.y) : (me ?? [0, 0]);
+    const yaw = this.chase.yaw;
+    // Coming into the view, start behind the way you face.
+    if (entering && a) {
+      const [fx, fz] = DIRS[a.facing];
+      return { x, z, a: Math.atan2(fz, fx), speed: 0, wide: 0, ...shape };
+    }
+    const free = a?.free;
+    const ahead = !calm && !!free && free.speed > 0.5 && Math.abs(angleDelta(yaw, free.a)) < SWING_WITHIN;
+    // The lens opens a little at a run.
+    const wide = free && free.speed > SPEED.walk * 1.2 && !calm ? 0.45 : 0;
+    return { x, z, a: ahead ? free!.a : yaw, speed: ahead ? free!.speed : 0, wide, followMs: 35, ...shape };
+  }
+
+  /** The car the camera is to follow (`game/follow.ts`, in tiles), in the room's units. */
+  private drivenTarget(view: RoomView): ChaseTarget | null {
+    const at = follow.target?.();
+    if (!at) return null;
+    const [ox, oz] = offsetOf(view);
+    return { ...at, x: at.x + ox, z: at.z + oz };
+  }
+
+  /** Where the car I'm in is, in the room's units. */
+  private carSpot(view: RoomView): [number, number] | null {
+    const car = world.room === "town" ? myCar() : null;
+    return car ? view.toWorld(car.x - 0.5, car.y - 0.5) : null;
+  }
+
+  /** What the camera may not go through: the town's solids, the ones cars are driven into. */
+  private obstructed(view: RoomView): Obstructed {
+    const { solids } = townGround();
+    if (this.solids?.of !== solids)
+      this.solids = { of: solids, obstructed: obstructedBy(solids, offsetOf(view)) };
+    return this.solids.obstructed;
+  }
+
+  /**
+   * The grid way a push on screen means. From behind, it is the nearest of the eight to where the camera looks. In
+   * the town view a key keeps its own diagonal of the screen at any turn, and a stick goes where it points.
+   */
+  private way(x: number, y: number, analog: boolean): Way | null {
+    if (this.chasing) return wayFromYaw(this.chase.yaw, x, y);
+    const az = this.rig.azimuth;
+    if (analog) return wayFromYaw(Math.atan2(-Math.cos(az), -Math.sin(az)), x, y);
+    const keys: Facing[] = [];
+    if (x) keys.push(keyDirection(x > 0 ? "right" : "left", this.rig.quarter));
+    if (y) keys.push(keyDirection(y > 0 ? "up" : "down", this.rig.quarter));
+    return wayFromYaw(MAP_UP, ...vectorOf(keys));
   }
 
   /** While a room's code is on its way: the last room, frozen, under a closing veil. */
@@ -881,7 +1158,7 @@ class Renderer3D implements Renderer {
     let best: ShopDisplay | null = null;
     let bestD = 30;
     for (const d of room.displays) {
-      p.set(d.pos.x + SHOP_INSET[0], d.pos.y, d.pos.z + SHOP_INSET[1]).project(this.rig.camera);
+      p.set(d.pos.x + SHOP_INSET[0], d.pos.y, d.pos.z + SHOP_INSET[1]).project(this.lens);
       const [x, y] = projectedTo(p, r);
       const dist = Math.hypot(x - clientX, y - clientY);
       if (dist < bestD) {
@@ -947,21 +1224,26 @@ class Renderer3D implements Renderer {
 
   // MARK: Picking
 
-  /**
-   * The tile under a point in the window. A person is their own tile; a prop that stands on a tile you can't
-   * walk on (a desk, a door, a house) is that tile; otherwise the floor point under the click.
-   */
-  pick(clientX: number, clientY: number): Tile | null {
-    const stage = this.stage;
-    if (!stage) return null;
+  /** The line of sight through a point of the window. */
+  private rayAt(clientX: number, clientY: number): THREE.Ray | null {
     const r = this.canvas.getBoundingClientRect();
     if (!r.width || !r.height) return null;
     const ndc = new THREE.Vector2(
       ((clientX - r.left) / r.width) * 2 - 1,
       -(((clientY - r.top) / r.height) * 2 - 1),
     );
-    this.caster.setFromCamera(ndc, this.rig.camera);
-    const ray = this.caster.ray;
+    this.caster.setFromCamera(ndc, this.lens);
+    return this.caster.ray;
+  }
+
+  /**
+   * The tile under a point in the window. A person is their own tile; a prop that stands on a tile you can't
+   * walk on (a desk, a door, a house) is that tile; otherwise the floor point under the click.
+   */
+  pick(clientX: number, clientY: number): Tile | null {
+    const stage = this.stage;
+    const ray = this.rayAt(clientX, clientY);
+    if (!stage || !ray) return null;
     const who = this.entities.pick(ray);
     const person = who === null ? undefined : world.avatars.get(who);
     if (person) return { x: person.x, y: person.y };
@@ -983,7 +1265,8 @@ class Renderer3D implements Renderer {
     const view = this.stage?.view;
     if (!view) return null;
     const [x, z] = view.toWorld(tx, ty);
-    const [sx, sy] = this.overlay.project(new THREE.Vector3(x, y, z), this.rig.camera);
+    const at = new THREE.Vector3(x, y, z);
+    const [sx, sy] = this.overlay.project(at, this.lens);
     const r = this.canvas.getBoundingClientRect();
     return [r.left + sx, r.top + sy];
   }
@@ -992,9 +1275,7 @@ class Renderer3D implements Renderer {
   shelfScreen(itemId?: string): { id: string; name: string; price: number; at: [number, number] } | null {
     const d = this.stage?.view.shop?.displays.find((q) => !itemId || q.item.id === itemId);
     if (!d) return null;
-    const p = new THREE.Vector3(d.pos.x + SHOP_INSET[0], d.pos.y, d.pos.z + SHOP_INSET[1]).project(
-      this.rig.camera,
-    );
+    const p = new THREE.Vector3(d.pos.x + SHOP_INSET[0], d.pos.y, d.pos.z + SHOP_INSET[1]).project(this.lens);
     const r = this.canvas.getBoundingClientRect();
     return {
       id: d.item.id,
@@ -1013,7 +1294,11 @@ class Renderer3D implements Renderer {
       delete viewHooks.zoom;
       delete viewHooks.zoomBy;
       delete viewHooks.rotate;
-      delete viewHooks.key;
+      delete viewHooks.way;
+      delete viewHooks.freeYaw;
+      delete viewHooks.busy;
+      delete viewHooks.look;
+      delete viewHooks.swap;
       delete viewHooks.shop;
       delete viewHooks.toss;
       delete viewHooks.ghost;
@@ -1024,6 +1309,7 @@ class Renderer3D implements Renderer {
     this.signs.dispose();
     this.entities.dispose();
     this.drops.dispose();
+    this.cars.dispose();
     this.eyes.dispose();
     if (this.stage && this.stage !== this.town?.stage) this.stage.dispose();
     this.town?.stage.dispose();

@@ -1,7 +1,7 @@
 /** The 3D town's view of the game's town map (`core/src/maps.ts` `townMap`): walkable tiles and portals. */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { townMap as coreTown } from "@tokenmaxxing/core/maps.ts";
+import { townMap as coreTown, type GameMap } from "@tokenmaxxing/core/maps.ts";
 import { SHOP_DOOR_CHAR } from "@tokenmaxxing/core/shoprooms.ts";
 import type { Brand } from "@tokenmaxxing/core/world.ts";
 
@@ -52,9 +52,9 @@ export class TownMap {
   }
 }
 
-/** The town for these company plots: the game's own (`core/src/maps.ts`). */
-export function townMap(plots: readonly number[]): TownMap {
-  const m = coreTown(plots);
+/** The town for these company plots: the game's own (`core/src/maps.ts`), which `made` is when it has been worked out. */
+export function townMap(plots: readonly number[], made?: GameMap): TownMap {
+  const m = made ?? coreTown(plots);
   return new TownMap(m.rows, m.x0, m.y0);
 }
 

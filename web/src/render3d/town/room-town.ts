@@ -37,6 +37,8 @@ function fitGreen(grass: THREE.Object3D | undefined, px: number, growth: number,
 
 /** The picture height the town starts at: the square and a few houses. */
 const TOWN_VIEW = 12;
+/** The town hall's spire, which the camera must not cut off. */
+const TALLEST = 9;
 /** How much of the coast past the town the camera may show, in world units. */
 const COAST = 7;
 
@@ -46,7 +48,7 @@ const COAST = 7;
  * the game's clock, and the windmill turns with its weather.
  */
 export function buildTownView(id: string, ctx: RoomCtx): RoomView {
-  const built = withTicks(() => buildTown3d([...ctx.companies]));
+  const built = withTicks(() => buildTown3d([...ctx.companies], ctx.map));
   const town: Town3d = built.value;
   town.setClock(ctx.minutes);
   town.setWeather(weatherNow);
@@ -152,6 +154,11 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       }
       return [];
     });
+  /** The seat on a tile, by its place in town. */
+  const seatOn = (tx: number, ty: number) => {
+    const [x, z] = town.toWorld(tx, ty);
+    return town.spots.seats.find((s) => Math.abs(s.at[0] - x) < 0.5 && Math.abs(s.at[1] - z) < 0.5);
+  };
   const shore = town.island ? COAST : 0;
   const grass = town.group.getObjectByName("grass");
   const plants = town.group.getObjectByName("plants");
@@ -162,7 +169,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     group,
     outdoors: true,
     // The island runs on past the town: far enough out to see its beaches and some sea.
-    bounds: { minX: -shore, maxX: width + shore, minZ: -shore, maxZ: depth + shore, height: 3 },
+    bounds: { minX: -shore, maxX: width + shore, minZ: -shore, maxZ: depth + shore, height: TALLEST },
     lightBounds: { minX: -7, maxX: width + 7, minZ: -7, maxZ: depth + 7, height: 4.6 },
     water: town.water ?? undefined,
     detail: town.island
@@ -186,12 +193,9 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     view: TOWN_VIEW,
     toWorld: (tx, ty) => town.toWorld(tx, ty),
     toTile: (x, z) => town.toTile(x, z),
-    seatY: (_x, _y, kind) => (kind === "bench" ? 0.3 : 0.32),
+    seatY: (tx, ty, kind) => seatOn(tx, ty)?.y ?? (kind === "bench" ? 0.3 : 0.32),
     // On a bench or a log you look the way it does.
-    seatYaw: (tx, ty) => {
-      const [x, z] = town.toWorld(tx, ty);
-      return town.spots.seats.find((s) => Math.abs(s.at[0] - x) + Math.abs(s.at[1] - z) < 0.3)?.turn ?? null;
-    },
+    seatYaw: (tx, ty) => seatOn(tx, ty)?.turn ?? null,
     tick(t, _dt, toward) {
       for (const f of built.ticks) f(t);
       gateLive?.update(t);
@@ -212,6 +216,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       fireworks.update();
       markers.update(f.me, f.t);
       for (const layer of layers) layer.update(f);
+      for (const quarter of town.quarters) quarter.update?.(f);
       events.update(f);
       graveyard.update(f.now);
       statue.update(f);
@@ -254,6 +259,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       games.dispose();
       graveyard.dispose();
       gateLive?.dispose();
+      town.dispose();
       group.removeFromParent();
       disposeObject(group);
     },

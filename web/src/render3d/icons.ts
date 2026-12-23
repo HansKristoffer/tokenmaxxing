@@ -92,7 +92,7 @@ function removeLights(root: THREE.Object3D): void {
 }
 
 /** The style the tier draws icons in: High and Ultra get the voxel look with a shadow, Medium the classic bands. */
-const iconsVoxel = (): boolean => graphics.tier() !== "medium";
+export const iconsVoxel = (): boolean => graphics.tier() !== "medium";
 
 function build(s: IconSpec): Built {
   const root = new THREE.Group();
@@ -415,6 +415,29 @@ export function iconsAvailable(): boolean {
     renderer = null;
   }
   return renderer !== null;
+}
+
+/**
+ * Draws a scene that brings its own lights and camera (the garage's turntable, `drive/carpics.ts`) into `out`, `w` by
+ * `h` device pixels, with the icons' renderer: every picture in the HUD comes out of the one WebGL context. False
+ * when this browser has none, or it is lost for now.
+ */
+export function drawScene(
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  w: number,
+  h: number,
+  out: HTMLCanvasElement,
+): boolean {
+  if (!iconsAvailable() || !renderer || renderer.lost) return false;
+  setSmoothBands(iconsVoxel());
+  renderer.renderer.setSize(w, h, false);
+  renderer.renderer.render(scene, camera);
+  if (out.width !== w || out.height !== h) Object.assign(out, { width: w, height: h });
+  const g = out.getContext("2d");
+  g?.clearRect(0, 0, w, h);
+  g?.drawImage(renderer.canvas, 0, 0);
+  return true;
 }
 
 const specs = new Map<string, { spec: IconSpec; px: number; voxel: boolean; shadow: boolean }>();

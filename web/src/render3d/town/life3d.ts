@@ -156,6 +156,18 @@ void main() {
   gl_FragColor = vec4(vec3(0.74, 0.74, 0.76) * vLight, body * body * vPuff.r);
 }`;
 
+/** What smoke and steam are drawn with, on spheres: an instance's red is how thick it is, its green which lumps it has. */
+export function puffMaterial(): THREE.ShaderMaterial {
+  const mat = flatMaterial({
+    vertexShader: PUFF_VERTEX,
+    fragmentShader: PUFF_FRAGMENT,
+    side: THREE.FrontSide,
+  });
+  mat.transparent = true;
+  mat.depthWrite = false;
+  return mat;
+}
+
 export interface LifeSpots {
   /** Meadow and flower tiles (world x, z), and points round the pond. */
   meadows: readonly (readonly [number, number])[];
@@ -224,13 +236,7 @@ export class TownLife {
     this.group.add(this.fireflies);
     this.own.push(glowMat, this.fireflies.geometry);
     if (spots.chimneys.length) {
-      const mat = flatMaterial({
-        vertexShader: PUFF_VERTEX,
-        fragmentShader: PUFF_FRAGMENT,
-        side: THREE.FrontSide,
-      });
-      mat.transparent = true;
-      mat.depthWrite = false;
+      const mat = puffMaterial();
       this.puffs = new THREE.InstancedMesh(
         new THREE.IcosahedronGeometry(1, 3),
         mat,

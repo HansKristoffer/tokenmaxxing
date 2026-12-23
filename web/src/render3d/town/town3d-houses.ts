@@ -49,7 +49,13 @@ const LOGO_NIGHT = 0.2;
 const logos = new Map<string, HTMLImageElement | (() => void)[]>();
 
 /** A company logo fitted into a box, smoothly; `again` runs once it has loaded. */
-function drawLogo(g: CanvasRenderingContext2D, src: string, w: number, h: number, again: () => void): void {
+export function drawLogo(
+  g: CanvasRenderingContext2D,
+  src: string,
+  w: number,
+  h: number,
+  again: () => void,
+): void {
   const known = logos.get(src);
   if (known === undefined) {
     const waiting = [again];
@@ -144,7 +150,7 @@ function roofLogo(
 
 /** A single sheet of overlapping shingles, tinted by each company's roof colour. */
 let shingles: THREE.CanvasTexture | undefined;
-function roofTiles(): THREE.CanvasTexture {
+export function roofTiles(): THREE.CanvasTexture {
   if (shingles) return shingles;
   shingles = canvasTexture(
     128,

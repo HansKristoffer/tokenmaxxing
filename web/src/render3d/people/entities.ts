@@ -5,11 +5,12 @@ import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run
 import { SNEEZE_MS } from "@tokenmaxxing/core/sky.ts";
 import { hasPolse } from "@tokenmaxxing/core/street.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
-import { cupsLeft, JUMP_MS, ownerOfOffice, TILE } from "@tokenmaxxing/core/world.ts";
+import { cupsLeft, type Facing, JUMP_MS, ownerOfOffice, TILE } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { merchKey, merchVersion } from "../../art/merch.ts";
 import { PET_H, PET_W } from "../../art/pets.ts";
 import { petwearRank } from "../../art/prestige-petwear.ts";
+import { stepAside } from "../../drive/aside.ts";
 import { type Chill, chillOf, SNEEZE_TEXT, sneezeJolt, sneezeOf, wearsScarf } from "../../game/cold.ts";
 import { battlers, danceOf } from "../../game/dance.ts";
 import { BURST_MS } from "../../game/emoji.ts";
@@ -54,6 +55,8 @@ const PET_SCALE = 1.25;
 const PLAY_LIFT = 0.4;
 /** Tiles within which other players' pets show their names. */
 const NAME_RANGE = LABEL_FAR;
+/** Squatting down and standing up ease over about three of these, in ms. */
+const CROUCH_MS = 40;
 /** A step that has stopped keeps the walk going this long, so a gap between two steps doesn't flicker. */
 const WALK_HOLD_MS = 140;
 /** A speech bubble fades over its last 400 ms. */
@@ -77,6 +80,10 @@ interface Rig {
   yaw: number;
   placed: boolean;
   walkUntil: number;
+  /** The way the last step really went, and the facing it left: a diagonal walk turns the body diagonally. */
+  stride: { yaw: number; facing: Facing } | null;
+  /** How far down they are squatting, 0 to 1. */
+  crouch: number;
   /** Where the game says they are this frame, in tiles (a race's lap, else the step between two tiles). */
   at: { x: number; y: number };
   seen: number;
@@ -179,6 +186,8 @@ export class Entities {
   private fitting: Look2D | null = null;
   /** Reduce motion: the siren glows steadily. */
   calm = false;
+  /** The follow view's camera is on top of my own figure: it is left out. */
+  hideSelf = false;
   /** Most emoji bursts at once, from the tier (each is ten DOM nodes). */
   maxBursts = 10;
   /** Most name tags at once, from the tier. */
@@ -298,6 +307,8 @@ export class Entities {
       yaw: YAW[a.facing],
       placed: false,
       walkUntil: 0,
+      stride: null,
+      crouch: 0,
       at: { x: a.x, y: a.y },
       seen: 0,
       bedroll: null,
@@ -373,8 +384,8 @@ export class Entities {
     // This runs every frame for everyone: the lists below are kept and refilled, not built anew.
     const list = this.list;
     list.length = 0;
-    // Whoever is in the shooter is drawn by it (`fps/fighters3d.ts`), where the arena has them.
-    for (const a of world.avatars.values()) if (a.state !== "fps") list.push(a);
+    // Whoever is in the shooter is drawn by it (`fps/fighters3d.ts`), and whoever is in a car in it (`drive/cars3d.ts`).
+    for (const a of world.avatars.values()) if (a.state !== "fps" && a.state !== "drive") list.push(a);
     for (const l of world.leaving) if (!world.avatars.has(l.info.id)) list.push(l);
     prunePets();
     this.fights = battlers(list);
@@ -495,8 +506,12 @@ export class Entities {
     r.at = p;
     const [cx, cz] = view.toWorld(p.x, p.y);
     // Off the tile's middle when someone else stands on it too (not while running laps).
-    const tx = lap ? cx : cx + spread[0];
-    const tz = lap ? cz : cz + spread[1];
+    // Out of a moving car's way, too (drawn only).
+    const aside = world.room === "town" ? stepAside(info.id, p.x + 0.5, p.y + 0.5, now, dt) : null;
+    // Walking freely I am where the controls have me, to the frame: no spreading out, no easing after.
+    const free = !lap && !sit ? a.free : undefined;
+    const tx = (lap || free ? cx : cx + spread[0]) + (aside?.dx ?? 0);
+    const tz = (lap || free ? cz : cz + spread[1]) + (aside?.dy ?? 0);
     const dx = tx - r.x;
     const dz = tz - r.z;
     // How far they came this frame, for the stride (a jump into place is not a step).
@@ -508,11 +523,12 @@ export class Entities {
     } else {
       const wasX = r.x;
       const wasZ = r.z;
-      r.x = approach(r.x, tx, dt, 45);
-      r.z = approach(r.z, tz, dt, 45);
+      r.x = free ? tx : approach(r.x, tx, dt, 45);
+      r.z = free ? tz : approach(r.z, tz, dt, 45);
       moved = Math.hypot(r.x - wasX, r.z - wasZ);
     }
-    const moving = (lap ? lap.running : stepping(a, now)) || Math.hypot(tx - r.x, tz - r.z) > 0.04;
+    const walks = free ? free.speed > 0.3 : stepping(a, now);
+    const moving = (lap ? lap.running : walks) || Math.hypot(tx - r.x, tz - r.z) > 0.04;
     if (moving) r.walkUntil = now + WALK_HOLD_MS;
     const seatKind = lap ? undefined : world.map.kind(a.x, a.y).seat;
     const onSeat = !lap && (a.state === "sit" || a.state === "working");
@@ -536,6 +552,9 @@ export class Entities {
     const dance = pose === "stand" && !lap ? danceOf(a) : undefined;
     av.pose = dancing || dance ? "dance" : pose;
     av.move = dance?.move ?? null;
+    const low = info.sneaking && !lap && (pose === "stand" || pose === "walk") ? 1 : 0;
+    r.crouch = Math.abs(low - r.crouch) < 0.02 ? low : approach(r.crouch, low, dt, CROUCH_MS);
+    av.crouch = r.crouch;
     const hop = a.jump === null ? 0 : hopHeight((now - a.jump) / JUMP_MS);
     // Sitters and sleepers lie on their seat's height; everyone else on the floor.
     let y = 0;
@@ -543,8 +562,15 @@ export class Entities {
     else if (gamePose) y = STOOL_Y;
     else if (sit && pose === "type") y = RAID_SEAT_Y;
     else if (pose === "sit" || pose === "type") y = seatKind ? view.seatY(a.x, a.y, seatKind) : 0.04;
-    y += hop;
+    y += hop + (aside?.lift ?? 0);
+    if (!lap && a.from && stepping(a, now))
+      r.stride = { yaw: Math.atan2(a.x - a.from.x, a.y - a.from.y), facing: a.facing };
     let yawTarget = sit ? YAW.up : YAW[lap?.facing ?? a.facing];
+    // While walking, the way they really go (the facing is one of four, a diagonal step is not).
+    if (!sit && !lap && r.stride && r.stride.facing === a.facing && now < r.walkUntil)
+      yawTarget = r.stride.yaw;
+    // Freely, the body points where it goes. Yaw 0 looks down the map, a free heading of 0 along it.
+    if (free) yawTarget = Math.PI / 2 - free.a;
     // A sitter faces where their seat is turned (the server only says "up" for a chair and "down" for the rest).
     if (pose === "sit" && !lying) yawTarget = view.seatYaw?.(a.x, a.y) ?? yawTarget;
     if (lying) yawTarget = 0;
@@ -623,7 +649,7 @@ export class Entities {
     const near = isEye(camera)
       ? this.v.z < 1 && Math.abs(this.v.x) < 1.8 && Math.abs(this.v.y) < 2.5
       : Math.abs(this.v.x) < 1.35 && Math.abs(this.v.y) < 1.35;
-    r.root.visible = near && !this.keepers.has(r.id);
+    r.root.visible = near && !this.keepers.has(r.id) && !(this.hideSelf && r.id === world.selfId);
     const bubbleOn = a.bubble !== null && now < a.bubble.until;
     av.talking = bubbleOn;
     if (near) av.update(dtS, t, moved);

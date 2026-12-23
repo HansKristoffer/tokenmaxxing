@@ -8,11 +8,12 @@ import { C } from "../../art/palette.ts";
 import { clad } from "../kit/cladding.ts";
 import { fireCard } from "../kit/fire.ts";
 import { geometryDetail, glow, Model, seeded, ticks, toon } from "../kit/kit.ts";
+import { cast } from "./cast3d.ts";
 
 const STONES = ["#8f8a80", "#9b958a", "#847f77", "#a39c8e"];
 
-/** A knocked-about stone: a ball of few faces, pushed in and out, flat side down. */
-function stone(seed: number, w: number, h: number, d: number, detail = 1): THREE.Mesh {
+/** A ball of few faces, pushed in and out, flat side down: `w` by `h` by `d`. */
+function rock(seed: number, w: number, h: number, d: number, detail: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, geometryDetail() ? detail : 0);
   const p = g.getAttribute("position");
   const rnd = seeded(seed);
@@ -24,9 +25,31 @@ function stone(seed: number, w: number, h: number, d: number, detail = 1): THREE
     p.setXYZ(i, (x * k * w) / 2, Math.max(-0.08, ((y * k + 0.72) * h) / 1.76), (z * k * d) / 2);
   }
   g.computeVertexNormals();
-  const color = STONES[Math.floor(rnd() * STONES.length)]!;
+  return g;
+}
+function laid(g: THREE.BufferGeometry, roll: number): THREE.Mesh {
+  const color = STONES[Math.floor(roll * STONES.length)]!;
   const m = new THREE.Mesh(g, geometryDetail() ? clad(color, "rock") : toon(color));
   m.castShadow = m.receiveShadow = true;
+  return m;
+}
+/** A knocked-about stone. */
+const stone = (seed: number, w: number, h: number, d: number, detail = 1): THREE.Mesh =>
+  laid(rock(seed, w, h, d, detail), seeded(seed + 3)());
+
+const moulds: THREE.BufferGeometry[] = [];
+const MOULDS = 24;
+/** A stone in a wall. There are thousands of those: they come out of a few moulds, stretched to their places. */
+function wallStone(rnd: () => number, w: number, h: number, d: number): THREE.Mesh {
+  const i = Math.floor(rnd() * MOULDS);
+  let g = moulds[i];
+  if (!g) {
+    g = rock(i * 13, 1, 1, 1, 0);
+    g.userData.shared = true;
+    moulds[i] = g;
+  }
+  const m = laid(g, rnd());
+  m.scale.set(w, h, d);
   return m;
 }
 
@@ -58,10 +81,23 @@ export interface Joins {
 export function stoneWall(seed: number, joins: Joins): Model {
   const m = new Model();
   const along = !(joins.up || joins.down);
-  const run = m.part([0, 0, 0], along ? 0 : Math.PI / 2);
   const [from, to] = along
     ? [joins.left ? -0.5 : -0.4, joins.right ? 0.5 : 0.4]
     : [joins.down ? -0.5 : -0.4, joins.up ? 0.5 : 0.4];
+  const turn = along ? 0 : Math.PI / 2;
+  const like = seed % WALLS;
+  const run = geometryDetail()
+    ? courses(seed, from, to)
+    : cast(`wall:${like}:${from}:${to}`, () => courses(like, from, to));
+  run.rotation.y = turn;
+  m.add(run);
+  return m;
+}
+/** Medium's walls repeat after this many. */
+const WALLS = 6;
+/** The stones of a tile of wall, laid along x. */
+function courses(seed: number, from: number, to: number): Model {
+  const run = new Model();
   const rnd = seeded(seed);
   const long = to - from;
   run.box([long, 0.42, 0.24], clad("#77726a", "rock"), [(from + to) / 2, 0, 0], 0.03);
@@ -69,13 +105,13 @@ export function stoneWall(seed: number, joins: Joins): Model {
     const n = 3 + (row % 2);
     for (let i = 0; i < n; i++) {
       const w = (long / n) * (0.94 + rnd() * 0.1);
-      const s = stone(seed * 13 + row * 5 + i, w, 0.2, 0.36 - row * 0.03, 0);
+      const s = wallStone(rnd, w, 0.2, 0.36 - row * 0.03);
       s.position.set(from + ((i + 0.5) / n) * long, row * 0.155, (rnd() - 0.5) * 0.03);
       s.rotation.y = (rnd() - 0.5) * 0.3;
       run.add(s);
     }
   }
-  return m;
+  return run;
 }
 
 /** Firewood stacked a tile long under a tarred board: as high as a chest. `along` z rather than x. */

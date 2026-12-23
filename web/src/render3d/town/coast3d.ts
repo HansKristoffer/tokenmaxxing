@@ -1,15 +1,15 @@
 /**
- * What stands round the water on High and Ultra: the pond's jetty, its lilies and stones; and along the island's
- * coast boulders, driftwood, a row of bathing huts with their jetty, a rowing boat pulled up on the sand, and out at
- * sea a lighthouse on its skerry, a buoy and a few sails. All of it is scenery past where anyone can walk.
+ * What stands round the water on High and Ultra: the ponds' jetties, their lilies and stones; and along the island's
+ * coast boulders, driftwood, a row of bathing huts, a rowing boat pulled up on the sand, and out at sea a buoy and a few
+ * sails. All of it is scenery past where anyone can walk; the harbour is not (`harbour3d.ts`).
  */
 import * as THREE from "three";
 import { clad } from "../kit/cladding.ts";
 import { Model, seeded, ticks, tint, toon } from "../kit/kit.ts";
 import { ICE } from "./cold3d.ts";
-import { hash } from "./ground3d.ts";
+import { hash, MARGIN } from "./ground3d.ts";
 import { nightGlow } from "./props.ts";
-import { drift, type Island, WATER_LEVEL } from "./terrain3d.ts";
+import { drift, type Island, type Pond, WATER_LEVEL } from "./terrain3d.ts";
 
 const stoneShapes: THREE.BufferGeometry[] = [];
 /** One of a few boulders, about one unit across: a ball knocked about, its facets kept. */
@@ -51,31 +51,53 @@ function stone(m: Model, seed: number, x: number, y: number, z: number, size: nu
   m.add(mesh);
 }
 
-/** The pond: stones in clusters round its bank, lilies on it, and boards over the arm the path crosses. */
+/** Tiles of the square's own pond, which the numbers of stones and lilies here are for: a bigger one gets more. */
+const POND_TILES = 18;
+
+/**
+ * The ponds: stones in clusters round their banks, lilies on them, ducks on the square's, and boards over the arms the
+ * paths cross. `built` is ground somebody has put something on: no lily grows under a bridge.
+ */
 export function pondside(
   island: Island,
   jetties: readonly (readonly [number, number, boolean])[],
   dormant: number,
+  built: (x: number, z: number) => boolean,
 ): Model {
   const m = new Model();
-  const box = island.pondBox();
-  if (box.x > 1e5) return m;
-  const rnd = seeded(515);
+  island.ponds.forEach((pond, i) => {
+    m.add(waterside(island, pond, i, dormant, built));
+  });
+  if (island.ponds[0]) m.add(ducks(island, island.ponds[0]));
+  for (const [x, z, north] of jetties) m.add(boardwalk(x, z, 1, 0.94, north ? 0 : Math.PI / 2));
+  return m;
+}
+
+function waterside(
+  island: Island,
+  { box, tiles }: Pond,
+  seed: number,
+  dormant: number,
+  built: (x: number, z: number) => boolean,
+): Model {
+  const m = new Model();
+  const rnd = seeded(515 + seed * 97);
+  const share = Math.max(0.3, tiles.length / POND_TILES);
   // Stones where the ground meets the water, some half under.
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 420 * share; i++) {
     const [x, z] = [box.x + rnd() * (box.z - box.x), box.y + rnd() * (box.w - box.y)];
     const p = island.inPond(x, z);
-    if (p < 0.14 || p > 0.5 || drift(x * 0.9, z * 0.9, 11) < 0.02) continue;
+    if (p < 0.14 || p > 0.5 || drift(x * 0.9, z * 0.9, 11) < 0.02 || built(x, z)) continue;
     stone(m, i, x, island.height(x, z) + 0.02, z, 0.13 + rnd() ** 2 * 0.3);
   }
   // Lilies in rafts out in the middle, a flower on some.
   // They die back as the year does.
-  const most = Math.round(46 * (1 - dormant));
+  const most = Math.round(46 * Math.min(2.5, share) * (1 - dormant));
   const pads: [number, number, number, number][] = [];
-  for (let i = 0; i < 400 && pads.length < most; i++) {
+  for (let i = 0; i < 400 * share && pads.length < most; i++) {
     const [x, z] = [box.x + rnd() * (box.z - box.x), box.y + rnd() * (box.w - box.y)];
     const r = 0.09 + rnd() * 0.08;
-    if (island.inPond(x, z) < 0.5 || drift(x * 0.62 + 4, z * 0.62, 12) < -0.05) continue;
+    if (island.inPond(x, z) < 0.5 || drift(x * 0.62 + 4, z * 0.62, 12) < -0.05 || built(x, z)) continue;
     if (pads.some(([a, b, , s]) => Math.hypot(a - x, b - z) < (r + s) * 0.86)) continue;
     pads.push([x, z, rnd() * 6.28, r]);
   }
@@ -116,8 +138,6 @@ export function pondside(
       greens.visible = ICE.value < 0.6;
     });
   }
-  m.add(ducks(island));
-  for (const [x, z, north] of jetties) m.add(boardwalk(x, z, 1, 0.94, north ? 0 : Math.PI / 2));
   return m;
 }
 
@@ -144,9 +164,8 @@ function duck(drake: boolean, size: number): Model {
 }
 
 /** A pair and their three ducklings, paddling about the open water in line. They are elsewhere once it freezes. */
-function ducks(island: Island): Model {
+function ducks(island: Island, { box }: Pond): Model {
   const m = new Model();
-  const box = island.pondBox();
   // Open water: a loop through the deepest spots, in order round their middle.
   const deep: [number, number][] = [];
   for (let z = box.y + 0.5; z < box.w; z += 0.5)
@@ -250,7 +269,7 @@ function hut(color: string, seed: number): Model {
 }
 
 /** A clinker rowing boat, lying a little on its side. */
-function rowingBoat(): Model {
+export function rowingBoat(): Model {
   const m = new Model();
   const hull = new THREE.SphereGeometry(1, 20, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
   const p = hull.getAttribute("position");
@@ -343,35 +362,23 @@ function sloop(sail: string, hullColor: string): Model {
   return m;
 }
 
-/** A red and white lighthouse on a skerry of its own. */
-function lighthouse(): Model {
-  const m = new Model();
-  for (let i = 0; i < 13; i++) {
-    const a = i * 2.4;
-    const r = i < 3 ? 0.35 : 0.8 + hash(i, 4, 93) * 0.75;
-    stone(m, i + 60, Math.cos(a) * r, WATER_LEVEL - 0.05, Math.sin(a) * r, 1.05 + hash(i, 5, 93) * 0.9);
-  }
-  const bands = ["#d8432f", "#f8f4ea"];
-  for (let i = 0; i < 5; i++) {
-    const [r0, r1] = [0.52 - i * 0.045, 0.52 - (i + 1) * 0.045];
-    m.cyl(r0, 0.56, clad(bands[i % 2]!, "plaster"), [0, 0.42 + i * 0.56, 0], r1, 24);
-  }
-  m.cyl(0.44, 0.07, "#4a4f59", [0, 3.22, 0], 0.44, 24);
-  nightGlow(m.cyl(0.2, 0.34, "#dfeaf0", [0, 3.29, 0], 0.2, 14), "#ffe9a8");
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    m.box([0.025, 0.36, 0.025], "#4a4f59", [Math.cos(a) * 0.22, 3.28, Math.sin(a) * 0.22], 0);
-  }
-  m.cyl(0.27, 0.22, "#d8432f", [0, 3.63, 0], 0.03, 18);
-  m.box([0.24, 0.42, 0.06], "#6b4a33", [0, 0.44, 0.49], 0.01);
-  return m;
-}
+/** The first of the bathing huts stands on this column of tiles. */
+const HUTS_FROM = 8;
 
-/** The coast's scenery, and what is out on the water (which moves, so it is kept apart from the batches). */
-export function coast(island: Island): { still: Model; afloat: Model } {
+/**
+ * The coast's scenery, and what is out on the water (which moves, so it is kept apart from the batches). `built` is ground
+ * somebody has put something on: the harbour's boards.
+ */
+export function coast(
+  island: Island,
+  built: (x: number, z: number) => boolean,
+): { still: Model; afloat: Model } {
   const still = new Model();
   const afloat = new Model();
-  const [W, D] = [island.width, island.depth];
+  // The land's own depth, and the map's, out past the harbour.
+  const [W, L, D] = [island.width, island.beach, island.depth];
+  /** Down in the south one walks and drives on the sand: nothing lies about there but at the water's edge. */
+  const onBeach = (z: number) => z > L - 2.5 && z < L + 0.3;
   const rnd = seeded(77);
   // Boulders in groups along the waterline, a few out in the shallows.
   island
@@ -381,6 +388,7 @@ export function coast(island: Island): { still: Model; afloat: Model } {
       const n = 1 + Math.floor(hash(i, 8, 94) * 3);
       for (let k = 0; k < n; k++) {
         const [x, z] = [o.x + (rnd() - 0.5) * 0.9, o.z + (rnd() - 0.5) * 0.9];
+        if (onBeach(z) || built(x, z)) continue;
         stone(still, i * 3 + k, x, island.height(x, z) + 0.02, z, 0.18 + rnd() ** 2 * 0.75);
       }
     });
@@ -388,47 +396,33 @@ export function coast(island: Island): { still: Model; afloat: Model } {
   /** The spot on the beach nearest a point off the island. */
   const near = (x: number, z: number) =>
     beach.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b));
-  /** The spot on the southern beach at `x`: straight down from the town. */
-  const south = (x: number) =>
-    beach
-      .filter((s) => s.z > D / 2 && s.x > 8 && s.x < W - 8)
-      .reduce((a, b) => (Math.abs(a.x - x) < Math.abs(b.x - x) ? a : b));
   // Driftwood on the sand.
   for (const [fx, fz, turn] of [
-    [0.8, 1.3, 0.4],
+    [0.8, -0.3, 0.4],
     [1.3, 0.35, 1.9],
-    [0.15, -0.3, 2.6],
+    [-0.2, 0.7, 2.6],
   ] as const) {
-    const s = near(W * fx, D * fz);
+    const s = near(W * fx, L * fz);
     const y = island.height(s.x, s.z);
     const log = still.cyl(0.085, 1.5, "#a3927c", [s.x, y + 0.06, s.z], 0.05, 8);
     log.rotation.set(Math.PI / 2 - 0.04, 0, turn);
     const limb = still.cyl(0.04, 0.5, "#978670", [s.x + 0.1, y + 0.08, s.z + 0.1], 0.02, 6);
     limb.rotation.set(0.9, turn, 0.5);
   }
-  // The bathing huts look out over the southern beach, with their jetty and the boat beside them.
-  const colors = ["#5f93b8", "#e0a84a", "#c9605a", "#7fa77a", "#e8dcc3"];
-  colors.forEach((c, i) => {
-    const s = south(W * 0.3 + i * 1.5);
+  // The bathing huts, on posts at the water's edge west of the harbour, a rowing boat drawn up beside them.
+  const row = HUTS_FROM - island.map.x0 + MARGIN;
+  ["#5f93b8", "#e0a84a", "#c9605a", "#7fa77a", "#e8dcc3", "#b56a8a"].forEach((c, i) => {
     const h = hut(c, i);
-    h.position.set(s.x, island.height(s.x, s.z - 1.15) + 0.12, s.z - 1.15);
+    h.position.set(row + i * 1.45, 0.02, L + 0.62 + hash(i, 10, 94) * 0.1);
     h.rotation.y = (hash(i, 9, 94) - 0.5) * 0.12;
     still.add(h);
   });
-  const pier = south(W * 0.3 + 9.4);
-  still.add(boardwalk(pier.x, pier.z + 3.0, 6.4, 0.95, 0, 0.1));
-  still.add(boardwalk(pier.x, pier.z + 6.6, 1.0, 2.6, 0, 0.1));
-  for (const s of [-1, 1]) still.cyl(0.05, 0.8, "#67482e", [pier.x + s * 1.2, -0.1, pier.z + 7.0], 0.05, 8);
-  const row = south(W * 0.3 + 12.4);
   const boat = rowingBoat();
-  // Drawn up on the beach: its keel lies in the sand.
-  boat.position.set(row.x, island.height(row.x, row.z) + 0.13, row.z - 0.1);
+  const [bx, bz] = [row + 10.4, L + 0.75];
+  // Its keel lies in the sand.
+  boat.position.set(bx, island.height(bx, bz) + 0.13, bz);
   boat.rotation.set(0.05, 0.5, 0.24);
   still.add(boat);
-
-  const light = lighthouse();
-  light.position.set(-13, 0, D * 0.2);
-  still.add(light);
 
   // Afloat: a buoy that rides the swell, and sails going their rounds.
   const buoy = new Model();

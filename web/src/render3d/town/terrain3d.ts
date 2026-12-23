@@ -1,13 +1,17 @@
 /**
- * The island the town stands on, on High and Ultra: lawns, gravel paths, the paved square, a pond with banks and a
- * beach that runs out under the sea. The tiles still say what is where; what a tile is made of is worked out per
- * pixel from the shared materials (`engine/surfaces.ts`), so a path wanders at its edges and a paving stone is sharp
- * however close you look. The town itself stays flat at height 0: only the pond's bed and the shore leave it.
+ * The island the town stands on, on High and Ultra: lawns, gravel paths, cobbles, roads, the paved square, ponds with
+ * banks and a beach that runs out under the sea. The tiles still say what is where; what a tile is made of is worked out
+ * per pixel from the shared materials (`engine/surfaces.ts`), so a path wanders at its edges and a paving stone is sharp
+ * however close you look. The town itself stays flat at height 0: only the ponds' beds and the shore leave it.
+ *
+ * The land is not the map's box. In the south the map goes on out to sea, with the harbour's piers standing in it: there
+ * the coast lies where the map has it, just past the last row of sand.
  *
  * The water is not here: the composite lays it over whatever is lower than `WATER_LEVEL` (`engine/post.ts`).
  */
 
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
+import { BEACH_ENDS } from "@tokenmaxxing/core/old-town.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { seasonGrass, seasonLookNow } from "../../game/seasons.ts";
@@ -18,18 +22,27 @@ import { LAYER, SURFACE_GLSL, SURFACES } from "../engine/surfaces.ts";
 import { toon } from "../kit/kit.ts";
 import { addPatch, type Shader } from "../kit/patches.ts";
 import { STATIC_LAYER } from "../perf/bake.ts";
-import { MARGIN, type Surface, surfaceAt } from "./ground3d.ts";
+import { MARGIN, pondsOf, type Surface, surfaceAt } from "./ground3d.ts";
 
 /** Where the pond's and the sea's surface lies, a little under the lawns. */
 export const WATER_LEVEL = -0.17;
 /** How far the island runs past the slab the town is on, before its coast wanders. */
 const OUT = 4.2;
-/** How round the island's corners are, and how far the coast wanders in and out. */
+/** How round the island's corners are, and how far the coast wanders in and out; in the south, by the harbour, less. */
 const CORNER = 10;
 const WANDER = 1.7;
+const CALM = 0.6;
+/** How many rows inland the coast's wandering calms down over. */
+const CALMING = 12;
+/** The southern shore falls this much faster than the others: boats lie close in. */
+const STEEP = 2;
 /** Distances in from the coast line: the turf ends, and the waterline. */
 export const TURF_ENDS = 2.7;
 const WET = 0.9;
+/** How far in from the turf's end the ground starts to round over. */
+const LIP = 0.4;
+/** A pond of more tiles than this is a lake. */
+const LAKE = 60;
 /** How far out the sea floor is drawn: by there nothing of it can be seen. */
 const DEEP = -13;
 
@@ -60,51 +73,84 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** One of the island's ponds: its tiles, and the box round them in world units (min x, min z, max x, max z). */
+export interface Pond {
+  tiles: readonly (readonly [number, number])[];
+  box: THREE.Vector4;
+  /** How far in from its edge it is at its deepest: a pool gets there sooner than a lake. */
+  slope: number;
+}
+
 /** The island's shape: how far in from its coast a point is, and how high the ground there. */
 export class Island {
+  /** The map's own size, its margin and the sea in the south with it. */
   readonly width: number;
   readonly depth: number;
-  private readonly pond: Set<number>;
+  /** Where the flat sand ends in the south: past it the ground goes down to the sea. */
+  readonly beach: number;
+  /** The square's pond first, then the quarters'. */
+  readonly ponds: readonly Pond[];
+  private readonly wetTiles = new Map<number, Pond>();
+  /** The coast's box, along z as `stretched` has it, and half of it either way. */
+  private readonly middle: readonly [number, number];
+  private readonly half: readonly [number, number];
 
   constructor(readonly map: TownMap) {
     this.width = map.width + MARGIN * 2;
     this.depth = map.height + MARGIN * 2;
-    // The pond runs on under its jetty.
-    const jetty = map.find(",").filter(([x, y]) => surfaceAt(map, x, y) === "jetty");
-    this.pond = new Set(
-      [...map.find("~"), ...jetty].map(([x, y]) => (y - map.y0 + MARGIN) * 4096 + x - map.x0 + MARGIN),
-    );
+    this.beach = BEACH_ENDS + 1 - map.y0 + MARGIN;
+    const south = this.beach + TURF_ENDS + LIP + CALM;
+    this.middle = [this.width / 2, (south - OUT) / 2];
+    this.half = [this.width / 2 + OUT, (south + OUT) / 2];
+    this.ponds = pondsOf(map).map((tiles) => {
+      const box = new THREE.Vector4(1e6, 1e6, -1e6, -1e6);
+      const pond: Pond = { tiles, box, slope: 0 };
+      for (const [x, y] of tiles) {
+        const [i, j] = [x - map.x0 + MARGIN, y - map.y0 + MARGIN];
+        this.wetTiles.set(j * 4096 + i, pond);
+        box.set(Math.min(box.x, i), Math.min(box.y, j), Math.max(box.z, i + 1), Math.max(box.w, j + 1));
+      }
+      pond.slope = Math.min(1.3, Math.min(box.z - box.x, box.w - box.y) * 0.35);
+      return pond;
+    });
   }
 
   private wander(x: number, z: number): number {
-    return (drift(x * 0.11, z * 0.11, 1) * 0.75 + drift(x * 0.31, z * 0.31, 2) * 0.25) * WANDER;
+    const calm = 1 - (1 - CALM / WANDER) * smooth(this.beach - CALMING, this.beach, z);
+    return (drift(x * 0.11, z * 0.11, 1) * 0.75 + drift(x * 0.31, z * 0.31, 2) * 0.25) * WANDER * calm;
+  }
+
+  /** Along z the southern shore is measured longer than it is, so that it falls faster; and back. */
+  private stretched(z: number): number {
+    return z > this.beach ? this.beach + (z - this.beach) * STEEP : z;
+  }
+  private unstretched(z: number): number {
+    return z > this.beach ? this.beach + (z - this.beach) / STEEP : z;
   }
 
   /** How far (x, z) is in from the coast; negative out at sea. */
   shore(x: number, z: number): number {
-    const hx = this.width / 2 + OUT;
-    const hz = this.depth / 2 + OUT;
-    const qx = Math.abs(x - this.width / 2) - hx + CORNER;
-    const qz = Math.abs(z - this.depth / 2) - hz + CORNER;
+    const qx = Math.abs(x - this.middle[0]) - this.half[0] + CORNER;
+    const qz = Math.abs(this.stretched(z) - this.middle[1]) - this.half[1] + CORNER;
     const out = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - CORNER;
     return -out + this.wander(x, z);
   }
 
   /** The ground's height `s` in from the coast. */
   static fall(s: number): number {
-    if (s >= TURF_ENDS + 0.4) return 0;
+    if (s >= TURF_ENDS + LIP) return 0;
     // The turf rounds over onto the sand, the sand slopes to the water, and on under it, faster and faster.
-    const lip = -0.055 * smooth(TURF_ENDS + 0.4, TURF_ENDS - 0.25, s);
+    const lip = -0.055 * smooth(TURF_ENDS + LIP, TURF_ENDS - 0.25, s);
     if (s > WET) return lip + (WATER_LEVEL + 0.055) * smooth(TURF_ENDS, WET, s) ** 1.2;
     const o = WET - s;
     return WATER_LEVEL - o * 0.13 - o * o * 0.036;
   }
 
   private wet(i: number, j: number): boolean {
-    return this.pond.has(j * 4096 + i);
+    return this.wetTiles.has(j * 4096 + i);
   }
 
-  /** How far inside the pond's tiles a point is, rounded at the corners; 0 on dry ground. */
+  /** How far inside a pond's tiles a point is, rounded at the corners; 0 on dry ground. */
   inPond(x: number, z: number): number {
     const i = Math.floor(x);
     const j = Math.floor(z);
@@ -122,30 +168,21 @@ export class Island {
 
   /** The height of the ground at (x, z). */
   height(x: number, z: number): number {
-    const p = this.wet(Math.floor(x), Math.floor(z)) ? this.inPond(x, z) : 0;
-    if (p > 0) {
+    const pond = this.wetTiles.get(Math.floor(z) * 4096 + Math.floor(x));
+    const p = pond ? this.inPond(x, z) : 0;
+    if (pond && p > 0) {
       // The bank wanders in from the tiles' edge, never out: a player walks up to it.
       const edge =
         0.04 + 0.5 * clamp01(drift(x * 0.95, z * 0.95, 3) * 0.62 + drift(x * 2.3, z * 2.3, 4) * 0.2 + 0.42);
-      return -0.98 * smooth(edge, 1.3 + edge, p) ** 0.72;
+      return -0.98 * smooth(edge, pond.slope + edge, p) ** 0.72;
     }
     return Island.fall(this.shore(x, z));
   }
 
-  /** The box round the pond, in world units: min x, min z, max x, max z. */
-  pondBox(): THREE.Vector4 {
-    const box = new THREE.Vector4(1e6, 1e6, -1e6, -1e6);
-    for (const key of this.pond) {
-      const [i, j] = [key % 4096, Math.floor(key / 4096)];
-      box.set(Math.min(box.x, i), Math.min(box.y, j), Math.max(box.z, i + 1), Math.max(box.w, j + 1));
-    }
-    return box;
-  }
-
-  /** Points round the coast, evenly spaced, with the way out from each. */
+  /** Points round the coast, evenly spaced, with the way out from each; along z as `stretched` has it. */
   private outline(step: number): { x: number; z: number; nx: number; nz: number }[] {
-    const [cx, cz] = [this.width / 2, this.depth / 2];
-    const [sx, sz] = [cx + OUT - CORNER, cz + OUT - CORNER];
+    const [cx, cz] = this.middle;
+    const [sx, sz] = [this.half[0] - CORNER, this.half[1] - CORNER];
     const out: { x: number; z: number; nx: number; nz: number }[] = [];
     const side = (ax: number, az: number, bx: number, bz: number, nx: number, nz: number) => {
       const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / step));
@@ -178,8 +215,8 @@ export class Island {
   /** The point `s` in from the coast, straight out from an outline point. */
   private along(o: { x: number; z: number; nx: number; nz: number }, s: number): [number, number] {
     let k = -s;
-    for (let i = 0; i < 6; i++) k = this.wander(o.x + o.nx * k, o.z + o.nz * k) - s;
-    return [o.x + o.nx * k, o.z + o.nz * k];
+    for (let i = 0; i < 6; i++) k = this.wander(o.x + o.nx * k, this.unstretched(o.z + o.nz * k)) - s;
+    return [o.x + o.nx * k, this.unstretched(o.z + o.nz * k)];
   }
 
   /** Spots along the coast `s` in from it, `step` apart: for stones, reeds and driftwood. */
@@ -191,8 +228,8 @@ export class Island {
   }
 
   /**
-   * The ground's mesh: the flat inside (one sheet, with a hole for the pond), the pond's bowl on a fine grid, and
-   * the shore as rings that follow the coast. `shore` on each vertex says how far in it is.
+   * The ground's mesh: the flat inside (one sheet, with a hole for each pond), the ponds' bowls on a fine grid, and the
+   * shore as rings that follow the coast. `shore` on each vertex says how far in it is.
    */
   geometry(): THREE.BufferGeometry {
     const pos: number[] = [];
@@ -231,13 +268,15 @@ export class Island {
     const first = pos.length / 3;
     const pts = rings.map((s) => outline.map((o) => this.along(o, s)));
     rings.forEach((s, r) => {
-      pts[r]!.forEach(([x, z], i) => {
-        const o = outline[i]!;
+      for (const [x, z] of pts[r]!) {
         const e = 0.12;
-        const lean = (Island.fall(s - e) - Island.fall(s + e)) / (2 * e);
-        const l = Math.hypot(lean, 1);
-        put(x, Island.fall(s), z, s, [(-o.nx * lean) / l, 1 / l, (-o.nz * lean) / l]);
-      });
+        const [dx, dz] = [
+          (Island.fall(this.shore(x + e, z)) - Island.fall(this.shore(x - e, z))) / (2 * e),
+          (Island.fall(this.shore(x, z + e)) - Island.fall(this.shore(x, z - e))) / (2 * e),
+        ];
+        const l = Math.hypot(dx, 1, dz);
+        put(x, Island.fall(s), z, s, [-dx / l, 1 / l, -dz / l]);
+      }
     });
     for (let r = 0; r < rings.length - 1; r++)
       for (let i = 0; i < n; i++) {
@@ -245,30 +284,26 @@ export class Island {
         const b = first + r * n + ((i + 1) % n);
         index.push(a, b, a + n, b, b + n, a + n);
       }
-    // The inside, up to the first ring, round the pond's box.
-    const box = this.pondBox();
-    const hasPond = box.x < 1e5;
+    // The inside, up to the first ring, round the ponds' boxes.
     const contour = pts[0]!.map(([x, z]) => new THREE.Vector2(x, z));
-    const hole = hasPond
-      ? [
-          new THREE.Vector2(box.x, box.y),
-          new THREE.Vector2(box.x, box.w),
-          new THREE.Vector2(box.z, box.w),
-          new THREE.Vector2(box.z, box.y),
-        ]
-      : null;
-    const all = hole ? [...contour, ...hole] : contour;
+    const holes = this.ponds.map(({ box }) => [
+      new THREE.Vector2(box.x, box.y),
+      new THREE.Vector2(box.x, box.w),
+      new THREE.Vector2(box.z, box.w),
+      new THREE.Vector2(box.z, box.y),
+    ]);
+    const all = [...contour, ...holes.flat()];
     const base = pos.length / 3;
     for (const p of all) put(p.x, 0, p.y, 9);
-    for (const f of THREE.ShapeUtils.triangulateShape(contour, hole ? [hole] : [])) {
+    for (const f of THREE.ShapeUtils.triangulateShape(contour, holes)) {
       const [a, b, c] = f as [number, number, number];
       const [A, B, C] = [all[a]!, all[b]!, all[c]!];
       const up = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x) < 0;
       index.push(base + a, base + (up ? b : c), base + (up ? c : b));
     }
-    // The pond's bowl.
-    if (hasPond) {
-      const fine = 8;
+    // The ponds' bowls: a lake needs no finer a grid than its banks do.
+    for (const { box, tiles } of this.ponds) {
+      const fine = tiles.length > LAKE ? 5 : 8;
       const [w, d] = [(box.z - box.x) * fine, (box.w - box.y) * fine];
       const start = pos.length / 3;
       const e = 0.06;
@@ -296,10 +331,26 @@ export class Island {
   }
 }
 
-/** What a tile is to the shader: 0 is soft ground (lawn or path, told apart by the mask). */
-const KIND: Partial<Record<Surface, number>> = { plaza: 1, street: 2, bed: 3, jetty: 4, water: 5 };
-/** Texels to a tile in the mask. */
-const FINE = 8;
+/** What a tile is to the shader: 0 is soft ground (lawn, path or beach, told apart by the mask and the shore). */
+const KIND: Partial<Record<Surface, number>> = {
+  plaza: 1,
+  street: 2,
+  bed: 3,
+  jetty: 4,
+  water: 5,
+  road: 6,
+  pavement: 7,
+};
+/** What is sand to the mask: the harbour's boards lie over it, and it runs on under the sea. */
+const SANDY = new Set<Surface>(["sand", "planks", "sea"]);
+/** What a path runs up to at its full width, and no blade grows on. */
+const HARD = new Set<Surface>(["plaza", "street", "jetty", "road", "pavement"]);
+/** Texels to a tile in the mask, a power of two. */
+const FINE_BITS = 3;
+const FINE = 1 << FINE_BITS;
+
+/** How much smaller the streets' setts are than the field stones of the same sheet. */
+const SETT_SCALE = 1.45;
 
 /** The lawns' colours on the day, linear: lush, sunny, dry, and how much is clover. */
 export interface LawnTones {
@@ -477,16 +528,40 @@ const GROUND_COLOR = /* glsl */ `
     vec4 s;
     float lay = -1.0;
     float amount = 0.0;
+    float scale = 1.0;
     if (kind == 1) {
       c = plazaTone(gp, tile, px, fine.ga, gLean, gGloss);
       // Dust and moss in the low spots.
       c *= 0.93 + 0.14 * broad.r + (near.a - 0.5) * 0.10 + (fine.g - 0.5) * 0.10;
       c = mix(c, c * vec3(0.72, 0.86, 0.58), smoothstep(0.66, 0.92, near.a * 0.7 + broad.g * 0.3) * 0.34);
     } else if (kind == 2) {
-      s = surfaceOf(gp, ${LAYER.cobble}.0, gpx, gpy);
+      // Setts, small. From across the town every joint of them at full strength would flicker: they fade to one tone.
+      scale = ${SETT_SCALE.toFixed(2)};
+      s = surfaceOf(gp * scale, ${LAYER.cobble}.0, gpx * scale, gpy * scale);
+      float far = smoothstep(0.005, 0.018, px);
       lay = ${LAYER.cobble}.0;
-      amount = 1.15;
-      c = vec3(0.475, 0.435, 0.385) * s.rgb * (0.88 + 0.24 * broad.r);
+      amount = mix(0.8, 0.2, far);
+      c = vec3(0.475, 0.435, 0.385) * mix(vec3(0.94), s.rgb, mix(0.62, 0.16, far)) * (0.88 + 0.24 * broad.r);
+    } else if (kind == 6) {
+      // Asphalt, patched and worn.
+      s = surfaceOf(gp, ${LAYER.gravel}.0, gpx, gpy);
+      lay = ${LAYER.gravel}.0;
+      amount = 0.35;
+      c = vec3(0.115, 0.118, 0.128) * mix(vec3(1.0), s.rgb, 0.55) * (0.88 + 0.26 * broad.r);
+    } else if (kind == 7) {
+      // Flagstones, with a kerb of granite along the road.
+      vec2 f = fract(gp);
+      float edge = 9.0;
+      vec2 run = vec2(0.0);
+      for (int i = 0; i < 4; i++) {
+        vec2 d = i == 0 ? vec2(-1.0, 0.0) : i == 1 ? vec2(1.0, 0.0) : i == 2 ? vec2(0.0, -1.0) : vec2(0.0, 1.0);
+        float e = i == 0 ? f.x : i == 1 ? 1.0 - f.x : i == 2 ? f.y : 1.0 - f.y;
+        if (e > 0.16 || kindAt(tile + d) != 6) continue;
+        if (e < edge) { edge = e; run = i < 2 ? vec2(gp.y, e) : vec2(gp.x, e); }
+      }
+      if (edge < 0.16) c = pave(course(run, vec2(0.8, 0.16), 0.0), vec3(0.62, 0.60, 0.56), vec3(0.2, 0.19, 0.17), 0.02, 0.12, px, fine.ga, gLean, gGloss);
+      else c = pave(course(gp, vec2(0.5, 0.5), 0.5), vec3(0.50, 0.475, 0.43), vec3(0.24, 0.22, 0.19), 0.022, 0.16, px, fine.ga, gLean, gGloss);
+      c *= 0.92 + 0.16 * broad.r;
     } else if (kind == 3) {
       s = surfaceOf(gp, ${LAYER.soil}.0, gpx, gpy);
       lay = ${LAYER.soil}.0;
@@ -547,9 +622,10 @@ const GROUND_COLOR = /* glsl */ `
         if (down > 0.5) { lay = ${LAYER.gravel}.0; s = bed; amount = 0.9; }
       }
       // The beach.
-      if (vShore < 4.0) {
+      if (vShore < 4.0 || mask.g > 0.02) {
         vec4 sand = surfaceOf(gp, ${LAYER.sand}.0, gpx, gpy);
         float beach = smoothstep(${(TURF_ENDS + 0.12).toFixed(2)}, ${(TURF_ENDS - 0.12).toFixed(2)}, vShore + wander * 0.9 + (s.a - 0.5) * 0.5);
+        beach = max(beach, smoothstep(0.40, 0.56, mask.g + wander * 0.4 + (s.a - 0.5) * 0.2));
         vec3 tone = vec3(0.80, 0.665, 0.455) * sand.rgb * (0.90 + 0.18 * broad.r);
         // Weed and foam left in a line by the last tide, wet sand below it.
         float clump = smoothstep(0.50, 0.72, near.a) * smoothstep(0.42, 0.62, fine.g);
@@ -566,6 +642,9 @@ const GROUND_COLOR = /* glsl */ `
       float grain = dappleHash(vec3(floor(gp * 22.0), 3.0));
       float lies = kind == 1 ? 0.30 + 0.75 * smoothstep(0.50, 0.80, near.r * 0.6 + broad.a * 0.4)
         : kind == 2 ? 0.42 + 0.7 * smoothstep(0.45, 0.75, near.a)
+        // Ploughed and salted, slush along the middle; and swept to one side.
+        : kind == 6 ? 0.10 + 0.55 * smoothstep(0.56, 0.82, near.r * 0.6 + broad.a * 0.4)
+        : kind == 7 ? 0.36 + 0.7 * smoothstep(0.48, 0.78, near.r * 0.6 + broad.a * 0.4)
         : 1.0 - smoothstep(0.42, 0.85, mask.r + wander * 0.5) * (0.72 - 0.75 * smoothstep(0.45, 0.72, near.r));
       if (vShore < 1.5) lies *= smoothstep(0.75, 1.5, vShore);
       float cover = clamp(lies + (fine.g - 0.5) * 0.35, 0.0, 0.98) * uSnowE;
@@ -578,7 +657,7 @@ const GROUND_COLOR = /* glsl */ `
       float hz = driftAt(gp + vec2(0.0, 0.22), gpx, gpy);
       gLean = mix(gLean, -vec2(hx - h0, hz - h0) * 2.6, cover);
     }
-    if (lay >= 0.0) gLean -= surfaceLean(gp, lay, s.a, gpx, gpy) * amount * 2.6 * smoothstep(0.11, 0.03, px);
+    if (lay >= 0.0) gLean -= surfaceLean(gp * scale, lay, s.a, gpx * scale, gpy * scale) * amount * 2.6 * smoothstep(0.11, 0.03, px);
     diffuseColor.rgb = c;
   }`;
 
@@ -606,7 +685,7 @@ export interface Land {
   mesh: THREE.Mesh;
   /** Bare, damp ground under a tree or a house: the grass thins out there. */
   shade: (x: number, z: number, r: number) => void;
-  /** The ground's own mask, 0 to 1: how much of it is path, and how shaded it is. */
+  /** The ground's own mask, 0 to 1: how much of it is path, stone or sand, where no grass grows, and how shaded it is. */
   pathAt: (x: number, z: number) => number;
   shadeAt: (x: number, z: number) => number;
 }
@@ -620,40 +699,46 @@ export function terrain(island: Island): Land {
   TERRAIN.uLitter.value.w = bakedLook(look).litter;
 
   const kinds = new Uint8Array(W * D);
-  const path = new Float32Array(W * D);
+  // How much of a tile is path, or as hard as one, and how much is sand.
+  const path = new Uint8Array(W * D);
+  const sand = new Uint8Array(W * D);
   for (let j = 0; j < D; j++)
     for (let i = 0; i < W; i++) {
       const s = surfaceAt(map, i - MARGIN + map.x0, j - MARGIN + map.y0);
       kinds[j * W + i] = KIND[s] ?? 0;
-      path[j * W + i] = s === "path" ? 1 : 0;
+      path[j * W + i] = s === "path" || HARD.has(s) ? 1 : 0;
+      sand[j * W + i] = SANDY.has(s) ? 1 : 0;
     }
   const kindTex = new THREE.DataTexture(kinds, W, D, THREE.RedFormat);
   kindTex.needsUpdate = true;
-  // The mask: how much of the ground round each point is path (a small blur, so corners round off), and shade.
+  // The mask: how much of the ground round each point is path, and sand (a small blur, so corners round off), and shade.
   const [w, d] = [W * FINE, D * FINE];
   const data = new Uint8Array(w * d * 4);
-  const pathAt = (x: number, z: number): number => {
-    const i = Math.floor(x);
-    const j = Math.floor(z);
-    if (i < 0 || j < 0 || i >= W || j >= D) return 0;
-    // Paving next door counts: a path runs up to it at its full width.
-    return kinds[j * W + i] === 1 || kinds[j * W + i] === 2 || kinds[j * W + i] === 4 ? 1 : path[j * W + i]!;
-  };
-  // Blurred along the rows, then down the columns.
-  const rows = new Float32Array(w * d);
+  // Two texels either way.
   const REACH = 2;
-  for (let y = 0; y < d; y++)
-    for (let x = 0; x < w; x++) {
-      let sum = 0;
-      for (let a = -REACH; a <= REACH; a++) sum += pathAt((x + a + 0.5) / FINE, (y + 0.5) / FINE);
-      rows[y * w + x] = sum;
+  const rows = new Float32Array(w * d);
+  [path, sand].forEach((share, channel) => {
+    // Blurred along the rows, then down the columns. Past the edge it is as at the edge. The rows of a tile are alike.
+    for (let j = 0; j < D; j++) {
+      const from = j * FINE * w;
+      for (let x = 0; x < w; x++) {
+        let sum = 0;
+        for (let a = -REACH; a <= REACH; a++)
+          sum += share[j * W + Math.min(W - 1, Math.max(0, (x + a) >> FINE_BITS))]!;
+        rows[from + x] = sum;
+      }
+      for (let y = 1; y < FINE; y++) rows.copyWithin(from + y * w, from, from + w);
     }
-  for (let y = 0; y < d; y++)
-    for (let x = 0; x < w; x++) {
-      let sum = 0;
-      for (let b = -REACH; b <= REACH; b++) sum += rows[Math.min(d - 1, Math.max(0, y + b)) * w + x]!;
-      data[(y * w + x) * 4] = Math.round((sum / (REACH * 2 + 1) ** 2) * 255);
+    const full = 255 / (REACH * 2 + 1) ** 2;
+    const at = (y: number) => Math.min(d - 1, Math.max(0, y)) * w;
+    for (let y = 0; y < d; y++) {
+      const [a, b, c, e, f] = [at(y - 2), at(y - 1), at(y), at(y + 1), at(y + 2)];
+      for (let x = 0; x < w; x++) {
+        const sum = rows[a + x]! + rows[b + x]! + rows[c + x]! + rows[e + x]! + rows[f + x]!;
+        if (sum) data[(y * w + x) * 4 + channel] = Math.round(sum * full);
+      }
     }
+  });
   const mask = new THREE.DataTexture(data, w, d);
   mask.magFilter = mask.minFilter = THREE.LinearFilter;
   mask.needsUpdate = true;
@@ -707,10 +792,13 @@ export function terrain(island: Island): Land {
     kindTex.dispose();
     mask.dispose();
   };
+  // Past the edge it is as at the edge: the beach goes on.
   const read = (channel: number) => (x: number, z: number) => {
-    const [i, j] = [Math.floor(x * FINE), Math.floor(z * FINE)];
-    return i < 0 || j < 0 || i >= w || j >= d ? 0 : data[(j * w + i) * 4 + channel]! / 255;
+    const i = Math.min(w - 1, Math.max(0, Math.floor(x * FINE)));
+    const j = Math.min(d - 1, Math.max(0, Math.floor(z * FINE)));
+    return data[(j * w + i) * 4 + channel]! / 255;
   };
+  const [pathShare, sandShare] = [read(0), read(1)];
   const shade = (x: number, z: number, r: number) => {
     const [x0, x1] = [Math.max(0, Math.floor((x - r) * FINE)), Math.min(w - 1, Math.ceil((x + r) * FINE))];
     const [y0, y1] = [Math.max(0, Math.floor((z - r) * FINE)), Math.min(d - 1, Math.ceil((z + r) * FINE))];
@@ -722,5 +810,5 @@ export function terrain(island: Island): Land {
       }
     mask.needsUpdate = true;
   };
-  return { mesh, shade, pathAt: read(0), shadeAt: read(3) };
+  return { mesh, shade, pathAt: (x, z) => Math.max(pathShare(x, z), sandShare(x, z)), shadeAt: read(3) };
 }
