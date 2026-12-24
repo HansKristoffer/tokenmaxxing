@@ -11,7 +11,65 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A push to main whose files are exactly what its PR passed CI with needs no second run. Any doubt (a
+  # direct push, other files, no green PR run, a failed lookup) leaves the output empty: everything runs.
+  # `desktop` is stricter: PRs can only restore a Rust cache that main saved, so that job also runs
+  # when src-tauri changed or main has no cache left.
+  already-tested:
+    name: Already tested on the PR
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+      desktop: ${{ steps.check.outputs.desktop }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY"
+
+          tested() {
+            local head tree head_tree runs
+            head=$(gh api "$api/commits/$SHA/pulls" --jq \
+              '.[] | select(.merged_at and .merge_commit_sha == env.SHA) | .head.sha') || return 1
+            [ -n "$head" ] || { echo "No merged PR for this commit."; return 1; }
+            tree=$(gh api "$api/git/commits/$SHA" --jq .tree.sha) || return 1
+            head_tree=$(gh api "$api/git/commits/$head" --jq .tree.sha) || return 1
+            [ "$tree" = "$head_tree" ] || { echo "main differs from the PR's head."; return 1; }
+            runs=$(gh api "$api/actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=$head" \
+              --jq .total_count) || return 1
+            [ "$runs" -gt 0 ] || { echo "CI never passed on the PR's head."; return 1; }
+          }
+
+          rust_cache_is_current() {
+            local untouched caches
+            # compare lists at most 300 files, so a full list counts as changed.
+            untouched=$(gh api "$api/compare/$BEFORE...$SHA" --jq \
+              '[.files[].filename] | length < 300 and all(startswith("app/desktop/src-tauri/") | not)') || return 1
+            [ "$untouched" = true ] || { echo "src-tauri changed."; return 1; }
+            caches=$(gh api "$api/actions/caches?ref=refs/heads/main&key=v0-rust-desktop-" --jq .total_count) || return 1
+            [ "$caches" -gt 0 ] || { echo "main has no Rust cache."; return 1; }
+          }
+
+          if tested; then
+            echo "tested=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::This exact tree already passed CI on its PR, so the tests are skipped."
+            if rust_cache_is_current; then echo "desktop=true" >> "$GITHUB_OUTPUT"; fi
+          else
+            echo "Running everything."
+          fi
+
   ts:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +93,8 @@ jobs:
 
   # What Railway builds and deploys on a merge: the compiled server has to build, start and answer.
   image:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +106,8 @@ jobs:
             { docker logs server; exit 1; }
 
   desktop:
+    needs: already-tested
+    if: ${{ !cancelled() && needs.already-tested.outputs.desktop != 'true' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
