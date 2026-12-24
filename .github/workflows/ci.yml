@@ -45,8 +45,12 @@ jobs:
             curl -sf -o /dev/null http://127.0.0.1:8787/play ||
             { docker logs server; exit 1; }
 
-  desktop:
+  # Linting and testing compile the app separately and share nothing, so each gets a Mac. Neither keeps debug
+  # info: it is most of the build cache, and a panic still names its file and line.
+  desktop-lint:
     runs-on: macos-15
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -59,16 +63,34 @@ jobs:
         with:
           workspaces: app/desktop/src-tauri
       - run: bun install --frozen-lockfile --ignore-scripts
-      # Regenerates the protocol fixture from the TS types; the Rust side must decode it (cargo test).
-      - run: bun test app/helper/test/protocol.test.ts app/helper/test/platform-paths.test.ts
-      - run: git diff --exit-code app/desktop/src-tauri/tests/fixtures
       # The build checks the sidecar exists.
       - run: bun app/desktop/scripts/helper.ts
       - working-directory: app/desktop/src-tauri
         run: |
           cargo fmt --check
           cargo clippy --all-targets -- -D warnings
-          cargo test
+
+  desktop-test:
+    runs-on: macos-15
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/desktop/src-tauri
+      - run: bun install --frozen-lockfile --ignore-scripts
+      # Regenerates the protocol fixture from the TS types; the Rust side must decode it (cargo test).
+      - run: bun test app/helper/test/protocol.test.ts app/helper/test/platform-paths.test.ts
+      - run: git diff --exit-code app/desktop/src-tauri/tests/fixtures
+      # The build checks the sidecar exists.
+      - run: bun app/desktop/scripts/helper.ts
+      - run: cargo test
+        working-directory: app/desktop/src-tauri
 
   pr-title:
     if: github.event_name == 'pull_request'
