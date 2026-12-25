@@ -31,8 +31,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export function audio(): AudioContext | null {
   if (ctx) return ctx;
   const Ctor =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    window.AudioContext ?? (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   ctx = new Ctor();
   master = ctx.createGain();

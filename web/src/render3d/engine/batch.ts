@@ -73,8 +73,7 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
   const candidates = all.filter((m) => {
     if (Array.isArray(m.material) || (m.material as THREE.Material).transparent) return false;
     const isInstancedOrSkinned =
-      (m as unknown as THREE.InstancedMesh).isInstancedMesh ||
-      (m as unknown as THREE.SkinnedMesh).isSkinnedMesh;
+      (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh;
     if (isInstancedOrSkinned) return false;
     if (m.userData.nopick || m.userData.nobatch || keep(m) || kept(m, root)) return false;
     // A mirrored mesh (negative determinant) would turn its faces inside out when merged.

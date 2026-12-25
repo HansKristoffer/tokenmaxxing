@@ -83,7 +83,7 @@ test("the layer puts a card on each listing and a marker on each free slot, and 
   }));
   const frame = {
     camera: { getWorldDirection: (v: import("three").Vector3) => v.set(-0.6, -0.5, -0.6) },
-  } as unknown as Parameters<typeof layer.update>[0];
+  } as Parameters<typeof layer.update>[0];
   const cards = () => layer.group.children.filter((c) => c.name.startsWith("market-slot-"));
 
   // Nothing known yet: nothing drawn, not even markers.

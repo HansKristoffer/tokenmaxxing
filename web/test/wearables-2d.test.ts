@@ -65,7 +65,7 @@ function worn(look: Look, view: View, pose: Pose, layer: Layer): Grid[] {
   const lay = (l: Look) => {
     const out: Grid[] = [];
     const pen = { grid: (rows: readonly string[], pal: Palette) => void out.push({ rows, pal }) };
-    drawWardrobe(pen as unknown as Pen, l, view, pose, layer, SKIN, false);
+    drawWardrobe(pen as Pen, l, view, pose, layer, SKIN, false);
     return out;
   };
   const bare = new Set(lay(BARE).map((g) => g.rows));
@@ -223,7 +223,7 @@ describe("auras", () => {
     for (const item of of("aura")) {
       const frames: string[] = [];
       for (let f = 0; f < 8; f++) {
-        const c = caseAuraFrame(item.index, f * CA_MS) as unknown as RecordedCanvas | null;
+        const c = caseAuraFrame(item.index, f * CA_MS) as RecordedCanvas | null;
         expect(c, `${item.name}: frame ${f}`).not.toBeNull();
         expect([c!.width, c!.height]).toEqual([CA_W, CA_H]);
         if (!SPILLS.has(item.name))

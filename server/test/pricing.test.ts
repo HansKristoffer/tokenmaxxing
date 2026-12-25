@@ -272,7 +272,7 @@ describe("PricingCache.refreshFromUpstream", () => {
         }),
         { status: 200, headers: { "content-type": "application/json" } },
       );
-    }) as unknown as typeof fetch;
+    }) as typeof fetch;
 
     const cache = new PricingCache();
     const result = await cache.refreshFromUpstream();

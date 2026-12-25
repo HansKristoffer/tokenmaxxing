@@ -1036,7 +1036,6 @@ class Renderer3D implements Renderer {
     this.pipe.dispose();
     this.pipe.renderer.forceContextLoss();
     this.canvas.remove();
-    if ((window as unknown as { __r3d?: unknown }).__r3d === this)
-      delete (window as unknown as { __r3d?: unknown }).__r3d;
+    if ((window as { __r3d?: unknown }).__r3d === this) delete (window as { __r3d?: unknown }).__r3d;
   }
 }

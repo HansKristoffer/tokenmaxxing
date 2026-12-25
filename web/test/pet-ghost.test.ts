@@ -5,7 +5,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 test("taking a person's rig away takes their pet with it: no ghost pet is left standing in the room", async () => {
   installHeadlessGlobals();
   // The renderer imports the network layer, which builds its client from the page's origin.
-  Object.assign((globalThis as unknown as { location: object }).location, { origin: "http://localhost:1" });
+  Object.assign((globalThis as { location: object }).location, { origin: "http://localhost:1" });
   const { Entities } = await import("../src/render3d/people/entities.ts");
   const entities = new Entities({} as never);
   const person = new THREE.Group();

@@ -80,7 +80,7 @@ async function battle() {
     vars,
     state: kept.value,
     /** The context as player 1 calls with it. */
-    asPlayer: { ...ctx, conn: { id: "player" } } as unknown as Context,
+    asPlayer: { ...ctx, conn: { id: "player" } } as Context,
     controller,
     frames,
     writes: () => writes,

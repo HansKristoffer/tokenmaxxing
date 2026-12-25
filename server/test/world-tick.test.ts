@@ -187,7 +187,7 @@ test("many joins at once read the room's chat from SQLite once, and a line said 
     conn: { id: `conn-${id}`, send: () => {} },
     client: () => ({ town: { getOrCreate: () => ({ questEvent: async () => {} }) } }),
   });
-  const actions = world.config.actions as unknown as {
+  const actions = world.config.actions as {
     join: (c: object) => Promise<{ chat: { text: string }[] }>;
     say: (c: object, text: string) => Promise<void>;
   };

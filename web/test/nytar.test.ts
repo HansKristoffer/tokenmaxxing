@@ -52,7 +52,7 @@ test("the 3D props stand on their tiles, in a few meshes, and go when the theme 
   town.group.traverse((o) => {
     const m = o as THREE.Mesh;
     // The confetti is one instanced mesh, placed instance by instance.
-    if (!m.isMesh || !m.geometry || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
+    if (!m.isMesh || !m.geometry || (m as THREE.InstancedMesh).isInstancedMesh) return;
     meshes++;
     m.geometry.computeBoundingBox();
     box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);

@@ -48,7 +48,7 @@ function setup(
     look: LOOK,
     company: opts.company === undefined ? null : { id: 7, wallet: opts.company?.wallet ?? 0, stored: [] },
     application: null,
-  } as unknown as Me;
+  } as Me;
   const calls: string[] = [];
   const preview: (Look | null)[] = [];
   const decor: unknown[] = [];

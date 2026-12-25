@@ -51,7 +51,7 @@ function capyApi(pages: (Response | (() => Response))[]) {
     const next = pages.shift();
     if (!next) throw new Error(`unexpected request ${url}`);
     return typeof next === "function" ? next() : next;
-  }) as unknown as typeof fetch;
+  }) as typeof fetch;
   return { asked, auth, fetchImpl };
 }
 
