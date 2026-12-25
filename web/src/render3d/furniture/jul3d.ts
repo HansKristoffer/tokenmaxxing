@@ -451,16 +451,15 @@ const pebernodBowl = (): Model => {
   }
   // Glints on the sugar and a wisp of spice steam rising from the nuts.
   const glint = twinkleSet(4, "#a8825a", "#ffffff");
-  for (const [x, y, z] of [
+  const glints: [number, number, number][] = [
     [-0.12, 0.46, 0.1],
     [0.14, 0.41, 0.14],
     [0.08, 0.45, -0.12],
     [-0.16, 0.35, -0.1],
-  ] as const) {
-    // Each glint takes its material from its x position, so the four keep their own phase.
-    const phase = ((x * 10) | 0) & 3;
-    m.box([0.022, 0.022, 0.022], glint.mats[phase]!, [x, y, z], 0.001);
-  }
+  ];
+  glints.forEach((at, i) => {
+    m.box([0.022, 0.022, 0.022], glint.mats[i]!, at, 0.001);
+  });
   const puffs = [0, 1, 2, 3, 4].map((i) => {
     const b = m.box([0.05, 0.05, 0.05], gl(i % 2 ? "#fff4dc" : "#ffe0a8"), [0, 0.55, 0], 0.001);
     b.castShadow = b.receiveShadow = false;
@@ -805,19 +804,16 @@ const juleTree = (): Model => {
   topStar.box([0.4, 0.09, 0.07], starGlow.mats[1]!, [0, -0.045, 0], 0.002);
   topStar.box([0.09, 0.4, 0.07], starGlow.mats[1]!, [0, -0.2, 0], 0.002);
   for (const k of [-1, 1]) {
-    const d = topStar.box([0.08, 0.34, 0.06], starGlow.mats[0]!, [0, 0, 0], 0.002);
-    d.rotation.z = (k * Math.PI) / 4;
-    // Hang the bar below the star's centre, so each diagonal turns about its top end.
-    d.geometry = d.geometry.clone();
-    d.geometry.translate(0, -0.17, 0);
+    // The bar's middle is on the star's centre, so each diagonal turns about it.
+    const diagonal = topStar.part();
+    diagonal.rotation.z = (k * Math.PI) / 4;
+    diagonal.box([0.08, 0.34, 0.06], starGlow.mats[0]!, [0, -0.17, 0], 0.002);
   }
   const rays = tip.part([0, 2.2 - 1.3 - 0.045, -0.05]);
   for (const k of [0, 1, 2, 3]) {
-    const r = rays.box([0.05, 0.3, 0.015], gl(GOLD_L), [0, 0, 0], 0);
-    r.geometry = r.geometry.clone();
-    r.geometry.translate(0, 0.1, 0);
-    r.rotation.z = (k * Math.PI) / 2 + Math.PI / 4;
-    r.castShadow = false;
+    const ray = rays.part();
+    ray.rotation.z = (k * Math.PI) / 2 + Math.PI / 4;
+    ray.box([0.05, 0.3, 0.015], gl(GOLD_L), [0, 0.1, 0], 0).castShadow = false;
   }
   // Woven paper hearts hang from the tiers; flags on swags of string; paper cones in cream and red.
   // How deep the tree is at a height: the tiers narrow as they rise, and a heart hangs just outside them.

@@ -247,10 +247,9 @@ export function buildJulemarkedBox(open: boolean, register: Register): Model {
       f.box([0.07, 0.014, 0.014], mat, [0, -0.007, 0], 0.001);
       f.box([0.014, 0.07, 0.014], mat, [0, -0.035, 0], 0.001);
       for (const k of [-1, 1]) {
-        const d = f.box([0.014, 0.07, 0.014], mat, [0, 0, 0], 0.001);
-        d.geometry = d.geometry.clone();
-        d.geometry.translate(0, -0.035, 0);
-        d.rotation.z = (k * Math.PI) / 4;
+        const diagonal = f.part();
+        diagonal.rotation.z = (k * Math.PI) / 4;
+        diagonal.box([0.014, 0.07, 0.014], mat, [0, -0.035, 0], 0.001);
       }
       m.add(f);
       return f;
