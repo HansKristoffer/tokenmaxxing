@@ -589,7 +589,7 @@ const GROUND_NORMAL = /* glsl */ `#include <normal_fragment_maps>
     normal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
   }`;
 
-/** Shared by the ground and the grass of the town that is built: set each frame by `terrainFrame`. */
+/** Shared by the ground and the grass of the town that is built: `terrain` sets the colours, `grass3d.ts` the rest. */
 export const TERRAIN = {
   uLush: { value: new THREE.Color() },
   uSunny: { value: new THREE.Color() },

@@ -40,7 +40,7 @@ test("every festive NPC has a 2D sprite and a 3D model that stands on the floor"
     const npc = FESTIVE[id].npc;
     if (!npc) continue;
     expect(NPC_SPRITES[id], id).toBeFunction();
-    const model = NPC_MODELS[id]!(npc);
+    const model = NPC_MODELS[id]!();
     model.userData.tick?.(1.2);
     const box = new THREE.Box3().setFromObject(model);
     // Henning is built with the memorial, so his entry is empty.

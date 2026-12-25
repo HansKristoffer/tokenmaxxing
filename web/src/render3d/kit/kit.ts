@@ -431,6 +431,43 @@ export function canvasTexture(
   return t;
 }
 
+/** Letters `text` centred on (`x`, `y`), squeezed to fit `room`. What is lettered next is centred too. */
+export function centred(
+  g: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  font: string,
+  color: string,
+  room?: number,
+): void {
+  g.fillStyle = color;
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, x, y, room);
+}
+
+let softGlow: THREE.CanvasTexture | undefined;
+/** A soft round glow, white in the middle. One texture serves everything that glows, on the ground or in the air. */
+export function glowTexture(): THREE.CanvasTexture {
+  softGlow ??= canvasTexture(
+    64,
+    64,
+    (g) => {
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.4, "rgba(255,255,255,0.4)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    },
+    true,
+  );
+  softGlow.userData.shared = true;
+  return softGlow;
+}
+
 /** A small deterministic noise, so painted textures look the same every load. */
 export function seeded(seed: number): () => number {
   let s = seed >>> 0;

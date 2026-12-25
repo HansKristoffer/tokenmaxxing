@@ -1,6 +1,6 @@
 /**
- * The town outside, drawn from the same tile map as the 2D game (`data/town.ts`, a snapshot of
- * `core/src/maps.ts`): every tile character becomes ground or a prop, every `H` block a building (the
+ * The town outside, drawn from the same tile map as the 2D game (`data/town.ts` wraps
+ * `townMap` of `core/src/maps.ts`): every tile character becomes ground or a prop, every `H` block a building (the
  * Tavern at `I`, a company house at each `D`). Its doors are `TownDoor`s, for their signs and live boards.
  * World units are tiles: tile (tx, ty) covers x from `tx - x0 + MARGIN`, z from `ty - y0 + MARGIN`.
  */
@@ -103,13 +103,11 @@ import {
 import { boulder, campfire, logSeat, shelter, stoneWall, woodpile } from "./wild3d.ts";
 import { type Windmill, windmill } from "./windmill3d.ts";
 
-export { MARGIN };
-
 /** How thick the island's slab of soil is. */
 const SLAB_DEPTH = 1.5;
 
 interface TownDoor {
-  /** `inn`, `dungeon`, or `hq:<plot>`. */
+  /** `inn`, `dungeon`, `julemarked`, `hq:<plot>` or `shop:<id>`. */
   id: string;
   kind: "inn" | "hq" | "dungeon" | "shop" | "julemarked";
   label: string;
@@ -827,7 +825,7 @@ export function buildTown3d(
     }
     // Everything marked to grow, wherever it was put down (gardens and planters too), then the grass round it all.
     const plants = growPlants(g, season);
-    g.add(plants.group, sow(island, season, land.pathAt, land.shadeAt, footprints));
+    g.add(plants, sow(island, season, land.pathAt, land.shadeAt, footprints));
     const shoreline = coast(island);
     g.add(pondside(island, jetties, season.dormant), shoreline.still, shoreline.afloat);
   }

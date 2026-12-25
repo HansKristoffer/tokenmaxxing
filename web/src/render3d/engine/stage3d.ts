@@ -107,14 +107,8 @@ export class RoomStage {
     scene.add(this.hemi, sun, sun.target, view.group);
     view.lights?.(scene, this.hemi, sun);
     if (view.outdoors) {
-      const ref = { name: "Town", scene, sun, hemi: this.hemi, target: this.target };
       this.fx = new Fx(
-        {
-          stages: [ref],
-          town: ref,
-          current: () => "Town",
-          applyNight: (on) => view.night?.(on),
-        },
+        { scene, sun, hemi: this.hemi, target: this.target, applyNight: (on) => view.night?.(on) },
         { clock: skyNow, weather: weatherNow, light: lightAt, lampDim, festive: festiveNow },
       );
     } else {

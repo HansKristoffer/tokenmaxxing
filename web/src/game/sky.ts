@@ -2,6 +2,7 @@ import { festiveFog } from "@tokenmaxxing/core/festive.ts";
 import {
   copenhagenToMs,
   fogOf,
+  isRaining,
   type Light,
   lightAt,
   moonPhase,
@@ -364,7 +365,7 @@ export function drawWeather(
     g.fillRect(0, 0, w, h);
   }
 
-  const falls = weather.kind === "rain" || weather.kind === "drizzle" || weather.kind === "storm";
+  const falls = isRaining(weather.kind);
   const snows = weather.kind === "snow";
   if (falls || snows) {
     const want = Math.round(

@@ -618,11 +618,6 @@ export class LightField {
     return this.lit && this.lampA ? this.lampA.texture : NO_LAMPS;
   }
 
-  /** Lamps were added or taken away without the room's shape changing. */
-  relamp(): void {
-    this.lampsFor = -1;
-  }
-
   dispose(): void {
     unbindField();
     this.vis?.dispose();

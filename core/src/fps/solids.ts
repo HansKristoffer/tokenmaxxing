@@ -70,8 +70,8 @@ const NONE: readonly Solid[] = [];
 /** A building's own frame: `x` along its front, `z` out of it, from the middle of its front wall. */
 type Local = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, stuff: Stuff) => void;
 
-/** By tier, as `companyHouse` builds them: how wide, how deep, its storeys. */
-const HOUSES: readonly { w: number; d: number; floors: number }[] = [
+/** A company's house by tier: how wide, how deep, its storeys. The cellar (0) has none, and its own plan. */
+export const HOUSES: readonly { w: number; d: number; floors: number }[] = [
   { w: 0, d: 0, floors: 0 },
   { w: 3, d: 2.1, floors: 1 },
   { w: 5, d: 2.8, floors: 1 },

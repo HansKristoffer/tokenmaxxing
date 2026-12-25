@@ -7,7 +7,7 @@
 import type { GameMap } from "./maps.ts";
 import { worldClock } from "./range.ts";
 import type { Rarity } from "./rarity.ts";
-import type { WeatherKind } from "./sky.ts";
+import { isRaining, type WeatherKind } from "./sky.ts";
 import { clockMinutes } from "./street.ts";
 import { DIRS, type Facing } from "./world.ts";
 
@@ -22,8 +22,6 @@ export interface PondTime {
 /** Fish that only bite some of the time. */
 type When = "leet" | "notfound" | "midnight" | "friday" | "rain";
 
-const RAINY: readonly WeatherKind[] = ["drizzle", "rain", "storm"];
-
 /** Whether a fish that bites only `when` is biting at `t`. */
 export function biting(when: When, t: PondTime): boolean {
   switch (when) {
@@ -36,7 +34,7 @@ export function biting(when: When, t: PondTime): boolean {
     case "friday":
       return t.weekday === 5 && t.minute >= 16 * 60;
     case "rain":
-      return RAINY.includes(t.weather);
+      return isRaining(t.weather);
   }
 }
 

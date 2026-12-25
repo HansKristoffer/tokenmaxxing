@@ -1,5 +1,4 @@
 import { COSTUME_BASE } from "@tokenmaxxing/core/costumes.ts";
-import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import {
   midnightOf,
   NYTAR_CHAIR,
@@ -22,7 +21,7 @@ import {
 } from "../../game/nytar.ts";
 import { skyNow } from "../../game/sky.ts";
 
-import { mergeStill } from "../engine/merge3d.ts";
+import { mergeCentred } from "../engine/merge3d.ts";
 import { canvasTexture, glass, glow, Model } from "../kit/kit.ts";
 import { avatarFor } from "../people/gear3d.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
@@ -53,7 +52,7 @@ const LAMP_Y = 1.45;
 
 type ToWorld = (tx: number, ty: number) => [number, number];
 
-/** The hands of one dial: each turns about its pivot (set in `update`). */
+/** The hands of one dial: each turns about its pivot (set in `show`). */
 interface Hands {
   hour: THREE.Object3D;
   min: THREE.Object3D;
@@ -299,8 +298,7 @@ export class Nytar3d extends Seasonal<Built> {
     const { toWorld } = this;
     const root = new THREE.Group();
     const stills: Model[] = [];
-    // Each still piece stands in a holder at its place, itself at the holder's origin: the merge is done off the
-    // origin (the batching splits at multiples of 100), and the piece goes back to the holder's origin after.
+    // Each still piece stands in a holder at its place, itself at the holder's origin.
     const place = (m: Model, at: [number, number], scale = 1) => {
       const holder = new THREE.Group();
       holder.position.set(at[0], 0, at[1]);
@@ -326,12 +324,8 @@ export class Nytar3d extends Seasonal<Built> {
     lantern.cyl(0.14, 0.06, "#2b2433", [0, 1.66, 0], 0.01, 4).rotation.y = Math.PI / 4;
     lantern.box([0.24, 0.04, 0.24], "#2b2433", [0, 1.36, 0], 0.01);
     place(lantern, [npcAt[0] + 0.32, npcAt[1] + 0.42]);
-    for (const m of stills) {
-      m.position.set(50, 0, 50);
-      mergeStill(m);
-      m.position.set(0, 0, 0);
-    }
-    // Two bunches of balloons, which sway in `update`.
+    for (const m of stills) mergeCentred(m);
+    // Two bunches of balloons, which sway in `show`.
     const bunches = [
       balloons(["#f4c95d", "#ff5d73", "#5ee0ff"]),
       balloons(["#b18cff", "#fbf7ef", "#f4c95d"]),
@@ -355,10 +349,6 @@ export class Nytar3d extends Seasonal<Built> {
     flakes.setColorAt(0, this.tint.set("#ffffff"));
     flakes.count = 0;
     root.add(flakes);
-    root.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(root);
     return {
       hands,
@@ -436,7 +426,7 @@ export class Nytar3d extends Seasonal<Built> {
 }
 
 /** The registry entry (`NPC_MODELS.nytar`): Nattevagt Niels in a navy coat, the Midnight top hat, a gold scarf. */
-export function nytarNpcModel(_npc: FestiveNpc): THREE.Object3D {
+export function nytarNpcModel(): THREE.Object3D {
   const avatar = avatarFor({ style: 0, skin: 1, hair: 4, outfit: 5, hat: COSTUME_BASE + 56 });
   const root = new THREE.Group();
   root.add(avatar.root);

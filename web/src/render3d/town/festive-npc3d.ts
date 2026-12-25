@@ -18,7 +18,7 @@ import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
  * `pumpkins3d.ts` does, and `mergeStill` the still parts. Put `group.userData.tick = (t: number) => ...` on it for
  * an idle animation. With no entry, nothing is shown (the 2D sprite and the dialogue still work).
  */
-export type NpcModel = (npc: FestiveNpc) => THREE.Object3D;
+export type NpcModel = () => THREE.Object3D;
 
 export const NPC_MODELS: Partial<Record<FestiveId, NpcModel>> = {
   halloween: gerdaModel,
@@ -64,14 +64,10 @@ export class FestiveNpc3d extends Seasonal<{ id: FestiveId; npc: FestiveNpc; roo
   protected build(): { id: FestiveId; npc: FestiveNpc; root: THREE.Object3D } {
     const id = festiveNow()!.id;
     const npc = FESTIVE[id].npc!;
-    const root = NPC_MODELS[id]!(npc);
+    const root = NPC_MODELS[id]!();
     const [x, z] = this.toWorld(npc.x, npc.y);
     root.position.set(x, 0, z);
     root.rotation.y = TURN[npc.facing];
-    root.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(root);
     return { id, npc, root };
   }

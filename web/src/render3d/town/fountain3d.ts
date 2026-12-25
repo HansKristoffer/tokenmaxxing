@@ -193,7 +193,6 @@ export function turnedFountain(): Model {
     band.castShadow = band.receiveShadow = true;
     m.add(band);
   }
-  const own: THREE.Material[] = [];
   for (const p of POOLS) {
     const mat = flatMaterial({
       vertexShader: WATER_VERTEX,
@@ -201,7 +200,6 @@ export function turnedFountain(): Model {
       uniforms: { uPool: { value: new THREE.Vector4(p.r, p.ring, p.jets, 0) } },
       side: THREE.FrontSide,
     });
-    own.push(mat);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(p.r, 40).rotateX(-Math.PI / 2), mat);
     pool.position.y = p.y;
     pool.userData.live = true;
@@ -209,7 +207,6 @@ export function turnedFountain(): Model {
   }
   // The jets: from the lip of one bowl out into the next, each thread a few round.
   const fall = flatMaterial({ vertexShader: FALL_VERTEX, fragmentShader: FALL_FRAGMENT });
-  own.push(fall);
   const threads: THREE.BufferGeometry[] = [];
   /** Where each jet lands. */
   const ends: THREE.Vector3[] = [];
@@ -255,8 +252,5 @@ export function turnedFountain(): Model {
     }
     drops.instanceMatrix.needsUpdate = true;
   });
-  m.userData.onDispose = () => {
-    for (const x of own) x.dispose();
-  };
   return m;
 }

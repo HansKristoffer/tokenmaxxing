@@ -32,7 +32,6 @@ import {
   paintScreen,
   type ScreenFeed,
 } from "../kit/livescreen.ts";
-import { TABLE_ASSETS } from "../town/tables3d.ts";
 import { buildStairs } from "./exits3d.ts";
 import { type PokerModel, pokerChair, pokerTable3d } from "./poker3d.ts";
 import { Room, type Turn } from "./room.ts";
@@ -567,7 +566,6 @@ const BASEMENT_ASSETS: readonly Asset[] = [
   tile("♦", "Roulette table", 3, 2, rouletteTable3d),
   tile("x", "Stairs up", 1, 1, stairs(false)),
   { id: "stairs:down", name: "Stairs down", price: 0, w: 1, d: 1, build: stairs(true) },
-  ...TABLE_ASSETS,
 ];
 
 /** Dim lights for the basement scene: a low constant, point lights always on (cabinets, screens, neon). */

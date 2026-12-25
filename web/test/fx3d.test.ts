@@ -13,16 +13,15 @@ function sky(first: Weather) {
   let weather = first;
   let t = 1000;
   const scene = new THREE.Scene();
-  const stage = {
-    name: "Town",
-    scene,
-    sun: new THREE.DirectionalLight(),
-    hemi: new THREE.HemisphereLight(),
-    target: new THREE.Vector3(),
-  };
   const fx = new Fx(
-    { stages: [stage], town: stage, current: () => "Town", applyNight() {} },
-    { clock: () => NOON, weather: () => weather, light: lightAt },
+    {
+      scene,
+      sun: new THREE.DirectionalLight(),
+      hemi: new THREE.HemisphereLight(),
+      target: new THREE.Vector3(),
+      applyNight() {},
+    },
+    { clock: () => NOON, weather: () => weather, light: lightAt, lampDim: () => 1, festive: () => null },
   );
   const camera = new THREE.OrthographicCamera();
   fx.settle(t, camera);

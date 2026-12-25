@@ -479,12 +479,4 @@ export class Vx {
     const u = this.unit;
     return this.parent.box([w * u, h * u, d * u], paint, [(x + w / 2) * u, y * u, (z + d / 2) * u]);
   }
-
-  /** A box with its own pivot at its top-centre (for hanging, swaying things). */
-  hang(w: number, h: number, d: number, paint: Paint): VoxModel {
-    const u = this.unit;
-    const p = new VoxModel();
-    p.box([w * u, h * u, d * u], paint, [0, -h * u, 0]);
-    return p;
-  }
 }

@@ -180,7 +180,6 @@ export class TownLife {
   private readonly s = new THREE.Vector3();
   private readonly c = new THREE.Color();
   private readonly homes: (readonly [number, number])[];
-  private readonly own: { dispose(): void }[] = [];
 
   constructor(private readonly spots: LifeSpots) {
     this.group.name = "life";
@@ -199,9 +198,7 @@ export class TownLife {
         depth.defines = { LEAF_DEPTH: "" };
         mesh.customDepthMaterial = depth;
         mesh.castShadow = true;
-        this.own.push(depth);
       }
-      this.own.push(mat, mesh.geometry, mesh);
       this.group.add(mesh);
       return mesh;
     };
@@ -224,7 +221,6 @@ export class TownLife {
     this.fireflies.frustumCulled = false;
     this.fireflies.setColorAt(0, this.c.setRGB(1, 1, 1));
     this.group.add(this.fireflies);
-    this.own.push(glowMat, this.fireflies.geometry, this.fireflies);
     if (spots.chimneys.length) {
       const mat = flatMaterial({
         vertexShader: PUFF_VERTEX,
@@ -241,7 +237,6 @@ export class TownLife {
       this.puffs.frustumCulled = false;
       this.puffs.setColorAt(0, this.c.setRGB(1, 1, 1));
       this.group.add(this.puffs);
-      this.own.push(mat, this.puffs.geometry, this.puffs);
     }
     const rnd = seeded(31);
     this.homes = Array.from({ length: BUTTERFLIES }, () => {
@@ -344,10 +339,5 @@ export class TownLife {
       this.puffs.instanceMatrix.needsUpdate = true;
       this.puffs.instanceColor!.needsUpdate = true;
     }
-  }
-
-  dispose(): void {
-    for (const o of this.own) o.dispose();
-    this.group.removeFromParent();
   }
 }

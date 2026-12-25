@@ -86,12 +86,6 @@ export function onPropsNight(fn: (on: boolean) => void): () => void {
 export function setPropsNight(on: boolean): void {
   propsNight = on;
   for (const g of nightGlows) g.mesh.material = on ? g.night : g.day;
-  announceNight(on);
-}
-
-/** Tells the batches that it is night (or day) without swapping any prop. */
-function announceNight(on: boolean): void {
-  propsNight = on;
   for (const fn of nightListeners) fn(on);
 }
 
@@ -221,14 +215,6 @@ const nudge = (i: number): [number, number, number] => [
   ((i * 3) % 5) * 0.002,
   ((i * 2 + 1) % 7) * 0.002 - 0.006,
 ];
-
-/** A tree; `size` scales it. Canopies are clusters of balls, so they read as foliage, not a lollipop. */
-export function tree(kind: TreeKind, seed: number, size = 1): Model {
-  if (kind === "pine") return pine(seed, size);
-  const greens = CANOPY[kind];
-  const n = lobeCount(kind === "oak");
-  return broadleaf(kind === "oak", seed, size, (i) => greens[shadeOf(i, n)]!, false);
-}
 
 const lobeCount = (oak: boolean) => (oak ? 11 : 7);
 /**

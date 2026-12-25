@@ -172,10 +172,6 @@ export class HalloweenTown3d extends Seasonal<Built> {
       return { rig, i };
     });
 
-    root.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(root);
     return { bats, ghosts, cauldron };
   }

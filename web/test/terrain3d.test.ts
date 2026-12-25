@@ -61,14 +61,19 @@ test("every plant marked in a model is drawn once, where its marker stands", () 
     garden.add(p);
   }
   root.add(garden);
-  const { group, stand } = growPlants(root, seasonLook(pinnedDay("summer")!));
-  let drawn = 0;
+  const group = growPlants(root, seasonLook(pinnedDay("summer")!));
+  const at = new THREE.Matrix4();
+  const drawn: string[] = [];
   group.traverse((o) => {
-    if ((o as THREE.InstancedMesh).isInstancedMesh) drawn += (o as THREE.InstancedMesh).count;
+    const mesh = o as THREE.InstancedMesh;
+    if (!mesh.isInstancedMesh) return;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, at);
+      const p = new THREE.Vector3().setFromMatrixPosition(at);
+      drawn.push(`${p.x},${p.z}`);
+    }
   });
-  expect(drawn).toBe(5);
-  expect(stand.map((s) => s.x).sort((a, b) => a - b)).toEqual([10, 11, 12, 13, 14]);
-  expect(new Set(stand.map((s) => s.z))).toEqual(new Set([20]));
+  expect(drawn.sort()).toEqual(["10,20", "11,20", "12,20", "13,20", "14,20"]);
 });
 
 test("no grass grows on a path, in a building or on the paving", () => {

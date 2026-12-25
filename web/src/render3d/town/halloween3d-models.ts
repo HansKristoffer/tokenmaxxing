@@ -1,8 +1,7 @@
-import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import { CANDY_COLORS, type StoneKind } from "@tokenmaxxing/core/spooky.ts";
 import * as THREE from "three";
 import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, glass, glow, Model, painted } from "../kit/kit.ts";
+import { canvasTexture, glass, glow, glowTexture, Model, painted } from "../kit/kit.ts";
 
 /**
  * Halloween's 3D models (`halloween3d.ts`; the 2D sprites are `art/spooky.ts`), built with the Model kit in tiles
@@ -15,26 +14,6 @@ const CLOAK = "#4b2a78";
 const CLOAK_DARK = "#2a1646";
 const ORANGE = "#e8772a";
 const ECTO = "#7CFC5A";
-
-/** A soft round glow texture, white in the middle. One texture serves everything that glows, on the ground or in the air. */
-let blob: THREE.CanvasTexture | undefined;
-export function glowTexture(): THREE.CanvasTexture {
-  blob ??= canvasTexture(
-    64,
-    64,
-    (g) => {
-      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grad.addColorStop(0, "rgba(255,255,255,1)");
-      grad.addColorStop(0.4, "rgba(255,255,255,0.4)");
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 64, 64);
-    },
-    true,
-  );
-  blob.userData.shared = true;
-  return blob;
-}
 
 /** A flat additive pool of light on the ground (lying down), or a glowing sprite-plane when stood up. */
 export function pool(color: string, size: number, opacity: number): THREE.Mesh {
@@ -295,7 +274,7 @@ export function cobwebMaterial(): THREE.MeshBasicMaterial {
  * Gerda, the gravekeeper: a hooded purple cloak with an orange hem, a wrinkly face, grey hair, and a crook with
  * a lantern that sways and flickers. Stands on y = 0 facing +z (`NPC_MODELS`, `festive-npc3d.ts`).
  */
-export function gerdaModel(_npc: FestiveNpc): THREE.Object3D {
+export function gerdaModel(): THREE.Object3D {
   const root = new Model();
   const body = new Model();
   body.cyl(0.43, 1.0, CLOAK, [0, 0, 0], 0.2, 14);

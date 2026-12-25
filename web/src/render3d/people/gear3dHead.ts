@@ -8,7 +8,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { glow, type Model, type Paint, tint, toon } from "../kit/kit.ts";
+import { canvasTexture, glow, type Model, type Paint, tint, toon } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
 import {
   boxBand,
@@ -188,14 +188,7 @@ export function sign(
   }
   const cw = Math.round(w * px);
   const ch = Math.round(h * px);
-  const c = document.createElement("canvas");
-  c.width = cw;
-  c.height = ch;
-  draw(c.getContext("2d")!, cw, ch);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+  const t = canvasTexture(cw, ch, (g) => draw(g, cw, ch));
   const material = lightIt
     ? new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4 })
     : new THREE.MeshToonMaterial({
@@ -1705,18 +1698,18 @@ function visor(
 }
 
 const gradientLens = (stops: [number, string][], w = 256, h = 64): THREE.Material => {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const g = c.getContext("2d")!;
-  const grd = g.createLinearGradient(0, 0, w, 0);
-  for (const [t, col] of stops) grd.addColorStop(t, col);
-  g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.ClampToEdgeWrapping;
-  return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 });
+  const map = canvasTexture(
+    w,
+    h,
+    (g) => {
+      const grd = g.createLinearGradient(0, 0, w, 0);
+      for (const [t, col] of stops) grd.addColorStop(t, col);
+      g.fillStyle = grd;
+      g.fillRect(0, 0, w, h);
+    },
+    true,
+  );
+  return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.92 });
 };
 
 function shades(m: Model, frame: string, lens: string, glint = true): void {

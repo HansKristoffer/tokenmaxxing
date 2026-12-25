@@ -162,7 +162,7 @@ export class GamesLayer {
     if (spot.kind === "table") {
       const [tx, ty] = propTiles(spot)[0]!;
       const [x, z] = this.toWorld(tx, ty);
-      const table = gameTable(game.game, false)();
+      const table = gameTable(game.game);
       table.position.set(x, 0, z);
       s.group.add(table);
       s.table = table;
@@ -331,7 +331,6 @@ export class GamesLayer {
   }
 
   dispose(): void {
-    for (const s of this.shown.values()) disposeObject(s.group);
     this.shown.clear();
     this.group.removeFromParent();
     disposeObject(this.group);

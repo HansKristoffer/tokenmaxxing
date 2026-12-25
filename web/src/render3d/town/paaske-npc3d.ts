@@ -1,4 +1,3 @@
-import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import type * as THREE from "three";
 import { liveModel, type Model } from "../kit/kit.ts";
 
@@ -47,7 +46,7 @@ function head(m: Model): Model {
   return h;
 }
 
-export function gudrun3d(_npc: FestiveNpc): THREE.Object3D {
+export function gudrun3d(): THREE.Object3D {
   const root = liveModel();
   const body = root.part();
   // Legs and boots.

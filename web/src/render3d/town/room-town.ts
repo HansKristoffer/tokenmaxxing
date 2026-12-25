@@ -1,4 +1,5 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
+import { isRaining } from "@tokenmaxxing/core/sky.ts";
 import { nextMilestone } from "@tokenmaxxing/core/stars.ts";
 import { STATUE_TILE } from "@tokenmaxxing/core/statue.ts";
 import { specialOn } from "@tokenmaxxing/core/tavern.ts";
@@ -15,6 +16,7 @@ import { ExitMarkers } from "../rooms/exit-markers.ts";
 import { type RoomCtx, type RoomView, registerRoom, type Sign } from "../rooms/rooms.ts";
 import { Fireworks3d } from "./fireworks3d.ts";
 import { plantsFrom, setLeafKeep } from "./foliage3d.ts";
+import { windOf } from "./fx3d.ts";
 import { GamesLayer } from "./games3d.ts";
 import { grassFor, grassFrom, pressGrass } from "./grass3d.ts";
 import { Graveyard3D } from "./graveyard3d.ts";
@@ -228,11 +230,8 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       if (life) {
         const w = weatherNow();
         const { look } = seasonLookNow();
-        const heading = (w.windDir * Math.PI) / 180;
-        const gust = Math.min(1, w.windMs / 10);
-        breeze.set(-Math.sin(heading) * gust * 2.5, Math.cos(heading) * gust * 1.2);
-        const wet = w.kind === "rain" || w.kind === "storm" || w.kind === "snow" || w.kind === "drizzle";
-        life.update(f.t, 1 - darknessNow(f.now), 1 - look.dormant, wet ? 0 : 1, breeze, f.calm);
+        const wet = isRaining(w.kind) || w.kind === "snow";
+        life.update(f.t, 1 - darknessNow(f.now), 1 - look.dormant, wet ? 0 : 1, windOf(w, breeze), f.calm);
       }
 
       const [x, z] = f.me ?? [width / 2, depth / 2];
@@ -256,10 +255,8 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     night: (on) => setPropsNight(on),
     dispose() {
       markers.dispose();
-      life?.dispose();
       for (const layer of layers) layer.dispose?.();
       statue.dispose();
-      fireworks.dispose();
       events.dispose();
       games.dispose();
       graveyard.dispose();

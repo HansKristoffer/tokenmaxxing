@@ -2,8 +2,8 @@ import { JULEBRYG, TRUCK, truckAt } from "@tokenmaxxing/core/jdag.ts";
 import * as THREE from "three";
 import { TRUCK_SIGN } from "../../game/jdag.ts";
 import { skyNow } from "../../game/sky.ts";
-import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, glow, Model } from "../kit/kit.ts";
+import { mergeCentred } from "../engine/merge3d.ts";
+import { canvasTexture, centred, glow, Model } from "../kit/kit.ts";
 import type { Sign } from "../rooms/rooms.ts";
 import type { LayerCtx } from "./seasonal3d.ts";
 
@@ -23,11 +23,7 @@ function nameplate(): THREE.MeshBasicMaterial {
     (g) => {
       g.fillStyle = RED;
       g.fillRect(0, 0, 256, 64);
-      g.fillStyle = CREAM;
-      g.font = "900 40px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(JULEBRYG.name.toUpperCase(), 128, 34);
+      centred(g, JULEBRYG.name.toUpperCase(), 128, 34, "900 40px system-ui, sans-serif", CREAM);
     },
     true,
   );
@@ -84,11 +80,7 @@ export class Truck3d {
     this.group.name = "jdag-truck";
     const model = truckModel();
     this.group.add(model);
-    // Merged where it all lies in one patch of floor (the batching splits at multiples of 100, 0 among them):
-    // the merged meshes are in the model's own space, so it goes back after.
-    model.position.set(50, 0, 50);
-    mergeStill(model);
-    model.position.set(0, 0, 0);
+    mergeCentred(model);
     this.group.traverse((o) => {
       o.userData.nopick = true;
     });
