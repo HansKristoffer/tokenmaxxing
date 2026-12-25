@@ -27,10 +27,13 @@ export type ProviderId = (typeof PROVIDERS)[number]["id"];
 
 export const providerOf = (id: ProviderId) => PROVIDERS.find((p) => p.id === id)!;
 
-/** A provider by its id or its name, however it's capitalised or spaced ("Z AI", "zai", "z-ai"). */
+/** A name without its capitals, spaces and punctuation: "Z AI" and "z-ai" are both "zai". */
+export const nameKey = (raw: string): string => raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** A provider by its id, its name or its OpenRouter id, however it's capitalised or spaced. */
 export function findProvider(raw: string) {
-  const key = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return PROVIDERS.find((p) => p.id === key || p.name.toLowerCase().replace(/[^a-z0-9]/g, "") === key);
+  const key = nameKey(raw);
+  return PROVIDERS.find((p) => [p.id, p.name, p.openrouter].some((name) => nameKey(name) === key));
 }
 
 /** Dollars per million tokens: in, out, and cached in. Null where OpenRouter doesn't list one. */
