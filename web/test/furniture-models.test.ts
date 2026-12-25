@@ -57,3 +57,12 @@ test("company chandelier uses the preview model and centres on a rotated footpri
   expect(box.max.y).toBeGreaterThan(2.5);
   expect(box.min.y).toBeGreaterThan(1);
 });
+
+test("a company's Library bookshelf is as wide in 3D as the tiles it takes", async () => {
+  const { buildHq } = await import("../src/render3d/rooms/hq3d.ts");
+  const { room } = buildHq({ placed: [{ ch: "Ξ", x: 19, y: 8 }] });
+  const placed = room.placed.find((p) => p.asset.id === "bookshelf-library")!;
+  const size = new THREE.Box3().setFromObject(placed.model).getSize(new THREE.Vector3());
+  expect(placed.asset.w).toBe(2);
+  expect(size.x).toBeGreaterThan(1.5);
+});

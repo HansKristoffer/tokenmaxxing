@@ -282,7 +282,6 @@ function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
   const passage = housePassage(ctx.map);
   const built = withTicks(() =>
     buildHq({
-      fleet: company?.deskFleet ?? 0,
       placed: placedIn(ctx.map),
       gap: passage ? [passage[0], PASSAGE_W] : undefined,
     }),
@@ -322,13 +321,13 @@ function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
       halls.facing(v);
     },
   };
-  const desks = new DeskSetups(ctx.map, hq.room.placed, INSET);
+  const desks = new DeskSetups(ctx.map, hq.room.placed, INSET, company?.deskFleet);
   return viewOf(id, ctx.map, skin, built.ticks, {
     extra: hq,
     keepers: new Set(),
     frame: (f) => {
       halls.player(f.me ? [f.me[0] - offset[0], f.me[1] - offset[1]] : null);
-      desks.update(f.now);
+      desks.update(f.now, f.t);
     },
   });
 }

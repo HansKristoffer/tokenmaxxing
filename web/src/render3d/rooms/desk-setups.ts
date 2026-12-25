@@ -3,6 +3,7 @@ import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { companyOfRoom } from "@tokenmaxxing/core/world.ts";
 import { world } from "../../game/world.ts";
 import { disposeObject } from "../engine/dispose.ts";
+import { withTicks } from "../kit/kit.ts";
 import { fleetDesk } from "./hq3d.ts";
 import type { Placed } from "./room.ts";
 
@@ -16,28 +17,56 @@ const LOOK_EVERY_MS = 250;
  * of the room's static batches (`live`) so their models can change.
  */
 export class DeskSetups {
-  private readonly desks: { x: number; y: number; model: Placed["model"]; tier: number; seed: number }[] = [];
+  private readonly desks: {
+    x: number;
+    y: number;
+    model: Placed["model"];
+    tier: number;
+    seed: number;
+    /** What moves the setup on it now: its scrolling screens and lights. */
+    ticks: ((t: number) => void)[];
+  }[] = [];
   private lastLookAt = -Infinity;
 
-  /** `inset` is what a room tile's (x, z) adds to be the map tile's: (1, 2) in a house, (1, 1) in an office. */
+  /**
+   * `inset` is what a room tile's (x, z) adds to be the map tile's: (1, 2) in a house, (1, 1) in an office. `fleet` is
+   * the house's desk tier when the world doesn't say.
+   */
   constructor(
     private readonly map: GameMap,
     placed: readonly Placed[],
     inset: readonly [number, number],
+    private readonly fleet?: number,
   ) {
     let seed = 3;
     for (const p of placed) {
       if (p.asset.id !== "desk" && p.asset.id !== "office-desk") continue;
       p.model.userData.live = true;
-      this.desks.push({ x: p.x + inset[0], y: p.z + inset[1], model: p.model, tier: -1, seed: seed++ });
+      this.desks.push({
+        x: p.x + inset[0],
+        y: p.z + inset[1],
+        model: p.model,
+        tier: -1,
+        seed: seed++,
+        ticks: [],
+      });
     }
+    this.look();
   }
 
-  update(nowMs: number): void {
-    if (!this.desks.length || nowMs - this.lastLookAt < LOOK_EVERY_MS) return;
-    this.lastLookAt = nowMs;
+  /** Once a frame: `nowMs` is the frame's time and `t` the same in seconds, as the room's ticks get it. */
+  update(nowMs: number, t: number): void {
+    if (nowMs - this.lastLookAt >= LOOK_EVERY_MS) {
+      this.lastLookAt = nowMs;
+      this.look();
+    }
+    for (const d of this.desks) for (const tick of d.ticks) tick(t);
+  }
 
-    const fleet = world.companies.get(companyOfRoom(world.room) ?? -1)?.deskFleet;
+  /** Puts on each desk the setup it should have now. */
+  private look(): void {
+    if (!this.desks.length) return;
+    const fleet = world.companies.get(companyOfRoom(world.room) ?? -1)?.deskFleet ?? this.fleet;
 
     // Map tile index -> the desk each working or sitting avatar has chosen.
     const seated = new Map<number, number | undefined>();
@@ -53,14 +82,15 @@ export class DeskSetups {
       if (tier === d.tier) continue;
 
       d.tier = tier;
-      const next = fleetDesk(tier, d.seed);
+      const next = withTicks(() => fleetDesk(tier, d.seed));
+      d.ticks = next.ticks;
 
       // Copies the children first: removing from `children` while looping over it skips every other one.
       for (const c of [...d.model.children]) {
         d.model.remove(c);
         disposeObject(c);
       }
-      for (const c of [...next.children]) d.model.add(c);
+      for (const c of [...next.value.children]) d.model.add(c);
     }
   }
 }

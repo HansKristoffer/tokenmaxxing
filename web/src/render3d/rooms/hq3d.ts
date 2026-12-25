@@ -77,6 +77,7 @@ export function fleetDesk(tier: number, seed = 1, base = true): Model {
   } else if (level === 3) {
     // One long curved screen, edge to edge.
     const tex = codeScreen(seed);
+    const thirds: THREE.Texture[] = [];
     model.box([0.07, 0.05, 0.09], C.metal, [0, top, -0.2]);
     model.box([0.025, 0.15, 0.025], C.metal, [0, top, -0.22]);
     for (const [i, x] of [-0.28, 0, 0.28].entries()) {
@@ -87,7 +88,15 @@ export function fleetDesk(tier: number, seed = 1, base = true): Model {
       map.repeat.set(1 / 3, 1);
       map.offset.set(i / 3, 0);
       map.needsUpdate = true;
+      thirds.push(map);
     }
+    // The code scrolls on `tex`; each third is a texture of its own and has to be told.
+    let drawn = tex.version;
+    ticks.push(() => {
+      if (tex.version === drawn) return;
+      drawn = tex.version;
+      for (const map of thirds) map.needsUpdate = true;
+    });
   } else {
     // The battlestation: three screens, a glowing tower with a rainbow, RGB under the keys.
     screen(model, 0, top, -0.2, 0.32, 0.24, seed);
@@ -381,11 +390,7 @@ const HQ_ASSETS: readonly Asset[] = [
 const ownAssets = new Map(HQ_ASSETS.map((a) => [a.id, a]));
 /** The asset for a 2D art name: `furniture.ts`'s piece if it has one, else this slice's. */
 function assetFor(art: string): Asset | undefined {
-  return (
-    assetById.get(art) ??
-    ownAssets.get(art) ??
-    (art === "bookshelf-library" ? assetById.get("bookshelf") : undefined)
-  );
+  return assetById.get(art) ?? ownAssets.get(art) ?? furnitureAsset(art);
 }
 
 /**
@@ -420,8 +425,6 @@ export function directoryBoard(): Model {
 }
 
 interface HqOptions {
-  /** The wallet's desk tier (`CompanyInfo.deskFleet`), 0 the laptop. */
-  fleet?: number;
   /**
    * The company's dropped pieces and posters, by map character and tile (`rot`: turned). None: the plain floor.
    */
@@ -473,16 +476,8 @@ export function buildHq(opts: HqOptions = {}): Hq {
   };
 
   // The base floor plan.
-  const fleet = Math.max(0, Math.min(opts.fleet ?? 0, DESKS.length - 1));
-  const deskAsset: Asset = {
-    id: "desk",
-    name: `${DESKS[fleet]!.name} desk`,
-    price: 0,
-    w: 1,
-    d: 1,
-    build: () => fleetDesk(fleet),
-  };
-  let deskSeed = 3;
+  // `DeskSetups` puts the desk and its screens on it, and changes them.
+  const deskAsset: Asset = { id: "desk", name: "Desk", price: 0, w: 1, d: 1, build: () => new Model() };
   const seen = new Set<string>();
   rows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
@@ -507,8 +502,7 @@ export function buildHq(opts: HqOptions = {}): Hq {
           break;
         case "d": {
           const [rx, rz] = tile(x, y);
-          const setup = fleetDesk(fleet, deskSeed++);
-          if (room.fits(deskAsset, rx, rz, 0)) room.place(deskAsset, rx, rz, 0, setup);
+          if (room.fits(deskAsset, rx, rz, 0)) room.place(deskAsset, rx, rz, 0);
           break;
         }
         case "c": {

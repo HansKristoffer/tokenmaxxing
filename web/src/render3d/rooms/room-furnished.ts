@@ -266,12 +266,11 @@ function buildFurnished(id: RoomId, ctx: RoomCtx): RoomView {
 
     // The owner's trophies are on the shelf: the real ones (the room is built again when they change).
     const owner = ownerOfOffice(id);
-    const placed = furnish(
-      room,
-      map,
-      inset,
-      owner === null ? {} : { U: () => trophyShelf(earnedBy(owner), true) },
-    );
+    const placed = furnish(room, map, inset, {
+      // `DeskSetups` puts the desk and its screens on it.
+      d: () => new Model(),
+      ...(owner === null ? {} : { U: () => trophyShelf(earnedBy(owner), true) }),
+    });
 
     // The way out, which `furnish` leaves to the room: the Office's door in its south wall, the common room's
     // stairs down. A door stands on its wall tile; stairs on the floor tile in front (the Room's wall is thin).
@@ -292,7 +291,7 @@ function buildFurnished(id: RoomId, ctx: RoomCtx): RoomView {
   return viewOf(id, map, skin, built.ticks, {
     extra: built.value,
     keepers: new Set(),
-    frame: (f) => desks.update(f.now),
+    frame: (f) => desks.update(f.now, f.t),
   });
 }
 
