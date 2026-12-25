@@ -210,18 +210,15 @@ export class GamesLayer {
       const key = JSON.stringify(lines);
       if (key === s.boardKey) return;
       s.boardKey = key;
-      if (!lines.length) {
-        s.board?.removeFromParent();
-        s.board = null;
-        return;
-      }
       const w = Math.max(2.6, game.spot.w * 0.95);
       const h = 0.32 * lines.length + 0.1;
-      if (!s.board || s.board.userData.rows !== lines.length || s.board.userData.w !== w) {
-        if (s.board) {
-          s.board.removeFromParent();
-          disposeObject(s.board);
-        }
+      if (s.board && (s.board.userData.rows !== lines.length || s.board.userData.w !== w)) {
+        s.board.removeFromParent();
+        disposeObject(s.board);
+        s.board = null;
+      }
+      if (!lines.length) return;
+      if (!s.board) {
         s.board = liveScreen<ScoreLine[]>(w, h, lines, paintScore, {
           px: 64,
           frame: "#e9b73d",

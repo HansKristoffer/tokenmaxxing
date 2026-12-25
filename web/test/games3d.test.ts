@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
+import type * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes } from "./support.ts";
 
@@ -104,4 +105,25 @@ test("an arena gets a desk for each player and a banner over it to click, with t
   layer.dispose();
   w.world.tableBubbles.clear();
   w.world.games.clear();
+});
+
+test("an arena's scoreboard is freed when its last row goes, and comes back with the next", () => {
+  w.world.games.clear();
+  w.world.games.set(1, arena(1));
+  const layer = new games.GamesLayer((x, y) => [x + 0.5, y + 0.5]);
+  layer.update(0);
+  const built = countMeshes(layer.group);
+  let freed = 0;
+  layer.group.traverse((o) => {
+    const { map } = ((o as THREE.Mesh).material ?? {}) as THREE.MeshBasicMaterial;
+    map?.addEventListener("dispose", () => freed++);
+  });
+  w.world.games.set(1, { ...arena(1), board: [] });
+  layer.update(0.1);
+  expect(countMeshes(layer.group)).toBeLessThan(built);
+  expect(freed).toBe(1);
+  w.world.games.set(1, arena(1));
+  layer.update(0.2);
+  expect(countMeshes(layer.group)).toBe(built);
+  layer.dispose();
 });
