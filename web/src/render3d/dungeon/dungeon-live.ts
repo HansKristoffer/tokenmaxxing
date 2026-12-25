@@ -3,7 +3,6 @@ import { compact, countdown } from "@tokenmaxxing/core/format.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
 import { lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { canSit } from "@tokenmaxxing/core/raid.ts";
 import type { Raiders } from "@tokenmaxxing/core/world.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import * as THREE from "three";
@@ -30,7 +29,7 @@ import {
   resting,
   weekOverText,
 } from "../../game/raidfx.ts";
-import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
+import { mySeat, raidPet, seated, sit, sitsAt, standUp } from "../../game/raidseat.ts";
 import { world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
@@ -109,11 +108,9 @@ interface Seated {
 interface Flight {
   news: LootNews;
   rarity: Rarity;
-  colour: THREE.Color;
   start: number;
   dx: number;
   root: THREE.Group;
-  model: Model | null;
   beam: THREE.Mesh;
   ring: THREE.Mesh;
   to: THREE.Vector3 | null;
@@ -142,6 +139,8 @@ export class DungeonLive {
   private readonly flying: Missile[] = [];
   private readonly burst: Spark[] = [];
   private readonly seated = new Map<number, Seated>();
+  /** Who gets to be drawn as a person (`layout`). */
+  private shown: ReadonlySet<number> = new Set();
   /** Somebody seated is still without their body or a minion (`build`). */
   private building = false;
   private crowd: ReturnType<typeof raidersNow> = null;
@@ -427,6 +426,7 @@ export class DungeonLive {
         this.caps.people,
       ).map((p) => p.id),
     );
+    this.shown = shown;
     let bots = 0;
     all.forEach((s, i) => {
       s.idx = i;
@@ -475,20 +475,14 @@ export class DungeonLive {
     if (this.screens.instanceColor) this.screens.instanceColor.needsUpdate = true;
   }
 
-  /** Builds up to a couple of people and minions a frame, so a crowd arriving doesn't stall one. */
+  /** Builds one person a frame, so a crowd arriving doesn't stall one. */
   private build(): void {
     if (!this.building) return;
     let budget = MAX_NEW_PER_FRAME;
-    const shown = new Set(
-      peopleShown(
-        [...this.seated.values()].map((s) => ({ id: s.raider.id, burn: s.raider.burn })),
-        this.caps.people,
-      ).map((p) => p.id),
-    );
     let bots = [...this.seated.values()].reduce((a, s) => a + s.bots.length, 0);
     for (const s of this.seated.values()) {
       if (budget <= 0) return;
-      if (!shown.has(s.raider.id)) continue;
+      if (!this.shown.has(s.raider.id)) continue;
       const x = s.seat[0] - this.map.x0 + 0.5;
       const z = s.seat[1] - this.map.y0 + 0.5;
       if (!s.avatar) {
@@ -697,11 +691,9 @@ export class DungeonLive {
       this.lootQueue.push({
         news: n,
         rarity,
-        colour,
         start: this.t + LOOT_DELAY_S + i * LOOT_STAGGER_S,
         dx: sideways,
         root,
-        model,
         beam,
         ring,
         to: null,
@@ -828,7 +820,6 @@ export class DungeonLive {
     this.shoot(dt, closed);
     this.flyShots();
     this.flyLoot();
-    // People and minions: the far half of a big crowd moves every other frame.
     // Yours isn't drawn while you sit in it: your own body is at the desk then (`Entities`).
     const sitting = new Set<number>();
     const takenTiles = new Set<number>();
@@ -982,9 +973,7 @@ export class DungeonLive {
   private prompt(): "" | "sit" | "stand" {
     if (seated()) return "stand";
     const seat = mySeat();
-    const me = world.avatars.get(world.selfId);
-    if (!seat || !me || !canSit(world.room, seat, me.state)) return "";
-    return Math.abs(me.x - seat[0]) + Math.abs(me.y - seat[1]) === 1 ? "sit" : "";
+    return seat && sitsAt(seat[0], seat[1]) ? "sit" : "";
   }
 
   dispose(): void {

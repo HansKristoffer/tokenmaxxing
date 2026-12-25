@@ -38,8 +38,6 @@ interface Plank {
   mesh: THREE.Mesh;
   home: THREE.Vector3;
   roll: number;
-  v: THREE.Vector3;
-  spin: number;
 }
 
 export class GateLive {
@@ -75,7 +73,7 @@ export class GateLive {
       mesh.castShadow = true;
       mesh.userData.nopick = true;
       this.boards.add(mesh);
-      this.planks.push({ mesh, home: mesh.position.clone(), roll, v: new THREE.Vector3(), spin: 0 });
+      this.planks.push({ mesh, home: mesh.position.clone(), roll });
     }
     const tapeTex = tapeTexture();
     const tape = new THREE.Mesh(
