@@ -1,9 +1,9 @@
 /**
  * Finding a way over the town: for the bots (`bots.ts`), and for a breakout's boss and its robots
- * (`breakout-sim.ts`), which are wider than a person. The town is a grid of cells, each open when a body that wide can stand at its middle, joined
- * to the next when it can walk straight across. A cell is a tile, and half one for something as wide as the boss,
- * which would otherwise miss every street whose middle runs along a tile's edge. A way is a field of distances from
- * where it leads, so whoever is after the same somebody shares one.
+ * (`breakout-sim.ts`), which are wider than a person. The town is a grid of cells, each open when a body that wide
+ * can stand at its middle, joined to the next when it can walk straight across. A cell is a tile, and half one for
+ * something as wide as the boss, which would otherwise miss every street whose middle runs along a tile's edge. A
+ * way is a field of distances from where it leads, so whoever is after the same somebody shares one.
  */
 import { isClear } from "./body.ts";
 import type { Solids } from "./solids.ts";
