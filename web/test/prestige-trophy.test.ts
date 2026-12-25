@@ -50,7 +50,6 @@ test("every 3D trophy builds, fits its footprint, stays small and animates", asy
     const meshes = countMeshes(model);
     expect(meshes).toBeGreaterThan(8);
     expect(meshes).toBeLessThan(400);
-    expect(asset.name).toBe(t.trophy.name);
     expect(asset.w).toBe(t.trophy.w);
   }
 });

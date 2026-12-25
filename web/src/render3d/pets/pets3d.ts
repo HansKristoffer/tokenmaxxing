@@ -455,8 +455,6 @@ function petBed(): Model {
 export const PETS_ASSETS: readonly Asset[] = [
   {
     id: "tile:Q",
-    name: "Pet bed",
-    price: 0,
     w: 1,
     d: 1,
     build: petBed,

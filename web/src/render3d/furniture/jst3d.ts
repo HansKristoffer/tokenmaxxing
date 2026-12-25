@@ -7,7 +7,7 @@
  * stands on the floor, reaches down to y = -0.95.
  */
 import { glow, Model, type Paint } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { type Asset, light } from "./furniture.ts";
 import { JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED } from "./jul3d.ts";
 
 const WOOD = "#a06a3c";
@@ -246,17 +246,10 @@ const presentStack = (): Model => {
   return m;
 };
 
-export const JST_ASSETS: readonly {
-  id: string;
-  name: string;
-  w: number;
-  d: number;
-  wall: boolean;
-  build: () => Model;
-}[] = [
-  { id: "jst-star", name: "Adventsstjerne", w: 1, d: 1, wall: true, build: adventStar },
-  { id: "jst-kalender", name: "Julekalender", w: 1, d: 1, wall: true, build: adventCalendar },
-  { id: "jst-nissedoer", name: "Nissedør", w: 1, d: 1, wall: true, build: nisseDoor },
-  { id: "jst-bordtree", name: "Bordjuletræ", w: 1, d: 1, wall: false, build: bordTree },
-  { id: "jst-gaver", name: "Gavestabel", w: 1, d: 1, wall: false, build: presentStack },
+export const JST_ASSETS: readonly (Asset & { wall: boolean })[] = [
+  { id: "jst-star", w: 1, d: 1, wall: true, build: adventStar },
+  { id: "jst-kalender", w: 1, d: 1, wall: true, build: adventCalendar },
+  { id: "jst-nissedoer", w: 1, d: 1, wall: true, build: nisseDoor },
+  { id: "jst-bordtree", w: 1, d: 1, wall: false, build: bordTree },
+  { id: "jst-gaver", w: 1, d: 1, wall: false, build: presentStack },
 ];

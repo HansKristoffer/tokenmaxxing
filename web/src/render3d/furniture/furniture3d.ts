@@ -7,8 +7,6 @@
  * `CEILING_ASSET_IDS` hang from the ceiling (built to reach a 2.6 high wall).
  */
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
-
-import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { glyphPixels, Pen } from "../../art/pixels.ts";
@@ -647,49 +645,44 @@ const keyboardCase = (): Model => {
 
 const asset = (
   id: string,
-  name: string,
-  price: number,
   w: number,
   d: number,
   build: () => Model,
   extra: Partial<Pick<Asset, "seat" | "bed">> = {},
-): Asset => ({ id, name, price, w, d, build, ...extra });
+): Asset => ({ id, w, d, build, ...extra });
 
-/** Every piece `furniture.ts` lacks, ids and prices from the 2D catalogs. */
+/** Every piece `furniture.ts` lacks, under the 2D catalogs' ids. */
 export const FURNITURE_EXTRA_ASSETS: readonly Asset[] = [
   // The map's own desk, sofa and bed are one tile each (`FURNITURE` has no width for them), as in 2D.
-  asset("office-desk", "Desk", 75, 1, 1, desk(1)),
-  asset("office-sofa", "Sofa", 150, 1, 1, sofa(C.fabric, 1), { seat: { at: [0, 0.38, 0.05], turn: 0 } }),
-  asset("office-bed", "Bed", 120, 1, 1, bed(1), { bed: [0, 0.3, -0.05] }),
-  asset("touched-grass", "Touched grass", 0, 2, 1, touchedGrass),
-  asset("rug-persian", "Persian rug", 60, 3, 2, rugPersian),
-  asset("globe", "Desk globe", 90, 1, 1, globe),
-  asset("bookshelf-library", "Library bookshelf", 140, 2, 1, bookshelfLibrary),
-  asset("plant-wall", "Plant wall", 300, 2, 1, plantWall),
-  asset("chandelier", "Crystal chandelier", 900, 2, 1, chandelier),
-  asset("cactus", "Cactus", 60, 1, 1, cactus),
-  asset("certificate", "Framed certificate", 70, 1, 1, certificate),
-  asset("bean-bag", "Bean bag", 90, 1, 1, beanBag, { seat: { at: [0, 0.32, 0.05], turn: 0 } }),
-  asset("hanging-plant", "Hanging plant", 105, 1, 1, hangingPlant),
-  asset("wool-rug", "Wool rug", 105, 2, 1, woolRug),
-  asset("floor-lamp", "Floor lamp", 120, 1, 1, floorLamp),
-  asset("fiddle-fig", "Fiddle-leaf fig", 135, 1, 1, fiddleFig),
-  asset("duck-shelf", "Rubber-duck shelf", 150, 1, 1, duckShelf),
-  asset("wall-whiteboard", "Office whiteboard", 165, 2, 1, wallWhiteboard),
-  asset("home-fridge", "Mini fridge", 180, 1, 1, homeFridge),
-  asset("bonsai-stand", "Bonsai on a stand", 195, 1, 1, bonsaiStand),
-  asset("bookcase", "Bookcase", 225, 2, 1, bookcase),
-  asset("wall-neon", "Pink neon sign", 300, 2, 1, wallNeon),
-  asset("keyboard-case", "Mechanical keyboard display", 390, 2, 1, keyboardCase),
-  ...NIGHT_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  ...NUSANTARA_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  ...NORSE_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  ...JUL_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  // Julepynt's pieces cost coins (the catalog's price), unlike the case's.
-  ...JST_ASSETS.map((a) =>
-    asset(a.id, a.name, JULEPYNT_PIECES.find((p) => p.art === a.id)?.price ?? 0, a.w, a.d, a.build),
-  ),
-  ...PRESTIGE_TROPHY_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
+  asset("office-desk", 1, 1, desk(1)),
+  asset("office-sofa", 1, 1, sofa(C.fabric, 1), { seat: { at: [0, 0.38, 0.05], turn: 0 } }),
+  asset("office-bed", 1, 1, bed(1), { bed: [0, 0.3, -0.05] }),
+  asset("touched-grass", 2, 1, touchedGrass),
+  asset("rug-persian", 3, 2, rugPersian),
+  asset("globe", 1, 1, globe),
+  asset("bookshelf-library", 2, 1, bookshelfLibrary),
+  asset("plant-wall", 2, 1, plantWall),
+  asset("chandelier", 2, 1, chandelier),
+  asset("cactus", 1, 1, cactus),
+  asset("certificate", 1, 1, certificate),
+  asset("bean-bag", 1, 1, beanBag, { seat: { at: [0, 0.32, 0.05], turn: 0 } }),
+  asset("hanging-plant", 1, 1, hangingPlant),
+  asset("wool-rug", 2, 1, woolRug),
+  asset("floor-lamp", 1, 1, floorLamp),
+  asset("fiddle-fig", 1, 1, fiddleFig),
+  asset("duck-shelf", 1, 1, duckShelf),
+  asset("wall-whiteboard", 2, 1, wallWhiteboard),
+  asset("home-fridge", 1, 1, homeFridge),
+  asset("bonsai-stand", 1, 1, bonsaiStand),
+  asset("bookcase", 2, 1, bookcase),
+  asset("wall-neon", 2, 1, wallNeon),
+  asset("keyboard-case", 2, 1, keyboardCase),
+  ...NIGHT_ASSETS,
+  ...NUSANTARA_ASSETS,
+  ...NORSE_ASSETS,
+  ...JUL_ASSETS,
+  ...JST_ASSETS,
+  ...PRESTIGE_TROPHY_ASSETS,
   ...POSTER_ASSETS,
 ];
 
@@ -719,8 +712,6 @@ export const furnitureAsset = (id: string): Asset | undefined => assetById.get(i
 /** The five desk setups as catalog entries (`desk.<id>`, the 2D purchase item names), laptop to battlestation. */
 export const DESK_TIER_ASSETS: readonly Asset[] = DESKS.map((t, i) => ({
   id: `desk.${t.id}`,
-  name: t.name,
-  price: t.price,
   w: 2,
   d: 1,
   build: () => deskTier(i),

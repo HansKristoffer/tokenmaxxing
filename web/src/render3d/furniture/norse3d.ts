@@ -10,7 +10,7 @@
  */
 import type * as THREE from "three";
 import { canvasTexture, glow, Model, painted, seeded, ticks, tint } from "../kit/kit.ts";
-import { disc, light } from "./furniture.ts";
+import { type Asset, disc, light } from "./furniture.ts";
 
 const OAK = "#6b4a2e";
 const OAK_DARK = "#3f2a1a";
@@ -664,12 +664,11 @@ const yggdrasil = (): Model => {
   return m;
 };
 
-export const NORSE_ASSETS: readonly { id: string; name: string; w: number; d: number; build: () => Model }[] =
-  [
-    { id: "norse-raven-banner", name: "Raven banner", w: 2, d: 1, build: ravenBanner },
-    { id: "norse-bearskin-rug", name: "Bearskin rug", w: 2, d: 1, build: bearRug },
-    { id: "norse-mead-stump", name: "Mead stump", w: 1, d: 1, build: meadStump },
-    { id: "norse-feast-table", name: "Feast table", w: 2, d: 1, build: feastTable },
-    { id: "norse-runestone", name: "Painted runestone", w: 1, d: 1, build: runestone },
-    { id: "norse-yggdrasil", name: "Yggdrasil sapling", w: 3, d: 1, build: yggdrasil },
-  ];
+export const NORSE_ASSETS: readonly Asset[] = [
+  { id: "norse-raven-banner", w: 2, d: 1, build: ravenBanner },
+  { id: "norse-bearskin-rug", w: 2, d: 1, build: bearRug },
+  { id: "norse-mead-stump", w: 1, d: 1, build: meadStump },
+  { id: "norse-feast-table", w: 2, d: 1, build: feastTable },
+  { id: "norse-runestone", w: 1, d: 1, build: runestone },
+  { id: "norse-yggdrasil", w: 3, d: 1, build: yggdrasil },
+];

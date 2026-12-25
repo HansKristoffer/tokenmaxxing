@@ -420,14 +420,13 @@ function exterior(): Model {
   return m;
 }
 
-const asset = (
-  id: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({ id, name, price: 0, w, d, build, ...extra });
+const asset = (id: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
+  id,
+  w,
+  d,
+  build,
+  ...extra,
+});
 
 /** A timber noticeboard at the entrance, matching the hall's paper plaques. */
 function caseBoard(): Model {
@@ -707,9 +706,9 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The back wall: one lit shelf per case on sale, locked ones for the rest, with a post between each.
   for (let i = 0; i < CASE_SHELVES; i++) {
-    put(asset(`natmarked:post-${i}`, "Post", 1, 1, post), i * 3, 0);
+    put(asset(`natmarked:post-${i}`, 1, 1, post), i * 3, 0);
     put(
-      asset(`natmarked:shelf-${i}`, "Lantern shelf", 2, 1, () => shelf(i)),
+      asset(`natmarked:shelf-${i}`, 2, 1, () => shelf(i)),
       i * 3 + 1,
       0,
     );
@@ -724,25 +723,25 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The noodle bar (west) and tea stall (east), each with a cook behind it and stools in front.
   put(
-    asset("natmarked:noodles", "Noodle bar", 2, 3, () => noodleBar()),
+    asset("natmarked:noodles", 2, 3, () => noodleBar()),
     0,
     2,
     1,
   );
   put(
-    asset("natmarked:tea", "Tea stall", 2, 3, () => teaStall()),
+    asset("natmarked:tea", 2, 3, () => teaStall()),
     15,
     2,
     3,
   );
-  const stoolAsset = (id: string) => asset(id, "Stool", 1, 1, stool, { seat: { at: [0, 0.4, 0], turn: 0 } });
+  const stoolAsset = (id: string) => asset(id, 1, 1, stool, { seat: { at: [0, 0.4, 0], turn: 0 } });
   for (const z of [2, 3]) {
     put(stoolAsset(`natmarked:stool-w${z}`), 3, z, 3);
     put(stoolAsset(`natmarked:stool-e${z}`), 14, z, 1);
   }
   // Two tea tables with a stool each side.
   for (const x of [5, 14]) {
-    put(asset(`natmarked:table-${x}`, "Tea table", 1, 1, teaTable), x, 5);
+    put(asset(`natmarked:table-${x}`, 1, 1, teaTable), x, 5);
     put(stoolAsset(`natmarked:stool-t${x}a`), x - 1, 5, 1);
     put(stoolAsset(`natmarked:stool-t${x}b`), x + 1, 5, 3);
   }
@@ -753,16 +752,16 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
     [0, 10],
     [17, 10],
   ] as const)
-    put(asset(`natmarked:post-${x}-${z}`, "Lantern post", 1, 1, post), x, z);
+    put(asset(`natmarked:post-${x}-${z}`, 1, 1, post), x, z);
   put(
-    asset("natmarked:case-board", "Case leaderboard", 2, 1, caseBoard),
+    asset("natmarked:case-board", 2, 1, caseBoard),
     CASE_BOARD_AT[0] - SHOP_INSET[0],
     CASE_BOARD_AT[1] - SHOP_INSET[1],
   );
-  put(asset("rug", "Runner", 1, 3, runner), 8, 9);
+  put(asset("rug", 1, 3, runner), 8, 9);
 
   // The counter, with the case on its stand; Mei behind it.
-  put(asset("natmarked:counter", "Counter", 6, 1, counter), 6, 8);
+  put(asset("natmarked:counter", 6, 1, counter), 6, 8);
   const keeper = makeKeeper();
   keeper.root.position.set(8.5, 0.02, 7.4);
   room.group.add(keeper.root);

@@ -408,17 +408,8 @@ function exterior(): Model {
 const W = 20;
 const D = 11;
 
-const asset = (
-  id: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({
+const asset = (id: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
   id,
-  name,
-  price: 0,
   w,
   d,
   build,
@@ -802,11 +793,11 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const put = (piece: Asset, x: number, z: number, turn: Turn = 0) => room.place(piece, x, z, turn);
 
   // North wall: wigs, swatches, faces, beards, skin.
-  put(asset("barber:wigs", "Wig wall", 6, 1, wigWall), 0, 0);
-  put(asset("barber:swatches", "Colour swatch wall", 4, 1, swatchWall), 6, 0);
-  put(asset("barber:faces", "Face rack", 6, 1, faceRack), 10, 0);
-  put(asset("barber:beards", "Moustache and beard bar", 2, 1, beardBar), 16, 0);
-  put(asset("barber:skin", "Skin-tone chart", 2, 1, skinChart), 18, 0);
+  put(asset("barber:wigs", 6, 1, wigWall), 0, 0);
+  put(asset("barber:swatches", 4, 1, swatchWall), 6, 0);
+  put(asset("barber:faces", 6, 1, faceRack), 10, 0);
+  put(asset("barber:beards", 2, 1, beardBar), 16, 0);
+  put(asset("barber:skin", 2, 1, skinChart), 18, 0);
 
   const show = (row: BarberRow, at: [number, number]) => {
     displays.push({ item: itemOf(row.id), at });
@@ -827,14 +818,14 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const chairs: Placed[] = [];
   for (const [index, z] of [1, 3, 5].entries()) {
     put(
-      asset(`barber:station-${index}`, "Mirror station", 2, 1, () => station(index)),
+      asset(`barber:station-${index}`, 2, 1, () => station(index)),
       0,
       z,
       1,
     );
     chairs.push(
       put(
-        asset(`barber:chair-${index}`, "Barber chair", 2, 1, barberChair, {
+        asset(`barber:chair-${index}`, 2, 1, barberChair, {
           seat: { at: [0, 0.52, 0], turn: 0 },
         }),
         1,
@@ -843,8 +834,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
       ),
     );
   }
-  put(asset("barber:sinks", "Shampoo sinks", 2, 1, sinks), 0, 7, 1);
-  put(asset("barber:towels", "Hot towel cabinet", 1, 1, towelWarmer), 0, 9, 1);
+  put(asset("barber:sinks", 2, 1, sinks), 0, 7, 1);
+  put(asset("barber:towels", 1, 1, towelWarmer), 0, 9, 1);
   put(assetById.get("plant")!, 0, 10);
 
   // The seats' customers and the apprentices.
@@ -902,8 +893,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // South-east: the counter, the shopkeeper behind it, the menu, the door.
   const counterAt: [number, number] = [15, 8];
-  put(asset("barber:counter", "Counter", 4, 1, counter), 14, 8);
-  put(asset("barber:menu", "The menu", 1, 1, priceBoard), 18, 8);
+  put(asset("barber:counter", 4, 1, counter), 14, 8);
+  put(asset("barber:menu", 1, 1, priceBoard), 18, 8);
   put(assetById.get("plant")!, 19, 9);
 
   const doorAt: [number, number] = [10, 10];
@@ -915,7 +906,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The waiting corner, east: sofa, magazine table, plant, and someone waiting.
   const sofa = put(assetById.get("sofa")!, 18, 3, 3);
-  put(asset("barber:mag-table", "Magazine table", 1, 1, magazineTable), 16, 4);
+  put(asset("barber:mag-table", 1, 1, magazineTable), 16, 4);
   put(assetById.get("plant")!, 19, 1);
   put(assetById.get("rug")!, 16, 2);
   put(assetById.get("rug")!, 9, 8);

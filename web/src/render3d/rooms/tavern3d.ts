@@ -1491,17 +1491,8 @@ function makeBarkeep(): Barkeep {
   };
 }
 
-const wide = (
-  id: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({
+const wide = (id: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
   id,
-  name,
-  price: 0,
   w,
   d,
   build,
@@ -1511,69 +1502,66 @@ const wide = (
 const CUSHION: V3 = [0, 0.43, 0.05];
 
 export const TAVERN_ASSETS: readonly Asset[] = [
-  wide("tile:a", "Tavern bar", 1, 1, () => barCounter(false)),
-  wide("tile:y", "Beer tap", 1, 1, () => barCounter(true)),
-  wide("tavern:back-bar", "Back-bar shelves", 7, 1, () => backBar(7)),
-  wide("tile:k", "Tavern shelf", 1, 1, shelfUnit),
+  wide("tile:a", 1, 1, () => barCounter(false)),
+  // The beer tap.
+  wide("tile:y", 1, 1, () => barCounter(true)),
+  wide("tavern:back-bar", 7, 1, () => backBar(7)),
+  wide("tile:k", 1, 1, shelfUnit),
   // Seats: `seat.at` is where the sitter's hips go (model space, facing +z), `turn` adds to the way it faces.
-  wide("tile:v", "Bar stool", 1, 1, barStoolRed, { seat: { at: [0, 0.66, 0], turn: 0 } }),
-  wide("tavern:stage-stool", "Singer's stool", 1, 1, stageStool, { seat: { at: [0, 0.8, 0], turn: 0 } }),
-  wide("tile:n", "Tavern table", 1, 1, tavernTable(1)),
-  wide("tavern:table-long", "Long tavern table", 2, 1, tavernTable(2)),
-  wide("tavern:chair", "Tavern chair", 1, 1, tavernChair, { seat: { at: [0, 0.46, 0.03], turn: 0 } }),
-  wide("tavern:sofa-l", "Sofa seat (arm left)", 1, 1, seatUnit("sofa", true, false), {
+  wide("tile:v", 1, 1, barStoolRed, { seat: { at: [0, 0.66, 0], turn: 0 } }),
+  wide("tavern:stage-stool", 1, 1, stageStool, { seat: { at: [0, 0.8, 0], turn: 0 } }),
+  wide("tile:n", 1, 1, tavernTable(1)),
+  wide("tavern:table-long", 2, 1, tavernTable(2)),
+  wide("tavern:chair", 1, 1, tavernChair, { seat: { at: [0, 0.46, 0.03], turn: 0 } }),
+  wide("tavern:sofa-l", 1, 1, seatUnit("sofa", true, false), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:sofa-r", "Sofa seat (arm right)", 1, 1, seatUnit("sofa", false, true), {
+  wide("tavern:sofa-r", 1, 1, seatUnit("sofa", false, true), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:armchair", "Armchair", 1, 1, seatUnit("armchair", true, true), {
+  wide("tavern:armchair", 1, 1, seatUnit("armchair", true, true), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:booth-l", "Booth seat (end left)", 1, 1, seatUnit("booth", true, false), {
+  wide("tavern:booth-l", 1, 1, seatUnit("booth", true, false), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:booth-r", "Booth seat (end right)", 1, 1, seatUnit("booth", false, true), {
+  wide("tavern:booth-r", 1, 1, seatUnit("booth", false, true), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tile:f", "Hearth", 2, 1, hearth),
-  wide("tavern:sconce", "Wall sconce", 1, 1, () => {
+  wide("tile:f", 2, 1, hearth),
+  wide("tavern:sconce", 1, 1, () => {
     const m = new Model();
     m.add(sconce());
     m.children[0]!.position.set(0, 1.5, -0.5);
     return m;
   }),
-  wide("tile:e", "Stage board", 1, 1, stageTile),
-  wide("tavern:stage", "Stage", 5, 2, stage(5, 2)),
-  wide("tile:h", "Barrel", 1, 1, barrel),
-  wide("tile:z", "Jukebox", 1, 1, jukebox),
-  wide("tile:J", "Bar tab", 4, 1, barTab),
-  wide("tile:m", "Quest board", 2, 1, questBoard),
-  wide("tile:?", "Request pile", 1, 1, requestBoard),
-  wide("tile:◷", "World clocks", 2, 1, worldClocks),
-  wide("tile:A", "Hall of Fame", 2, 1, hallOfFame),
-  wide("tile:P", "Regulars' plaque", 1, 1, plaque(3)),
-  wide("tavern:plaque-2", "Regulars' plaque (right)", 1, 1, plaque(2)),
-  wide("tile:w", "Open offices board", 1, 1, officeBoard),
-  wide("tile:K", "Daily special easel", 1, 1, easel),
-  wide("tile:S", "Stairs down", 1, 1, () =>
-    exitStairs("down", { wall: "#8a6a52", wood: WOOD_DARK, tread: WOOD_LIGHT }),
-  ),
-  wide("tile:u", "Stairs up", 1, 1, () =>
-    exitStairs("up", { wall: "#8a6a52", wood: WOOD_DARK, tread: WOOD_LIGHT }),
-  ),
-  wide("tile:x", "Exit door", 1, 1, exitDoor),
-  wide("tavern:tip-jar", "Tip jar", 1, 1, tipJar),
-  wide("tavern:kitchen-door", "Kitchen door", 1, 1, kitchenDoor),
-  wide("tile:O", "Coat stand", 1, 1, coatStand),
-  wide("tavern:umbrella-stand", "Umbrella stand", 1, 1, umbrellaStand),
-  wide("tavern:picture-0", "Harbour picture", 1, 1, picture(0)),
-  wide("tavern:picture-1", "Hops picture", 1, 1, picture(1)),
-  wide("tavern:picture-2", "Pint picture", 1, 1, picture(2)),
-  wide("tile:b", "Dorm bed", 1, 2, dormBed, { bed: [0, 0.3, -0.27] }),
-  wide("tavern:dorm-rug", "Dorm runner rug", 14, 1, dormRug(14)),
+  wide("tile:e", 1, 1, stageTile),
+  wide("tavern:stage", 5, 2, stage(5, 2)),
+  wide("tile:h", 1, 1, barrel),
+  wide("tile:z", 1, 1, jukebox),
+  wide("tile:J", 4, 1, barTab),
+  wide("tile:m", 2, 1, questBoard),
+  wide("tile:?", 1, 1, requestBoard),
+  wide("tile:◷", 2, 1, worldClocks),
+  wide("tile:A", 2, 1, hallOfFame),
+  wide("tile:P", 1, 1, plaque(3)),
+  wide("tavern:plaque-2", 1, 1, plaque(2)),
+  wide("tile:w", 1, 1, officeBoard),
+  wide("tile:K", 1, 1, easel),
+  wide("tile:S", 1, 1, () => exitStairs("down", { wall: "#8a6a52", wood: WOOD_DARK, tread: WOOD_LIGHT })),
+  wide("tile:u", 1, 1, () => exitStairs("up", { wall: "#8a6a52", wood: WOOD_DARK, tread: WOOD_LIGHT })),
+  wide("tile:x", 1, 1, exitDoor),
+  wide("tavern:tip-jar", 1, 1, tipJar),
+  wide("tavern:kitchen-door", 1, 1, kitchenDoor),
+  wide("tile:O", 1, 1, coatStand),
+  wide("tavern:umbrella-stand", 1, 1, umbrellaStand),
+  wide("tavern:picture-0", 1, 1, picture(0)),
+  wide("tavern:picture-1", 1, 1, picture(1)),
+  wide("tavern:picture-2", 1, 1, picture(2)),
+  wide("tile:b", 1, 2, dormBed, { bed: [0, 0.3, -0.27] }),
+  wide("tavern:dorm-rug", 14, 1, dormRug(14)),
   // A long red runner under the barkeep's feet (the cell behind the bar is a rug, not a floor).
-  wide("tavern:cell-rug", "Barkeep's cell rug", 9, 1, dormRug(9)),
+  wide("tavern:cell-rug", 9, 1, dormRug(9)),
 ];
 
 export interface TavernRoom {

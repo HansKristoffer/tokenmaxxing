@@ -354,8 +354,6 @@ function posterModel(art: string, w: number, name: string): Panel {
 
 const wallAsset = (p: (typeof POSTERS)[number]): Asset => ({
   id: `poster:${p.art}`,
-  name: `${p.name} poster`,
-  price: 0,
   w: p.w ?? 1,
   d: 1,
   build: () => posterModel(p.art, p.w ?? 1, p.name),
@@ -365,17 +363,15 @@ const wallAsset = (p: (typeof POSTERS)[number]): Asset => ({
 const HQ_ASSETS: readonly Asset[] = [
   ...DESKS.map((d, i) => ({
     id: `hq:desk-${d.id}`,
-    name: `${d.name} desk`,
-    price: 0,
     w: 1,
     d: 1,
     build: () => fleetDesk(i, 3 + i),
   })),
   ...POSTERS.map(wallAsset),
-  { id: "globe", name: "Desk globe", price: 90, w: 1, d: 1, build: globe },
-  { id: "plant-wall", name: "Plant wall", price: 300, w: 2, d: 1, build: plantWall },
+  { id: "globe", w: 1, d: 1, build: globe },
+  { id: "plant-wall", w: 2, d: 1, build: plantWall },
   furnitureAsset("chandelier")!,
-  { id: "rug-persian", name: "Persian rug", price: 60, w: 3, d: 2, build: persianRug(3, 2) },
+  { id: "rug-persian", w: 3, d: 2, build: persianRug(3, 2) },
 ];
 
 const ownAssets = new Map(HQ_ASSETS.map((a) => [a.id, a]));
@@ -443,7 +439,7 @@ export interface Hq {
   tile: (x: number, y: number) => [number, number];
 }
 
-const flatBig: Asset = { id: "rug", name: "Rug", price: 15, w: 6, d: 3, build: persianRug(6, 3) };
+const flatBig: Asset = { id: "rug", w: 6, d: 3, build: persianRug(6, 3) };
 
 /** The 2D `hq` floor as a `Room`. Room tile (x, z) is map tile (x + 1, y + 2): the walls are the room's own. */
 export function buildHq(opts: HqOptions = {}): Hq {
@@ -476,8 +472,6 @@ export function buildHq(opts: HqOptions = {}): Hq {
   const fleet = Math.max(0, Math.min(opts.fleet ?? 0, DESKS.length - 1));
   const deskAsset: Asset = {
     id: "desk",
-    name: `${DESKS[fleet]!.name} desk`,
-    price: 0,
     w: 1,
     d: 1,
     build: () => fleetDesk(fleet),

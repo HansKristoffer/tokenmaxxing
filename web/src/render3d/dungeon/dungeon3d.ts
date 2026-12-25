@@ -948,27 +948,24 @@ export function trophyShelf(earned: ReadonlySet<string>, solidGhost = false): Mo
 }
 
 export const DUNGEON_ASSETS: readonly Asset[] = [
-  { id: "tile:Z", name: "Boss dais", price: 0, w: 5, d: 3, build: dais },
-  { id: "tile:j", name: "Torch", price: 0, w: 1, d: 1, build: torch },
-  { id: "tile:l", name: "War desk", price: 0, w: 1, d: 1, build: warDesk },
+  { id: "tile:Z", w: 5, d: 3, build: dais },
+  { id: "tile:j", w: 1, d: 1, build: torch },
+  { id: "tile:l", w: 1, d: 1, build: warDesk },
   {
     id: "tile:r",
-    name: "Raider's seat",
-    price: 0,
     w: 1,
     d: 1,
     build: raiderSeat,
     seat: { at: [0, 0.35, 0], turn: Math.PI },
   },
-  { id: "tile:R", name: "Office door", price: 0, w: 1, d: 1, build: officeDoor },
-  { id: "dungeon:exit", name: "Dungeon exit", price: 0, w: 1, d: 1, build: dungeonExit },
-  { id: "tile:M", name: "Wall terminal (boss HP)", price: 0, w: 1, d: 1, build: terminal },
-  { id: "tile:Y", name: "Golden Hourglass", price: 0, w: 1, d: 1, build: hourglass },
-  { id: "tile:V", name: "Golden Rebase", price: 0, w: 1, d: 1, build: rebase },
+  { id: "tile:R", w: 1, d: 1, build: officeDoor },
+  { id: "dungeon:exit", w: 1, d: 1, build: dungeonExit },
+  // The wall terminal with the boss's HP.
+  { id: "tile:M", w: 1, d: 1, build: terminal },
+  { id: "tile:Y", w: 1, d: 1, build: hourglass },
+  { id: "tile:V", w: 1, d: 1, build: rebase },
   {
     id: "tile:U",
-    name: "Trophy shelf",
-    price: 0,
     w: 4,
     d: 1,
     build: () => trophyShelf(new Set(TROPHIES.filter((_, i) => i % 4 !== 3).map((t) => t.id))),

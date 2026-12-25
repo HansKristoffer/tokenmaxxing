@@ -29,10 +29,9 @@ const ALL: readonly Piece[] = [...PIECES, ...COMPANY_FURNITURE, ...HOME_PIECES, 
 
 /**
  * Intentional exceptions, by map character.
- *  "=": the rug is a floor tile in 2D (`GROUND.rug`, no sprite of its own) and a flat tile in 3D (free there).
+ *  "=": the rug is a floor tile in 2D (`GROUND.rug`, no sprite of its own) and a flat tile in 3D.
  */
 const NO_SPRITE = new Set(["="]);
-const FREE_IN_3D = new Set(["="]);
 
 const artOf = (p: Piece): string | undefined => (p as { art?: string }).art;
 const isCompany = (p: Piece): boolean => COMPANY_FURNITURE.includes(p as never);
@@ -92,7 +91,7 @@ test("every Julemarked hat, pair of glasses, outfit, held thing and back item ha
   }
 });
 
-test("a piece's footprint, name and price are the same in the catalog, the sprite and the model", () => {
+test("a piece's footprint is the same in the catalog, the sprite and the model, its name and price in the first two", () => {
   for (const p of ALL) {
     const asset = assetOfChar(p.ch)!;
     const s = sprite2D(p);
@@ -100,14 +99,12 @@ test("a piece's footprint, name and price are the same in the catalog, the sprit
     expect(s.w, `${p.name}: 2D width`).toBe(p.w ?? 1);
     // Depth: the sprite's rows (the Persian rug and the ping-pong table reach back over the row behind).
     expect(asset.d, `${p.name}: 3D depth`).toBe(s.h);
-    expect(asset.name, `${p.name}: 3D name`).toBe(p.name);
     const art = artOf(p);
     const f = art ? fancyPiece(art) : undefined;
     if (f) {
       expect(f.name, `${p.name}: 2D name`).toBe(p.name);
       expect(f.price, `${p.name}: 2D price`).toBe(p.price);
     }
-    if (!FREE_IN_3D.has(p.ch)) expect(asset.price, `${p.name}: 3D price`).toBe(p.price);
   }
 });
 

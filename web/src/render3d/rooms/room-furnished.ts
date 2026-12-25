@@ -129,8 +129,6 @@ export function flat(ch: string): Asset {
   const colour = ch === "e" ? "#8c5c36" : C.rug;
   return {
     id: "rug",
-    name: "Rug",
-    price: 0,
     w: 1,
     d: 1,
     build: () => {
@@ -202,8 +200,6 @@ export function furnish(
         if (legend?.name && !legend.walk && !legend.portal && isLabelledBlock) {
           const block = {
             id: `ph:${ch}`,
-            name: legend.name,
-            price: 0,
             w: 1,
             d: 1,
             build: () => placeholder(ch),

@@ -477,10 +477,8 @@ function makeKeeper(): Avatar {
   return a;
 }
 
-const asset = (id: string, name: string, w: number, d: number, build: () => Model): Asset => ({
+const asset = (id: string, w: number, d: number, build: () => Model): Asset => ({
   id,
-  name,
-  price: 0,
   w,
   d,
   build,
@@ -515,8 +513,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
     const onWall = r.z === 0;
     room.place(
       onWall
-        ? asset(`market:shelf-${r.x}`, "Shelf", r.n, 1, () => shelfUnit(r.n))
-        : asset(`market:case-${r.x}-${r.z}`, "Glass case", r.n, 1, () => vitrine(r.n)),
+        ? asset(`market:shelf-${r.x}`, r.n, 1, () => shelfUnit(r.n))
+        : asset(`market:case-${r.x}-${r.z}`, r.n, 1, () => vitrine(r.n)),
       r.x,
       r.z,
     );
@@ -526,8 +524,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
     for (let x = r.x; x < r.x + r.n; x++)
       room.place(
         r.z === 0
-          ? asset(`market:pilaster-${x}`, "Pilaster", 1, 1, pilaster)
-          : asset(`market:planter-${x}-${r.z}`, "Planter", 1, 1, planter),
+          ? asset(`market:pilaster-${x}`, 1, 1, pilaster)
+          : asset(`market:planter-${x}-${r.z}`, 1, 1, planter),
         x,
         r.z,
       );
@@ -537,7 +535,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
   // The counter and Torvald behind it; a runner from the door to it.
   for (const r of runs("¢"))
     room.place(
-      asset(`market:counter-${r.x}`, "Counter", r.n, 1, () => counter(r.n)),
+      asset(`market:counter-${r.x}`, r.n, 1, () => counter(r.n)),
       r.x,
       r.z,
     );
@@ -546,7 +544,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
   keeper.root.position.set(kx - 1 + 0.5, 0.02, kz - 2 + 0.4);
   room.group.add(keeper.root);
   const [dx, dz] = SHOPS.market.door;
-  room.place(asset("rug", "Runner", 1, 5, runner), dx - 1, dz - 2 - 4);
+  room.place(asset("rug", 1, 5, runner), dx - 1, dz - 2 - 4);
 
   // The door: an exit in the south wall, and festoon lights across the aisles.
   const door = exitDoorway({ outside: true, wall: PLASTER, leaf: WOOD_D });

@@ -538,35 +538,34 @@ const stairs = (down: boolean) => (): Model =>
     plate: down ? null : undefined,
   });
 
-const tile = (
-  ch: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({ id: `tile:${ch}`, name, price: 0, w, d, build, ...extra });
+const tile = (ch: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
+  id: `tile:${ch}`,
+  w,
+  d,
+  build,
+  ...extra,
+});
 
 const reuse = (id: string): (() => Model) => assetById.get(id)!.build;
 
 const BASEMENT_ASSETS: readonly Asset[] = [
-  ...CABINET_GAMES.map((g, i) => tile(`C:${g}`, `${CABINET[g].label} cabinet`, 1, 1, cabinet(g, i))),
-  tile("E", "Big screen", 6, 1, bigScreen),
-  tile("M", "Wall terminal (leaderboard)", 1, 1, terminal("board")),
-  tile("M:raid", "Wall terminal (raid)", 1, 1, terminal("raid")),
-  tile("i", "Tournament board", 1, 1, tournamentBoard),
-  tile("η", "Server rack", 1, 1, rack),
-  tile("ζ", "PC pair", 2, 1, pcDesk),
-  tile("c", "Office chair", 1, 1, reuse("chair"), { seat: assetById.get("chair")!.seat! }),
-  tile("δ", "Neon sign", 2, 1, neon),
-  tile("φ", "Foosball table", 2, 1, reuse("foosball")),
-  tile("Π", "Vending machine", 1, 1, reuse("vending-machine")),
-  tile("s", "Sofa", 2, 1, reuse("sofa"), { seat: assetById.get("sofa")!.seat! }),
-  tile("♠", "Poker table", 4, 2, pokerTable3d),
-  tile("♣", "Card-room chair", 1, 1, pokerChair, { seat: { at: [0, 0.5, 0.03], turn: 0 } }),
-  tile("♦", "Roulette table", 3, 2, rouletteTable3d),
-  tile("x", "Stairs up", 1, 1, stairs(false)),
-  { id: "stairs:down", name: "Stairs down", price: 0, w: 1, d: 1, build: stairs(true) },
+  ...CABINET_GAMES.map((g, i) => tile(`C:${g}`, 1, 1, cabinet(g, i))),
+  tile("E", 6, 1, bigScreen),
+  tile("M", 1, 1, terminal("board")),
+  tile("M:raid", 1, 1, terminal("raid")),
+  tile("i", 1, 1, tournamentBoard),
+  tile("η", 1, 1, rack),
+  tile("ζ", 2, 1, pcDesk),
+  tile("c", 1, 1, reuse("chair"), { seat: assetById.get("chair")!.seat! }),
+  tile("δ", 2, 1, neon),
+  tile("φ", 2, 1, reuse("foosball")),
+  tile("Π", 1, 1, reuse("vending-machine")),
+  tile("s", 2, 1, reuse("sofa"), { seat: assetById.get("sofa")!.seat! }),
+  tile("♠", 4, 2, pokerTable3d),
+  tile("♣", 1, 1, pokerChair, { seat: { at: [0, 0.5, 0.03], turn: 0 } }),
+  tile("♦", 3, 2, rouletteTable3d),
+  tile("x", 1, 1, stairs(false)),
+  { id: "stairs:down", w: 1, d: 1, build: stairs(true) },
   ...TABLE_ASSETS,
 ];
 

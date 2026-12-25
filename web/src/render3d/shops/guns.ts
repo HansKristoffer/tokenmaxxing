@@ -292,10 +292,8 @@ function casePlinth(): Model {
   return m;
 }
 
-const asset = (id: string, name: string, w: number, d: number, build: () => Model): Asset => ({
+const asset = (id: string, w: number, d: number, build: () => Model): Asset => ({
   id,
-  name,
-  price: 0,
   w,
   d,
   build,
@@ -311,7 +309,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const bays = [...wall].flatMap((ch, x) => (ch === rack ? [x] : []));
   for (const [i, id] of GUN_WALL.entries())
     room.place(
-      asset(`guns:bay-${id}`, GUNS[id].name, 2, 1, () => gunBay(id)),
+      asset(`guns:bay-${id}`, 2, 1, () => gunBay(id)),
       bays[i * 2]! - 1,
       0,
     );
@@ -335,7 +333,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
     room.group.add(a.root);
     dummies.push(a);
     room.place(
-      asset(`guns:foot-${x}-${y}`, "Dummy", 1, 1, () => {
+      asset(`guns:foot-${x}-${y}`, 1, 1, () => {
         const foot = new Model();
         foot.cyl(0.4, 0.1, STEEL, [0, 0, 0], 0.4, 14);
         foot.cyl(0.42, 0.03, AMBER, [0, 0, 0], 0.42, 14);
@@ -348,7 +346,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The case of paint, on a plinth with a lamp of its own, over its two tiles.
   const [caseAt] = SHOPS.guns.displays.filter(([, , tab]) => tab === "case");
-  if (caseAt) room.place(asset("guns:case", "Ship It case", 2, 1, casePlinth), caseAt[0] - 1, caseAt[1] - 2);
+  if (caseAt) room.place(asset("guns:case", 2, 1, casePlinth), caseAt[0] - 1, caseAt[1] - 2);
 
   // Everything else on the plan: the counter, and crates.
   const words = ["NOT BUGS", "3 AM CALLS", "SEMICOLONS", "TABS", "SPACES", "EDGE CASES", "HOTFIXES"];
@@ -359,7 +357,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
         let long = 0;
         while (row[x + long] === "¢") long++;
         room.place(
-          asset("guns:counter", "Counter", long, 1, () => counter(long)),
+          asset("guns:counter", long, 1, () => counter(long)),
           x - 1,
           y - 2,
         );
@@ -367,7 +365,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
       if (row[x] !== "‡") continue;
       const what = words[n++ % words.length]!;
       room.place(
-        asset(`guns:crate-${x}-${y}`, "Crate", 1, 1, () => {
+        asset(`guns:crate-${x}-${y}`, 1, 1, () => {
           const m = crate(what);
           if (n % 3 === 0) {
             const top = crate(words[(n + 2) % words.length]!);
