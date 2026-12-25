@@ -19,7 +19,8 @@ import { C } from "../art/palette.ts";
 import { buildJulemarkedBox, buildJulemarkedKey } from "./case-box3d-julemarked.ts";
 import { buildNorseBox, buildNorseKey } from "./case-box3d-norse.ts";
 import { buildShipItBox, buildShipItKey } from "./case-box3d-ship-it.ts";
-import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "./kit/kit.ts";
+import { cutout } from "./furniture/nusantara3d.ts";
+import { canvasTexture, glow, Model, painted, ticks, tint } from "./kit/kit.ts";
 
 /** The case whose art is drawn when none is asked for (`CaseDef.id` in core/src/cases.ts). */
 const DEFAULT_CASE_ID = "night-market";
@@ -247,26 +248,6 @@ function batikTexture(w: number, h: number, cols = 3): THREE.CanvasTexture {
   );
 }
 
-/** A flat triangle or quad in the x-y plane, `depth` thick, centred on z = 0. */
-function sailShape(
-  m: Model,
-  pts: [number, number][],
-  depth: number,
-  color: string,
-  at: [number, number, number],
-): void {
-  const shape = new THREE.Shape();
-  pts.forEach(([x, y], i) => {
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  });
-  shape.closePath();
-  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), toon(color));
-  mesh.position.set(...at);
-  mesh.castShadow = true;
-  m.add(mesh);
-}
-
 /** A rope handle: two posts and a bar, in turquoise rope that alternates light and dark twists, on the end `side` of a chest. */
 function ropeHandle(m: Model, side: -1 | 1, y: number, x: number): void {
   const u = (c: number) => (c % 2 ? TURQUOISE : TURQUOISE_DARK);
@@ -319,7 +300,7 @@ function nusantaraBox(open: boolean): Model {
   m.box([0.34, 0.3, 0.014], TEAK_DARK, [0, 0.08, frontZ], 0.01);
   m.box([0.3, 0.26, 0.016], "#e8d6a8", [0, 0.1, frontZ + 0.002], 0.008);
   m.box([0.01, 0.23, 0.02], TEAK_DARK, [-0.01, 0.12, frontZ + 0.01], 0.002);
-  sailShape(
+  cutout(
     m,
     [
       [0, 0],
@@ -329,8 +310,8 @@ function nusantaraBox(open: boolean): Model {
     0.012,
     "#ffffff",
     [0.0, 0.14, frontZ + 0.012],
-  );
-  sailShape(
+  ).receiveShadow = false;
+  cutout(
     m,
     [
       [0, 0],
@@ -340,7 +321,7 @@ function nusantaraBox(open: boolean): Model {
     0.012,
     "#fbf0d4",
     [-0.02, 0.14, frontZ + 0.012],
-  );
+  ).receiveShadow = false;
   m.box([0.24, 0.04, 0.02], TURQUOISE, [0, 0.1, frontZ + 0.012], 0.01);
   m.box([0.26, 0.012, 0.02], TEAK_DARK, [0, 0.095, frontZ + 0.012], 0.002);
   const sail = m.part([0, 0.1, frontZ + 0.02]);

@@ -6,6 +6,7 @@ import { TUNES } from "@tokenmaxxing/core/tunes.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import { FEED_ROWS, feed } from "../../game/basement.ts";
 import { clockFaces } from "../../game/clocks.ts";
+import { playerName } from "../../game/games.ts";
 import { hpLeft } from "../../game/raidfx.ts";
 import { askRegulars, regularsBoard } from "../../game/regulars.ts";
 import { skyNow } from "../../game/sky.ts";
@@ -124,14 +125,6 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
   };
 }
 
-const nameOf = (id: number): string => {
-  const lobbyPlayer = hud
-    .get()
-    .lobby?.matches.flatMap((m) => m.players)
-    .find((p) => p.userId === id);
-  return lobbyPlayer?.name ?? world.avatars.get(id)?.info.name ?? "?";
-};
-
 function matchRow(game: WorldGame): MatchRow {
   const def = GAMES[game.game]!;
   const endsInMin = game.endsAt ? Math.max(0, Math.ceil((game.endsAt - Date.now()) / 60_000)) : null;
@@ -140,7 +133,7 @@ function matchRow(game: WorldGame): MatchRow {
     emoji: def.emoji,
     name: def.name,
     headline: game.headline,
-    players: game.players.map(nameOf),
+    players: game.players.map(playerName),
     watchers: game.watchers,
     endsInMin,
   };

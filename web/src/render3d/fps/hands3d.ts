@@ -49,10 +49,7 @@ class Spring {
   }
 }
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+const smooth = (a: number, b: number, x: number): number => THREE.MathUtils.smoothstep(x, a, b);
 /** Up to 1 at the middle of a stretch of a reload and back. */
 const bump = (a: number, b: number, x: number): number =>
   Math.sin(Math.PI * Math.min(1, Math.max(0, (x - a) / (b - a))));

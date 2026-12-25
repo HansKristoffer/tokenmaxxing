@@ -13,7 +13,7 @@ import { clockMinutes, parseClock } from "@tokenmaxxing/core/street.ts";
 import { cached, hash } from "../art/pixels.ts";
 import { hud } from "../store.ts";
 import { festiveNow } from "./festive.ts";
-import { festiveGrade } from "./festive-palette.ts";
+import { festiveGrade, mix, type RGB } from "./festive-palette.ts";
 import { bakeGlow } from "./glow.ts";
 
 /**
@@ -83,15 +83,9 @@ function currentLight(now: number): Light {
   return light;
 }
 
-type RGB = readonly [number, number, number];
 const WHITE: RGB = [255, 255, 255];
 const WARM: RGB = [255, 168, 105];
 const NIGHT: RGB = [66, 80, 140];
-const mix = (a: RGB, b: RGB, t: number): RGB => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
 
 /** What the scene is multiplied by: sun colour, then clouds greying and dimming it. */
 function tint(l: Light, w: Weather): string {
@@ -119,9 +113,9 @@ function glowOf(l: Light, w: Weather): number {
 let glow: HTMLCanvasElement | undefined;
 let mistBlob: HTMLCanvasElement | undefined;
 let blob: HTMLCanvasElement | undefined;
-/** A pixel moon at its phase: the lit side bright with a few craters, the rest a faint disc. */
-// The moon has 32 phases, and each one is drawn once and kept.
+/** The moon has 32 phases, and each one is drawn once and kept. */
 const moonSprite = (age: number) => moonOfPhase(Math.round(age * 32) % 32);
+/** A pixel moon at its phase: the lit side bright with a few craters, the rest a faint disc. */
 const moonOfPhase = cached(String, (key: number): HTMLCanvasElement => {
   const R = 9;
   const c = document.createElement("canvas");
@@ -195,7 +189,7 @@ export function drawLights(
   lamps: readonly (readonly [number, number])[],
   windows: readonly LitWindow[],
   strength: number,
-  lampDim = 1,
+  lampDim: number,
 ): void {
   if (strength < 0.05) return;
   glow ??= bakeGlow(64, "255,214,120");

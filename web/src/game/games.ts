@@ -126,20 +126,36 @@ function scoreboard(
   gameHits.push({ x, y, w, h, open: () => openMatch(game.id) });
 }
 
-const openArcade = () => hud.set({ panel: { kind: "arcade" } });
+/** A player's name: a match's lobby has it even when they are not in this room. */
+export function playerName(id: number): string {
+  const inMatch = hud
+    .get()
+    .lobby?.matches.flatMap((m) => m.players)
+    .find((p) => p.userId === id);
+  return inMatch?.name ?? world.avatars.get(id)?.info.name ?? "?";
+}
 
-/** "🎮 Hype Cycle 2/6 · 🪙 50" over the host of an open table: people passing by can join. */
-function drawSigns({ g, labels, toScreen, now, dpr }: Frame) {
-  const lobby = hud.get().lobby;
-  if (!lobby) return;
-  for (const t of lobby.tables) {
+export const openArcade = () => hud.set({ panel: { kind: "arcade" } });
+
+/** "🎮 Hype Cycle 2/6 · 🪙 50 · Join" over the host of each open table, at their tile: people passing by can join. */
+export function openTables(now: number): { id: number; x: number; y: number; text: string }[] {
+  const { lobby, me } = hud.get();
+  const signs = [];
+  for (const t of lobby?.tables ?? []) {
     if (!t.open) continue;
     const host = world.avatars.get(t.host);
     if (!host || host.state === "playing") continue;
-    const pos = drawPos(host, now);
-    const [sx, sy] = toScreen(pos.x * TILE + TILE / 2, pos.y * TILE);
-    const join = t.host === hud.get().me?.userId ? "" : " · Join";
+    const { x, y } = drawPos(host, now);
+    const join = t.host === me?.userId ? "" : " · Join";
     const text = `🎮 ${GAMES[t.game]!.name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`;
+    signs.push({ id: t.id, x, y, text });
+  }
+  return signs;
+}
+
+function drawSigns({ g, labels, toScreen, now, dpr }: Frame) {
+  for (const { x, y: tileY, text } of openTables(now)) {
+    const [sx, sy] = toScreen(x * TILE + TILE / 2, tileY * TILE);
     labels.push(() => {
       const y = sy - 30 * dpr;
       const { w, h } = pill(g, sx, y, text, dpr, "rgba(143, 227, 255, 0.95)", C.ink);

@@ -44,7 +44,8 @@ export function ornamentPx(o: Pick<Ornament, "a" | "h">): [number, number] | nul
   return [Math.round(16 + Math.sin(o.a) * halfWidth(y) * 0.78), y];
 }
 
-function heart(p: Pen, x: number, y: number, c: string): void {
+/** A woven paper heart, 3x3: top bumps, a row, a point. */
+export function heart(p: Pen, x: number, y: number, c: string): void {
   p.px(x, y, c);
   p.px(x + 2, y, c);
   p.rect(x, y + 1, 3, 1, c);

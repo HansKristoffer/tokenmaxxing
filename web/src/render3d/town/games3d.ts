@@ -1,15 +1,13 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
 import { propTiles } from "@tokenmaxxing/core/games/gather.ts";
-import { GAMES } from "@tokenmaxxing/core/games/index.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { arenaGlow, rankOf, type ScoreLine, scoreLines, startLineSpan } from "../../game/gamefx.ts";
-import { banner } from "../../game/games.ts";
+import { banner, openArcade, openTables, playerName } from "../../game/games.ts";
 import { lane, live as raceLive } from "../../game/race.ts";
 import { serverNow, world } from "../../game/world.ts";
 import { openMatch } from "../../net.ts";
-import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { canvasTexture } from "../kit/kit.ts";
 import { type LiveScreen, liveScreen } from "../kit/livescreen.ts";
@@ -33,8 +31,6 @@ interface Shown {
   line: THREE.Mesh | null;
   watchers: number;
 }
-
-const openArcade = () => hud.set({ panel: { kind: "arcade" } });
 
 const CHEQUER = (() => {
   let tex: THREE.CanvasTexture | null = null;
@@ -189,15 +185,6 @@ export class GamesLayer {
     this.fill(s, game);
   }
 
-  private nameOf(id: number): string {
-    // A player in a lobby match is named there first, then by their avatar in the town.
-    const lobbyPlayer = hud
-      .get()
-      .lobby?.matches.flatMap((m) => m.players)
-      .find((p) => p.userId === id);
-    return lobbyPlayer?.name ?? world.avatars.get(id)?.info.name ?? "?";
-  }
-
   /** Counts, scoreboard and the race's start line: what changes while the game runs. */
   private fill(s: Shown, game: WorldGame): void {
     if (s.table && s.watchers !== game.watchers) {
@@ -205,7 +192,7 @@ export class GamesLayer {
       s.table.setWatchers(game.watchers);
     }
     if (game.spot.kind === "arena") {
-      const names = new Map(game.players.map((p) => [p, this.nameOf(p)] as const));
+      const names = new Map(game.players.map((p) => [p, playerName(p)] as const));
       const lines = scoreLines(game.board, names, compact);
       const key = JSON.stringify(lines);
       if (key === s.boardKey) return;
@@ -312,19 +299,13 @@ export class GamesLayer {
           dy: -26,
         });
     }
-    // "🎮 Hype Cycle 2/6 · 🪙 50 · Join" over the host of an open table: people passing by can join.
-    const lobby = hud.get().lobby;
-    for (const t of lobby?.tables ?? []) {
-      if (!t.open) continue;
-      const host = world.avatars.get(t.host);
-      if (!host || host.state === "playing") continue;
-      const [x, z] = this.toWorld(host.x, host.y);
-      const join = t.host === hud.get().me?.userId ? "" : " · Join";
+    for (const t of openTables(now)) {
+      const [x, z] = this.toWorld(t.x, t.y);
       list.push({
         key: `open:${t.id}`,
         at: [x, 2.75, z],
         kind: "label",
-        text: `🎮 ${GAMES[t.game]!.name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`,
+        text: t.text,
         cls: "cyan",
         dy: -30,
         onClick: openArcade,
