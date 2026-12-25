@@ -143,7 +143,7 @@ const cabinet = (game: CabinetGame, i: number) => (): Model => {
   }
   // The screen: a lit canvas of attract mode.
   const canvas = canvasTexture(28, 22, (g) => attract(g, game, hex, 0));
-  const screenCtx = (canvas.image as HTMLCanvasElement).getContext("2d")!;
+  const screenCtx = canvas.image.getContext("2d")!;
   const screenMat = glow("#fff", canvas);
   model.box([0.6, 0.5, 0.05], INK, [0, 1.1, 0.09], 0.01).rotation.x = -0.18;
   model.plane(0.52, 0.41, screenMat, [0, 1.37, 0.123]).rotation.x = -0.18;

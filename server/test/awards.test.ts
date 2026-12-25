@@ -175,13 +175,10 @@ describe("the Hall of Fame", () => {
 
     const hall = await hallOfFame(sql, now + 2, []);
     expect(hall.ready).toBe(true);
-    expect(hall.week).toBe("2026-10-19");
     // Diamond has one holder: rarest first; gold (two backfilled and Ada's own) after it.
     expect(hall.rarest[0]).toMatchObject({ badge: "shipper", tier: 4, holders: 1, of: 3 });
-    expect(hall.rarest[0]!.who.map((w) => [w.name, w.at])).toEqual([["ada", now + 1]]);
+    expect(hall.rarest[0]!.who.map((w) => w.name)).toEqual(["ada"]);
     expect(hall.rarest[1]).toMatchObject({ badge: "shipper", tier: 3, holders: 3 });
-    // Backfilled holders have no date.
-    expect(hall.rarest[1]!.who.find((w) => w.name === "bo")!.at).toBeNull();
     expect(hall.firsts.map((f) => [f.name, f.text])).toEqual([
       ["ada", "First to earn Shipper diamond: 1000 PRs"],
     ]);

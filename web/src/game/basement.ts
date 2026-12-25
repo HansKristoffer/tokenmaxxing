@@ -98,7 +98,7 @@ export function drawBasement(f: Frame): void {
         const y = sy + i * rowH;
         g.fillStyle = lan ? "rgba(120, 30, 110, 0.35)" : "rgba(40, 90, 140, 0.3)";
         g.fillRect(sx + 1, y + 1, w - 2, rowH - 2);
-        const def = GAMES[game.game]!;
+        const def = GAMES[game.game];
         const big = Math.max(7, rowH * 0.3);
         const small = Math.max(6, rowH * 0.22);
         g.font = `700 ${big}px ${FONT}`;
@@ -185,7 +185,7 @@ function screenBracket(
     const pad = 4 * f.scale;
     g.font = `700 ${Math.max(7, rowH * 0.5)}px ${FONT}`;
     g.fillStyle = ink;
-    const def = GAMES[t.game]!;
+    const def = GAMES[t.game];
     g.fillText(
       cut(g, `🏆 ${def.name} · ${roundName(rounds.length, r)}`, w - 2 * pad),
       sx + pad,

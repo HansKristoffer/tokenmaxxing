@@ -8,6 +8,7 @@ import { JULEMARKED_ITEMS, JULEMARKED_PIECES } from "./case-julemarked.ts";
 import { NUSANTARA_ITEMS, NUSANTARA_PIECES } from "./case-nusantara.ts";
 import { RAGNAROK_ITEMS, RAGNAROK_PIECES } from "./case-ragnarok.ts";
 import { FISHING_ITEMS } from "./fishing-loot.ts";
+import { weightedIndex } from "./games/random.ts";
 import { PRESTIGE_ITEMS, PRESTIGE_PIECES } from "./prestige.ts";
 import { RARITIES, type Rarity } from "./rarity.ts";
 import type { Item } from "./shop.ts";
@@ -46,10 +47,9 @@ const PIECE_ITEMS = new Map<CasePiece, Item>(
 );
 
 /**
- * Every case's cosmetics (indices 300 to 599 and 800 to 899), the pond's treasures (`fishing-loot.ts`, 600 to
- * 699) and the prestige rewards (700 to 799), which no case sells but which are worn and drawn the same way,
- * then all of their furniture, then the paint for the shooter's guns (`skins.ts`), which no look wears. In
- * `ITEMS` (`shop.ts`).
+ * Every case's cosmetics, the pond's treasures (`fishing-loot.ts`) and the prestige rewards, which no case sells
+ * but which are worn and drawn the same way (`itemAt` in `shop.ts` lists each one's look indices), then all of
+ * their furniture, then the paint for the shooter's guns (`skins.ts`), which no look wears. In `ITEMS` (`shop.ts`).
  */
 export const ALL_CASE_ITEMS: readonly Item[] = [
   ...CASE_ITEMS,
@@ -194,10 +194,6 @@ export function slideOfShelf(shelf: number | undefined): number {
 
 export const caseById = (id: unknown): CaseDef | undefined => CASES.find((c) => c.id === id);
 
-/** The case an item belongs to, if any. */
-export const caseOfItem = (itemId: string): CaseDef | undefined =>
-  CASES.find((c) => c.items.some((i) => i.id === itemId));
-
 export const tierOf = (i: Item): Rarity => i.rarity ?? "common";
 
 /**
@@ -234,19 +230,7 @@ export function rollCase(
 ): { item: Item; tier: Rarity } {
   const guaranteed = dry >= def.rareWithin - 1;
   const weights = RARITIES.map((r) => (guaranteed && !isHit(r) ? 0 : def.odds[r]));
-
-  // The roll is scaled to the total weight, so the weights need not sum to 1.
-  const total = weights.reduce((a, b) => a + b, 0);
-  let x = rand() * total;
-  let at = weights.findIndex((w) => {
-    x -= w;
-    return x < 0;
-  });
-  // Rounding can leave the roll past every tier; the last tier with any weight takes it.
-  if (at < 0) at = weights.findLastIndex((w) => w > 0);
-
-  const tier = RARITIES[landingTier(def, at)]!;
-
+  const tier = RARITIES[landingTier(def, weightedIndex(weights, rand))]!;
   const pool = def.items.filter((it) => tierOf(it) === tier);
   const draw = () => pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;
 

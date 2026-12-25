@@ -17,7 +17,6 @@ const PINK = "#ff7ad9";
 /** The spectrum from red to violet, as the 2D art has it (`art/prestige-5.ts`); the pink is set apart as an accent. */
 const SPECTRUM = ["#ff5d73", "#ff9a4d", "#ffe066", "#5df0a0", "#5fe0ff", "#6f9bff", "#a78bfa"];
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Prismatic regalia: a pearl robe with a pearl collar, a sash of the whole spectrum from shoulder to hip, a belt with the
   // spectrum across its front and back, a prism brooch at the breast that runs through the colours, and pearl cuffs. From
@@ -128,7 +127,6 @@ function wing(b: VoxModel, side: 1 | -1, glints: THREE.Material[]): { root: VoxM
   return { root, feathers };
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Aurora wings: a pair of wings of folded light, a feather to a colour from green at the top through cyan, blue and violet
   // to pink at the tips, with pearl coverts and a glint at each tip that runs the spectrum. Pearl straps and a mount at the

@@ -10,7 +10,6 @@ export interface AgentFacts {
   activeHours: number;
   /** Agents running at once, on average while any ran. */
   parallelism: number;
-  peakAgents: number;
   /** Share of agent-buckets that were subagents, 0 to 1. */
   subShare: number;
   /** Assistant turns per prompt; null with no prompts. */
@@ -33,7 +32,7 @@ const TYPES: Record<AgentType["id"], AgentType> = {
 };
 
 /** Thresholds, in the order the rules are tried. */
-export const AGENT_RULES = {
+const AGENT_RULES = {
   minDays: 5,
   minHours: 5,
   swarmParallel: 2.5,

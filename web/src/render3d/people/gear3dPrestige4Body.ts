@@ -75,7 +75,6 @@ const arms = (c: BodyCtx, build: (v: Vx, side: 1 | -1) => void) =>
     build(new Vx(vpart(arm)), i ? 1 : -1);
   });
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Worldbuilder regalia: an ivory coat with a blueprint drawn over it (a drafted circle and dimension line on the
   // chest, a floor plan on the back), a gold gear turning over the heart, gold collar, pauldrons with fringe, cuffs
@@ -248,7 +247,6 @@ function wing(side: 1 | -1): Wing {
   return made;
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Lattice wings: two wings of gold spars and ivory struts with glowing joints and ruler ticks, a pale membrane
   // behind the lattice, a gold harness over the shoulder blades. They beat slowly when still and quicker as they

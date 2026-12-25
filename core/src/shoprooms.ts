@@ -13,16 +13,8 @@
 export const CASE_BOARD_TILE = "Ŀ";
 export const CASE_BOARD_AT: readonly [number, number] = [14, 12];
 
-export type ShopId = "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market" | "guns";
-export const SHOP_IDS: readonly ShopId[] = [
-  "furniture",
-  "clothes",
-  "barber",
-  "pets",
-  "natmarked",
-  "market",
-  "guns",
-];
+export const SHOP_IDS = ["furniture", "clothes", "barber", "pets", "natmarked", "market", "guns"] as const;
+export type ShopId = (typeof SHOP_IDS)[number];
 
 /**
  * What E on a display opens in the Shop page: an item slot's tab, or one of Møbelhuset's own: `furniture`,
@@ -50,11 +42,7 @@ export type ShopTab =
 
 /** The room's own size (what the 3D room is built at), without the walls the map adds. */
 export interface ShopLayout {
-  id: ShopId;
-  map: ShopRoomId;
   name: string;
-  /** The sign over the storefront. */
-  sign: string;
   /** Floor tiles across and deep; the map is `w + 2` by `d + 3`. */
   w: number;
   d: number;
@@ -99,14 +87,7 @@ export const SHOP_DISPLAY_CHAR: Record<ShopId, string> = {
 /** The storefront's body in the town: 5 wide, 4 deep, the door in the middle of its bottom row. */
 export const SHOP_BODY_CHAR = "Ħ";
 
-export type ShopRoomId =
-  | "shop-furniture"
-  | "shop-clothes"
-  | "shop-barber"
-  | "shop-pets"
-  | "shop-natmarked"
-  | "shop-market"
-  | "shop-guns";
+export type ShopRoomId = `shop-${ShopId}`;
 export const SHOP_ROOM: Record<ShopId, ShopRoomId> = {
   furniture: "shop-furniture",
   clothes: "shop-clothes",
@@ -266,10 +247,7 @@ const GUNS_ROWS: readonly string[] = [
 
 export const SHOPS: Record<ShopId, ShopLayout> = {
   furniture: {
-    id: "furniture",
-    map: SHOP_ROOM.furniture,
     name: "Møbelhuset",
-    sign: "MØBELHUSET",
     w: 29,
     d: 18,
     door: [11, 19],
@@ -285,10 +263,7 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     }),
   },
   clothes: {
-    id: "clothes",
-    map: SHOP_ROOM.clothes,
     name: "Thread & Token",
-    sign: "THREAD & TOKEN",
     w: 22,
     d: 15,
     door: [6, 16],
@@ -304,10 +279,7 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     }),
   },
   barber: {
-    id: "barber",
-    map: SHOP_ROOM.barber,
     name: "Figaro's",
-    sign: "BARBER & SALON",
     w: 20,
     d: 11,
     door: [11, 12],
@@ -318,10 +290,7 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     displays: displaysOf(BARBER_ROWS, SHOP_DISPLAY_CHAR.barber, () => "look"),
   },
   pets: {
-    id: "pets",
-    map: SHOP_ROOM.pets,
     name: "Pet shop",
-    sign: "PET SHOP",
     w: 18,
     d: 12,
     door: [16, 13],
@@ -335,10 +304,7 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     ),
   },
   natmarked: {
-    id: "natmarked",
-    map: SHOP_ROOM.natmarked,
     name: "Natmarked",
-    sign: "NATMARKED",
     w: 18,
     d: 12,
     door: [9, 13],
@@ -365,10 +331,7 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     displays: [2, 3, 5, 6, 8, 9, 11, 12, 14, 15, 17, 18].map((x) => [x, 2, "case"] as const),
   },
   market: {
-    id: "market",
-    map: SHOP_ROOM.market,
     name: "Torvehallen",
-    sign: "TORVEHALLEN",
     w: 22,
     d: 14,
     door: [11, 15],
@@ -380,10 +343,7 @@ export const SHOPS: Record<ShopId, ShopLayout> = {
     displays: displaysOf(MARKET_ROWS, SHOP_DISPLAY_CHAR.market, () => "market"),
   },
   guns: {
-    id: "guns",
-    map: SHOP_ROOM.guns,
     name: "Arsenalet",
-    sign: "ARSENALET",
     w: 16,
     d: 10,
     door: [8, 11],

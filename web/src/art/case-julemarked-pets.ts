@@ -58,7 +58,6 @@ function put(base: string[], x0: number, y0: number, art: string[]): string[] {
 
 // Rødkælk: a robin puffed round, a glowing orange-red breast, snow on its back and a holly berry in its beak.
 // Frame 0 stands tall; frame 1 hops with its head cocked, the berry tipped up.
-// prettier-ignore
 const ROBIN_0: string[] = [
   "..........g.",
   "....oooo.gg.",
@@ -71,7 +70,6 @@ const ROBIN_0: string[] = [
   "..obbbrrrro.",
   "...oooooo...",
 ];
-// prettier-ignore
 const ROBIN_1: string[] = [
   "...........g",
   "....oooo.gB.",
@@ -98,7 +96,6 @@ const ROBIN_PAL = {
 };
 
 // Marcipangris: a glossy pink marzipan pig, a red bow with a sheen, a curly tail that wiggles, a wink on frame 1.
-// prettier-ignore
 const PIG_0: string[] = [
   "S....r.r....",
   ".....rRr....",
@@ -111,7 +108,6 @@ const PIG_0: string[] = [
   "..oooooooo..",
   "..hh.hh.hh..",
 ];
-// prettier-ignore
 const PIG_1: string[] = [
   ".....r.r..S.",
   ".....rRr....",
@@ -138,7 +134,6 @@ const PIG_PAL = {
 };
 
 // Nissekat: a grey tabby with a red nisse cap (a cream bobble), a gold bell on a red collar, and a flicking tail.
-// prettier-ignore
 const CAT_0: string[] = [
   ".......rrW..",
   ".......rrro.",
@@ -151,7 +146,6 @@ const CAT_0: string[] = [
   ".obobbbobo..",
   ".o.o..o.o...",
 ];
-// prettier-ignore
 const CAT_1: string[] = [
   "..........W.",
   ".......rrw..",
@@ -179,7 +173,6 @@ const CAT_PAL = {
 };
 
 // Julesvaneand: the plain duck in a red nisse hat with a cream rim and bobble. The hat wobbles as it waddles.
-// prettier-ignore
 const DUCK_0: string[] = [
   "......w.....",
   ".....rrr....",
@@ -192,7 +185,6 @@ const DUCK_0: string[] = [
   "..ooooooo...",
   "...n...n....",
 ];
-// prettier-ignore
 const DUCK_1: string[] = [
   "...wrr......",
   "....orrro...",
@@ -208,7 +200,6 @@ const DUCK_1: string[] = [
 const DUCK_PAL = { o: C.ink, y: "#f5d14a", e: C.ink, n: "#f08a3c", r: "#d0302c", w: "#f8f0dc" };
 
 // Julebuk: the straw Yule goat in gold, red ribbons on its horn, neck and tail, glinting horns and a faint glow.
-// prettier-ignore
 const GOAT_0: string[] = [
   "........WhW.",
   "........hrh.",
@@ -221,7 +212,6 @@ const GOAT_0: string[] = [
   ".og.ogg.og..",
   ".rr.rrr.rr..",
 ];
-// prettier-ignore
 const GOAT_1: string[] = [
   "..........W.",
   "........hrh.",
@@ -250,7 +240,6 @@ const GOAT_PAL = {
 };
 
 // Lygtenisse: a tiny nisse with a lantern that flickers, a pool of warm light on the ground and a trail of sparks.
-// prettier-ignore
 const NISSE: string[] = [
   "............",
   ".....r......",

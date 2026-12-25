@@ -53,7 +53,6 @@ const looseSleeves = (c: BodyCtx, color: string, trim: string) =>
     v.b(-1.65, -6.5, -1.65, 3.3, 0.7, 3.3, trim);
   });
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Batik shirt: soga brown with a lattice of cream diamonds, a slim placket with buttons, a stand collar.
   0: (c) => {
@@ -263,7 +262,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
 // The looks start at NUSANTARA_BASE (core/src/case-nusantara.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(NUSANTARA_BASE, OUTFITS));
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Es teh: sweet iced tea in a knotted plastic bag, a red and white straw standing in it, ice cubes inside. Hung from the knot.
   // Es teh
@@ -459,7 +457,6 @@ function picture(
   });
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Fruit bakul: a rattan basket cone on the back with rambutan, mangosteen and salak piled on top, on a batik sling.
   // Fruit bakul

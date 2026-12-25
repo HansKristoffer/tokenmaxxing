@@ -1,8 +1,8 @@
 /**
  * Sprint Race: a typing race, like Monkeytype. Everyone types the same common English
- * words, all lowercase with no punctuation, for 15, 30 or 60 seconds; the highest WPM
+ * words, all lowercase with no punctuation, for one of `SECONDS`; the highest WPM
  * wins. The client sends the text as it's typed, and the rules score only what the
- * server got inside the race, at its own clock, and never faster than 250 WPM.
+ * server got inside the race, at its own clock, and never faster than `MAX_WPM`.
  */
 import { recordFromKeys } from "hanzio";
 import { random } from "./random.ts";
@@ -70,8 +70,6 @@ interface Score {
   raw: number;
   /** Percent of letters right, counting the ones they fixed as wrong. */
   acc: number;
-  /** Words finished. */
-  done: number;
 }
 
 export interface SprintView {
@@ -112,7 +110,6 @@ export function score(words: string[], typed: string, fixed: number, ms: number)
     wpm: minutes > 0 ? correct / 5 / minutes : 0,
     raw: minutes > 0 ? typed.length / 5 / minutes : 0,
     acc: right + wrong > 0 ? (right / (right + wrong)) * 100 : 0,
-    done: Math.max(0, parts.length - 1),
   };
 }
 
@@ -148,7 +145,7 @@ export const sprint: GameDef<SprintState, SprintView> = {
   options: { seconds: SECONDS },
 
   setup(players, seed, options, now) {
-    const seconds = Number(options.seconds) || 30;
+    const seconds = Number(options.seconds);
     const rng = random(seed);
     // Enough words for the cap, so nobody runs out, and never the same word twice in a row.
     const words: string[] = [];
@@ -191,7 +188,7 @@ export const sprint: GameDef<SprintState, SprintView> = {
     if (before.some((w, i) => parts[i] !== w)) return refused("You can't change words you've finished.");
     const fixed = r.fixed + (r.typed === "" ? 0 : fixedBetween(s.words, r.typed, typed));
     const next = score(s.words, typed, fixed, 0);
-    // Checked at the server's clock: 250 WPM is the most anyone has had time to type.
+    // Checked at the server's clock: `MAX_WPM` is the most anyone has had time to type.
     const maxCorrect = (MAX_WPM * 5 * (now - s.startsAt + SLACK_MS)) / 60_000;
     if (next.correct > maxCorrect) return refused(`That's faster than ${MAX_WPM} WPM.`);
     const correctBefore = score(s.words, r.typed, 0, 0).correct;

@@ -8,7 +8,7 @@ import type { Facing } from "./world.ts";
  * 3D one agree: the poker table is one run of `♠` with its chairs `♣`; the roulette table a block of `♦`, with
  * the `♥` spots round it where players stand.
  */
-export const TABLE_CHAR = "♠";
+const TABLE_CHAR = "♠";
 export const CHAIR_CHAR = "♣";
 
 export interface TableSpot {
@@ -32,8 +32,7 @@ export function pokerTable(map: GameMap = MAPS.basement): TableSpot | null {
 }
 
 /**
- * The chairs round the table, clockwise from the top left: seat `i` of the engine (`poker.ts`) is `[i]`. Read
- * off the map, so the server, the 2D room and the 3D one agree on where everyone sits.
+ * The chairs round the table, clockwise from the top left: seat `i` of the engine (`poker.ts`) is `[i]`.
  */
 export function pokerChairs(map: GameMap = MAPS.basement): ChairSpot[] {
   const table = pokerTable(map);
@@ -63,8 +62,8 @@ export function pokerChairs(map: GameMap = MAPS.basement): ChairSpot[] {
 export const chairAt = (x: number, y: number, map: GameMap = MAPS.basement): number =>
   pokerChairs(map).findIndex((c) => c.x === x && c.y === y);
 
-export const ROULETTE_TABLE_CHAR = "♦";
-export const ROULETTE_SPOT_CHAR = "♥";
+const ROULETTE_TABLE_CHAR = "♦";
+const ROULETTE_SPOT_CHAR = "♥";
 
 /** The table's tiles as a rectangle, or null if the map has none. */
 export function rouletteTable(map: GameMap = MAPS.basement) {

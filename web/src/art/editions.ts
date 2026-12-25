@@ -195,8 +195,6 @@ export const HATS: Record<string, Art> = {
   },
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const GLASSES: Record<string, Art> = {
   ...CASE_GLASSES,
   ...RAGNAROK_GLASSES,

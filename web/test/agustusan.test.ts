@@ -36,7 +36,7 @@ const { festiveNpcAt } = await import("../src/game/festive-npc.ts");
 test("on the 17th everything stands: flags, the gate, the lomba, the tumpeng", () => {
   const a = agustusanNow()!;
   expect(a.days).toBe(0);
-  expect(a.stand).toEqual({ flags: true, gapura: true, lomba: true, play: true, tumpeng: true });
+  expect(a.stand).toEqual({ gapura: true, lomba: true, play: true, tumpeng: true });
   expect(a.up).toBe(a.flags.length);
 });
 

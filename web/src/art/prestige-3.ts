@@ -14,7 +14,6 @@ const o = C.ink;
 
 // Event-horizon visor: a black helm with a fin of light on top and one wide lens across the brow, a bright magenta ring
 // round it with a white hot spot in the dark. From behind the lens is a crack of magenta where the helm's shell split.
-// prettier-ignore
 const HAT: Art = {
   down: [
     "......oPPo......",
@@ -125,7 +124,6 @@ const MANTLE_SIDE_B = frameAt(
   8,
 );
 
-// prettier-ignore
 const BACK: Back = {
   views: {
     down: { behind: MANTLE_DOWN, front: frameAt([".....g....g....."], 9) },

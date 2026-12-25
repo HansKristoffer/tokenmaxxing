@@ -8,7 +8,6 @@ const base: AgentFacts = {
   activeDays: 20,
   activeHours: 40,
   parallelism: 1.5,
-  peakAgents: 3,
   subShare: 0.1,
   turnsPerPrompt: 15,
 };

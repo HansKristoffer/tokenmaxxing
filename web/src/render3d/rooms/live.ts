@@ -133,7 +133,7 @@ const nameOf = (id: number): string => {
 };
 
 function matchRow(game: WorldGame): MatchRow {
-  const def = GAMES[game.game]!;
+  const def = GAMES[game.game];
   const endsInMin = game.endsAt ? Math.max(0, Math.ceil((game.endsAt - Date.now()) / 60_000)) : null;
 
   return {
@@ -183,7 +183,7 @@ export function liveBasement(b: BasementScene): (t: number) => void {
       showScreen({
         matches: [],
         bracket: {
-          game: GAMES[running.game]!.name,
+          game: GAMES[running.game].name,
           round: roundName(rounds.length, shownRound),
           matches: openMatches,
         },

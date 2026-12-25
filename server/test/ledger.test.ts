@@ -206,7 +206,7 @@ describe("the bag", () => {
   test("an office furnished before it had a row gets its desk and chair in the bag, not on its floor", async () => {
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (1, 'furn.s', 0)");
     const sofaId = await takeOut(sql, 1, "furn.s", NOW);
-    await placed(sql, { id: sofaId, item: "furn.s", room: "office:1", x: 5, y: 3, by: 1, at: NOW });
+    await placed(sql, { id: sofaId, item: "furn.s", room: "office:1", x: 5, y: 3, by: 1 });
     expect(await grantRewards(sql, 1, 10, NOW)).toEqual([]);
     expect(await bag(sql, 1)).toEqual([
       { item: "furn.d", count: 1 },
@@ -257,14 +257,14 @@ describe("drops", () => {
   async function dropIn(userId: number, item: string, room: `office:${number}` | "inn", at = NOW) {
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (?, ?, ?)", userId, item, at);
     const id = await takeOut(sql, userId, item, at);
-    await placed(sql, { id, item, room, x: 1, y: 1, by: userId, at });
+    await placed(sql, { id, item, room, x: 1, y: 1, by: userId });
     return id;
   }
 
   test("a personal room's placement rotations survive loading from storage", async () => {
     const id = await dropIn(1, "furn.s", "office:1");
     for (const rot of [1, 2, 3, 0] as const) {
-      await placed(sql, { id, item: "furn.s", room: "office:1", x: 3, y: 4, by: 1, at: NOW, rot });
+      await placed(sql, { id, item: "furn.s", room: "office:1", x: 3, y: 4, by: 1, rot });
       const loaded = (await floors(sql)).find((d) => d.id === id)!;
       expect(loaded).toMatchObject({ x: 3, y: 4 });
       expect(loaded.rot ?? 0).toBe(rot);

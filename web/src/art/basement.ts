@@ -32,7 +32,6 @@ export const bigScreen = once(() =>
   }),
 );
 
-// biome-ignore format: pixel art reads as a grid
 const TERMINAL: { rows: string[]; pal: Palette } = {
   rows: [
     "................",

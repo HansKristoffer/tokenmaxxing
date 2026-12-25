@@ -64,14 +64,14 @@ export const SNAIL = { y: 13, from: 4, to: 14, leaves: 7 * 60, arrives: 17 * 60 
 
 type SnailPhase = "queued" | "deploying" | "deployed";
 
-/** Where the snail is (a fractional tile) and how its build is going, at `ms`. */
-export function snailAt(ms: number): { x: number; y: number; phase: SnailPhase; progress: number } {
+/** Where the snail is (a fractional tile) and how its build stands, at `ms`. */
+export function snailAt(ms: number): { x: number; y: number; phase: SnailPhase } {
   const m = clockMinutes(ms);
   const progress = normalize(m, SNAIL.leaves, SNAIL.arrives);
   let phase: SnailPhase = "deployed";
   if (m < SNAIL.leaves) phase = "queued";
   else if (m < SNAIL.arrives) phase = "deploying";
-  return { x: lerp(SNAIL.from, SNAIL.to, progress), y: SNAIL.y, phase, progress };
+  return { x: lerp(SNAIL.from, SNAIL.to, progress), y: SNAIL.y, phase };
 }
 
 /** The tile the snail is on, for E. */

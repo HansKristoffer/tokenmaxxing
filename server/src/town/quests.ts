@@ -272,7 +272,6 @@ export async function questBoard(sql: Sql, userId: number, now: number): Promise
     days.push(tallyOf(df, data.picks.get(d), data.counts.get(d) ?? EMPTY_COUNTS));
   }
   return {
-    day: today,
     daily: picks.map((q) => questProgress(q, f, c, today)),
     weekly: weeklyProgress(week, days),
     paid: questCoins(picks, f, c, today),

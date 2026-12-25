@@ -9,7 +9,6 @@ import {
   hpFor,
   launchWeek,
   MIN_HP,
-  nextWeekHp,
   opensAt,
   ownSeatAt,
   PR_HIT,
@@ -140,17 +139,14 @@ test("the first raid's rung 1 follows the week before; a week's ladder only leve
   expect(busy.map((w) => w.level)).toEqual([1, 2, 2, 2]);
   expect(busy.map((w) => w.hp)).toEqual([first, first * 1.1, first * 1.1, first * 1.1].map(Math.round));
   expect(busy[1]!.current.boss.name).toBe("The Rate Limit II");
-  // A town that never gets through the whole ladder never levels up.
+  // Four rungs is not enough: a town that never gets through the whole ladder never levels up.
   const stalled = raids(
-    [...history, ...Array.from({ length: 20 }, (_, u) => hit(u, day(0), 1e9))], // 20B: three rungs
+    [...history, ...Array.from({ length: 20 }, (_, u) => hit(u, day(0), 2e9))], // 40B: four rungs
     noon(day(21)),
   );
-  expect(stalled[0]!.kills.length).toBeLessThan(5);
+  expect(stalled[0]!.kills.length).toBe(4);
   expect(stalled.map((w) => w.level)).toEqual([1, 1, 1, 1]);
   expect(stalled.map((w) => w.hp)).toEqual([first, first, first, first]);
-  // Four rungs is not enough; five is.
-  expect(nextWeekHp(first, 4)).toBe(first);
-  expect(nextWeekHp(first, 5)).toBe(Math.round(first * 1.1));
   // Level 2 cleared too: level 3, and 10% more again. Level 2 not cleared: back at level 2.
   const days = [
     ...history,

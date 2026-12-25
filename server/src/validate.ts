@@ -195,9 +195,9 @@ export function parseEvent(raw: unknown, now: number): TokenEvent | string {
     ...(e.costCents !== undefined ? { costCents: e.costCents as number | null } : {}),
     source: e.source as Source,
     sessionId: e.sessionId,
-    agentId: (e.agentId as string | null | undefined) ?? null,
+    agentId: e.agentId ?? null,
     messageId: e.messageId,
-    requestId: e.requestId as string | null,
+    requestId: e.requestId,
     timestamp: e.timestamp,
     model: e.model === "" || MODEL_RE.test(e.model) ? e.model : "unknown",
     messageType: e.messageType as MessageType,
@@ -205,6 +205,6 @@ export function parseEvent(raw: unknown, now: number): TokenEvent | string {
     outputTokens: e.outputTokens as number,
     cacheCreationTokens: e.cacheCreationTokens as number,
     cacheReadTokens: e.cacheReadTokens as number,
-    reasoningTokens: e.reasoningTokens as number | null,
+    reasoningTokens: e.reasoningTokens,
   };
 }

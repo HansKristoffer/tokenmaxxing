@@ -128,7 +128,6 @@ export async function announceLoot(
     userId: d.userId,
     name: names[d.userId] ?? "Someone",
     item: d.item,
-    rung: d.rung,
     odds: d.odds,
   }));
   await main(client)

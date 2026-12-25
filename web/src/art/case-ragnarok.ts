@@ -9,8 +9,6 @@ import { C } from "./palette.ts";
 
 const o = C.ink;
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const RAGNAROK_HATS: Record<string, Art> = {
   // Fur hood: a rounded wolf-grey cap with a pale fringe over the brow and darker ear bumps at the sides.
   "hat.500": {
@@ -149,8 +147,6 @@ export const RAGNAROK_HATS: Record<string, Art> = {
   },
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const RAGNAROK_GLASSES: Record<string, Art> = {
   // Warpaint stripes: a woad-blue slash across each eye, and a second thinner one under it.
   "glasses.500": {

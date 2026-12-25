@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { CHAIR_CHAR, chairAt, pokerChairs, pokerTable } from "../src/basement.ts";
+import { random } from "../src/games/random.ts";
 import { LEGEND, MAPS } from "../src/maps.ts";
 import {
   act,
   BIG_BLIND,
   type Card,
+  cardFace,
   describe as describeHand,
   evaluate,
   FIRST_HAND_MS,
@@ -44,17 +46,6 @@ const c = (name: string): Card => {
 };
 const hand = (s: string): Card[] => s.split(" ").map(c);
 const score = (s: string): number => evaluate(hand(s));
-
-/** A small seeded generator (mulberry32), so the random tests are the same every run. */
-function seeded(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 describe("hand ranking", () => {
   test("the categories run in order", () => {
@@ -132,12 +123,12 @@ describe("hand ranking", () => {
 
 describe("the deck", () => {
   test("a shuffle is a permutation, the same for the same dice, and not the identity", () => {
-    const rnd1 = seeded(1);
+    const rnd1 = random(1);
     const a = shuffle(freshDeck(), (n) => Math.floor(rnd1() * n));
     expect([...a].sort((x, y) => x - y)).toEqual(freshDeck());
-    const rnd = seeded(7);
+    const rnd = random(7);
     const b = shuffle(freshDeck(), (n) => Math.floor(rnd() * n));
-    const rnd2 = seeded(7);
+    const rnd2 = random(7);
     expect(shuffle(freshDeck(), (n) => Math.floor(rnd2() * n))).toEqual(b);
     expect(b).not.toEqual(freshDeck());
     expect(new Set(b).size).toBe(52);
@@ -150,12 +141,19 @@ describe("the deck", () => {
     expect(randomInt(1)).toBe(0);
   });
 
-  test("card names", () => {});
+  test("a card's face: its suit, its rank with the ten spelled out, and red for diamonds and hearts", () => {
+    expect(["2c", "Td", "Kh", "As"].map((s) => cardFace(c(s)))).toEqual([
+      { rank: "2", suit: "♣", red: false },
+      { rank: "10", suit: "♦", red: true },
+      { rank: "K", suit: "♥", red: true },
+      { rank: "A", suit: "♠", red: false },
+    ]);
+  });
 });
 
 /** A table with players in `seats` (seat → stack) all paid up, and the clock at 0. */
 function table(stacks: Record<number, number>, seed = 1): Table {
-  const rnd = seeded(seed);
+  const rnd = random(seed);
   const t = newTable((n) => Math.floor(rnd() * n));
   for (const [at, stack] of Object.entries(stacks)) {
     sitDown(t, Number(at), 100 + Number(at), stack);
@@ -658,7 +656,7 @@ describe("what each side may see", () => {
 describe("chips are conserved", () => {
   test("many random hands, with players coming and going: every chip is accounted for", () => {
     for (let seed = 1; seed <= 40; seed++) {
-      const dice = seeded(seed * 7919);
+      const dice = random(seed * 7919);
       const pick = (n: number) => Math.floor(dice() * n);
       const t = newTable((n) => Math.floor(dice() * n));
       let bank = 0; // chips ever put on the table

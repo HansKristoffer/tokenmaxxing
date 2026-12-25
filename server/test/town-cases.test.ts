@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { caseById, MAX_OPEN, VENDOR_COINS } from "@tokenmaxxing/core/cases.ts";
+import { random } from "@tokenmaxxing/core/games/random.ts";
 import { rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { UserError } from "rivetkit";
 import { caseLeaderboard, openCases, sellDuplicates } from "../src/town/cases.ts";
@@ -15,14 +16,6 @@ const ship = caseById("ship-it")!;
 const now = Date.now();
 /** The look a new account starts with: nothing worn beyond the defaults. */
 const DEFAULT_LOOK = { style: 0, skin: 0, hair: 0, outfit: 0, glasses: 0, hat: 0, pet: 0, petVariant: 0 };
-
-/** A small seeded generator, so a run of openings is repeatable. */
-const seededRand = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 
 async function setup(coins: number) {
   const { sql } = memorySql();
@@ -108,7 +101,7 @@ describe("openCase", () => {
 describe("openCases", () => {
   test("opens up to five at once: every key charged, every item granted", async () => {
     const sql = await setup(jul.keyPrice * MAX_OPEN);
-    const out = await openCases(sql, 7, "julemarked", MAX_OPEN, now, undefined, seededRand(3));
+    const out = await openCases(sql, 7, "julemarked", MAX_OPEN, now, undefined, random(3));
     expect(out.items).toHaveLength(MAX_OPEN);
     expect(out.items.every((it) => jul.items.some((i) => i.id === it.id))).toBe(true);
     expect(out.wallet.balance).toBe(0);
@@ -123,8 +116,8 @@ describe("openCases", () => {
     const b = await setup(night.keyPrice * 20);
     const batched: string[] = [];
     const single: string[] = [];
-    const ra = seededRand(11);
-    const rb = seededRand(11);
+    const ra = random(11);
+    const rb = random(11);
     for (let i = 0; i < 4; i++)
       batched.push(...(await openCases(a, 7, "night-market", 5, now, undefined, ra)).items.map((x) => x.id));
     for (let i = 0; i < 20; i++)
@@ -192,7 +185,7 @@ describe.each(["nusantara", "ragnarok-eve", "julemarked"])("the %s case", (id) =
     const nightIds = new Set(night.items.map((i) => i.id));
     for (let i = 0; i < 6; i++) {
       const before = await balance(sql);
-      const out = await openCase(sql, 7, id, now, undefined, seededRand(i + 1));
+      const out = await openCase(sql, 7, id, now, undefined, random(i + 1));
       expect(def.items.some((it) => it.id === out.item.id)).toBe(true);
       expect(nightIds.has(out.item.id)).toBe(false);
       expect(before - out.wallet.balance).toBe(def.keyPrice);
@@ -340,7 +333,7 @@ describe("the Ship It case", () => {
   test("gives skins, which are then yours in the shooter, and spares go to the vendor", async () => {
     const sql = await setup(ship.keyPrice * MAX_OPEN);
     expect(await skinsHeld(sql, 7)).toEqual([]);
-    const { items } = await openCases(sql, 7, "ship-it", MAX_OPEN, now, undefined, seededRand(5));
+    const { items } = await openCases(sql, 7, "ship-it", MAX_OPEN, now, undefined, random(5));
     expect(items.every((i) => i.slot === "paint")).toBe(true);
     const held = [...new Set(items.map((i) => i.index))].sort((a, b) => a - b);
     expect(await skinsHeld(sql, 7)).toEqual(held);

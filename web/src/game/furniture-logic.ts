@@ -16,7 +16,7 @@ export function ghostFits(
 ): boolean {
   const piece = pieceOfDrop({ item });
   if (!piece) return false;
-  const d: Drop = moving ?? { id: -1, item, room, x: t.x, y: t.y, by: 0, at: 0 };
+  const d: Drop = moving ?? { id: -1, item, room, x: t.x, y: t.y, by: 0 };
   return furnitureFits(room, d, piece, t.x, t.y, people, rot);
 }
 

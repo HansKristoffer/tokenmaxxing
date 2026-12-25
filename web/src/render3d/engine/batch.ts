@@ -50,7 +50,7 @@ function plainKey(m: PlainMat): string {
 }
 
 function foldedPlain(m: PlainMat): THREE.Material {
-  const c = m.clone() as PlainMat;
+  const c = m.clone();
   c.vertexColors = true;
   c.color.set(0xffffff);
   c.onBeforeCompile = m.onBeforeCompile;
@@ -71,7 +71,7 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
     if (isMesh(n)) all.push(n);
   });
   const candidates = all.filter((m) => {
-    if (Array.isArray(m.material) || (m.material as THREE.Material).transparent) return false;
+    if (Array.isArray(m.material) || m.material.transparent) return false;
     const isInstancedOrSkinned =
       (m as unknown as THREE.InstancedMesh).isInstancedMesh ||
       (m as unknown as THREE.SkinnedMesh).isSkinnedMesh;
@@ -93,7 +93,7 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
     const shadows = `${+m.castShadow}${+m.receiveShadow}`;
     const patch = `${Math.floor(centre.x / CHUNK)},${Math.floor(centre.z / CHUNK)}`;
     const fold = plainFoldable(mat);
-    const matId = fold ? plainKey(mat as PlainMat) : mat.uuid;
+    const matId = fold ? plainKey(mat) : mat.uuid;
     const key = [matId, shadows, m.renderOrder, patch].join("|");
     const entry = groups.get(key);
     if (entry) entry.list.push(m);

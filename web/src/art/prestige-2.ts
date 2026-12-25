@@ -14,7 +14,6 @@ const o = C.ink;
 
 // Starfield crown: a lit midnight band with three points, each tipped by a cyan star, tiny white stars sewn across
 // the band and a cyan gem in the middle of it.
-// prettier-ignore
 const HAT: Art = {
   down: [
     ".......gg.......",
@@ -61,7 +60,6 @@ const OUTFIT: Outfit = {
 
 // Orbital backpack: a midnight pack with a ringed planet on it and a thin cyan orbit round the shoulders, a pale
 // moon and a sand moon riding it. The moons swap sides on the walking frame.
-// prettier-ignore
 const PACK_UP = frameAt(
   [
     "......oooo......",
@@ -75,7 +73,6 @@ const PACK_UP = frameAt(
   ],
   7,
 );
-// prettier-ignore
 const PACK_UP_B = frameAt(
   [
     "......oooo......",
@@ -89,7 +86,6 @@ const PACK_UP_B = frameAt(
   ],
   7,
 );
-// prettier-ignore
 const PACK_SIDE = frameAt(
   [
     ".r..............",
@@ -103,7 +99,6 @@ const PACK_SIDE = frameAt(
   ],
   7,
 );
-// prettier-ignore
 const PACK_SIDE_B = frameAt(
   [
     "..r.............",

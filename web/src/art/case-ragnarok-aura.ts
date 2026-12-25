@@ -57,7 +57,6 @@ const lights: Draw = (p, f) => {
 
 // Rune Gale: single glyphs (the safe set only: Fehu, Uruz, Raidho, Gebo, Mannaz) carried round the body by an amber
 // and white wind. Never a wheel or a ring: the glyphs are loose, at their own heights, and no two are alike.
-// prettier-ignore
 const GLYPHS: string[][] = [
   ["..X", "XX.", "X.X", "XX.", "X.."], // Fehu
   ["XX.", "X.X", "X.X", "X.X", "X.X"], // Uruz

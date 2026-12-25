@@ -139,7 +139,7 @@ test("a piece moved by someone who leaves before the town answers stays in its o
     const w = await worldOf(2, { moved: () => answer.promise });
     await w.as(1, "visit", 1);
     await w.as(2, "visit", 1);
-    const plant: Drop = { id: 9, item: "furn.p", room: OFFICE, x: 3, y: 5, by: 1, at: 0 };
+    const plant: Drop = { id: 9, item: "furn.p", room: OFFICE, x: 3, y: 5, by: 1 };
     setDrops(OFFICE, [plant]);
     const moving = w.as(1, "move", 9, 4, 5);
     await w.as(1, "goTo", "inn");
@@ -157,7 +157,7 @@ test("a piece taken while its move is written down doesn't come back", async () 
   const answer = Promise.withResolvers<boolean>();
   const w = await worldOf(1, { moved: () => answer.promise });
   await w.as(1, "visit", 1);
-  setDrops(OFFICE, [{ id: 9, item: "furn.p", room: OFFICE, x: 3, y: 5, by: 1, at: 0 }]);
+  setDrops(OFFICE, [{ id: 9, item: "furn.p", room: OFFICE, x: 3, y: 5, by: 1 }]);
   const moving = w.as(1, "move", 9, 4, 5);
   setDrops(OFFICE, []);
   answer.resolve(false);

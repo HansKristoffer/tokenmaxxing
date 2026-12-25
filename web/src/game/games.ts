@@ -34,7 +34,7 @@ export function drawGames(f: Frame): void {
 }
 
 export function banner(game: WorldGame, at: number): string {
-  const def = GAMES[game.game]!;
+  const def = GAMES[game.game];
   const info = hud.get().lobby?.matches.find((m) => m.id === game.id);
   return [
     `${def.emoji} ${def.name}`,
@@ -139,7 +139,7 @@ function drawSigns({ g, labels, toScreen, now, dpr }: Frame) {
     const pos = drawPos(host, now);
     const [sx, sy] = toScreen(pos.x * TILE + TILE / 2, pos.y * TILE);
     const join = t.host === hud.get().me?.userId ? "" : " · Join";
-    const text = `🎮 ${GAMES[t.game]!.name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`;
+    const text = `🎮 ${GAMES[t.game].name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`;
     labels.push(() => {
       const y = sy - 30 * dpr;
       const { w, h } = pill(g, sx, y, text, dpr, "rgba(143, 227, 255, 0.95)", C.ink);

@@ -9,6 +9,7 @@
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { Fireworks } from "./fireworks.ts";
 import { pad2, worldWall } from "./range.ts";
+import { SHOPS } from "./shoprooms.ts";
 import { copenhagenToMs } from "./sky.ts";
 import type { Facing } from "./world.ts";
 
@@ -59,15 +60,11 @@ export const NYTAR_BLOCKS: readonly Spot[] = [NYTAR_NPC_TILE, NYTAR_CLOCK, ...NY
 export const isNytarProp = (x: number, y: number, festive: Festive | null): boolean =>
   NYTAR_BLOCKS.some((b) => b.x === x && b.y === y) && festive?.id === "nytar";
 
-/** The lamps the party lights are strung between (the square's four corner lamps), as tiles. */
-export const NYTAR_LAMPS = { left: 1, right: 19, top: 7, bottom: 15 } as const;
-
 /** A hop lands in the new year if it starts within this many ms of the stroke of midnight. */
 export const HOP_WINDOW_MS = 3_000;
 
 /** The night watchman, `FESTIVE.nytar.npc`. */
 export const NYTAR_NPC: FestiveNpc = {
-  id: "nytar-watch",
   name: "Nattevagt Niels",
   x: NYTAR_NPC_TILE.x,
   y: NYTAR_NPC_TILE.y,
@@ -80,7 +77,7 @@ export const NYTAR_NPC: FestiveNpc = {
     "Tradition number two, and I take no responsibility: smash old plates against your friends' doors. A heap of shards on your step means you are well liked. Mine are untouched. Rude.",
     "In Copenhagen they all stand under the Rådhus clock and wait for its bells. Here we have mine. Watch the sign over it: it counts down to the new year.",
     "At midnight the big show starts: ten minutes of rockets over the square, the same for everyone. Hop for the new year, and the others who hop near you get confetti too.",
-    "Skål! The Clothes shop has party hats for the night: a Nytårshat, a Midnight top hat and a Kransekage hat. They're on sale until a couple of days into January.",
+    `Skål! ${SHOPS.clothes.name} has party hats for the night: a Nytårshat, a Midnight top hat and a Kransekage hat. They're on sale until a couple of days into January.`,
     "Nytårsdag, tomorrow, is for sleeping in. Come back next 31 December. The clock will be here. So will I.",
   ],
 };
@@ -115,7 +112,7 @@ export function nytarCaption(ms: number): string {
 
 const SHOW_MS = 150_000;
 const SHOW_TAIL_MS = 4_000;
-/** The evening's small shows: every half hour from 19:00 to 23:30 on 31 December, two and a half minutes each. */
+/** What the small shows' rockets burst in. */
 export const NYTAR_COLOURS: readonly string[] = [
   "#f4c95d",
   "#ffb347",

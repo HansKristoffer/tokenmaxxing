@@ -28,7 +28,6 @@ const J = {
 } as const;
 
 // A five-pointed paper star, 15 wide; "Y" is the lit centre ridge.
-// prettier-ignore
 const STAR = [
   ".......k.......",
   "......kYk......",
@@ -82,7 +81,6 @@ function kalender(p: Pen): void {
 }
 
 // A tiny arched door with a red and white curtain in its window, and a step at the foot of the wall.
-// prettier-ignore
 const DOOR = [
   "................",
   "................",

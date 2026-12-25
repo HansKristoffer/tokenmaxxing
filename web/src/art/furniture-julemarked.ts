@@ -91,7 +91,6 @@ function halo(
 }
 
 // A candle flame, 3x5: tall, leaning right, leaning left, short and fat.
-// prettier-ignore
 const FLAMES: readonly (readonly string[])[] = [
   [".o.", "oyo", "oyo", "owo", ".b."],
   ["..o", ".oy", "oyo", "owo", ".b."],
@@ -367,7 +366,6 @@ function advent(p: Pen, f: number): void {
 }
 
 // The nisse behind the ledge: hat, brim, face and beard. 16x12; the pom-pom and the face are painted separately.
-// prettier-ignore
 const NISSE = [
   "................",
   "................",
@@ -391,7 +389,6 @@ type NisseMove = {
   pose: "peek" | "blink" | "wave" | "wave2" | "smile" | "gasp";
   pom: -1 | 0 | 1;
 };
-// prettier-ignore
 const NISSE_MOVES: readonly NisseMove[] = [
   { dy: 0, look: 0, pose: "peek", pom: 0 },
   { dy: 0, look: -1, pose: "peek", pom: -1 },

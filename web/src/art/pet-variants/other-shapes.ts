@@ -2,7 +2,6 @@ import { C } from "../palette.ts";
 import type { PetVariant } from "./types.ts";
 
 /** The duck, cat, dragon and panda variations that need a different shape from the base pet. */
-// prettier-ignore
 export const DUCK_SHAPES: PetVariant[] = [
   {
     id: "duckling",
@@ -67,7 +66,6 @@ export const DUCK_SHAPES: PetVariant[] = [
     pal: { o: C.ink, w: C.white, s: "#d8d4e0", k: "#3a3540", n: "#f08a3c" },
   },
 ];
-// prettier-ignore
 export const CAT_SHAPES: PetVariant[] = [
   {
     id: "sphynx",

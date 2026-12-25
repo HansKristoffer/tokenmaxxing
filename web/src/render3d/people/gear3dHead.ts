@@ -556,7 +556,6 @@ const letters = (
   g.fillText(text, x, y);
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Beanie: the avatar draws it itself (`BASE_HATS`).
   "hat.1": { coversHair: true },
@@ -860,7 +859,7 @@ addGear({
         see(cols[i % 3]!, 0.7, true),
       );
       r.userData.noBlock = true;
-      (r.material as THREE.Material).side = THREE.DoubleSide;
+      r.material.side = THREE.DoubleSide;
       const [rx, rz] = roundAt(m, a, 0.2);
       r.position.set(rx, 0.22, rz);
       r.rotation.y = isVox(m) ? 0 : a;
@@ -1695,7 +1694,7 @@ function visor(
     () => new THREE.CylinderGeometry(0.262, 0.262, p.h, 16, 1, true, Math.PI - p.w / 0.262 / 2, p.w / 0.262),
   );
   const o = new THREE.Mesh(geom, typeof p.color === "string" ? toon(p.color) : p.color);
-  (o.material as THREE.Material).side = THREE.DoubleSide;
+  o.material.side = THREE.DoubleSide;
   o.position.set(0, p.y ?? EYE_Y, 0);
   o.rotation.y = Math.PI; // The cylinder's seam is at +z; turn its slice to the face.
   o.scale.set(1.02, 1, 0.99 + (p.depth ?? 0));
@@ -1777,7 +1776,6 @@ function pixelShades(m: Model): void {
   bridge(m, "#14121a");
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Nerd specs
   "glasses.1": (m) => {

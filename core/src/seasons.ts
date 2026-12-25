@@ -45,8 +45,6 @@ export function seasonOfDay(day: number): Season {
   return "winter";
 }
 
-export const seasonAt = (at: number): Season => seasonOfDay(yearDay(at));
-
 /** How the town's plants look on a day: each 0..1, every one blending smoothly between the keyframes. */
 export interface SeasonLook {
   /** How much of a broadleaf tree's canopy is on it: 1 in full leaf, 0 bare branches. */

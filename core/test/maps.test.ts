@@ -644,9 +644,7 @@ describe("the company common room", () => {
 
   test("company furniture put out here is drawn into the room; its legend chars exist", () => {
     const sofa = COMPANY_FURNITURE.find((f) => f.art === "beanbag")!;
-    setDrops("common:7", [
-      { id: 1, item: `furn.${sofa.ch}`, room: "common:7", x: 3, y: 9, by: 1, at: 0, co: 7 },
-    ]);
+    setDrops("common:7", [{ id: 1, item: `furn.${sofa.ch}`, room: "common:7", x: 3, y: 9, by: 1, co: 7 }]);
     expect(mapOf("common:7").at(3, 9)).toBe(sofa.ch);
     expect(mapOf("common:7").kind(3, 9).seat).toBe("sofa");
     // The same map object until something changes; the house stays untouched.

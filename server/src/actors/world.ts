@@ -401,7 +401,6 @@ const view = (p: WorldPlayer, online: boolean): PlayerView => ({
   look: p.look,
   level: p.level,
   companyId: p.companyId,
-  todayTokens: p.todayTokens,
   ...(p.prestige && p.prestige.rank > 0 ? { prestige: p.prestige } : {}),
   liveAgents: p.liveAgents,
   online: online || isBot(p.id),
@@ -518,7 +517,7 @@ async function makeVars(d: TxSql) {
     /** Visits already sent to `town` today (`countVisit`), so a door in and out costs one write. */
     visited: { day: "", keys: new Set<string>() },
     /** The sky: one fetch for everyone (`weather.ts`), kept when a fetch fails. */
-    weather: initialWeather() as Weather,
+    weather: initialWeather(),
     /** The power grid: one read for everyone (`grid.ts`), kept when a read fails. */
     grid: initialGrid() as GridState,
     /** Green hours `town` has been told about, so each is sent until it lands, then not again. */
@@ -1741,6 +1740,7 @@ export const world = actor({
       const online = v.online.has(core.id);
       // Before `upsert` writes over it: every sync pushes, and most change nothing anyone sees.
       const shown = old && JSON.stringify(info(old, online));
+      const tokensBefore = old?.todayTokens;
       const p = upsert(v.state, core, v);
       v.kept.markDirty("players", p.id);
       const from = p.room;
@@ -1760,6 +1760,9 @@ export const world = actor({
       const next = info(p, online);
       const ctx = { vars: v, db: c.db };
       if (JSON.stringify(next) !== shown) sendInfo(ctx, p, next, from);
+      // More tokens show to nobody else, but `info` is what makes their own tabs read their stats again.
+      else if (p.todayTokens !== tokensBefore)
+        for (const t of v.tabsByUser.get(p.id) ?? []) t.conn.send("info", next);
       // A new name, level or look shows through the house's walls too.
       if (companyOfRoom(p.room) !== null) markHousesStale(v);
       const lifted: number[] = [];
@@ -1982,7 +1985,7 @@ export const world = actor({
         piece &&
         !furnitureFits(
           p.room,
-          { id, item, room: p.room, x: onto.x, y: onto.y, by, at: 0 },
+          { id, item, room: p.room, x: onto.x, y: onto.y, by },
           piece,
           onto.x,
           onto.y,
@@ -2014,7 +2017,6 @@ export const world = actor({
         room: p.room,
         ...spot,
         by,
-        at: Date.now(),
         ...(co !== undefined && { co }),
         ...(rot && { rot }),
       };
@@ -2513,7 +2515,7 @@ async function announce(
   );
   const id = must(row, () => new Error("announce: the insert returned no row")).id;
   await c.db.execute("DELETE FROM chat WHERE room = ? AND id <= ?", room, id - CHAT_KEEP);
-  const line: ChatLine = { id, room, userId, name, text, at };
+  const line: ChatLine = { id, room, userId, name, text };
   // A room whose chat is in memory gets the line there too (one that is not reads it from SQLite when asked).
   const kept = c.vars.chatLines.peek(room);
   if (kept)
@@ -3441,7 +3443,7 @@ function chatOf(c: { vars: Pick<Vars, "chatLines">; db: Sql }, room: RoomId): Pr
   return c.vars.chatLines.get(room, () =>
     all<ChatLine>(
       c.db,
-      "SELECT id, room, user_id AS userId, name, text, at FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
+      "SELECT id, room, user_id AS userId, name, text FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
       room,
       CHAT_HISTORY,
     ).then((rows) => rows.reverse()),
@@ -3845,7 +3847,6 @@ function rouletteBeat(c: Ctx, now: number): void {
       .then(({ pocket, results }) => {
         r.last = {
           id: r.nextId++,
-          round,
           pocket,
           color: colorOf(pocket),
           results: results as RouletteOutcome[],

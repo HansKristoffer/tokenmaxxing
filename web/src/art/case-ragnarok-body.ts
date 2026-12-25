@@ -80,8 +80,6 @@ export const RAGNAROK_OUTFITS: Record<number, Outfit> = {
 // MARK: In the hand
 
 // `h` is the hand: the item is placed so that it lands on the character's hand (and, past it, within 16 columns).
-// Pixel art reads as a grid.
-// prettier-ignore
 export const RAGNAROK_HELD: Record<number, Held> = {
   // Drinking horn: a curved bone horn with an iron tip cap, gold foam at the mouth.
   [at(0)]: {

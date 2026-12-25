@@ -52,8 +52,6 @@ export const FISHING_HATS: Record<string, Art> = {
 
 // MARK: In the hand
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const FISHING_HELD: Record<number, Held> = {
   // Golden rod: a slim gold rod bending up to the right, a dark gold reel by the hand, cork grip, a thin line
   // hanging from the tip with a red and white bobber.

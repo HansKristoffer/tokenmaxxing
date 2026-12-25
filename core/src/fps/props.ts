@@ -13,7 +13,7 @@ import { isPaaskeSolid } from "../paaske.ts";
 import { isBonfire } from "../sankthans.ts";
 import { spookyBlocks } from "../spooky.ts";
 import { MEADOW, SQUARE } from "../town-plan.ts";
-import type { Solid } from "./solids.ts";
+import { post, type Solid } from "./solids.ts";
 
 export function propSolids(now: number, festive: Festive | null): Solid[] {
   const isProp = (x: number, y: number): boolean =>
@@ -32,16 +32,7 @@ export function propSolids(now: number, festive: Festive | null): Solid[] {
       if (!isProp(x, y)) continue;
       const isTree = festive?.id === "christmas" && x === TREE.x && y === TREE.y;
       const [r, tall] = isTree ? [0.5, 2.6] : [0.42, 1.1];
-      out.push({
-        x0: x + 0.5 - r,
-        z0: y + 0.5 - r,
-        x1: x + 0.5 + r,
-        z1: y + 0.5 + r,
-        r,
-        y0: 0,
-        y1: tall,
-        stuff: "wood",
-      });
+      out.push(post(x + 0.5, y + 0.5, r, tall, "wood"));
     }
   return out;
 }

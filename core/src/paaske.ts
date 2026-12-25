@@ -6,11 +6,12 @@
  *
  * Everything is worked out from the clock and the map, so the server keeps nothing: the eggs are a hash of the
  * tile and the day, and what a player has found is theirs, in their browser (`web/src/game/paaske.ts`). All of it
- * is scenery on grass or cobbles; the few things that block (the stall, the tree, the table, Gudrun) are the
- * client's own (`blocksPaaske`).
+ * is scenery on grass or cobbles, and only Gudrun blocks (`isPaaskeSolid`).
  */
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
+import { noise } from "./games/random.ts";
 import type { GameMap } from "./maps.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 /**
  * Gudrun the egg farmer: on the lawn west of the square, off the road (x = 0) and clear of every path. Facing the
@@ -46,7 +47,6 @@ const RESERVED: readonly (readonly [number, number])[] = [
 export const isPaaskeSolid = (x: number, y: number): boolean => x === FARMER_TILE.x && y === FARMER_TILE.y;
 
 export const PAASKE_FARMER: FestiveNpc = {
-  id: "paaske",
   name: "Farmer Gudrun",
   x: FARMER_TILE.x,
   y: FARMER_TILE.y,
@@ -60,7 +60,7 @@ export const PAASKE_FARMER: FestiveNpc = {
     "I have hidden eight painted eggs in the grass round town. Walk over one to pick it up. There are eight new ones every morning.",
     "Find all eight in a day and a little chick will follow you around for the rest of Easter. It's just for you, but it's a good chick.",
     "The closer we get to Easter Sunday, the more the town blooms: flowers, bunting, lambs and bunnies on the lawns. Come back tomorrow.",
-    "Bunny ears, a chick hat and a crown of påskeliljer are in the Clothes shop until a couple of days after Easter. Hens don't wear them, but you can.",
+    `Bunny ears, a chick hat and a crown of påskeliljer are at ${SHOPS.clothes.name} until a couple of days after Easter. Hens don't wear them, but you can.`,
   ],
 };
 
@@ -76,13 +76,6 @@ export const EGG_COLOURS: readonly (readonly [string, string, string])[] = [
   ["#c8aaf0", "#f5d14a", "#7a58b4"],
   ["#f2967a", "#fbf7ef", "#b4543a"],
 ];
-
-/** Deterministic noise in [0, 1) from three integers. */
-export function noise(x: number, y: number, seed: number): number {
-  let h = Math.imul(x * 374761393 + y * 668265263 + seed * 2147483647, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 /** A number from a `YYYY-MM-DD` day key, the egg hunt's seed. */
 export const daySeed = (day: string): number =>
@@ -169,8 +162,7 @@ export function flowerSpots(map: GameMap): Flower[] {
 
 /** How many of `total` things are out at this intensity (0..1): a few from the first day, all by the peak. */
 export function shown(total: number, intensity: number): number {
-  const clamped = Math.min(1, Math.max(0, intensity));
-  return Math.min(total, Math.max(1, Math.ceil(total * clamped)));
+  return Math.min(total, Math.max(1, Math.ceil(total * intensity)));
 }
 
 export interface Bunting {

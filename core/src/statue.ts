@@ -13,7 +13,7 @@
  * spent (popularity, not quality), and SWE-bench's JSON (4 MB) ranks agent-and-model systems, not models.
  */
 import { fill } from "./format.ts";
-import { findProvider, PROVIDERS, type ProviderId, providerOf } from "./launch.ts";
+import { findProvider, nameKey, PROVIDERS, type ProviderId, providerOf } from "./launch.ts";
 
 /** The plinth's tile on the map (one, on the square: move it in `CORE` in maps.ts). */
 export const STATUE_TILE = "♛";
@@ -132,22 +132,10 @@ export function leaderFrom(body: unknown): Leader | null {
   return best;
 }
 
-/** LMArena's names for the pool's providers where neither their id, name nor OpenRouter prefix matches. */
-const ORGS = new Map<string, ProviderId>([
-  ["anthropic", "claude"],
-  ["openai", "codex"],
-  ["moonshot", "kimi"],
-]);
-
-const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-
 /** The pool's provider (`PROVIDERS`) behind an organization's name, or null for one outside it. */
-export function providerFor(org: string): ProviderId | null {
-  const key = keyOf(org);
-  const byName = findProvider(org)?.id;
-  const byPrefix = PROVIDERS.find((p) => keyOf(p.openrouter) === key)?.id;
-  return ORGS.get(key) ?? byName ?? byPrefix ?? null;
-}
+export const providerFor = (org: string): ProviderId | null =>
+  // LMArena's one name `findProvider` doesn't know.
+  nameKey(org) === "moonshot" ? "kimi" : (findProvider(org)?.id ?? null);
 
 /** The plaque's colour for makers outside the pool: bronze. */
 export const BRONZE = "#9a6a3a";

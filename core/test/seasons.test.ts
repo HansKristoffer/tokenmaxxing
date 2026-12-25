@@ -3,8 +3,8 @@ import {
   lookKey,
   pinnedDay,
   type SeasonLook,
-  seasonAt,
   seasonLook,
+  seasonOfDay,
   townDay,
   yearDay,
 } from "../src/seasons.ts";
@@ -13,13 +13,15 @@ import {
 const on = (date: string): SeasonLook => seasonLook(yearDay(Date.parse(`${date}T11:00:00Z`)));
 const PARTS = ["leaf", "turn", "blossom", "fresh", "falling", "litter", "dormant"] as const;
 
+const seasonAt = (time: string) => seasonOfDay(yearDay(Date.parse(time)));
+
 describe("seasons", () => {
   test("seasons follow the Aarhus calendar, including October in fall", () => {
-    expect(seasonAt(Date.parse("2026-03-01T12:00:00Z"))).toBe("spring");
-    expect(seasonAt(Date.parse("2026-06-01T12:00:00Z"))).toBe("summer");
-    expect(seasonAt(Date.parse("2026-10-27T12:00:00Z"))).toBe("fall");
-    expect(seasonAt(Date.parse("2026-12-01T12:00:00Z"))).toBe("winter");
-    expect(seasonAt(Date.parse("2026-08-31T22:30:00Z"))).toBe("fall");
+    expect(seasonAt("2026-03-01T12:00:00Z")).toBe("spring");
+    expect(seasonAt("2026-06-01T12:00:00Z")).toBe("summer");
+    expect(seasonAt("2026-10-27T12:00:00Z")).toBe("fall");
+    expect(seasonAt("2026-12-01T12:00:00Z")).toBe("winter");
+    expect(seasonAt("2026-08-31T22:30:00Z")).toBe("fall");
   });
 
   test("late October: the trees have turned, and their leaves are coming down", () => {

@@ -195,7 +195,6 @@ export interface Held {
   pal: Palette;
 }
 
-// prettier-ignore
 const HELD: (Held | null)[] = [
   null,
   // Coffee mug, steaming.

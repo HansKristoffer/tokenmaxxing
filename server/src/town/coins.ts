@@ -601,7 +601,7 @@ export async function starterDrops(sql: Sql, userId: number, now: number): Promi
       x,
       y,
     );
-    drops.push({ id: row!.id, item, room, x, y, by: userId, at: now });
+    drops.push({ id: row!.id, item, room, x, y, by: userId });
   }
   return drops;
 }
@@ -920,7 +920,7 @@ export const floors = async (sql: Sql): Promise<Drop[]> =>
   (
     await all<Omit<Drop, "co" | "rot"> & { co: number | null; rot: number | null }>(
       sql,
-      `SELECT id, item, room, x, y, dropped_by AS "by", dropped_at AS at, company_id AS co, rot FROM items
+      `SELECT id, item, room, x, y, dropped_by AS "by", company_id AS co, rot FROM items
        WHERE owner_id IS NULL AND room IS NOT NULL`,
     )
   ).map(({ co, rot, ...d }) => {

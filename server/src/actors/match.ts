@@ -183,7 +183,7 @@ export const match = actor({
 
       const chat = c.vars.state.chat ?? [];
       const lineId = (chat.at(-1)?.id ?? 0) + 1;
-      const line: MatchChatLine = { id: lineId, userId, name, text, at: Date.now() };
+      const line: MatchChatLine = { id: lineId, userId, name, text };
       c.vars.state.chat = [...chat, line].slice(-CHAT_HISTORY);
 
       for (const [connId, caller] of c.vars.callers) {

@@ -85,7 +85,6 @@ function glints(c: BodyCtx, spots: [number, number, number][], size = 0.4): void
 const cell = (g: CanvasRenderingContext2D, color: string, c: number, r: number, w = 1, h = 1) =>
   px(g, color, c * 3, r * 3, w * 3, h * 3);
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Islandsk sweater: a bold red yoke with three big white snowflakes, a thick roll neck, ribbed hem and cuffs, twinkling.
   0: (c) => {
@@ -438,7 +437,6 @@ function pixels(
 const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
 const MINI = ["101", "111", "010"];
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Gavesæk: a huge lumpy overflowing sack on the back, a gift with a bow and a candy cane peeking out, a glint.
   // Gavesæk

@@ -65,11 +65,11 @@ export interface Company {
   plot: number;
   members: number;
   tokens30d: number;
-  /** What its five heaviest users made in 30 days; the house follows this. Absent from older servers. */
-  topTokens30d?: number;
+  /** What its five heaviest users made in 30 days; the house follows this. */
+  topTokens30d: number;
   brand: Brand | null;
   /** The house-wide desk tier the wallet bought (`DESKS`). */
-  deskFleet?: number;
+  deskFleet: number;
   /** The company building's dropped furniture and posters (`Placed`), if known. */
   placed?: { ch: string; x: number; y: number }[];
 }

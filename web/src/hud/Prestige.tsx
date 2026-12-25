@@ -2,7 +2,7 @@ import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { prestigeState, takePrestige } from "../net.ts";
+import { takePrestige, town } from "../net.ts";
 import { storage } from "../storage.ts";
 import { hud, toast, useHud } from "../store.ts";
 import { PrestigeTag } from "./PrestigeTag.tsx";
@@ -77,7 +77,7 @@ function Confirm({ name, onGo, busy }: { name: string; onGo: () => void; busy: b
 }
 
 export function PrestigePanel() {
-  const { data: view, error } = useLoad(prestigeState, []);
+  const { data: view, error } = useLoad(() => town.prestigeState(), []);
   const { error: failed, busy, run } = useRun();
   const [done, setDone] = useState(false);
   if (error) return <Modal title="Prestige">{error}</Modal>;

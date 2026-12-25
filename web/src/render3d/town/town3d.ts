@@ -701,7 +701,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     if (plot === null) continue;
     const c = byPlot.get(plot);
     const front = frontOf(dx, dy);
-    const tier = c ? houseTier(c.topTokens30d ?? c.tokens30d, c.members) : 0;
+    const tier = c ? houseTier(c.topTokens30d, c.members) : 0;
     const model = companyHouse(tier, c?.name ?? "Vacant", c?.brand ?? null);
     const [cx, cz] = toWorld(dx, dy);
     // Its front wall stands a quarter of a tile in on its door's own row, or column.

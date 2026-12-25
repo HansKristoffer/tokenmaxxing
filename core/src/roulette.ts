@@ -116,27 +116,17 @@ export function checkBets(raw: unknown): { bets: Bet[] } | { refused: string } {
 }
 
 export interface Settled {
-  pocket: number;
-  color: Color;
-  /** Per bet, in the order given: whether it won and what came back (stake included; 0 if lost). */
-  results: { on: BetOn; stake: number; won: boolean; payout: number }[];
   staked: number;
-  /** All that comes back to the player. */
+  /** All that comes back to the player, winning stakes included. */
   payout: number;
 }
 
 /** Settles `bets` on a landed `pocket`. */
 export function settle(bets: readonly Bet[], pocket: number): Settled {
-  const results = bets.map(({ on, stake }) => {
-    const won = wins(on, pocket);
-    return { on, stake, won, payout: won ? stake * (PAYS[kindOf(on)]! + 1) : 0 };
-  });
+  const won = bets.filter(({ on }) => wins(on, pocket));
   return {
-    pocket,
-    color: colorOf(pocket),
-    results,
-    staked: results.reduce((a, r) => a + r.stake, 0),
-    payout: results.reduce((a, r) => a + r.payout, 0),
+    staked: bets.reduce((a, b) => a + b.stake, 0),
+    payout: won.reduce((a, b) => a + b.stake * (PAYS[kindOf(b.on)]! + 1), 0),
   };
 }
 
@@ -163,8 +153,6 @@ export interface RouletteOutcome {
 export interface RouletteSpin {
   /** Counts up per spin, so a client plays each one once. */
   id: number;
-  /** The round it settled. */
-  round: number;
   pocket: number;
   color: Color;
   /** Everyone who had bets down that round. */

@@ -283,7 +283,7 @@ const WEEKDAYS = [
   "Saturday edition: 'just a quick fix' enters its fourth hour.",
 ];
 
-/** In brief: `{turns}`, `{tokens}`, `{people}`, `{prompts}`, `{prs}`. Some only run when they're true. */
+/** In brief: the lines that are always true. */
 const BRIEF_RANDOM = [
   "The fountain is 'between refills'. Pigeons remain optimistic.",
   "Lost: one sprint goal. Last seen near the backlog. Answers to 'scope'.",
@@ -299,7 +299,7 @@ const BRIEF_RANDOM = [
   "Cache invalidation: still one of the two hard things. Naming remains the other.",
 ];
 
-/** Weather for token traffic. `{pct}` is the day-on-day change. */
+/** Weather for token traffic. */
 const FORECAST_UP = [
   "Rising: scattered rate limits by afternoon, clearing by Thursday.",
   "Heavy token fall expected. Bring a context window.",

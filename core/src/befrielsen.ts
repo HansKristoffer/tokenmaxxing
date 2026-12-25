@@ -1,12 +1,13 @@
 /**
  * Befrielsen, 4 and 5 May (`festive.ts`, `holidays.ts`): the evening Denmark was freed in 1945. A quiet, warm
  * holiday: a candle in every window after dusk (the blackout curtains came down on the 4th), Dannebrog flags, and a
- * small memorial on the lawn west of the square where anyone may light a candle. One old man there remembers.
+ * small memorial in the square's west half where anyone may light a candle. One old man there remembers.
  *
  * Pure: the places and the words. The picture is `web/src/art/befrielsen.ts` (2D) and
  * `web/src/render3d/town/befrielsen3d.ts` (3D); the 2D game's part is `web/src/game/befrielsen.ts`.
  */
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 /**
  * The memorial: a low wall with the stele and a candle tray, on the paving in the square's west half (tiles, w x h).
@@ -33,7 +34,7 @@ export const MAX_MINE = 4;
 
 /** Candles the town has lit on the tray at a build-up (`intensity`, 0..1): 3 at the start, 10 on the evening. */
 export const townCandles = (intensity: number): number =>
-  Math.min(CANDLE_SLOTS - MAX_MINE, Math.round(3 + 7 * Math.min(1, Math.max(0, intensity))));
+  Math.min(CANDLE_SLOTS - MAX_MINE, Math.round(3 + 7 * intensity));
 
 export const inMemorial = (x: number, y: number): boolean =>
   x >= MEMORIAL.x && x < MEMORIAL.x + MEMORIAL.w && y >= MEMORIAL.y && y < MEMORIAL.y + MEMORIAL.h;
@@ -57,7 +58,7 @@ export const CANDLE_LINES: readonly string[] = [
 export const CANDLES_FULL =
   "🕯️ Your candles burn with the town's. The stone says 1940-1945, and under it, small: Lys i vinduet. Light in the window.";
 
-/** The years on the stone. The memorial is only built while the theme is on, so few players see it. */
+/** The years on the stone. */
 export const MEMORIAL_PLAQUE = "1940-1945";
 
 const HENNING_LINES: string[] = [
@@ -70,12 +71,11 @@ const HENNING_LINES: string[] = [
   "On the 5th, the British soldiers came, and Denmark was free. We fly the Dannebrog and are quiet and glad in the same breath. No fireworks tonight: only light.",
   "You can light a candle yourself: stand at the stone and press E. Up to four of yours will burn on the tray with the town's.",
   "Walk round after dark and look at the windows. Every house has one. That is how we say Lys i vinduet: a light in the window.",
-  "The Clothes shop has a flat cap like mine and a little window candle for your hat, round now and a few days after. Wear one tonight and you will look like you belong.",
+  `${SHOPS.clothes.name} has a flat cap like mine and a little window candle for your hat, round now and a few days after. Wear one tonight and you will look like you belong.`,
 ];
 
 /** The storyteller: an old resistance man, at the memorial. `FESTIVE.befrielsen.npc`. */
 export const HENNING: FestiveNpc = {
-  id: "henning",
   name: "Henning",
   x: NPC_TILE.x,
   y: NPC_TILE.y,

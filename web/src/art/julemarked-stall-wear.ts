@@ -14,8 +14,6 @@ import type { Back, Held, Outfit } from "./wardrobe.ts";
 const at = (n: number) => STALL_BASE + n;
 const o = C.ink;
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const STALL_HATS: Record<string, Art> = {
   // Øreværmere: a thin dark band over the crown and a fluffy cream wool muff on each ear.
   [`hat.${at(0)}`]: {
@@ -203,8 +201,6 @@ export const STALL_HELD: Record<number, Held> = {
 };
 
 // Over the eyes from row 5; the first row of a grid is row 5.
-// Pixel art reads as a grid.
-// prettier-ignore
 export const STALL_GLASSES: Record<string, Art> = {
   // Skibriller: mirrored blue lenses in a bright orange frame, on a dark strap round the head.
   [`glasses.${at(0)}`]: {
@@ -251,7 +247,6 @@ const SKIS_SIDE = [
   ".oRRBBo.........",
   ".oRRBBo.........",
 ];
-// prettier-ignore
 const BLANKET = (rows: string[]) => frameAt(rows, 8);
 
 // Pixel art reads as a grid.

@@ -123,17 +123,15 @@ export async function board(sql: Sql, now: number): Promise<TournamentBoard & Re
   if (done?.winner) ids.add(done.winner);
   const who = await namesOf(sql, ids);
   const champ: Champion | null = done?.winner
-    ? { userId: done.winner, name: who[done.winner] ?? "?", game: done.game, at: done.updated_at }
+    ? { userId: done.winner, name: who[done.winner] ?? "?", game: done.game }
     : null;
   if (!row) return { current: null, champion: champ, lines };
   const players = idsOf(row);
   return {
     current: {
-      id: row.id,
       game: row.game,
       size: row.size,
       status: row.status as "open" | "running",
-      host: row.host,
       players: players.map((id) => ({ id, name: who[id] ?? "?" })),
       bracket: row.bracket ? (JSON.parse(row.bracket) as Bracket) : null,
       startsAt:

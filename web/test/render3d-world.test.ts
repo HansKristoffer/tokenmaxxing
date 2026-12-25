@@ -99,7 +99,6 @@ const pin = (
   kind,
   name: id,
   emoji,
-  tier: 1,
   frame,
   rarity: "common",
   at: 1,

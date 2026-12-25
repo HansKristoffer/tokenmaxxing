@@ -43,11 +43,8 @@ const rgba = (r: number, g: number, b: number, a: number) =>
 
 // Julestjerne: nine woven paper stars (red, white, gold) on three orbits at three heights, each with a fading
 // sparkle trail, a gold halo and a twinkle that flashes its tips; loose glints drift between them.
-// prettier-ignore
 const STAR_7 = ["...a...", "..aba..", ".abbba.", "abbcbba", ".abbba.", "..aba..", "...a..."];
-// prettier-ignore
 const STAR_5 = ["..a..", ".aba.", "abcba", ".aba.", "..a.."];
-// prettier-ignore
 const STAR_3 = [".a.", "aba", ".a."];
 const STAR_GRIDS = [STAR_7, STAR_5, STAR_3];
 const STAR_COLS: [string, string, string][] = [
@@ -250,9 +247,7 @@ const wreath: Draw = (raw, f) => {
 
 // Snefnug: three layers of snowfall: a faint far layer of dust, a middle layer swirling round the body, and big
 // near crystals (5×5 and 3×3 flakes) turning slowly in the front, sparkling; a frost mist pools at the hem.
-// prettier-ignore
 const FLAKE_5 = ["a.b.a", ".aba.", "bbcbb", ".aba.", "a.b.a"];
-// prettier-ignore
 const FLAKE_3 = [".a.", "aba", ".a."];
 const snow: Draw = (raw, f) => {
   const p = safe(raw);

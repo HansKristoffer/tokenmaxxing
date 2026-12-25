@@ -145,19 +145,12 @@ export function bossAt(rung: number, level = 1): RungBoss {
 export const hpFor = (lastWeekDamage: number): number =>
   Math.max(MIN_HP, Math.round(lastWeekDamage * HP_SHARE));
 
-/** Whether a week's kills got through every boss (the 5 of `BOSSES`). That is what earns the next level's ladder, 10% tougher. */
-export const ladderCleared = (kills: number): boolean => kills >= BOSSES.length;
-
-/** Rung 1's HP the week after one whose rung 1 had `hp` and which had `kills` kills: +10% if the ladder was cleared, else the same. */
-export const nextWeekHp = (hp: number, kills: number): number =>
-  ladderCleared(kills) ? Math.round(hp * WEEKLY_GROWTH) : hp;
-
 /** The HP of `rung`, from rung 1's. */
 export const rungHp = (base: number, rung: number): number => Math.round(base * HP_GROWTH ** (rung - 1));
 
 /**
- * What each raider gets when the boss on `rung` falls on a level `level` ladder: 40, 100, 200, 300, 400,
- * and 10% more each level. `week` is the raid week it falls in: before `RAID_REWARDS_FROM` the old payout.
+ * What each raider gets when the boss on `rung` falls on a level `level` ladder: its `RAID_REWARDS`,
+ * times `REWARD_GROWTH` a level. `week` is the raid week it falls in: before `RAID_REWARDS_FROM` the old payout.
  * Without one, today's.
  */
 export function rewardFor(rung: number, level = 1, week?: string): number {
@@ -328,7 +321,7 @@ export const firstHp = (days: readonly RaidDay[], start: string): number => {
  * Every raid from the first, `start` (a Monday), to the week shown at `now` (`raidWeekAt`), oldest
  * first; none before `start` opens. The first raid's HP comes from the damage the week before it
  * (`firstHp`); every week after has the same ladder again, or, if the town cleared the whole ladder
- * that week, the next level's: its bosses "II", "III"… and 10% tougher (`nextWeekHp`).
+ * that week, the next level's: its bosses "II", "III"… and tougher (`WEEKLY_GROWTH`).
  */
 export function raidWeeks(
   days: readonly RaidDay[],
@@ -346,7 +339,7 @@ export function raidWeeks(
   for (let week = start; week <= current; week = addDays(week, 7)) {
     const prev = out[out.length - 1];
     if (prev?.cleared) {
-      hp = nextWeekHp(hp, prev.kills.length);
+      hp = Math.round(hp * WEEKLY_GROWTH);
       level++;
     }
     out.push(ladder(week, level, hp, byWeek[week] ?? [], shotsByWeek[week] ?? []));

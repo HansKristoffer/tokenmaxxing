@@ -168,11 +168,6 @@ describe("the badge others see", () => {
       144 * BILLION,
       NOW,
     );
-    expect((await prestigeView(sql, 1)).progress).toEqual({
-      level: 44,
-      into: 0.4 * BILLION,
-      toNext: 0.6 * BILLION,
-    });
     const badges = await badgesOf(sql, [1], await tokensIn(sql, [1]));
     expect(badges.get(1)).toEqual({ rank: 2, runLevel: 44, runInto: 0.4 * BILLION });
   });

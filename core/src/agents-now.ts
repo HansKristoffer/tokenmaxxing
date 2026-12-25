@@ -6,7 +6,7 @@
 import type { Source } from "./types.ts";
 
 /** The tools whose logs say when a turn ends. */
-export const WATCHED_SOURCES = ["claude_code", "claude_cowork", "codex"] as const satisfies readonly Source[];
+const WATCHED_SOURCES = ["claude_code", "claude_cowork", "codex"] as const satisfies readonly Source[];
 export type WatchedSource = (typeof WATCHED_SOURCES)[number];
 
 /** An agent that has just finished its turn and waits for you. */

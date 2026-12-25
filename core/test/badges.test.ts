@@ -80,7 +80,7 @@ test("frames: bronze up to gold, diamond on top of four, a lone tier is gold", (
   expect([1, 2, 3].map((t) => frameOf(t, 3))).toEqual(["bronze", "silver", "gold"]);
   expect(frameOf(1, 1)).toBe("gold");
   const [s] = badgesFor({ ...none, prs: 1000 });
-  expect(s).toMatchObject({ id: "shipper", frame: "diamond", rarity: "legendary", next: { at: 2500 } });
+  expect(s).toMatchObject({ id: "shipper", frame: "diamond", next: { at: 2500 } });
 });
 
 test("past diamond: mythic and cosmic, the top of the longest ladders", () => {
@@ -93,7 +93,7 @@ test("past diamond: mythic and cosmic, the top of the longest ladders", () => {
     "cosmic",
   ]);
   const [s] = badgesFor({ ...none, prs: 10000 });
-  expect(s).toMatchObject({ id: "shipper", tier: 6, frame: "cosmic", rarity: "legendary", next: null });
+  expect(s).toMatchObject({ id: "shipper", tier: 6, frame: "cosmic", next: null });
   expect(announced("shipper", 5)).toBe(true);
   expect(announced("shipper", 6)).toBe(true);
   expect(awardLine("Ada", "octopus", 6)).toBe("🏅 Ada earned Octopus cosmic: 1000 agents: Skynet");

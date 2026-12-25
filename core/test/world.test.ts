@@ -131,7 +131,6 @@ describe("drops", () => {
     x,
     y,
     by: 1,
-    at: 0,
   });
 
   test("dropped furniture is in the room's map, kept until the drops change; a pet isn't", () => {
@@ -340,7 +339,6 @@ describe("ownPieceAt", () => {
     x,
     y,
     by: 1,
-    at: 0,
     ...(co !== undefined && { co }),
   });
   const beanbag = at("furn.ε", 5, 5, 3);

@@ -24,8 +24,6 @@ export const CAMO: Record<
   4: { main: "#24292f", dark: "#171b20", pants: "#24292f", blotches: ["#2ea043", "#da3633", "#57ab5a"] },
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 const PATCHES = {
   down: ["....abb..caa....", "....ba.cc.ab....", "....c.aab..c....", "....bba..cba...."],
   side: ["....ab.ca.......", "....b.cca.......", "....ca..b.......", "....bbac........"],
@@ -39,8 +37,6 @@ export const CAMO_OUTFITS: Record<number, Outfit> = Object.fromEntries(
   }),
 );
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const CAMO_HATS: Record<string, Art> = {
   // Boonie hat: a soft crown, a wide floppy brim, a band with a leaf in it.
   [`hat.${at(0)}`]: {
@@ -106,8 +102,6 @@ export const CAMO_HATS: Record<string, Art> = {
   },
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const CAMO_GLASSES: Record<string, Art> = {
   // War paint: two dark stripes on each cheek, and nothing over the eyes.
   [`glasses.${at(0)}`]: {

@@ -27,7 +27,6 @@ const who = (id: number) => ({
   name: `p${id}`,
   look: defaultLook(id),
   level: 3,
-  companyId: null,
   skins: {},
 });
 const kit = (id: GunId) => loadoutOf(new Set([id]), [id]);

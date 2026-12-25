@@ -60,7 +60,6 @@ const flare = (c: BodyCtx, color: string, trim: string) =>
     v.b(-1.75, -6.3, -1.65, 3.5, 0.45, 3.3, trim);
   });
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Noodle apron: a white bib with a ramen bowl over a charcoal tee, straps over the shoulders, a bow at the back.
   0: (c) => {
@@ -332,7 +331,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
 // The case's looks start at CASE_BASE (core/src/case.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(CASE_BASE, OUTFITS));
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Ramen bowl: blue bowl, red rim, broth and noodles with an egg, a fish cake, nori and spring onion; steam, chopsticks.
   // Ramen bowl
@@ -467,7 +465,6 @@ const HELD: GearTable = {
 };
 addGear(HELD);
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Neon drone: a chunky quad-drone over the right shoulder: four lit rotor rings, a pink eye, a pink and cyan underlight.
   // Neon drone

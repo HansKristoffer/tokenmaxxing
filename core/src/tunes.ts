@@ -1,5 +1,5 @@
 /**
- * The jukebox's six tunes, written for this game. Eighth-note steps, four bars of eight; the web plays
+ * The jukebox's tunes, written for this game. Eighth-note steps, four bars of eight; the web plays
  * them with WebAudio (`web/src/game/jukebox.ts`), and `jukebox.ts` takes their lengths from here.
  * A note token is `c4`, `f#3`, `bb2`; `.` is a rest and `_` holds the note before it. Drums: k kick,
  * s snare, h hat, `.` nothing. Bars are written apart with `|`, which is ignored.

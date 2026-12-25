@@ -485,7 +485,7 @@ const hearthInner = (): Model => {
   for (const s of [-1, 1]) candle(m, [s * 0.78, 1.28, 0.08], 12 + s);
   ticks.push((t) => {
     lit = fire.intensity > 0;
-    (pool.material as THREE.MeshBasicMaterial).opacity = (lit ? 0.5 : 0.14) * (0.9 + 0.1 * Math.sin(t * 7));
+    pool.material.opacity = (lit ? 0.5 : 0.14) * (0.9 + 0.1 * Math.sin(t * 7));
   });
   return m;
 };
@@ -637,7 +637,7 @@ const jukebox = (): Model => {
   m.box([0.04, 1.0, 0.54], C.rugDark, [0.44, 0.1, 0], 0.01);
   // The lit window with a record in it.
   const window = canvasTexture(52, 40, () => {});
-  const g = (window.image as HTMLCanvasElement).getContext("2d")!;
+  const g = window.image.getContext("2d")!;
   const glowMat = glow("#fff", window);
   m.box([0.66, 0.56, 0.04], INK, [0, 0.64, 0.26], 0.01);
   m.plane(0.6, 0.5, glowMat, [0, 0.92, 0.285]);
@@ -834,7 +834,7 @@ const corkBoard = (
     g.fillStyle = "#dcab76";
     g.fillRect(0, 0, 96, 1);
   });
-  const p = panel(W, H, (g, w, h) => g.drawImage(cork.image as HTMLCanvasElement, 0, 0, w, h), {
+  const p = panel(W, H, (g, w, h) => g.drawImage(cork.image, 0, 0, w, h), {
     frame: WOOD_DARK,
     lift,
     px: 40,
@@ -1615,13 +1615,7 @@ export const TAVERN_D = 16;
 /** A Tavern asset by id. Shared pieces such as the rug, plant and coffee table come from the furniture catalogue. */
 const findAsset = (id: string): Asset => TAVERN_ASSETS.find((t) => t.id === id) ?? assetById.get(id)!;
 
-/**
- * The Tavern's floor plan (`inn` in `core/src/maps.ts`), less its walls: 26 by 16 tiles, north wall at the top.
- * The bar runs along the north wall's west end with the barkeep's cell and the back-bar behind it, the boards
- * hang on clear stretches of the north and west walls, the hearth is set into the north wall with its sofa nook,
- * the stage and jukebox are on the west wall, dining tables and booths fill the floor round a two-wide aisle
- * from the door, and the stairs are in the corners.
- */
+/** The Tavern's floor plan (`inn` in `core/src/maps.ts`), less its walls. */
 export function buildTavernRoom(): TavernRoom {
   const W = TAVERN_W;
   const D = TAVERN_D;

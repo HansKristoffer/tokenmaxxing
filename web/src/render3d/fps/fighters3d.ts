@@ -404,7 +404,7 @@ export class Fighters3D {
     const isFriend = live.mode === "play" && isMine && g.id !== world.selfId;
     // Whoever is out of it, or never was in it, may know who is who.
     const looksOn = live.mode !== "play" || (!fps.get().alive && live.through !== world.selfId);
-    const isShown = root(r).visible && (isFriend || looksOn);
+    const isShown = r.root.visible && (isFriend || looksOn);
     if (!isShown || (!eye && this.farFromMe(g))) {
       if (r.tag.style.display !== "none") r.tag.style.display = "none";
       return;
@@ -424,8 +424,6 @@ export class Fighters3D {
     return !!me && Math.hypot(me.x - g.x, me.y - g.z) > NAME_FAR;
   }
 }
-
-const root = (r: Rig): THREE.Object3D => r.root;
 
 /** Every gun made ready, so the first one drawn is not a hitch. */
 export function warmGuns(): void {
