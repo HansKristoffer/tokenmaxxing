@@ -17,7 +17,6 @@ export const CREAM = "#f4efe4";
 export const CHROME = "#cfd6de";
 export const CHROME_DARK = "#8a93a1";
 export const LEATHER = "#8e2a2a";
-export const TEAL = "#6fb5a8";
 const FONT = "ui-monospace, Menlo, Consolas, monospace";
 const RARITY: Record<string, string> = {
   common: "#9aa3ad",
@@ -149,7 +148,6 @@ export function priceCard(
   row: Pick<BarberRow, "name" | "price" | "level" | "rarity">,
   w = 0.86,
   h = 0.34,
-  label?: string,
   font = 9,
 ): Model {
   const px = 100;
@@ -172,7 +170,7 @@ export function priceCard(
     const priceW = ctx.measureText(price).width + (coined ? 10 : 0);
 
     // Rows that fit under the stripe, and whether the price can sit on the last name row.
-    const lines = wrap(label ?? row.name, Math.floor((cw - 4) / (font * 0.6)));
+    const lines = wrap(row.name, Math.floor((cw - 4) / (font * 0.6)));
     const maxRows = Math.max(1, Math.floor((ch - 5) / rowH));
     let shown = lines.slice(0, maxRows);
     const fits = (line: string) => ctx.measureText(line).width + priceW + 8 < cw;
@@ -204,9 +202,8 @@ export function leanCard(
   at: [number, number, number],
   w?: number,
   h?: number,
-  label?: string,
 ): void {
-  const card = priceCard(row, w, h, label);
+  const card = priceCard(row, w, h);
   card.position.set(...at);
   card.rotation.x = -1.2;
   m.add(card);
@@ -220,7 +217,7 @@ export function lipCard(
   w = 0.9,
   h = 0.3,
 ): void {
-  const card = priceCard(row, w, h, undefined, 8);
+  const card = priceCard(row, w, h, 8);
   card.position.set(...at);
   m.add(card);
 }
@@ -230,29 +227,26 @@ export function shelfUnit(
   w: number,
   depth: number,
   tierY: number[],
-  opts: { cabinet?: number; wood?: string; top?: number; back?: string } = {},
+  opts: { cabinet: number; top: number; wood?: string; back?: string },
 ): Model {
   const m = new Model();
   const wood = opts.wood ?? C.woodLight;
   const dark = tint(wood, -0.25);
-  const top = opts.top ?? tierY[tierY.length - 1]! + 0.62;
-  const cabinetH = opts.cabinet ?? 0.45;
+  const { top, cabinet: cabinetH } = opts;
 
   m.box([w - 0.02, top, 0.06], opts.back ?? tint(wood, 0.1), [0, 0, -depth / 2 + 0.026], 0.01);
   for (const side of [-1, 1]) m.box([0.06, top, depth], dark, [side * (w / 2 - 0.03), 0, 0], 0.01);
   for (const y of tierY) m.box([w - 0.08, 0.05, depth - 0.02], wood, [0, y - 0.05, 0], 0.01);
   m.box([w, 0.04, depth + 0.02], dark, [0, top, 0], 0.01);
 
-  if (cabinetH > 0) {
-    m.box([w - 0.02, cabinetH, depth], tint(wood, -0.1), [0, 0, 0], 0.02);
+  m.box([w - 0.02, cabinetH, depth], tint(wood, -0.1), [0, 0, 0], 0.02);
 
-    // One door and one chrome pull per tile of width.
-    const doors = Math.max(1, Math.round(w));
-    for (let door = 0; door < doors; door++) {
-      const x = -w / 2 + (door + 0.5) * (w / doors);
-      m.box([w / doors - 0.1, cabinetH - 0.12, 0.03], wood, [x, 0.06, depth / 2 + 0.01], 0.01);
-      m.box([0.12, 0.025, 0.03], CHROME, [x, cabinetH * 0.6, depth / 2 + 0.03], 0.005);
-    }
+  // One door and one chrome pull per tile of width.
+  const doors = Math.max(1, Math.round(w));
+  for (let door = 0; door < doors; door++) {
+    const x = -w / 2 + (door + 0.5) * (w / doors);
+    m.box([w / doors - 0.1, cabinetH - 0.12, 0.03], wood, [x, 0.06, depth / 2 + 0.01], 0.01);
+    m.box([0.12, 0.025, 0.03], CHROME, [x, cabinetH * 0.6, depth / 2 + 0.03], 0.005);
   }
   return m;
 }
@@ -483,50 +477,19 @@ export function towelWarmer(): Model {
       const rise = (t * 0.35 + index / 3) % 1;
       puff.position.set(Math.sin((t + index) * 2) * 0.1, 1.25 + rise * 0.6, -0.2);
       puff.scale.setScalar(0.5 + rise * 1.4);
-      (puff.material as THREE.Material).opacity = 1;
       puff.visible = rise < 0.92;
     });
   });
   return m;
 }
 
-/** In-scene text over a head: a name chip or a speech bubble that always faces the camera. */
-export function billboardText(
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
-  w: number,
-  h: number,
-  px = 64,
-): { mesh: THREE.Mesh; redraw: () => void } {
-  const cw = Math.round(w * px);
-  const ch = Math.round(h * px);
-  const tex = canvasTexture(cw, ch, (ctx) => draw(ctx, cw, ch), true);
-
-  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-  const faceCamera = new THREE.Quaternion();
-  mesh.onBeforeRender = (_r, _s, camera) => {
-    // Face the camera whatever the parent's turn.
-    if (mesh.parent) mesh.parent.getWorldQuaternion(faceCamera).invert().multiply(camera.quaternion);
-    else faceCamera.copy(camera.quaternion);
-    mesh.quaternion.copy(faceCamera);
-  };
-  mesh.renderOrder = 6;
-
-  return {
-    mesh,
-    redraw: () => {
-      const ctx = (tex.image as HTMLCanvasElement).getContext("2d")!;
-      ctx.clearRect(0, 0, cw, ch);
-      draw(ctx, cw, ch);
-      tex.needsUpdate = true;
-    },
-  };
-}
-
-/** A name chip floating over `a`. */
+/** A name chip floating over `a`, always facing the camera. */
 export function nameChip(a: Avatar, name: string, role: string): void {
-  const { mesh } = billboardText(
-    (ctx, w, h) => {
+  const [w, h] = [Math.round(0.9 * 96), Math.round(0.34 * 96)];
+  const tex = canvasTexture(
+    w,
+    h,
+    (ctx) => {
       ctx.fillStyle = "rgba(43,36,51,0.82)";
       ctx.beginPath();
       ctx.roundRect(0, 0, w, h, 8);
@@ -541,10 +504,18 @@ export function nameChip(a: Avatar, name: string, role: string): void {
       ctx.font = `${Math.round(h * 0.28)}px system-ui, sans-serif`;
       ctx.fillText(role, w / 2, h * 0.74);
     },
-    0.9,
-    0.34,
-    96,
+    true,
   );
+
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.34), mat);
+  const faceCamera = new THREE.Quaternion();
+  mesh.onBeforeRender = (_r, _s, camera) => {
+    // Face the camera whatever the parent's turn.
+    a.root.getWorldQuaternion(faceCamera).invert().multiply(camera.quaternion);
+    mesh.quaternion.copy(faceCamera);
+  };
+  mesh.renderOrder = 6;
   mesh.position.set(0, a.height + 0.28, 0);
   a.root.add(mesh);
 }

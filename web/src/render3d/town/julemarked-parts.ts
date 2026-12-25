@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { clad } from "../kit/cladding.ts";
 import { canvasTexture, glow, Model, tint, type V3 } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
+import { along, wire } from "../kit/wire.ts";
 import { nightGlow } from "./props.ts";
 
 /**
@@ -26,29 +27,8 @@ export const WOOD_D = "#6e4526";
 export const WOOD_L = "#c08850";
 export const BRICK = "#9a4335";
 export const BRICK_D = "#7c3428";
-export const WIRE = "#2b2433";
 
 const BULBS = ["#ffd36b", "#ff8a6b", "#fff2b0", "#ffd36b", "#9fd8ff"];
-
-/** A thin dark wire between two points. */
-export function wire(m: Model, a: V3, b: V3, color = WIRE, w = 0.016): void {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  const len = Math.hypot(dx, dy, dz);
-  const s = m.box([w, w, len], color, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], 0.002);
-  s.rotation.order = "YXZ";
-  s.rotation.y = Math.atan2(dx, dz);
-  s.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz));
-  s.castShadow = false;
-}
-
-/** A point `u` (0 to 1) along a string from `a` to `b` that sags `sag` in the middle. */
-export const along = (a: V3, b: V3, u: number, sag: number): V3 => [
-  a[0] + (b[0] - a[0]) * u,
-  a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u),
-  a[2] + (b[2] - a[2]) * u,
-];
 
 /** One lit bulb: a small ball that shines on the town's lamp schedule (`nightGlow`) and is warm gold by day. */
 function bulb(m: Model, at: V3, i: number): void {

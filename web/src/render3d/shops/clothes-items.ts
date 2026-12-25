@@ -1,7 +1,7 @@
 /**
  * The Clothes shop's catalogue as shop items: every outfit, hat, face piece, held item, back item and the
  * company merch, each with a small 3D `preview()` built from the same builders the avatars wear
- * (`gear3dHead.ts`, `gear3dBody.ts`, `merch3d.ts`). Plus the fitting-room hook `tryOn`.
+ * (`gear3dHead.ts`, `gear3dBody.ts`, `merch3d.ts`).
  */
 
 import { onSale } from "@tokenmaxxing/core/costumes.ts";
@@ -9,7 +9,7 @@ import { editionById } from "@tokenmaxxing/core/editions.ts";
 import { RARITIES, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { FREE_OUTFITS, ITEMS, itemById, MERCH, merchId, shopOf } from "@tokenmaxxing/core/shop.ts";
 import { type Model, ticks } from "../kit/kit.ts";
-import { Avatar, type Look } from "../people/avatar.ts";
+import { Avatar } from "../people/avatar.ts";
 import {
   backModel,
   FREE_OUTFIT_NAMES,
@@ -17,7 +17,6 @@ import {
   hatModel,
   heldModel,
   type Look2D,
-  type LookOptions,
   lookFrom2D,
   VOXEL_FIT,
   voxelHatLift,
@@ -25,6 +24,7 @@ import {
 import { band } from "../people/gear3dHead.ts";
 import { type MerchCompany, merchProp } from "../people/merch3d.ts";
 import { VoxModel } from "../people/voxgear.ts";
+import type { ShopItem } from "./types.ts";
 
 type ClothesSlot = "outfit" | "hat" | "glasses" | "held" | "back";
 const SLOTS: ReadonlySet<string> = new Set<ClothesSlot>(["outfit", "hat", "glasses", "held", "back"]);
@@ -64,19 +64,8 @@ export const CLOTHES: readonly ClothesRow[] = ITEMS.filter(
   ...(item.loot && { boss: item.loot.boss }),
 }));
 
-export interface ShopItem {
-  id: string;
-  name: string;
-  price: number;
-  level?: number;
-  group?: string;
-  /** A small 3D model of the item (for shelves/rails/pens and for the buy panel) */
-  preview: () => Model;
-}
-
-/** What the shop knows about an item beyond the contract: rarity colour, locks, which slot. */
+/** What the shop knows about an item beyond the contract: rarity colour, locks, how it is worn. */
 export interface ClothesMeta {
-  slot: ClothesRow["slot"] | "merch";
   /** The value of `look[slot]` when worn (a merch piece's bit). */
   index: number;
   rarity: Rarity;
@@ -223,8 +212,8 @@ function backPreview(index: number): Model {
 }
 
 /** A mannequin: a voxel person in the shop's wood colours, dressed by `lookFrom2D`, in a neutral stance. */
-export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
-  const fullLook = lookFrom2D(look, opts);
+export function mannequin(look: Look2D): Avatar {
+  const fullLook = lookFrom2D(look);
   fullLook.skin = MANNEQUIN.skin;
   fullLook.hair = MANNEQUIN.hair;
 
@@ -251,8 +240,8 @@ export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
 
 const BASE: Look2D = { style: 0, skin: 0, hair: 1, outfit: 1 };
 
-function outfitPreview(index: number, back?: number): Model {
-  return mannequin({ ...BASE, outfit: index, ...(back ? { back } : {}) }).root;
+function outfitPreview(index: number): Model {
+  return mannequin({ ...BASE, outfit: index }).root;
 }
 
 const GROUP: Record<string, string> = {
@@ -281,7 +270,6 @@ function previewOf(r: ClothesRow): () => Model {
 
 function fromRow(row: ClothesRow): ShopItem {
   metaOf.set(row.id, {
-    slot: row.slot,
     index: row.index,
     rarity: row.rarity,
     level: row.level,
@@ -310,7 +298,7 @@ const slotRows = (slot: ClothesRow["slot"]) =>
 function freeOutfits(): ShopItem[] {
   return FREE_OUTFIT_NAMES.map((name, index) => {
     const id = `outfit.${index}`;
-    metaOf.set(id, { slot: "outfit", index, rarity: "common", free: true });
+    metaOf.set(id, { index, rarity: "common", free: true });
     return { id, name, price: 0, group: "Outfits", preview: () => outfitPreview(index) };
   });
 }
@@ -321,7 +309,7 @@ export function merchItems(companies: readonly MerchCompany[]): ShopItem[] {
   return MERCH.map((piece, index) => {
     const company = companies[index % companies.length]!;
     const id = merchId(company.id, piece.kind);
-    metaOf.set(id, { slot: "merch", index: piece.bit, rarity: "common" });
+    metaOf.set(id, { index: piece.bit, rarity: "common" });
     return {
       id,
       name: `${company.name} ${piece.name.toLowerCase()}`,
@@ -349,36 +337,4 @@ export function buildClothesItems(): {
     held: slotRows("held").sort(bySale).map(fromRow),
     backs: slotRows("back").sort(bySale).map(fromRow),
   };
-}
-
-const SLOT_OF = /^(outfit|hat|glasses|held|back)\.(\d+)$/;
-const MERCH_OF = /^merch\.(\d+)\.([a-z]+)$/;
-
-/** The 2D look with `item` put on: the fitting-room mirror's data. Pure; the input is untouched. */
-export function tryOnLook2D(item: Pick<ShopItem, "id">, look: Look2D): Look2D {
-  const slot = SLOT_OF.exec(item.id);
-  if (slot) return { ...look, [slot[1]!]: Number(slot[2]) } as Look2D;
-  const merch = MERCH_OF.exec(item.id);
-  const piece = merch && MERCH.find((p) => p.kind === merch[2]);
-  if (merch && piece) {
-    const sameCompany = look.merch === Number(merch[1]);
-    const wornBits = sameCompany ? (look.merchWorn ?? 0) : 0;
-
-    // A hoodie goes over a tee: wearing one clears the other. The tee is bit 1 and the hoodie bit 2
-    // (`MERCH_PIECES`).
-    let merchWorn = wornBits | piece.bit;
-    if (piece.kind === "hoodie") merchWorn = (wornBits & ~1) | 2;
-    else if (piece.kind === "tee") merchWorn = (wornBits & ~2) | 1;
-
-    return { ...look, merch: Number(merch[1]), merchWorn };
-  }
-  return { ...look };
-}
-
-/**
- * Fitting-room hook: puts `item` on a player's saved 2D look and returns the avatar `Look` for it
- * (`lookFrom2D`), ready for `new Avatar(look)` or swapping onto the mirror's reflection.
- */
-export function tryOn(item: Pick<ShopItem, "id">, look: Look2D, opts?: LookOptions): Look {
-  return lookFrom2D(tryOnLook2D(item, look), opts);
 }

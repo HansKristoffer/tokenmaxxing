@@ -9,10 +9,12 @@ import { hud } from "../src/store.ts";
 
 installHeadlessGlobals();
 
+let clothes: typeof import("../src/render3d/shops/clothes-items.ts");
 let shops: typeof import("../src/render3d/shops/catalog.ts");
 let actions: typeof import("../src/render3d/shops/shopActions.ts");
 let purchase: typeof import("../src/render3d/shops/purchase.ts");
 beforeAll(async () => {
+  clothes = await import("../src/render3d/shops/clothes-items.ts");
   shops = await import("../src/render3d/shops/catalog.ts");
   actions = await import("../src/render3d/shops/shopActions.ts");
   purchase = await import("../src/render3d/shops/purchase.ts");
@@ -29,7 +31,8 @@ const player = (level: number, held: string[] = []): ShopBackend =>
     priceOf: (item: ShopItem) => item.price,
   }) as Partial<ShopBackend> as ShopBackend;
 
-const itemIn = (shop: ShopId, id: string) => shops.SHOP_SPECS[shop].items.find((i) => i.id === id)!;
+const itemIn = (shop: ShopId, id: string) =>
+  withTicks(() => shops.shopRoom(shop)).value.displays.find((d) => d.item.id === id)!.item;
 const labels = (shop: ShopId, id: string, backend: ShopBackend) =>
   actions
     .actionsOf(shop, itemIn(shop, id), {} as Parameters<typeof actions.actionsOf>[2], backend)
@@ -66,6 +69,7 @@ test("the barber lets you try a face on and sends you to the shop that sells it"
 });
 
 test("the clothes shop shows every wearable it lists and offers nothing the server would refuse", () => {
+  const catalogue = Object.values(clothes.buildClothesItems()).flat();
   const companies = [{ id: 7, name: "Acme", brand: null }] as CompanyInfo[];
   hud.set({ companies });
   const { displays } = withTicks(() => shops.SHOP_SPECS.clothes.buildInterior()).value;
@@ -73,7 +77,7 @@ test("the clothes shop shows every wearable it lists and offers nothing the serv
 
   const shown = displays.map((d) => d.item);
   const wearables = shown.filter((i) => !i.id.startsWith("merch."));
-  expect(wearables.map((i) => i.id).sort()).toEqual(shops.SHOP_SPECS.clothes.items.map((i) => i.id).sort());
+  expect(wearables.map((i) => i.id).sort()).toEqual(catalogue.map((i) => i.id).sort());
   for (const item of shown) {
     const { gate } = actions.infoOf("clothes", item, player(1));
     const { kind } = purchase.purchaseOf(item.id);

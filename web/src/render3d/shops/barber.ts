@@ -5,14 +5,12 @@
  * a skin-tone chart, a moustache and beard bar and a rack of faces, plus chairs, mirrors, sinks, towels and
  * clippers. Figaro the barber minds the till; two apprentices trim customers under capes.
  *
- * The catalogue is `data/barber.ts`. `restyle(look, change)` is the hook the buy panel uses to apply a
- * purchase to a saved 2D `Look`.
+ * The catalogue is `data/barber.ts`.
  */
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import { LOOK_OPTIONS, type Look } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
-import { type Asset, assetById, light } from "../furniture/furniture.ts";
+import { type Asset, assetById, fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
 import {
   canvasTexture,
@@ -67,37 +65,7 @@ import {
   SKIN_ROWS,
   STYLE_ROWS,
 } from "./data/barber.ts";
-
-export interface ShopItem {
-  id: string;
-  name: string;
-  price: number;
-  level?: number;
-  group?: string;
-  /** a small 3D model of the item (for shelves/rails/pens and for the buy panel) */
-  preview: () => Model;
-}
-
-export interface ShopSpec {
-  id: "furniture" | "clothes" | "barber" | "pets";
-  sign: string;
-  items: ShopItem[];
-  /**
-   * The storefront for the town: a building about 5x4 tiles with a door on its south face, sign, awning and
-   * window displays. Built facing +z like other town buildings (see town3d-houses.ts and town3d.ts).
-   */
-  exterior: () => Model;
-  footprint: { w: number; d: number };
-  /** The walkable interior. */
-  buildInterior: () => {
-    room: Room;
-    /** world-grid tiles where a click means 'browse this item' */
-    displays: { item: ShopItem; at: [number, number]; world?: [number, number, number] }[];
-    shopkeeper: Avatar;
-    counter: [number, number];
-    door: [number, number];
-  };
-}
+import type { ShopInterior, ShopItem, ShopSpec } from "./types.ts";
 
 const group = (row: BarberRow): string => {
   if (row.slot === "style") return "Hairstyles";
@@ -129,39 +97,8 @@ const toItem = (row: BarberRow): ShopItem => ({
 });
 
 const ROWS: readonly BarberRow[] = [...STYLE_ROWS, ...HAIR_ROWS, ...SKIN_ROWS, ...FACE_ROWS];
-export const BARBER_ITEMS: ShopItem[] = ROWS.map(toItem);
-const itemOf = (id: string): ShopItem => BARBER_ITEMS.find((item) => item.id === id)!;
-
-/** What to change on a look: the creator's numbers, and the face thing (`look.glasses`; 0 takes it off). */
-export interface LookChange {
-  style?: number;
-  hair?: number;
-  skin?: number;
-  /** A face item's index (`glasses.<n>`): glasses, masks, the moustache, the beard. */
-  face?: number;
-}
-
-const inRange = (n: number | undefined, count: number): n is number =>
-  n !== undefined && Number.isInteger(n) && n >= 0 && n < count;
-
-/**
- * A look with `change` applied: a new object, the old one untouched. Out-of-range numbers and face things
- * the barber does not stock are ignored. A level-locked face thing needs `opts.level`.
- */
-export function restyle(look: Look, change: LookChange, opts: { level?: number } = {}): Look {
-  const styled: Look = { ...look };
-  if (inRange(change.style, LOOK_OPTIONS.style)) styled.style = change.style;
-  if (inRange(change.hair, LOOK_OPTIONS.hair)) styled.hair = change.hair;
-  if (inRange(change.skin, LOOK_OPTIONS.skin)) styled.skin = change.skin;
-
-  if (change.face === 0) {
-    styled.glasses = 0;
-  } else if (change.face !== undefined) {
-    const row = FACE_ROWS.find((entry) => entry.index === change.face);
-    if (row && (row.level === undefined || (opts.level ?? 0) >= row.level)) styled.glasses = row.index;
-  }
-  return styled;
-}
+const ITEMS: ShopItem[] = ROWS.map(toItem);
+const itemOf = (id: string): ShopItem => ITEMS.find((item) => item.id === id)!;
 
 const BRICK = "#b5524a";
 const TRIM = "#fbf7ef";
@@ -407,23 +344,6 @@ function exterior(): Model {
 const W = 20;
 const D = 11;
 
-const asset = (
-  id: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-  ...extra,
-});
-
 /** A header sign on top of a fixture: a lit board, `w` wide. */
 function header(
   m: Model,
@@ -526,8 +446,7 @@ function swatchWall(): Model {
       for (let y = 1; y < 24; y += 2) ctx.fillRect(x, y, 1, 1);
     }
   });
-  const pegboard = m.plane(3.88, 1.82, painted(holes), [0, 1.5, -0.5 + 0.1]);
-  pegboard.position.z = -0.5 + 0.095;
+  m.plane(3.88, 1.82, painted(holes), [0, 1.5, -0.5 + 0.095]);
   header(m, "HAIR COLOUR", "six shades, all free", 2.2, 2.15, -0.5 + 0.53);
 
   HAIR_ROWS.forEach((row, column) => {
@@ -796,22 +715,22 @@ function magazineTable(): Model {
   return m;
 }
 
-function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
+function buildInterior(): ShopInterior {
   const room = new Room(W, D, { floor: "#3b4150", wall: "#c3e0d4", stripe: "#a6cdbd", bare: true });
   room.setDecor({ floor: { texture: checker("#eee6d4", "#3b4150", 4), span: 4, color: "#9aa3ad" } });
-  const displays: { item: ShopItem; at: [number, number]; world?: [number, number, number] }[] = [];
+  const shown: { item: ShopItem; at: [number, number] }[] = [];
   spots.clear();
   const put = (piece: Asset, x: number, z: number, turn: Turn = 0) => room.place(piece, x, z, turn);
 
   // North wall: wigs, swatches, faces, beards, skin.
-  put(asset("barber:wigs", "Wig wall", 6, 1, wigWall), 0, 0);
-  put(asset("barber:swatches", "Colour swatch wall", 4, 1, swatchWall), 6, 0);
-  put(asset("barber:faces", "Face rack", 6, 1, faceRack), 10, 0);
-  put(asset("barber:beards", "Moustache and beard bar", 2, 1, beardBar), 16, 0);
-  put(asset("barber:skin", "Skin-tone chart", 2, 1, skinChart), 18, 0);
+  put(fixture("barber:wigs", "Wig wall", 6, 1, wigWall), 0, 0);
+  put(fixture("barber:swatches", "Colour swatch wall", 4, 1, swatchWall), 6, 0);
+  put(fixture("barber:faces", "Face rack", 6, 1, faceRack), 10, 0);
+  put(fixture("barber:beards", "Moustache and beard bar", 2, 1, beardBar), 16, 0);
+  put(fixture("barber:skin", "Skin-tone chart", 2, 1, skinChart), 18, 0);
 
   const show = (row: BarberRow, at: [number, number]) => {
-    displays.push({ item: itemOf(row.id), at });
+    shown.push({ item: itemOf(row.id), at });
   };
   for (const [index, row] of STYLE_ROWS.entries()) show(row, [1 + index, 1]);
   for (const [index, row] of HAIR_ROWS.entries()) show(row, [6 + Math.round((index * 3) / 5), 1]);
@@ -823,14 +742,14 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const chairs: Placed[] = [];
   for (const [index, z] of [1, 3, 5].entries()) {
     put(
-      asset(`barber:station-${index}`, "Mirror station", 2, 1, () => station(index)),
+      fixture(`barber:station-${index}`, "Mirror station", 2, 1, () => station(index)),
       0,
       z,
       1,
     );
     chairs.push(
       put(
-        asset(`barber:chair-${index}`, "Barber chair", 2, 1, barberChair, {
+        fixture(`barber:chair-${index}`, "Barber chair", 2, 1, barberChair, {
           seat: { at: [0, 0.52, 0], turn: 0 },
         }),
         1,
@@ -839,8 +758,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
       ),
     );
   }
-  put(asset("barber:sinks", "Shampoo sinks", 2, 1, sinks), 0, 7, 1);
-  put(asset("barber:towels", "Hot towel cabinet", 1, 1, towelWarmer), 0, 9, 1);
+  put(fixture("barber:sinks", "Shampoo sinks", 2, 1, sinks), 0, 7, 1);
+  put(fixture("barber:towels", "Hot towel cabinet", 1, 1, towelWarmer), 0, 9, 1);
   put(assetById.get("plant")!, 0, 10);
 
   // The seats' customers and the apprentices.
@@ -897,12 +816,10 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   room.group.add(sweeper);
 
   // South-east: the counter, the shopkeeper behind it, the menu, the door.
-  const counterAt: [number, number] = [15, 8];
-  put(asset("barber:counter", "Counter", 4, 1, counter), 14, 8);
-  put(asset("barber:menu", "The menu", 1, 1, priceBoard), 18, 8);
+  put(fixture("barber:counter", "Counter", 4, 1, counter), 14, 8);
+  put(fixture("barber:menu", "The menu", 1, 1, priceBoard), 18, 8);
   put(assetById.get("plant")!, 19, 9);
 
-  const doorAt: [number, number] = [10, 10];
   const door = exitDoorway({ outside: true, wall: "#c3e0d4", leaf: BLUE });
   door.position.set(10.5, 0, D + 0.5);
   door.rotation.y = Math.PI;
@@ -911,7 +828,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The waiting corner, east: sofa, magazine table, plant, and someone waiting.
   const sofa = put(assetById.get("sofa")!, 18, 3, 3);
-  put(asset("barber:mag-table", "Magazine table", 1, 1, magazineTable), 16, 4);
+  put(fixture("barber:mag-table", "Magazine table", 1, 1, magazineTable), 16, 4);
   put(assetById.get("plant")!, 19, 1);
   put(assetById.get("rug")!, 16, 2);
   put(assetById.get("rug")!, 9, 8);
@@ -946,24 +863,18 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   // wigs, a moustache's two heads), not its floor tile.
   room.group.updateMatrixWorld(true);
   const box = new THREE.Box3();
-  for (const display of displays) {
-    const parts = spots.get(display.item.id);
-    if (!parts) continue;
-
+  const displays = shown.map(({ item, at }) => {
     box.makeEmpty();
-    for (const part of parts) box.expandByObject(part);
-    const center = box.getCenter(new THREE.Vector3());
-    display.world = [center.x, center.y, center.z];
-  }
+    for (const part of spots.get(item.id)!) box.expandByObject(part);
+    const { x, y, z } = box.getCenter(new THREE.Vector3());
+    return { item, at, world: [x, y, z] as [number, number, number] };
+  });
 
-  return { room, displays, shopkeeper: barber, counter: counterAt, door: doorAt };
+  return { room, displays, door: [10, 10] };
 }
 
 export const SHOP_BARBER: ShopSpec = {
   id: "barber",
-  sign: "BARBER & SALON",
-  items: BARBER_ITEMS,
   exterior,
-  footprint: { w: 5, d: 4 },
   buildInterior,
 };

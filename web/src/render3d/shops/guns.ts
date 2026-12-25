@@ -14,7 +14,7 @@ import { lookWith } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { buildCaseBox } from "../case-box3d.ts";
 import { gunModel } from "../fps/guns3d.ts";
-import { type Asset, light } from "../furniture/furniture.ts";
+import { fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
 import { Model, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
@@ -23,7 +23,7 @@ import { avatarFor } from "../people/gear3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room } from "../rooms/room.ts";
 import { nightGlow } from "../town/props.ts";
-import type { ShopItem, ShopSpec } from "./furniture.ts";
+import type { ShopInterior, ShopSpec } from "./types.ts";
 
 const PLANK = "#66734a";
 const PLANK_D = "#4a5436";
@@ -292,16 +292,7 @@ function casePlinth(): Model {
   return m;
 }
 
-const asset = (id: string, name: string, w: number, d: number, build: () => Model): Asset => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-});
-
-function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
+function buildInterior(): ShopInterior {
   const room = new Room(W, D, { floor: "#8f8a80", wall: "#6f7658", stripe: "#5d6449", bare: true });
   const { rows } = SHOPS.guns;
   const rack = SHOP_DISPLAY_CHAR.guns;
@@ -311,7 +302,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const bays = [...wall].flatMap((ch, x) => (ch === rack ? [x] : []));
   for (const [i, id] of GUN_WALL.entries())
     room.place(
-      asset(`guns:bay-${id}`, GUNS[id].name, 2, 1, () => gunBay(id)),
+      fixture(`guns:bay-${id}`, GUNS[id].name, 2, 1, () => gunBay(id)),
       bays[i * 2]! - 1,
       0,
     );
@@ -335,7 +326,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
     room.group.add(a.root);
     dummies.push(a);
     room.place(
-      asset(`guns:foot-${x}-${y}`, "Dummy", 1, 1, () => {
+      fixture(`guns:foot-${x}-${y}`, "Dummy", 1, 1, () => {
         const foot = new Model();
         foot.cyl(0.4, 0.1, STEEL, [0, 0, 0], 0.4, 14);
         foot.cyl(0.42, 0.03, AMBER, [0, 0, 0], 0.42, 14);
@@ -348,7 +339,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The case of paint, on a plinth with a lamp of its own, over its two tiles.
   const [caseAt] = SHOPS.guns.displays.filter(([, , tab]) => tab === "case");
-  if (caseAt) room.place(asset("guns:case", "Ship It case", 2, 1, casePlinth), caseAt[0] - 1, caseAt[1] - 2);
+  if (caseAt)
+    room.place(fixture("guns:case", "Ship It case", 2, 1, casePlinth), caseAt[0] - 1, caseAt[1] - 2);
 
   // Everything else on the plan: the counter, and crates.
   const words = ["NOT BUGS", "3 AM CALLS", "SEMICOLONS", "TABS", "SPACES", "EDGE CASES", "HOTFIXES"];
@@ -359,7 +351,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
         let long = 0;
         while (row[x + long] === "¢") long++;
         room.place(
-          asset("guns:counter", "Counter", long, 1, () => counter(long)),
+          fixture("guns:counter", "Counter", long, 1, () => counter(long)),
           x - 1,
           y - 2,
         );
@@ -367,7 +359,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
       if (row[x] !== "‡") continue;
       const what = words[n++ % words.length]!;
       room.place(
-        asset(`guns:crate-${x}-${y}`, "Crate", 1, 1, () => {
+        fixture(`guns:crate-${x}-${y}`, "Crate", 1, 1, () => {
           const m = crate(what);
           if (n % 3 === 0) {
             const top = crate(words[(n + 2) % words.length]!);
@@ -407,17 +399,11 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
     for (const a of dummies) a.update(dt, 0);
   });
 
-  const [cx, cz] = SHOPS.guns.counter;
-  return { room, displays: [], shopkeeper: keeper, counter: [cx - 1, cz - 2], door: [dx - 1, dz - 2] };
+  return { room, displays: [], door: [dx - 1, dz - 2] };
 }
-
-const NO_ITEMS: ShopItem[] = [];
 
 export const SHOP_GUNS: ShopSpec = {
   id: "guns",
-  sign: "ARSENALET",
-  items: NO_ITEMS,
   exterior,
-  footprint: { w: 5, d: 4 },
   buildInterior,
 };

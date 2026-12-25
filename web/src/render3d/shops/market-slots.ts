@@ -9,7 +9,7 @@
  * pictures the Bag and the shops show) over a small price tag with a rarity-coloured edge, turned to face the
  * camera. The card shows its tag at once and its picture when the icon queue gets to it. Slots with nothing on
  * them show a faint dashed marker, all in one instanced draw call. Nothing is rebuilt unless a listing came,
- * went or changed (the other agent's poll hands over a new object every few seconds, equal or not).
+ * went or changed (the market poll in `net.ts` hands over a new object every few seconds, equal or not).
  */
 
 import { danceAt } from "@tokenmaxxing/core/dances.ts";

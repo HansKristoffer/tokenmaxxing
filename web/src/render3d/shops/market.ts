@@ -2,7 +2,7 @@
  * Torvehallen, the market hall: a bright, warm covered market where players sell their own things to each other,
  * like a collectibles shop. From the street: a brick-and-plaster hall with a false front carrying the sign, a pair of
  * lit window displays under striped awnings, a lit arched doorway, bunting and a chalkboard. Inside: tiled floor,
- * sixteen lit shelves along the back wall and six glass cases of four across the middle, a counter with a till where
+ * lit shelves along the back wall and glass cases across the middle, a counter with a till where
  * Torvald stands, and festoon lights over the aisles.
  *
  * Everything here is the static shell. What is on the shelves and in the cases is other players' and arrives
@@ -14,16 +14,17 @@
 import { SHOP_DISPLAY_CHAR, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import type * as THREE from "three";
 import { SKINS } from "../../art/palette.ts";
-import { type Asset, light } from "../furniture/furniture.ts";
+import { fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
 import { checker, geometryDetail, glass, glow, Model, seeded, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
+import { along, wire } from "../kit/wire.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room } from "../rooms/room.ts";
 import { nightGlow } from "../town/props.ts";
-import type { ShopItem, ShopSpec } from "./furniture.ts";
 import { CASE_Y, MarketSlots, SHELF_Y } from "./market-slots.ts";
+import type { ShopInterior, ShopSpec } from "./types.ts";
 
 const CREAM = "#f6ead0";
 const PLASTER = "#f1dfbd";
@@ -39,30 +40,14 @@ const GOLD = "#e9b73d";
 const BRASS = "#c9a24a";
 const ROOF = "#3f8a7f";
 const BULB = "#fff0b8";
+const CORD = "#5a4a3a";
+const CORD_W = 0.012;
 const LEAF = ["#3f8f3a", "#4fa544", "#5fb84f", "#2f7a32"];
 /** The colours of the little boxes and figures on the window shelves. */
 const TOYS = ["#e8584a", "#4f8fe0", "#f0b53c", "#58b36a", "#9b6fd6", "#f28bb2", "#ffffff", "#36b9c4"];
 
 const W = SHOPS.market.w;
 const D = SHOPS.market.d;
-
-/** A thin wire between two points. */
-function wire(m: Model, a: [number, number, number], b: [number, number, number], color = "#5a4a3a"): void {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  const len = Math.hypot(dx, dy, dz);
-  const s = m.box(
-    [0.012, 0.012, len],
-    color,
-    [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
-    0.002,
-  );
-  s.rotation.order = "YXZ";
-  s.rotation.y = Math.atan2(dx, dz);
-  s.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz));
-  s.castShadow = false;
-}
 
 /** A string of `n` warm bulbs hung between two points, sagging by `sag` in the middle. */
 function festoon(
@@ -73,14 +58,11 @@ function festoon(
   sag: number,
 ): void {
   const bulb = glow(BULB);
-  const at = (u: number): [number, number, number] => [
-    a[0] + (b[0] - a[0]) * u,
-    a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u),
-    a[2] + (b[2] - a[2]) * u,
-  ];
-  for (let i = 0; i < n * 2; i++) wire(m, at(i / (n * 2)), at((i + 1) / (n * 2)));
+  for (let i = 0; i < n * 2; i++) {
+    wire(m, along(a, b, i / (n * 2), sag), along(a, b, (i + 1) / (n * 2), sag), CORD, CORD_W);
+  }
   for (let i = 0; i < n; i++) {
-    const [x, y, z] = at((i + 0.5) / n);
+    const [x, y, z] = along(a, b, (i + 0.5) / n, sag);
     m.cyl(0.02, 0.05, BRASS, [x, y - 0.05, z], 0.02, 6).castShadow = false;
     const ball = m.ball(0.055, bulb, [x, y - 0.1, z], [1, 1.15, 1], 8);
     ball.castShadow = false;
@@ -260,7 +242,7 @@ function counter(w: number): Model {
   scale.cyl(0.015, 0.34, BRASS, [0, 0.03, 0], 0.015, 6);
   scale.box([0.5, 0.015, 0.015], BRASS, [0, 0.36, 0], 0.003);
   for (const s of [-1, 1]) {
-    wire(scale, [s * 0.24, 0.36, 0], [s * 0.24, 0.22, 0], BRASS);
+    wire(scale, [s * 0.24, 0.36, 0], [s * 0.24, 0.22, 0], BRASS, CORD_W);
     scale.cyl(0.09, 0.012, BRASS, [s * 0.24, 0.2, 0], 0.09, 10);
   }
   // A stack of paper bags, a tray of price tags, a pencil cup.
@@ -430,12 +412,8 @@ function exterior(): Model {
     awning(m, s * 1.75, 1.5, 1.72, 0.55, 0.3);
   }
   const flags = new Model();
-  const flagAt = (u: number): [number, number, number] => [
-    -2.35 + 4.7 * u,
-    2.3 - 0.14 * 4 * u * (1 - u),
-    0.1,
-  ];
-  for (let i = 0; i < 24; i++) wire(flags, flagAt(i / 24), flagAt((i + 1) / 24));
+  const flagAt = (u: number) => along([-2.35, 2.3, 0.1], [2.35, 2.3, 0.1], u, 0.14);
+  for (let i = 0; i < 24; i++) wire(flags, flagAt(i / 24), flagAt((i + 1) / 24), CORD, CORD_W);
   for (let i = 0; i < 11; i++) {
     const [fx, fy, fz] = flagAt((i + 0.5) / 11);
     const toy = TOYS[[0, 2, 1, 3, 7][i % 5]!]!;
@@ -477,15 +455,6 @@ function makeKeeper(): Avatar {
   return a;
 }
 
-const asset = (id: string, name: string, w: number, d: number, build: () => Model): Asset => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-});
-
 /** The runs of `ch` in the plan, as room tiles: where each starts and how long it is. */
 function runs(ch: string): { x: number; z: number; n: number }[] {
   const out: { x: number; z: number; n: number }[] = [];
@@ -505,7 +474,7 @@ function runs(ch: string): { x: number; z: number; n: number }[] {
   return out;
 }
 
-function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: MarketSlots } {
+function buildInterior(): ShopInterior & { slots: MarketSlots } {
   const room = new Room(W, D, { floor: "#dfc99f", wall: PLASTER, stripe: "#ead2a2", bare: true });
   // Tiles for a floor: cream and sand, a square a tile.
   room.setDecor({ floor: { texture: checker("#f2e6c9", "#dfc99f", 2), span: 2, color: "#e8d6b0" } });
@@ -515,8 +484,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
     const onWall = r.z === 0;
     room.place(
       onWall
-        ? asset(`market:shelf-${r.x}`, "Shelf", r.n, 1, () => shelfUnit(r.n))
-        : asset(`market:case-${r.x}-${r.z}`, "Glass case", r.n, 1, () => vitrine(r.n)),
+        ? fixture(`market:shelf-${r.x}`, "Shelf", r.n, 1, () => shelfUnit(r.n))
+        : fixture(`market:case-${r.x}-${r.z}`, "Glass case", r.n, 1, () => vitrine(r.n)),
       r.x,
       r.z,
     );
@@ -526,8 +495,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
     for (let x = r.x; x < r.x + r.n; x++)
       room.place(
         r.z === 0
-          ? asset(`market:pilaster-${x}`, "Pilaster", 1, 1, pilaster)
-          : asset(`market:planter-${x}-${r.z}`, "Planter", 1, 1, planter),
+          ? fixture(`market:pilaster-${x}`, "Pilaster", 1, 1, pilaster)
+          : fixture(`market:planter-${x}-${r.z}`, "Planter", 1, 1, planter),
         x,
         r.z,
       );
@@ -537,7 +506,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
   // The counter and Torvald behind it; a runner from the door to it.
   for (const r of runs("¢"))
     room.place(
-      asset(`market:counter-${r.x}`, "Counter", r.n, 1, () => counter(r.n)),
+      fixture(`market:counter-${r.x}`, "Counter", r.n, 1, () => counter(r.n)),
       r.x,
       r.z,
     );
@@ -546,7 +515,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
   keeper.root.position.set(kx - 1 + 0.5, 0.02, kz - 2 + 0.4);
   room.group.add(keeper.root);
   const [dx, dz] = SHOPS.market.door;
-  room.place(asset("rug", "Runner", 1, 5, runner), dx - 1, dz - 2 - 4);
+  room.place(fixture("rug", "Runner", 1, 5, runner), dx - 1, dz - 2 - 4);
 
   // The door: an exit in the south wall, and festoon lights across the aisles.
   const door = exitDoorway({ outside: true, wall: PLASTER, leaf: WOOD_D });
@@ -572,17 +541,11 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: Marke
     keeper.update(dt, t);
   });
 
-  const [cx, cz] = SHOPS.market.counter;
-  return { room, displays: [], shopkeeper: keeper, counter: [cx - 1, cz - 2], door: [dx - 1, dz - 2], slots };
+  return { room, displays: [], door: [dx - 1, dz - 2], slots };
 }
-
-const NO_ITEMS: ShopItem[] = [];
 
 export const SHOP_MARKET: ShopSpec = {
   id: "market",
-  sign: "TORVEHALLEN",
-  items: NO_ITEMS,
   exterior,
-  footprint: { w: 5, d: 4 },
   buildInterior,
 };

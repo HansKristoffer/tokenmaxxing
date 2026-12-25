@@ -377,9 +377,8 @@ export function terrariums(entries: Entry[], reg: Reg): Model {
     g.box([0.9, 0.03, 0.04], "#3c4454", [0, 0.83, -0.3], 0.008);
     g.cyl(0.12, 0.1, "#5d6470", [0, 0.72, -0.3], 0.05, 10);
     nightGlow(g.ball(0.05, "#f4e6c0", [0, 0.7, -0.3], [1, 1, 1], 8), th.glow);
-    // The glow of the lamp on the floor, lit at night.
-    const glowPool = g.cyl(0.38, 0.01, glass(th.glow, 0.2), [0, 0.06, 0], 0.38, 14);
-    live(glowPool, () => {});
+    // The pool of the lamp's light on the floor.
+    g.cyl(0.38, 0.01, glass(th.glow, 0.2), [0, 0.06, 0], 0.38, 14);
     if (i === 1 || i === 3 || i === 5) light(g, [0, 0.8, 0.2], th.glow, 1.6, 3.4);
     const pet = stand(g, e, 0, 0.08, 0.05, 71 + i, Math.sin(i * 1.3) * 0.5, 1.1);
     const t = tag(e.title, e.line, e.kind, { w: 0.62, accent: "#d2573c", lean: 0, lift: 0.06 });

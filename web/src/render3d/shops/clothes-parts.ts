@@ -5,7 +5,8 @@
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
 import { canvasTexture, glow, Model, painted } from "../kit/kit.ts";
-import { isLocked, metaOf, type ShopItem } from "./clothes-items.ts";
+import { isLocked, metaOf } from "./clothes-items.ts";
+import type { ShopItem } from "./types.ts";
 
 export const INK = "#2a2230";
 export const GOLD = "#f5c842";

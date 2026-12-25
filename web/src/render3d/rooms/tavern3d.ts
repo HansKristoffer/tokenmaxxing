@@ -16,7 +16,7 @@ import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { bandPlaying } from "../../game/tavern-performance.ts";
-import { type Asset, assetById, light } from "../furniture/furniture.ts";
+import { type Asset, assetById, light, fixture as wide } from "../furniture/furniture.ts";
 import { fireCard } from "../kit/fire.ts";
 import {
   canvasTexture,
@@ -1490,23 +1490,6 @@ function makeBarkeep(): Barkeep {
     },
   };
 }
-
-const wide = (
-  id: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-  ...extra,
-});
 
 const CUSHION: V3 = [0, 0.43, 0.05];
 
