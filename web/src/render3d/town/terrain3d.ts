@@ -7,11 +7,10 @@
  * The water is not here: the composite lays it over whatever is lower than `WATER_LEVEL` (`engine/post.ts`).
  */
 
-import { PLAZA } from "@tokenmaxxing/core/maps.ts";
+import { type GameMap, PLAZA } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { seasonGrass, seasonLookNow } from "../../game/seasons.ts";
-import type { TownMap } from "../data/town.ts";
 import { FLAT } from "../engine/flatlit.ts";
 import { SHADE } from "../engine/shade.ts";
 import { LAYER, SURFACE_GLSL, SURFACES } from "../engine/surfaces.ts";
@@ -66,7 +65,7 @@ export class Island {
   readonly depth: number;
   private readonly pond: Set<number>;
 
-  constructor(readonly map: TownMap) {
+  constructor(readonly map: GameMap) {
     this.width = map.width + MARGIN * 2;
     this.depth = map.height + MARGIN * 2;
     // The pond runs on under its jetty.

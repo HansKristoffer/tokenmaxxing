@@ -4,7 +4,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
-const { townMap } = await import("../src/render3d/data/town.ts");
+const { townMap } = await import("@tokenmaxxing/core/maps.ts");
 const { MARGIN } = await import("../src/render3d/town/ground3d.ts");
 const { Island, TURF_ENDS, WATER_LEVEL } = await import("../src/render3d/town/terrain3d.ts");
 const { growPlants, plant } = await import("../src/render3d/town/foliage3d.ts");
@@ -21,7 +21,7 @@ const middleOf = (x: number, y: number): [number, number] => [
 test("everywhere a player can stand is flat dry ground at height 0", () => {
   for (let y = map.y0; y < map.y0 + map.height; y++)
     for (let x = map.x0; x < map.x0 + map.width; x++) {
-      if (!map.walkable(x, y)) continue;
+      if (!map.walkable(x, y) && !map.kind(x, y).portal) continue;
       const [wx, wz] = middleOf(x, y);
       // The jetty's boards stand over the pond; every other tile is the ground itself.
       const overWater = map.at(x, y - 1) === "~" && map.at(x, y + 1) === "~";

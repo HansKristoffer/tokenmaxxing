@@ -5,12 +5,11 @@
  */
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { PLAZA } from "@tokenmaxxing/core/maps.ts";
+import { type GameMap, PLAZA } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { seasonGrass, seasonLitter, seasonLookNow } from "../../game/seasons.ts";
-import type { TownMap } from "../data/town.ts";
 import { canvasTexture, seeded } from "../kit/kit.ts";
 import { SHOP_DOOR_CHAR } from "../shops/catalog.ts";
 
@@ -29,7 +28,7 @@ const GROUND: Record<string, Ground> = {
 };
 
 /** What a tile's ground is made of: its own, or for a prop or a building what most of its neighbours are. */
-function groundAt(map: TownMap, x: number, y: number): Ground {
+function groundAt(map: GameMap, x: number, y: number): Ground {
   const ch = map.at(x, y);
   const own = GROUND[ch];
   if (own) return own;
@@ -64,7 +63,7 @@ const SIDES = [
   [1, 0],
 ] as const;
 
-export function surfaceAt(map: TownMap, x: number, y: number): Surface {
+export function surfaceAt(map: GameMap, x: number, y: number): Surface {
   const ground = map.contains(x, y) ? groundAt(map, x, y) : "grass";
   if (ground === "flowers")
     return SIDES.some(([dx, dy]) => map.at(x + dx, y + dy) === ":") ? "bed" : "flowers";
@@ -82,7 +81,7 @@ export function surfaceAt(map: TownMap, x: number, y: number): Surface {
 }
 
 /** Whether a jetty tile's boards run north to south (the pond is east and west of it). */
-export const jettyRunsNorth = (map: TownMap, x: number, y: number): boolean =>
+export const jettyRunsNorth = (map: GameMap, x: number, y: number): boolean =>
   map.at(x - 1, y) === "~" && map.at(x + 1, y) === "~";
 
 // The paving's stone, warm so the lawns and the water sit well against it.
@@ -99,7 +98,7 @@ const COBBLE_JOINT = "#8d8272";
 const KERB = ["#e9e1cf", "#d3c9b4"];
 
 /** The whole ground in one canvas, `px` pixels to the tile. */
-export function groundTexture(map: TownMap, px: number): THREE.CanvasTexture {
+export function groundTexture(map: GameMap, px: number): THREE.CanvasTexture {
   const { look } = seasonLookNow();
   const l = bakedLook(look);
   const grassColors = [seasonGrass(0, l, "#70b76a"), seasonGrass(0, l, "#6bb364")];
@@ -338,7 +337,7 @@ export function groundShade(texture: THREE.CanvasTexture, px: number) {
  */
 function paveSquare(
   g: CanvasRenderingContext2D,
-  map: TownMap,
+  map: GameMap,
   px: number,
   at: (cx: number, cy: number) => Surface,
   paved: (s: Surface) => boolean,
