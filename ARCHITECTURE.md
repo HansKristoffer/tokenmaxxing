@@ -277,7 +277,7 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   the rooms.
 - **Budgets:** `render3d/perf/budgets.ts` holds draw calls, triangles, materials and texture memory per room and
   tier; `web/test/perf-budget.test.ts` builds every room headlessly and fails above them, and
-  `bun scripts/perf/counts.ts medium --check` checks Medium. Raise a number only with a reason in the commit.
+  `bun scripts/perf/counts.ts medium --check` checks Medium (CI runs both). Raise a number only with a reason in the commit.
   `bun scripts/perf/game.mjs` measures the real game in Chromium.
 
 ## The desktop app and the helper

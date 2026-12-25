@@ -82,6 +82,8 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run typecheck
       - run: bun run lint
+      # High's budgets are a test (web/test/perf-budget.test.ts).
+      - run: bun scripts/perf/counts.ts medium --check
 
   # Every test file runs in exactly one shard. .github/test-timings.json says how long each takes, so the
   # shards finish together; a file it doesn't know still runs (docs/development.md, "Test shards").
