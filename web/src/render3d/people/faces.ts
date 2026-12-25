@@ -157,6 +157,8 @@ function pixelTexture(draw: (g: CanvasRenderingContext2D) => void): THREE.Canvas
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  // Each picture is kept for the page: whoever leaves must not free it for the rest.
+  t.userData.shared = true;
   return t;
 }
 
@@ -179,7 +181,6 @@ export function faceTexture(face: Face): THREE.CanvasTexture {
   let t = faces.get(face);
   if (!t) {
     t = pixelTexture((g) => drawVoxelFace(g, face));
-    t.userData.shared = true;
     faces.set(face, t);
   }
   return t;

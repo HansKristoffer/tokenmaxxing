@@ -81,37 +81,43 @@ addGear({
   },
 });
 
+/** An aurora curtain, `foot` to `top` up its height; shared by every wearer, as its two materials are. */
+const CURTAIN = (() => {
+  const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const pos = geo.getAttribute("position");
+  const colours = new Float32Array(pos.count * 3);
+  const foot = new THREE.Color("#5af0a0");
+  const mid = new THREE.Color("#3fd6c8");
+  const top = new THREE.Color("#9a7cff");
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < 0.5) c.copy(foot).lerp(mid, y * 2);
+    else c.copy(mid).lerp(top, (y - 0.5) * 2);
+    colours.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  geo.userData.shared = true;
+  return geo;
+})();
+const CURTAIN_MATERIALS = [0.62, 0.42].map((opacity) => {
+  const mt = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  mt.userData.shared = true;
+  return mt;
+});
+
 // Valkyrie Lights: curtains of aurora, green at the foot and violet at the top, rippling up behind and round.
 addGear({
   "aura.501": (m, tick) => {
-    const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const pos = geo.getAttribute("position");
-    const colours = new Float32Array(pos.count * 3);
-    const foot = new THREE.Color("#5af0a0");
-    const mid = new THREE.Color("#3fd6c8");
-    const top = new THREE.Color("#9a7cff");
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      if (y < 0.5) c.copy(foot).lerp(mid, y * 2);
-      else c.copy(mid).lerp(top, (y - 0.5) * 2);
-      colours.set([c.r, c.g, c.b], i * 3);
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-    const mats = [0.62, 0.42].map((o) => {
-      const mt = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: o,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      mt.userData.shared = true;
-      return mt;
-    });
     const sheets = [0, 1].flatMap((layer) =>
       Array.from({ length: 13 }, (_, i) => {
-        const o = new THREE.Mesh(geo, mats[layer]!);
+        const o = new THREE.Mesh(CURTAIN, CURTAIN_MATERIALS[layer]!);
         o.userData.noBlock = true;
         m.add(o);
         return { o, i, layer };
@@ -262,10 +268,13 @@ const GLYPHS: Record<string, [number, number][][]> = {
   ],
 };
 const GLYPH_NAMES = Object.keys(GLYPHS);
-const glyphTextures = new Map<string, THREE.Texture>();
-function glyphTexture(name: string): THREE.Texture {
-  const cached = glyphTextures.get(name);
-  if (cached) return cached;
+const GLYPH_PLANE = new THREE.PlaneGeometry(1, 1);
+GLYPH_PLANE.userData.shared = true;
+const glyphMaterials = new Map<string, THREE.Material>();
+/** One glyph's paint, white or amber by turns: painted once, for every wearer. */
+function glyphMaterial(name: string, i: number): THREE.Material {
+  const made = glyphMaterials.get(name);
+  if (made) return made;
   const c = document.createElement("canvas");
   c.width = 32;
   c.height = 32;
@@ -290,26 +299,25 @@ function glyphTexture(name: string): THREE.Texture {
   t.minFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
   t.userData.shared = true;
-  glyphTextures.set(name, t);
-  return t;
+  const mat = new THREE.MeshBasicMaterial({
+    map: t,
+    color: i % 2 ? "#fff6dc" : "#ffb347",
+    transparent: true,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+  });
+  mat.userData.shared = true;
+  glyphMaterials.set(name, mat);
+  return mat;
 }
 
 // Rune Gale: nine single glyphs climb in a loose helix round the wearer in an amber and white wind, at different radii
 // and heights, with streaks of wind between them. A stream, not a wheel.
 addGear({
   "aura.502": (m, tick) => {
-    const plane = new THREE.PlaneGeometry(1, 1);
     const rnd = seeded(502);
     const glyphs = GLYPH_NAMES.map((name, i) => {
-      const mat = new THREE.MeshBasicMaterial({
-        map: glyphTexture(name),
-        color: i % 2 ? "#fff6dc" : "#ffb347",
-        transparent: true,
-        alphaTest: 0.4,
-        side: THREE.DoubleSide,
-      });
-      mat.userData.shared = true;
-      const o = new THREE.Mesh(plane, mat);
+      const o = new THREE.Mesh(GLYPH_PLANE, glyphMaterial(name, i));
       o.userData.noBlock = true;
       m.add(o);
       return {

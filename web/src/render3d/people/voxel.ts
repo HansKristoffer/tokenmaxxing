@@ -246,6 +246,7 @@ class Voxels {
 
 /** The 7×7 front of a head, for a pixel face. */
 const FACE = new THREE.PlaneGeometry(HEAD * V, HEAD * V).translate(0, (HEAD * V) / 2, 0);
+FACE.userData.shared = true;
 
 function face(head: Model, faces: Rig["faces"]): void {
   const material = new THREE.MeshToonMaterial({

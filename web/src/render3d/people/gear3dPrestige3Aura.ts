@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
+import { CUBE, cached, flatMaterials, isVox, smooth } from "./voxgear.ts";
 
 const flat = flatMaterials();
 /** Seen-through glows that never hide what is behind them; `double` shows both faces. */
@@ -18,35 +18,26 @@ const SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
 const DISC = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
 const BAND = new THREE.RingGeometry(0.3, 0.62, 40).rotateX(-Math.PI / 2);
 
-/** Geometry every wearer shares, by key. */
-const geos = new Map<string, THREE.BufferGeometry>();
-
 /** A ring of `n` cubes of `size` metres on a circle of radius `r`, lying flat, as one geometry. */
 function cubeRing(r: number, n: number, size: number): THREE.BufferGeometry {
-  const key = `cubering${r},${n},${size}`;
-  let g = geos.get(key);
-  if (!g) {
+  return cached(`cubering${r},${n},${size}`, () => {
     const parts = Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2;
       return new THREE.BoxGeometry(size, size, size)
         .translate(Math.cos(a) * r, 0, Math.sin(a) * r)
         .toNonIndexed();
     });
-    g = mergeGeometries(parts)!;
+    const g = mergeGeometries(parts)!;
     for (const p of parts) p.dispose();
-    geos.set(key, g);
-  }
-  return g;
+    return g;
+  });
 }
 /** A thin flat ring of light: a torus when smooth, a ring of cubes when blocky. */
 function thinRing(vox: boolean, r: number, tube: number, material: THREE.Material): THREE.Mesh {
-  const key = `torus${r},${tube}`;
-  let g = geos.get(key);
-  if (!vox && !g) {
-    g = new THREE.TorusGeometry(r, tube, 5, 56).rotateX(Math.PI / 2);
-    geos.set(key, g);
-  }
-  const o = new THREE.Mesh(vox ? cubeRing(r, Math.round(r * 110), Math.max(0.02, tube * 2.6)) : g!, material);
+  const g = vox
+    ? cubeRing(r, Math.round(r * 110), Math.max(0.02, tube * 2.6))
+    : cached(`torus${r},${tube}`, () => new THREE.TorusGeometry(r, tube, 5, 56).rotateX(Math.PI / 2));
+  const o = new THREE.Mesh(g, material);
   o.userData.noBlock = true;
   return o;
 }

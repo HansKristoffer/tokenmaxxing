@@ -10,7 +10,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { cached, place, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const RED = "#b8302c";
 const RED_DARK = "#8f2421";
@@ -407,7 +407,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
 // The looks start at JULEMARKED_BASE (core/src/case-julemarked.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(JULEMARKED_BASE, OUTFITS));
 
-/** A pixel pattern as blocks, row 0 at the top, in two colours merged into one mesh each. */
+/** A pixel pattern as blocks, row 0 at the top, in two colours merged into one mesh each; every wearer shares them. */
 function pixels(
   parent: VoxModel,
   rows: string[],
@@ -416,22 +416,21 @@ function pixels(
   depth: number,
 ): void {
   const w = rows[0]!.length;
-  const by = new Map<string, THREE.BufferGeometry[]>();
+  const by = new Map<string, [number, number][]>();
   rows.forEach((row, r) => {
     for (let c = 0; c < w; c++) {
       if (row[c] !== "1") continue;
-      const g = new THREE.BoxGeometry(cell, cell, depth)
-        .translate((c - (w - 1) / 2) * cell, -(r - (rows.length - 1) / 2) * cell, 0)
-        .toNonIndexed();
       const k = pick(r, c);
-      by.set(k, [...(by.get(k) ?? []), g]);
+      by.set(k, [...(by.get(k) ?? []), [(c - (w - 1) / 2) * cell, -(r - (rows.length - 1) / 2) * cell]]);
     }
   });
   for (const [color, list] of by) {
-    const m = new THREE.Mesh(mergeGeometries(list)!, new THREE.MeshToonMaterial({ color }));
-    m.userData.noBlock = true;
-    m.castShadow = true;
-    parent.add(m);
+    const g = cached(`pixels${cell},${depth}:${list.join(";")}`, () =>
+      mergeGeometries(
+        list.map(([x, y]) => new THREE.BoxGeometry(cell, cell, depth).translate(x, y, 0).toNonIndexed()),
+      )!,
+    );
+    place(parent, g, color);
   }
 }
 

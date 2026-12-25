@@ -80,10 +80,12 @@ export function flatMaterials(): (
 }
 
 const geos = new Map<string, THREE.BufferGeometry>();
-function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+/** Geometry every wearer shares, by key: made once, and never disposed with a model. */
+export function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
   let g = geos.get(key);
   if (!g) {
     g = make();
+    g.userData.shared = true;
     geos.set(key, g);
   }
   return g;

@@ -13,6 +13,7 @@ import { addGear } from "./gearModels.ts";
 import {
   boxBand,
   boxRing,
+  cached,
   isVox,
   pixelPatch,
   place,
@@ -34,15 +35,6 @@ export interface Ctx {
 }
 export type Build = (m: Model, c: Ctx) => void;
 
-const geo = new Map<string, THREE.BufferGeometry>();
-function cached(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let g = geo.get(key);
-  if (!g) {
-    g = make();
-    geo.set(key, g);
-  }
-  return g;
-}
 const mat = (p: Paint): THREE.Material => (typeof p === "string" ? toon(p) : p);
 
 /** A see-through lit material (lenses, ribbons, glows). It's hidden from the outline pass. */
