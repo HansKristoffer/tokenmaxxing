@@ -239,7 +239,7 @@ export class Bots {
     const { id, name, look, gun, skill } = pick(free, this.random);
     const carries =
       GUNS[gun].slot === 0 ? ([gun, "pistol", "knife"] as const) : ([null, gun, "knife"] as const);
-    arena.join({ id, name, look, level: BOT_LEVEL, companyId: null, skins: {} }, carries, now, team);
+    arena.join({ id, name, look, level: BOT_LEVEL, skins: {} }, carries, now, team);
     this.bots.set(id, { gun, skill: skillOf(skill), seq: 0, due: 0, at: now, mind: null });
   }
 

@@ -17,7 +17,6 @@ import {
   BREAKOUT_PAUSE_MS,
   BREAKOUT_REST_MS,
   type Breakout,
-  bossHp,
   foeDamage,
   type RaidDent,
   type RaidStanding,
@@ -129,9 +128,8 @@ export interface Player {
   past: Past[];
   /** When they last did anything. */
   stirredAt: number;
-  /** In a Battle Royale, in it from the start; and how far down the list they ended, 1 the winner. */
+  /** In a Battle Royale, in it from the start. */
   isIn: boolean;
-  place: number | null;
 }
 
 /** What has happened since the last tick. */
@@ -272,7 +270,6 @@ export class Arena {
       past: [],
       stirredAt: now,
       isIn: false,
-      place: null,
     };
     this.players.set(info.id, p);
     this.revive(p, now);
@@ -355,7 +352,6 @@ export class Arena {
     const taken: (readonly [number, number])[] = [];
     for (const p of all) {
       p.isIn = true;
-      p.place = null;
       p.kills = p.deaths = 0;
       p.fighter = newFighter(0, 0, p.guns);
       const spot = this.farFrom(taken);
@@ -399,7 +395,6 @@ export class Arena {
     const r = this.royale;
     if (r?.phase !== "on") return;
     const left = [...this.players.values()].filter((o) => o.isIn && o.alive && o !== p);
-    p.place = left.length + 1;
     r.alive = left.length;
     this.news.royaleChanged = true;
     if (left.length > 1) return;
@@ -407,7 +402,6 @@ export class Arena {
   }
 
   private crown(winner: Player, alive: number): void {
-    winner.place = 1;
     Object.assign(this.royale!, { phase: "over", winner: winner.info.id, alive, endsAt: 0 });
     this.news.royaleChanged = true;
     if (this.peopleIn > 1) this.news.crowned = winner.info.id;
@@ -491,7 +485,6 @@ export class Arena {
       name,
       emoji,
       softened: softenedBy(share),
-      hp: bossHp(boss, this.people.length),
       startsAt: now + BREAKOUT_LOBBY_MS,
       endsAt: 0,
       won: null,
@@ -515,7 +508,7 @@ export class Arena {
       now,
       random: this.random,
     });
-    this.breakout = { ...b, phase: "on", hp: this.sim.maxHp, startsAt: now, endsAt: now + BREAKOUT_MS };
+    this.breakout = { ...b, phase: "on", startsAt: now, endsAt: now + BREAKOUT_MS };
     this.news.breakoutChanged = true;
   }
 

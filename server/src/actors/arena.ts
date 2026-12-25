@@ -517,7 +517,6 @@ function tellBreakout(v: Vars): void {
     ? {
         phase: b.phase,
         by: v.arena?.players.get(b.by)?.info.name ?? "Somebody",
-        boss: b.boss,
         name: b.name,
         emoji: b.emoji,
         startsAt: b.startsAt,

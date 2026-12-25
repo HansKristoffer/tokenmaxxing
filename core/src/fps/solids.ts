@@ -29,7 +29,7 @@ export interface Solid {
   clip?: true;
 }
 
-/** The floor plan a fight has: its solids, and how far one may go. */
+/** How far one may go in a fight. */
 export interface Ground {
   x0: number;
   z0: number;
@@ -117,7 +117,7 @@ function house(put: Local, tier: number): void {
   if (tier === 5) put(-0.85, -3.45, 0.85, -1.75, eave, eave + 3.1, "plaster");
 }
 
-/** `n` is where a wall's own coordinates land in town, for a front that faces south or east. */
+/** Turns a wall's own coordinates into the town's, for a front that faces south or east. */
 function framed(x: number, z: number, front: Front, out: Solid[]): Local {
   return (x0, z0, x1, z1, y0, y1, stuff) => {
     out.push(
@@ -143,7 +143,7 @@ const box = (x: number, z: number, hw: number, hd: number, y1: number, stuff: St
   y1,
   stuff,
 });
-const post = (x: number, z: number, r: number, y1: number, stuff: Stuff, y0 = 0): Solid => ({
+export const post = (x: number, z: number, r: number, y1: number, stuff: Stuff, y0 = 0): Solid => ({
   ...box(x, z, r, r, y1, stuff, y0),
   r,
 });

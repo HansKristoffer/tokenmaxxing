@@ -3,7 +3,7 @@ import { BOTS, isBot } from "../../src/bots.ts";
 import { Arena, FULL_HP, type Outcome, PAUSE_MS, ROUND_KILLS } from "../../src/fps/arena.ts";
 import { isClear, RADIUS } from "../../src/fps/body.ts";
 import { BOTS_A_SIDE, BOTS_A_SIDE_ROYALE, Bots, botId, ROOM } from "../../src/fps/bots.ts";
-import { BREAKOUT_LOBBY_MS, BREAKOUT_MS, BREAKOUT_PAUSE_MS, bossHp } from "../../src/fps/breakout.ts";
+import { BREAKOUT_LOBBY_MS, BREAKOUT_MS, BREAKOUT_PAUSE_MS } from "../../src/fps/breakout.ts";
 import { gateOf } from "../../src/fps/breakout-sim.ts";
 import { CAST } from "../../src/fps/cast.ts";
 import { loadoutOf } from "../../src/fps/guns.ts";
@@ -34,7 +34,6 @@ const who = (id: number) => ({
   name: `p${id}`,
   look: defaultLook(id),
   level: 3,
-  companyId: null,
   skins: {},
 });
 
@@ -119,7 +118,7 @@ describe("making up the numbers", () => {
     const standing = { boss: "rate-limit", name: "The Rate Limit", emoji: "🚦", share: 0 };
     expect(arena.callBreakout(1, standing, now(), gateOf(map)!)).toBe(true);
     run(BREAKOUT_LOBBY_MS + 100);
-    expect(arena.breakout).toMatchObject({ phase: "on", hp: bossHp("rate-limit", 1) });
+    expect(arena.breakout).toMatchObject({ phase: "on" });
     let seen = 0;
     run(BREAKOUT_MS, () => (seen += theBots().length));
     expect(seen).toBe(0);

@@ -51,7 +51,6 @@ const who = (id: number) => ({
   name: `p${id}`,
   look: defaultLook(id),
   level: 3,
-  companyId: null,
   skins: {},
 });
 const standing = (boss: string, share = 0): RaidStanding => ({ boss, name: boss, emoji: "⏳", share });
@@ -162,7 +161,7 @@ describe("the gate", () => {
     expect(r.run(BREAKOUT_LOBBY_MS - 100).flatMap((o) => o.tick.foes)).toEqual([]);
     const out = r.run(200);
     expect(out.some((o) => o.breakoutChanged)).toBe(true);
-    expect(r.arena.breakout).toMatchObject({ phase: "on", hp: bossHp("rate-limit", 1) });
+    expect(r.arena.breakout).toMatchObject({ phase: "on" });
     expect(out.at(-1)!.tick.foes).toMatchObject([{ kind: "boss", act: "rise", x: GATE.x, z: GATE.z, hp: 1 }]);
     r.put(p, GATE.x, GATE.z + 2);
     const rising = shoot(r, p, GATE.x, 1, GATE.z);
@@ -177,7 +176,7 @@ describe("the gate", () => {
     r.arena.callBreakout(1, standing("invoice", 1), r.now(), GATE);
     expect(r.arena.breakout!.softened).toBe(SOFTEN_MOST);
     const out = r.run(BREAKOUT_LOBBY_MS + 50);
-    expect(r.arena.breakout!.hp).toBe(bossHp("invoice", 2));
+    expect(r.inside().maxHp).toBe(bossHp("invoice", 2));
     expect(out.at(-1)!.tick.foes[0]!.hp).toBeCloseTo(1 - SOFTEN_MOST, 3);
   });
 

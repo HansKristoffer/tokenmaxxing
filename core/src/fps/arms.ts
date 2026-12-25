@@ -63,8 +63,6 @@ const RAD = Math.PI / 180;
 /** What a tick of handling did, for the sounds, the picture and the server's sums. */
 export interface Shot {
   gun: GunId;
-  /** Which round of the burst. */
-  burst: number;
   /** Half the cone it may stray in, in radians. */
   spread: number;
 }
@@ -72,12 +70,11 @@ export interface Handled {
   shot: Shot | null;
   /** The trigger was pulled on nothing. */
   dry: boolean;
-  reloaded: boolean;
   startedReload: boolean;
   swapped: boolean;
 }
 
-const NOTHING: Handled = { shot: null, dry: false, reloaded: false, startedReload: false, swapped: false };
+export const NOTHING: Handled = { shot: null, dry: false, startedReload: false, swapped: false };
 
 /** Is the gun up to something that keeps you from sprinting? */
 export const isBusy = (a: Arms): boolean => a.reload > 0 || a.rest < ticksOf(160);
@@ -116,10 +113,7 @@ export function handleArms(
 
   if (a.reload > 0) {
     a.reload--;
-    if (a.reload === 0) {
-      a.rounds[a.slot] = gun.mag;
-      out.reloaded = true;
-    }
+    if (a.reload === 0) a.rounds[a.slot] = gun.mag;
   }
   const wantsReload = (keys & KEY.reload) !== 0 || (a.rounds[a.slot] === 0 && a.wait === 0);
   if (wantsReload && gun.mag > 0 && a.reload === 0 && a.rounds[a.slot]! < gun.mag && a.wait === 0) {
@@ -140,7 +134,7 @@ export function handleArms(
       (gun.spread * (1 - 0.3 * body.duck) + a.bloom) * calm +
       gun.moveSpread * moving * (gun.scope ? 1 : 1 - 0.45 * a.aim) +
       (body.inAir ? gun.airSpread : 0);
-    out.shot = { gun: gun.id, burst: a.burst, spread: cone * RAD };
+    out.shot = { gun: gun.id, spread: cone * RAD };
     const [right, up] = kickOf(gun, a.burst);
     const held = 1 - 0.25 * a.aim - 0.15 * body.duck;
     a.kickYaw -= right * held * RAD;

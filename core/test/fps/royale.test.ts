@@ -29,7 +29,6 @@ const who = (id: number) => ({
   name: `p${id}`,
   look: defaultLook(id),
   level: 3,
-  companyId: null,
   skins: {},
 });
 const seeded = (seed: number) => {
@@ -150,7 +149,6 @@ describe("a Battle Royale", () => {
     const shooting = new Map([[a, { keys: KEY.fire, yaw: 0 }]]);
     const first = run(2500, shooting);
     expect(b.alive).toBe(false);
-    expect(b.place).toBe(3);
     expect(first.flatMap((o) => o.kills)).toMatchObject([{ killer: 1, victim: 2, gun: "m4" }]);
     // Nobody gets up again, and what they had on them lies there.
     run(6000);
@@ -161,7 +159,7 @@ describe("a Battle Royale", () => {
     const last = run(8000, shooting);
     expect(last.map((o) => o.crowned).filter((id) => id !== null)).toEqual([1]);
     expect(arena.royale).toMatchObject({ phase: "over", winner: 1 });
-    expect([a.place, c.place]).toEqual([1, 2]);
+    expect(last.flatMap((o) => o.kills)).toMatchObject([{ killer: 1, victim: 3, gun: "m4" }]);
     // A breath, and the two sides are at it again.
     run(ROYALE_PAUSE_MS + 200);
     expect(arena.royale).toBeNull();
@@ -208,8 +206,9 @@ describe("a Battle Royale", () => {
     const { arena, players, run } = begun(4);
     const news = run(ROYALE_MS + 25_000);
     expect(news.map((o) => o.crowned).filter((id) => id !== null)).toHaveLength(1);
-    expect(players.map((p) => p.place).sort()).toEqual([1, 2, 3, 4]);
-    expect(news.flatMap((o) => o.kills).every((k) => k.killer === null && k.gun === "circle")).toBe(true);
+    const kills = news.flatMap((o) => o.kills);
+    expect(new Set(kills.map((k) => k.victim)).size).toBeGreaterThanOrEqual(players.length - 1);
+    expect(kills.every((k) => k.killer === null && k.gun === "circle")).toBe(true);
     // Long over by now, and everybody is back.
     run(ROYALE_PAUSE_MS);
     expect(arena.isRoyale).toBe(false);

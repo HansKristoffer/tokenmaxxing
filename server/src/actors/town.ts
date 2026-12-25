@@ -1940,12 +1940,12 @@ export const town = actor({
     ): Promise<{ info: Omit<Player["info"], "skins">; guns: GunId[]; skins: number[] }> => {
       requireInternal(callerOf(c));
       const [core] = await playerCores(c.db, [userId]);
-      const { id, name, look, level, companyId } = must(
+      const { id, name, look, level } = must(
         core,
         () => new UserError("Unknown player.", { code: "not_found" }),
       );
       return {
-        info: { id, name, look, level, companyId },
+        info: { id, name, look, level },
         guns: await gunsOf(c.db, userId),
         skins: await skinsHeld(c.db, userId),
       };

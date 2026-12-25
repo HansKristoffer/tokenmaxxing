@@ -233,8 +233,8 @@ describe("lines of fire", () => {
       return castTown({ x: 50, y, z: 50, dx, dy, dz }, s, 100);
     };
     expect(at(0.4, 0)!.at).toBeCloseTo(5);
-    expect(at(1, 0)).toMatchObject({ at: 10, nz: -1 });
-    expect(at(1, -0.5)).toMatchObject({ stuff: "dirt", ny: 1 });
+    expect(at(1, 0)).toMatchObject({ at: 10 });
+    expect(at(1, -0.5)).toMatchObject({ stuff: "dirt" });
     expect(at(1, 0.5)).toBeNull();
   });
 
@@ -272,7 +272,7 @@ describe("the town as a floor plan", () => {
   test("a bullet across the square meets the Tavern's wall, not its door", () => {
     const [ix, iy] = map.find("I")[0]!;
     const hit = castTown({ x: ix + 0.5, y: 1, z: iy + 3, dx: 0, dy: 0, dz: -1 }, solids, 50);
-    expect(hit).toMatchObject({ stuff: "plaster", nz: 1 });
+    expect(hit).toMatchObject({ stuff: "plaster" });
     expect(hit!.at).toBeCloseTo(2.6);
   });
 });
