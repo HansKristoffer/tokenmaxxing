@@ -29,7 +29,7 @@ export function installHeadlessGlobals(): void {
     document: { createElement: () => ({ ...fake }), body: { append() {} }, addEventListener() {} },
     window: globalThis,
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-    // Some views import the net client, which calls where the page is served from: a port nothing listens on.
+    // Some views import the net client, which reads where the page is served from. Nothing answers on this port.
     location: {
       search: "",
       origin: "http://localhost:1",
