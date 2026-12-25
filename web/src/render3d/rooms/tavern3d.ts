@@ -485,7 +485,8 @@ const hearthInner = (): Model => {
   for (const s of [-1, 1]) candle(m, [s * 0.78, 1.28, 0.08], 12 + s);
   ticks.push((t) => {
     lit = fire.intensity > 0;
-    (pool.material as THREE.MeshBasicMaterial).opacity = (lit ? 0.5 : 0.14) * (0.9 + 0.1 * Math.sin(t * 7));
+    (pool.material as THREE.MeshBasicMaterial).opacity =
+      (isLit() ? 0.5 : 0.14) * (0.9 + 0.1 * Math.sin(t * 7));
   });
   return m;
 };
@@ -1786,6 +1787,13 @@ export function buildTavernRoom(): TavernRoom {
   const barkeep = makeBarkeep();
   barkeep.root.position.set(4.5, 0.02, 1.5);
   room.group.add(barkeep.root);
+  let lastTick = performance.now() / 1000;
+  ticks.push((t) => {
+    // A long frame's step is capped, so he doesn't jump.
+    const dt = Math.min(0.1, Math.max(0, t - lastTick));
+    lastTick = t;
+    barkeep.update(dt, t);
+  });
   return {
     room,
     barkeep,
