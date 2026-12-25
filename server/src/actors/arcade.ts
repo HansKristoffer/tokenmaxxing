@@ -416,6 +416,8 @@ export const arcade = actor({
           return;
         }
         table.seated = [...live.players];
+        // Kept like any other table, so a match that fails to start gives both stakes back.
+        c.vars.state.tables[id] = table;
         await startMatch(c, table);
         push(c);
       }),
