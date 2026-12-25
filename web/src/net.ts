@@ -399,17 +399,8 @@ export async function marketCancel(listing: Listing): Promise<void> {
   await Promise.all([refreshWallet(), refreshMarket(false)]).catch(() => {});
 }
 
-/** The read under way: the stats poll and the open panel ask at the same moment, and share the answer. */
-let questsAsked: Promise<void> | null = null;
 /** Today's quests and the week's. Asking also deals today's the first time, so a day's quests always exist. */
-export function refreshQuests(): Promise<void> {
-  questsAsked ??= readQuests().finally(() => {
-    questsAsked = null;
-  });
-  return questsAsked;
-}
-
-async function readQuests(): Promise<void> {
+export async function refreshQuests(): Promise<void> {
   const questBoard = await town.questBoard().catch(() => null);
   if (questBoard) hud.set((s) => ({ questBoard: same(s.questBoard, questBoard) }));
 }

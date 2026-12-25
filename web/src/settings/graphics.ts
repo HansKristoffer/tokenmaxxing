@@ -326,8 +326,8 @@ export function createGraphics(storage?: Storage, prefersReducedMotion = () => f
   };
 }
 
-/** The OS asks for less motion (the accessibility setting), read now. */
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+/** The OS asks for less motion (the accessibility setting), read now. */
 const prefersReducedMotion = (): boolean =>
   typeof matchMedia === "function" && matchMedia(REDUCED_MOTION).matches;
 

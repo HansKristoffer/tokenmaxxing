@@ -90,8 +90,10 @@ export function PrestigePanel() {
   if (done)
     return (
       <Modal title="Prestige">
-        {track && <PrestigeTag rank={track.rank} />}
-        <p>Welcome. Your banked tokens count toward this run.</p>
+        <div>
+          {track && <PrestigeTag rank={track.rank} />}
+          <p>Welcome. Your banked tokens count toward this run.</p>
+        </div>
         <button type="button" onClick={() => hud.set({ panel: null })}>
           Close
         </button>
