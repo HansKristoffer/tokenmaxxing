@@ -1,9 +1,6 @@
 /**
  * The Julemarked case's hats, glasses and held things in 3D (`core/src/case-julemarked.ts`: four hats, three glasses,
- * five things held), added to `GEAR` by item id; the body half (`gear3dJulemarkedBody.ts`: outfits and back items)
- * adds its own. Frames are
- * those of `gear3dHead.ts` (origin at the skull's centre, +z the face, +y up) and `gear3dBody.ts` (held: origin at the
- * hand, +z away from the body). Sharp and blocky: boxes and stepped boxes only. Wool, paper and candlelight, with glowing
+ * five things held). Sharp and blocky: boxes and stepped boxes only. Wool, paper and candlelight, with glowing
  * bulbs and flames, and things that move (a tip that sways, a flame that flickers, steam, breath). These are the case's
  * showpieces, so they are bigger and busier than the plain coin stalls (`gear3dJulemarkedStall.ts`).
  */
@@ -226,13 +223,9 @@ function luciaKrone(m: Model, c: Ticker): void {
 }
 
 addGear({
-  // Nissehue
   "hat.800": { coversHair: true, build: nissehue },
-  // Pomponhue
   "hat.801": { coversHair: true, build: pomponhue },
-  // Grankrans
   "hat.802": grankrans,
-  // Lucia-krone
   "hat.803": luciaKrone,
 });
 

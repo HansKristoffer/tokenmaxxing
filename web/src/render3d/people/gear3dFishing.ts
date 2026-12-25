@@ -1,9 +1,5 @@
 /**
- * The pond treasures' hat in 3D (`core/src/fishing-loot.ts`: one hat, one rod, one tackle box, two pets, one aura, all
- * only fishing turns up), added to `GEAR` by item id; the body (`gear3dFishingBody.ts`: the rod and the tackle box) and
- * aura (`gear3dFishingAura.ts`) halves add theirs. Same
- * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
- * head draws every ball as a cube.
+ * The pond treasures' hat in 3D (`core/src/fishing-loot.ts`), which only fishing turns up.
  */
 import type { Model } from "../kit/kit.ts";
 import type { Ctx } from "./gear3dHead.ts";

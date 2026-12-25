@@ -1,8 +1,6 @@
 /**
- * The Night Market case's four legendary auras in 3D (`core/src/case.ts`, slot "aura"): effects that move around
- * the wearer rather than sit on them. Each builder gets a frame at the middle of the body, scaled to the avatar's
- * height (one unit is one metre of a 0.95 m person), and registers a tick that moves its cubes. Loaded by
- * `gear3d.ts`. The 2D art is in `art/case-aura.ts`.
+ * The Night Market case's four legendary auras in 3D (`core/src/case.ts`): effects that move around the wearer rather than
+ * sit on them. The 2D art is in `art/case-aura.ts`.
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
@@ -10,6 +8,10 @@ import { lit, see } from "./gear3dHead.ts";
 import { addGear, type Tick } from "./gearModels.ts";
 import { cube } from "./voxgear.ts";
 
+/**
+ * Draws an aura in `m`, a frame at the middle of the body scaled to the avatar's height (one unit is one metre of a
+ * 0.95 m person), and registers a tick that moves its parts.
+ */
 export type AuraBuilder = (m: THREE.Object3D, tick: (fn: Tick) => void) => void;
 
 /** A glowing cube with a soft see-through one round it. */

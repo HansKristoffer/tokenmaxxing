@@ -1,8 +1,5 @@
 /**
- * Prestige track 2's legendary aura in 3D (`core/src/prestige.ts`, slot "aura"): Orbiting token sigil. Like the cases'
- * (`gear3dAura.ts`) the builder gets a frame at the middle of the body, scaled to the avatar's height (one unit is one
- * metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by `gear3dPrestige2.ts`; the 2D art is
- * in `art/prestige-2.ts`.
+ * Prestige track 2's aura in 3D (`core/src/prestige.ts`): Orbiting token sigil. The 2D art is in `art/prestige-2.ts`.
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";

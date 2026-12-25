@@ -1,9 +1,5 @@
 /**
- * Prestige track 5's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Prismatic. This file adds the
- * Prismatic crown to `GEAR`; the body (`gear3dPrestige5Body.ts`: the regalia and the Aurora wings) and aura
- * (`gear3dPrestige5Aura.ts`) halves add theirs. Same
- * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
- * head draws every ball as a cube.
+ * Prestige track 5's hat in 3D (`core/src/prestige.ts`): the Prismatic crown.
  */
 import * as THREE from "three";
 import type { Model } from "../kit/kit.ts";
@@ -74,6 +70,5 @@ function prismaticCrown(m: Model, c: Ctx): void {
 }
 
 addGear({
-  // Prismatic crown
   "hat.704": { coversHair: true, build: prismaticCrown },
 });

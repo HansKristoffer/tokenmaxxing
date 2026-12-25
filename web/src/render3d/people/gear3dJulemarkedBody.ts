@@ -396,7 +396,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     });
   },
 };
-// The looks start at JULEMARKED_BASE (core/src/case-julemarked.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(JULEMARKED_BASE, OUTFITS));
 
 /** A pixel pattern as blocks, row 0 at the top, in two colours merged into one mesh each; every wearer shares them. */
@@ -430,7 +429,6 @@ const MINI = ["101", "111", "010"];
 // biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Gavesæk: a huge lumpy overflowing sack on the back, a gift with a bow and a candy cane peeking out, a glint.
-  // Gavesæk
   "back.800": (b, tick) => {
     const v = new Vx(b);
     for (const s of [-1, 1]) {
@@ -484,7 +482,6 @@ const BACKS: GearTable = {
     });
   },
   // Julehjerte-vinger: big woven paper-heart wings, red and white, that flap, with little hearts drifting off.
-  // Julehjerte-vinger
   "back.801": (b, tick) => {
     const wings: VoxModel[] = [];
     for (const s of [-1, 1] as const) {

@@ -1,6 +1,6 @@
 /**
  * Arsenalet's camouflage in 3D (`core/src/locker.ts`): blotches of cloth laid over the whole of somebody, shirt, sleeves
- * and trousers, in the colours of its 2D twin (`art/arsenalet-wear.ts`), two hats and war paint. Loaded by `gear3d.ts`.
+ * and trousers, in the colours of its 2D twin (`art/arsenalet-wear.ts`), two hats and war paint.
  */
 import { CAMO_BASE } from "@tokenmaxxing/core/locker.ts";
 import { CAMO } from "../../art/arsenalet-wear.ts";

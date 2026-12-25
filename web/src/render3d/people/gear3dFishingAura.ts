@@ -1,8 +1,5 @@
 /**
- * The pond treasures' legendary aura in 3D (`core/src/fishing-loot.ts`, slot "aura"): Bubble stream. Like the cases'
- * (`gear3dAura.ts`, `gear3dRagnarokAura.ts`) the builder gets a frame at the middle of the body, scaled to the avatar's
- * height (one unit is one metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by
- * `gear3dFishing.ts`.
+ * The pond treasures' legendary aura in 3D (`core/src/fishing-loot.ts`): Bubble stream.
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";

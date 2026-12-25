@@ -1,9 +1,5 @@
 /**
- * Prestige track 4's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): the Architect's diadem, the
- * Worldbuilder regalia, the Lattice wings and the Orbiting wireframe, ivory and gold. This file adds the diadem to
- * `GEAR`; the body (`gear3dPrestige4Body.ts`: the regalia and the wings) and aura (`gear3dPrestige4Aura.ts`) halves add
- * theirs. Same frames as `gear3dHead.ts`: the
- * head frame has its origin at the skull's centre, +z is the face and +y up; a voxel head draws every ball as a cube.
+ * Prestige track 4's hat in 3D (`core/src/prestige.ts`): the Architect's diadem, ivory and gold.
  */
 import type { Model } from "../kit/kit.ts";
 import { type Ctx, lit } from "./gear3dHead.ts";

@@ -1,8 +1,6 @@
 /**
- * The Ragnarok Eve case's four legendary auras in 3D (`core/src/case-ragnarok.ts`, slot "aura"): Bifröst, Valkyrie
- * Lights, Rune Gale and Ginnungagap. Like Night Market's (`gear3dAura.ts`) each builder gets a frame at the middle of
- * the body, scaled to the avatar's height (one unit is one metre of a 0.95 m person), and registers a tick that moves
- * its parts. Loaded by `gear3dRagnarok.ts`; the 2D art is in `art/case-ragnarok-aura.ts`.
+ * The Ragnarok Eve case's four legendary auras in 3D (`core/src/case-ragnarok.ts`): Bifröst, Valkyrie Lights, Rune Gale and
+ * Ginnungagap. The 2D art is in `art/case-ragnarok-aura.ts`.
  *
  * Sensitivity: Rune Gale is a loose stream of single glyphs from the safe set only,
  * climbing in a helix at different heights and radii. It is never a wheel, never a ring of runes and never twelve of
@@ -152,7 +150,6 @@ addGear({
 
 /** Strokes of the safe Elder Futhark glyphs on a 0..1 square (y down). Never Sowilo, Othala, Tyr or Algiz. */
 const GLYPHS: Record<string, [number, number][][]> = {
-  // Fehu
   fehu: [
     [
       [0.3, 0.02],
@@ -167,7 +164,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.76, 0.36],
     ],
   ],
-  // Uruz
   uruz: [
     [
       [0.26, 0.98],
@@ -176,7 +172,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.72, 0.98],
     ],
   ],
-  // Thurisaz
   thurisaz: [
     [
       [0.3, 0.02],
@@ -188,7 +183,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.3, 0.74],
     ],
   ],
-  // Ansuz
   ansuz: [
     [
       [0.3, 0.02],
@@ -203,7 +197,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.76, 0.7],
     ],
   ],
-  // Raidho
   raidho: [
     [
       [0.3, 0.02],
@@ -219,7 +212,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.76, 0.98],
     ],
   ],
-  // Kaunan
   kaunan: [
     [
       [0.72, 0.14],
@@ -227,7 +219,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.72, 0.86],
     ],
   ],
-  // Gebo
   gebo: [
     [
       [0.18, 0.1],
@@ -238,7 +229,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.18, 0.9],
     ],
   ],
-  // Wunjo
   wunjo: [
     [
       [0.3, 0.02],
@@ -250,7 +240,6 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [0.3, 0.54],
     ],
   ],
-  // Laguz
   laguz: [
     [
       [0.3, 0.02],

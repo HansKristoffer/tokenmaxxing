@@ -1,7 +1,5 @@
 /**
- * Prestige track 4's legendary aura in 3D (`core/src/prestige.ts`, slot "aura"): Orbiting wireframe. Like the cases'
- * (`gear3dAura.ts`) the builder gets a frame at the middle of the body, scaled to the avatar's height (one unit is one
- * metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by `gear3dPrestige4.ts`.
+ * Prestige track 4's aura in 3D (`core/src/prestige.ts`): Orbiting wireframe. The 2D art is in `art/prestige-4.ts`.
  */
 import * as THREE from "three";
 import { CUBE, OCTA, type Solid, TETRA } from "../../art/prestige-4.ts";

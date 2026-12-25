@@ -3,8 +3,7 @@
  * merchant's editions (`core/src/headwear.ts`, `loot.ts`, `editions.ts`; 2D art in `web/src/art/headwear.ts`,
  * `loot.ts`, `editions.ts`), and the same for glasses, visors, masks and beards.
  *
- * Builders are added to `GEAR` (`gearModels.ts`) by item id. They draw into the head frame (origin at the skull's
- * centre, +z the face, +y up, the skull about .25 across) and may register animations on the `Ctx`.
+ * Builders are added to `GEAR` (`gearModels.ts`) by item id.
  */
 import * as THREE from "three";
 import { glow, type Model, type Paint, tint } from "../kit/kit.ts";
@@ -29,6 +28,11 @@ export interface Ctx {
   /** Registers something that moves; called every frame with the clock in seconds. */
   tick(fn: (t: number) => void): void;
 }
+/**
+ * Draws a hat or face piece in `m`, the head frame: origin at the skull's centre, +z the face, +y up, the skull about
+ * .25 in radius. It is drawn for a round head and scaled onto the voxel one (`VOXEL_FIT` in `gear3d.ts`); everything in
+ * it is a block, a ball too.
+ */
 export type Build = (m: Model, c: Ctx) => void;
 
 /** A see-through lit material (lenses, ribbons, glows). It's hidden from the outline pass. */
@@ -917,7 +921,6 @@ addGear({
     },
   },
   // The Midnight top hat: tall and black, a clock face on the band that always says almost twelve, and a sparkler.
-  // Midnight top hat
   "hat.256": {
     coversHair: true,
     lift: 0.09,
@@ -935,7 +938,6 @@ addGear({
     },
   },
   // The Kransekage hat: a tower of almond rings, smallest on top, a Dannebrog at the peak.
-  // Kransekage hat
   "hat.257": {
     coversHair: true,
     lift: 0.15,

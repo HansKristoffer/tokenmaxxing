@@ -327,7 +327,6 @@ addGear(outfitsFrom(CASE_BASE, OUTFITS));
 // biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Ramen bowl: blue bowl, red rim, broth and noodles with an egg, a fish cake, nori and spring onion; steam, chopsticks.
-  // Ramen bowl
   "held.300": (h, tick) => {
     h.cyl(0.04, 0.07, "#3a6fb8", [0, 0, 0.07], 0.07, 14);
     h.cyl(0.0705, 0.014, RED, [0, 0.056, 0.07], 0.0705, 14);
@@ -358,7 +357,6 @@ const HELD: GearTable = {
   },
   // Paper umbrella: an open oil-paper wagasa, a shallow cone of red and cream panels with bamboo ribs between them,
   // on a long bamboo pole, tilted out from the hand and slowly turning.
-  // Paper umbrella
   "held.301": (h, tick) => {
     const u = vpart(h, [0, 0, 0.05]);
     u.rotation.z = -0.75;
@@ -412,7 +410,6 @@ const HELD: GearTable = {
     });
   },
   // Boombox: a silver handle, two speakers that thump, a cassette window and a neon equaliser.
-  // Boombox
   "held.302": (h, tick) => {
     const b = h.part([0, 0, 0.07]);
     for (const s of [-1, 1]) b.box([0.012, 0.035, 0.012], "#aab3bf", [s * 0.055, -0.035, 0], 0.003);
@@ -442,7 +439,6 @@ const HELD: GearTable = {
     });
   },
   // Skateboard: stood on its tail, pink deck to the front with a neon stripe, trucks and yellow wheels.
-  // Skateboard
   "held.303": (h) => {
     const s = h.part([0, 0, 0.06]);
     s.rotation.z = 0.16;
@@ -462,7 +458,6 @@ addGear(HELD);
 // biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Neon drone: a chunky quad-drone over the right shoulder: four lit rotor rings, a pink eye, a pink and cyan underlight.
-  // Neon drone
   "back.300": (b, tick) => {
     const drone = vpart(b, [11 * U, 4 * U, -1.5 * U]);
     const v = new Vx(drone);
@@ -517,7 +512,6 @@ const BACKS: GearTable = {
     });
   },
   // Paper lantern pack: a bamboo frame and a big lantern hanging out behind on a bracket, swaying as they walk.
-  // Paper lantern pack
   "back.301": (b, tick) => {
     const v = new Vx(b);
     for (const x of [-2.6, 2.1]) v.b(x, -8.4, -0.7, 0.5, 8.8, 0.7, "#a8743a");
@@ -537,7 +531,6 @@ const BACKS: GearTable = {
   },
   // Neon rain: a small storm cloud hovering over the head, flashing, with bright pink and cyan streaks falling in a
   // column round the head that fade out before the shoulders.
-  // Neon rain
   "back.302": (b, tick) => {
     const top = 14.5;
     const cloud = vpart(b, [0, top * U, 0]);

@@ -255,13 +255,11 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     for (const arm of c.arms) new Vx(vpart(arm)).b(-1.25, -3.2, -1.25, 2.5, 0.9, 2.5, "#b8c84a");
   },
 };
-// The looks start at NUSANTARA_BASE (core/src/case-nusantara.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(NUSANTARA_BASE, OUTFITS));
 
 // biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Es teh: sweet iced tea in a knotted plastic bag, a red and white straw standing in it, ice cubes inside. Hung from the knot.
-  // Es teh
   "held.400": (h, tick) => {
     const bag = h.part([0, 0.01, 0.07]);
     bag.box([0.026, 0.026, 0.026], "#e4a042", [0, -0.012, 0], 0.006);
@@ -285,7 +283,6 @@ const HELD: GearTable = {
     });
   },
   // Angklung: a bamboo frame on a bar with three tuned tubes of falling length, shaken in short bursts.
-  // Angklung
   "held.401": (h, tick) => {
     const a = h.part([0, -0.02, 0.075]);
     const frame = a.part([0, 0, 0]);
@@ -315,7 +312,6 @@ const HELD: GearTable = {
     });
   },
   // Layang-layang: a red and yellow diamond kite flying a little above the hand, string to the wrist, stepped tail.
-  // Layang-layang
   "held.402": (h, tick) => {
     // A loop of string on the wrist and the line up to the kite.
     h.box([0.05, 0.012, 0.05], "#f4efe4", [0, 0.0, 0.02], 0.003);
@@ -403,7 +399,6 @@ const HELD: GearTable = {
     });
   },
   // Takraw ball: a woven rattan ball, tan with darker strands in a hex weave; it bounces a hair.
-  // Takraw ball
   "held.403": (h, tick) => {
     const ball = h.part([0, 0.07, 0.075]);
     // A round ball of woven rattan: three crossed slabs make the chamfered round of a voxel ball, and three thin darker
@@ -457,7 +452,6 @@ function picture(
 // biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Fruit bakul: a rattan basket cone on the back with rambutan, mangosteen and salak piled on top, on a batik sling.
-  // Fruit bakul
   "back.400": (b, tick) => {
     const root = vpart(b, [0, 0, 0]);
     const v = new Vx(root);
@@ -503,7 +497,6 @@ const BACKS: GearTable = {
     });
   },
   // Wayang bundle: a bamboo case on the back with leather puppets standing up out of it: a gunungan and a long-nosed clown.
-  // Wayang bundle
   "back.401": (b, tick) => {
     const root = vpart(b, [0, 0, 0]);
     const v = new Vx(root);
@@ -590,7 +583,6 @@ const BACKS: GearTable = {
     });
   },
   // Dadak merak: a great fan of peacock-eye feathers rising behind, a red medallion at the hub, swaying slowly. Fabric and feather.
-  // Dadak merak
   "back.402": (b, tick) => {
     const pivot = vpart(b, [0, -1.5 * U, -3.2 * U]);
     const fanWidth = 1.12;

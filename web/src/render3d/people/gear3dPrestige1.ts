@@ -1,9 +1,6 @@
 /**
- * Prestige track 1's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Ascendant, violet and silver,
- * runes and rising light. This file adds the visor to `GEAR`; the body (`gear3dPrestige1Body.ts`: the robes and the
- * runic cape) and aura (`gear3dPrestige1Aura.ts`) halves add theirs. Same
- * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
- * head draws every ball as a cube and snaps every turn to a quarter, so its wings are steps, not slanted blades.
+ * Prestige track 1's hat in 3D (`core/src/prestige.ts`): Ascendant, violet and silver, runes and rising light. A voxel head
+ * snaps every turn to a quarter, so the visor's wings are steps, not slanted blades.
  */
 import type { Model } from "../kit/kit.ts";
 import { type Ctx, lit, see } from "./gear3dHead.ts";

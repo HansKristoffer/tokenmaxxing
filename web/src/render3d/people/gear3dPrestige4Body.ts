@@ -250,7 +250,6 @@ const BACKS: GearTable = {
   // Lattice wings: two wings of gold spars and ivory struts with glowing joints and ruler ticks, a pale membrane
   // behind the lattice, a gold harness over the shoulder blades. They beat slowly when still and quicker as they
   // walk, and a spark runs out along one spar now and then.
-  // Lattice wings
   "back.703": (b, tick) => {
     const v = new Vx(b);
     // The harness: a gold plate between the shoulder blades and a hub for each wing.

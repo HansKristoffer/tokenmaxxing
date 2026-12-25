@@ -1,8 +1,5 @@
 /**
- * Prestige track 5's aura in 3D (`core/src/prestige.ts`, slot "aura"): Prismatic ascension. Like the cases'
- * (`gear3dAura.ts`, `gear3dRagnarokAura.ts`) the builder gets a frame at the middle of the body, scaled to the
- * avatar's height (one unit is one metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by
- * `gear3dPrestige5.ts`; the 2D art is in `art/prestige-5.ts`.
+ * Prestige track 5's aura in 3D (`core/src/prestige.ts`): Prismatic ascension. The 2D art is in `art/prestige-5.ts`.
  */
 import * as THREE from "three";
 import { addGear } from "./gearModels.ts";

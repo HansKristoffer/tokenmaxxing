@@ -133,7 +133,6 @@ const BACKS: GearTable = {
   // Aurora wings: a pair of wings of folded light, a feather to a colour from green at the top through cyan, blue and violet
   // to pink at the tips, with pearl coverts and a glint at each tip that runs the spectrum. Pearl straps and a mount at the
   // shoulder blades hold them. At rest they breathe; walking, they beat.
-  // Aurora wings
   "back.704": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders down the chest, and the mount between the blades.

@@ -134,7 +134,6 @@ const BACKS: GearTable = {
   // Orbital backpack: a midnight rig on the back with a ringed planet set into its face, two thrusters that flicker
   // cyan, and a slow cyan orbit round the shoulders carrying a pale moon, a sand moon and a small ringed planet. The
   // orbit speeds up when they walk, and the thrusters flare.
-  // Orbital backpack
   "back.701": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders and down the chest.

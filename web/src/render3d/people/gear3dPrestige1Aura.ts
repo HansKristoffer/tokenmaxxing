@@ -1,8 +1,5 @@
 /**
- * Prestige track 1's aura in 3D (`core/src/prestige.ts`, slot "aura"): Ascending sparks. Like the cases' and the
- * pond's (`gear3dAura.ts`, `gear3dFishingAura.ts`) the builder gets a frame at the middle of the body, scaled to the
- * avatar's height (one unit is one metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by
- * `gear3dPrestige1.ts`; the 2D art is in `art/prestige-1.ts`.
+ * Prestige track 1's aura in 3D (`core/src/prestige.ts`): Ascending sparks. The 2D art is in `art/prestige-1.ts`.
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";

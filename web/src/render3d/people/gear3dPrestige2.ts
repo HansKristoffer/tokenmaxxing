@@ -1,9 +1,5 @@
 /**
- * Prestige track 2's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Cosmic, cyan over midnight blue.
- * This file adds the hat to `GEAR`; the body (`gear3dPrestige2Body.ts`: the Nebula suit and the Orbital backpack) and
- * aura (`gear3dPrestige2Aura.ts`) halves add theirs. Same
- * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
- * head draws every ball as a cube.
+ * Prestige track 2's hat in 3D (`core/src/prestige.ts`): Cosmic, cyan over midnight blue.
  */
 import type { Model } from "../kit/kit.ts";
 import { type Ctx, lit, star } from "./gear3dHead.ts";
@@ -68,6 +64,5 @@ function starfieldCrown(m: Model, c: Ctx): void {
 }
 
 addGear({
-  // Starfield crown
   "hat.701": starfieldCrown,
 });

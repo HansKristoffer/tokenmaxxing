@@ -4,7 +4,7 @@ import { roundAt } from "./voxgear.ts";
 /**
  * The three Sankt Hans hats (`core/src/costumes.ts` 50 to 52; 2D art in `web/src/art/midsommer.ts`), added to `GEAR`
  * by item id. They draw in the head frame the other hats do (origin at the skull's centre, +z
- * the face, +y up) using only the model's own boxes, cones and balls, so smooth and blocky folk both wear them.
+ * the face, +y up) using only the model's own boxes, cones and balls.
  */
 
 const BLOOM = ["#e8584f", "#fbf7ef", "#f5d14a", "#6d9cf0"];

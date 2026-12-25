@@ -147,7 +147,6 @@ const BACKS: GearTable = {
   // Runic cape: a long violet cape hung from silver shoulder clasps, each row of it hanging off the one above so it
   // ripples; a silver lining shows down both edges and a silver hem finishes it. A rune sits on each lower row and
   // glows brighter the faster the wearer goes.
-  // Runic cape
   "back.700": (b, tick) => {
     const v = new Vx(b);
     // The clasps on the shoulders, a silver chain across the chest and a stone at its middle.

@@ -1,6 +1,6 @@
 /**
  * The Julemarked's coin stalls in 3D (`core/src/julemarked-shop.ts`): Den varme bod's earmuffs and two outfits,
- * Julegodter's five things to hold. Loaded by `gear3d.ts`; it adds its models to `GEAR` by item id
+ * Julegodter's five things to hold. Added to `GEAR` by item id
  * (outfits under `STALL_BASE + n`; outfit colours are in `outfitColours` (gear3d.ts)). Everything is built from sharp boxes
  * (and stepped boxes), as the Voxel style wants: no spheres, tori or cylinders.
  */
@@ -116,11 +116,8 @@ function sixpence(m: Model): void {
 }
 
 addGear({
-  // Øreværmere
   "hat.900": oreVaermere,
-  // Pelshue
   "hat.901": { coversHair: true, build: pelshue },
-  // Sixpence
   "hat.902": { coversHair: true, build: sixpence },
 });
 
@@ -192,9 +189,7 @@ function hyggebriller(m: Model): void {
 }
 
 addGear({
-  // Skibriller
   "glasses.900": skibriller,
-  // Hyggebriller
   "glasses.901": hyggebriller,
 });
 
@@ -546,7 +541,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     armBand(c, INK, -6.45, 0.35, 0.12);
   },
 };
-// The looks start at STALL_BASE (core/src/julemarked-shop.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(STALL_BASE, OUTFITS));
 
 const BLANKET = "#b8302c";
@@ -556,7 +550,6 @@ const BLANKET_GREEN = "#2f5d3a";
 // biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Hyggetæppe: a wide plaid blanket over the shoulders, a deep stepped drape that sways, a cream fringe at the hem.
-  // Hyggetæppe
   "back.900": (b, tick) => {
     // Seven slabs hung one below the other, each a child of the one above so the hem lags and ripples. Each slab is
     // five plaid columns, red and green, with a cream and a dark pinstripe.
@@ -605,7 +598,6 @@ const BACKS: GearTable = {
     v.b(-0.6, -1.0, 3.7, 1.2, 1.6, 0.5, WOOD);
   },
   // Ski: two skis crossed on the back, tips up beside the head, bindings and a stripe on each.
-  // Ski
   "back.901": (b, tick) => {
     const skis: ReturnType<typeof vpart>[] = [];
     for (const [i, s] of ([-1, 1] as const).entries()) {

@@ -1,7 +1,7 @@
 /**
  * The Ragnarok Eve case's body gear in 3D (`core/src/case-ragnarok.ts`): six outfits, five things held and two worn on
- * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`). Loaded by `gear3dRagnarok.ts`, it adds its
- * models to `GEAR` by item id (outfits under `RAGNAROK_BASE + n`). Outfit colours are in `outfitColours` (gear3d.ts).
+ * the back, in the same cubes as the rest of the wardrobe (`gear3dBody.ts`), added to
+ * `GEAR` by item id (outfits under `RAGNAROK_BASE + n`). Outfit colours are in `outfitColours` (gear3d.ts).
  * Sensitivity: Mjölnir only ever as the foam toy, no wings on the plate, no runes on anything here.
  */
 import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
@@ -330,7 +330,6 @@ addGear(outfitsFrom(RAGNAROK_BASE, OUTFITS));
 const HELD: GearTable = {
   // Drinking horn: a curved bone horn with an iron tip cap and a gold rim, foam heaped over amber liquid (deliberately not
   // clearly beer). Held mouth up, the foam bobbing.
-  // Drinking horn
   "held.500": (h, tick) => {
     const root = h.part([0, -0.045, 0.07]);
     root.rotation.z = 0.35;
@@ -362,7 +361,6 @@ const HELD: GearTable = {
     );
   },
   // Round shield: a painted disc in quarters (red, bone, woad, gold) with a grey iron rim and boss.
-  // Round shield
   "held.501": (h) => {
     const s = h.part([0, 0.02, 0.1]);
     s.rotation.y = 0.2;
@@ -403,7 +401,6 @@ const HELD: GearTable = {
     s.box([0.03, 0.14, 0.02], OAK_DARK, [-0.015, -0.07, -0.02], 0.004);
   },
   // Tafl board: a small 7x7 board in oak frame, dark and light pegs and a gold king, tilted up to be shown off.
-  // Tafl board
   "held.502": (h) => {
     const b = h.part([0, 0.07, 0.1]);
     b.rotation.x = -0.45;
@@ -462,7 +459,6 @@ const HELD: GearTable = {
     );
   },
   // Bearded axe: an oak shaft with leather grips and an iron head whose lower edge hangs in a beard.
-  // Bearded axe
   "held.503": (h) => {
     const a = h.part([0, 0, 0.06]);
     a.rotation.x = -0.12;
@@ -483,7 +479,6 @@ const HELD: GearTable = {
   },
   // Squeaky Mjölnir: a stubby foam toy hammer, grey head, leather-wrapped handle with a loop, a pale squeak star that
   // pops on every squeak. A toy, never a pendant.
-  // Squeaky Mjölnir
   "held.504": (h, tick) => {
     const m = h.part([0, 0, 0.07]);
     m.box([0.03, 0.2, 0.03], LEATHER, [0, -0.08, 0], 0.006);
@@ -549,7 +544,6 @@ function furCape(b: VoxModel, tick: BodyCtx["tick"]): void {
 // biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Fur mantle: a shaggy grey cape over both shoulders, a fur collar round the neck, pinned at the front with a gold brooch.
-  // Fur mantle
   "back.500": (b, tick) => {
     furCape(b, tick);
     const v = new Vx(b);
@@ -569,7 +563,6 @@ const BACKS: GearTable = {
   },
   // Skíðblaðnir: the folded ship on the back. A hull with a gold prow, round shields down its side, a mast, and a striped
   // sail pleated like a handkerchief and flapping a little, fold lines showing.
-  // Skíðblaðnir
   "back.501": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders.

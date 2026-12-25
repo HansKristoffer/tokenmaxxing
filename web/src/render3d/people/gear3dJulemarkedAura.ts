@@ -1,8 +1,6 @@
 /**
- * The Julemarked case's four legendary auras in 3D (`core/src/case-julemarked.ts`, slot "aura"): Julestjerne,
- * Adventskrans, Snefnug and Nordlys. Like the other cases' (`gear3dAura.ts`, `gear3dRagnarokAura.ts`) each builder
- * gets a frame at the middle of the body, scaled to the avatar's height (one unit is one metre of a 0.95 m person)
- * and registers a tick that moves its parts.
+ * The Julemarked case's four legendary auras in 3D (`core/src/case-julemarked.ts`): Julestjerne, Adventskrans, Snefnug
+ * and Nordlys.
  *
  * These are the case's top prize, so they are the biggest auras in the game: radius 0.5 to 0.9 m (the other cases stop
  * at 0.45), three to four layers each, and every one has an emissive (unlit, additive) part, a slow ground glow and

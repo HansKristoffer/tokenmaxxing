@@ -21,7 +21,6 @@ const BLACK = "#2b2f36";
 const HELD: GearTable = {
   // Golden rod: a gold rod held at a slant, a cork grip, a reel with a crank, gold guides and a thin line hanging off the
   // tip to a small red and white bobber. The line sways, the bobber bobs and a glint runs up the blank.
-  // Golden rod
   "held.600": (h, tick) => {
     // The rod leans forward and up from the hand; each section of the blank bends a little more, so it arcs.
     const lean = 0.9;
@@ -111,7 +110,6 @@ const BACKS: GearTable = {
   // Tackle box pack: a green-teal metal tackle box on the back, ribbed, with brass corners, two steel latches, a black
   // carrying handle across the top and a fish sticker on the lid. Two lures dangle off its sides; walking sets them
   // swinging and rattles the lid.
-  // Tackle box pack
   "back.600": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders, down the chest.

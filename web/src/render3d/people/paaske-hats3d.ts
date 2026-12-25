@@ -17,7 +17,6 @@ const UP = 0.1;
 
 addGear({
   // Bunny ears: a pink band and two long white ears with pink insides.
-  // Bunny ears
   "hat.260": {
     coversHair: true,
     build: (m) => {
@@ -30,7 +29,6 @@ addGear({
     },
   },
   // Chick hat: a fluffy yellow chick sitting on the crown, beak and eyes to the front.
-  // Chick hat
   "hat.261": {
     coversHair: true,
     build: (m) => {
@@ -46,7 +44,6 @@ addGear({
     },
   },
   // Påskelilje crown: a green vine ring with yellow narcissi, orange trumpets, all the way round.
-  // Påskelilje crown
   "hat.262": {
     coversHair: true,
     build: (m) => {
