@@ -9,6 +9,7 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { conn, refreshMe, refreshWallet, town } from "../net.ts";
 import { hud } from "../store.ts";
+import { typing } from "../typing.ts";
 import { viewHooks } from "./camera.ts";
 import { ghostFits, UndoStack } from "./furniture-logic.ts";
 import { travel } from "./input.ts";
@@ -274,8 +275,6 @@ export function tickGhost(): void {
   const [dx, dy] = DIRS[me.facing];
   aim({ x: me.x + dx, y: me.y + dy });
 }
-
-const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 /** The mode's keys, clicks and pointer, ahead of the game's own (walking, interacting). Both renderers. */
 export function bindGhost(canvas: HTMLElement): void {

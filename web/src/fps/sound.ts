@@ -79,7 +79,7 @@ interface How {
 
 function playSound(name: SoundName, how: How = {}): void {
   const c = audio();
-  if (!c || c.state !== "running" || fps.get().settings.volume === 0) return;
+  if (c.state !== "running" || fps.get().settings.volume === 0) return;
   const { gain = 1, rate = 1, vary = 0.04, at = null, half = SHOT_HALF, after = 0 } = how;
   let loud = gain;
   let pan = 0;
@@ -143,7 +143,6 @@ export const sounds = {
   /** From a click: browsers keep audio asleep until one. The guns are made ready meanwhile. */
   wake(): void {
     const c = audio();
-    if (!c) return;
     void c.resume();
     const names = Object.keys(BANK) as SoundName[];
     const next = () => {

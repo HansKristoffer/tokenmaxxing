@@ -28,13 +28,9 @@ let music: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
-export function audio(): AudioContext | null {
+export function audio(): AudioContext {
   if (ctx) return ctx;
-  const Ctor =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  ctx = new Ctor();
+  ctx = new AudioContext();
   master = ctx.createGain();
   const s = hud.get().jukeSettings;
   master.gain.value = s.muted ? 0 : s.volume * LEVEL;

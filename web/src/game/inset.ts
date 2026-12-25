@@ -55,7 +55,6 @@ export function computeInsets(
 }
 
 let pending = false;
-let watching = false;
 
 function measure(): void {
   pending = false;
@@ -80,12 +79,10 @@ function schedule(): void {
 
 /** Measures now and again whenever the window resizes or a panel appears, goes or changes size. */
 export function watchHudInsets(): void {
-  if (watching || typeof document === "undefined") return;
-  watching = true;
   addEventListener("resize", schedule);
   const hud = document.getElementById("hud");
-  if (hud) new MutationObserver(schedule).observe(hud, { childList: true, subtree: true });
-  if (typeof ResizeObserver === "function" && hud) {
+  if (hud) {
+    new MutationObserver(schedule).observe(hud, { childList: true, subtree: true });
     const ro = new ResizeObserver(schedule);
     const seen = new WeakSet<Element>();
     const hook = () => {
