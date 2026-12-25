@@ -8,7 +8,7 @@
  * trunk and Knud (`blocksTile`).
  */
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
-import { FESTIVE_DOORS, frontOf, type GameMap, stepOf } from "./maps.ts";
+import { FESTIVE_DOORS, frontOf, type GameMap, PLAZA, stepOf } from "./maps.ts";
 import type { Front } from "./town-plan.ts";
 
 /** The tree, on the square's paving south of the fountain: it blocks its own tile. */
@@ -30,10 +30,10 @@ export const GIFTS_MAX = 8;
 
 /** The square's four lamps (`L` on the map), top-left to bottom-right: the lights are strung between them. */
 export const SQUARE_LAMPS: readonly [number, number][] = [
-  [1, 7],
-  [19, 7],
-  [1, 15],
-  [19, 15],
+  [PLAZA.left, PLAZA.top],
+  [PLAZA.right, PLAZA.top],
+  [PLAZA.left, PLAZA.bottom],
+  [PLAZA.right, PLAZA.bottom],
 ];
 /** The garlands: a string of lights between each pair of lamps along the square's top and bottom edges. */
 export const GARLANDS: readonly { from: number; to: number }[] = [

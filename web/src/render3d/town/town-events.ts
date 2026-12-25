@@ -2,7 +2,7 @@ import { fishingWater } from "@tokenmaxxing/core/fishing.ts";
 import { PRICE_LAMP, priceSign } from "@tokenmaxxing/core/grid.ts";
 import { STAND, standOf } from "@tokenmaxxing/core/launch.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
-import { CART_H, CART_SPOT, CART_W, lineup, cartOpen as merchantIn } from "@tokenmaxxing/core/merchant.ts";
+import { CART_H, CART_SPOT, CART_W, lineup } from "@tokenmaxxing/core/merchant.ts";
 import { BASKET, BLANKETS } from "@tokenmaxxing/core/picnic.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import {
@@ -10,19 +10,18 @@ import {
   clockMinutes,
   PAPER,
   paperboyAt,
-  paperRound,
   cartOpen as polseOpen,
-  type Round,
   SNAIL,
   snailAt,
 } from "@tokenmaxxing/core/street.ts";
 import * as THREE from "three";
 import { currentGrid, PRICE_TONES } from "../../game/grid.ts";
 import { currentLaunches, handOut, RAINBOW_SIGN } from "../../game/launch.ts";
-import { openCart } from "../../game/merchant.ts";
+import { MERCHANT, merchantCall, merchantWeek, openCart } from "../../game/merchant.ts";
 import { outageNow } from "../../game/picnic.ts";
 import { lane, live as raceLive } from "../../game/race.ts";
 import { lightsNow, skyNow } from "../../game/sky.ts";
+import { roundOf } from "../../game/street.ts";
 import { animalMotion, catPetted, townAnimals } from "../../game/town-life.ts";
 import { self, serverNow, world } from "../../game/world.ts";
 import {
@@ -41,6 +40,7 @@ import { mergeStill } from "../engine/merge3d.ts";
 import { Burst, type Overlay } from "../engine/overlay.ts";
 import { canvasTexture } from "../kit/kit.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
+import { YAW } from "../people/motion.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
 import { TownCat, TownPigeon } from "./animals3d.ts";
 import { buntingMeshes } from "./bunting3d.ts";
@@ -56,17 +56,9 @@ import {
 } from "./fx3d-town.ts";
 import { stripLights } from "./props.ts";
 
-/** The merchant's calls to anyone close (`CALLS` in `game/merchant.ts`). */
-const CALLS = [
-  "Merchant editions! Numbered, and never many.",
-  "Only here till Monday morning, friend.",
-  "Every copy stamped. Every one a little bit rare.",
-  "Fresh from the far side of the context window!",
-];
 /** How far the cart rolls in and out, in tiles, and how fast. */
 const ROLL_TILES = 3.4;
 const ROLL_SPEED = 1.1;
-const NEAR_MERCHANT = 4;
 const GRASS_MS = 9000;
 const COINS = 3;
 /** The street's schedules are looked at this often. */
@@ -121,9 +113,6 @@ export class TownEvents {
   private readonly post = signpost();
   private cartState: "away" | "arriving" | "here" | "leaving" = "away";
   private cartAt = 0;
-  private editionsMinute = Number.NaN;
-  private hereAt = -Infinity;
-  private hereNow = false;
   private readonly spot: [number, number];
   /** Where the merchant stands: by the back wheel. */
   private readonly stand: [number, number];
@@ -140,8 +129,6 @@ export class TownEvents {
   // The street
   private lastMinute: number | null = null;
   private readonly polseAt: [number, number];
-  private round: Round | null = null;
-  private roundFor: object | null = null;
 
   // The launch stand: built again only when its colours change (one provider's, or a rainbow).
   private readonly launchRoot = new THREE.Group();
@@ -183,7 +170,7 @@ export class TownEvents {
     this.spot = [cx + (CART_W - 1) / 2, cz + (CART_H - 1) / 2];
     const [px, pz] = this.toWorld(CART[0]![0], CART[0]![1]);
     this.polseAt = [px + 0.5, pz];
-    this.stand = this.toWorld(CART_SPOT.x - 1, CART_SPOT.y);
+    this.stand = this.toWorld(MERCHANT.x, MERCHANT.y);
 
     // The merchant's cart, stocked for this week. The lantern's flame and halo change colour, so they stay out of
     // any batch.
@@ -473,21 +460,12 @@ export class TownEvents {
 
   private merchantFrame(f: LiveFrame, near: boolean, calm: boolean): void {
     const { cartRoot, merchant, spot } = this;
-    // Whether the cart is in: asked once a second (the clock is read through `Intl`).
-    if (f.now - this.hereAt >= 1000) {
-      this.hereAt = f.now;
-      this.hereNow = merchantIn(serverNow());
-    }
-    const here = this.hereNow;
-    const minute = Math.floor(serverNow() / 60_000);
-    if (minute !== this.editionsMinute) {
-      this.editionsMinute = minute;
-      const week = raidWeekAt(serverNow());
-      if (week !== this.weekShown) {
-        // A new week, a new lineup on the counter: only the goods' colours change, so the cart is built again.
-        this.weekShown = week;
-        this.restock(goodsColors(lineup(week)));
-      }
+    const week = merchantWeek();
+    const here = week !== null;
+    if (here && week !== this.weekShown) {
+      // A new week, a new lineup on the counter: only the goods' colours change, so the cart is built again.
+      this.weekShown = week;
+      this.restock(goodsColors(lineup(week)));
     }
     const [mx, mz] = this.stand;
     if (here && this.cartState === "away") {
@@ -536,7 +514,7 @@ export class TownEvents {
       if (state === "here") {
         root.position.set(mx, 0, mz);
         const look = Math.floor(f.now / 2600) % 3 === 2;
-        root.rotation.y = look ? Math.PI / 2 : 0;
+        root.rotation.y = look ? YAW.left : 0;
         merchant.pose = "wave";
         merchant.expression = "happy";
       } else {
@@ -556,11 +534,10 @@ export class TownEvents {
       this.hide("post");
       v3.set(cartRoot.position.x, 1.9, cartRoot.position.z);
       this.pill("cart", "r3-sign own", CART_SIGN_HERE, v3, f.camera, openCart);
-      const me = world.avatars.get(world.selfId);
-      const close = me && Math.abs(me.x - (CART_SPOT.x - 1)) + Math.abs(me.y - CART_SPOT.y) <= NEAR_MERCHANT;
-      if (close && state === "here") {
+      const call = merchantCall(f.now);
+      if (call && state === "here") {
         v3.set(mx, 2.0, mz);
-        this.pill("call", "r3-bubble", CALLS[Math.floor(f.now / 6000) % CALLS.length]!, v3, f.camera);
+        this.pill("call", "r3-bubble", call, v3, f.camera);
       } else this.hide("call");
     }
   }
@@ -630,12 +607,7 @@ export class TownEvents {
       const snail = snailAt(at);
       st.phase = snail.phase;
       st.snail = this.toWorld(snail.x, snail.y);
-      if (this.roundFor !== world.map) {
-        this.roundFor = world.map;
-        const map = world.map;
-        this.round = paperRound(map, [...map.find("D"), ...map.find("I")]);
-      }
-      const boy = minute >= PAPER.at ? paperboyAt(this.round!, minute) : null;
+      const boy = minute >= PAPER.at ? paperboyAt(roundOf(world.map).ride, minute) : null;
       st.boy = boy ? this.toWorld(boy.x, boy.y) : null;
       // The build finishing while you watch: confetti over the snail, once.
       if (crossed(this.lastMinute, minute, SNAIL.arrives)) {

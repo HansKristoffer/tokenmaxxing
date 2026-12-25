@@ -40,12 +40,10 @@ import { heardOfAgents } from "./fps/agents.ts";
 import { setGraves } from "./game/graveyard.ts";
 import { setGrid } from "./game/grid.ts";
 import { playJukebox, stopJukebox } from "./game/jukebox.ts";
-import { setKeynotes } from "./game/keynote.ts";
 import { setLaunches } from "./game/launch.ts";
 import { noteLoot } from "./game/loot.ts";
 import { duckMusic, playRoomMusic, stopRoomMusic } from "./game/music.ts";
 import { reactPet } from "./game/pets.ts";
-import { setOutage } from "./game/picnic.ts";
 import { noteRaid, setRaiders } from "./game/raid.ts";
 import { setStars } from "./game/stars.ts";
 import { setStatue } from "./game/statue.ts";
@@ -173,7 +171,7 @@ export function connect(token: string): void {
     playJukebox(j);
     duckMusic(j !== null);
   });
-  // The poker table is the Tavern's too: the table for the room, my own two cards for me alone.
+  // The net cafe's poker table: the table for the room, my own two cards for me alone.
   conn.on("poker", (p: PokerState) => hud.set({ poker: { ...p, at: Date.now() } }));
   conn.on("roulette", (r: RouletteState) => hud.set({ roulette: { ...r, at: Date.now() } }));
   conn.on("pokerHole", (h: Card[]) => hud.set({ pokerHole: h }));
@@ -254,12 +252,12 @@ export function connect(token: string): void {
   conn.on("callout", (e: { id: number; userId: number | null; text: string }) => applyCallout(e));
   conn.on("drop", (d: Drop) => applyDrop(d));
   conn.on("pickup", (e: { id: number }) => applyPickup(e.id));
-  conn.on("outage", (o: Outage | null) => setOutage(o));
+  conn.on("outage", (outage: Outage | null) => hud.set({ outage }));
   conn.on("launches", (l: Launch[]) => setLaunches(l));
   conn.on("graveyard", (s: Stone[]) => setGraves(s));
   conn.on("statue", (s: Statue) => setStatue(s));
   conn.on("grid", (g: Grid) => setGrid(g));
-  conn.on("keynotes", (k: Keynote[]) => setKeynotes(k));
+  conn.on("keynotes", (keynotes: Keynote[]) => hud.set({ keynotes }));
   conn.on("stars", (s: Stars) => setStars(s));
   conn.on("barrel", (barrel: Barrel | null) => hud.set({ barrel }));
   conn.onError((err) => {

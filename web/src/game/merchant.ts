@@ -17,7 +17,7 @@ import { callOf, serverNow, world } from "./world.ts";
 import { CART_SIGN_AWAY, CART_SIGN_HERE } from "./world-logic.ts";
 
 /** Where the merchant stands: by the cart's back wheel, on the edge of the square. */
-const MERCHANT = { x: CART_SPOT.x - 1, y: CART_SPOT.y };
+export const MERCHANT = { x: CART_SPOT.x - 1, y: CART_SPOT.y };
 
 const CALLS = [
   "Merchant editions! Numbered, and never many.",
@@ -40,15 +40,18 @@ export const openCart = (): void => {
 export const merchantAt = (x: number, y: number): boolean =>
   world.room === "town" && (underCart(x, y) || (x === MERCHANT.x && y === MERCHANT.y));
 
-/** The cart as it is this minute (it comes and goes, and changes its goods, on the hour): null while away. */
-const cartNow = perMinute((at) => (cartOpen(at) ? cartSprite(lineup(raidWeekAt(at))) : null), serverNow);
+/** The week whose goods are on the cart now, or null while it is away (it comes, goes and restocks on the hour). */
+export const merchantWeek = perMinute((at) => (cartOpen(at) ? raidWeekAt(at) : null), serverNow);
+
+/** What he calls out to me now, or null while I am not near. */
+export const merchantCall = (now: number): string | null => callOf(MERCHANT, CALLS, now);
 
 export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): void {
   if (world.room !== "town") return;
   const left = CART_SPOT.x * TILE;
   const bottom = (CART_SPOT.y + CART_H) * TILE;
-  const cart = cartNow();
-  if (!cart) {
+  const week = merchantWeek();
+  if (week === null) {
     const post = signpost();
     const px = (CART_SPOT.x + 1) * TILE;
     items.push({ y: bottom - 1, draw: () => g.drawImage(post, px, bottom - post.height) });
@@ -61,6 +64,7 @@ export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): v
     return;
   }
 
+  const cart = cartSprite(lineup(week));
   const top = bottom - CART_PX.h;
   const lit = Math.floor(now / 260) % 5 !== 0;
   items.push({
@@ -91,7 +95,7 @@ export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): v
   const [x0, y0] = toScreen(left, top);
   const [x1, y1] = toScreen(left + CART_PX.w, bottom);
   const [mx1, my1] = toScreen(mx + TILE, my + TILE);
-  const call = callOf(MERCHANT, CALLS, now);
+  const call = merchantCall(now);
   labels.push(() => {
     const y = cy - 4 * dpr;
     const { w, h } = sign(g, cx, y, CART_SIGN_HERE, dpr, true);

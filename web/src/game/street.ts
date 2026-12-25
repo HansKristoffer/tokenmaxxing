@@ -43,17 +43,12 @@ import { hud } from "../store.ts";
 import { camera } from "./camera.ts";
 import type { Frame } from "./frame.ts";
 import { burst, FONT, nearPill, pill } from "./labels.ts";
-import { townNow } from "./sky.ts";
+import { perMinute, townNow } from "./sky.ts";
 import { serverNow, world } from "./world.ts";
 import { crossed, polseSign, snailSign } from "./world-logic.ts";
 
-/** Whether the pølsevogn is open, asked once a minute: it opens and shuts on the minute. */
-let cartAt = { minute: Number.NaN, open: false };
-function cartOpenAt(at: number): boolean {
-  const minute = Math.floor(at / 60_000);
-  if (minute !== cartAt.minute) cartAt = { minute, open: cartOpen(at) };
-  return cartAt.open;
-}
+/** Whether the pølsevogn is open: it opens and shuts on the minute. */
+const isCartOpen = perMinute(cartOpen, townNow);
 
 /** What the snail says on E. The rare ones come up now and then. */
 const SNAIL_LINES = [
@@ -75,7 +70,7 @@ const SNAIL_DONE = "🐌 ✓ Build succeeded. Deploying again tomorrow at 07:00.
 
 /** Doors that get a paper (company houses and the Inn), and the paperboy's round, per town map. */
 const rounds = new WeakMap<GameMap, { doors: [number, number][]; ride: Round }>();
-function roundOf(map: GameMap) {
+export function roundOf(map: GameMap) {
   let r = rounds.get(map);
   if (!r) {
     const doors = [...map.find("D"), ...map.find("I")];
@@ -115,7 +110,7 @@ export function drawStreet({ g, items, labels, toScreen, now, dpr }: Frame): voi
   const map = world.map;
 
   // The pølsevogn.
-  const open = cartOpenAt(at);
+  const open = isCartOpen();
   const [cx, cy] = CART[0]!;
   const cart = cartSprite(open);
   const left = cx * TILE;
