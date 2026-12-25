@@ -8,7 +8,7 @@ import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, sign } from "./labels.ts";
 import type { TownEvent } from "./town-events.ts";
-import { self, world } from "./world.ts";
+import { callOf, world } from "./world.ts";
 
 /**
  * The festive theme's named NPC in town (`FestiveDef.npc`, `core/src/festive.ts`): there while the theme is, drawn
@@ -55,14 +55,12 @@ function drawFestiveNpc({ g, items, labels, toScreen, now, dpr }: Frame): void {
     },
   });
   const [hx, hy] = toScreen(x + TILE / 2, y - 4);
-  const me = self();
-  const near = me && Math.abs(me.x - n.x) + Math.abs(me.y - n.y) <= 4;
+  const call = callOf(n, n.lines, now);
   labels.push(() => {
     const top = hy - 2 * dpr;
     const { w, h } = sign(g, hx, top, n.name, dpr, false);
     gameHits.push({ x: hx - w / 2, y: top - h, w, h, open: talkToFestiveNpc });
-    if (near && n.lines.length)
-      bubble(g, hx, top - h - 2 * dpr, n.lines[Math.floor(now / 6000) % n.lines.length]!, dpr, 1000);
+    if (call) bubble(g, hx, top - h - 2 * dpr, call, dpr, 1000);
   });
 }
 

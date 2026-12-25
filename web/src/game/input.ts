@@ -30,6 +30,7 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { conn, refreshWallet } from "../net.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
+import { watchRace } from "./agustusan.ts";
 import { basementInteract } from "./basement.ts";
 import { bindWheel, camera, viewHooks, zoom } from "./camera.ts";
 import { chalkboardText } from "./chalkboard.ts";
@@ -45,7 +46,7 @@ import { merchantAt, openCart } from "./merchant.ts";
 import { setHover } from "./near.ts";
 import { myPetTile } from "./pets.ts";
 import { picnicSeat } from "./picnic.ts";
-import { seated, sit, standUp } from "./raidseat.ts";
+import { seated, sit, standUp, UNHEARD } from "./raidseat.ts";
 import { pickTile } from "./stage.ts";
 import { statueText } from "./statue.ts";
 import { blocksStep, streetInteract } from "./street.ts";
@@ -55,7 +56,7 @@ import { interactAnimal, interactTownProp } from "./town-life.ts";
 import { openTrophies } from "./trophies.ts";
 import { type Turning, turnStep } from "./turn.ts";
 import { windmillInteract } from "./windmill.ts";
-import { avatarAt, beginStep, dropAt, self, showMyDance, stepping, world } from "./world.ts";
+import { avatarAt, beginStep, dropAt, self, serverNow, showMyDance, stepping, world } from "./world.ts";
 import { tossLanded } from "./world-logic.ts";
 
 const KEYS: Record<string, Facing> = {
@@ -308,6 +309,7 @@ export function send(result: Promise<StepResult>): void {
     })
     .catch(() => {
       world.portalPending = false;
+      hud.set({ dialog: UNHEARD });
     });
 }
 
@@ -353,6 +355,7 @@ export function updateSelf(now: number): void {
   const me = self();
   updatePieceHint(me);
   tickGhost();
+  watchRace(now);
   if (!me || world.portalPending || stepping(me, now)) return;
   // Through a door with a key held, you arrive right in front of the way back (the Tavern's stairs and the
   // basement's, one tile from each other): let go of it, or the held key bounces you between the two.
@@ -436,7 +439,7 @@ export function updateSelf(now: number): void {
       me,
       target.x,
       target.y,
-      (running ? RUN_STEP_MS : WALK_STEP_MS) * stepPace(me.info.polseUntil, Date.now()),
+      (running ? RUN_STEP_MS : WALK_STEP_MS) * stepPace(me.info.polseUntil, serverNow()),
     );
   send(conn.step(dir));
 }
@@ -598,7 +601,7 @@ function interact(): void {
   if (ch === "U") return void openTrophies();
   if (ch === "H") {
     const b = buildingAt(x, y);
-    const company = b?.plot ? companyOnPlot(b.plot) : null;
+    const company = b && b.plot !== null ? companyOnPlot(b.plot) : null;
     // A company's house opens its page.
     if (company) return void hud.set({ panel: { kind: "companyCard", companyId: company.id } });
     return void hud.set({

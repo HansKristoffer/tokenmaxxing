@@ -21,6 +21,9 @@ export function seatedAt(): [number, number] | null {
   return seated() && me ? [me.x, me.y] : null;
 }
 
+/** Said when a request never reached the server. */
+export const UNHEARD = "That didn't get through. Try again.";
+
 /** Apply the server's correction; the same state is broadcast to the rest of the room. */
 function apply(result: Promise<StepResult>): void {
   void result
@@ -31,7 +34,7 @@ function apply(result: Promise<StepResult>): void {
       if (me && r.room === world.room)
         Object.assign(me, { x: r.x, y: r.y, facing: r.facing, state: r.state, from: null });
     })
-    .catch(() => {});
+    .catch(() => hud.set({ dialog: UNHEARD }));
 }
 
 export function standUp(): void {

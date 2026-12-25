@@ -163,9 +163,9 @@ function startRace(now: number): string {
   return `🏁 Siap... mulai! Run along the lane to the finish flag, hold Shift to run. Under ${(SACK_PAR_MS / 1000).toFixed(1)} seconds wins a medal.`;
 }
 
-/** Once a frame: the sack race ends when you reach the end of the lane. */
-function watchRace(now: number): void {
-  if (!race) return;
+/** Once a frame, whichever renderer draws (`updateSelf`): the sack race ends when you reach the end of the lane. */
+export function watchRace(now: number): void {
+  if (!race || !festiveInTown("agustusan")) return;
   const me = self();
   if (now - race.at > 30_000 || !me) {
     race = null;
@@ -249,13 +249,12 @@ function drawAgustusan(f: Frame): void {
   const a = agustusanNow();
   if (!a) return;
   const { g, items, now } = f;
-  watchRace(now);
   const wave = Math.floor(now / 480);
 
   // Flags: the square's first, then the streets', a few more as the 17th gets closer.
   for (let i = 0; i < a.up; i++) {
     const s = a.flags[i]!;
-    const left = leftOf(s.x, 0) + 8 - FLAG_PX.pole;
+    const left = leftOf(s.x, 0) - FLAG_PX.pole;
     const top = floorOf(s.y) - FLAG_PX.h;
     if (!inView(f, left, top, FLAG_PX.w, FLAG_PX.h, TILE)) continue;
     const sprite = flagSprite(isUmbul(i) ? 1 : 0, ((wave + i) % 2) as 0 | 1);
@@ -313,12 +312,11 @@ function drawLomba(f: Frame, a: AgustusanNow, now: number): void {
     const top = floorOf(PANJAT.y) - POLE_PX.h;
     if (inView(f, left, top, POLE_PX.w, POLE_PX.h, TILE)) {
       const h = climberHeight(now);
-      const showClimber = h > 0 || pole.won > 0;
       items.push({
         y: floorOf(PANJAT.y) - 1,
         draw: () => {
           g.drawImage(poleSprite(), left, top);
-          if (showClimber) {
+          if (h > 0) {
             const feet = POLE_CLIMB.bottom - ((POLE_CLIMB.bottom - POLE_CLIMB.top) * h) / PANJAT_TOP;
             g.drawImage(climberSprite((Math.floor(now / 200) % 2) as 0 | 1), left + 3, top + feet - 11);
           }

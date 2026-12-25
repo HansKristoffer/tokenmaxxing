@@ -2,7 +2,8 @@ import { FESTIVE, type FestiveId, type FestiveNpc, festiveNpcOf } from "@tokenma
 import type { Facing } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { festiveNow } from "../../game/festive.ts";
-import type { LiveFrame } from "../rooms/rooms.ts";
+import { callOf } from "../../game/world.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import { pakBudiModel } from "./agustusan-npc3d.ts";
 import { knudModel } from "./christmas3d.ts";
 import { gerdaModel } from "./halloween3d-models.ts";
@@ -70,6 +71,16 @@ export class FestiveNpc3d extends Seasonal<{ id: FestiveId; npc: FestiveNpc; roo
     });
     this.group.add(root);
     return { id, npc, root };
+  }
+
+  /** What it calls out to anyone near, over its name. */
+  signs(): Sign[] {
+    if (!this.built) return [];
+    const { npc } = this.built;
+    const call = callOf(npc, npc.lines, performance.now());
+    if (!call) return [];
+    const [x, z] = this.toWorld(npc.x, npc.y);
+    return [{ key: "festive-npc-call", at: [x, 1.95, z], kind: "label", text: call, cls: "bubble", dy: -26 }];
   }
 
   protected show({ root }: { root: THREE.Object3D }, { t }: LiveFrame): void {

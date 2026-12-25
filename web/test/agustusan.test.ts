@@ -6,10 +6,13 @@ import {
   PANJAT,
   PANJAT_TOP,
   SACK,
+  SACK_PAR_MS,
   TUMPENG,
 } from "@tokenmaxxing/core/agustusan.ts";
 import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
+import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // A real (map-backed) localStorage: the headless stub forgets, and the medals are kept in it.
@@ -31,7 +34,15 @@ Object.assign(globalThis.location, {
 const { agustusanInteract, agustusanNow, blocksAgustusan, climberHeight, kerupukBites, medalsWon } =
   await import("../src/game/agustusan.ts");
 const { hud } = await import("../src/store.ts");
-const { festiveNpcAt } = await import("../src/game/festive-npc.ts");
+const { festiveNpcAt, festiveNpcNow } = await import("../src/game/festive-npc.ts");
+const { updateSelf } = await import("../src/game/input.ts");
+const { world } = await import("../src/game/world.ts");
+const { FestiveNpc3d } = await import("../src/render3d/town/festive-npc3d.ts");
+
+function standAt(x: number, y: number): void {
+  const me = { info: { id: 1 }, x, y, facing: "down", state: "idle", from: null };
+  Object.assign(world, { room: "town", map: MAPS.town, selfId: 1, avatars: new Map([[1, me]]) });
+}
 
 test("on the 17th everything stands: flags, the gate, the lomba, the tumpeng", () => {
   const a = agustusanNow()!;
@@ -94,4 +105,26 @@ test("E on the start flag says the race is on; elsewhere on the square is not a 
   expect(agustusanInteract(SACK.start.x, SACK.start.y)).toBe(true);
   expect(hud.get().dialog).toContain("Siap");
   expect(agustusanInteract(9, 5)).toBe(false);
+});
+
+test("the sack race ends at the finish without the 2D town being drawn, and wins its medal", () => {
+  standAt(SACK.laneX0, SACK.y);
+  agustusanInteract(SACK.start.x, SACK.start.y);
+  updateSelf(performance.now());
+  expect(medalsWon()).not.toContain("karung");
+  standAt(SACK.laneX1, SACK.y);
+  updateSelf(performance.now() + SACK_PAR_MS / 2);
+  expect(hud.get().dialog).toContain("Medali Balap karung");
+  expect(medalsWon()).toContain("karung");
+});
+
+test("the theme's NPC calls out in 3D to anyone near, and only to them", () => {
+  const npc = festiveNpcNow()!;
+  const layer = new FestiveNpc3d(layerAt((x, y) => [x, y]));
+  standAt(npc.x + 1, npc.y);
+  layer.update(frameAt(0));
+  const calls = () => layer.signs().map((s) => s.text);
+  expect(npc.lines).toContain(calls()[0]!);
+  standAt(npc.x + 9, npc.y);
+  expect(calls()).toEqual([]);
 });
