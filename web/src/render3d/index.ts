@@ -1,4 +1,4 @@
-import { GameMap } from "@tokenmaxxing/core/maps.ts";
+import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import type { Rot } from "@tokenmaxxing/core/office.ts";
 import { clockMinutes } from "@tokenmaxxing/core/street.ts";
 import { houseTier, mapOf, ownerOfOffice } from "@tokenmaxxing/core/world.ts";
@@ -53,10 +53,9 @@ import { liftSnow } from "./town/snow3d.ts";
 
 /**
  * The 3D renderer's entry, loaded on demand (`loadRenderer`) so Three.js is never downloaded on the Low
- * tier. Return a `Renderer` (see `game/renderer.ts`), or null when 3D isn't available: the game then runs
- * on 2D. Throwing (a shader error, a lost context) also falls back, with a toast.
+ * tier. Throwing (a shader error, a lost context) makes the game fall back to 2D, with a toast.
  */
-export function create3D(): Renderer | null {
+export function create3D(): Renderer {
   return new Renderer3D();
 }
 
@@ -95,7 +94,7 @@ const mapKey = (m: object): number => {
 const FADE_OUT_MS = 170;
 const FADE_IN_MS = 360;
 /** Rooms worth building before the door is taken (fixed maps, one door away), and how long after arriving to wait. */
-const WARM_KINDS: readonly string[] = ["town", "inn"];
+const WARM_KINDS = ["town", "inn"] as const;
 const WARM_AFTER_MS = 1500;
 const TEXTURES_PER_FRAME = 6;
 /** Building ahead costs a few hundred ms in all: it waits until you have stood still this long. */
@@ -167,7 +166,6 @@ export class Renderer3D implements Renderer {
   private drag: { x: number; y: number; id: number; moving: boolean } | null = null;
   private errored = 0;
   private hooks3d: Required<typeof viewHooks> | null = null;
-  private framing: { view: number; bounds: RoomView["bounds"] } | null = null;
   /** While a room works out what moves (`batch.ts`), the hour its schedules read. */
   private probeMinutes: number | null = null;
   private readonly hooks = { clock: (m: number | null) => (this.probeMinutes = m) };
@@ -200,7 +198,7 @@ export class Renderer3D implements Renderer {
       zoom: (step) => this.rig.zoom(step),
       zoomBy: (steps) => this.rig.zoom(steps, true),
       rotate: (step) => this.rig.rotate(step),
-      key: (dir) => keyDirection(dir as never, this.rig.quarter) as never,
+      key: (dir) => keyDirection(dir, this.rig.quarter),
       shop: (_shop, x, y) => this.openShelf(x, y),
       toss: (x, y) => this.stage?.view.onToss?.(x, y),
       ghost: (g) => this.showGhost(g),
@@ -272,29 +270,17 @@ export class Renderer3D implements Renderer {
 
   // MARK: Rooms
 
-  /** The Office's wallpaper and floor as just chosen (the server's snapshot, which replaces the map, supersedes it). */
-  private decorNow: { base: GameMap; map: GameMap } | null = null;
-
-  /** Puts a wallpaper and floor on the Office at once: the room is built again from its map with them. */
-  private applyDecor(d: { wall?: string; floor?: string }): void {
-    if (ownerOfOffice(world.room) === null) return;
-    const base = world.map;
-    const m = this.decorNow?.base === base ? this.decorNow.map : base;
-    this.decorNow = { base, map: new GameMap(m.id, m.name, m.rows, m.x0, m.y0, { ...m.decor, ...d }) };
-    this.key = "";
-  }
-
   private ctx(): RoomCtx {
-    const map = this.decorNow && this.decorNow.base === world.map ? this.decorNow.map : world.map;
     return {
-      map,
+      map: world.map,
       companies: [...world.companies.values()],
       minutes: () => this.probeMinutes ?? clockMinutes(townNow()),
     };
   }
 
-  /** The town's identity, worked out once per list of companies (`setCompanies` replaces the map each time). */
+  /** The room whose code is being loaded. */
   private preparing: string | null = null;
+  /** The town's identity, worked out once per list of companies (`setCompanies` replaces the map each time). */
   private townKey: { companies: typeof world.companies; key: string } | null = null;
 
   /**
@@ -370,14 +356,11 @@ export class Renderer3D implements Renderer {
     if (roomChanged) this.entities.clear();
     this.drops.clear();
     let next: RoomStage;
-    if (world.room === "town" && this.town?.key === key) next = this.town.stage;
-    else if (
-      this.ahead?.id === world.room &&
-      this.ahead.map === world.map &&
-      key === `${world.room}:${mapKey(world.map)}`
-    ) {
-      next = this.ahead.stage;
-      this.ahead = null;
+    const ready = this.aheadFor(key);
+    if (ready) {
+      next = ready;
+      // The town is kept; the room built ahead is on the stage from here on.
+      if (world.room !== "town") this.ahead = null;
     } else {
       next = new RoomStage(buildRoom(world.room, this.ctx()), this.hooks);
       if (world.room === "town") {
@@ -396,8 +379,7 @@ export class Renderer3D implements Renderer {
     this.room = world.room;
     if (this.settings) next.applySettings(this.settings);
     const view = next.view;
-    this.framing = { view: view.view, bounds: view.bounds };
-    this.rig.frame(this.framing);
+    this.rig.frame({ view: view.view, bounds: view.bounds });
     this.rig.setAspect(this.w / this.h);
     // The walls as this camera wants them before the room is first seen: no lowering or rising on the way in.
     easeWalls(10);
@@ -482,10 +464,10 @@ export class Renderer3D implements Renderer {
     return this.pipe.renderer.compileAsync(stage.scene, this.rig.camera).catch(() => {});
   }
 
-  /** Whether the room for `key` is already built (the kept town, or the one built ahead). */
-  private aheadFor(key: string): boolean {
-    if (world.room === "town") return this.town?.key === key;
-    return this.ahead?.id === world.room && this.ahead.map === world.map;
+  /** The room for `key`, if it is already built (the kept town, or the one built ahead). */
+  private aheadFor(key: string): RoomStage | null {
+    if (world.room === "town") return this.town?.key === key ? this.town.stage : null;
+    return this.ahead?.id === world.room && this.ahead.map === world.map ? this.ahead.stage : null;
   }
 
   private dropAhead(): void {
@@ -510,7 +492,8 @@ export class Renderer3D implements Renderer {
     // Not before the room has been shown a while and the walk has stopped, and not while frames are stalling.
     const tooSoon = now - this.since < WARM_AFTER_MS || now - this.stillSince < STILL_MS;
     if (tooSoon || this.stats.lastGap > 40) return;
-    const id = roomsNextTo(world.room).find((k) => WARM_KINDS.includes(k) && roomReady(k));
+    const near = roomsNextTo(world.room);
+    const id = WARM_KINDS.find((k) => near.includes(k) && roomReady(k));
     this.warmed = this.room;
     if (!id) return;
     let stage: RoomStage;
@@ -519,10 +502,10 @@ export class Renderer3D implements Renderer {
       if (this.town?.key === key) return;
       stage = this.newTown(key);
     } else {
-      const map = mapOf(id as never);
+      const map = mapOf(id);
       if (this.ahead?.id === id && this.ahead.map === map) return;
       this.dropAhead();
-      stage = new RoomStage(buildRoom(id as never, { ...this.ctx(), map }), this.hooks);
+      stage = new RoomStage(buildRoom(id, { ...this.ctx(), map }), this.hooks);
       this.ahead = { id, map, stage };
     }
     stage.applySettings(this.settings);
@@ -841,10 +824,9 @@ export class Renderer3D implements Renderer {
     this.entities.calm = s.reduceMotion;
     this.entities.maxBursts = burstCap(s.weather);
     this.entities.maxTags = tagCap(s.tier);
-    applyGraphics(this.pipe, s);
+    const detail = applyGraphics(this.pipe, s);
     liftSnow(this.pipe.style !== "voxel");
     // Medium builds lean rooms (plain boxes, fewer segments); a change of tier rebuilds what is built.
-    const detail = s.tier === "medium" ? 0 : 1;
     if (detail !== this.detail) {
       const changed = this.detail !== null;
       this.detail = detail;
@@ -871,7 +853,6 @@ export class Renderer3D implements Renderer {
       night: this.pipe.night > 0.5,
     }),
     startPlacement: (itemId, company) => this.startPlacement(itemId, company),
-    applyDecor: (d) => this.applyDecor(d),
   };
 
   /** The display nearest a point of the window, within a few finger widths. */
@@ -903,7 +884,7 @@ export class Renderer3D implements Renderer {
     return true;
   }
 
-  /** Clicks on shelves, the price tip and the placement ghost: in the capture phase, before the game's own walking. */
+  /** Clicks on shelves, and the price tip: in the capture phase, before the game's own walking. */
   private bindShopping(): void {
     const click = (e: MouseEvent) => {
       if (hud.get().panel) return;

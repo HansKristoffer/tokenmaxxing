@@ -51,7 +51,6 @@ function setup(
   } as unknown as Me;
   const calls: string[] = [];
   const preview: (Look | null)[] = [];
-  const decor: unknown[] = [];
   let reject: Error | null = null;
   const take = () => {
     if (reject) throw reject;
@@ -69,7 +68,10 @@ function setup(
       server = wallet(server.balance - 60, server.owned);
       return server;
     },
-    setDecor: async (k, id) => void calls.push(`setDecor ${k} ${id}`),
+    setDecor: async (k, id) => {
+      calls.push(`setDecor ${k} ${id}`);
+      take();
+    },
     buyDesk: async (id) => {
       calls.push(`buyDesk ${id}`);
       take();
@@ -94,6 +96,7 @@ function setup(
     },
     decorOwned: async () => ["wall.plain", "floor.boards"],
     deskOwned: async () => ({ owned: ["laptop"], using: "laptop" }),
+    decorNow: async () => ({ wall: "nyhavn", floor: null }),
     bag: async () => [],
     refreshMe: async () => {},
     refreshWallet: async () => {},
@@ -104,13 +107,11 @@ function setup(
       previewLook: (l) => void preview.push(l as Look | null),
       renderStyle: () => ({ style: "voxel", pixelSize: 1, night: false }),
       startPlacement: () => false,
-      applyDecor: (d) => void decor.push(d),
     },
     store: {
       me: () => me,
       wallet: () => w,
       level: () => opts.level ?? 5,
-      decorInUse: () => ({}),
       setWallet: (x) => {
         w = x;
       },
@@ -124,7 +125,6 @@ function setup(
     b,
     calls,
     preview,
-    decor,
     wallet: () => w,
     me: () => me,
     reject: (e: Error | null) => {
@@ -208,12 +208,23 @@ test("decor and desks are bought, then used", async () => {
   expect(t.b.owns("decor.wall.hygge")).toBe(false);
   expect((await t.b.buy("furniture", item("decor.wall.hygge", 40), 40)).ok).toBe(true);
   expect(t.calls).toEqual(["buyDecor wall hygge", "setDecor wall hygge"]);
-  expect(t.decor).toEqual([{ wall: "hygge" }]);
+  expect(t.b.inUse("decor.wall.hygge")).toBe(true);
   expect((await t.b.buy("furniture", item("desk.triple", 120), 120)).ok).toBe(true);
   expect(t.calls.slice(2)).toEqual(["buyDesk triple", "setDesk triple"]);
   expect(t.b.inUse("desk.triple")).toBe(true);
   await t.b.equip("furniture", item("decor.wall.plain", 0));
   expect(t.calls.at(-1)).toBe("setDecor wall null");
+});
+
+test("the wallpaper on my Office is the one in use, and stays so when the server refuses another", async () => {
+  const t = setup();
+  await t.b.refresh();
+  expect(t.b.inUse("decor.wall.nyhavn")).toBe(true);
+  expect(t.b.inUse("decor.wall.plain")).toBe(false);
+  expect(t.b.inUse("decor.floor.boards")).toBe(true);
+  t.reject(err("offline", "No answer."));
+  expect((await t.b.equip("furniture", item("decor.wall.plain", 0))).ok).toBe(false);
+  expect(t.b.inUse("decor.wall.nyhavn")).toBe(true);
 });
 
 test("furniture waits to be placed, and falls back to a drop without a placement mode", async () => {

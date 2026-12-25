@@ -1,5 +1,5 @@
 import type { Rot } from "@tokenmaxxing/core/office.ts";
-import { TILE } from "@tokenmaxxing/core/world.ts";
+import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
 import { storage } from "../storage.ts";
 import { world } from "./world.ts";
 
@@ -18,7 +18,7 @@ export const viewHooks: {
   zoomBy?: (steps: number) => void;
   rotate?: (step: 1 | -1) => void;
   /** The grid direction a key's direction means with the view as it is. */
-  key?: <D extends string>(dir: D) => D;
+  key?: (dir: Facing) => Facing;
   /** E on a shop's display at this tile: true when the 3D buy panel took it. */
   shop?: (shop: string, x: number, y: number) => boolean;
   /** A coin landed in the fountain or the Tavern's tip jar at this tile: the 3D renderer throws it. */
