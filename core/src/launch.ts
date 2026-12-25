@@ -7,6 +7,7 @@
  * reads it every few minutes (server/src/launch.ts) and tells everyone; when it was listed is when
  * the stand goes up.
  */
+import { hhmm } from "./clocks.ts";
 import { clockMinutes } from "./street.ts";
 import { DIRS, type Facing } from "./world.ts";
 
@@ -336,7 +337,7 @@ export function pamphletOf(ls: readonly Launch[]): {
         url: modelUrl(m.id),
       })),
     })),
-    foot: "Hot off the press. The stand packs up at 18:00.",
+    foot: `Hot off the press. The stand packs up at ${hhmm({ hour: Math.floor(STAND_CLOSES / 60), minute: STAND_CLOSES % 60 })}.`,
   };
 }
 

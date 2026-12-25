@@ -72,7 +72,7 @@ export function cityTime(tz: string, ms: number): CityTime {
 }
 
 /** `HH:MM` on a city's clock. */
-export const hhmm = (t: CityTime): string => `${pad2(t.hour)}:${pad2(t.minute)}`;
+export const hhmm = (t: Pick<CityTime, "hour" | "minute">): string => `${pad2(t.hour)}:${pad2(t.minute)}`;
 
 /** How many hours `tz` is behind the world's clock at `ms`: 9 for SF most of the year, 8 when the two are out of step. */
 export const hoursBehind = (tz: string, ms: number): number =>
