@@ -25,6 +25,7 @@ import {
   WALK_STEP_MS,
 } from "../../core/src/world.ts";
 import type { registry as Registry } from "../../server/src/actors/registry.ts";
+import { engineChildren } from "../../server/src/engine.ts";
 
 // The root has no dependencies of its own: RivetKit's client is the server workspace's.
 const { createClient } = (await import(
@@ -196,6 +197,9 @@ async function start(profileDir: string | null) {
       RIVET__GUARD__TCP_NODELAY: "true",
       FIRECRAWL_API_KEY: "",
       ANTHROPIC_API_KEY: "",
+      // The same world every run, whatever the day's weather and outside feeds.
+      FEEDS: "off",
+      SKY_WEATHER: "clear",
       GATEWAY_REQUESTS_PER_MIN: "100000000",
       GATEWAY_SOCKETS_PER_MIN: "100000000",
       // The world's tick timings on stdout, once a second (`world.ts`).
@@ -212,41 +216,46 @@ async function start(profileDir: string | null) {
     }
   })();
   const origin = `http://127.0.0.1:${port}`;
+  const handle = {
+    origin,
+    // `--direct`: the clients skip `proxy.ts` and talk to the engine's gateway themselves.
+    engineOrigin: `http://127.0.0.1:${enginePort}`,
+    pid: server.pid,
+    /** The engine's pid, once the server is up. */
+    engine: 0,
+    perf,
+    async stop() {
+      // Looked up while the server still runs: a server that never came up may have an engine too.
+      const engines = engineChildren(enginePort);
+      // SIGINT lets Bun write the CPU profile on the way out.
+      server.kill(profileDir ? "SIGINT" : "SIGKILL");
+      await Promise.race([server.exited, Bun.sleep(15_000)]);
+      server.kill("SIGKILL");
+      for (const pid of engines) {
+        try {
+          process.kill(pid, "SIGKILL");
+        } catch {
+          // The engine has already exited.
+        }
+      }
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+      running.splice(running.indexOf(handle), 1);
+    },
+  };
+  // Before anything can fail, so an interrupt stops it too.
+  running.push(handle);
   for (const end = Date.now() + 90_000; ; await Bun.sleep(100)) {
     const ok = await fetch(`${origin}/health`).then(
       (r) => r.ok,
       () => false,
     );
     if (ok) break;
-    if (Date.now() > end || server.exitCode !== null) throw new Error("server didn't start");
+    if (Date.now() > end || server.exitCode !== null) {
+      await handle.stop();
+      throw new Error("server didn't start");
+    }
   }
-  const engine = Number(
-    Bun.spawnSync(["lsof", "-t", `-iTCP:${enginePort}`, "-sTCP:LISTEN"])
-      .stdout.toString()
-      .split("\n")[0],
-  );
-  const handle = {
-    origin,
-    // `--direct`: the clients skip `proxy.ts` and talk to the engine's gateway themselves.
-    engineOrigin: `http://127.0.0.1:${enginePort}`,
-    pid: server.pid,
-    engine,
-    perf,
-    async stop() {
-      // SIGINT lets Bun write the CPU profile on the way out.
-      server.kill(profileDir ? "SIGINT" : "SIGKILL");
-      await Promise.race([server.exited, Bun.sleep(15_000)]);
-      server.kill("SIGKILL");
-      try {
-        if (engine) process.kill(engine, "SIGKILL");
-      } catch {
-        // The engine has already exited.
-      }
-      rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
-      running.splice(running.indexOf(handle), 1);
-    },
-  };
-  running.push(handle);
+  handle.engine = engineChildren(enginePort)[0] ?? 0;
   return handle;
 }
 

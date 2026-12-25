@@ -37,7 +37,7 @@
     "desktop:build": "cd app/desktop && tauri build",
     "helper:once": "bun app/helper/src/main.ts --once",
     "test": "bun test --parallel=${TEST_WORKERS:-4}",
-    "typecheck": "bun check --no-script -p core && bun check --no-script -p server && bun check --no-script -p web && bun check --no-script -p app/helper",
+    "typecheck": "bun check --no-script -p core && bun check --no-script -p server && bun check --no-script -p web && bun check --no-script -p app/helper && bun check --no-script -p scripts",
     "lint": "biome ci . && bun fmt --no-script --check '**/*.{ts,tsx,mjs,json,css}'",
     "fmt": "bun fmt --no-script '**/*.{ts,tsx,mjs,json,css}'",
     "format": "biome check --write . && bun run fmt",
@@ -53,7 +53,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.4.16",
     "@tauri-apps/cli": "^2",
-    "@types/bun": "latest",
+    "@types/bun": "1.5.0",
     "husky": "^9.1.7",
     "playwright": "^1.65.1",
     "typescript": "^5.9.0"
