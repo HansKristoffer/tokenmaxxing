@@ -1,12 +1,10 @@
-/* The prestige tag: crest, title and run level. Colours come from the track as --pt-main / --pt-accent / --pt-glow. */
+/* The prestige tag: crest, title and run level. Colours come from the track as --pt-main / --pt-glow. */
 .prestige-tag {
   --pt-main: #8b5cf6;
-  --pt-accent: #d6dbe6;
   --pt-glow: #c4a8ff;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 0 4px;
   padding: 1px 10px 1px 4px;
   border: 1px solid var(--pt-main);
   border-radius: 999px;

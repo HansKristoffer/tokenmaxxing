@@ -148,7 +148,9 @@ function ShopPage({
                 {n > 0 && <span className="muted"> ×{n}</span>}
               </span>
               <ItemTag item={item} />
-              {item.loot && <span className={`small rarity-text-${item.loot.rarity}`}>{lootLine(item)}</span>}
+              {item.loot && (
+                <span className={`small rarity-text rarity-${item.loot.rarity}`}>{lootLine(item)}</span>
+              )}
               {item.holiday && (
                 <span className="small">
                   {HOLIDAYS[item.holiday].emoji} {HOLIDAYS[item.holiday].name} only, till{" "}

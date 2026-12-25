@@ -45,7 +45,6 @@
 }
 
 .modal .pamphlet-kicker {
-  margin: 0;
   color: var(--accent);
   font: 700 11px / 1.3 var(--font);
   letter-spacing: 1px;
@@ -55,19 +54,12 @@
 .modal .pamphlet h3 {
   margin: 6px 12px;
   color: var(--ink);
-  font:
-    700 26px / 1.15 Georgia,
-    "Times New Roman",
-    serif;
-  text-transform: none;
+  font: 700 26px / 1.15 var(--serif);
 }
 
 .modal .pamphlet-body {
   margin: 0 18px;
-  font:
-    500 14px / 1.45 Georgia,
-    "Times New Roman",
-    serif;
+  font: 500 14px / 1.45 var(--serif);
 }
 
 /* Every model the launch put out: its name and page, and its price. */
@@ -92,10 +84,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font:
-    700 13px / 1.3 Georgia,
-    "Times New Roman",
-    serif;
+  font: 700 13px / 1.3 var(--serif);
 }
 
 .modal .pamphlet-model a {
@@ -144,11 +133,7 @@
 .modal .tombstone h3 {
   margin: 6px 0 2px;
   color: var(--ink);
-  font:
-    700 24px / 1.15 Georgia,
-    "Times New Roman",
-    serif;
-  text-transform: none;
+  font: 700 24px / 1.15 var(--serif);
 }
 
 .modal .tombstone-id {
@@ -158,10 +143,7 @@
 
 .modal .tombstone-dates {
   margin-top: 10px;
-  font:
-    600 14px / 1.4 Georgia,
-    "Times New Roman",
-    serif;
+  font: 600 14px / 1.4 var(--serif);
 }
 
 .modal .tombstone-price {
@@ -174,8 +156,5 @@
   margin-top: 12px;
   padding: 8px 0 10px;
   border-top: 1px dashed rgba(43, 36, 51, 0.35);
-  font:
-    italic 500 14px / 1.4 Georgia,
-    "Times New Roman",
-    serif;
+  font: italic 500 14px / 1.4 var(--serif);
 }

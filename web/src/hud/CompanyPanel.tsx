@@ -48,7 +48,7 @@ export function CompanyPanel() {
         </p>
         <h3>Or ask to join one</h3>
         {me.application && (
-          <p className="applied">
+          <p>
             Waiting for <strong>{me.application.name}</strong> to answer.{" "}
             <button type="button" className="link" onClick={run(() => town.withdraw())}>
               Withdraw

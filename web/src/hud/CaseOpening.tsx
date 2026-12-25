@@ -441,7 +441,7 @@ function RevealAll({ items }: { items: readonly Item[] }) {
   const best = bestOf(items);
   return (
     <div className="cs-reveal-all" role="status">
-      <p className="cs-reveal-all-head">
+      <p>
         You got {items.length} items. Best:{" "}
         <span className="cs-rarity" style={{ color: RARITY_COLOR[best] }}>
           {best}

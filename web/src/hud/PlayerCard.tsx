@@ -331,7 +331,7 @@ function Bio({ userId, initialBio, mine }: { userId: number; initialBio: string 
       </form>
     );
   return (
-    <p className="bio">
+    <p>
       {text && <span className="muted">{text}</span>}{" "}
       {mine && (
         <button type="button" className="link small" onClick={() => setDraft(text ?? "")}>

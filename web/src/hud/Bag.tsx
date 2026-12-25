@@ -451,7 +451,7 @@ function Things(props: {
             {merchName(item)}
             <Numbers copies={copies} item={item.id} />
             {item.loot && (
-              <span className={`small rarity-text-${item.loot.rarity}`}> · {lootLine(item)}</span>
+              <span className={`small rarity-text rarity-${item.loot.rarity}`}> · {lootLine(item)}</span>
             )}
             <ItemTag item={item} />
           </strong>
