@@ -511,7 +511,7 @@ export function RouletteWatch() {
           <History table={table} count={ROULETTE_HISTORY} />
         </div>
         <div className="rl-right">
-          {landed && last && phase !== "spinning" ? (
+          {landed && phase !== "spinning" ? (
             <div className="rl-result" role="status">
               <div className="rl-res-head">
                 <span className={`rl-hist big ${last.color}`}>{last.pocket}</span>

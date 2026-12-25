@@ -27,7 +27,7 @@ import {
 } from "@tokenmaxxing/core/christmas.ts";
 import type { Festive } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { worldWall } from "@tokenmaxxing/core/range.ts";
+import { dayKey, worldWall } from "@tokenmaxxing/core/range.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import {
   BULBS,
@@ -85,10 +85,7 @@ function heartDays(): string[] {
   }
 }
 
-const today = (): string => {
-  const { y, m, d } = worldWall(skyNow());
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-};
+const today = (): string => dayKey(skyNow());
 
 /** The julehjerter the player has hung this Christmas (this year's window): up to eight, one a day. */
 let heartsShown: { year: number; n: number } | null = null;

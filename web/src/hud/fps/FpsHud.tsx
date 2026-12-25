@@ -14,6 +14,7 @@ import { FpsMeter } from "../Graphics.tsx";
 import { useTicker } from "../ui.tsx";
 import { AgentsHud } from "./AgentsHud.tsx";
 import { BreakoutBar, BreakoutOver, BreakoutSoon, lastWords } from "./BreakoutHud.tsx";
+import { clock } from "./clock.ts";
 import { FpsBoard } from "./FpsBoard.tsx";
 import { FpsMenu } from "./FpsMenu.tsx";
 import { useGunPicture } from "./pictures.ts";
@@ -92,11 +93,6 @@ function Edges() {
     </>
   );
 }
-
-const clock = (ms: number): string => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 /** Both sides' kills and what is left of the round, top and centre. */
 function Scores() {

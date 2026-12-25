@@ -403,7 +403,7 @@ const terminal = (kind: "board" | "raid") => (): Terminal => {
     state,
     (g, w, h, s, t) =>
       kind === "board"
-        ? paintLeaderboard(g, w, h, (s.v as BoardRow[]) ?? [], t)
+        ? paintLeaderboard(g, w, h, s.v as BoardRow[], t)
         : paintRaid(g, w, h, s.v as number | null, t),
     { px: 64, frame: INK, lift: 1.2, fps: 2, smooth: false },
   );

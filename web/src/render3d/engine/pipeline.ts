@@ -23,9 +23,10 @@ import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
 import { bindSun, dropBlank, FLAT } from "./flatlit.ts";
 import { type FirstPersonShot, HANDS_LAYER, isEye, type Lens } from "./lens.ts";
-import { type FieldBox, LightField, unbindField } from "./lightfield.ts";
+import { LightField, unbindField } from "./lightfield.ts";
 import { moodOf, type SkyState } from "./lightscript.ts";
 import { Post, type WaterView } from "./post.ts";
+import type { Bounds } from "./rig.ts";
 import { reliefFor, SHADE, setLook } from "./shade.ts";
 import { Steady } from "./steady.ts";
 import { bindSurfaces, dropSurfaces } from "./surfaces.ts";
@@ -310,7 +311,7 @@ function newSplitLight(): THREE.DirectionalLight {
 
 /** What a stage tells the pipeline about its room, on its scene's `userData.room`; a scene without one is a preview. */
 export interface RoomLight {
-  bounds: FieldBox;
+  bounds: Bounds;
   outdoors: boolean;
   /** 0 to 1: how brightly the lamps and windows shine. */
   glow: number;
@@ -1059,7 +1060,7 @@ export class Pipeline {
       hazeFrom: isEye(camera) ? 16 - 13 * fog : mid + 12 - 16 * fog,
       hazeTo: isEye(camera) ? 170 - 130 * fog : mid + 62 - 34 * fog,
       mist: mist && mist.k > 0.01 ? mist : null,
-      field: field ?? null,
+      field,
       gradient: this.gradient,
       skyTop: this.skyTop,
       skyHor: this.skyHor,

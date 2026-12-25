@@ -937,7 +937,7 @@ export class Arena {
     let best = this.spots[0] ?? [0, 0];
     let bestScore = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < SPAWN_TRIES; i++) {
-      const spot = this.spots[Math.floor(this.random() * this.spots.length)];
+      const spot = this.pick(this.spots);
       if (!spot) break;
       let score = this.random() * 4;
       for (const { x, y, z } of threats) {

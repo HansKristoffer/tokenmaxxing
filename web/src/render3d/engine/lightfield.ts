@@ -12,15 +12,8 @@
 import * as THREE from "three";
 import { sceneEpoch } from "../perf/bake.ts";
 import type { NightGlow } from "../town/props.ts";
+import type { Bounds } from "./rig.ts";
 import { NO_BOUNCE, NO_LAMPS, OPEN_SKY, SHADE } from "./shade.ts";
-
-export interface FieldBox {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  height: number;
-}
 
 /** How many directions the sky is looked at from. */
 const SKY_DIRS = 44;
@@ -220,7 +213,7 @@ export class LightField {
   /** Which shape of the room the picture from above (its depth: how high things stand) was drawn of. */
   private topsFor = -1;
 
-  constructor(b: FieldBox, staticLayer: number) {
+  constructor(b: Bounds, staticLayer: number) {
     const w = b.maxX - b.minX;
     const d = b.maxZ - b.minZ;
     this.cell = Math.max(MIN_CELL, Math.max(w, d) / MAX_CELLS);

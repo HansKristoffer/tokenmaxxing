@@ -6,7 +6,7 @@
  */
 import { C } from "../../art/palette.ts";
 import { glass, glow, Model, ticks, tint } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { type Asset, light } from "./furniture.ts";
 
 const RED = "#d8402f";
 const LACQUER = "#23202b";
@@ -321,12 +321,11 @@ const torii = (): Model => {
   return m;
 };
 
-export const NIGHT_ASSETS: readonly { id: string; name: string; w: number; d: number; build: () => Model }[] =
-  [
-    { id: "night-lanterns", name: "Lantern string", w: 2, d: 1, build: lanternString },
-    { id: "night-koi-rug", name: "Koi rug", w: 2, d: 1, build: koiRug },
-    { id: "night-tea-stool", name: "Tea stool", w: 1, d: 1, build: teaStool },
-    { id: "night-ramen-counter", name: "Ramen counter", w: 2, d: 1, build: ramenCounter },
-    { id: "night-claw-machine", name: "Arcade claw machine", w: 1, d: 1, build: clawMachine },
-    { id: "night-torii", name: "Torii gate", w: 3, d: 1, build: torii },
-  ];
+export const NIGHT_ASSETS: readonly Omit<Asset, "price">[] = [
+  { id: "night-lanterns", name: "Lantern string", w: 2, d: 1, build: lanternString },
+  { id: "night-koi-rug", name: "Koi rug", w: 2, d: 1, build: koiRug },
+  { id: "night-tea-stool", name: "Tea stool", w: 1, d: 1, build: teaStool },
+  { id: "night-ramen-counter", name: "Ramen counter", w: 2, d: 1, build: ramenCounter },
+  { id: "night-claw-machine", name: "Arcade claw machine", w: 1, d: 1, build: clawMachine },
+  { id: "night-torii", name: "Torii gate", w: 3, d: 1, build: torii },
+];

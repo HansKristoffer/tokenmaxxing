@@ -12,7 +12,7 @@
  */
 import * as THREE from "three";
 import { glow, Model, type Paint, seeded, ticks, tint } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { type Asset, light } from "./furniture.ts";
 
 export const JUL_RED = "#b8302c";
 export const JUL_CREAM = "#f4ecd8";
@@ -943,7 +943,7 @@ const juleTree = (): Model => {
   return m;
 };
 
-export const JUL_ASSETS: readonly { id: string; name: string; w: number; d: number; build: () => Model }[] = [
+export const JUL_ASSETS: readonly Omit<Asset, "price">[] = [
   { id: "jul-heart-garland", name: "Julehjerte-guirlande", w: 2, d: 1, build: heartGarland },
   { id: "jul-kalenderlys", name: "Kalenderlys", w: 1, d: 1, build: calendarCandle },
   { id: "jul-pebernod-bowl", name: "Pebernødskål", w: 1, d: 1, build: pebernodBowl },

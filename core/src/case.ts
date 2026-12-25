@@ -17,8 +17,8 @@ import type { Rarity } from "./rarity.ts";
 import type { Item } from "./shop.ts";
 
 /**
- * Look indices from here up, in a case slot, are case items. The merchant's editions sit below (100) and the
- * holiday costumes (200).
+ * Look indices from here up to `CASE_BASE` + 99, in a case slot, are the Night Market case's. The other
+ * catalogs have their own ranges.
  */
 export const CASE_BASE = 300;
 

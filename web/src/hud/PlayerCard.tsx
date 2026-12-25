@@ -12,7 +12,7 @@ import {
 } from "@tokenmaxxing/core/milestones.ts";
 import { PRESTIGE_TRACKS, RUN_LEVELS, TOKENS_PER_LEVEL } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
-import { dayKey, type RangeKey } from "@tokenmaxxing/core/range.ts";
+import { dayKey, pad2, type RangeKey } from "@tokenmaxxing/core/range.ts";
 import { ITEMS } from "@tokenmaxxing/core/shop.ts";
 import { BIO_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
 import type { Profile } from "@tokenmaxxing/server/registry";
@@ -368,7 +368,7 @@ function HowYouWork({ p }: { p: Profile }) {
             {h.hours.map((n, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the hour is the identity
               <rect key={i} x={i * 2} y={12 - (n / peak) * 11} width={1.5} height={(n / peak) * 11 + 0.5}>
-                <title>{String(i).padStart(2, "0")}:00</title>
+                <title>{pad2(i)}:00</title>
               </rect>
             ))}
           </svg>

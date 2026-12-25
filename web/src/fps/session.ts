@@ -303,7 +303,7 @@ async function goIn(): Promise<void> {
   const entry: FpsEntry = await openLine().enter(settings.guns, settings.skins);
   lineMode = "play";
   welcome(entry);
-  fps.set({ bossDamage: entry.bossDamage ?? {}, bossHit: null });
+  fps.set({ bossDamage: entry.bossDamage, bossHit: null });
   guns = entry.guns;
   me = new Predictor(solids!, guns);
   outbox = [];

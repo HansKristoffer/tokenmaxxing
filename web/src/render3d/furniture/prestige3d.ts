@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import { glass, glow, Model, seeded, ticks } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { type Asset, light } from "./furniture.ts";
 
 const SILVER = "#d6dbe6";
 const SILVER_DARK = "#8f97ab";
@@ -380,13 +380,7 @@ export function prestigeTrophy3d(rank: number): Model {
 }
 
 /** The trophies as furniture assets, shaped like `NORSE_ASSETS`, for the registry to take up later. */
-export const PRESTIGE_TROPHY_ASSETS: readonly {
-  id: string;
-  name: string;
-  w: number;
-  d: number;
-  build: () => Model;
-}[] = [
+export const PRESTIGE_TROPHY_ASSETS: readonly Omit<Asset, "price">[] = [
   { id: "prestige-trophy-1", name: "Ascendant obelisk", w: 1, d: 1, build: obelisk },
   { id: "prestige-trophy-2", name: "Miniature orrery", w: 2, d: 1, build: orrery },
   { id: "prestige-trophy-3", name: "Contained black hole", w: 1, d: 1, build: blackHole },

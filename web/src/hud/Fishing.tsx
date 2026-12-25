@@ -241,7 +241,6 @@ function TreasureFound({ id }: { id: string }) {
 }
 
 function Journal({ journal, records }: { journal: readonly FishingEntry[]; records: readonly PondRecord[] }) {
-  const meId = world.selfId;
   const have = journal.filter((e) => fishById(e.fish)).length;
   return (
     <>
@@ -252,7 +251,7 @@ function Journal({ journal, records }: { journal: readonly FishingEntry[]; recor
         {FISH.map((f) => {
           const entry = journal.find((e) => e.fish === f.id);
           const medal = entry ? medalOf(entry.count) : null;
-          const held = records.find((r) => r.fish === f.id)?.userId === meId && meId !== null;
+          const held = records.find((r) => r.fish === f.id)?.userId === world.selfId;
           return (
             <li
               key={f.id}

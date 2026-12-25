@@ -6,7 +6,7 @@
  */
 
 import { daysFrom, near } from "./holidays.ts";
-import { worldWall } from "./range.ts";
+import { pad2, worldWall } from "./range.ts";
 
 // MARK: The julekalender
 
@@ -40,8 +40,7 @@ export function doorOn(ms: number): number | null {
 }
 
 /** The date door `n` belongs to in the December `ms` is in (the key a claim is kept under). */
-export const doorDay = (n: number, ms: number): string =>
-  `${worldWall(ms).y}-12-${String(n).padStart(2, "0")}`;
+export const doorDay = (n: number, ms: number): string => `${worldWall(ms).y}-12-${pad2(n)}`;
 
 /** What a gift says, for the calendar and the notice: "🪙 12" or the item's name. */
 export const giftLabel = (g: Gift): string => ("coins" in g ? `🪙 ${g.coins}` : g.name);

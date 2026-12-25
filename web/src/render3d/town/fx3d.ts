@@ -443,7 +443,7 @@ export class Fx {
     this.particles.density = d;
   }
 
-  /** How far the rain and snow spread round the middle. 1 is `REACH` (17 units) each way; wider for a wider view. */
+  /** How far the rain and snow spread round the middle. 1 is `REACH` each way; wider for a wider view. */
   set spread(k: number) {
     this.particles.group.scale.set(k, 1, k);
   }

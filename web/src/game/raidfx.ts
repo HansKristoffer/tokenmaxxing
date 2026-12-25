@@ -1,5 +1,6 @@
 import { countdown } from "@tokenmaxxing/core/format.ts";
 import type { RungBoss } from "@tokenmaxxing/core/raid.ts";
+import { pad2 } from "@tokenmaxxing/core/range.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 
 /**
@@ -106,7 +107,7 @@ export function gateState(r: Pick<Raid, "prelaunch" | "closed"> | null): GateSta
 }
 
 /** "08:00": when a closed week's next ladder opens. */
-export const opensAt = (r: Pick<Raid, "rules">): string => `${String(r.rules.opensHour).padStart(2, "0")}:00`;
+export const opensAt = (r: Pick<Raid, "rules">): string => `${pad2(r.rules.opensHour)}:00`;
 
 /** The words over the gate, or null when there is no raid yet. A shut week reads as shut even when cleared. */
 export function gateText(r: Raid | null, now = Date.now()): string | null {
