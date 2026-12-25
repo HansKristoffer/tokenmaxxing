@@ -14,12 +14,12 @@ import { WARDROBE_OPTIONS } from "./wardrobe.ts";
 
 export type Rarity = "common" | "rare" | "epic" | "legendary";
 
-/** Each rarity's odds on the first lap of the ladder, and how it's shown. */
-export const RARITIES: Record<Rarity, { odds: number; label: string; color: string }> = {
-  common: { odds: 0.4, label: "Common", color: "#7fcf6a" },
-  rare: { odds: 0.2, label: "Rare", color: "#5aa8ff" },
-  epic: { odds: 0.1, label: "Epic", color: "#b57cff" },
-  legendary: { odds: 0.02, label: "Legendary", color: "#ffc93c" },
+/** Each rarity's odds on the first lap of the ladder, how it's shown, and its place from the least rare up (`rank`). */
+export const RARITIES: Record<Rarity, { odds: number; label: string; color: string; rank: number }> = {
+  common: { odds: 0.4, label: "Common", color: "#7fcf6a", rank: 0 },
+  rare: { odds: 0.2, label: "Rare", color: "#5aa8ff", rank: 1 },
+  epic: { odds: 0.1, label: "Epic", color: "#b57cff", rank: 2 },
+  legendary: { odds: 0.02, label: "Legendary", color: "#ffc93c", rank: 3 },
 };
 
 /** What the odds were before `LOOT_ODDS_FROM`: weeks before it keep them, so no past kill drops anything new. */

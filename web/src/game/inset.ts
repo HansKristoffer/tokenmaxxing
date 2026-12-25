@@ -8,7 +8,7 @@
 export const hudInset = { left: 0, top: 0, right: 0, bottom: 0, version: 0 };
 
 const SELECTOR = ".hints, .stats-chip, .corner, .minimap, .chat-dock, .dialog, .raid-box, .games-box";
-/** Panels this close to an edge belong to it. */
+/** The share of an edge its panels must fill for the side to count in full. */
 const FULL_COVER = 0.6;
 
 interface Rect {
@@ -55,7 +55,6 @@ export function computeInsets(
 }
 
 let pending = false;
-let watching = false;
 
 function measure(): void {
   pending = false;
@@ -80,23 +79,18 @@ function schedule(): void {
 
 /** Measures now and again whenever the window resizes or a panel appears, goes or changes size. */
 export function watchHudInsets(): void {
-  if (watching || typeof document === "undefined") return;
-  watching = true;
   addEventListener("resize", schedule);
-  const hud = document.getElementById("hud");
-  if (hud) new MutationObserver(schedule).observe(hud, { childList: true, subtree: true });
-  if (typeof ResizeObserver === "function" && hud) {
-    const ro = new ResizeObserver(schedule);
-    const seen = new WeakSet<Element>();
-    const hook = () => {
-      for (const el of hud.querySelectorAll(SELECTOR)) {
-        if (seen.has(el)) continue;
-        seen.add(el);
-        ro.observe(el);
-      }
-    };
-    new MutationObserver(hook).observe(hud, { childList: true, subtree: true });
-    hook();
-  }
-  schedule();
+  const hud = document.getElementById("hud")!;
+  const sizes = new ResizeObserver(schedule);
+  const seen = new WeakSet<Element>();
+  const hook = () => {
+    for (const el of hud.querySelectorAll(SELECTOR)) {
+      if (seen.has(el)) continue;
+      seen.add(el);
+      sizes.observe(el);
+    }
+    schedule();
+  };
+  new MutationObserver(hook).observe(hud, { childList: true, subtree: true });
+  hook();
 }

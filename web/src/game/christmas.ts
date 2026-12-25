@@ -11,6 +11,7 @@ import {
   eveOn,
   GARLANDS,
   GIFT_TILES,
+  GIFTS_MAX,
   garlandLit,
   giftLine,
   giftsShown,
@@ -45,11 +46,10 @@ import {
 } from "../art/christmas.ts";
 import { C } from "../art/palette.ts";
 import { perObject } from "../art/pixels.ts";
-import { storage } from "../storage.ts";
+import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { festiveInTown } from "./festive.ts";
-import type { Frame } from "./frame.ts";
-import { inView } from "./frame.ts";
+import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { candlesLit } from "./halloween.ts";
 import { skyNow } from "./sky.ts";
@@ -76,14 +76,7 @@ export const blocksChristmas = (x: number, y: number): boolean => christmasNow()
 const HEARTS_KEY = "tokenmaxxing.christmas.hearts";
 
 /** The days (YYYY-MM-DD, world time) the player hung a julehjerte, this year's first. */
-function heartDays(): string[] {
-  try {
-    const v = JSON.parse(storage.getItem(HEARTS_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((d): d is string => typeof d === "string") : [];
-  } catch {
-    return [];
-  }
-}
+const heartDays = (): string[] => readList(HEARTS_KEY);
 
 const today = (): string => dayKey(skyNow());
 
@@ -111,7 +104,7 @@ function hangHeart(): void {
     });
     return;
   }
-  // Only the latest 40 days are kept, so the stored list stays small.
+  // Only the latest ones, so the saved list stays small.
   storage.setItem(HEARTS_KEY, JSON.stringify([...days, t].slice(-40)));
   heartsShown = null;
   const n = ownHearts();
@@ -137,7 +130,7 @@ export function christmasInteract(x: number, y: number): boolean {
       dialog:
         n === 0
           ? "The place under the tree is bare. Give it a day or two."
-          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${8 - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
+          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${GIFTS_MAX - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
     });
     return true;
   }

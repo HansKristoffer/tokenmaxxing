@@ -27,7 +27,7 @@ import {
   WALK_STEP_MS,
   type WorldGame,
 } from "@tokenmaxxing/core/world.ts";
-import { lerp } from "hanzio";
+import { clamp, lerp } from "hanzio";
 import { setMerchCompanies } from "../art/merch.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
@@ -103,9 +103,20 @@ const avatarOf = (v: PlayerView, now: number, warp: boolean): Avatar => ({
 
 export const self = (): Avatar | undefined => world.avatars.get(world.selfId);
 
+/** How near you hear somebody in town call out, in tiles, and how long before they say the next thing. */
+const EARSHOT = 4;
+const CALL_MS = 6000;
+/** What somebody standing at `at` calls out to me now, or null while I am not near. */
+export function callOf(at: { x: number; y: number }, lines: readonly string[], now: number): string | null {
+  const me = self();
+  if (!me || Math.abs(me.x - at.x) + Math.abs(me.y - at.y) > EARSHOT) return null;
+  return lines[Math.floor(now / CALL_MS) % lines.length] ?? null;
+}
+
 const OFFICE_HINT_KEY = "tokenmaxxing.officeHint";
 
-export function loadSnapshot(s: Snapshot): void {
+/** `asked`: when I asked for it (my clock), for one that answers a call. */
+export function loadSnapshot(s: Snapshot, asked = Number.NEGATIVE_INFINITY): void {
   const now = performance.now();
   const changedRoom = s.room !== world.room || world.selfId === 0;
   world.room = s.room;
@@ -145,6 +156,8 @@ export function loadSnapshot(s: Snapshot): void {
     royale: s.royale,
     breakout: s.breakout,
     agentsRunning: s.agents.running,
+    // It was written between my asking and now: a clock that fits is left alone, so a slow line doesn't set it wrong.
+    clockSkew: clamp(hud.get().clockSkew, asked - s.now, Date.now() - s.now),
     weather: s.weather,
     seasonDay: s.seasonDay ?? null,
     festivePin: s.festivePin ?? null,
@@ -241,9 +254,9 @@ export function applyInfo(info: PlayerInfo): void {
 }
 
 /** Starts (or with 0 stops) my own dance on screen at once; the server's `info` confirms it, or puts it back. */
-export function showMyDance(index: number, since = Date.now()): void {
+export function showMyDance(index: number): void {
   const me = world.avatars.get(world.selfId);
-  if (me && me.info.dance !== index) me.info = { ...me.info, dance: index, danceSince: since };
+  if (me && me.info.dance !== index) me.info = { ...me.info, dance: index, danceSince: Date.now() };
   if (hud.get().dancing !== index) hud.set({ dancing: index });
 }
 
@@ -300,7 +313,7 @@ export function advanceRemotes(now: number): void {
     a.facing = facing;
     a.state = state;
     if (Math.abs(x - a.x) + Math.abs(y - a.y) === 1) {
-      const ms = (a.queue.length > 1 ? RUN_STEP_MS : WALK_STEP_MS) * stepPace(a.info.polseUntil, Date.now());
+      const ms = (a.queue.length > 1 ? RUN_STEP_MS : WALK_STEP_MS) * stepPace(a.info.polseUntil, serverNow());
       beginStep(a, x, y, ms);
     } else {
       Object.assign(a, { x, y, from: null });

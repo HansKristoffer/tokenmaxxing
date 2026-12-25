@@ -614,5 +614,5 @@ const iconStats = () => ({
 });
 
 if (storage.getItem("tokenmaxxing.qa") === "1") {
-  (globalThis as unknown as { __tmIcons: unknown }).__tmIcons = { stats: iconStats, request: requestIcon };
+  (globalThis as unknown as { __tmIcons: unknown }).__tmIcons = { stats: iconStats };
 }

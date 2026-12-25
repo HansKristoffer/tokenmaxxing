@@ -1,6 +1,5 @@
 import { auraOf } from "@tokenmaxxing/core/dances.ts";
 import { effectiveDesk } from "@tokenmaxxing/core/desks.ts";
-import { compact } from "@tokenmaxxing/core/format.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { sideways, tilesOf, turnAt, withPieces } from "@tokenmaxxing/core/office.ts";
 import { petOutfit } from "@tokenmaxxing/core/pets.ts";
@@ -113,8 +112,13 @@ import { tremor2d, tremorPhase } from "./tremor.ts";
 import { drawTrophies } from "./trophies.ts";
 import { drawWindmills } from "./windmill.ts";
 import { type Avatar, drawPos, stepping, WARP_MS, world } from "./world.ts";
+import { asleepSign, companySign, TAVERN_SIGN } from "./world-logic.ts";
 
 let lastFrame = performance.now();
+
+/** The chat's height in CSS pixels. Reading it can make the browser lay the page out, so not every frame. */
+let dock = { at: Number.NEGATIVE_INFINITY, height: 0 };
+const DOCK_EVERY_MS = 250;
 
 /** Tiles within which other players' pet names show. */
 const NAME_RANGE = LABEL_FAR;
@@ -161,7 +165,7 @@ function groundOf(map: GameMap): HTMLCanvasElement {
   return canvas;
 }
 
-export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devicePixelRatio || 1): void {
+export function render(canvas: HTMLCanvasElement, now: number, dpr: number): void {
   const g = canvas.getContext("2d")!;
   const w = Math.floor(window.innerWidth * dpr);
   const h = Math.floor(window.innerHeight * dpr);
@@ -182,8 +186,9 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     Math.round(clampCam((focus.x + 0.5) * TILE, viewW, map.x0 * TILE, map.width * TILE) * scale) / scale;
   // The chat sits over the bottom left: let the map scroll up past its last row by the chat's height, so
   // a door in the bottom wall (the Tavern's stairs, the basement's way out) isn't under it.
-  const dock = document.querySelector<HTMLElement>(".chat-dock");
-  const chatPad = dock ? (dock.offsetHeight * dpr) / scale : 0;
+  if (now - dock.at >= DOCK_EVERY_MS)
+    dock = { at: now, height: document.querySelector<HTMLElement>(".chat-dock")?.offsetHeight ?? 0 };
+  const chatPad = (dock.height * dpr) / scale;
   const camY =
     Math.round(clampCam((focus.y + 0.5) * TILE, viewH, map.y0 * TILE, map.height * TILE + chatPad) * scale) /
     scale;
@@ -402,7 +407,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
       },
     });
     const [sx, sy] = toScreen(cx, top);
-    const text = company ? `🏢 ${company.name} · ${compact(company.todayTokens)} today` : "🛏 The Tavern";
+    const text = company ? companySign(company) : TAVERN_SIGN;
     labels.push(() => {
       const y = sy - 6 * dpr;
       const { w, h } = sign(g, sx, y, text, dpr, company !== null, SIGN_TILES * TILE * scale);
@@ -457,7 +462,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   if (world.asleep > 0) {
     const [sx, sy] = toScreen((map.x0 + map.width / 2) * TILE, (map.y0 + 2) * TILE);
     labels.push(() =>
-      pill(g, sx, sy - 2 * dpr, `💤 ${world.asleep} asleep`, dpr, "rgba(43, 36, 51, 0.7)", C.white),
+      pill(g, sx, sy - 2 * dpr, asleepSign(world.asleep), dpr, "rgba(43, 36, 51, 0.7)", C.white),
     );
   }
 
@@ -556,7 +561,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   items.sort((a, b) => a.y - b.y);
   for (const i of items) i.draw();
   if (season && weather) drawLeaves(g, trees, season.look.falling, weather, now);
-  drawGhost(g, map, now, fancyCanvas);
+  drawGhost(g, map, now);
   // The Tavern's fire and candles (and the dark, after sunset): `inn` only.
   lightTavern(f);
   lightKeynote(f);
@@ -742,12 +747,7 @@ function mirror(g: CanvasRenderingContext2D, x: number, w: number): void {
 }
 
 /** The ghost of a piece being moved or placed (`furniture.ts`): its art over the aimed tiles, tinted green where it fits, red where it does not. */
-function drawGhost(
-  g: CanvasRenderingContext2D,
-  map: GameMap,
-  now: number,
-  fancy: (piece: FancyPiece, now: number) => HTMLCanvasElement,
-): void {
+function drawGhost(g: CanvasRenderingContext2D, map: GameMap, now: number): void {
   const mode = ghost.mode;
   const t = ghost.aim;
   const piece = mode && pieceOfDrop({ item: mode.kind === "move" ? mode.drop.item : mode.item });
@@ -761,7 +761,7 @@ function drawGhost(
     g.globalAlpha = 0.6;
     const mirrored = rot === 2 || rot === 3;
     if (mirrored) mirror(g, t.x, sideways(rot) ? 1 : w);
-    g.drawImage(o.fancy ? fancy(o.fancy, now) : o.canvas, t.x * TILE + o.dx, t.y * TILE + o.dy);
+    g.drawImage(o.fancy ? fancyCanvas(o.fancy, now) : o.canvas, t.x * TILE + o.dx, t.y * TILE + o.dy);
     if (mirrored) g.restore();
   }
   // Each tile it covers: along its row, or down its column when it is turned sideways.

@@ -18,7 +18,6 @@ interface Floater {
   el: HTMLElement;
   victim: number;
   at: number;
-  born: number;
   damage: number;
   x: number;
   y: number;
@@ -73,7 +72,6 @@ export function Reticle() {
           el: make("reticle-number"),
           victim: h.victim,
           at: now,
-          born: now,
           damage: 0,
           x: 0,
           y: 0,

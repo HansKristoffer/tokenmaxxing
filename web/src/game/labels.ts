@@ -9,14 +9,12 @@ import { BURST_MS } from "./emoji.ts";
 import { hover, hoverStrength, labelAlpha } from "./near.ts";
 import { polseTag } from "./street.ts";
 import { type Avatar, gameTag, world } from "./world.ts";
+import { CHIPS_MAX, chipTexts } from "./world-logic.ts";
 
 /** Name chips under house signs this frame, in canvas (device) pixels. */
 export const chipHits: { x: number; y: number; w: number; h: number; id: number }[] = [];
 /** Company signs this frame (canvas pixels): a click opens the company's page. */
 export const signHits: { x: number; y: number; w: number; h: number; id: number }[] = [];
-
-/** At most this many names show under a house's sign; the rest are a "+N". */
-const CHIPS_MAX = 4;
 
 export const FONT = "ui-monospace, SFMono-Regular, Menlo, monospace";
 
@@ -68,21 +66,13 @@ function chipRow(g: CanvasRenderingContext2D, people: Peek[], dpr: number) {
   const hit = chipRows.get(people);
   if (hit?.dpr === dpr) return hit;
   g.font = fontsAt(dpr).chip;
-  const texts = people.slice(0, CHIPS_MAX).map((p) => `${stateIcon(p.state)}${p.name} Lv${p.level}`);
-  if (people.length > CHIPS_MAX) texts.push(`+${people.length - CHIPS_MAX}`);
+  const texts = chipTexts(people);
   const pad = 5 * dpr;
   const gap = 3 * dpr;
   const widths = texts.map((t) => g.measureText(t).width + pad * 2);
   const row = { dpr, texts, widths, w: sumBy(widths, (w) => w) + gap * (widths.length - 1), pad, gap };
   chipRows.set(people, row);
   return row;
-}
-
-/** A chip's icon: asleep or at a desk. Someone walking about gets none. */
-function stateIcon(state: Peek["state"]): string {
-  if (state === "away") return "💤 ";
-  if (state === "working") return "💻 ";
-  return "";
 }
 
 /** How wide a house's row of chips is, in canvas pixels. */

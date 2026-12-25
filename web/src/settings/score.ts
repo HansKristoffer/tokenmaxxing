@@ -9,7 +9,6 @@ export interface Signals {
   memory?: number;
   cores?: number;
   mobile: boolean;
-  batteryLow: boolean;
   /** Unplugged and under half: a laptop saving power. */
   powerSaver?: boolean;
   saveData: boolean;
@@ -65,7 +64,6 @@ export function scoreTier(s: Signals): { tier: Tier; reasons: string[] } {
     tier = cap(tier, max);
   };
   if (s.mobile) limit("medium", "mobile");
-  if (s.batteryLow) limit("medium", "low battery");
   if (s.powerSaver) limit("medium", "battery saver");
   if (s.saveData) limit("medium", "data saver");
   if (s.memory !== undefined && s.memory <= 2) limit("low", "2 GB or less memory");

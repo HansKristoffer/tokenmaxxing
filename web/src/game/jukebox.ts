@@ -31,8 +31,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export function audio(): AudioContext | null {
   if (ctx) return ctx;
   const Ctor =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    window.AudioContext ?? (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   ctx = new Ctor();
   master = ctx.createGain();
@@ -115,22 +114,56 @@ export function drum(c: AudioContext, at: number, hit: "k" | "s" | "h", out: Aud
   src.stop(at + len + 0.02);
 }
 
-interface Score {
-  tune: Tune;
-  lead: Map<number, Note>;
-  bass: Map<number, Note>;
-  drums: Map<number, "k" | "s" | "h">;
-}
+const byStep = (list: Note[]) => new Map(list.map((n) => [n.step, n]));
 
-export const byStep = (list: Note[]) => new Map(list.map((n) => [n.step, n]));
-
-function scoreOf(tune: Tune): Score {
-  return {
-    tune,
-    lead: byStep(notes(tune.lead)),
-    bass: byStep(notes(tune.bass)),
-    drums: new Map(drumHits(tune.drums).map((d) => [d.step, d.hit])),
+/**
+ * Keeps a tune's notes queued a little ahead of the audio clock, `loop` steps round, from `elapsed` ms into it.
+ * `endMs` into it, it calls `onEnd` and queues no more; clearing the timer it answers with stops it before.
+ */
+export function playSteps(
+  c: AudioContext,
+  tune: Pick<Tune, "lead" | "bass" | "drums" | "bpm" | "wave">,
+  play: {
+    loop: number;
+    elapsed: number;
+    leadGain: number;
+    bassGain: number;
+    out?: AudioNode;
+    endMs?: number;
+    onEnd?: () => void;
+  },
+): ReturnType<typeof setInterval> {
+  const { loop, leadGain, bassGain, out, endMs = Number.POSITIVE_INFINITY } = play;
+  const leads = byStep(notes(tune.lead));
+  const basses = byStep(notes(tune.bass));
+  const drums = new Map(drumHits(tune.drums).map((d) => [d.step, d.hit]));
+  const stepMs = 30_000 / tune.bpm;
+  const secs = stepMs / 1000;
+  const startedAt = performance.now() - play.elapsed;
+  // The next step to queue: the first one still ahead.
+  let n = Math.ceil(play.elapsed / stepMs);
+  const queue = () => {
+    const elapsed = performance.now() - startedAt;
+    // Asleep (hidden, or no click yet): drop the steps that pass rather than playing them all at once on waking.
+    if (c.state !== "running") {
+      n = Math.max(n, Math.ceil(elapsed / stepMs));
+      return;
+    }
+    while (n * stepMs < elapsed + AHEAD_MS) {
+      if (n * stepMs >= endMs) return play.onEnd?.();
+      const at = c.currentTime + Math.max(0, (n * stepMs - elapsed) / 1000);
+      const i = n % loop;
+      const lead = leads.get(i);
+      const bass = basses.get(i);
+      const hit = drums.get(i);
+      if (lead) tone(c, at, lead.len * secs, lead.hz, tune.wave, leadGain, out);
+      if (bass) tone(c, at, bass.len * secs, bass.hz, "triangle", bassGain, out);
+      if (hit) drum(c, at, hit, out);
+      n++;
+    }
   };
+  queue();
+  return setInterval(queue, EVERY_MS);
 }
 
 let playing: string | null = null;
@@ -155,32 +188,12 @@ export function playJukebox(now: JukeboxNow | null): void {
   if (!now || !tune || !c) return;
   playing = key;
   wakeOnInput(c);
-  const score = scoreOf(tune);
-  const stepMs = 30_000 / tune.bpm;
-  const startedAt = performance.now() - now.elapsed;
-  // The next step to queue: the first one still ahead.
-  let n = Math.ceil(now.elapsed / stepMs);
-  const queue = () => {
-    const elapsed = performance.now() - startedAt;
-    // Asleep (hidden, or no click yet): drop the steps that pass rather than playing them all at once on waking.
-    if (c.state !== "running") {
-      n = Math.max(n, Math.ceil(elapsed / stepMs));
-      return;
-    }
-    while (n * stepMs < elapsed + AHEAD_MS) {
-      if (n * stepMs >= now.ms) return stopJukebox();
-      const at = c.currentTime + Math.max(0, (n * stepMs - elapsed) / 1000);
-      const i = n % STEPS;
-      const secs = stepMs / 1000;
-      const lead = score.lead.get(i);
-      const bass = score.bass.get(i);
-      const hit = score.drums.get(i);
-      if (lead) tone(c, at, lead.len * secs, lead.hz, tune.wave, 0.5);
-      if (bass) tone(c, at, bass.len * secs, bass.hz, "triangle", 0.8);
-      if (hit) drum(c, at, hit);
-      n++;
-    }
-  };
-  queue();
-  timer = setInterval(queue, EVERY_MS);
+  timer = playSteps(c, tune, {
+    loop: STEPS,
+    elapsed: now.elapsed,
+    leadGain: 0.5,
+    bassGain: 0.8,
+    endMs: now.ms,
+    onEnd: stopJukebox,
+  });
 }

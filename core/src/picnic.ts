@@ -19,6 +19,10 @@ export interface Outage {
   since: number;
 }
 
+/** The server's line for the picnic's badge: the web makes a patch of grass sprout on it. */
+export const PICNIC_NOTICE =
+  "🧺 I was there. The outage picnic is on your card now, and 🌱 Touched grass is in your bag for your office.";
+
 /** A component that agents need. Fine-tuning or voice mode going down isn't worth a picnic. */
 const CORE_COMPONENT = /\bAPI\b|claude\.ai|Claude Code|Completions|Responses|Codex/i;
 const OUT = new Set(["partial_outage", "major_outage"]);

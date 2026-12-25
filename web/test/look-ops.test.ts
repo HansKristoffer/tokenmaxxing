@@ -19,7 +19,7 @@ const look: Look = {
 };
 
 test("a look is the same whatever order the server lists it in, and an empty pet name is no name", () => {
-  const reordered = Object.fromEntries(Object.entries(look).reverse()) as unknown as Look;
+  const reordered = Object.fromEntries(Object.entries(look).reverse()) as Look;
   expect(sameLook(reordered, look)).toBe(true);
   expect(sameLook({ ...look, petName: "" }, look)).toBe(true);
   expect(sameLook({ ...look, hair: 4 }, look)).toBe(false);

@@ -1,23 +1,10 @@
-import { compact } from "@tokenmaxxing/core/format.ts";
-import type { Peek, PlayerState } from "@tokenmaxxing/core/world.ts";
+import type { Peek } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { world } from "../../game/world.ts";
+import { asleepSign, CHIPS_MAX, chipTexts, companySign, TAVERN_SIGN } from "../../game/world-logic.ts";
 import { hud } from "../../store.ts";
 import type { Overlay } from "../engine/overlay.ts";
 import type { RoomView, Sign } from "../rooms/rooms.ts";
-
-/** At most this many names show under a house's sign; the rest are a "+N" (as in the 2D game). */
-const CHIPS_MAX = 4;
-
-/** The icon in front of a name on a chip: asleep, or at a desk. */
-const STATE_ICON = {
-  idle: "",
-  sit: "",
-  away: "💤 ",
-  working: "💻 ",
-  playing: "",
-  fps: "",
-} as const satisfies Record<PlayerState, string>;
 
 interface Shown {
   el: HTMLDivElement;
@@ -64,10 +51,10 @@ export class Signs {
   }
 
   private textOf(s: Sign): string | null {
-    if (s.kind === "inn") return "🛏 The Tavern";
+    if (s.kind === "inn") return TAVERN_SIGN;
     if (s.kind === "door" || s.kind === "label") return s.text ?? null;
     const c = world.companies.get(s.companyId ?? -1);
-    return c ? `🏢 ${c.name} · ${compact(c.todayTokens)} today` : null;
+    return c ? companySign(c) : null;
   }
 
   update(view: RoomView, camera: THREE.Camera): void {
@@ -141,18 +128,13 @@ export class Signs {
     if (!e.chips || e.chipsKey !== key) {
       e.chips?.remove();
       const row = this.overlay.make("r3-chips");
-      for (const p of people.slice(0, CHIPS_MAX)) {
+      for (const [i, text] of chipTexts(people).entries()) {
         const chip = document.createElement("div");
         chip.className = "r3-chip";
-        chip.textContent = `${STATE_ICON[p.state]}${p.name} Lv${p.level}`;
-        chip.addEventListener("click", () => hud.set({ panel: { kind: "card", userId: p.id } }));
+        chip.textContent = text;
+        const p = i < CHIPS_MAX ? people[i] : undefined;
+        if (p) chip.addEventListener("click", () => hud.set({ panel: { kind: "card", userId: p.id } }));
         row.append(chip);
-      }
-      if (people.length > CHIPS_MAX) {
-        const more = document.createElement("div");
-        more.className = "r3-chip";
-        more.textContent = `+${people.length - CHIPS_MAX}`;
-        row.append(more);
       }
       e.chips = row;
       e.chipsKey = key;
@@ -169,7 +151,7 @@ export class Signs {
       return;
     }
     this.asleep ??= this.overlay.make("r3-sign");
-    const text = `💤 ${world.asleep} asleep`;
+    const text = asleepSign(world.asleep);
     if (this.asleep.textContent !== text) this.asleep.textContent = text;
     const b = view.bounds;
     this.at.set((b.minX + b.maxX) / 2, 2.4, b.minZ + 2.4);

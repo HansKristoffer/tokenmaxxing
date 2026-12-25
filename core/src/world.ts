@@ -529,6 +529,8 @@ export interface Snapshot {
   breakout: BreakoutNews | null;
   /** Your own agents, on every computer of yours; only you are told. Later news arrives as the `agents` event. */
   agents: AgentsNow;
+  /** The server's clock as it was written: what every time it sends is on. */
+  now: number;
 }
 
 /** A game on show in town: where its table (or arena) is, who's at it, and how it's going. */

@@ -217,8 +217,8 @@ function bake(src: HTMLCanvasElement, ground: boolean, plain: HTMLCanvasElement)
 export function snowLayers(
   src: HTMLCanvasElement,
   amount: number,
-  ground = false,
-  plain = src,
+  ground: boolean,
+  plain: HTMLCanvasElement,
 ): readonly (readonly [HTMLCanvasElement, number])[] {
   // Under 1% is bare ground, and over 99% is all snow: then only one canvas is drawn.
   if (amount < 0.01) return [[src, 1]];

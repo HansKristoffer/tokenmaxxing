@@ -12,6 +12,17 @@ function backing(): Storage | undefined {
   }
 }
 
+/** The list of strings saved under `key`. Nothing saved, or an entry that isn't one, reads as an empty list. */
+export function readList(key: string): string[] {
+  try {
+    const v = JSON.parse(storage.getItem(key) ?? "[]");
+    return Array.isArray(v) ? v.filter((s) => typeof s === "string") : [];
+  } catch {
+    // An entry that does not parse counts as nothing saved.
+    return [];
+  }
+}
+
 export const storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> = {
   getItem(key) {
     try {

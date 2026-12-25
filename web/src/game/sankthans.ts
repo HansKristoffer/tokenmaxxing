@@ -10,18 +10,13 @@ import { hud } from "../store.ts";
 import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { sendHeks } from "./midsommer.ts";
-import { skyNow } from "./sky.ts";
+import { perMinute, skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
 
-/** The bonfire now, in town: asked once a second (it changes on the minute). */
-let shown = { second: Number.NaN, state: null as ReturnType<typeof bonfireAt> };
-export function bonfireNow(): ReturnType<typeof bonfireAt> {
-  if (world.room !== "town") return null;
-  const second = Math.floor(skyNow() / 1000);
-  if (second !== shown.second) shown = { second, state: bonfireAt(skyNow()) };
-  return shown.state;
-}
+const bonfire = perMinute(bonfireAt);
+/** The bonfire now, in town. */
+export const bonfireNow = () => (world.room === "town" ? bonfire() : null);
 
 const left = () => BONFIRE.x * TILE;
 const top = () => (BONFIRE.y + 1) * TILE - PILE_PX.h;

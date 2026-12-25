@@ -3,10 +3,11 @@
  * fighters go by while you walk the town. It keeps the line to the `arena` actor, steps you ahead of its word
  * (`predict.ts`) and fills in what the renderer, the sounds and the HUD draw from (`live.ts`, `store.ts`).
  */
+import { RESPAWN_MS } from "@tokenmaxxing/core/fps/arena.ts";
 import { straysOf } from "@tokenmaxxing/core/fps/arms.ts";
 import { eyeOf, ticksOf } from "@tokenmaxxing/core/fps/body.ts";
 import type { Breakout } from "@tokenmaxxing/core/fps/breakout.ts";
-import { castFoe } from "@tokenmaxxing/core/fps/breakout.ts";
+import { shootFoe } from "@tokenmaxxing/core/fps/breakout.ts";
 import { aimOf, type Command, PITCH_MAX } from "@tokenmaxxing/core/fps/fighter.ts";
 import { FREE_GUNS, GUN_IDS, GUNS, type GunId, type Loadout } from "@tokenmaxxing/core/fps/guns.ts";
 import { hatchOf, isAtHatch } from "@tokenmaxxing/core/fps/hatch.ts";
@@ -31,6 +32,7 @@ import type { BoardRow, FpsEntry, FpsTown, FpsWelcome } from "@tokenmaxxing/serv
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
 import { type ArenaConn, openArena, refreshMe } from "../net.ts";
+import { approach, turnToward } from "../render3d/people/motion.ts";
 import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import { Foes } from "./foes.ts";
@@ -51,6 +53,8 @@ const SEND_EVERY = 3;
 const SEND_IDLE = 9;
 /** The picture widens a little at a run. */
 const RUN_WIDER = 1.05;
+/** Dead, how slowly the picture turns to whoever did it (`approach`). */
+const TURN_TO_MS = 325;
 /** The feed shows a line this long, and so many. */
 export const FEED_MS = 6000;
 const FEED_MOST = 5;
@@ -106,7 +110,6 @@ const newHands = (): Hands => ({
   drawn: 1,
   reload: null,
   aim: 0,
-  firedAt: -1e9,
   shots: 0,
   speed: 0,
   onGround: true,
@@ -518,7 +521,7 @@ function onKill(k: KillNews): void {
     // Everyone still at it, and you were the last to go of the rest.
     place: isRoyale() && royale ? royale.alive : null,
     watching: k.killer,
-    backAt: performance.now() + 3000,
+    backAt: performance.now() + RESPAWN_MS,
     killedBy: k,
   });
   sounds.died();
@@ -574,7 +577,6 @@ export function fpsFrame(now: number): boolean {
       sounds.shot(shot.gun, muzzleOf(shot), false);
       if (shot.id === live.through) {
         hands.shots++;
-        hands.firedAt = now;
       }
     }
   }
@@ -587,7 +589,7 @@ export function fpsFrame(now: number): boolean {
   if (pace.push(dt, now)) graphics.setRuntime({ scaleMul: pace.scale });
   if (mode === "play") play(now, dt);
   else overShoulder(now, dt);
-  sounds.listen(live.eye, live.yaw, others.ghosts, live.through, now);
+  sounds.listen(live.eye, live.yaw, others.ghosts, live.through, dt);
   return true;
 }
 
@@ -651,7 +653,6 @@ function play(now: number, dt: number): void {
     if (done.shot) {
       mustSend = true;
       hands.shots++;
-      hands.firedAt = now;
       fired(from, aim, straysOf(done.shot, cmd.seq), done.shot.gun);
     }
   }
@@ -671,7 +672,7 @@ function play(now: number, dt: number): void {
   if (!p.alive || fell) {
     lookingOn = !p.alive && isRoyale() && (!fell || now - fell.at > FALL_FOR_MS);
     if (lookingOn) overShoulder(now, dt);
-    else lying(now);
+    else lying(now, dt);
     return;
   }
   lookingOn = false;
@@ -765,7 +766,7 @@ function fired(
       if (hit) [at, met] = [hit.at, "person"];
     }
     for (const f of foes.foes.values()) {
-      const hit = f.act === "fall" ? null : castFoe(ray, f, at);
+      const hit = shootFoe(ray, f, at);
       if (hit) [at, met] = [hit.at, "person"];
     }
     ends.push({ x: from.x + dx * at, y: from.y + dy * at, z: from.z + dz * at, met });
@@ -789,7 +790,7 @@ function foeOf(k: KillNews | null): { x: number; y: number; z: number } | undefi
 }
 
 /** Dead: the picture sinks to the ground and turns to whoever did it. */
-function lying(now: number): void {
+function lying(now: number, dt: number): void {
   if (!fell) return;
   live.hands = null;
   live.scoped = false;
@@ -800,12 +801,9 @@ function lying(now: number): void {
   const killer = by?.killer == null ? foeOf(by) : others.ghosts.get(by.killer);
   if (killer) {
     const [dx, dz] = [killer.x - fell.x, killer.z - fell.z];
-    let turn = (Math.atan2(dx, dz) - fell.yaw) % (Math.PI * 2);
-    if (turn > Math.PI) turn -= Math.PI * 2;
-    else if (turn < -Math.PI) turn += Math.PI * 2;
-    fell.yaw += turn * 0.05;
+    fell.yaw = turnToward(fell.yaw, Math.atan2(dx, dz), dt, TURN_TO_MS);
     const up = Math.atan2(killer.y + 0.8 - live.eye.y, Math.hypot(dx, dz));
-    fell.pitch += (up - fell.pitch) * 0.05;
+    fell.pitch = approach(fell.pitch, up, dt, TURN_TO_MS);
   }
   live.eye.x = fell.x;
   live.eye.y = fell.y + (0.42 - fell.y) * sink;

@@ -3,8 +3,8 @@
  * moment ago, which is the latest that is known for sure. How long ago that moment is follows the line: as little as
  * keeps anybody on the move from standing still for want of word.
  */
-import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { Seen, SeenShot, Tick } from "@tokenmaxxing/core/fps/wire.ts";
+import { approach } from "../render3d/people/motion.ts";
 
 /** Where somebody was, kept: over a second of it. */
 const KEPT = 40;
@@ -19,21 +19,10 @@ const FORGET_MS = 9000;
 const STILL = 0.01;
 /** Further than this between two ticks nobody ran: they came back to life, or were put somewhere. */
 const JUMPED = 2.2;
+/** How slowly ducking and speed ease to what the server says (`approach`). */
+const EASE_MS = 39;
 
-export interface Ghost {
-  id: number;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-  duck: number;
-  gun: GunId;
-  aiming: boolean;
-  onGround: boolean;
-  sprinting: boolean;
-  reloading: boolean;
-  shielded: boolean;
+export interface Ghost extends Omit<Seen, "age"> {
   /** Tiles a second over the ground, for the legs, and which way relative to where they look. */
   speed: number;
   heading: number;
@@ -137,7 +126,8 @@ export class Others {
   update(now: number, gone?: (ghost: Ghost) => void): ReadonlyMap<number, Ghost> {
     // As far behind as the line asks for, but got to slowly: a jump in time is a jump in everybody.
     const want = Math.min(MOST_BEHIND, Math.max(LEAST_BEHIND, this.wait + SPARE_MS));
-    const most = Math.min(100, now - this.updatedAt) * 0.08;
+    const dt = now - this.updatedAt;
+    const most = Math.min(100, dt) * 0.08;
     this.updatedAt = now;
     this.shown += Math.min(most, Math.max(-most, want - this.shown));
     const at = this.shownAt(now);
@@ -156,7 +146,7 @@ export class Others {
       const a = past[i]!;
       // They come back a moment from now.
       if (a.t > at && !ghost) continue;
-      this.place(a, past[i + 1], at, ghost);
+      this.place(a, past[i + 1], at, dt, ghost);
     }
     return this.ghosts;
   }
@@ -166,6 +156,7 @@ export class Others {
     { t, seen: p }: Track["past"][number],
     b: Track["past"][number] | undefined,
     at: number,
+    dt: number,
     old: Ghost | undefined,
   ): void {
     const q = b?.seen ?? p;
@@ -176,7 +167,7 @@ export class Others {
     const f = jumped || !b ? 0 : Math.min(1, Math.max(0, (at - t) / span));
     const speed = jumped ? 0 : (far / span) * 1000;
     const smooth = (was: number | undefined, is: number) =>
-      was === undefined ? is : was + (is - was) * 0.35;
+      was === undefined ? is : approach(was, is, dt, EASE_MS);
     const yaw = turnTo(p.yaw, q.yaw, f);
     const next: Ghost = {
       ...p,

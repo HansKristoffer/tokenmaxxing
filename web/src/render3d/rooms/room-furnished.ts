@@ -5,11 +5,11 @@ import { COMPANY_FURNITURE, FURNITURE, pieceOf, sideways, turnAt } from "@tokenm
 import { ownerOfOffice, type RoomId } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
+import { earnedBy } from "../../game/trophy-shelf.ts";
 import { DUNGEON_ASSETS, trophyShelf } from "../dungeon/dungeon3d.ts";
 import { applyDecor } from "../furniture/decor3d.ts";
 import type { Asset } from "../furniture/furniture.ts";
 import { furnitureAsset } from "../furniture/furniture3d.ts";
-import { earnedBy } from "../furniture/trophies3d.ts";
 import { canvasTexture, Model, painted, seeded, tint, withTicks } from "../kit/kit.ts";
 import { PETS_ASSETS } from "../pets/pets3d.ts";
 import { DeskSetups } from "./desk-setups.ts";

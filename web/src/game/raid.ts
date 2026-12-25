@@ -10,8 +10,7 @@
 import { compact, countdown } from "@tokenmaxxing/core/format.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { type RungBoss, seatFor } from "@tokenmaxxing/core/raid.ts";
-import type { Raiders } from "@tokenmaxxing/core/world.ts";
-import { TILE } from "@tokenmaxxing/core/world.ts";
+import { type Raiders, TILE } from "@tokenmaxxing/core/world.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import { clamp, sortBy } from "hanzio";
 import { BOSS_SIZE, bossSilhouette, bossSprite, trophySprite } from "../art/bosses.ts";
@@ -24,7 +23,20 @@ import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, FONT, nearPill, pill, sign } from "./labels.ts";
-import { gateText, hpLeft, minionRate, minionsOf, raidEvents, raiderRate, weekOverText } from "./raidfx.ts";
+import {
+  arc,
+  BANNER_S,
+  FALL_S,
+  gateText,
+  hpLeft,
+  minionRate,
+  minionsOf,
+  owedShots,
+  raidEvents,
+  raiderRate,
+  resting,
+  weekOverText,
+} from "./raidfx.ts";
 import { world } from "./world.ts";
 
 const HURT_MS = 450;
@@ -41,9 +53,9 @@ const MAX_SPARKS = 160;
 const MISSILE_MS = 750;
 const SPARK_MS = 320;
 /** A kill: the boss slumps and fades, then the next rung's drops onto the dais under a banner. */
-const FALL_MS = 2200;
+const FALL_MS = FALL_S * 1000;
 const ARRIVE_MS = 700;
-const BANNER_MS = 3500;
+const BANNER_MS = BANNER_S * 1000;
 /** The next rung's banner fades out over its last 600 ms. */
 const BANNER_FADE_MS = 600;
 /** The launch: the gate's boards burst off. */
@@ -86,7 +98,7 @@ const SEATS = [...map.find("r")].sort((a, b) => distanceToBoss(a) - distanceToBo
 const SEAT_BAND = 10;
 const TORCHES = map.find("j");
 /** This week's kills hang on the back wall, either side of the boss, between the torches. */
-const PLAQUES = [4, 5, 6, 7, 19, 20, 21, 22].map((x) => [x, 1] as const);
+export const PLAQUE_X = [4, 5, 6, 7, 19, 20, 21, 22];
 
 interface Missile {
   x0: number;
@@ -225,7 +237,7 @@ export function drawRaid(f: Frame): void {
     return;
   }
   // The week is over, or its ladder is cleared: nobody fires till the next gate opens.
-  const down = r?.closed === true || r?.cleared === true;
+  const down = !!r && resting(r);
 
   for (const [x, y] of TORCHES) {
     // A flickering glow over each flame.
@@ -243,6 +255,7 @@ export function drawRaid(f: Frame): void {
     });
   }
 
+  const sitting = [...world.avatars.values()].filter((a) => a.state === "sit");
   for (const p of dungeon.raiders?.top ?? []) {
     const seat = SEATS[dungeon.seats.get(p.id) ?? -1];
     if (!seat) continue;
@@ -261,9 +274,7 @@ export function drawRaid(f: Frame): void {
       },
     });
     const typing = Math.floor(now / 180 + p.id) % 2 === 0 ? 1 : 0;
-    const occupied = [...world.avatars.values()].some(
-      (a) => a.state === "sit" && (a.info.id === p.id || (a.x === seat[0] && a.y === seat[1])),
-    );
+    const occupied = sitting.some((a) => a.info.id === p.id || (a.x === seat[0] && a.y === seat[1]));
     if (!occupied) {
       items.push({
         y: py + TILE - 0.5,
@@ -340,11 +351,10 @@ function shoot(
   minion: boolean,
 ) {
   if (rate <= 0) return false;
-  let owed = (fx.owed.get(key) ?? Math.random()) + (rate * dt) / 1000;
+  const { owed, shots } = owedShots(fx.owed.get(key) ?? Math.random(), rate, dt);
+  fx.owed.set(key, owed);
   let fired = false;
-  while (owed >= 1) {
-    owed -= 1;
-    if (fx.missiles.length >= MAX_MISSILES) continue;
+  for (let i = 0; i < shots && fx.missiles.length < MAX_MISSILES; i++) {
     const x1 = TARGET.x + (Math.random() - 0.5) * BOSS_W * 0.6;
     const y1 = TARGET.y + (Math.random() - 0.5) * BOSS_W * 0.5;
     const lift = 30 + Math.random() * 40;
@@ -361,7 +371,6 @@ function shoot(
     });
     fired = true;
   }
-  fx.owed.set(key, owed);
   return fired;
 }
 
@@ -374,15 +383,11 @@ function spark(x: number, y: number, now: number, color: string, n: number, ms =
   }
 }
 
-/** Where a missile is `t` of the way along its arc. */
-const alongX = (m: Missile, t: number) => {
-  const u = 1 - t;
-  return u * u * m.x0 + 2 * u * t * m.cx + t * t * m.x1;
-};
-const alongY = (m: Missile, t: number) => {
-  const u = 1 - t;
-  return u * u * m.y0 + 2 * u * t * m.cy + t * t * m.y1;
-};
+/** Where a missile is `t` of the way along its arc, on whole pixels. */
+const along = (m: Missile, t: number): [number, number] => [
+  Math.round(arc(m.x0, m.cx, m.x1, t)),
+  Math.round(arc(m.y0, m.cy, m.y1, t)),
+];
 
 /** Missiles and sparks, over everything else in the room. */
 function drawShots({ g, items, now }: Frame): void {
@@ -404,14 +409,13 @@ function drawShots({ g, items, now }: Frame): void {
         const glow = m.minion ? "#9dff8a" : "#b98cff";
         // A short trail, then the bolt: a bright core in a glow.
         for (let k = 3; k >= 1; k--) {
-          const tk = Math.max(0, t - k * 0.035);
+          const [tx, ty] = along(m, Math.max(0, t - k * 0.035));
           g.globalAlpha = 0.5 - k * 0.12;
           g.fillStyle = glow;
-          g.fillRect(Math.round(alongX(m, tk)) - 1, Math.round(alongY(m, tk)) - 1, 2, 2);
+          g.fillRect(tx - 1, ty - 1, 2, 2);
         }
         g.globalAlpha = 1;
-        const bx = Math.round(alongX(m, t));
-        const by = Math.round(alongY(m, t));
+        const [bx, by] = along(m, t);
         // A little star: a plus of glow round a white heart (a dot for a minion's).
         g.fillStyle = glow;
         if (m.minion) g.fillRect(bx - 1, by - 1, 2, 2);
@@ -553,9 +557,9 @@ function drawBoss(f: Frame, r: Raid): void {
 
 /** This week's kills on the back wall: a gold-framed plaque of each boss, its rung under it. */
 function drawPlaques({ g, items, labels, toScreen, dpr }: Frame, r: Raid): void {
-  const kills = r.kills.slice(-PLAQUES.length);
+  const kills = r.kills.slice(-PLAQUE_X.length);
   kills.forEach((k, i) => {
-    const [tx, ty] = PLAQUES[i]!;
+    const [tx, ty] = [PLAQUE_X[i]!, 1];
     const x = tx * TILE + 1;
     const y = ty * TILE + 1;
     items.push({
@@ -607,7 +611,7 @@ function drawGate(f: Frame, r: Raid) {
   });
 }
 
-/** Where the gate's sprite is drawn (24×28, from game/objects' `gate`), in world pixels. */
+/** Where the gate's sprite is drawn (24×28, `gate` in art/objects.ts), in world pixels. */
 const gateBox = (gx: number, gy: number) => ({ x: gx * TILE - 4, y: gy * TILE + TILE - 28 });
 
 /**

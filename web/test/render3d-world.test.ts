@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
 import type { PinView } from "@tokenmaxxing/core/collection.ts";
-import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
+import { COP_CHASE_MS, SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
 import { lineup } from "@tokenmaxxing/core/merchant.ts";
+import { PICNIC_NOTICE } from "@tokenmaxxing/core/picnic.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
+import { earnedBy, noteShelf, signature, sigOf, watchShelf } from "../src/game/trophy-shelf.ts";
 import {
   burstCap,
-  CHASE_MS,
   CopWatch,
   chipsOf,
   crossed,
@@ -18,7 +19,6 @@ import {
   tavernDim,
   tossLanded,
 } from "../src/game/world-logic.ts";
-import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
 import { countMeshes } from "./support.ts";
 
 test("the cop's siren starts with his pull-over line and goes out a minute later", () => {
@@ -27,7 +27,7 @@ test("the cop's siren starts with his pull-over line and goes out a minute later
   expect(w.read(`${SIREN} @dax pull over!`, 2000)).toEqual({ siren: true, writing: false });
   // The line is gone from his bubble: the chase goes on.
   expect(w.read("", 30_000).siren).toBe(true);
-  expect(w.read("", 2000 + CHASE_MS + 1).siren).toBe(false);
+  expect(w.read("", 2000 + COP_CHASE_MS + 1).siren).toBe(false);
 });
 
 test("writing the ticket keeps the siren on and shows the pad, and ends the chase clock", () => {
@@ -62,11 +62,7 @@ test("street signs and the snail's finish", () => {
 });
 
 test("the picnic's grass notice", () => {
-  expect(
-    isGrassNotice(
-      "🧺 I was there. The outage picnic is on your card now, and 🌱 Touched grass is in your bag for your office.",
-    ),
-  ).toBe(true);
+  expect(isGrassNotice(PICNIC_NOTICE)).toBe(true);
   expect(isGrassNotice("Someone's already there.")).toBe(false);
   expect(isGrassNotice(undefined)).toBe(false);
 });
@@ -116,12 +112,9 @@ test("showcase pins become a tag's badge and trophy chips", () => {
 
 test("showcases are asked one at a time, slowly, never for bots, and kept", async () => {
   const asked: number[] = [];
-  const cache = new ShowcaseCache({
-    every: 1000,
-    fetch: async (id) => {
-      asked.push(id);
-      return id === 9 ? Promise.reject(new Error("no")) : [pin("badge", "badge:streak", "silver")];
-    },
+  const cache = new ShowcaseCache(async (id) => {
+    asked.push(id);
+    return id === 9 ? Promise.reject(new Error("no")) : [pin("badge", "badge:streak", "silver")];
   });
   expect(cache.want(-3, 0)).toBeNull();
   const first = cache.want(5, 0);
@@ -170,6 +163,9 @@ test("a trophy shelf is asked for once a minute and its signature follows what i
   expect(refresh).not.toBeNull();
   await refresh;
   expect(calls).toBe(2);
+  // The trophies panel asked too: its answer is on the shelf at once.
+  noteShelf(77, [{ id: "3am" }, { id: "streak" }]);
+  expect(signature(77)).toBe("3am,streak");
 });
 
 test("bunting is two meshes whatever its length", async () => {

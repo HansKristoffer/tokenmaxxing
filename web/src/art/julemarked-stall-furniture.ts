@@ -4,6 +4,7 @@
  * three-quarter view and ink outlines, in the market's wool-and-paper reds. Three hang on the wall (one tile
  * tall), two stand on the floor.
  */
+import { heart } from "./christmas.ts";
 import type { FancyPiece } from "./furniture-fancy.ts";
 import { C } from "./palette.ts";
 import { box, type Pen } from "./pixels.ts";
@@ -120,14 +121,6 @@ function tier(p: Pen, cx: number, top: number, h: number, half: number, fill: st
     p.rect(cx - w, top + i, w * 2 + 1, 1, fill);
     p.px(cx - w, top + i, edge);
   }
-}
-
-/** A woven paper heart, 3x3: top bumps, a row, a point. */
-function heart(p: Pen, x: number, y: number, color: string): void {
-  p.px(x, y, color);
-  p.px(x + 2, y, color);
-  p.rect(x, y + 1, 3, 1, color);
-  p.px(x + 1, y + 2, color);
 }
 
 function bordtree(p: Pen, frame: number): void {

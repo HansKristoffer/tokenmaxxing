@@ -12,14 +12,11 @@ import type { Ghost } from "./others.ts";
 import { BANK, type SoundName } from "./sound-bank.ts";
 import { fps } from "./store.ts";
 
+/** Where on the map a sound is; how high up makes no difference to it. */
 interface Place {
   x: number;
-  y: number;
   z: number;
 }
-/** Something that stands on the ground. */
-type Ground = { x: number; z: number };
-const up = ({ x, z }: Ground): Place => ({ x, y: 1, z });
 /** Tiles at which a sound is half as loud: a shot carries, a step does not. */
 const SHOT_HALF = 16;
 const STEP_HALF = 3.2;
@@ -161,15 +158,14 @@ export const sounds = {
     yaw: number,
     ghosts: ReadonlyMap<number, Ghost>,
     through: number | null,
-    _now: number,
+    dtMs: number,
   ): void {
     Object.assign(ear, { x: eye.x, z: eye.z, yaw });
     for (const id of strides.keys()) if (!ghosts.has(id)) strides.delete(id);
     for (const g of ghosts.values()) {
       if (g.id === world.selfId && fps.get().mode === "play") continue;
       if (!g.onGround || g.speed < CREEP) continue;
-      // A frame is a sixtieth of a second, near enough for feet.
-      const gone = (strides.get(g.id) ?? 0) + g.speed / 60;
+      const gone = (strides.get(g.id) ?? 0) + (g.speed * dtMs) / 1000;
       strides.set(g.id, gone % STEP_LONG);
       if (gone < STEP_LONG) continue;
       const isMe = g.id === through;
@@ -240,13 +236,13 @@ export const sounds = {
   },
 
   // A breakout: what its boss and its robots do, from where they are.
-  roar: (at: Ground, rate = 1): void => playSound("roar", { gain: 1, rate, at: up(at), half: 26 }),
-  slam: (at: Ground): void => playSound("slam", { gain: 1, at: up(at), half: 20 }),
-  stomp: (at: Ground, gain: number): void => playSound("stomp", { gain, at: up(at), half: 11 }),
-  volley: (at: Ground): void => playSound("volley", { gain: 0.8, at: up(at), half: 14 }),
-  blaster: (at: Ground): void => playSound("blaster", { gain: 0.35, at: up(at), half: 7, vary: 0.1 }),
-  blink: (at: Ground): void => playSound("blink", { gain: 0.8, at: up(at), half: 18 }),
-  scrap: (at: Ground): void => playSound("scrap", { gain: 0.6, at: up(at), half: 8 }),
+  roar: (at: Place, rate = 1): void => playSound("roar", { gain: 1, rate, at, half: 26 }),
+  slam: (at: Place): void => playSound("slam", { gain: 1, at, half: 20 }),
+  stomp: (at: Place, gain: number): void => playSound("stomp", { gain, at, half: 11 }),
+  volley: (at: Place): void => playSound("volley", { gain: 0.8, at, half: 14 }),
+  blaster: (at: Place): void => playSound("blaster", { gain: 0.35, at, half: 7, vary: 0.1 }),
+  blink: (at: Place): void => playSound("blink", { gain: 0.8, at, half: 18 }),
+  scrap: (at: Place): void => playSound("scrap", { gain: 0.6, at, half: 8 }),
   pop: (at: Place, isBig: boolean): void =>
     playSound("pop", { gain: isBig ? 0.55 : 0.25, rate: isBig ? 0.8 : 1.4, at, half: 6, vary: 0.1 }),
   fanfare: (): void => playSound("fanfare", { gain: 0.55, vary: 0 }),

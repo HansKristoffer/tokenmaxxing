@@ -871,7 +871,6 @@ export class Post {
   private downs: THREE.WebGLRenderTarget[] = [];
   private ups: THREE.WebGLRenderTarget[] = [];
   private bloomKey = "";
-  passes = 0;
 
   /** `firstPerson`: for a perspective camera. */
   constructor(private readonly firstPerson = false) {
@@ -979,7 +978,6 @@ export class Post {
   private draw(r: THREE.WebGLRenderer, quad: Quad, to: THREE.WebGLRenderTarget | null): void {
     r.setRenderTarget(to);
     r.render(quad, this.camera);
-    this.passes++;
   }
 
   private drawAo(r: THREE.WebGLRenderer, f: PostFrame, span: number): THREE.Texture | null {
@@ -1080,7 +1078,6 @@ export class Post {
 
   /** Runs the passes and draws the frame to `to` (the screen, by default). */
   render(r: THREE.WebGLRenderer, f: PostFrame, to: THREE.WebGLRenderTarget | null = null): void {
-    this.passes = 0;
     const c = f.camera;
     // In first person depth is the distance itself, and `span` the furthest there is.
     const span = this.firstPerson ? c.far : c.far - c.near;

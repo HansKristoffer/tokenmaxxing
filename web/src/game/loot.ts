@@ -11,7 +11,7 @@ import { C } from "../art/palette.ts";
 import type { Frame } from "./frame.ts";
 import { FONT, pill } from "./labels.ts";
 import { deskOf, TARGET } from "./raid.ts";
-import { LOOT_DELAY_S, LOOT_FLY_S, LOOT_LAND_S, LOOT_POP_S, LOOT_STAGGER_S } from "./raidfx.ts";
+import { arc, LOOT_DELAY_S, LOOT_FLY_S, LOOT_LAND_S, LOOT_POP_S, LOOT_STAGGER_S } from "./raidfx.ts";
 import { world } from "./world.ts";
 
 const DELAY_MS = LOOT_DELAY_S * 1000;
@@ -39,8 +39,7 @@ const fx: {
   big: { news: LootNews; rarity: Rarity; at: number } | null;
 } = { flying: [], big: null };
 
-const rarityOf = (item: string): Rarity => lootById(item)?.rarity ?? "common";
-const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
+export const rarityOf = (item: string): Rarity => lootById(item)?.rarity ?? "common";
 
 const listeners = new Set<(news: readonly LootNews[]) => void>();
 /** Calls `fn` with every batch of drops (the 3D dungeon's); returns the way to stop. */
@@ -53,7 +52,7 @@ export function onLoot(fn: (news: readonly LootNews[]) => void): () => void {
 export function noteLoot(news: readonly LootNews[]): void {
   for (const fn of listeners) fn(news);
   const now = performance.now();
-  const sorted = sortBy(news, { by: (n) => RANK[rarityOf(n.item)], order: "desc" });
+  const sorted = sortBy(news, { by: (n) => RARITIES[rarityOf(n.item)].rank, order: "desc" });
   const room = MAX_FLYING - fx.flying.length;
   sorted.slice(0, Math.max(0, room)).forEach((n, i) => {
     // Pops alternate sides and spread out, so they do not stack on one spot.
@@ -68,11 +67,12 @@ export function noteLoot(news: readonly LootNews[]): void {
     });
   });
   const best = sorted[0];
-  if (best && RANK[rarityOf(best.item)] >= RANK.epic)
+  if (best && RARITIES[rarityOf(best.item)].rank >= RARITIES.epic.rank)
     fx.big = { news: best, rarity: rarityOf(best.item), at: now + DELAY_MS };
 }
 
-const ease = (t: number) => 1 - (1 - t) ** 3;
+/** Quick at first, then slowing to a stop. */
+export const ease = (t: number): number => 1 - (1 - t) ** 3;
 
 /** The flying loot (dungeon only) and the big-drop flash and banner (anywhere), for this frame. */
 export function drawLoot(frame: Frame): void {
@@ -110,8 +110,8 @@ function drawOne({ g, items, labels, toScreen, now, dpr }: Frame, f: Flying): vo
     const u = ease((t - POP_MS) / FLY_MS);
     const cx = (top.x + to.x) / 2;
     const cy = Math.min(top.y, to.y) - 40;
-    x = (1 - u) ** 2 * top.x + 2 * (1 - u) * u * cx + u * u * to.x;
-    y = (1 - u) ** 2 * top.y + 2 * (1 - u) * u * cy + u * u * to.y;
+    x = arc(top.x, cx, to.x, u);
+    y = arc(top.y, cy, to.y, u);
     scale = 1.2 - 0.3 * u;
   } else {
     x = to.x;
@@ -120,7 +120,7 @@ function drawOne({ g, items, labels, toScreen, now, dpr }: Frame, f: Flying): vo
   }
   const landed = t >= POP_MS + FLY_MS;
   const fade = landed ? 1 - (t - POP_MS - FLY_MS) / LAND_MS : 1;
-  const rank = RANK[f.rarity];
+  const { rank } = RARITIES[f.rarity];
   items.push({
     y: Number.POSITIVE_INFINITY,
     draw: () => {

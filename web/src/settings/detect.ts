@@ -38,8 +38,6 @@ if (typeof navigator !== "undefined") {
   );
 }
 
-/** Unplugged and under 20%. */
-const lowBattery = (): boolean => !!battery && !battery.charging && battery.level < 0.2;
 /** Unplugged with under half left. */
 const powerSaver = (): boolean => !!battery && !battery.charging && battery.level < 0.5;
 
@@ -51,7 +49,6 @@ function collectSignals(benchMs: number | null = null): Signals {
     memory: nav.deviceMemory,
     cores: nav.hardwareConcurrency,
     mobile: /Android|iPhone|iPad|iPod|Mobile/i.test(nav.userAgent),
-    batteryLow: lowBattery(),
     powerSaver: powerSaver(),
     saveData: nav.connection?.saveData === true,
     desktopApp: "__TAURI__" in window,

@@ -43,7 +43,7 @@ interface Canvasish {
 }
 
 function atlasableCommon(t: THREE.Texture | null | undefined): t is THREE.Texture {
-  const isVideo = (t as unknown as { isVideoTexture?: boolean } | null | undefined)?.isVideoTexture;
+  const isVideo = (t as { isVideoTexture?: boolean } | null | undefined)?.isVideoTexture;
   if (!t?.isTexture || t.userData.animated || isVideo) return false;
   const img = t.image as Canvasish | null;
   if (!img || typeof img.getContext !== "function" || !(img.width > 0) || !(img.height > 0)) return false;

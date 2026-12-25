@@ -86,6 +86,12 @@ test("a long stable run steps back up, but only in Auto", () => {
   expect(run(g, STABLE_MS + 5000, 1000, 16.7).steps[0]).toMatchObject({ kind: "up", tier: "high" });
 });
 
+test("Auto never climbs to Ultra", () => {
+  const g = new Governor("high", 1, 0);
+  expect(run(g, 0, STABLE_MS * 2, 16.7).steps).toEqual([]);
+  expect(g.tier).toBe("high");
+});
+
 test("it restores the scale before going up a tier", () => {
   const g = new Governor("high", 0.75, 0);
   expect(run(g, 0, STABLE_MS + 2000, 16.7).steps[0]).toMatchObject({ kind: "scale", scaleMul: 0.875 });

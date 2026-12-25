@@ -231,7 +231,7 @@ interface Runtime {
   governed: Tier | null;
   /** Detection's first guess, before the benchmark has run. */
   quick: Tier | null;
-  /** The governor's share of the render scale, 1 down to 0.5. */
+  /** The share of the render scale left: 1, down to the governor's `MIN_SCALE` or, in the shooter, the pacer's `LEAST_SCALE`. */
   scaleMul: number;
   /** Set when 3D failed to start or died: the game stays on 2D until reload. */
   failed3d: string | null;
@@ -249,17 +249,9 @@ export interface GraphicsState extends Saved {
 
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
-export function createGraphics(storage?: Storage, prefersReducedMotion = () => false) {
-  const read = (): Saved => {
-    try {
-      return parseSaved(storage?.getItem(GRAPHICS_KEY) ?? null);
-    } catch {
-      // Blocked storage reads as nothing saved, so the defaults apply for this session.
-      return parseSaved(null);
-    }
-  };
+export function createGraphics(storage: Storage, prefersReducedMotion = () => false) {
   let state: GraphicsState = {
-    ...read(),
+    ...parseSaved(storage.getItem(GRAPHICS_KEY)),
     runtime: { governed: null, quick: null, scaleMul: 1, failed3d: null, toast: null, shooter: false },
   };
   const listeners = new Set<() => void>();
@@ -267,12 +259,8 @@ export function createGraphics(storage?: Storage, prefersReducedMotion = () => f
   const set = (patch: Partial<GraphicsState>, persist = true) => {
     state = { ...state, ...patch };
     if (persist) {
-      try {
-        const { choice, overrides, meter, detected } = state;
-        storage?.setItem(GRAPHICS_KEY, JSON.stringify({ v: VERSION, choice, overrides, meter, detected }));
-      } catch {
-        // Blocked or full storage: the settings still hold for this session.
-      }
+      const { choice, overrides, meter, detected } = state;
+      storage.setItem(GRAPHICS_KEY, JSON.stringify({ v: VERSION, choice, overrides, meter, detected }));
     }
     for (const l of listeners) l();
   };

@@ -43,6 +43,20 @@ const orb = (over: Partial<SeenOrb> = {}): SeenOrb => ({
 });
 
 describe("a breakout's foes", () => {
+  test("ease their pace by the clock, whatever the screen's rate", () => {
+    const after = (fps: number) => {
+      const foes = new Foes();
+      foes.hear(tick(1000, [boss()]), open);
+      foes.update(1000, 1000, 0, 0, none, () => {});
+      foes.hear(tick(2000, [boss({ x: 11.5 })]), open);
+      for (let i = 1; i <= fps / 10; i++)
+        foes.update(1000 + (i * 1000) / fps, 1100, 0, (i * 1000) / fps, none, () => {});
+      return foes.foes.get(1)!.speed;
+    };
+    expect(after(60)).toBeGreaterThan(0.5);
+    expect(after(240)).toBeCloseTo(after(30));
+  });
+
   test("stand between where they were at two ticks, and are gone once a tick is without them", () => {
     const foes = new Foes();
     foes.hear(tick(1000, [boss()]), open);

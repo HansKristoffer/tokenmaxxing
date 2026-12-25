@@ -27,7 +27,7 @@ const BAMBOO = "#d2b55a";
 const BAMBOO_DARK = "#a8873a";
 
 /** A flat shape (a sail, a pennant) extruded a little, in `color`, standing in the x-y plane. */
-function cutout(
+export function cutout(
   m: Model,
   pts: [number, number][],
   depth: number,

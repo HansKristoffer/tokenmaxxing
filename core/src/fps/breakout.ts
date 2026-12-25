@@ -190,6 +190,26 @@ export function castFoe(
   return best;
 }
 
+/** Whether a ray starts within the foe's trunk. */
+function isInside(ray: Ray, foe: { kind: FoeKind; x: number; z: number }): boolean {
+  const trunk = shapeOf(foe.kind).posts[0]!;
+  return Math.hypot(ray.x - foe.x, ray.z - foe.z) < trunk.r && ray.y >= trunk.y0 && ray.y <= trunk.y1;
+}
+
+/**
+ * Where a shot along `ray` hits a foe standing at (x, z), within `limit`: the server's word and the shooter's own
+ * picture of it. Nothing hits one that is down or going in at its gate.
+ */
+export function shootFoe(
+  ray: Ray,
+  foe: { kind: FoeKind; act: FoeAct; x: number; z: number },
+  limit: number,
+): { at: number; head: boolean } | null {
+  if (foe.act === "fall" || foe.act === "home") return null;
+  // From inside it (nothing keeps one out) there is no missing it.
+  return isInside(ray, foe) ? { at: 0, head: false } : castFoe(ray, foe, limit);
+}
+
 // MARK: Over the line
 
 export type FoeKind = "boss" | "minion";

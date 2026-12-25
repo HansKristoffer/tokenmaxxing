@@ -5,8 +5,7 @@
  * the server decides. The 3D barrel is `render3d/town/barrel3d.ts`, from the same state.
  */
 import { BARREL, barrelUp, cracks, HITS, isBarrel } from "@tokenmaxxing/core/fastelavn.ts";
-import type { Facing, StepResult } from "@tokenmaxxing/core/world.ts";
-import { TILE } from "@tokenmaxxing/core/world.ts";
+import { type Facing, type StepResult, TILE } from "@tokenmaxxing/core/world.ts";
 import { BARREL_AT, barrelSprite, brokenSprite, FRAME_PX, frameSprite } from "../art/fastelavn.ts";
 import { conn } from "../net.ts";
 import { hud } from "../store.ts";

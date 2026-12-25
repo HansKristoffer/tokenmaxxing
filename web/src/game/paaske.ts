@@ -38,11 +38,11 @@ import {
   TREE_PX,
   treeSprite,
 } from "../art/paaske.ts";
-import { storage } from "../storage.ts";
+import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
-import { skyNow } from "./sky.ts";
+import { perMinute, skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
 
@@ -74,15 +74,8 @@ export function paaskeLayout(): Layout {
 }
 
 const eggsKey = (day: string) => `paaske-eggs:${day}`;
-const chickKey = () => `paaske-chick:${worldWall(skyNow()).y}`;
-
-function read(day: string): Set<string> {
-  try {
-    return new Set(JSON.parse(storage.getItem(eggsKey(day)) ?? "[]") as string[]);
-  } catch {
-    return new Set();
-  }
-}
+const yearNow = perMinute((at) => worldWall(at).y);
+const chickKey = (year: number) => `paaske-chick:${year}`;
 
 interface Hunt {
   found: number;
@@ -101,7 +94,7 @@ export function onHunt(fn: () => void): () => void {
 /** The eggs found today, from the browser's storage (cached by day). */
 let foundCache: { day: string; set: Set<string> } | null = null;
 function found(day: string): Set<string> {
-  if (foundCache?.day !== day) foundCache = { day, set: read(day) };
+  if (foundCache?.day !== day) foundCache = { day, set: new Set(readList(eggsKey(day))) };
   return foundCache.set;
 }
 
@@ -119,8 +112,13 @@ export function huntNow(): Hunt {
   return { found: n, total: l.eggs.length || EGGS_PER_DAY, done: l.eggs.length > 0 && n >= l.eggs.length };
 }
 
+let chickCache: { year: number; follows: boolean } | null = null;
 /** Whether the chick is following this player: all of one day's eggs found, any day of this year's Påske. */
-export const hasChick = (): boolean => storage.getItem(chickKey()) === "1";
+export function hasChick(): boolean {
+  const year = yearNow();
+  if (chickCache?.year !== year) chickCache = { year, follows: storage.getItem(chickKey(year)) === "1" };
+  return chickCache.follows;
+}
 
 let last = { x: Number.NaN, y: Number.NaN };
 /** Called every frame by both renderers: standing on an egg picks it up. */
@@ -138,7 +136,9 @@ export function paaskeTick(): void {
   const h = huntNow();
   let text = `🥚 A painted egg! ${h.found} / ${h.total} today`;
   if (h.done) {
-    storage.setItem(chickKey(), "1");
+    const year = yearNow();
+    storage.setItem(chickKey(year), "1");
+    chickCache = { year, follows: true };
     text = "🐥 All eight eggs found! A little chick follows you now";
   }
   hud.set({ notice: { text, at: Date.now() } });

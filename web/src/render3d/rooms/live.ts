@@ -1,11 +1,12 @@
 import { GAMES } from "@tokenmaxxing/core/games/index.ts";
-import { LEFT_PLATES, plaqueOf, plateText, REGULARS_TOP, tabLine } from "@tokenmaxxing/core/regulars.ts";
+import { plaqueRows, tabLine } from "@tokenmaxxing/core/regulars.ts";
 import { isLanParty, specialOn } from "@tokenmaxxing/core/tavern.ts";
 import { roundName } from "@tokenmaxxing/core/tournament.ts";
 import { TUNES } from "@tokenmaxxing/core/tunes.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import { FEED_ROWS, feed } from "../../game/basement.ts";
 import { clockFaces } from "../../game/clocks.ts";
+import { playerName } from "../../game/games.ts";
 import { hpLeft } from "../../game/raidfx.ts";
 import { askRegulars, regularsBoard } from "../../game/regulars.ts";
 import { skyNow } from "../../game/sky.ts";
@@ -84,15 +85,7 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
     }
 
     for (const [i, plaque] of plaques.entries()) {
-      if (!plaque) continue;
-      const first = i === 0 ? 1 : LEFT_PLATES + 1;
-      const lastRank = i === 0 ? LEFT_PLATES : REGULARS_TOP;
-      const names: string[] = [];
-      for (let rank = first; rank <= lastRank; rank++) {
-        const row = rows.find((q) => q.rank === rank && plaqueOf(q.rank) === i);
-        names.push(row ? plateText(row) : "");
-      }
-      setPlaque(plaque, names);
+      if (plaque) setPlaque(plaque, plaqueRows(rows, i));
     }
   });
   const paintSpecial = watch<string>((s) => {
@@ -124,14 +117,6 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
   };
 }
 
-const nameOf = (id: number): string => {
-  const lobbyPlayer = hud
-    .get()
-    .lobby?.matches.flatMap((m) => m.players)
-    .find((p) => p.userId === id);
-  return lobbyPlayer?.name ?? world.avatars.get(id)?.info.name ?? "?";
-};
-
 function matchRow(game: WorldGame): MatchRow {
   const def = GAMES[game.game];
   const endsInMin = game.endsAt ? Math.max(0, Math.ceil((game.endsAt - Date.now()) / 60_000)) : null;
@@ -140,7 +125,7 @@ function matchRow(game: WorldGame): MatchRow {
     emoji: def.emoji,
     name: def.name,
     headline: game.headline,
-    players: game.players.map(nameOf),
+    players: game.players.map(playerName),
     watchers: game.watchers,
     endsInMin,
   };

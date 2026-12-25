@@ -17,7 +17,7 @@ function searchApi(all: ReturnType<typeof pr>[], calls: URL[]) {
     const from = (since ? all.filter((p) => p.created_at >= since) : all).slice(0, 1000);
     const page = Number(url.searchParams.get("page"));
     return Response.json({ items: from.slice((page - 1) * 100, page * 100) });
-  }) as unknown as typeof fetch;
+  }) as typeof fetch;
 }
 
 test("pages past the 1000-result search cap and never sends the URL", async () => {
@@ -50,7 +50,7 @@ test("a rate limit keeps what was fetched and resumes from it", async () => {
   const search = searchApi(all, []);
   let n = 0;
   const limited = (async (url: string) =>
-    ++n > 2 ? new Response("", { status: 403 }) : search(url)) as unknown as typeof fetch;
+    ++n > 2 ? new Response("", { status: 403 }) : search(url)) as typeof fetch;
   const r = await fetchPullRequests(me, null, limited);
   expect(r.events).toHaveLength(200);
   expect(r.since).toBe(all[199]!.created_at);

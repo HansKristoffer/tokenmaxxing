@@ -1,5 +1,4 @@
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
-import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
 import { AURA_X, AURA_Y, auraFrame, HALO_LIFT, petCrown } from "../art/aura.ts";
 import { CA_X, CA_Y, caseAuraFrame } from "../art/case-aura.ts";
 import { petwearRank, petwearRise, prestigePetwear, wornAtNeck } from "../art/prestige-petwear.ts";
@@ -14,7 +13,7 @@ export function drawAura(g: CanvasRenderingContext2D, a: Avatar, x: number, y: n
 }
 
 /** The pet accessory of their prestige (`petwearRank`), or 0. */
-const petwearOf = (a: Avatar): number => petwearRank((a.info as { prestige?: PrestigeBadge }).prestige);
+const petwearOf = (a: Avatar): number => petwearRank(a.info.prestige);
 
 /** Rows the pet accessory reaches above the pet's top row, for the cull to leave room (`petwearRise`). */
 export const petRise = (a: Avatar): number => {
@@ -39,7 +38,6 @@ export function drawPetCrown(
   const worn =
     rank && prestigePetwear(rank, a.info.look.pet, left, hop, now, petHatRows(a.info.look.petwear));
   if (worn) g.drawImage(worn[0], x + worn[1], y + worn[2]);
-  // A worn accessory stands in for the crown, unless it sits at the neck.
   const standsInForCrown = Boolean(worn) && !wornAtNeck(rank);
   const crown = !standsInForCrown && a.info.level >= LEGENDARY_LEVEL && petCrown(a.info.look.pet, left, hop);
   if (crown) g.drawImage(crown[0], x + crown[1], y + crown[2]);

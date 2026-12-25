@@ -1,7 +1,7 @@
 import { COP_ID } from "@tokenmaxxing/core/cop.ts";
 import { auraOf } from "@tokenmaxxing/core/dances.ts";
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
-import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
 import { SNEEZE_MS } from "@tokenmaxxing/core/sky.ts";
 import { hasPolse } from "@tokenmaxxing/core/street.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
@@ -26,6 +26,7 @@ import {
   type Avatar as GameAvatar,
   gamesOf,
   gameTag,
+  serverNow,
   stepping,
   WARP_MS,
   world,
@@ -202,9 +203,9 @@ export class Entities {
   private readonly v = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   /** Showcase pins of those near me, for the chips on their name tags (asked a few at a time). */
-  private readonly showcase = new ShowcaseCache({
-    fetch: (id) => town.profile(id, "today").then((p) => p.showcase ?? []),
-  });
+  private readonly showcase = new ShowcaseCache((id) =>
+    town.profile(id, "today").then((p) => p.showcase ?? []),
+  );
 
   constructor(private readonly overlay: Overlay) {
     this.group.name = "entities";
@@ -659,7 +660,7 @@ export class Entities {
       return;
     }
     const legendary = a.info.level >= LEGENDARY_LEVEL;
-    const prestigeWear = petwearRank((a.info as { prestige?: PrestigeBadge }).prestige);
+    const prestigeWear = petwearRank(a.info.prestige);
     const sig =
       r.pet && !r.changed
         ? r.pet.sig
@@ -822,7 +823,7 @@ export class Entities {
       r.bubble.style.opacity =
         said.left < BUBBLE_FADE_MS ? String(Math.max(0, said.left / BUBBLE_FADE_MS)) : "1";
     } else r.bubble.style.display = "none";
-    show(r.pills.polse, hasPolse(info.polseUntil, Date.now()) ? "🌭" : null);
+    show(r.pills.polse, hasPolse(info.polseUntil, serverNow()) ? "🌭" : null);
     show(r.pills.battle, this.fights.has(info.id) ? "⚔️ Aura battle" : null);
     show(r.pills.game, gameTag(info.id));
     show(r.pills.work, a.state === "working" ? `💻 ×${Math.max(1, info.liveAgents)}` : null);

@@ -1,18 +1,19 @@
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, countdown } from "@tokenmaxxing/core/format.ts";
-import type { LootNews } from "@tokenmaxxing/core/loot.ts";
-import { lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
+import { type LootNews, lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { canSit } from "@tokenmaxxing/core/raid.ts";
 import type { Raiders } from "@tokenmaxxing/core/world.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import * as THREE from "three";
-import { onLoot } from "../../game/loot.ts";
-import { raidersNow, seatTile } from "../../game/raid.ts";
+import { ease, onLoot, rarityOf } from "../../game/loot.ts";
+import { PLAQUE_X, raidersNow, seatTile } from "../../game/raid.ts";
 import {
   arc,
+  BANNER_S,
   beamWidth,
   type Caps,
+  FALL_S,
   hpLeft,
   LOOT_DELAY_S,
   LOOT_FLY_S,
@@ -54,8 +55,6 @@ import { Minions } from "./minions.ts";
 const BOSS_Y = 0.28;
 /** Where the boss's middle is, above its feet. */
 const BOSS_MID = 0.95;
-const FALL_S = 2.2;
-const BANNER_S = 3.5;
 const HIT_COLOUR = new THREE.Color("#e0b3ff");
 const MINION_COLOUR = new THREE.Color("#9dff8a");
 const PET_COLOUR = new THREE.Color("#ffc46b");
@@ -121,12 +120,7 @@ interface Flight {
   label: string;
 }
 
-const RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
-const ease = (k: number): number => 1 - (1 - k) ** 3;
-
 const LAPTOP_MAX = 64;
-/** This week's kills hang on the back wall, either side of the boss, between the torches. */
-const PLAQUE_X = [4, 5, 6, 7, 19, 20, 21, 22];
 
 export class DungeonLive {
   readonly group = new THREE.Group();
@@ -647,18 +641,21 @@ export class DungeonLive {
   // MARK: Loot
 
   private noteLoot(news: readonly LootNews[]): void {
-    const sorted = [...news].sort((a, b) => RANK[rarityOf(b.item)] - RANK[rarityOf(a.item)]);
+    const sorted = [...news].sort(
+      (a, b) => RARITIES[rarityOf(b.item)].rank - RARITIES[rarityOf(a.item)].rank,
+    );
     // The queue holds 16 items: a drop beyond that is not shown.
     const room = 16 - this.lootQueue.length;
     sorted.slice(0, Math.max(0, room)).forEach((n, i) => {
       const rarity = rarityOf(n.item);
-      const colour = new THREE.Color(RARITIES[rarity].color);
+      const { color, rank } = RARITIES[rarity];
+      const colour = new THREE.Color(color);
       const root = new THREE.Group();
       root.visible = false;
       const made = withTicks(() => lootModel(n.item));
       const model = made.value;
       if (model) root.add(model);
-      const w = beamWidth(RANK[rarity]);
+      const w = beamWidth(rank);
       const beam = new THREE.Mesh(
         new THREE.BoxGeometry(w * 2, 1, w * 2),
         new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.35, depthWrite: false }),
@@ -709,7 +706,7 @@ export class DungeonLive {
       const start = this.bossAt;
       f.to ??= this.deskOf(f.news.userId) ?? new THREE.Vector3(start.x + f.dx * 2, 0.5, start.z + 3.5);
       const top = this.tmp.set(start.x + f.dx, BOSS_Y + 1.8, start.z);
-      const rank = RANK[f.rarity];
+      const { rank } = RARITIES[f.rarity];
       const root = f.root;
       root.visible = true;
       let scale = 1;
@@ -975,5 +972,3 @@ export class DungeonLive {
     disposeObject(this.group);
   }
 }
-
-const rarityOf = (item: string): Rarity => lootById(item)?.rarity ?? "common";

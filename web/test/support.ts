@@ -50,7 +50,7 @@ export const recorder = (w: number, h: number) => {
         bad.push(`${x},${y} ${rw}x${rh}`);
     },
   };
-  return { pen: new Pen(g as unknown as CanvasRenderingContext2D), bad, painted: () => painted, colors };
+  return { pen: new Pen(g as CanvasRenderingContext2D), bad, painted: () => painted, colors };
 };
 
 /** How many meshes `o` holds, hidden ones included. */
@@ -129,4 +129,4 @@ export const layerAt = (toWorld: LayerCtx["toWorld"], map: GameMap = MAPS.town):
 
 /** A frame `t` seconds in, for a layer's `update`, with the player at `me` (world x, z) or away. */
 export const frameAt = (t: number, me: [number, number] | null = null): LiveFrame =>
-  ({ t, now: t * 1000, dt: 0.016, me, calm: false, density: 1 }) as unknown as LiveFrame;
+  ({ t, now: t * 1000, dt: 0.016, me, calm: false, density: 1 }) as LiveFrame;
