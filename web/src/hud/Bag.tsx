@@ -1,6 +1,6 @@
 import { editionLabel } from "@tokenmaxxing/core/merchant.ts";
 import { cleanPetName, PET_NAME_MAX, PET_VARIANTS, petLooks, petOutfit } from "@tokenmaxxing/core/pets.ts";
-import { FREE_OUTFITS, type Item, itemById, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
+import { coinsForTokens, FREE_OUTFITS, type Item, itemById, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
 import { shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
 import { LOOK_OPTIONS, type Look, pieceOfDrop, STYLE_NAMES } from "@tokenmaxxing/core/world.ts";
 import type { BagRow, Copy, Wallet } from "@tokenmaxxing/server/registry";
@@ -8,7 +8,6 @@ import { omit } from "hanzio";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { variantArt } from "../art/pet-variants/index.ts";
 import { PET_H, PET_W, petFrame } from "../art/pets.ts";
-import { errorText } from "../errors.ts";
 import { startPlace } from "../game/furniture.ts";
 import { world } from "../game/world.ts";
 import { conn, refreshMe, refreshWallet, town } from "../net.ts";
@@ -45,16 +44,13 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   const wallet = useHud((s) => s.wallet);
   const notice = useHud((s) => s.notice);
   const bag = wallet?.bag;
-  const [failed, setFailed] = useState<string | null>(null);
+  const { error: failed } = useLoad(refreshWallet, []);
   const [tab, setTab] = useState<BagTab>(wanted ?? "you");
   // What's being tried on, and the name typed: null while it's still what's saved.
   const [draft, setDraft] = useState<Look | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [petName, setPetName] = useState<string | null>(null);
   const { error, run } = useRun();
-  useEffect(() => {
-    void refreshWallet().catch((e) => setFailed(errorText(e)));
-  }, []);
   // Merchant editions' numbers (`Merchant.tsx`), again when a trade settles (a notice) or the bag changes.
   const { data: copies } = useLoad(() => town.copies(), [wallet, notice]);
   useEffect(() => {
@@ -565,16 +561,16 @@ function Items(props: { items: Item[]; look: Look; tryOn: (l: Look) => void; tog
   });
 }
 
-/** Where to find one for a slot you hold none of. */
-function More({ slot }: { slot: Item["slot"] }) {
+/** Where to find one for a slot you hold none of; with an `icon`, one of the hints under the bag. */
+function More({ slot, icon }: { slot: Item["slot"]; icon?: string }) {
   const shop = shopForSlot(slot);
   const noun = SLOT_NOUN[slot] ?? slot;
   return shop ? (
     <TakeMeThere
       shop={shop}
-      className="link small"
+      className={icon ? "" : "link small"}
       title={buyHint(slot, noun) ?? undefined}
-      label={`Find ${noun} ›`}
+      label={icon ? `${icon} ${noun.charAt(0).toUpperCase()}${noun.slice(1)}` : `Find ${noun} ›`}
     />
   ) : null;
 }
@@ -602,21 +598,9 @@ function ShopHints({ missing }: { missing: readonly (typeof HINT_SLOTS)[number][
   return (
     <p className="bag-more muted small">
       Find more:
-      {missing.map((slot) => {
-        const shop = shopForSlot(slot);
-        const noun = SLOT_NOUN[slot] ?? slot;
-        return (
-          shop && (
-            <TakeMeThere
-              key={slot}
-              shop={shop}
-              className=""
-              title={buyHint(slot, noun) ?? undefined}
-              label={`${HINT_ICON[slot]} ${noun.charAt(0).toUpperCase()}${noun.slice(1)}`}
-            />
-          )
-        );
-      })}
+      {missing.map((slot) => (
+        <More key={slot} slot={slot} icon={HINT_ICON[slot]} />
+      ))}
     </p>
   );
 }
@@ -625,7 +609,7 @@ function ShopHints({ missing }: { missing: readonly (typeof HINT_SLOTS)[number][
 function Earned({ wallet }: { wallet: Wallet }) {
   return (
     <span
-      title={`Every day you earn √(tokens ÷ 1M) coins: 100M tokens is 10, 1B is 31. Finish a day 1st, 2nd or 3rd for ${PODIUM_COINS.join(", ")} more.`}
+      title={`Every day your tokens pay coins: 100M tokens is ${coinsForTokens(100e6)}, 1B is ${coinsForTokens(1e9)}. Finish a day 1st, 2nd or 3rd for ${PODIUM_COINS.join(", ")} more.`}
     >
       <strong>{coins(wallet.balance)}</strong> <span className="muted small">+{wallet.today} today</span>
     </span>

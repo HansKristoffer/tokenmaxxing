@@ -105,7 +105,7 @@ export function Collection() {
   return (
     <Modal title={title} wide>
       <p className="muted">
-        {have} of {of}. Each badge tier and trophy pays coins, once.{" "}
+        {have} of {of}. Badge tiers and most trophies pay coins, once.{" "}
         <button type="button" className="link" onClick={() => hud.set({ panel: { kind: "hallOfFame" } })}>
           🏆 Hall of Fame
         </button>
@@ -121,7 +121,7 @@ export function Collection() {
                 <strong>{e.name}</strong>
                 <span className="muted small">{s.tier ? (s.line ?? e.how) : e.how}</span>
                 {s.bar && (
-                  <span className="badge-bar" title={s.bar.text}>
+                  <span className="badge-bar">
                     <i
                       style={{
                         width: `${s.bar.frac * 100}%`,
