@@ -130,7 +130,7 @@ function hiddenAbove(o: THREE.Object3D, root: THREE.Object3D): boolean {
 
 function bakeable(m: THREE.Mesh, literal = false): boolean {
   const mat = m.material;
-  if (Array.isArray(mat) || (mat as THREE.Material).userData.dynamic) return false;
+  if (Array.isArray(mat) || mat.userData.dynamic) return false;
   if ((m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return false;
   if (m.renderOrder !== 0 || m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return false;
   const g = m.geometry;

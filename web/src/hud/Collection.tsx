@@ -92,7 +92,7 @@ function Icon({ e, tier }: { e: CatalogEntry; tier: number }) {
   if (e.kind === "trophy") return <AwardIcon trophy={key} name={e.name} earned={tier > 0} />;
   if (e.kind === "title") return <span className="entry-emoji">🏅</span>;
   const def = BADGES.find((x) => x.id === key)!;
-  return <AwardIcon name={e.name} frame={frameOf(Math.max(tier, 1), def.tiers.length)} emoji={def.emoji} />;
+  return <AwardIcon name={e.name} frame={frameOf(tier, def.tiers.length)} emoji={def.emoji} />;
 }
 
 /** Everything there is to earn, with what you have in colour and the rest greyed out, and how to get it. */

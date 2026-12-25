@@ -209,7 +209,7 @@ export function rouletteTable3d(): RouletteModel {
   const histPlane = table.plane(0.62, 0.13, histMat, [0.75, feltTop + 0.1, -0.82]);
   histPlane.rotation.x = -0.4;
   const drawHistory = (history: readonly number[]) => {
-    const g = (histTex.image as HTMLCanvasElement).getContext("2d")!;
+    const g = histTex.image.getContext("2d")!;
     g.clearRect(0, 0, 96, 20);
     g.fillStyle = "#2a1c1c";
     g.fillRect(0, 0, 96, 20);
@@ -310,7 +310,7 @@ export function rouletteTable3d(): RouletteModel {
   const IDLE = 0.35;
 
   const drawLabel = (text: string, fill: string) => {
-    const g = (numTex.image as HTMLCanvasElement).getContext("2d")!;
+    const g = numTex.image.getContext("2d")!;
     g.clearRect(0, 0, 64, 64);
     g.fillStyle = "#f2efe0";
     g.beginPath();

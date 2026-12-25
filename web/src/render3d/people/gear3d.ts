@@ -267,7 +267,7 @@ class Dress implements Gear {
       const torso = vpart(chest, [0, 0, 0]);
       const body: BodyCtx = {
         body: torso,
-        arms: a.arms as [Model, Model],
+        arms: a.arms,
         main: this.outfit[0],
         dark: this.outfit[1],
         pants: this.pants,

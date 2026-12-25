@@ -35,7 +35,7 @@ export function panel(
   m.plane(w, h, lit ? glow("#fff", tex) : painted(tex), [0, lift + (h + 0.12) / 2, 0.045]);
   m.redraw = (d) => {
     // `canvasTexture` makes the canvas behind the texture, so it always has a 2D context.
-    const g = (tex.image as HTMLCanvasElement).getContext("2d")!;
+    const g = tex.image.getContext("2d")!;
     g.clearRect(0, 0, cw, ch);
     d(g, cw, ch);
     tex.needsUpdate = true;

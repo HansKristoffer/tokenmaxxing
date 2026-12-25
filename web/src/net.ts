@@ -311,8 +311,6 @@ export async function refreshWallet(): Promise<void> {
   hud.set((s) => ({ wallet: same(s.wallet, wallet) }));
 }
 
-export const prestigeState = (): Promise<PrestigeView> => town.prestigeState();
-
 /** Starts the next run, then reloads me and my wallet (the tag, and the new run's first coins). */
 export async function takePrestige(): Promise<PrestigeView> {
   const view = await town.takePrestige();

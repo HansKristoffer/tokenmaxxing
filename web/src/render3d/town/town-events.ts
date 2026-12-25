@@ -375,7 +375,7 @@ export class TownEvents {
     const free = this.coins.find((c) => c.at < 0 || this.clock - c.at > COIN_MS) ?? this.coins[0]!;
     // The fountain is a few tiles: the coin lands in the middle of them.
     const pool = world.map.find("F");
-    const near = pool.some(([px, py]) => px === tx && py === ty) ? pool : [[tx, ty] as [number, number]];
+    const near = pool.some(([px, py]) => px === tx && py === ty) ? pool : [[tx, ty] as const];
     let x = 0;
     let z = 0;
     for (const [px, py] of near) {
