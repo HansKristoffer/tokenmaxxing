@@ -161,6 +161,25 @@ describe("world", () => {
     await conn.dispose();
   });
 
+  test("tokens that change nothing on show still reach their own tab, which reads its stats again, and nobody else's", async () => {
+    const a = await signUp("syncer");
+    const b = await signUp("roommate");
+    const mine = await connect(a.token);
+    const theirs = await connect(b.token);
+    const told = (v: typeof mine) => v.events.infos.filter((i) => i.id === a.userId).length;
+    const ingest = () => as(a.token).player(a.userId).ingest([event()]);
+    // The first tokens may change what shows (their level); the next few don't.
+    await ingest();
+    await eventually(() => expect(told(mine)).toBeGreaterThan(0));
+    await Bun.sleep(1000);
+    const [before, others] = [told(mine), told(theirs)];
+    await ingest();
+    await eventually(() => expect(told(mine)).toBeGreaterThan(before));
+    expect(told(theirs)).toBe(others);
+    await mine.conn.dispose();
+    await theirs.conn.dispose();
+  });
+
   test("dances: the free ones for all, bought ones once learned, on until you stop or walk off", async () => {
     const a = await rich("dancer", 260);
     const b = await signUp("watcher");

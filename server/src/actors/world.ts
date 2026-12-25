@@ -1793,6 +1793,7 @@ export const world = actor({
       const online = v.online.has(core.id);
       // Before `upsert` writes over it: every sync pushes, and most change nothing anyone sees.
       const shown = old && JSON.stringify(info(old, online));
+      const tokensBefore = old?.todayTokens;
       const p = upsert(v.state, core, v);
       v.kept.markDirty("players", p.id);
       const from = p.room;
@@ -1812,6 +1813,9 @@ export const world = actor({
       const next = info(p, online);
       const ctx = { vars: v, db: c.db };
       if (JSON.stringify(next) !== shown) sendInfo(ctx, p, next, from);
+      // More tokens show to nobody else, but `info` is what makes their own tabs read their stats again.
+      else if (p.todayTokens !== tokensBefore)
+        for (const t of v.tabsByUser.get(p.id) ?? []) t.conn.send("info", next);
       // A new name, level or look shows through the house's walls too.
       if (companyOfRoom(p.room) !== null) markHousesStale(v);
       const lifted: number[] = [];
