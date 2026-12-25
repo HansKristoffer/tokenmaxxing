@@ -7,6 +7,8 @@ export interface PetVariant {
   name: string;
   frames: [string[], string[]];
   pal: Palette;
+  /** As in `Pet`. */
+  headFrom?: number;
 }
 
 /** `[row, column, character]`: one pixel of the grid changed. */
@@ -17,7 +19,7 @@ export type Patch = [number, number, string];
  * (in both frames, as given; use `patches1` for the second frame only where the hop moves the pixel).
  */
 export function swap(
-  base: { frames: [string[], string[]]; pal: Palette },
+  base: { frames: [string[], string[]]; pal: Palette; headFrom?: number },
   id: string,
   name: string,
   pal: Palette,
@@ -37,6 +39,7 @@ export function swap(
     name,
     frames: [edit(base.frames[0], patches), edit(base.frames[1], patches1)],
     pal: { ...base.pal, ...pal },
+    headFrom: base.headFrom,
   };
 }
 

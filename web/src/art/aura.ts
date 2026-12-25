@@ -81,13 +81,14 @@ const CROWN = [
 ];
 const crown = once(() => bake(5, 3, (p) => p.grid(CROWN, { y: "#ffe066", Y: "#c98e22", r: "#e0405a" })));
 
-/** The pet's crown and where it sits on the pet's frame: on the top of its head. */
+/** The pet's crown and where it sits on the frame of the pet in look `variant`: on the top of its head. */
 export function petCrown(
   pet: number,
   left: boolean,
   hop: boolean,
+  variant = 0,
 ): [HTMLCanvasElement, number, number] | null {
-  const top = petTop(pet, hop);
+  const top = petTop(pet, hop, variant);
   if (!top) return null;
   const x = Math.round(left ? PET_W - 1 - top.x : top.x) - 2;
   return [crown(), x, top.y - 2];

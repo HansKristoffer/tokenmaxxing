@@ -36,12 +36,12 @@ export function drawPetCrown(
   now = 0,
 ): void {
   const rank = petwearOf(a);
-  const worn =
-    rank && prestigePetwear(rank, a.info.look.pet, left, hop, now, petHatRows(a.info.look.petwear));
+  const { pet, petVariant, petwear } = a.info.look;
+  const worn = rank && prestigePetwear(rank, pet, left, hop, now, petHatRows(petwear), petVariant);
   if (worn) g.drawImage(worn[0], x + worn[1], y + worn[2]);
   // A worn accessory stands in for the crown, unless it sits at the neck.
   const standsInForCrown = Boolean(worn) && !wornAtNeck(rank);
-  const crown = !standsInForCrown && a.info.level >= LEGENDARY_LEVEL && petCrown(a.info.look.pet, left, hop);
+  const crown = !standsInForCrown && a.info.level >= LEGENDARY_LEVEL && petCrown(pet, left, hop, petVariant);
   if (crown) g.drawImage(crown[0], x + crown[1], y + crown[2]);
 }
 

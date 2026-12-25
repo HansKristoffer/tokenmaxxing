@@ -98,6 +98,7 @@ export const CAT_SHAPES: PetVariant[] = [
         "............",
       ],
     ],
+    headFrom: 5,
     pal: { b: "#e2b49a", d: "#b46c58", i: "#ee8c8c", e: "#3b6e55", n: "#d9787a" },
   },
   {
@@ -197,6 +198,7 @@ export const PANDA_SHAPES: PetVariant[] = [
         "............",
       ],
     ],
+    headFrom: 6,
     pal: { r: "#c8643a", l: "#ecd0a2", w: "#f4f1ea", k: "#3a3540", t: "#6e2a18", e: C.ink, n: C.ink },
   },
 ];

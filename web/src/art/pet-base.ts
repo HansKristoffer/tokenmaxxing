@@ -21,6 +21,8 @@ import type { Palette } from "./pixels.ts";
 export interface Pet {
   frames: [string[], string[]];
   pal: Palette;
+  /** The column its head starts at, for a pet whose tail or wing reaches as high as its head (`petTop`). */
+  headFrom?: number;
 }
 
 // Pixel art reads as a grid.
@@ -145,6 +147,7 @@ export const PETS: (Pet | null)[] = [
         "..oo..oo....",
       ],
     ],
+    headFrom: 8,
     pal: { o: C.ink, g: "#4fb36a", w: "#8fd6a0", y: "#f5d98a", e: C.ink, n: "#ff8a3c" },
   },
   // Panda.

@@ -4,6 +4,7 @@ import type { Look } from "@tokenmaxxing/core/world.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import type { View } from "./characters.ts";
 import { C } from "./palette.ts";
+import type { Pet } from "./pet-base.ts";
 import { bake, once, type Palette, perObject } from "./pixels.ts";
 
 /**
@@ -158,7 +159,7 @@ export const LOOT_OUTFITS: { colors: [string, string]; pants: string; over: Reco
 /** Pets 7–10: 12×10, facing right, two frames to hop. */
 // Pixel art reads as a grid.
 // prettier-ignore
-export const LOOT_PETS: { frames: [string[], string[]]; pal: Palette }[] = [
+export const LOOT_PETS: Pet[] = [
   // Sand golem: a block of every second you waited, eyes glowing.
   {
     frames: [
@@ -181,6 +182,7 @@ export const LOOT_PETS: { frames: [string[], string[]]; pal: Palette }[] = [
       ["............", "t..b...o..o.", "t..b..obooba", ".t.b..obbbbo", "..tb..oebebo", "...o.obbnbbo", "..oooobbbbo.", ".obbbbbbbo..", ".obobbbobo..", ".o.o..o.o..."],
       ["t..b...o..o.", "t..b..obooba", ".t.b..obbbbo", "..tb..oebebo", "...o.obbnbbo", "..oooobbbbo.", ".obbbbbbbo..", ".obobbbobo..", "o.o....o.o..", "............"],
     ],
+    headFrom: 7,
     pal: { o: C.ink, b: "#8a93a1", a: "#8a93a1", t: "#f0a04b", e: C.ink, n: "#e0584f" },
   },
   // Ghost: it says it exists.

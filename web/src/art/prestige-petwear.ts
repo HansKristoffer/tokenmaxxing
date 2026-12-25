@@ -131,7 +131,8 @@ export const wornAtNeck = (rank: number): boolean => (PETWEAR[rank - 1]?.dy ?? 0
 /**
  * Prestige `rank`'s pet accessory at time `now` and where it sits on the pet's frame (the frame without
  * headroom, so a y above the pet is negative), like `petCrown`; null for no rank or a pet with no head to wear
- * it. The floating ones bob a pixel. `lift` raises the over-the-head ones above a hat already on.
+ * it. The floating ones bob a pixel. `lift` raises the over-the-head ones above a hat already on; `variant` is the
+ * pet's look.
  */
 export function prestigePetwear(
   rank: number,
@@ -140,9 +141,10 @@ export function prestigePetwear(
   hop: boolean,
   now = 0,
   lift = 0,
+  variant = 0,
 ): [HTMLCanvasElement, number, number] | null {
   const w = PETWEAR[rank - 1];
-  const top = w && petTop(pet, hop);
+  const top = w && petTop(pet, hop, variant);
   if (!w || !top) return null;
   const art = sprite(rank, Math.floor(now / w.ms) % w.frames.length);
 

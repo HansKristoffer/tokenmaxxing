@@ -112,6 +112,7 @@ export const STALL_PETS: Pet[] = [
   },
   {
     frames: [SQUIRREL, hop(SQUIRREL)],
+    headFrom: 7,
     pal: { o: C.ink, R: "#c8602c", r: "#e08a48", w: "#f4e4c8", e: C.ink, n: "#5a3020" },
   },
   {

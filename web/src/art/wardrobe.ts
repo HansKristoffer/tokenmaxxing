@@ -795,12 +795,23 @@ export const petHatRows = (wear: number): number => {
   return w?.at === "top" ? w.rows.length : 0;
 };
 
-/** Pet gear `wear` on pet `pet`, in a frame `PET_HEADROOM` taller than the pet (facing right). */
-export function drawPetwear(p: Pen, pet: number, wear: number, hop: boolean): void {
+/**
+ * Pet gear `wear` on pet `pet`, in a frame `PET_HEADROOM` taller than the pet (facing right). `shift` moves gear on
+ * the head, for a look whose head isn't where the original's is.
+ */
+export function drawPetwear(
+  p: Pen,
+  pet: number,
+  wear: number,
+  hop: boolean,
+  shift: readonly [number, number] = [0, 0],
+): void {
   const w = PETWEAR[wear];
   const a = PET_ANCHORS[pet];
   if (!w || !a) return;
-  const [cx, y] = a[w.at];
+  const [dx, dy] = w.at === "top" ? shift : [0, 0];
+  const cx = a[w.at][0] + dx;
+  const y = a[w.at][1] + dy;
   const top = w.at === "top" ? y - w.rows.length + 1 : y;
   p.grid(w.rows, w.pal, cx - Math.floor(w.rows[0]!.length / 2), PET_HEADROOM + top + (hop ? a.hop : 0));
 }

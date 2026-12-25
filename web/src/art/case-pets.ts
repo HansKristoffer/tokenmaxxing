@@ -40,6 +40,7 @@ export const CASE_PETS: Pet[] = [
       ["ww....p..p..", "ww...owwwwo.", "owo..owewewo", "owwo..owpwo.", ".owoorrrroo.", "..owwwwygwo.", "..owwwwwgwo.", "..owwwwwwwo.", "...owwwwwo..", "...oo...oo.."],
       ["......p..p..", "ww...owwwwo.", "ww...owewewo", "owo...owpwo.", "owwoorrrroo.", "..owwwwygwo.", "..owwwwwgwo.", "..owwwwwwwo.", "...owwwwwo..", "...oo...oo.."],
     ],
+    headFrom: 6,
     pal: { o: C.ink, w: "#fbf8f2", p: "#f2a0b0", e: C.ink, r: "#d6303a", y: "#f5c842", g: "#e8b030" },
   },
   // Kitsune: an orange fox, a fan of tails each ending in a glowing lantern.
@@ -101,6 +102,7 @@ export const NUSANTARA_PETS: Pet[] = [
       ["ooo.........", "o..o........", "o..o....ooo.", "o.ooo.ooyyo.", "oo.obbooyyeo", "...obbbogggn", "...obbbbogg.", "....obbbbo..", ".....oo.oo..", "............"],
       ["............", "ooo.........", "o..o....ooo.", "o.ooo.ooyyo.", "oo.obbooyyeo", "...obbbogggn", "...obbbbogg.", "....obbbbo..", ".....oo.oo..", "............"],
     ],
+    headFrom: 7,
     pal: { o: C.ink, b: "#8a5a2b", y: "#f2c230", g: "#2fbf7a", e: C.ink, n: "#d9b36a" },
   },
   // Orangutan: a round shaggy orange mass with a darker face disc and a long arm, one hand gripping the edge of your shoulder.

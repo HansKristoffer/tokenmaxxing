@@ -46,6 +46,7 @@ export const RAGNAROK_PETS: Pet[] = [
       ["..oooo......", ".orrrro..o.o", "orRrrRro.oro", "orrRrrrooorr", "orrrRrrorcce", ".orrrrrorccn", "..orrrrrrcpo", "...oorrrrcpo", ".....oorroo.", "......o..o.."],
       [".oooo.......", "orrrro...o.o", "orRrrRro.oro", "orrrRrrooorr", ".orrrrrrorce", "..orrRrrorcn", "...orrrrrcpo", "....oorrrcpo", ".....oorroo.", "......o..o.."],
     ],
+    headFrom: 9,
     pal: { o: C.ink, r: "#c0592a", R: "#8a3a1c", c: "#f1d8b0", e: C.ink, n: C.ink, p: "#e8dcb4" },
   },
   // Tanngrisnir: a cream goat with big curved horns, a grin of teeth and a stubby tail.

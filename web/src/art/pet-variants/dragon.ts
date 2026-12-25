@@ -62,6 +62,7 @@ export const DRAGON_SWAPS: PetVariant[] = [
         "..oo..oo....",
       ],
     ],
+    headFrom: 8,
     pal: {
       o: C.ink,
       g: "#f1ead6",
