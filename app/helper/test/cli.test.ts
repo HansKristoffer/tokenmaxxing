@@ -48,10 +48,16 @@ const env = () => ({
   TOKENMAXXING_CLI_DIR: join(dir, "cli"),
   CLAUDE_CONFIG_DIR: join(dir, "claude"),
   CODEX_HOME: join(dir, "codex"),
+  CODEX_SQLITE_HOME: join(dir, "codex"),
   CURSOR_DATA_DIR: join(dir, "cursor"),
   CLAUDE_COWORK_DIR: join(dir, "cowork"),
   POSTHOG_DESKTOP_DIR: join(dir, "posthog"),
+  ANTIGRAVITY_DATA_DIR: join(dir, "antigravity"),
+  ANTIGRAVITY_CLI_DATA_DIR: join(dir, "antigravity-cli"),
+  T3_CODE_DIR: join(dir, "t3"),
+  OPENCODE_DB: "",
   XDG_CONFIG_HOME: join(dir, "config"),
+  XDG_DATA_HOME: join(dir, "data"),
   CAPY_DATA_DIR: join(dir, "capy"),
   CAPY_API_KEY: "",
 });
@@ -398,9 +404,7 @@ describe("service files", () => {
   });
 
   test("only the variables that locate logs and tools are passed on", () => {
-    expect(serviceEnv({ PATH: "/bin", SECRET: "x", CODEX_HOME: "/c" })).toEqual({
-      PATH: "/bin",
-      CODEX_HOME: "/c",
-    });
+    const passed = { PATH: "/bin", CODEX_HOME: "/c", XDG_DATA_HOME: "/d", OPENCODE_DB: "o.db" };
+    expect(serviceEnv({ ...passed, SECRET: "x" })).toEqual(passed);
   });
 });
