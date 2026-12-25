@@ -17,7 +17,6 @@ function Emblem({ rank, px }: { rank: number; px: number }) {
     };
     draw(emblemSprite(rank));
 
-    // Only the top track has glint frames, and a reader who asks for reduced motion gets none.
     const isTopTrack = rank >= PRESTIGE_TRACKS.length;
     if (!isTopTrack || graphics.effective().reduceMotion) return;
 

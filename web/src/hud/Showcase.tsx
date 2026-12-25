@@ -47,7 +47,7 @@ export function Shelf({ pins, mine, onEdit }: { pins: PinView[]; mine: boolean; 
       </ul>
       {mine && (
         <button type="button" className="link small" onClick={onEdit}>
-          {pins.length ? "✏️ Edit shelf" : "📌 Pin something to your shelf"}
+          ✏️ Edit shelf
         </button>
       )}
     </section>
@@ -125,7 +125,7 @@ export function ShelfPicker({
           );
         })}
       </ul>
-      {(error || loadError) && <p className="error">{error ?? loadError}</p>}
+      {error && <p className="error">{error}</p>}
       <p>
         <button type="button" onClick={save} disabled={busy}>
           Save

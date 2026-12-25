@@ -1,4 +1,4 @@
-import { COOLDOWN_MS, trackMs } from "@tokenmaxxing/core/jukebox.ts";
+import { cooldownLeft, trackMs } from "@tokenmaxxing/core/jukebox.ts";
 import { TUNES } from "@tokenmaxxing/core/tunes.ts";
 import { useEffect, useState } from "react";
 import { setSettings } from "../game/jukebox.ts";
@@ -21,7 +21,7 @@ export function Jukebox() {
   useEffect(() => {
     if (!playing) setVoted(false);
   }, [playing]);
-  const waitS = Math.ceil(Math.max(0, lastStart + COOLDOWN_MS - Date.now()) / 1000);
+  const waitS = Math.ceil(cooldownLeft(lastStart, Date.now()) / 1000);
   useTicker(1000, waitS > 0);
   const { error, run } = useRun();
 

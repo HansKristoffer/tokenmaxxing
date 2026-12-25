@@ -36,8 +36,6 @@ export interface PrestigeTrack {
   /** The collection's name, and the title that goes with the emblem. */
   name: string;
   roman: string;
-  /** The look in a few words, for the art briefs and the card. */
-  theme: string;
   /** Main, second and glow colour of the collection; the tag, the aura and the art all lean on these. */
   colors: { main: string; accent: string; glow: string };
   /** Name of the crest in the tag: a 16×16 sprite in 2D (`web/src/art/prestige-emblem.ts`). */
@@ -51,7 +49,6 @@ export interface PrestigeTrack {
 export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   {
     rank: 1, key: "ascendant", name: "Ascendant", roman: "I",
-    theme: "violet and silver: rising light, runes, feathers of light",
     colors: { main: "#8b5cf6", accent: "#d6dbe6", glow: "#c4a8ff" },
     emblem: "Ascendant crest",
     petwear: { name: "Silver pet circlet", blurb: "A thin silver band with one violet stone. Your pet wears it better than you wear yours." },
@@ -59,7 +56,6 @@ export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   },
   {
     rank: 2, key: "cosmic", name: "Cosmic", roman: "II",
-    theme: "cyan and midnight blue: starfields, orbits, small planets",
     colors: { main: "#22d3ee", accent: "#14214d", glow: "#8cf0ff" },
     emblem: "Cosmic crest",
     petwear: { name: "Starlight pet collar", blurb: "A midnight collar with a tag that is, on inspection, a real star." },
@@ -67,7 +63,6 @@ export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   },
   {
     rank: 3, key: "voidwalker", name: "Voidwalker", roman: "III",
-    theme: "obsidian and magenta: event horizons, rifts, light bending round dark",
     colors: { main: "#d946ef", accent: "#17101f", glow: "#ff7cf5" },
     emblem: "Voidwalker crest",
     petwear: { name: "Eclipse pet crown", blurb: "A black disc ringed in magenta fire, floating just over their head." },
@@ -75,7 +70,6 @@ export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   },
   {
     rank: 4, key: "architect", name: "Architect", roman: "IV",
-    theme: "ivory and gold: blueprints, clockwork, drafting lines, built worlds",
     colors: { main: "#f5e6b8", accent: "#d4a017", glow: "#ffe38a" },
     emblem: "Architect crest",
     petwear: { name: "Clockwork pet halo", blurb: "A gold ring of tiny turning gears, always a minute ahead of schedule." },
@@ -83,7 +77,6 @@ export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   },
   {
     rank: 5, key: "prismatic", name: "Prismatic", roman: "V",
-    theme: "every colour at once over pearl: refracted light, rainbow edges, aurora",
     colors: { main: "#f4f0ff", accent: "#ff7ad9", glow: "#9fe8ff" },
     emblem: "Prismatic crest",
     petwear: { name: "Prismatic pet crown", blurb: "Pearl points that throw a different colour with each step." },

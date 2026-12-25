@@ -5,7 +5,6 @@ import { refreshQuests } from "../net.ts";
 import { useHud } from "../store.ts";
 import { Modal, Pills } from "./ui.tsx";
 
-/** A bar for `value` of `target`. */
 function Bar({ value, target, done }: { value: number; target: number; done: boolean }) {
   return (
     <span className={`quest-bar${done ? " done" : ""}`} aria-hidden>

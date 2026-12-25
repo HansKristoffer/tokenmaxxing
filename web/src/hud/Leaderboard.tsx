@@ -67,7 +67,7 @@ const BY: Record<
 
 const members = (n: number) => plural(n, "member");
 
-const openCard = (userId: number) => hud.set({ panel: { kind: "card", userId } });
+export const openCard = (userId: number) => hud.set({ panel: { kind: "card", userId } });
 const openCompany = (companyId: number) => hud.set({ panel: { kind: "companyCard", companyId } });
 const openRow = (r: Totals) => ("userId" in r ? openCard(r.userId) : openCompany(r.companyId));
 

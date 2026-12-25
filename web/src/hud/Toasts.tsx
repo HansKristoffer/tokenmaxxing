@@ -4,6 +4,7 @@ import type { ChatLine, Notice } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useState } from "react";
 import { roomName, world } from "../game/world.ts";
 import { hud, TOAST_ORDER, toast, useHud } from "../store.ts";
+import { coins } from "./format.ts";
 import { ToastButton } from "./ui.tsx";
 
 /** The toast queue (`toast`), in its fixed order: each line a button that dismisses its toast and opens what it's about. */
@@ -71,7 +72,7 @@ export function toastMention(line: ChatLine): void {
 export function toastSales(sales: Sale[]): void {
   const total = sales.reduce((sum, s) => sum + s.price, 0);
   const sold = sales.length === 1 ? "Your item sold" : `${sales.length} of your items sold`;
-  toast("market", [`🧺 ${sold} for 🪙 ${total.toLocaleString()}`], {
+  toast("market", [`🧺 ${sold} for ${coins(total)}`], {
     open: { kind: "market", tab: "shelf" },
   });
 }

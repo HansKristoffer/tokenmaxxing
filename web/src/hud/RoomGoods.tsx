@@ -4,7 +4,6 @@ import { OFFICE_SIZES } from "@tokenmaxxing/core/office.ts";
 import { useState } from "react";
 import { deskFrame } from "../art/desks.ts";
 import { decorSwatch } from "../art/tiles.ts";
-import { world } from "../game/world.ts";
 import { refreshMe, refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
@@ -22,14 +21,6 @@ const KINDS = [
   ["wall", "Wallpaper"],
   ["floor", "Floors"],
 ] as const;
-
-/** What my office wears now, if I can tell: I am standing in it. Otherwise the last one I applied. */
-const applied: { wall?: string | null; floor?: string | null } = {};
-const wearing = (kind: DecorKind): string | null | undefined => {
-  const o = world.owner;
-  if (o && o.id === world.selfId) return (kind === "wall" ? o.wall : o.floor) ?? null;
-  return applied[kind];
-};
 
 /** A wallpaper or floor sample: the way a room draws it. */
 const DecorSample = ({ kind, id }: { kind: DecorKind; id: string }) => (
@@ -87,22 +78,14 @@ export function DecorGoods({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
   const [kind, setKind] = useState<DecorKind>("wall");
   const { data: owned, error: ownedError, setData: setOwned } = useLoad(() => town.decorOwned(), []);
-  const [now, setNow] = useState(() => ({ wall: wearing("wall"), floor: wearing("floor") }));
+  const { data: now, error: nowError, setData: setNow } = useLoad(() => town.decorNow(), []);
   const { error, run } = useRun();
   const { error: walletError } = useLoad(refreshWallet, []);
-  const { error: nowError } = useLoad(async () => {
-    const d = await town.decorNow();
-    applied.wall = d.wall;
-    applied.floor = d.floor;
-    setNow(d);
-  }, []);
-  if (!wallet || !owned) return <p className="muted">{ownedError ?? walletError ?? "Loading…"}</p>;
+  if (!wallet || !owned || !now)
+    return <p className="muted">{ownedError ?? nowError ?? walletError ?? "Loading…"}</p>;
 
   const plain = DECORS[kind][0]!.id;
-  const set = (v: string | null) => {
-    applied[kind] = v;
-    setNow((n) => ({ ...n, [kind]: v }));
-  };
+  const set = (v: string | null) => setNow((n) => n && { ...n, [kind]: v });
   const use = (id: string) =>
     run(async () => {
       await town.setDecor(kind, id === plain ? null : id);
@@ -130,8 +113,7 @@ export function DecorGoods({ buy }: { buy: boolean }) {
       <ul className="shop">
         {DECORS[kind].map((d) => {
           const has = owned.includes(`${kind}.${d.id}`);
-          const current = now[kind];
-          const using = current === undefined ? false : (current ?? plain) === d.id;
+          const using = (now[kind] ?? plain) === d.id;
           return (
             <li key={d.id} className={using ? "wearing" : undefined}>
               <DecorSample kind={kind} id={d.id} />
@@ -161,7 +143,7 @@ export function DecorGoods({ buy }: { buy: boolean }) {
           );
         })}
       </ul>
-      {(error ?? nowError) && <p className="error">{error ?? nowError}</p>}
+      {error && <p className="error">{error}</p>}
       {!buy && (
         <>
           <OfficeSpace buy={false} />

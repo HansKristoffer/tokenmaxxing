@@ -396,7 +396,7 @@ function RouletteDock() {
           {spot("n:0", "green rl-zero", "0")}
           {ROWS.map((row, r) => row.map((n) => spot(`n:${n}`, `${colorOf(n)} rl-r${r + 1}`, n)))}
           {(["c3", "c2", "c1"] as const).map((c, r) => spot(c, `rl-col rl-r${r + 1}`, "2:1"))}
-          {(["d1", "d2", "d3"] as const).map((d, i) => spot(d, `rl-dozen rl-d${i + 1}`, NAMES[d]))}
+          {(["d1", "d2", "d3"] as const).map((d, i) => spot(d, `rl-d${i + 1}`, NAMES[d]))}
           {OUTSIDE.map((o, i) => {
             const colour = o.on === "red" || o.on === "black" ? o.on : "";
             return spot(o.on, `rl-out ${colour} rl-o${i + 1}`, o.label);

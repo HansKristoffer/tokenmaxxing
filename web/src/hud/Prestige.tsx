@@ -90,10 +90,8 @@ export function PrestigePanel() {
   if (done)
     return (
       <Modal title="Prestige">
-        <div className="prestige-done">
-          {track && <PrestigeTag rank={track.rank} />}
-          <p>Welcome. Your banked tokens count toward this run.</p>
-        </div>
+        {track && <PrestigeTag rank={track.rank} />}
+        <p>Welcome. Your banked tokens count toward this run.</p>
         <button type="button" onClick={() => hud.set({ panel: null })}>
           Close
         </button>
@@ -102,7 +100,7 @@ export function PrestigePanel() {
   if (!track)
     return (
       <Modal title="Prestige">
-        <p>You have finished every prestige there is. More tracks will follow.</p>
+        <p>You have finished every prestige there is.</p>
       </Modal>
     );
   const name = `Prestige ${track.roman} · ${track.name}`;
@@ -110,7 +108,6 @@ export function PrestigePanel() {
     <Modal title={name} wide>
       <div className="prestige-panel" style={{ "--pt-main": track.colors.main } as CSSProperties}>
         <PrestigeTag rank={track.rank} size={26} />
-        <p className="muted">{track.theme}</p>
         <h3>What you earn</h3>
         <ul className="prestige-rewards">
           {rewardPlan(track).map((r) => (
@@ -178,7 +175,6 @@ export function usePrestigeNews(): void {
     prev.current = { rank, runLevel };
     // The first badge after load is where I started, not news.
     if (!before) return;
-    // A lower rank than before has no toasts to show.
     if (rank < before.rank) return;
 
     // Entering a higher track starts from -1: the tag toast, then every level and unlock of the run.
@@ -212,7 +208,6 @@ export function PrestigeCallout() {
     <div className="toast prestige-callout" role="status">
       <button
         type="button"
-        className="prestige-callout-open"
         onClick={() => {
           dismissCallout();
           hud.set({ panel: { kind: "prestige" } });
