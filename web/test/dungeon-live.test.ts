@@ -4,8 +4,6 @@ import { bossAt } from "@tokenmaxxing/core/raid.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
-// Modules that reach the network client read the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Live = typeof import("../src/render3d/dungeon/dungeon-live.ts");
 type Fx = typeof import("../src/game/raidfx.ts");

@@ -5,8 +5,6 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 // The headless stand-in for localStorage forgets what it is given: keep it.
 const kept = new Map<string, string>();

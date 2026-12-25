@@ -22,11 +22,7 @@ Object.defineProperty(globalThis, "localStorage", {
     removeItem: (k: string) => void kept.delete(k),
   },
 });
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, {
-  origin: "http://localhost",
-  search: "?theme=agustusan&day=08-17T12:00",
-});
+Object.assign(globalThis.location, { search: "?theme=agustusan&day=08-17T12:00" });
 
 const { agustusanInteract, agustusanNow, blocksAgustusan, climberHeight, kerupukBites, medalsWon } =
   await import("../src/game/agustusan.ts");

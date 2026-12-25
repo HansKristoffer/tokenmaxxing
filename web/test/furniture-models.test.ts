@@ -35,7 +35,6 @@ test("wall furniture outside the floor inset is hung once on the inner wall face
   const { HOME_PIECES } = await import("@tokenmaxxing/core/home.ts");
   const { withPieces, officeMap } = await import("@tokenmaxxing/core/office.ts");
   const { Room } = await import("../src/render3d/rooms/room.ts");
-  Object.assign(globalThis.location, { origin: "http://localhost:4663" });
   const { furnish } = await import("../src/render3d/rooms/room-furnished.ts");
   const piece = HOME_PIECES.find((p) => p.wall && p.w === 2)!;
   const map = withPieces([{ ch: piece.ch, x: 1, y: 0 }], officeMap(0));

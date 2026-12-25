@@ -3,8 +3,6 @@ import { forcedStones, GRAVES } from "@tokenmaxxing/core/graveyard.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
-// Modules that reach the network client read the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 /** Past `Graveyard3D`'s once-a-second look at the stones. */
 const CHECK_AFTER = 5000;

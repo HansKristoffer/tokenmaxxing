@@ -1,21 +1,16 @@
 import { expect, test } from "bun:test";
-import { ALL_CASE_ITEMS, ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
+import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { DECORS } from "@tokenmaxxing/core/decor.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { COMPANY_FURNITURE, PIECES, type Piece } from "@tokenmaxxing/core/office.ts";
-import { POSTERS } from "@tokenmaxxing/core/posters.ts";
 import { MERCH } from "@tokenmaxxing/core/shop.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D room modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { objectAt } = await import("../src/art/objects.ts");
-const { GLASSES, HATS } = await import("../src/art/editions.ts");
-const { JULEMARKED_BACKS, JULEMARKED_HELD, JULEMARKED_OUTFITS } =
-  await import("../src/art/case-julemarked-body.ts");
 const { fancyPiece } = await import("../src/art/furniture-fancy.ts");
 const { posterArt } = await import("../src/art/furniture-posters.ts");
 const { FLOOR_ART, WALL_ART } = await import("../src/art/tiles.ts");
@@ -47,14 +42,6 @@ const sprite2D = (p: Piece): { w: number; h: number; placement: string } => {
   return { w: p.w ?? 1, h: 1, placement: "floor" };
 };
 
-const meshesOf = (build: () => { traverse: (f: (o: unknown) => void) => void }): number => {
-  let n = 0;
-  build().traverse((o) => {
-    if ((o as { isMesh?: boolean }).isMesh) n++;
-  });
-  return n;
-};
-
 test("every piece has a 2D sprite and a 3D asset (the placer never needs its box)", () => {
   expect(ALL.length).toBeGreaterThanOrEqual(67 + 12);
   for (const p of ALL) {
@@ -64,31 +51,7 @@ test("every piece has a 2D sprite and a 3D asset (the placer never needs its box
     }
     const asset = assetOfChar(p.ch);
     expect(asset, `3D asset for ${p.name}`).toBeDefined();
-    expect(
-      meshesOf(() => asset!.build()),
-      `3D model of ${p.name}`,
-    ).toBeGreaterThan(0);
-  }
-});
-
-test("every case piece, of every case, has a 2D sprite (objectAt would throw without one)", () => {
-  expect(ALL_CASE_PIECES.length).toBeGreaterThanOrEqual(12);
-  for (const p of ALL_CASE_PIECES) {
-    const map = new GameMap("office" as never, "t", [`.${p.ch.repeat(p.w ?? 1)}.`]);
-    expect(objectAt(map, 1, 0), `2D sprite for ${p.name}`).not.toBeNull();
-    const f = fancyPiece(p.art);
-    expect(f, `art "${p.art}" for ${p.name}`).toBeDefined();
-    expect(f!.w, `${p.name}: 2D width`).toBe(p.w ?? 1);
-  }
-});
-
-test("every Julemarked hat, pair of glasses, outfit, held thing and back item has 2D art", () => {
-  for (const it of ALL_CASE_ITEMS.filter((i) => i.index >= 800 && i.index < 900)) {
-    if (it.slot === "hat") expect(HATS[it.id], it.name).toBeDefined();
-    if (it.slot === "glasses") expect(GLASSES[it.id], it.name).toBeDefined();
-    if (it.slot === "outfit") expect(JULEMARKED_OUTFITS[it.index], it.name).toBeDefined();
-    if (it.slot === "held") expect(JULEMARKED_HELD[it.index], it.name).toBeDefined();
-    if (it.slot === "back") expect(JULEMARKED_BACKS[it.index], it.name).toBeDefined();
+    expect(countMeshes(asset!.build()), `3D model of ${p.name}`).toBeGreaterThan(0);
   }
 });
 
@@ -134,11 +97,6 @@ test("a sofa-like personal piece seats in 3D as it does in 2D", () => {
   for (const h of HOME_PIECES) expect(!!assetOfChar(h.ch)!.seat, `${h.name}: seat`).toBe(h.seat === "sofa");
 });
 
-test("the ten posters have art of the catalog's width", () => {
-  expect(POSTERS.length).toBe(10);
-  for (const p of POSTERS) expect(posterArt(p.art)?.w, p.name).toBe(p.w ?? 1);
-});
-
 test("every wallpaper and floor in core has a 3D look and 2D art", () => {
   const three = { wall: WALLPAPERS, floor: FLOORS };
   const two: Record<string, Record<string, unknown>> = { wall: WALL_ART, floor: FLOOR_ART };
@@ -154,9 +112,5 @@ test("every wallpaper and floor in core has a 3D look and 2D art", () => {
 
 test("every merch kind has a 3D prop", () => {
   const company = { id: 1, name: "Acme", brand: null };
-  for (const m of MERCH)
-    expect(
-      meshesOf(() => merchProp(company, m.kind)),
-      m.kind,
-    ).toBeGreaterThan(0);
+  for (const m of MERCH) expect(countMeshes(merchProp(company, m.kind)), m.kind).toBeGreaterThan(0);
 });

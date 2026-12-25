@@ -6,8 +6,6 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { NPC_SPRITES } = await import("../src/art/festive-npc.ts");
 const { world } = await import("../src/game/world.ts");
