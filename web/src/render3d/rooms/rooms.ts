@@ -53,9 +53,9 @@ export interface RoomCtx {
 }
 
 /**
- * One room, drawn. `buildRoom` makes one from a map id; each room's module
- * registers its builder with `registerRoom`. Everything it adds to `group` is freed by `dispose` (plus
- * whatever the builder created itself).
+ * One room, drawn. `buildRoom` makes one from a map id; each room's module registers its builder with
+ * `registerRoom`. Everything it adds to `group` is freed by `dispose` (plus whatever the builder
+ * created itself).
  */
 export interface RoomView {
   readonly id: string;

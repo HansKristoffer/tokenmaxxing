@@ -294,6 +294,27 @@ test("the boss on the dais is the raid's, also when no launch or kill says it ch
   l.dispose();
 });
 
+test("a first raid that arrives after the room was built is still a silhouette", () => {
+  raidState.setRaiders(null);
+  store.hud.set({ raid: null });
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  l.update(0.1);
+  const undisguised = l.boss.root.children[0]!.children[0];
+  store.hud.set({ raid: raid({ boss: bossAt(1), prelaunch: true, launchAt: Date.now() + 60_000 }) });
+  l.update(0.2);
+  expect(l.boss.silhouette).toBe(true);
+  const disguised = l.boss.root.children[0]!.children[0];
+  expect(disguised).not.toBe(undisguised);
+  // The same raid polled again leaves the sculpture alone; its launch drops the disguise.
+  store.hud.set({ raid: raid({ boss: bossAt(1), prelaunch: true, launchAt: Date.now() + 60_000 }) });
+  l.update(0.3);
+  expect(l.boss.root.children[0]!.children[0]).toBe(disguised);
+  store.hud.set({ raid: raid({ boss: bossAt(1) }) });
+  l.update(0.4);
+  expect(l.boss.silhouette).toBe(false);
+  l.dispose();
+});
+
 test("a second kill during the fall brings the boss that is up now", () => {
   raidState.setRaiders(null);
   store.hud.set({ raid: raid({ boss: bossAt(1) }) });
