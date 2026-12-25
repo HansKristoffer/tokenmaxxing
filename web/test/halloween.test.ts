@@ -4,11 +4,9 @@ import { pumpkinSpots } from "@tokenmaxxing/core/halloween.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { frameAt, layerAt } from "./support.ts";
+import { countMeshes, frameAt, layerAt, record2D } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { pumpkins } = await import("../src/game/halloween.ts");
 const { graphics } = await import("../src/settings/graphics.ts");
@@ -32,12 +30,10 @@ graphics.override("seasonal", false);
 
 /** The tiles the 2D town draws pumpkins on, read back from where each sprite goes. */
 function drawn2D(): [number, number][] {
-  const items: { y: number; draw: () => void }[] = [];
-  const at: [number, number][] = [];
-  const g = { drawImage: (_s: unknown, x: number, y: number) => at.push([x, y]) };
-  pumpkins.draw?.({ g, items, now: 0 } as never);
-  for (const i of items) i.draw();
-  return at.map(([x, y]) => [Math.floor(x / TILE), Math.floor(y / TILE)]);
+  return record2D((f) => pumpkins.draw?.(f)).images.map(({ x, y }) => [
+    Math.floor(x / TILE),
+    Math.floor(y / TILE),
+  ]);
 }
 
 test("the 2D and the 3D town put the same pumpkins on the same tiles, only round Halloween", () => {
@@ -60,12 +56,8 @@ test("the 2D and the 3D town put the same pumpkins on the same tiles, only round
 
 test("however many pumpkins, the 3D ones are a handful of meshes", () => {
   const town = new Pumpkins(layerAt(toWorld, map));
-  let meshes = 0;
-  town.group.traverse((o) => {
-    if ((o as { isMesh?: boolean }).isMesh) meshes++;
-  });
   expect(town.pumpkins.length).toBeGreaterThan(5);
-  expect(meshes).toBeLessThanOrEqual(4);
+  expect(countMeshes(town.group)).toBeLessThanOrEqual(4);
 });
 
 test("every costume has 2D art, a 3D hat and, unless earned, a place in the 3D shop, in season", () => {

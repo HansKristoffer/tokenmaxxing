@@ -11,6 +11,10 @@
 set -u
 cd "$(dirname "$0")/.."
 
+# Without it every actor call waits on a delayed ACK (ARCHITECTURE.md). RivetKit's native side reads it, so
+# it must be in the environment.
+export RIVET__GUARD__TCP_NODELAY="${RIVET__GUARD__TCP_NODELAY:-true}"
+
 delay=1
 child=""
 stopping=0

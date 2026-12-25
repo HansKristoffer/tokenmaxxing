@@ -1,18 +1,16 @@
-// bun scripts/qa/exits.mjs [tier] [--out /tmp/v2-doors/shots/after] [--viewport 1280x800]
+// bun scripts/qa/exits.mjs [tier] [--out .data/qa/exits] [--viewport 1280x800]
 // Every room's exits, seen: a company member with an Office walks through the whole world (town, house, Office,
-// common room, Tavern, dorm, basement, dungeon, the four shops), stands beside each portal tile of each room and
-// takes a screenshot of it (HUD on, so the "▼ E" prompt shows). Prints each room's portals as it goes. Needs a
-// local server and Playwright (see lib.mjs).
-import { mkdirSync } from "node:fs";
+// common room, Tavern, dorm, basement, dungeon, every shop, the Julemarked), stands beside each portal tile of each room and
+// takes a screenshot of it (HUD on, so the "▼ E" prompt shows). Prints each room's portals as it goes.
 import { doorOf } from "../../core/src/maps.ts";
-import { arg, launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+import { SHOP_DOOR_CHAR, SHOP_IDS } from "../../core/src/shoprooms.ts";
+import { arg, launch, openGame, outDir, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "high";
-const out = arg("out", "/tmp/v2-doors/shots/after");
+const out = outDir("exits");
 const [vw, vh] = arg("viewport", "1280x800").split("x").map(Number);
-mkdirSync(out, { recursive: true });
 
-const browser = await launch(["--enable-unsafe-swiftshader"]);
+const browser = await launch();
 // About 8M tokens a turn: enough usage for the company level the Office needs (see signUp).
 const user = await signUp("ex", 8_000_000, true);
 const page = await openGame(browser, user, tier, {
@@ -20,8 +18,8 @@ const page = await openGame(browser, user, tier, {
 });
 await ready(page);
 const inventory = [];
-// The map glyphs of the four shop doors.
-const SHOP_DOORS = ["ƒ", "Ç", "Ð", "ð"];
+const SHOP_DOORS = SHOP_IDS.map((id) => SHOP_DOOR_CHAR[id]);
+const JULEMARKED_DOOR = "Ȣ";
 
 /** A walkable tile beside (x, y), nearest to where we stand. */
 const beside = (x, y) =>
@@ -44,17 +42,7 @@ const beside = (x, y) =>
   );
 
 const stand = async (x, y) => {
-  await page.evaluate(([x, y]) => window.__tm.walkTo(x, y), [x, y]);
-  await page
-    .waitForFunction(
-      ([x, y]) => {
-        const me = window.__tm.self();
-        return me && me.x === x && me.y === y && !me.from;
-      },
-      [x, y],
-      { timeout: 15_000 },
-    )
-    .catch(() => {});
+  await walkTile(page, x, y, 15_000);
   await page.waitForTimeout(900);
 };
 
@@ -100,7 +88,7 @@ console.log("player", me, "errors so far", page.errors.length);
 let here = await room(page);
 for (let guard = 0; here !== "town" && guard < 4; guard++) here = await take("x");
 
-// The town's doors: the Tavern, the gate, our own house, the four shops.
+// The town's doors: the Tavern, the gate, our own house, the shops, the Julemarked.
 const ownDoor = await page.evaluate(() => {
   const w = window.__tm.world;
   const me = w.avatars.get(w.selfId);
@@ -109,7 +97,7 @@ const ownDoor = await page.evaluate(() => {
   return c ? c.plot : null;
 });
 console.log("own plot", ownDoor);
-await shootHere(["I", "G", ...SHOP_DOORS]);
+await shootHere(["I", "G", ...SHOP_DOORS, JULEMARKED_DOOR]);
 // Our house's door, from core's plot-to-door rule.
 const houseDoor = doorOf(ownDoor);
 {
@@ -171,7 +159,7 @@ if ((await take("G")) === "dungeon") {
   await take("x");
 }
 
-// The four shops.
+// The shops.
 for (const ch of SHOP_DOORS) {
   const r = await take(ch);
   if (r?.startsWith("shop-")) {
@@ -179,6 +167,8 @@ for (const ch of SHOP_DOORS) {
     await take("x");
   }
 }
+
+if ((await take(JULEMARKED_DOOR)) === "julemarked") await shootHere();
 
 console.log("\nINVENTORY");
 for (const i of inventory) console.log(JSON.stringify(i));

@@ -4,8 +4,6 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
-// Modules that reach the network client read the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Games = typeof import("../src/render3d/town/games3d.ts");
 type World = typeof import("../src/game/world.ts");

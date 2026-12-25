@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
-import { fancyPiece } from "../src/art/furniture-fancy.ts";
+import { FANCY_FURNITURE, fancyPiece } from "../src/art/furniture-fancy.ts";
 import { CASE_FURNITURE, HOME_FURNITURE, NUSANTARA_FURNITURE } from "../src/art/furniture-home.ts";
 import { JULEMARKED_FURNITURE } from "../src/art/furniture-julemarked.ts";
 import { RAGNAROK_FURNITURE } from "../src/art/furniture-ragnarok.ts";
@@ -52,10 +52,16 @@ test("every case piece has its art, and every case art is a piece", () => {
   }
 });
 
-// The Night Market's torii glow spills one row past its sprite (clipped, so unseen), so only the personal office's
-// pieces and the Nusantara's and Ragnarok Eve's are held to the bounds.
+// The prestige trophies have the same check of their own (prestige-trophy.test.ts).
 test("every frame draws something, on whole pixels inside its sprite", () => {
-  for (const f of [...HOME_FURNITURE, ...NUSANTARA_FURNITURE, ...RAGNAROK_FURNITURE, ...JULEMARKED_FURNITURE])
+  for (const f of [
+    ...FANCY_FURNITURE,
+    ...HOME_FURNITURE,
+    ...CASE_FURNITURE,
+    ...NUSANTARA_FURNITURE,
+    ...RAGNAROK_FURNITURE,
+    ...JULEMARKED_FURNITURE,
+  ])
     for (let frame = 0; frame < f.frames; frame++) {
       const r = recorder(f.w * TILE, f.height);
       f.draw(r.pen, frame, f.tint ?? "#6d7fc4");

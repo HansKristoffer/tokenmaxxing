@@ -48,10 +48,16 @@ const env = () => ({
   TOKENMAXXING_CLI_DIR: join(dir, "cli"),
   CLAUDE_CONFIG_DIR: join(dir, "claude"),
   CODEX_HOME: join(dir, "codex"),
+  CODEX_SQLITE_HOME: join(dir, "codex"),
   CURSOR_DATA_DIR: join(dir, "cursor"),
   CLAUDE_COWORK_DIR: join(dir, "cowork"),
   POSTHOG_DESKTOP_DIR: join(dir, "posthog"),
+  ANTIGRAVITY_DATA_DIR: join(dir, "antigravity"),
+  ANTIGRAVITY_CLI_DATA_DIR: join(dir, "antigravity-cli"),
+  T3_CODE_DIR: join(dir, "t3"),
+  OPENCODE_DB: "",
   XDG_CONFIG_HOME: join(dir, "config"),
+  XDG_DATA_HOME: join(dir, "data"),
   CAPY_DATA_DIR: join(dir, "capy"),
   CAPY_API_KEY: "",
 });
@@ -284,6 +290,17 @@ describe("tokenmaxxing CLI", () => {
     expect(existsSync(join(dir, "cli"))).toBe(false);
   });
 
+  test("a sync that can't reach the server says so and exits 1", async () => {
+    await linkedUser("clioffline");
+    const path = join(dir, "cli", "config.json");
+    await writeFile(path, JSON.stringify({ ...(await Bun.file(path).json()), server: "http://127.0.0.1:9" }));
+    await writeFile(join(dir, "claude", "projects", "p", "w4.jsonl"), line(`w4${Date.now()}`));
+    const r = await cli("sync");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("sync failed");
+    expect(r.out).not.toContain("Synced");
+  });
+
   test("a computer removed in the game forgets its token on the next sync", async () => {
     const { u } = await linkedUser("clirevoked");
     const app = as(u.token).player(u.userId);
@@ -398,9 +415,7 @@ describe("service files", () => {
   });
 
   test("only the variables that locate logs and tools are passed on", () => {
-    expect(serviceEnv({ PATH: "/bin", SECRET: "x", CODEX_HOME: "/c" })).toEqual({
-      PATH: "/bin",
-      CODEX_HOME: "/c",
-    });
+    const passed = { PATH: "/bin", CODEX_HOME: "/c", XDG_DATA_HOME: "/d", OPENCODE_DB: "o.db" };
+    expect(serviceEnv({ ...passed, SECRET: "x" })).toEqual(passed);
   });
 });

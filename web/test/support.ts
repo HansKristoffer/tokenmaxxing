@@ -62,6 +62,12 @@ export const countMeshes = (o: THREE.Object3D): number => {
   return n;
 };
 
+/** The height of `o`'s lowest point in its parent's space. Takes it off its parent. */
+export const lowestOf = (o: THREE.Object3D): number => {
+  o.removeFromParent();
+  return new THREE.Box3().setFromObject(o).min.y;
+};
+
 /** A canvas `recordingDocument` made: its size, every rect painted on it, and those off it or off whole pixels. */
 export interface RecordedCanvas {
   width: number;
@@ -93,6 +99,25 @@ export function recordingDocument(): RecordedCanvas[] {
     },
   };
   return made;
+}
+
+/**
+ * What a 2D town layer draws, with everything in view: its `items` (drawn too), its `labels` and every image, `h` high,
+ * with its top left corner at (x, y).
+ */
+export function record2D(draw: (f: never) => void) {
+  const items: { y: number; draw: () => void }[] = [];
+  const labels: (() => void)[] = [];
+  const images: { x: number; y: number; h: number }[] = [];
+  const paints = {
+    drawImage: (s: { height: number }, x: number, y: number) => images.push({ x, y, h: s.height }),
+  };
+  const g = new Proxy(paints, { get: (t, k) => (k in t ? t[k as keyof typeof t] : () => {}) });
+  const view = { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 };
+  const toScreen = (x: number, y: number) => [x, y];
+  draw({ g, items, labels, now: 0, dpr: 1, scale: 1, view, toScreen } as never);
+  for (const i of items) i.draw();
+  return { items, labels, images };
 }
 
 /** What a 3D town layer is built from, in a test: tiles to world units, the map (the town by default), an empty scene. */

@@ -5,7 +5,6 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes, frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { HalloweenTown3d } = await import("../src/render3d/town/halloween3d.ts");
 const { graphics } = await import("../src/settings/graphics.ts");

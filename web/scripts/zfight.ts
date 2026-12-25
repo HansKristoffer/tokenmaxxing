@@ -307,4 +307,3 @@ const out = flag("json");
 if (out) await Bun.write(out, JSON.stringify(all, null, 1));
 // The net client the rooms import keeps retrying a server that isn't there.
 process.exit(0);
-process.exit(0);

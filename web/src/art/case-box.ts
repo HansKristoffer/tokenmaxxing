@@ -13,7 +13,7 @@
  *   CASE_BOX_SIZE[kind]        // { w, h } of each, in art pixels (draw scaled with imageSmoothingEnabled = false)
  *
  * Canvases are baked once and cached: draw them, do not mutate them. `closed`/`open` share one frame and
- * baseline, so swapping them in place makes the lid pop open. `CASE_BOX_FRAMES` is how many frames animate.
+ * baseline, so swapping them in place makes the lid pop open.
  */
 
 import { drawJulemarkedBox } from "./case-julemarked-box.ts";
@@ -29,9 +29,6 @@ export const CASE_BOX_SIZE: Record<CaseBoxKind, { w: number; h: number }> = {
   open: { w: 24, h: 28 },
   key: { w: 16, h: 24 },
 };
-
-/** Frames per kind: the open case's sparkles and glow shift between two. */
-export const CASE_BOX_FRAMES: Record<CaseBoxKind, number> = { closed: 1, open: 2, key: 1 };
 
 const P = {
   plum: "#3d1a52",

@@ -1,6 +1,5 @@
-// bun scripts/qa/pick.mjs [tier]: click accuracy. For every walkable tile of each room, projects its middle to the screen and asks the renderer's pick for the tile back (also turned and zoomed). Tiles hidden behind a tall prop are skipped; anything listed in `bad` is a real mismatch.
-// Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+// bun scripts/qa/pick.mjs [tier]: click accuracy. For every walkable tile of each room, projects its middle to the screen and asks the renderer's pick for the tile back (also turned and zoomed). Tiles hidden behind a tall prop are skipped; anything listed in `bad` is a real mismatch, and the script exits 1.
+import { check, checkErrors, end, launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "medium";
@@ -39,7 +38,7 @@ async function sample(label) {
     }
     return { total, bad, room: window.__tm.world.room };
   });
-  console.log(label, tier, JSON.stringify(r));
+  check(`${label} ${tier}`, r.total.off === 0, JSON.stringify(r));
 }
 await sample("start");
 
@@ -70,6 +69,6 @@ await sample("zoomed in");
 await page.evaluate(() => window.__tm.viewHooks.zoom(-3));
 await page.waitForTimeout(1500);
 await sample("zoomed out");
-console.log(page.errors);
+checkErrors(page);
 await browser.close();
-process.exit(0);
+end();

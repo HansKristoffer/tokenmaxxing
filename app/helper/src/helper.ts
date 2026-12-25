@@ -79,8 +79,8 @@ export class Helper {
   private serverUrl = "";
   private token: string | null = null;
   private syncState: SyncState | null = null;
-  private syncing: Promise<void> | null = null;
-  private ticking: Promise<void> | null = null;
+  private syncing: Promise<boolean> | null = null;
+  private ticking: Promise<boolean> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private every = 0;
   private watching: Pick<AgentWatch, "start" | "stop"> | null = null;
@@ -199,16 +199,14 @@ export class Helper {
 
   /**
    * News of the agents, apart from syncing. One that doesn't arrive is dropped: the next change or repeat
-   * says it again. A server from before this can't take it, so it stops watching until the next start.
+   * says it again.
    */
   private async tellAgents(report: AgentsReport): Promise<void> {
     if (!this.token) return;
     try {
       await this.call(() => this.player().agentsNow(report));
-    } catch (err) {
-      if (!(err instanceof ApiError) || err.message !== "action_not_found" || !this.watching) return;
-      this.unwatch();
-      this.log("this server doesn't take news of agents yet; not sending any until the next start");
+    } catch {
+      // Dropped, as above.
     }
   }
 
@@ -220,12 +218,13 @@ export class Helper {
     this.timer = setInterval(() => void this.tick(), ms);
   }
 
-  /** Periodic work: send new local usage, then show where that leaves me. */
-  tick(): Promise<void> {
+  /** Periodic work: send new local usage, then show where that leaves me. Resolves as `syncOnce` does. */
+  tick(): Promise<boolean> {
     this.ticking ??= (async () => {
       try {
-        await this.syncOnce();
+        const sent = await this.syncOnce();
         await this.refresh();
+        return sent;
       } finally {
         this.ticking = null;
       }
@@ -264,35 +263,41 @@ export class Helper {
   }
 
   /** Forgets the account and the sync offsets: the next account starts from a clean slate. */
-  private signOut(): void {
+  private async signOut(): Promise<void> {
     this.stop();
     this.token = null;
     this.syncState = emptyState();
-    void rm(this.opts.statePath, { force: true });
     Object.assign(this.state, { phase: "onboarding", today: null, battle: null, github: null, capy: null });
+    this.opts.write({ event: "token", token: null });
+    this.emit();
+    await rm(this.opts.statePath, { force: true });
   }
 
-  /** Parse new local events and send them; one run at a time. */
-  syncOnce(): Promise<void> {
-    if (!this.token || !this.syncState) return Promise.resolve();
+  /** Parse new local events and send them; one run at a time. Never throws: resolves to whether all were sent. */
+  syncOnce(): Promise<boolean> {
+    if (!this.token || !this.syncState) return Promise.resolve(false);
     // Narrowed here: TypeScript drops the check inside the async closure.
     const syncState = this.syncState;
+    const token = this.token;
     this.syncing ??= (async () => {
       try {
         const r = await sync(syncState, {
           statePath: this.opts.statePath,
           send: (events) => this.send(events),
           onError: (err, where) => this.log(`${where}: ${String(err)}`),
-          ...(this.opts.githubAccounts !== undefined ? { githubAccounts: this.opts.githubAccounts } : {}),
-          ...(this.opts.capyFetch ? { capyFetch: this.opts.capyFetch } : {}),
+          githubAccounts: this.opts.githubAccounts,
+          capyFetch: this.opts.capyFetch,
         });
-        this.syncState = r.state;
+        // The token may be rejected meanwhile: `signOut` cleared the offsets for the next account, so leave them.
+        if (this.token === token) this.syncState = r.state;
         this.state.github = r.state.github?.problem ?? null;
         this.state.capy = await capyOnThisComputer();
+        return true;
       } catch (err) {
         // Offsets up to the last acked batch are already saved; the next run picks up there.
-        this.syncState = await loadState(this.opts.statePath);
+        if (this.token === token) this.syncState = await loadState(this.opts.statePath);
         this.log(`sync failed: ${String(err)}`);
+        return false;
       } finally {
         this.syncing = null;
       }
@@ -310,11 +315,7 @@ export class Helper {
       return await fn();
     } catch (err) {
       const e = err instanceof ApiError ? err : apiError(err);
-      if (e.message === "unauthorized" && this.token) {
-        this.signOut();
-        this.opts.write({ event: "token", token: null });
-        this.emit();
-      }
+      if (e.message === "unauthorized" && this.token) await this.signOut();
       throw e;
     }
   }

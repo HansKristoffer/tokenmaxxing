@@ -7,7 +7,7 @@ import type { Item } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { CASE_GLASSES, CASE_HATS } from "../src/art/case.ts";
 import { CA_H, CA_MS, CA_W } from "../src/art/case-aura.ts";
-import { CASE_BOX_FRAMES, CASE_BOX_SIZE } from "../src/art/case-box.ts";
+import { CASE_BOX_SIZE } from "../src/art/case-box.ts";
 import type { Pose, View } from "../src/art/characters.ts";
 import { editionFrame, GLASSES, HATS } from "../src/art/editions.ts";
 import { PET_H, PET_W, PETS } from "../src/art/pet-base.ts";
@@ -228,22 +228,18 @@ test("only catalogued items have art: no index from CASE_BASE up draws in a slot
   }
 });
 
-test("each case has its own box, open box and key, on their canvases, and the open box animates", async () => {
+test("each case has its own box, open box and key, on their canvases", async () => {
   const box = await fresh<typeof import("../src/art/case-box.ts")>("../src/art/case-box.ts");
   for (const kind of ["closed", "open", "key"] as const) {
     const night = box.caseBoxSprite(kind) as unknown as RecordedCanvas;
     for (const { id } of CASES) {
-      const frames: string[] = [];
-      for (let f = 0; f < CASE_BOX_FRAMES[kind]; f++) {
-        const c = box.caseBoxSprite(kind, f, id) as unknown as RecordedCanvas;
-        expect([c.width, c.height]).toEqual([CASE_BOX_SIZE[kind].w, CASE_BOX_SIZE[kind].h]);
-        expect({ id, kind, f, bad: c.bad }).toEqual({ id, kind, f, bad: [] });
-        expect(c.paints.length, `${id} ${kind} ${f}`).toBeGreaterThan(30);
-        frames.push(c.paints.join("|"));
-      }
-      expect(new Set(frames).size, `${id} ${kind}: every frame differs`).toBe(CASE_BOX_FRAMES[kind]);
+      // The first frame is the only one the game draws.
+      const c = box.caseBoxSprite(kind, 0, id) as unknown as RecordedCanvas;
+      expect([c.width, c.height]).toEqual([CASE_BOX_SIZE[kind].w, CASE_BOX_SIZE[kind].h]);
+      expect({ id, kind, bad: c.bad }).toEqual({ id, kind, bad: [] });
+      expect(c.paints.length, `${id} ${kind}`).toBeGreaterThan(30);
       // Left out, the case is the Night Market's; every other case draws its own.
-      expect(frames[0] === night.paints.join("|"), `${id} ${kind}`).toBe(id === "night-market");
+      expect(c.paints.join("|") === night.paints.join("|"), `${id} ${kind}`).toBe(id === "night-market");
     }
   }
 });

@@ -1,27 +1,23 @@
-// bun scripts/qa/shops.mjs [tier]: in each shop, clicks every shelf that is on the canvas (not under the HUD) and expects the buy card.
-// Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+// bun scripts/qa/shops.mjs [tier]: in each shop, clicks every shelf that is on the canvas (not under the HUD) and expects the buy card. Exits 1 if one does not open it.
+import { check, checkErrors, end, enter, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
+const out = outDir("shops");
 const user = await signUp("sh", 400_000);
 const page = await openGame(browser, user, tier);
 await ready(page);
-const go = async (ch) => {
-  const p = (await portals(page)).find((q) => q.ch === ch);
-  if (!p) return console.log("no portal", ch, await room(page));
-  return through(page, p.x, p.y);
-};
 const state = () =>
   page.evaluate(() => ({
     card: !document.getElementById("shopcard")?.hidden,
     panel: window.__tm.hud.get().panel?.kind ?? null,
     name: document.querySelector("#shopcard .shop-name .n")?.textContent,
   }));
-await go("x");
+await enter(page, "x");
+// The market hall and the gun shop have no shelves.
 for (const door of ["ƒ", "Ç", "Ð", "ð", "Ñ"]) {
-  const r = await go(door);
-  console.log("== shop", r);
+  const r = await enter(page, door);
+  check(`door ${door} leads to a shop`, r?.startsWith("shop-"), r ?? "");
   const disp = await page.evaluate(() => {
     const R = window.__r3d;
     const s = R?.stage?.view.shop;
@@ -56,13 +52,17 @@ for (const door of ["ƒ", "Ç", "Ð", "ð", "Ñ"]) {
       console.log("  click no card", d.id, JSON.stringify(s), d.screen.map(Math.round));
     }
   }
-  console.log("tried", tried, "covered by hud", covered, "click failures", bad);
+  check(
+    "every shelf clicked opens its card",
+    bad === 0,
+    `tried ${tried}, covered by hud ${covered}, failed ${bad}`,
+  );
   await page.evaluate(() => {
     document.querySelector("#shopcard .x")?.click();
   });
-  await page.screenshot({ path: `/tmp/v2-qa-shots/shop-${tier}-${r}.png` });
-  await go("x");
+  await page.screenshot({ path: `${out}/shop-${tier}-${r}.png` });
+  await enter(page, "x");
 }
-console.log(page.errors);
+checkErrors(page);
 await browser.close();
-process.exit(0);
+end();

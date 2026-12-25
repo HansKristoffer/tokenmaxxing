@@ -3,7 +3,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
-const { PLAZA } = await import("@tokenmaxxing/core/maps.ts");
+const { PLAZA, townMap: coreTown } = await import("@tokenmaxxing/core/maps.ts");
 const { townMap } = await import("../src/render3d/data/town.ts");
 const { jettyRunsNorth, surfaceAt } = await import("../src/render3d/town/ground3d.ts");
 
@@ -38,6 +38,6 @@ test("the jetty is the path with the pond on both sides of it, and its boards ru
     expect(jettyRunsNorth(map, x, y)).toBe(false);
     expect(map.at(x, y - 1)).toBe("~");
     expect(map.at(x, y + 1)).toBe("~");
-    expect(map.walkable(x, y)).toBe(true);
+    expect(coreTown([]).walkable(x, y)).toBe(true);
   }
 });

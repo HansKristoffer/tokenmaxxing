@@ -6,8 +6,7 @@ import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
-// The game's modules connect to where the page came from, and labels come and go.
-Object.assign(globalThis.location, { origin: "http://localhost" });
+// Labels come and go.
 const element = document.createElement.bind(document);
 Object.assign(document, { createElement: (tag: string) => Object.assign(element(tag), { remove() {} }) });
 setDefaultTimeout(60_000);

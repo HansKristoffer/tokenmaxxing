@@ -54,9 +54,6 @@ interface Config {
   name: string;
 }
 
-/** Exits with `message` on stderr. */
-class Fail extends Error {}
-
 const configDir = (): string =>
   process.env.TOKENMAXXING_CLI_DIR ||
   (process.platform === "darwin"
@@ -80,7 +77,7 @@ async function loadConfig(): Promise<Config | null> {
 
 async function requireConfig(): Promise<Config> {
   const c = await loadConfig();
-  if (!c) throw new Fail("This computer isn't linked. Run: tokenmaxxing link <code>");
+  if (!c) throw new Error("This computer isn't linked. Run: tokenmaxxing link <code>");
   return c;
 }
 
@@ -126,7 +123,7 @@ async function today(c: Config): Promise<{ name: string; tokens: number } | null
 function helperFor(onRevoked: () => void, once = false): Helper {
   return new Helper({
     statePath: statePath(),
-    ...(once ? { agentWatch: null } : {}),
+    agentWatch: once ? null : undefined,
     write: (m: Message) => {
       if ("event" in m && m.event === "token" && m.token === null) onRevoked();
     },
@@ -138,14 +135,14 @@ async function link(code: string | undefined, opts: { name?: string; server?: st
   // A link code is `<userId>.<secret>`. The user id is the digits before the dot, capped at 12.
   const userId = /^(\d{1,12})\./.exec(code ?? "")?.[1];
   if (!code || !userId) {
-    throw new Fail("Usage: tokenmaxxing link <code>. Get a code in the app: Link a computer…");
+    throw new Error("Usage: tokenmaxxing link <code>. Get a code in the app: Link a computer…");
   }
   const server = opts.server ?? process.env.TOKENMAXXING_SERVER_URL;
-  if (!server) throw new Fail("Which server? Pass --server <url>, or use the install command from the app.");
+  if (!server) throw new Error("Which server? Pass --server <url>, or use the install command from the app.");
   const existing = await loadConfig();
-  if (existing) throw new Fail(`Already linked as "${existing.name}". Run tokenmaxxing unlink first.`);
+  if (existing) throw new Error(`Already linked as "${existing.name}". Run tokenmaxxing unlink first.`);
   if (existsSync(appStatePath())) {
-    throw new Fail("The Tokenmaxxing app already sends this computer's usage, so there's nothing to link.");
+    throw new Error("The Tokenmaxxing app already sends this computer's usage, so there's nothing to link.");
   }
 
   const name = (opts.name ?? hostname().replace(/\.local$/, "")).trim();
@@ -153,7 +150,7 @@ async function link(code: string | undefined, opts: { name?: string; server?: st
     .player.get([userId])
     .redeemLinkCode(code, name, process.platform)
     .catch((err) => {
-      throw new Fail(reason(err));
+      throw new Error(reason(err));
     });
   const config: Config = {
     server,
@@ -165,9 +162,10 @@ async function link(code: string | undefined, opts: { name?: string; server?: st
   await saveConfig(config);
 
   console.log(`Linked as "${name}". Sending this computer's history (the first time can take a minute)…`);
-  await syncOnce(config);
+  const sent = await syncOnce(config);
   const me = await today(config);
   console.log(`Linked to @${me?.name ?? "you"}: ${compact(me?.tokens ?? 0)} tokens today.`);
+  if (!sent) console.log("Not all of its history could be sent. The next sync sends the rest.");
 
   if (!opts.service) return console.log("Run `tokenmaxxing run` to keep syncing.");
   const s = await installService();
@@ -183,19 +181,20 @@ async function link(code: string | undefined, opts: { name?: string; server?: st
   }
 }
 
-/** One sync and my numbers after it, then stops. */
-async function syncOnce(c: Config): Promise<void> {
+/** One sync and my numbers after it, then stops. Resolves to whether everything was sent. */
+async function syncOnce(c: Config): Promise<boolean> {
   let revoked = false;
   const helper = helperFor(() => {
     revoked = true;
   }, true);
   await helper.handle({ id: 1, cmd: "init", token: c.token, serverUrl: c.server });
-  await helper.tick();
+  const sent = await helper.tick();
   helper.stop();
   if (revoked) {
     await forget();
-    throw new Fail("This computer was removed from your account. Link it again with a new code.");
+    throw new Error("This computer was removed from your account. Link it again with a new code.");
   }
+  return sent;
 }
 
 async function run(): Promise<void> {
@@ -264,7 +263,7 @@ async function unlink(): Promise<void> {
 
 async function logs(): Promise<void> {
   const cmd = logsCommand();
-  if (!cmd) throw new Fail("There's no service log on this system.");
+  if (!cmd) throw new Error("There's no service log on this system.");
   await Bun.spawn(cmd, { stdio: ["inherit", "inherit", "inherit"] }).exited;
 }
 
@@ -275,14 +274,14 @@ async function logs(): Promise<void> {
 async function capy(arg: string | undefined): Promise<void> {
   const key = (arg ?? (process.stdin.isTTY ? "" : await Bun.stdin.text())).trim();
   if (!/^capy_\S+$/.test(key)) {
-    throw new Fail(
+    throw new Error(
       "Usage: tokenmaxxing capy <key>, or pbpaste | tokenmaxxing capy. Make a key in Capy: Settings → API.",
     );
   }
   const problem = await checkCapyKey(key).catch(
     (err: unknown) => `can't reach Capy (${getErrorMessage(err)})`,
   );
-  if (problem) throw new Fail(`Not saved: ${problem}.`);
+  if (problem) throw new Error(`Not saved: ${problem}.`);
   const path = await saveCapyKey(key);
   console.log(`Saved to ${path}. Your Capy usage is counted from the next sync.`);
 }
@@ -324,8 +323,8 @@ async function router(
       player
         ? (events) =>
             player.ingest(events).catch((err) => {
-              if (RivetError.isRivetError(err) && err.group === "user") throw new Fail(err.message);
-              throw new Fail(
+              if (RivetError.isRivetError(err) && err.group === "user") throw new Error(err.message);
+              throw new Error(
                 "Couldn't confirm the router batch. Check the linked account and connection before retrying.",
               );
             })
@@ -401,22 +400,19 @@ async function main(argv: string[]): Promise<void> {
   if (values.help || !cmd) return console.log(HELP);
   switch (cmd) {
     case "link":
-      return link(arg, {
-        ...(values.name !== undefined ? { name: values.name } : {}),
-        ...(values.server !== undefined ? { server: values.server } : {}),
-        service: !values["no-service"],
-      });
+      return link(arg, { name: values.name, server: values.server, service: !values["no-service"] });
     case "run":
       return run();
     case "sync": {
       const c = await requireConfig();
-      await syncOnce(c);
+      if (!(await syncOnce(c)))
+        throw new Error("Not everything could be sent. The next sync sends the rest.");
       const me = await today(c);
       return console.log(me ? `Synced. ${compact(me.tokens)} tokens today.` : "Couldn't reach the server.");
     }
     case "router": {
       if (values.server !== undefined || values.name !== undefined || values["no-service"])
-        throw new Fail(
+        throw new Error(
           "Router imports use the linked account. --server, --name and --no-service are only for link.",
         );
       if (arg === "history") {
@@ -426,12 +422,12 @@ async function main(argv: string[]): Promise<void> {
           values.until !== undefined ||
           values["send-untracked"]
         )
-          throw new Fail("Usage: tokenmaxxing router history");
+          throw new Error("Usage: tokenmaxxing router history");
         return routerHistory(routerHistoryPath());
       }
       const path = positionals[2];
       if ((arg !== "omniroute" && arg !== "9router") || !path || positionals.length !== 3)
-        throw new Fail("Usage: tokenmaxxing router <omniroute|9router> <sqlite-file>");
+        throw new Error("Usage: tokenmaxxing router <omniroute|9router> <sqlite-file>");
       return router(arg, path, { from: values.from, until: values.until, send: values["send-untracked"] });
     }
     case "status":
@@ -443,7 +439,7 @@ async function main(argv: string[]): Promise<void> {
     case "capy":
       return capy(arg);
     default:
-      throw new Fail(`Unknown command: ${cmd}\n\n${HELP}`);
+      throw new Error(`Unknown command: ${cmd}\n\n${HELP}`);
   }
 }
 

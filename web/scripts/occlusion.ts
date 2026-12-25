@@ -1,12 +1,12 @@
-// bun scripts/perf/occlusion.ts: CPU probe cost, independent of GPU and render cadence.
-import * as THREE from "../../web/node_modules/three/build/three.module.js";
-import { installHeadlessGlobals } from "../../web/src/render3d/perf/stubs.ts";
+// bun web/scripts/occlusion.ts: CPU probe cost, independent of GPU and render cadence.
+import * as THREE from "three";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 const { batchSampleRoom, buildSampleRoom, loadSampleWorld } =
-  await import("../../web/src/render3d/perf/headless.ts");
-const { freezeLayer, trackAdditions } = await import("../../web/src/render3d/perf/bake.ts");
-const { PlayerOcclusion, seeThrough } = await import("../../web/src/render3d/engine/seethrough.ts");
+  await import("../src/render3d/perf/headless.ts");
+const { freezeLayer, trackAdditions } = await import("../src/render3d/perf/bake.ts");
+const { PlayerOcclusion, seeThrough } = await import("../src/render3d/engine/seethrough.ts");
 trackAdditions();
 await loadSampleWorld();
 // Just past the probe's 0.08 s interval, so each call probes instead of reusing the last answer.

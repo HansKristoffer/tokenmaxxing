@@ -1,5 +1,7 @@
-// bun scripts/perf/counts.ts [medium|high] [--check]: draw and triangle counts of every room, built headlessly and batched.
+// bun scripts/perf/counts.ts [medium|high] [--check] [--live] [--block]: draw and triangle counts of every room, built headlessly and batched.
 // The budget test checks the same counts. Medium uses plain boxes; high chamfers them (ultra is the same).
+// --live counts people and pets as they are drawn while they move; --block counts the blocky shapes (`blocky.ts`).
+// The budgets hold for neither, so --check refuses both.
 import { BUDGETS } from "../../web/src/render3d/perf/budgets.ts";
 import { installHeadlessGlobals } from "../../web/src/render3d/perf/stubs.ts";
 

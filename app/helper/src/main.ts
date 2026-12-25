@@ -30,10 +30,10 @@ async function runOnce(): Promise<void> {
   });
   const started = Date.now();
   await helper.handle({ id: 1, cmd: "init", token, serverUrl });
-  await helper.syncOnce();
+  const sent = await helper.syncOnce();
   helper.stop();
   console.log(JSON.stringify({ phase: helper.state.phase, ms: Date.now() - started }));
-  process.exit(helper.state.phase === "ready" ? 0 : 1);
+  process.exit(sent ? 0 : 1);
 }
 
 async function serve(): Promise<void> {

@@ -4,10 +4,9 @@ import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { CAULDRON, doorKey, GERDA_TILE, type Knock, STIR_LINES, treatAt } from "@tokenmaxxing/core/spooky.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { keptStorage } from "./support.ts";
+import { keptStorage, record2D } from "./support.ts";
 
 installHeadlessGlobals();
-Object.assign(globalThis.location, { origin: "http://localhost" });
 const kept = keptStorage();
 
 // The server's side of a knock (`town/halloween.ts`, tested in the server's tests): a door opens once a day.
@@ -65,21 +64,6 @@ beforeEach(() => {
 });
 afterEach(() => setSystemTime());
 
-const frame = () => {
-  const items: { y: number; draw: () => void }[] = [];
-  const f = {
-    g: new Proxy({}, { get: () => () => {} }),
-    items,
-    labels: [],
-    now: 1000,
-    dpr: 1,
-    scale: 1,
-    view: { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 },
-    toScreen: () => [0, 0],
-  };
-  return { f: f as never, items };
-};
-
 test("on the 30th and 31st the spooky layer is on in town, and only then", () => {
   setSystemTime(NIGHT);
   expect(spookyOn()).toBe(true);
@@ -105,14 +89,12 @@ test("the setting turns it off, and Gerda and the cauldron stop blocking", () =>
 
 test("it draws the stones, the cauldron, candy, cobwebs, ghosts and bats, and nothing after the 31st", () => {
   setSystemTime(NIGHT);
-  const on = frame();
-  drawSpooky(on.f);
   // 4 stones, the cauldron, 12 sweets, a pair of cobwebs per door, 4 ghosts, at least 4 bats.
-  expect(on.items.length).toBeGreaterThanOrEqual(4 + 1 + 12 + doorSteps(map).length + 4 + 4);
+  expect(record2D(drawSpooky).items.length).toBeGreaterThanOrEqual(
+    4 + 1 + 12 + doorSteps(map).length + 4 + 4,
+  );
   setSystemTime(NEXT_DAY);
-  const off = frame();
-  drawSpooky(off.f);
-  expect(off.items).toHaveLength(0);
+  expect(record2D(drawSpooky).items).toHaveLength(0);
 });
 
 test("knocking: a door gives once a day, the candy counts, a new day opens it again", async () => {

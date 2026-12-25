@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { LOOT } from "@tokenmaxxing/core/loot.ts";
 import { parseLook } from "@tokenmaxxing/core/world.ts";
+import { CLOTHES } from "../src/render3d/shops/clothes-items.ts";
 import { FACE_ROWS } from "../src/render3d/shops/data/barber.ts";
 import { FURNITURE_SHOP_ROWS } from "../src/render3d/shops/data/furniture.ts";
 import { CATALOG_PETS, SHOP_PETWEAR } from "../src/render3d/shops/data/pets.ts";
@@ -17,6 +18,7 @@ import { BARE_LOOK } from "./support.ts";
 
 test("every shelf id maps onto a core item, decor or desk", () => {
   const ids = [
+    ...CLOTHES.map((c) => c.id),
     ...FACE_ROWS.map((r) => r.id),
     ...CATALOG_PETS.map((p) => p.id),
     ...SHOP_PETWEAR.map((p) => p.id),
