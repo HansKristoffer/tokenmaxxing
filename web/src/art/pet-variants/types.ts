@@ -44,7 +44,19 @@ export function swap(
 }
 
 /** The same pixels a row higher: the hop frame is the standing one lifted a row. */
-export const up = (patches: Patch[]): Patch[] => patches.map(([y, x, ch]) => [y - 1, x, ch]);
+const up = (patches: Patch[]): Patch[] => patches.map(([y, x, ch]) => [y - 1, x, ch]);
+
+/**
+ * A swap whose hop frame is the standing one lifted a row: the patches are written once, for the
+ * standing frame, and the hop gets them moved up.
+ */
+export const liftedSwap = (
+  base: Parameters<typeof swap>[0],
+  id: string,
+  name: string,
+  pal: Palette,
+  patches: Patch[],
+) => swap(base, id, name, pal, patches, up(patches));
 
 /** Pixels of `ch` along row `y`, columns `from` to `to` (inclusive). */
 export const line = (y: number, from: number, to: number, ch: string): Patch[] =>

@@ -8,7 +8,7 @@ import type { Pet } from "./pet-base.ts";
 
 /** A 6×6 raven facing right, black with a violet sheen; `b` the beak, `w` the eye. */
 // prettier-ignore
-const RAVEN = [
+export const RAVEN = [
   "...vk.",
   "..kkwb",
   ".vkkk.",

@@ -1,4 +1,5 @@
 import type { CaseBoxKind } from "./case-box.ts";
+import { RAVEN } from "./case-ragnarok-pets.ts";
 import { C } from "./palette.ts";
 import { bake, once, type Pen } from "./pixels.ts";
 
@@ -251,18 +252,7 @@ export function drawRagnarokBox(p: Pen, kind: CaseBoxKind, frame: number): void 
   else drawKey(p);
 }
 
-// The opening screen's pointer: a raven perched over the strip's marker, facing right. 6x6.
-// prettier-ignore
-const POINTER = [
-  "...vk.",
-  "..kkwb",
-  ".vkkk.",
-  "vkkkk.",
-  "kkkk..",
-  "..y.y.",
-];
-
 /** The raven that hops along the top of the Ragnarok Eve opening strip (`CaseOpening.tsx`). Cached: do not draw into it. */
 export const ravenPointer = once(() =>
-  bake(6, 6, (p) => p.grid(POINTER, { v: "#6a6296", k: R.raven, w: R.bone, b: R.gold, y: R.emberDark })),
+  bake(6, 6, (p) => p.grid(RAVEN, { v: "#6a6296", k: R.raven, w: R.bone, b: R.gold, y: R.emberDark })),
 );
