@@ -28,6 +28,8 @@ describe("Sankt Hans scenery", () => {
     expect(
       blanketSpots(town).some(([x, y]) => y === BALTALER_TILE.y && [x, x + 1].includes(BALTALER_TILE.x)),
     ).toBe(false);
+    const blankets = blanketSpots(town).flatMap(([x, y]) => [`${x},${y}`, `${x + 1},${y}`]);
+    for (const [x, y] of flagSpots(town)) expect(blankets).not.toContain(`${x},${y}`);
     expect(wreathDoors(town).length).toBeGreaterThan(2);
   });
 

@@ -49,7 +49,7 @@ const FLAGS: readonly [number, number][] = [
 
 /** The picnic blankets (their left tile; each is two wide), on the lawns round the bonfire. */
 const BLANKETS: readonly [number, number][] = [
-  [11, 6],
+  [6, 6],
   [1, 6],
   [4, 5],
 ];
