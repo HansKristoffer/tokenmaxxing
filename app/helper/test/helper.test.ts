@@ -92,7 +92,7 @@ function harness(capyFetch?: typeof fetch, watch?: ReturnType<typeof fakeWatch>)
     statePath: join(dir, "state.v2.json"),
     githubAccounts: null,
     agentWatch: watch?.make ?? null,
-    ...(capyFetch ? { capyFetch } : {}),
+    capyFetch,
     write: (m) => messages.push(m),
     log: () => {},
   });
@@ -327,7 +327,7 @@ describe("helper", () => {
     helper.stop();
   });
 
-  test("news that can't be sent is dropped; a server too old for it is asked only once", async () => {
+  test("news that can't be sent is dropped, and the watch goes on", async () => {
     const u = await signUp("agentsold");
     const watch = fakeWatch();
     const logged: string[] = [];
@@ -341,18 +341,14 @@ describe("helper", () => {
     });
     await helper.handle({ id: 1, ...init(u.token) });
     await helper.tick();
-    const failures = [new Error("offline"), Object.assign(new Error("no"), { code: "action_not_found" })];
     const player = spyOn(helper as unknown as { player: () => unknown }, "player").mockImplementation(() => ({
-      agentsNow: () => Promise.reject(failures.shift() ?? new Error("asked again")),
+      agentsNow: () => Promise.reject(new Error("offline")),
     }));
     try {
       watch.say({ running: 1, done: [] });
       await Bun.sleep(10);
       expect(watch.on).toBe(true);
       expect(logged).toEqual([]);
-      watch.say({ running: 2, done: [] });
-      await eventually(() => expect(watch.on).toBe(false));
-      expect(logged).toHaveLength(1);
       expect(helper.state.phase).toBe("ready");
       expect(messages).not.toContainEqual({ event: "token", token: null });
     } finally {

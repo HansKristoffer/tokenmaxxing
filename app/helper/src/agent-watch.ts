@@ -22,6 +22,7 @@ import {
   claudeCoworkDir,
   codexSessionsDir,
 } from "@tokenmaxxing/core/sync/log-dirs.ts";
+import { isRecord, safeJsonParse } from "hanzio";
 
 /** How often the recent logs are looked at. */
 export const LOOK_EVERY_MS = 3_000;
@@ -128,16 +129,7 @@ const fresh = (source: WatchedSource): Session => ({
 
 type Json = Record<string, unknown>;
 
-const object = (v: unknown): Json | null =>
-  typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : null;
-
-function parse(line: string): Json | null {
-  try {
-    return object(JSON.parse(line));
-  } catch {
-    return null;
-  }
-}
+const object = (v: unknown): Json | null => (isRecord(v) ? v : null);
 
 /** Claude's stop reasons that end a turn; `tool_use`, none yet and the rest mean it goes on. */
 const OVER = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
@@ -189,7 +181,7 @@ const MARKS = {
 function signalOf(source: WatchedSource, text: string): Signal | null {
   const marks = source === "codex" ? MARKS.codex : MARKS.claude;
   if (!marks.some((mark) => text.includes(mark))) return null;
-  const line = parse(text);
+  const line = object(safeJsonParse(text).data);
   if (!line) return null;
   const kind = source === "codex" ? codexKind(line) : claudeKind(line);
   if (!kind) return null;
@@ -331,7 +323,7 @@ export class AgentWatch {
     const head = await this.files.read(path, 0, Math.min(size, HEAD_BYTES));
     const end = head.indexOf(NEWLINE);
     if (end < 0) return size > HEAD_BYTES ? false : null;
-    const meta = object(parse(decoder.decode(head.subarray(0, end)))?.payload);
+    const meta = object(object(safeJsonParse(decoder.decode(head.subarray(0, end))).data)?.payload);
     return meta?.thread_source === "subagent" || object(meta?.source)?.subagent !== undefined;
   }
 

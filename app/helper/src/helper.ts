@@ -199,16 +199,14 @@ export class Helper {
 
   /**
    * News of the agents, apart from syncing. One that doesn't arrive is dropped: the next change or repeat
-   * says it again. A server from before this can't take it, so it stops watching until the next start.
+   * says it again.
    */
   private async tellAgents(report: AgentsReport): Promise<void> {
     if (!this.token) return;
     try {
       await this.call(() => this.player().agentsNow(report));
-    } catch (err) {
-      if (!(err instanceof ApiError) || err.message !== "action_not_found" || !this.watching) return;
-      this.unwatch();
-      this.log("this server doesn't take news of agents yet; not sending any until the next start");
+    } catch {
+      // Dropped, as above.
     }
   }
 
@@ -285,8 +283,8 @@ export class Helper {
           statePath: this.opts.statePath,
           send: (events) => this.send(events),
           onError: (err, where) => this.log(`${where}: ${String(err)}`),
-          ...(this.opts.githubAccounts !== undefined ? { githubAccounts: this.opts.githubAccounts } : {}),
-          ...(this.opts.capyFetch ? { capyFetch: this.opts.capyFetch } : {}),
+          githubAccounts: this.opts.githubAccounts,
+          capyFetch: this.opts.capyFetch,
         });
         this.syncState = r.state;
         this.state.github = r.state.github?.problem ?? null;
