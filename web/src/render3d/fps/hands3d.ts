@@ -38,11 +38,11 @@ class Spring {
   push(by: number): void {
     this.speed += by;
   }
-  step(dt: number, to = 0): number {
+  step(dt: number): number {
     // In small steps: a slow frame must not make it ring.
     for (let left = dt; left > 0; left -= 0.008) {
       const h = Math.min(0.008, left);
-      this.speed += ((to - this.value) * this.stiff - this.speed * this.damp) * h;
+      this.speed += (-this.value * this.stiff - this.speed * this.damp) * h;
       this.value += this.speed * h;
     }
     return this.value;
