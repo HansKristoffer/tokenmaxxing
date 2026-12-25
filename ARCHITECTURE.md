@@ -107,7 +107,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 
 - **State** is one plain object in `c.vars.state`, kept by `Kept` (`actors/kept.ts`) in the actor's own SQLite as
   JSON, a row per top-level key (and for `world`, a row per player). A save writes the rows whose JSON changed, so
-  nothing that changes the object has to say so. The exception is `world`'s players (`trackDirty`): they are marked
+  nothing that changes the object has to say so. The exception is `world`'s players (`markDirty`): they are marked
   as they change, so a save serializes those, not every player. The object holds only what JSON does. Why not
   `c.state`: RivetKit's state was a write-through proxy that made every read in a tick a trap. A kept world from
   before a field existed gets it filled from `freshWorld()` on load.

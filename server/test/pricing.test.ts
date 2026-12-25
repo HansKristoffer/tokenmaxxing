@@ -176,6 +176,7 @@ describe("PricingCache.lookup", () => {
       ["claude-opus-5-thinking-high", "claude-opus-5"],
       ["anthropic/claude-opus-4-8-thinking-xhigh", "claude-opus-4-8"],
       ["vercel_ai_gateway/openai/gpt-5.5-high", "gpt-5.5"],
+      ["some_router/eu/openai/gpt-5.5-high", "gpt-5.5"],
     ]) {
       expect(cache.lookup(base!)).not.toBeNull();
       expect(cache.lookup(variant!)).toEqual(cache.lookup(base!));
