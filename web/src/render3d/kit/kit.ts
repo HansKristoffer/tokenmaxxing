@@ -3,6 +3,7 @@
  * with a few flat bands (toon), the way the 2D sprites are drawn from string grids. Textures (planks,
  * wallpaper, screens) are painted on small canvases. Surface texel edges are antialiased while pixel interiors stay sharp.
  */
+import { random as seeded } from "@tokenmaxxing/core/games/random.ts";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { addPatch } from "./patches.ts";
@@ -432,28 +433,24 @@ export function canvasTexture(
 }
 
 /** A small deterministic noise, so painted textures look the same every load. */
-export function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { seeded };
 
 const tintA = new THREE.Color();
 const tintWhite = new THREE.Color("#ffffff");
 const tintBlack = new THREE.Color("#000000");
 const tintCache = new Map<string, string>();
 
+/** `tint` straight into a colour: for an `f` that is new every frame, which would only fill `tint`'s cache. */
+export function tintInto(out: THREE.Color, hex: string, f: number): void {
+  out.set(hex).lerp(f > 0 ? tintWhite : tintBlack, Math.abs(f));
+}
+
 /** Moves `#rrggbb` towards white (`f` > 0) or black (`f` < 0). */
 export function tint(hex: string, f: number): string {
   const key = `${hex}|${f}`;
   const hit = tintCache.get(key);
   if (hit !== undefined) return hit;
-  tintA.set(hex).lerp(f > 0 ? tintWhite : tintBlack, Math.abs(f));
+  tintInto(tintA, hex, f);
   const out = `#${tintA.getHexString()}`;
   if (tintCache.size >= 4096) tintCache.clear();
   tintCache.set(key, out);
@@ -566,14 +563,11 @@ export function codeScreen(seed: number, bg = "#1b1f2a"): THREE.CanvasTexture {
     }));
     return { indent, words };
   });
-  const canvas = document.createElement("canvas");
-  canvas.width = 32;
-  canvas.height = 20;
-  const g = canvas.getContext("2d")!;
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+  // Painted over and over: the context is kept.
+  let g!: CanvasRenderingContext2D;
+  const t = canvasTexture(32, 20, (ctx) => {
+    g = ctx;
+  });
   let shown = -1;
   const speed = 2 + rnd() * 3;
   const draw = (top: number) => {

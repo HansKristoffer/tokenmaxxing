@@ -5,22 +5,20 @@ import { setGeometryDetail, setTextureCap } from "../kit/kit.ts";
 /** Past this many device pixels per CSS pixel, a picture costs more fill and looks about the same. */
 export const MAX_PIXEL_RATIO = 2;
 
-/**
- * What each graphics tier means for the 3D pipeline. Medium is the genuinely light one: the classic look at a
- * lower resolution with silhouette lines only (one scene pass, no normals, no depth float, no shadows).
- * High caps density at 1.5 by default, with 12-sample AO, haze, grade, 2x MSAA and split 2K shadows; Ultra adds
- * tilt-shift, 4x MSAA and a 4K shadow map drawn every frame.
- */
 /** Medium and Low draw the classic look on lean geometry. */
 const isLeanTier = (s: GraphicsSettings): boolean => s.tier === "medium" || s.tier === "low";
 
+/**
+ * What each graphics tier means for the 3D pipeline. Medium is the genuinely light one: the classic look at a lower
+ * resolution with silhouette lines, and soft discs for shadows. High adds the full look: shadow maps, contact shade,
+ * haze and grade. Ultra adds tilt-shift and finer sampling, and draws its shadows every frame.
+ */
 export function pipelineOptions(s: GraphicsSettings): Partial<PipelineOptions> {
   if (isLeanTier(s)) {
     return {
       style: "classic",
       pixelSize: 3 / s.renderScale,
       outline: 1,
-      crease: 0,
       shadowSize: 0,
       blob: true,
       crowd: 8,
@@ -50,11 +48,13 @@ export function pipelineOptions(s: GraphicsSettings): Partial<PipelineOptions> {
   };
 }
 
-/** The renderer's `setQuality` in one line: `applyGraphics(pipe, settings)`. */
-export function applyGraphics(pipe: Pipeline, s: GraphicsSettings): void {
-  // For rooms built from now on: plain boxes and 1024 px surfaces on Medium.
+/** Sets up the pipeline, and the kit for rooms built from now on; returns the geometry detail those get. */
+export function applyGraphics(pipe: Pipeline, s: GraphicsSettings): 0 | 1 {
+  // Plain boxes and smaller surfaces on Medium.
   const lean = isLeanTier(s);
-  setGeometryDetail(lean ? 0 : 1);
+  const detail = lean ? 0 : 1;
+  setGeometryDetail(detail);
   setTextureCap(lean ? 1024 : 2048);
   pipe.configure(pipelineOptions(s));
+  return detail;
 }

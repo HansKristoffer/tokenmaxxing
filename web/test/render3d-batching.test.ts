@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type * as THREE from "three";
-import { Model, ticks } from "../src/render3d/kit/kit.ts";
+import { Model } from "../src/render3d/kit/kit.ts";
 import { bakeStatic } from "../src/render3d/perf/bake.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
@@ -18,15 +18,11 @@ test("what moves as one is one draw, however it turns and wherever its parts sit
     duck.position.set(Math.sin(t) * 47.3, 0.1, Math.cos(t) * 35.1);
     duck.rotation.set(Math.sin(t * 1.7) * 0.03, t * 0.77, Math.cos(t * 2.3) * 0.02);
   };
-  ticks.push(swim);
-  try {
-    bakeStatic(pond);
-    const drawn: THREE.Mesh[] = [];
-    duck.traverseVisible((o) => {
-      if ((o as THREE.Mesh).isMesh && o.layers.mask !== 0) drawn.push(o as THREE.Mesh);
-    });
-    expect(drawn.map((m) => m.name.split(":")[0])).toEqual(["baked"]);
-  } finally {
-    ticks.splice(ticks.indexOf(swim), 1);
-  }
+  pond.userData.sample = swim;
+  bakeStatic(pond);
+  const drawn: THREE.Mesh[] = [];
+  duck.traverseVisible((o) => {
+    if ((o as THREE.Mesh).isMesh && o.layers.mask !== 0) drawn.push(o as THREE.Mesh);
+  });
+  expect(drawn.map((m) => m.name.split(":")[0])).toEqual(["baked"]);
 });

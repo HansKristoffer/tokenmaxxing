@@ -8,14 +8,8 @@ import type { KnifeShape } from "@tokenmaxxing/core/skins.ts";
 import * as THREE from "three";
 import { Model, toon } from "../kit/kit.ts";
 import { FIRST_FINGER } from "./fists3d.ts";
-import { type GunModel, HELD, type Trick } from "./guns3d.ts";
-
-const INK = "#1f2329";
-const RUBBER = "#262a30";
-const EDGE = "#7d8796";
-const BLADE = "#c9d2dc";
-const KEEN = "#eef3f7";
-const BRASS = "#d2a545";
+import type { GunModel, Trick } from "./guns3d.ts";
+import { BLADE, BRASS, EDGE, INK, KEEN, RUBBER, STEEL, STEEL_LIGHT } from "./metals.ts";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const TURN = Math.PI * 2;
@@ -277,14 +271,14 @@ function butterfly(): GunModel {
     const b = flats(m);
     // Channels: two cheeks with the gap the blade lies in, and holes down the length of them.
     for (const x of [-1, 1]) {
-      const cheek = b(side * 0.0095, -0.052, 0.0145, 0.112, 0.0055, "#343a44");
+      const cheek = b(side * 0.0095, -0.052, 0.0145, 0.112, 0.0055, STEEL);
       cheek.position.x = x * 0.0068;
       for (let i = 0; i < 5; i++) {
         const hole = b(side * 0.0095, -0.016 - i * 0.019, 0.006, 0.008, 0.0012, INK);
         hole.position.x = x * 0.0098;
       }
     }
-    b(side * 0.0165, -0.052, 0.002, 0.108, 0.013, "#4d5562");
+    b(side * 0.0165, -0.052, 0.002, 0.108, 0.013, STEEL_LIGHT);
     b(side * 0.0095, -0.109, 0.0165, 0.006, 0.0205, EDGE);
   };
   const safe = all.part(home);
@@ -327,7 +321,6 @@ function butterfly(): GunModel {
       return { loose: along(moves.loose, t), at: each(moves.at, t), turn: each(moves.turn, t) };
     },
     grip: {
-      ...HELD,
       // Set by eye on the hand itself: the thumb's side to you, the handles across the palm, the point up at the cross.
       lies: [0.966, -1.314, 1.192],
       at: [-0.002, 0, 0.006],

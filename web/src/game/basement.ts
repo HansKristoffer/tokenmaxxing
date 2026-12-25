@@ -50,7 +50,7 @@ const namesOf = (game: WorldGame): string[] => {
 };
 
 /** `text`, cut with an ellipsis until it fits `maxW` in the current font. */
-function cut(g: CanvasRenderingContext2D, text: string, maxW: number): string {
+export function cut(g: CanvasRenderingContext2D, text: string, maxW: number): string {
   while (text.length > 2 && g.measureText(text).width > maxW) text = `${text.slice(0, -2)}…`;
   return text;
 }

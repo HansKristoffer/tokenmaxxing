@@ -5,6 +5,7 @@
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
+import { QUAD_VERTEX } from "./quad.ts";
 
 /** The square's side in world units, and in texels. */
 export const WAVE_TILE = 11;
@@ -17,10 +18,6 @@ const SHORTEST = 46;
 const TALL = 0.4;
 const DRAG = 0.3;
 const SPEED = 1.25;
-
-const VERTEX = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 const FRAGMENT = /* glsl */ `
 varying vec2 vUv;
@@ -51,7 +48,7 @@ export class Waves {
   private readonly quad = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      vertexShader: VERTEX,
+      vertexShader: QUAD_VERTEX,
       fragmentShader: FRAGMENT,
       uniforms: { uWave: { value: this.uWave }, uDrag: { value: this.uDrag } },
       depthTest: false,

@@ -69,6 +69,8 @@ export interface GameNet {
   drop(id: string): Promise<{ notice: string }>;
   decorOwned(): Promise<string[]>;
   deskOwned(): Promise<{ owned: string[]; using: string }>;
+  /** The wallpaper and floor my Office has on: null for the plain ones. */
+  decorNow(): Promise<{ wall: string | null; floor: string | null }>;
   bag(): Promise<BagRow[]>;
   refreshMe(): Promise<void>;
   refreshWallet(): Promise<void>;
@@ -79,8 +81,6 @@ export interface GameStore {
   me(): Me | null;
   wallet(): Wallet | null;
   level(): number;
-  /** The wallpaper and floor the Office has on now. */
-  decorInUse(): { wall?: string; floor?: string };
   setWallet(w: Wallet): void;
   setMe(me: Me): void;
   subscribe(f: () => void): () => void;
@@ -108,6 +108,7 @@ function unsoldMessage(item: ShopItem, why: string): string {
 export function createGameBackend({ net, store, world }: GameDeps): ShopBackend {
   let decorOwned = new Set<string>();
   let desks = { owned: new Set<string>(["laptop"]), using: "laptop" };
+  let decorOn: { wall: string | null; floor: string | null } = { wall: null, floor: null };
   let bag = new Map<string, number>();
   const listeners = new Set<() => void>();
   let unsub: (() => void) | null = null;
@@ -157,10 +158,7 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
 
   const inUse = (id: string): boolean => {
     const eq = equip(id);
-    if (eq.kind === "decor") {
-      const now = store.decorInUse()[eq.decor];
-      return (now ?? PLAIN[eq.decor]) === eq.id;
-    }
+    if (eq.kind === "decor") return (decorOn[eq.decor] ?? PLAIN[eq.decor]) === eq.id;
     if (eq.kind === "desk") return desks.using === eq.id;
     const l = store.me()?.look;
     return l ? wornIn(l, id) : false;
@@ -187,13 +185,15 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
   }
 
   async function applyDecorTo(kind: "wall" | "floor", id: string): Promise<Outcome> {
-    const before = store.decorInUse();
-    world.applyDecor({ [kind]: id });
+    const before = decorOn[kind];
+    decorOn = { ...decorOn, [kind]: id };
+    changed();
     try {
       await net.setDecor(kind, id === PLAIN[kind] ? null : id);
       return done();
     } catch (err) {
-      world.applyDecor({ [kind]: before[kind] ?? PLAIN[kind] });
+      decorOn = { ...decorOn, [kind]: before };
+      changed();
       return failOf(err);
     }
   }
@@ -237,13 +237,15 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
     const got = await Promise.allSettled([
       net.decorOwned(),
       net.deskOwned(),
+      net.decorNow(),
       net.bag(),
       net.refreshWallet(),
       net.refreshMe(),
     ]);
-    const [decor, desk, bagRows] = got;
+    const [decor, desk, on, bagRows] = got;
     if (decor.status === "fulfilled") decorOwned = new Set(decor.value);
     if (desk.status === "fulfilled") desks = { owned: new Set(desk.value.owned), using: desk.value.using };
+    if (on.status === "fulfilled") decorOn = on.value;
     if (bagRows.status === "fulfilled") bag = new Map(bagRows.value.map((r) => [r.item, r.count]));
     changed();
   }

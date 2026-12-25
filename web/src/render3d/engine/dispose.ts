@@ -32,10 +32,8 @@ interface Freed {
  * kit shares between every model (`userData.shared`) are left alone. Safe to call on an object that is
  * still shared: three re-uploads what a later frame needs.
  */
-export function disposeObject(
-  root: THREE.Object3D,
-  freed: Freed = { geometries: 0, materials: 0, textures: 0 },
-): Freed {
+export function disposeObject(root: THREE.Object3D): Freed {
+  const freed: Freed = { geometries: 0, materials: 0, textures: 0 };
   dropBaked(root);
   dropPropsNight(root);
 

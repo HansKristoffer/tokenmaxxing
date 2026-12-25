@@ -110,7 +110,6 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     pipe.night = night ? 1 : 0;
     pipe.skyTop.set(night ? "#0d1226" : "#9fd2ea");
     pipe.skyHor.set(night ? "#1a2240" : "#dcf0ee");
-    pipe.hazeColor.copy(pipe.skyHor);
 
     const w = canvas.clientWidth * 2;
     const h = canvas.clientHeight * 2;
@@ -248,7 +247,6 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       // What the server holds may be newer than the cache (a trade, a drop): look again, then redraw.
       void backend.refresh().then(() => current?.item === item && render());
       pipe ??= new Pipeline(canvas);
-      pipe.quality = 1;
       setPreview(item);
       render();
       el.hidden = false;

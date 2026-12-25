@@ -68,24 +68,16 @@ export type RendererKind = "2d" | "3d";
 
 /**
  * The renderer for a kind. 3D is imported on demand, so its code is only fetched when it is used. Falls back
- * to 2D when 3D can't run: `reason` says why (null: simply not available, which is not worth a toast).
+ * to 2D when 3D can't run: `reason` says why, and is null when nothing went wrong.
  */
 export async function loadRenderer(
   kind: RendererKind,
-): Promise<{ renderer: Renderer; reason: string | null; fellBack: boolean }> {
-  if (kind === "3d") {
-    let reason: string | null = null;
-    if (!hasWebGL2()) {
-      reason = "WebGL2 isn't available";
-    } else {
-      try {
-        const r = (await import("../render3d/index.ts")).create3D();
-        if (r) return { renderer: r, reason: null, fellBack: false };
-      } catch (e) {
-        reason = e instanceof Error ? e.message : String(e);
-      }
-    }
-    return { renderer: new Renderer2D(), reason, fellBack: true };
+): Promise<{ renderer: Renderer; reason: string | null }> {
+  if (kind === "2d") return { renderer: new Renderer2D(), reason: null };
+  if (!hasWebGL2()) return { renderer: new Renderer2D(), reason: "WebGL2 isn't available" };
+  try {
+    return { renderer: (await import("../render3d/index.ts")).create3D(), reason: null };
+  } catch (e) {
+    return { renderer: new Renderer2D(), reason: e instanceof Error ? e.message : String(e) };
   }
-  return { renderer: new Renderer2D(), reason: null, fellBack: false };
 }

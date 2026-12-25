@@ -12,7 +12,6 @@ export class LruCache<V> {
     private readonly maxEntries: number,
     private readonly maxCost: number,
     private readonly costOf: (v: V) => number,
-    private readonly onEvict: (v: V) => void = () => {},
   ) {}
 
   get size(): number {
@@ -36,7 +35,6 @@ export class LruCache<V> {
     if (old !== undefined) {
       this.map.delete(key);
       this.total -= this.costOf(old);
-      if (old !== v) this.onEvict(old);
     }
     this.map.set(key, v);
     this.total += this.costOf(v);
@@ -46,12 +44,10 @@ export class LruCache<V> {
       if (k === key) continue;
       this.map.delete(k);
       this.total -= this.costOf(w);
-      this.onEvict(w);
     }
   }
 
   clear(): void {
-    for (const v of this.map.values()) this.onEvict(v);
     this.map.clear();
     this.total = 0;
   }

@@ -1,9 +1,10 @@
 import type * as THREE from "three";
 import { type BakedLayer, freezeLayer, sweepFrozen } from "./bake.ts";
+import { inScene } from "./graph.ts";
 
 /**
  * What the camera sees right now, for the things that animate: how many pixels one world unit is, and which
- * people are inside the frame. The pipeline refreshes it every frame (`setView`); animation code reads it to skip
+ * people are inside the frame. The pipeline refreshes it every frame (`Pipeline.look`); animation code reads it to skip
  * work.
  */
 export const view = {
@@ -32,10 +33,9 @@ export class Freezer {
   seen = false;
   touched = false;
   private unattended = 0;
-  mode: "smooth" | "block" = "smooth";
 
   constructor(
-    private readonly root: THREE.Object3D,
+    readonly root: THREE.Object3D,
     /** Frames of rest before freezing. */
     private readonly after = 24,
   ) {
@@ -78,9 +78,9 @@ export class Freezer {
     }
     if (this.active === key || ++this.rest < this.after) return;
     let l = this.layers.get(key);
-    if (l) l.resume(this.mode);
+    if (l) l.show();
     else {
-      l = freezeLayer(this.root, this.mode) ?? undefined;
+      l = freezeLayer(this.root) ?? undefined;
       if (!l) {
         // Still being batched, or nothing to merge: look again in about two seconds (120 frames at 60 fps).
         this.rest = -120;
@@ -104,13 +104,6 @@ export class Freezer {
     this.layers.clear();
   }
 
-  /** Whether the model is still part of a scene. */
-  get attached(): boolean {
-    let top: THREE.Object3D = this.root;
-    while (top.parent) top = top.parent;
-    return !!(top as THREE.Scene).isScene;
-  }
-
   dispose(): void {
     this.reset();
     freezers.delete(this);
@@ -118,11 +111,8 @@ export class Freezer {
 }
 
 /** The style changed (smooth to blocks or back): every frozen copy is the wrong shape. */
-export function thawAll(mode: "smooth" | "block"): void {
-  for (const f of freezers) {
-    f.reset();
-    f.mode = mode;
-  }
+export function thawAll(): void {
+  for (const f of freezers) f.reset();
 }
 
 /** Once per rendered frame. */
@@ -133,7 +123,7 @@ export function watchAll(): void {
 export function sweep(): void {
   sweepFrozen();
   for (const f of freezers) {
-    if (f.attached) f.seen = true;
+    if (inScene(f.root)) f.seen = true;
     else if (f.seen) f.dispose();
   }
 }

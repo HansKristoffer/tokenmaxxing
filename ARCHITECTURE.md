@@ -269,7 +269,7 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   draws the player and their pet as a layer of their own (`Pipeline.followed`).
 - **What is drawn when** saves the most on a slow GPU: slips first, because they are cheap and hide a lot, then
   everything solid, the ground after that and the sky last (`renderOrder`), so what is hidden is never shaded.
-- **People, pets and what they wear are the only blocks** (`kit/blocky.ts`): the world round them keeps the shapes it
+- **People, pets and what they wear are the only blocks** (voxel gear, and `kit/blocky.ts` for the rest of them): the world round them keeps the shapes it
   was modelled in. Something else that should be blocky sets `userData.voxel`.
 - **Tiers** (`perf/tiers.ts`, `applyGraphics`): Medium is plain geometry, no AO, smaller textures and the painted slab;
   High has the full look; Ultra, opt-in, adds tilt-shift, more samples and every blade of grass. A tier change rebuilds

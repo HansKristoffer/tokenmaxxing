@@ -3,7 +3,7 @@
  * colour and somewhere to be. They are drawn from the arena's word (`fps/live.ts`), not the world's, to those who play,
  * those who watch and whoever happens to be crossing the square.
  */
-import { GUN_IDS, GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { FighterInfo, Team } from "@tokenmaxxing/core/fps/wire.ts";
 import { skinAt } from "@tokenmaxxing/core/skins.ts";
 import * as THREE from "three";
@@ -425,7 +425,4 @@ export class Fighters3D {
   }
 }
 
-/** Every gun made ready, so the first one drawn is not a hitch. */
-export function warmGuns(): void {
-  for (const id of GUN_IDS) shapeOf(id);
-}
+const root = (r: Rig): THREE.Object3D => r.root;

@@ -2041,7 +2041,7 @@ button.plaque:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .step .crown {
     animation: none;
   }
@@ -2737,7 +2737,7 @@ button.lb-item:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .bag .cell.rarity-legendary,
   .shop li.rarity-legendary,
   .loot-table li.rarity-legendary {

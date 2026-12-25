@@ -9,6 +9,7 @@ import { pokerChairs, pokerTable, rouletteSpots } from "@tokenmaxxing/core/basem
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
+import { cut } from "../../game/basement.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import {
   canvasTexture,
@@ -23,7 +24,6 @@ import {
 } from "../kit/kit.ts";
 import {
   type BoardRow,
-  cut,
   lanParty,
   liveScreen,
   onLanParty,

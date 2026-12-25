@@ -1,7 +1,7 @@
 /**
  * What the shops need from the 3D renderer's world, as a small interface the renderer implements and hands to
- * `installShops` (`index.ts`): showing a look on the local player's avatar without saving it, entering the Office
- * placement mode for a bought piece, and putting a wallpaper or floor on the Office the renderer draws.
+ * `installShops` (`index.ts`): showing a look on the local player's avatar without saving it, and entering the
+ * Office placement mode for a bought piece.
  * Everything that costs or saves goes to the server through the `GameBackend`, never through here.
  */
 import type { Look2D } from "../people/gear3d.ts";
@@ -17,9 +17,4 @@ export interface ShopWorld {
    * the Bag uses (`town.drop`). False when it has no placement mode (the caller then drops where the player stands).
    */
   startPlacement(itemId: string, company?: boolean): boolean;
-  /**
-   * The Office's wallpaper and floor, as core `decor.ts` ids. What the player sets changes at once, before the
-   * server answers.
-   */
-  applyDecor(d: { wall?: string; floor?: string }): void;
 }

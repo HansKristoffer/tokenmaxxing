@@ -9,7 +9,7 @@
 
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
-import { speck } from "@tokenmaxxing/core/town-plan.ts";
+import { drift as planDrift, speck } from "@tokenmaxxing/core/town-plan.ts";
 import * as THREE from "three";
 import { seasonGrass, seasonLookNow } from "../../game/seasons.ts";
 import type { TownMap } from "../data/town.ts";
@@ -35,17 +35,7 @@ const WET = 0.9;
 const DEEP = -13;
 
 /** Smooth noise in -1..1, the same everywhere: coasts, clumps of trees. */
-export function drift(x: number, z: number, k = 0): number {
-  const i = Math.floor(x);
-  const j = Math.floor(z);
-  const f = x - i;
-  const g = z - j;
-  const a = f * f * (3 - 2 * f);
-  const b = g * g * (3 - 2 * g);
-  const top = speck(i, j, k) * (1 - a) + speck(i + 1, j, k) * a;
-  const low = speck(i, j + 1, k) * (1 - a) + speck(i + 1, j + 1, k) * a;
-  return (top * (1 - b) + low * b) * 2 - 1;
-}
+export const drift = (x: number, z: number, k = 0): number => planDrift(x, z, k) * 2 - 1;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (a: number, b: number, x: number) => {

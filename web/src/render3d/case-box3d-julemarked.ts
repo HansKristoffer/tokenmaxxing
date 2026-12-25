@@ -9,7 +9,7 @@
  */
 import * as THREE from "three";
 import { JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED, paperHeart } from "./furniture/jul3d.ts";
-import { glow, Model, tint } from "./kit/kit.ts";
+import { glow, Model, type Tick, ticks, tint, tintInto } from "./kit/kit.ts";
 
 const W = 0.9;
 const D = 0.6;
@@ -22,9 +22,6 @@ const RED_D = "#8c2220";
 const GOLD_L = "#ffe28a";
 const GOLD_D = "#b88a1f";
 const INK = "#2a2220";
-
-type Animator = (t: number) => void;
-type Register = (m: Model, fn: Animator) => void;
 
 const smooth = (x: number) => {
   const u = Math.min(1, Math.max(0, x));
@@ -74,7 +71,7 @@ function flameBlock(p: Model, x: number, y: number, z: number, r: number): Model
   return f;
 }
 
-export function buildJulemarkedBox(open: boolean, register: Register): Model {
+export function buildJulemarkedBox(open: boolean): Model {
   const m = new Model();
   const front = D / 2;
   const mouth = glow(JUL_GOLD);
@@ -189,7 +186,7 @@ export function buildJulemarkedBox(open: boolean, register: Register): Model {
   const floorPool2 = haze("#ffd36a", 0.18);
   noShadow(m.box([W + 0.22, 0.004, D + 0.22], floorPool2, [0, 0.005, 0], 0));
 
-  const motion: Animator[] = [];
+  const motion: Tick[] = [];
   if (open) {
     hinge.rotation.x = -1.95;
     // The mouth: a mound of glowing gold gifts inside with the inside of the lid lit, and a beam of stepped light.
@@ -322,7 +319,7 @@ export function buildJulemarkedBox(open: boolean, register: Register): Model {
       });
     });
   }
-  register(m, (t) => {
+  const animate = (t: number) => {
     const g = 0.5 + 0.5 * Math.sin(t * 2.4);
     flames.forEach(({ f, ph }) => {
       const w = Math.sin(t * 9 + ph) + 0.6 * Math.sin(t * 15.7 + ph * 2);
@@ -332,16 +329,20 @@ export function buildJulemarkedBox(open: boolean, register: Register): Model {
     lidPool.opacity = 0.24 + 0.08 * Math.sin(t * 7.1) * Math.sin(t * 3.3);
     floorPool.opacity = (open ? 0.06 : 0.035) + 0.02 * g;
     floorPool2.opacity = (open ? 0.07 : 0.04) + 0.02 * g;
-    keyhole.color.set(tint(GOLD_L, -0.08 + 0.18 * g));
-    if (!open) seam.color.set(tint(JUL_GOLD, -0.1 + 0.25 * (0.5 + 0.5 * Math.sin(t * 3.1))));
+    tintInto(keyhole.color, GOLD_L, -0.08 + 0.18 * g);
+    if (!open) tintInto(seam.color, JUL_GOLD, -0.1 + 0.25 * (0.5 + 0.5 * Math.sin(t * 3.1)));
     else seam.color.set(JUL_GOLD);
     for (const fn of motion) fn(t);
-  });
+  };
+  ticks.push(animate);
+
+  // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
+  animate(0);
   return m;
 }
 
 /** A gold key with a woven paper heart for a bow, hanging by a green ribbon tied in a bow; it turns slowly and gleams. */
-export function buildJulemarkedKey(register: Register): Model {
+export function buildJulemarkedKey(): Model {
   const m = new Model();
   const CENTRE = 0.3;
   const spin = m.part([0, CENTRE, 0]);
@@ -393,7 +394,7 @@ export function buildJulemarkedKey(register: Register): Model {
   const motes = Array.from({ length: 5 }, (_, i) =>
     m.box([0.03, 0.03, 0.03], glow(i % 2 ? JUL_GOLD : GOLD_L), [0, 0, 0], 0.001),
   );
-  register(m, (time) => {
+  ticks.push((time) => {
     spin.rotation.y = time * 0.9;
     spin.position.y = CENTRE + 0.014 * Math.sin(time * 1.6);
     const c = (time % 2.6) / 2.6;
@@ -405,8 +406,8 @@ export function buildJulemarkedKey(register: Register): Model {
     sparkle.visible = c > 0.45 && c < 0.9;
     sparkle.scale.setScalar(Math.max(0.01, sp) * 1.3);
     sparkle.rotation.z = c * 3;
-    shine.color.set(tint("#ffffff", -0.05 * Math.sin(time * 9)));
-    pulse.color.set(tint(GOLD_L, -0.15 + 0.3 * (0.5 + 0.5 * Math.sin(time * 3.4))));
+    tintInto(shine.color, "#ffffff", -0.05 * Math.sin(time * 9));
+    tintInto(pulse.color, GOLD_L, -0.15 + 0.3 * (0.5 + 0.5 * Math.sin(time * 3.4)));
     motes.forEach((mt, i) => {
       const a = time * 1.3 + (i / 5) * Math.PI * 2;
       mt.position.set(

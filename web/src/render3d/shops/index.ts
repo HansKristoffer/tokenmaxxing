@@ -3,7 +3,6 @@
  * wired to the live connection and HUD store. The renderer calls `open(shop, item)` when a shelf is picked and
  * `dispose()` when it goes.
  */
-import { world as gameWorld } from "../../game/world.ts";
 import { refreshMe, refreshWallet, town } from "../../net.ts";
 import { hud } from "../../store.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
@@ -31,6 +30,7 @@ const realNet = (): GameNet => ({
   drop: (id) => town.drop(id),
   decorOwned: () => town.decorOwned(),
   deskOwned: () => town.deskOwned(),
+  decorNow: () => town.decorNow(),
   bag: () => town.bag(),
   refreshMe,
   refreshWallet,
@@ -41,7 +41,6 @@ const realStore = (): GameStore => ({
   wallet: () => hud.get().wallet,
   // No stats until the server's first answer: the shops read level 1 until then.
   level: () => hud.get().stats?.level ?? 1,
-  decorInUse: () => ({ wall: gameWorld.owner?.wall, floor: gameWorld.owner?.floor }),
   setWallet: (wallet) => hud.set({ wallet }),
   setMe: (me) => hud.set({ me }),
   subscribe: (f) => hud.subscribe(f),

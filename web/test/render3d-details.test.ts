@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
+import { setLook } from "../src/render3d/engine/shade.ts";
 import { Model } from "../src/render3d/kit/kit.ts";
 import { bakeStatic, staticShadowEpoch, trackAdditions } from "../src/render3d/perf/bake.ts";
 import { updateDetails } from "../src/render3d/perf/details.ts";
@@ -20,8 +21,8 @@ test("a shared material that changes between samples keeps all its meshes live",
   paint.dispose();
 });
 
-for (const mode of ["smooth", "block"] as const) {
-  test(`${mode} batches drop subpixel trim without extra draws and restore it on zoom`, () => {
+for (const full of [false, true]) {
+  test(`${full ? "full look" : "classic"} batches drop subpixel trim without extra draws and restore it on zoom`, () => {
     const scene = new THREE.Scene();
     const model = new Model();
     model.box([2, 2, 2], "#887766", [0, 0, 0], 0);
@@ -33,11 +34,14 @@ for (const mode of ["smooth", "block"] as const) {
     bar.userData.detailSize = 0.025;
     scene.add(model);
     const layer = bakeStatic(model)!;
-    layer.show(mode);
+    setLook(full);
+    layer.show();
+    setLook(false);
     updateDetails(scene, 100);
     const batch = layer.group.getObjectByProperty("isMesh", true) as THREE.Mesh;
     expect(batch.geometry.index!.count).toBe(36 * 3);
     expect(batch.geometry.getAttribute("position").count).toBe(24 + 24 + 36);
+    expect(batch.geometry.hasAttribute("surf")).toBe(full);
     expect(bar.geometry.index).toBeNull();
     const points = batch.geometry.getAttribute("position");
     const normals = batch.geometry.getAttribute("normal");
@@ -70,7 +74,7 @@ for (const mode of ["smooth", "block"] as const) {
     layer.suspend();
     expect(sceneStats(scene).triangles).toBe(36);
     expect(sceneStats(scene).drawables).toBe(3);
-    layer.resume(mode);
+    layer.show();
     updateDetails(scene, 1);
     expect(sceneStats(scene).triangles).toBe(12);
     layer.dispose();

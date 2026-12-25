@@ -3,6 +3,7 @@
  * and what shots leave behind; and, for whoever only walks the town, the fighters and their shots from above.
  */
 import type { Stuff } from "@tokenmaxxing/core/fps/solids.ts";
+import type { Look } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { live } from "../../fps/live.ts";
 import { sounds } from "../../fps/sound.ts";
@@ -49,7 +50,6 @@ export class Eyes3D implements Viewpoint {
   private readonly to = new THREE.Vector3();
   private readonly toward = new THREE.Vector3();
   private lens = "";
-  private handsFor: number | null = null;
 
   constructor(overlay: Overlay) {
     this.fighters = new Fighters3D(overlay);
@@ -167,19 +167,14 @@ export class Eyes3D implements Viewpoint {
   /** Whoever's eyes these are: their skin, and their sleeves. */
   private dress(): void {
     const id = live.through ?? world.selfId;
-    if (this.handsFor === id && this.lookKey(id) === this.dressed) return;
-    this.handsFor = id;
-    this.dressed = this.lookKey(id);
-    const info = fps.get().roster.find((f) => f.id === id);
-    const saved = info?.look ?? world.avatars.get(id)?.info.look;
-    if (!saved) return;
+    const saved = fps.get().roster.find((f) => f.id === id)?.look ?? world.avatars.get(id)?.info.look;
+    if (!saved || saved === this.dressed) return;
+    this.dressed = saved;
     const look = lookFrom2D(saved);
     this.hands.wear(look.skin, look.outfit[0]);
   }
-  private dressed: unknown = null;
-  private lookKey(id: number): unknown {
-    return fps.get().roster.find((f) => f.id === id)?.look ?? world.avatars.get(id)?.info.look;
-  }
+  /** The look the hands have on. */
+  private dressed: Look | null = null;
 
   /**
    * The end of the gun in your hands, as a place in the town: the hands have a lens of their own, so where the muzzle

@@ -69,7 +69,7 @@ export class Bonfire3d {
       this.group.add(this.shine);
     }
     for (let i = 0; i < 6 && !geometryDetail(); i++) {
-      // A tongue of flame: a cone built with `Model.cyl` like the rest of the town, so it keeps the blocky look.
+      // Medium's tongue of flame: a plain cone.
       const flame = new Model();
       flame.cyl(0.2, 0.9, glow(FLAMES[i % 3]!), [0, 0, 0], 0.01, 6);
       const a = (i / 6) * Math.PI * 2;

@@ -9,7 +9,7 @@ import { batchRoom } from "../engine/stage3d.ts";
 import { buildRoom, prepareRoom, type RoomView } from "../rooms/rooms.ts";
 import "../rooms/room-loaders.ts";
 import "../town/room-town.ts";
-import { type BakeMode, bakePending, freezeLayer, syncBaked } from "./bake.ts";
+import { bakePending, freezeLayer, syncBaked } from "./bake.ts";
 import { sceneStats } from "./stats.ts";
 
 /** A little SVG monogram as a data URL, so the sample companies have logos without any files. */
@@ -156,7 +156,6 @@ const MIB = 1_048_576;
 
 interface MeasureOptions {
   actors?: "frozen" | "live";
-  variant?: BakeMode;
 }
 
 /**
@@ -174,12 +173,12 @@ export function measureRoom(id: string, options: MeasureOptions = {}): RoomCost 
 }
 
 /** Batches a room as its stage does (`batchRoom`, then the pipeline's `syncBaked` until its walls have settled). */
-export function batchSampleRoom(view: RoomView, variant: BakeMode = "smooth"): THREE.Scene {
+export function batchSampleRoom(view: RoomView): THREE.Scene {
   const scene = new THREE.Scene();
   scene.add(view.group);
   batchRoom(view, hooks);
   // The room is batched at once; the walls that lower are watched a few frames first, as on screen.
-  for (let frame = 0; frame === 0 || (bakePending(scene) && frame < 60); frame++) syncBaked(scene, variant);
+  for (let frame = 0; frame === 0 || (bakePending(scene) && frame < 60); frame++) syncBaked(scene);
   return scene;
 }
 
@@ -187,15 +186,14 @@ function measure(id: string, options: MeasureOptions): RoomCost {
   const start = performance.now();
   const view = buildSampleRoom(id);
   const buildMs = performance.now() - start;
-  const variant = options.variant ?? "smooth";
-  const scene = batchSampleRoom(view, variant);
+  const scene = batchSampleRoom(view);
   // People and pets that stand about are merged at run time (see `freeze.ts`), so count them as the player sees
   // them.
   const actors: THREE.Object3D[] = [];
   scene.traverse((o) => {
     if (o.userData.actor) actors.push(o);
   });
-  if (options.actors !== "live") for (const a of actors) freezeLayer(a, variant);
+  if (options.actors !== "live") for (const a of actors) freezeLayer(a);
   const after = sceneStats(scene);
   let texBytes = 0;
   let biggest = 0;

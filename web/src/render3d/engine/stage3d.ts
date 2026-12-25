@@ -161,15 +161,9 @@ export class RoomStage {
     sun.target.position.copy(target);
   }
 
-  /** Shadows on or off, and how sharp (the graphics settings'). */
+  /** Shadows on or off (the shaders are compiled for one or the other; the pipeline sizes the map), and the weather. */
   applySettings(s: GraphicsSettings): void {
-    const on = s.shadowMap > 0;
-    this.sun.castShadow = on;
-    if (on && this.sun.shadow.mapSize.x !== s.shadowMap) {
-      this.sun.shadow.mapSize.set(s.shadowMap, s.shadowMap);
-      this.sun.shadow.map?.dispose();
-      this.sun.shadow.map = null;
-    }
+    this.sun.castShadow = s.shadowMap > 0;
     if (this.fx) {
       this.fx.density = s.weather;
       this.fx.calm = s.reduceMotion;
@@ -220,11 +214,6 @@ export class RoomStage {
     return this.darkness;
   }
 
-  /** The haze colour at the horizon, when there is a sky. */
-  horizon(): THREE.Color | null {
-    return this.fx?.hasSky() ? this.fx.horizon() : null;
-  }
-
   dispose(): void {
     this.view.dispose();
     disposeObject(this.scene);
@@ -234,15 +223,10 @@ export class RoomStage {
 
 /** Feeds the composite pass what the stage's sky says. */
 export function lightPipeline(pipe: Pipeline, stage: RoomStage, dark: number): void {
-  const horizon = stage.horizon();
   pipe.night = dark;
-  if (horizon) {
-    pipe.gradient = false;
-    pipe.hazeColor.copy(horizon);
-  } else {
-    pipe.gradient = true;
+  pipe.gradient = !stage.fx?.hasSky();
+  if (pipe.gradient) {
     pipe.skyTop.set(ROOM_BACKGROUND);
     pipe.skyHor.set("#252a38");
-    pipe.hazeColor.copy(pipe.skyHor);
   }
 }

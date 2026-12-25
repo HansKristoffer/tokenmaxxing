@@ -9,6 +9,26 @@ import * as THREE from "three";
 import { Model, toon } from "../kit/kit.ts";
 import { putOn } from "./finishes.ts";
 import { KNIVES } from "./knives3d.ts";
+import {
+  BLADE,
+  BRASS,
+  DOT,
+  EDGE,
+  GLASS,
+  GLOW,
+  GREEN_DARK,
+  INK,
+  KEEN,
+  RED,
+  RED_DARK,
+  RUBBER,
+  SAND,
+  SAND_DARK,
+  STEEL,
+  STEEL_LIGHT,
+  WOOD,
+  WOOD_DARK,
+} from "./metals.ts";
 
 export interface GunModel {
   root: Model;
@@ -50,7 +70,7 @@ export interface Grip {
   elbow: readonly [number, number, number];
 }
 /** The usual way: the back of the hand to you, the blade out past the thumb, left and up. */
-export const HELD: Grip = {
+const HELD: Grip = {
   lies: [0, -Math.PI / 2, 0],
   at: [0.004, 0, 0],
   lean: 0,
@@ -66,19 +86,6 @@ export interface Trick {
 }
 /** What a skin does to a gun: its paint, and for some knives another shape. */
 export type Dressed = Pick<Skin, "finish" | "shape">;
-
-const INK = "#1f2329";
-const STEEL = "#343a44";
-const STEEL_LIGHT = "#4d5562";
-const EDGE = "#7d8796";
-const RUBBER = "#262a30";
-const SAND = "#a88f66";
-const SAND_DARK = "#86704e";
-const WOOD = "#8c5a35";
-const WOOD_DARK = "#6b4327";
-const BRASS = "#d2a545";
-const GLOW = "#ff5a3c";
-const GLASS = "#7fc4e8";
 
 type Put = (x: number, y: number, z: number, w: number, h: number, d: number, color: string) => THREE.Mesh;
 /** Boxes by their middle, which is how a gun is thought of. */
@@ -152,7 +159,7 @@ function smg(): GunModel {
   b(0, 0.084, 0.05, 0.016, 0.01, 0.14, INK);
   b(0, 0.096, 0.118, 0.005, 0.016, 0.005, INK);
   for (const s of [-1, 1]) b(s * 0.008, 0.096, -0.012, 0.004, 0.016, 0.006, INK);
-  b(0, 0.102, 0.1185, 0.004, 0.004, 0.002, "#7dff8a");
+  b(0, 0.102, 0.1185, 0.004, 0.004, 0.002, DOT);
   const mag = root.part([0, 0.02, 0.078]);
   const m = boxes(mag);
   m(0, -0.05, 0.004, 0.018, 0.1, 0.026, STEEL_LIGHT);
@@ -187,15 +194,14 @@ function shotgun(): GunModel {
   b(0, 0.055, 0.352, 0.026, 0.044, 0.012, INK);
   b(0, 0.082, 0.412, 0.006, 0.008, 0.006, BRASS);
   for (const s of [-1, 1]) b(s * 0.006, 0.083, -0.02, 0.003, 0.01, 0.006, INK);
-  for (let i = 0; i < 3; i++)
-    b(0.0195, 0.05, 0.005 + i * 0.022, 0.006, 0.026, 0.013, i % 2 ? "#c4463a" : "#b23a30");
+  for (let i = 0; i < 3; i++) b(0.0195, 0.05, 0.005 + i * 0.022, 0.006, 0.026, 0.013, i % 2 ? RED : RED_DARK);
   const bolt = root.part([0, 0.043, 0.2]);
   const p = boxes(bolt);
   p(0, 0, 0, 0.036, 0.034, 0.09, WOOD);
   for (let i = 0; i < 4; i++) p(0, 0, -0.033 + i * 0.022, 0.039, 0.028, 0.006, WOOD_DARK);
   // The shell the hand brings up.
   const mag = root.part([0, 0.02, 0.06]);
-  boxes(mag)(0, -0.012, 0, 0.018, 0.018, 0.04, "#b23a30");
+  boxes(mag)(0, -0.012, 0, 0.018, 0.018, 0.04, RED_DARK);
   boxes(mag)(0, -0.012, -0.022, 0.019, 0.019, 0.01, BRASS);
   mag.visible = false;
   return {
@@ -214,7 +220,6 @@ function sniper(): GunModel {
   const root = new Model();
   const b = boxes(root);
   const GREEN = "#5c6b4a";
-  const GREEN_DARK = "#475439";
   b(0, 0.04, 0.04, 0.036, 0.044, 0.24, GREEN);
   b(0, 0.034, -0.12, 0.034, 0.062, 0.11, GREEN);
   b(0, 0.07, -0.13, 0.03, 0.02, 0.07, GREEN_DARK);
@@ -273,7 +278,7 @@ function pistol(): GunModel {
   s(-0.0135, 0.004, 0.012, 0.003, 0.012, 0.028, EDGE);
   s(0, 0.018, 0.06, 0.004, 0.008, 0.006, INK);
   for (const x of [-1, 1]) s(x * 0.007, 0.018, -0.062, 0.005, 0.008, 0.006, INK);
-  s(0, 0.0215, 0.0565, 0.003, 0.003, 0.002, "#7dff8a");
+  s(0, 0.0215, 0.0565, 0.003, 0.003, 0.002, DOT);
   b(0, 0.052, 0.112, 0.011, 0.011, 0.008, INK);
   return {
     root,
@@ -328,9 +333,9 @@ function knife(): GunModel {
   b(0, 0, 0, 0.022, 0.03, 0.095, RUBBER);
   for (let i = 0; i < 4; i++) b(0, 0, -0.033 + i * 0.02, 0.025, 0.026, 0.006, INK);
   b(0, 0.002, 0.052, 0.03, 0.052, 0.01, EDGE);
-  b(0, 0.006, 0.115, 0.007, 0.034, 0.12, "#c9d2dc");
-  b(0, -0.0075, 0.112, 0.004, 0.008, 0.112, "#eef3f7");
-  const tip = b(0, 0.009, 0.181, 0.007, 0.024, 0.024, "#c9d2dc");
+  b(0, 0.006, 0.115, 0.007, 0.034, 0.12, BLADE);
+  b(0, -0.0075, 0.112, 0.004, 0.008, 0.112, KEEN);
+  const tip = b(0, 0.009, 0.181, 0.007, 0.024, 0.024, BLADE);
   tip.rotation.x = 0.35;
   b(0, 0.018, 0.085, 0.0075, 0.012, 0.04, STEEL_LIGHT);
   return {
