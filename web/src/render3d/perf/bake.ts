@@ -670,8 +670,8 @@ export class BakedLayer {
         if (a.detail === b.detail) return 0;
         return (b.detail || Infinity) - (a.detail || Infinity);
       });
-      // A single flat piece used to expand every indexed neighbour into separate triangle corners.
-      // Give just the flat pieces consecutive indices instead. These are private, prepared copies.
+      // One flat piece in a merge would expand every indexed neighbour into separate triangle corners, so the flat
+      // pieces get consecutive indices. These are private, prepared copies.
       const indexed = grp.parts.some((p) => p.geometry.index);
       const ranges: DetailRange[] = [];
       let end = 0;

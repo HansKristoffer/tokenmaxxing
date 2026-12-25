@@ -18,9 +18,9 @@ const scratch = new THREE.Vector3();
 /**
  * The Tavern's live bits on top of its boards (`live.ts`): a sign over the jukebox with the track, who put it on and
  * the skip votes (a click opens the jukebox), a sign over the world clocks while the launch window is open, and the
- * tip jar's coin, thrown when the server says a toss landed. The jar no longer tosses by itself: a coin in it is
- * somebody's. Also the keynote watch party's screen on the west wall (`keynote3d.ts`), and the tables laid for
- * julefrokost on December's Friday and Saturday evenings (`julefrokost3d.ts`).
+ * tip jar's coin, thrown when the server says a toss landed: a coin in it is always somebody's. Also the keynote
+ * watch party's screen on the west wall (`keynote3d.ts`), and the tables laid for julefrokost on December's Friday
+ * and Saturday evenings (`julefrokost3d.ts`).
  */
 export class TavernEvents {
   private readonly band = new TavernBand();

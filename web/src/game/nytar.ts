@@ -14,6 +14,7 @@ import {
   hopsIntoYear,
   isNytarProp,
   midnightOf,
+  NEW_YEAR_MS,
   NYTAR_CHAIR,
   NYTAR_CLOCK,
   NYTAR_LAMPS,
@@ -193,7 +194,7 @@ export function nytarTick(now: number): void {
   if (f && f.intensity > 0.6 && dt > 0) {
     const ms = skyNow();
     const after = ms - midnightOf(ms).at;
-    const boost = after >= 0 && after < 10 * 60_000 ? 3 : 1;
+    const boost = after >= 0 && after < NEW_YEAR_MS ? 3 : 1;
     ambientCarry += 26 * ((f.intensity - 0.55) / 0.45) * density * boost * dt;
     while (ambientCarry >= 1) {
       ambientCarry -= 1;

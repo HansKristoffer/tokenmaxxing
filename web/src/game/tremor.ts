@@ -1,12 +1,11 @@
 /**
  * The coffee buzz as a smooth tremor: a few slow sines per axis, driven by the clock, so it looks the same
- * at 30 and 144 frames per second (it used to be a random nudge every frame, twice as violent on a 120 Hz
- * screen). Pure: the caller says how many cups are left, what time it is and whose phase to use.
+ * at any frame rate. Pure: the caller says how many cups are left, what time it is and whose phase to use.
  */
 
 /** Cups at which the buzz stops getting stronger. */
 const MAX_CUPS = 4;
-/** Peak sideways reach per cup, in tiles (a third of the old nudge: 1/3 px of a 16 px tile). */
+/** Peak sideways reach per cup, in tiles (1/3 px of a 16 px tile). */
 const REACH_PER_CUP = 1 / 3 / 16;
 /** Three frequencies per axis (Hz), none a multiple of another, with the weight each has (they sum to 1). */
 const X_WAVES: readonly (readonly [number, number])[] = [
@@ -74,7 +73,7 @@ interface Jitter {
  * The 3D buzz: the feet stay where they are and the body vibrates over them, in fits. Sliding the whole
  * figure about reads as a laggy connection, not as too much coffee.
  */
-export function jitter(cups: number, tSec: number, phase = 0): Jitter {
+export function jitter(cups: number, tSec: number, phase: number): Jitter {
   const b = buzz(cups);
   if (b <= 0) return { roll: 0, pitch: 0, lift: 0 };
   const fit = 0.3 + 0.7 * smooth(0.5 + 0.6 * Math.sin(Math.PI * 2 * FIT_HZ * tSec + phase));
@@ -90,7 +89,7 @@ export function jitter(cups: number, tSec: number, phase = 0): Jitter {
  * The 2D shake in whole pixels, held for 1/15 s so nothing flickers between pixels: one pixel across, two at
  * four cups.
  */
-export function tremor2d(cups: number, tMs: number, phase = 0): { dx: number; dy: number } {
+export function tremor2d(cups: number, tMs: number, phase: number): { dx: number; dy: number } {
   const b = buzz(cups);
   if (b <= 0) return { dx: 0, dy: 0 };
   const t = Math.floor((tMs / 1000) * TREMOR_2D_HZ) / TREMOR_2D_HZ;

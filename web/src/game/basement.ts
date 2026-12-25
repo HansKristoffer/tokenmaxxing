@@ -72,7 +72,7 @@ export function drawBasement(f: Frame): void {
     const [sx, sy] = f.toScreen(area.x, area.y);
     const w = area.w * f.scale;
     const more = world.games.size - FEED_ROWS;
-    // Over three live: a thin "+N more" strip under the rows, a click on which opens the Arcade lobby.
+    // More live than that: a thin "+N more" strip under the rows, a click on which opens the Arcade lobby.
     const strip = more > 0 ? area.h * 0.16 * f.scale : 0;
     const rowH = (area.h * f.scale - strip) / FEED_ROWS;
     const games = feed(world.games.values());
@@ -137,25 +137,28 @@ export function drawBasement(f: Frame): void {
   if (board?.champion) championName(f, board.champion.name);
 }
 
-/** The champion's name under the tournament board, until the next tournament has one. */
-function championName(f: Frame, name: string): void {
-  const tile = world.map.find("i")[0];
-  if (!tile) return;
+/** A dark name plate with `text` centred on (`x`, `y`), in world pixels. */
+function plate(f: Frame, x: number, y: number, text: string, colour: string): void {
   const { g } = f;
-  const [sx, sy] = f.toScreen(tile[0] * TILE + TILE / 2, tile[1] * TILE + TILE + 3);
+  const [sx, sy] = f.toScreen(x, y);
   f.labels.push(() => {
     g.save();
     g.font = `700 ${Math.max(7, f.scale * 3.4)}px ${FONT}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const text = `👑 ${name}`;
     const w = g.measureText(text).width;
     g.fillStyle = "rgba(10, 8, 28, 0.75)";
     g.fillRect(sx - w / 2 - 2, sy - f.scale * 2.2, w + 4, f.scale * 4.4);
-    g.fillStyle = "#ffd75a";
+    g.fillStyle = colour;
     g.fillText(text, sx, sy);
     g.restore();
   });
+}
+
+/** The champion's name under the tournament board, until the next tournament has one. */
+function championName(f: Frame, name: string): void {
+  const tile = world.map.find("i")[0];
+  if (tile) plate(f, tile[0] * TILE + TILE / 2, tile[1] * TILE + TILE + 3, `👑 ${name}`, "#ffd75a");
 }
 
 /** The big screen while a bracket runs: the round being played and its matches (a click opens the board). */
@@ -220,24 +223,11 @@ const CABINET_NAME: Record<(typeof CABINET_GAMES)[number], string> = {
 
 /** A small label in its game's colour above each cabinet's marquee. */
 function cabinetLabels(f: Frame): void {
-  const { g } = f;
   for (const [i, [x, y]] of world.map.find("C").entries()) {
     const game = CABINET_GAMES[i];
     if (!game) continue;
-    const [sx, sy] = f.toScreen(x * TILE + TILE / 2, y * TILE - 15);
-    f.labels.push(() => {
-      g.save();
-      g.font = `700 ${Math.max(7, f.scale * 3.4)}px ${FONT}`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      const label = CABINET_NAME[game];
-      const w = g.measureText(label).width;
-      g.fillStyle = "rgba(10, 8, 28, 0.75)";
-      g.fillRect(sx - w / 2 - 2, sy - f.scale * 2.2, w + 4, f.scale * 4.4);
-      g.fillStyle = `rgb(${CABINET_GLOW[i % CABINET_GLOW.length]})`;
-      g.fillText(label, sx, sy);
-      g.restore();
-    });
+    const colour = `rgb(${CABINET_GLOW[i % CABINET_GLOW.length]})`;
+    plate(f, x * TILE + TILE / 2, y * TILE - 15, CABINET_NAME[game], colour);
   }
 }
 
