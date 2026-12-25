@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { town } from "../net.ts";
 import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
-import { Modal } from "./ui.tsx";
+import { Modal, useLoad } from "./ui.tsx";
 
 const names = ["Token Trail", "Stack Overflow", "Cache Crawler", "Firewall Breaker"];
 /** The hint under the board for the cabinets that differ from the arrow keys. */
@@ -34,27 +34,12 @@ export function Retro({ cabinet }: { cabinet: number }) {
   const [over, setOver] = useState(false);
   const [started, setStarted] = useState(false);
   const [level, setLevel] = useState(1);
-  const [boardScores, setBoardScores] = useState<
-    { userId: number; name: string; score: number; level: number }[]
-  >([]);
-  const [boardError, setBoardError] = useState(false);
-  useEffect(() => {
-    let live = true;
-    town
-      .retroBoard(cabinet)
-      .then((rows) => {
-        if (live) {
-          setBoardScores(rows);
-          setBoardError(false);
-        }
-      })
-      .catch(() => {
-        if (live) setBoardError(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [cabinet]);
+  const {
+    data: boardScores,
+    error: boardError,
+    setData: setBoardScores,
+  } = useLoad(() => town.retroBoard(cabinet), [cabinet]);
+  const [unsent, setUnsent] = useState(false);
   const bestKey = `retro.${cabinet}`;
   const [best, setBest] = useState(() => Number(storage.getItem(bestKey)) || 0);
   useEffect(() => {
@@ -85,9 +70,9 @@ export function Retro({ cabinet }: { cabinet: number }) {
           .retroScore(cabinet, points, stage)
           .then((rows) => {
             setBoardScores(rows);
-            setBoardError(false);
+            setUnsent(false);
           })
-          .catch(() => setBoardError(true));
+          .catch(() => setUnsent(true));
       }
     };
     const add = (n: number) => {
@@ -438,7 +423,7 @@ export function Retro({ cabinet }: { cabinet: number }) {
       window.removeEventListener("keydown", onKey, true);
       action.current = () => {};
     };
-  }, [cabinet, run, bestKey]);
+  }, [cabinet, run, bestKey, setBoardScores]);
   // The arrow buttons, and the drop button on the falling-blocks cabinet.
   const controls: (readonly [string, string])[] = [
     ["←", "ArrowLeft"],
@@ -499,8 +484,9 @@ export function Retro({ cabinet }: { cabinet: number }) {
       </div>
       <h3>🏆 Cabinet leaderboard</h3>
       <p className="muted small">All-time best scores</p>
-      {boardError ? (
-        <p>Leaderboard unavailable. Your local best is still saved.</p>
+      {unsent && <p>Your score didn't reach the leaderboard. Your local best is still saved.</p>}
+      {!boardScores ? (
+        <p>{boardError ? "Leaderboard unavailable. Your local best is still saved." : "Loading…"}</p>
       ) : boardScores.length ? (
         <ol>
           {boardScores.map((row) => (

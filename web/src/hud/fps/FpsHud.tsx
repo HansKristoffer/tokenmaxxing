@@ -4,6 +4,7 @@ import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { type KillNews, TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts";
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { skinAt, skinName } from "@tokenmaxxing/core/skins.ts";
+import { CHAT_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { errorText } from "../../errors.ts";
 import { enter, FEED_MS, leave, shutChat } from "../../fps/session.ts";
@@ -146,12 +147,12 @@ function Name({ id }: { id: number | null }) {
 }
 
 /** A gun's outline; with `skin`, in its paint. */
-function GunShape({ id, skin, className = "" }: { id: GunId; skin?: number | null; className?: string }) {
+function GunShape({ id, skin }: { id: GunId; skin?: number | null }) {
   const picture = useGunPicture(id, skin);
   const worn = skinAt(skin);
   const name = worn ? skinName(worn) : GUNS[id].name;
   return picture ? (
-    <img className={`gun-shape ${className}`} src={worn ? picture.color : picture.shape} alt={name} />
+    <img className="gun-shape" src={worn ? picture.color : picture.shape} alt={name} />
   ) : (
     <span>{name}</span>
   );
@@ -163,7 +164,7 @@ function Weapon({ of: k }: { of: KillNews }) {
   if (k.gun === "circle") return <span title="The circle">🌀</span>;
   if (k.gun === "boss") return <span title="The boss">{boss}</span>;
   if (k.gun === "minion") return <span title="A robot">🤖</span>;
-  return <GunShape id={k.gun} skin={k.skin ?? null} />;
+  return <GunShape id={k.gun} skin={k.skin} />;
 }
 
 /** Who got whom, and with what. */
@@ -225,7 +226,7 @@ function Mine() {
               // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place
               <li key={i} className={id === gun ? "on" : ""}>
                 <kbd>{i + 1}</kbd>
-                <GunShape id={id} skin={skins[id] ?? null} />
+                <GunShape id={id} skin={skins[id]} />
               </li>
             ) : null,
           )}
@@ -272,7 +273,7 @@ function Down() {
       {by.gun === "boss" && breakout && <p className="muted">“{lastWords(breakout.boss)}”</p>}
       {by.gun !== "circle" && by.gun !== "boss" && by.gun !== "minion" && (
         <p className="muted">
-          <GunShape id={by.gun} skin={by.skin ?? null} /> <With gun={by.gun} skin={by.skin} />
+          <GunShape id={by.gun} skin={by.skin} /> <With gun={by.gun} skin={by.skin} />
         </p>
       )}
       {royale === "soon" && (
@@ -421,7 +422,7 @@ function Typing() {
         ref={input}
         aria-label="Chat"
         value={text}
-        maxLength={200}
+        maxLength={CHAT_MAX_LENGTH}
         placeholder="Say something nice"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

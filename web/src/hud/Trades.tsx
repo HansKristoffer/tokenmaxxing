@@ -1,6 +1,11 @@
-import { isTradeable, itemById, type Side, TRADE_COINS_CAP } from "@tokenmaxxing/core/shop.ts";
-import type { Trade } from "@tokenmaxxing/server/registry";
-import { useMemo, useState } from "react";
+import {
+  isTradeable,
+  itemById,
+  type Side,
+  TRADE_COINS_CAP,
+  TRADE_ITEMS_CAP,
+} from "@tokenmaxxing/core/shop.ts";
+import { useState } from "react";
 import { refreshMe, refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { Balance, Modal, useLoad, useRun } from "./ui.tsx";
@@ -16,12 +21,8 @@ const sideText = (s: Side): string => {
 export function TradePanel({ userId }: { userId: number }) {
   const wallet = useHud((s) => s.wallet);
   /** What I could give: my bag, less rewards. */
-  const mine = useMemo(
-    () =>
-      wallet &&
-      Object.fromEntries(wallet.bag.filter((r) => isTradeable(r.item)).map((r) => [r.item, r.count])),
-    [wallet],
-  );
+  const mine =
+    wallet && Object.fromEntries(wallet.bag.filter((r) => isTradeable(r.item)).map((r) => [r.item, r.count]));
   const [give, setGive] = useState<Side>({ coins: 0, items: [] });
   const [want, setWant] = useState<Side>({ coins: 0, items: [] });
   const [sent, setSent] = useState(false);
@@ -44,7 +45,8 @@ export function TradePanel({ userId }: { userId: number }) {
   return (
     <Modal title={`🔁 Trade with ${them.name}`} wide aside={<Balance balance={wallet.balance} />}>
       <p className="muted small">
-        Pick what each side gives. They accept or decline, and it all moves at once.
+        Pick what each side gives, up to {TRADE_ITEMS_CAP} items a side. They accept or decline, and it all
+        moves at once.
       </p>
       <form className="table-form" onSubmit={offer}>
         <div className="trade-sides">
@@ -90,6 +92,7 @@ function SideFields({
       ...side,
       items: side.items.includes(id) ? side.items.filter((i) => i !== id) : [...side.items, id],
     });
+  const isFull = side.items.length >= TRADE_ITEMS_CAP;
   return (
     // A fieldset, not a label: clicking a label's text would press its first item.
     <fieldset>
@@ -112,12 +115,21 @@ function SideFields({
       {side.coins > TRADE_COINS_CAP && <small className="error">Up to 🪙 {TRADE_COINS_CAP}</small>}
       {items.length > 0 ? (
         <div className="pills">
-          {items.map((id) => (
-            <button key={id} type="button" aria-pressed={side.items.includes(id)} onClick={() => toggle(id)}>
-              {itemById(id)?.name ?? id}
-              {counts && (counts[id] ?? 0) > 1 && ` ×${counts[id]}`}
-            </button>
-          ))}
+          {items.map((id) => {
+            const isPicked = side.items.includes(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={isPicked}
+                disabled={isFull && !isPicked}
+                onClick={() => toggle(id)}
+              >
+                {itemById(id)?.name ?? id}
+                {counts && (counts[id] ?? 0) > 1 && ` ×${counts[id]}`}
+              </button>
+            );
+          })}
         </div>
       ) : (
         <small className="muted">No items to trade.</small>
@@ -126,14 +138,10 @@ function SideFields({
   );
 }
 
-const NO_TRADES: { incoming: Trade[]; outgoing: Trade | null } = { incoming: [], outgoing: null };
-
 /** Offers to me, to accept or decline, and my own, to withdraw. */
 export function TradesPanel() {
   // ponytail: a poll, not an event; an offer withdrawn under you is rare.
-  const { data, error: failed, setData: setList } = useLoad(() => town.trades(), [], 10_000);
-  // Unreadable from the start: nothing open, rather than loading for ever.
-  const list = data ?? (failed ? NO_TRADES : null);
+  const { data: list, error: failed, setData: setList } = useLoad(() => town.trades(), [], 10_000);
   const { error, run: call } = useRun();
   // Whatever happened, show what's open now, and whether the trades icon stays.
   const run = (fn: () => Promise<unknown>) =>
@@ -145,7 +153,7 @@ export function TradesPanel() {
         setList(open);
       }
     });
-  if (!list) return <Modal title="🔁 Trades">Loading…</Modal>;
+  if (!list) return <Modal title="🔁 Trades">{failed ?? "Loading…"}</Modal>;
 
   const out = list.outgoing;
   return (
