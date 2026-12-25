@@ -16,12 +16,10 @@ export const CLOCKS = [
   { id: "cph", city: "Copenhagen", short: "CPH", tz: WORLD_TZ },
 ] as const;
 
-export type Clock = (typeof CLOCKS)[number];
-
 const SF = CLOCKS[0];
 
 /** SF's working hours (minutes since midnight there), Monday to Friday: when launches tend to land. */
-export const LAUNCH_WINDOW = { from: 9 * 60, to: 17 * 60 } as const;
+const LAUNCH_WINDOW = { from: 9 * 60, to: 17 * 60 } as const;
 
 /** A city's wall clock at an instant; `weekday` 0 is Sunday, `offset` is minutes ahead of UTC. */
 export interface CityTime {
@@ -72,7 +70,7 @@ export function cityTime(tz: string, ms: number): CityTime {
 }
 
 /** `HH:MM` on a city's clock. */
-export const hhmm = (t: CityTime): string => `${pad2(t.hour)}:${pad2(t.minute)}`;
+export const hhmm = (t: Pick<CityTime, "hour" | "minute">): string => `${pad2(t.hour)}:${pad2(t.minute)}`;
 
 /** How many hours `tz` is behind the world's clock at `ms`: 9 for SF most of the year, 8 when the two are out of step. */
 export const hoursBehind = (tz: string, ms: number): number =>

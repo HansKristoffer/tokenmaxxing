@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentsNow, AgentsReport } from "@tokenmaxxing/core/agents-now.ts";
@@ -13,6 +13,15 @@ let dir: string;
 
 /** Distributes over the union, so each command keeps its own fields. */
 type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
+
+/** A Claude Code turn of 15 tokens. */
+const usageLine = (id: string) =>
+  `${JSON.stringify({
+    type: "assistant",
+    sessionId: "s1",
+    timestamp: new Date().toISOString(),
+    message: { id, model: "claude-haiku-4-5-20251001", usage: { input_tokens: 10, output_tokens: 5 } },
+  })}\n`;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "tm-helper-"));
@@ -32,19 +41,7 @@ beforeEach(async () => {
   process.env.CAPY_DATA_DIR = join(dir, "capy");
   process.env.CAPY_API_KEY = "";
   await mkdir(join(dir, "claude", "projects", "p"), { recursive: true });
-  await writeFile(
-    join(dir, "claude", "projects", "p", "s1.jsonl"),
-    `${JSON.stringify({
-      type: "assistant",
-      sessionId: "s1",
-      timestamp: new Date().toISOString(),
-      message: {
-        id: "m1",
-        model: "claude-haiku-4-5-20251001",
-        usage: { input_tokens: 10, output_tokens: 5 },
-      },
-    })}\n`,
-  );
+  await writeFile(join(dir, "claude", "projects", "p", "s1.jsonl"), usageLine("m1"));
 });
 
 afterEach(async () => {
@@ -95,7 +92,7 @@ function harness(capyFetch?: typeof fetch, watch?: ReturnType<typeof fakeWatch>)
     statePath: join(dir, "state.v2.json"),
     githubAccounts: null,
     agentWatch: watch?.make ?? null,
-    ...(capyFetch ? { capyFetch } : {}),
+    capyFetch,
     write: (m) => messages.push(m),
     log: () => {},
   });
@@ -115,12 +112,12 @@ const init = (token: string | null) => ({ cmd: "init" as const, token, serverUrl
 describe("helper", () => {
   test("sync now acknowledges a long backfill before it finishes", async () => {
     const { helper, send } = harness();
-    const pending = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<boolean>();
     const ticking = spyOn(helper, "tick").mockImplementation(() => pending.promise);
     try {
       expect(await send({ cmd: "syncNow" })).toMatchObject({ ok: true });
       expect(ticking).toHaveBeenCalledTimes(1);
-      pending.resolve();
+      pending.resolve(true);
       await pending.promise;
     } finally {
       pending.resolve();
@@ -131,7 +128,7 @@ describe("helper", () => {
 
   test("slow periodic work shares one sync and refresh across repeated polls", async () => {
     const { helper } = harness();
-    const sending = Promise.withResolvers<void>();
+    const sending = Promise.withResolvers<boolean>();
     const refreshing = Promise.withResolvers<void>();
     const sync = spyOn(helper, "syncOnce").mockImplementation(() => sending.promise);
     const refresh = spyOn(helper, "refresh").mockImplementation(() => refreshing.promise);
@@ -139,7 +136,7 @@ describe("helper", () => {
       const first = helper.tick();
       expect(helper.tick()).toBe(first);
       expect(sync).toHaveBeenCalledTimes(1);
-      sending.resolve();
+      sending.resolve(true);
       await Promise.resolve();
       expect(refresh).toHaveBeenCalledTimes(1);
       expect(helper.tick()).toBe(first);
@@ -150,7 +147,7 @@ describe("helper", () => {
       expect(sync).toHaveBeenCalledTimes(2);
       expect(refresh).toHaveBeenCalledTimes(2);
     } finally {
-      sending.resolve();
+      sending.resolve(true);
       refreshing.resolve();
       sync.mockRestore();
       refresh.mockRestore();
@@ -160,7 +157,7 @@ describe("helper", () => {
 
   test("a failed poll releases the periodic run for the next attempt", async () => {
     const { helper } = harness();
-    const sync = spyOn(helper, "syncOnce").mockResolvedValue(undefined);
+    const sync = spyOn(helper, "syncOnce").mockResolvedValue(true);
     const refresh = spyOn(helper, "refresh")
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(undefined);
@@ -293,7 +290,36 @@ describe("helper", () => {
     await tab.dispose();
   });
 
-  test("a token the server refuses stops the watch, or never starts it", async () => {
+  test("a token refused mid-run stops the watch, and the next account gets the whole history", async () => {
+    const u = await signUp("revoked");
+    const app = as(u.token).player(u.userId);
+    const linked = await client.player
+      .get([String(u.userId)])
+      .redeemLinkCode(await app.mintLinkCode(), "box", "linux");
+    const watch = fakeWatch();
+    const { helper, send } = harness(undefined, watch);
+    try {
+      await send(init(linked.token));
+      await helper.tick();
+      expect(watch.on).toBe(true);
+      expect(existsSync(join(dir, "state.v2.json"))).toBe(true);
+
+      await app.revokeDevice(linked.deviceId);
+      // New usage goes to `player`, which checks the token itself (other actors cache it for a minute).
+      await appendFile(join(dir, "claude", "projects", "p", "s1.jsonl"), usageLine("m2"));
+      await helper.tick();
+      expect(watch.on).toBe(false);
+      expect(helper.state.phase).toBe("onboarding");
+
+      await send({ cmd: "signUp", name: `again${Date.now().toString(36)}` });
+      await helper.tick();
+      expect(helper.state.today?.tokens).toBe(30);
+    } finally {
+      helper.stop();
+    }
+  });
+
+  test("a token the server refuses never starts the watch", async () => {
     const watch = fakeWatch();
     const { helper, send } = harness(undefined, watch);
     await send(init("999999.not-a-real-token-at-all-aaaaaaaaaaaaaaaaa"));
@@ -301,7 +327,7 @@ describe("helper", () => {
     helper.stop();
   });
 
-  test("news that can't be sent is dropped; a server too old for it is asked only once", async () => {
+  test("news that can't be sent is dropped, and the watch goes on", async () => {
     const u = await signUp("agentsold");
     const watch = fakeWatch();
     const logged: string[] = [];
@@ -315,18 +341,14 @@ describe("helper", () => {
     });
     await helper.handle({ id: 1, ...init(u.token) });
     await helper.tick();
-    const failures = [new Error("offline"), Object.assign(new Error("no"), { code: "action_not_found" })];
     const player = spyOn(helper as unknown as { player: () => unknown }, "player").mockImplementation(() => ({
-      agentsNow: () => Promise.reject(failures.shift() ?? new Error("asked again")),
+      agentsNow: () => Promise.reject(new Error("offline")),
     }));
     try {
       watch.say({ running: 1, done: [] });
       await Bun.sleep(10);
       expect(watch.on).toBe(true);
       expect(logged).toEqual([]);
-      watch.say({ running: 2, done: [] });
-      await eventually(() => expect(watch.on).toBe(false));
-      expect(logged).toHaveLength(1);
       expect(helper.state.phase).toBe("ready");
       expect(messages).not.toContainEqual({ event: "token", token: null });
     } finally {
@@ -338,6 +360,7 @@ describe("helper", () => {
   test("offline: commands fail with `offline`, not a crash", async () => {
     const { helper, send } = harness();
     await send({ ...init("1.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), serverUrl: "http://127.0.0.1:9" });
+    expect(await helper.tick()).toBe(false);
     expect(await send({ cmd: "openWorld" })).toMatchObject({ ok: false, error: "offline" });
     helper.stop();
   });

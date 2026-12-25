@@ -1,6 +1,7 @@
 // Shared bits for the QA scripts: sign a throwaway player up on this checkout's QA server and open the real game
 // as them in headless Chromium. Start the server with `bun run qa:serve` (again after every change to `web/` or
 // `server/`); Playwright is a devDependency (`bunx playwright install chromium` once per machine).
+import { mkdirSync } from "node:fs";
 import { qaOrigin } from "./server.mjs";
 
 const { createClient } = await import(
@@ -10,9 +11,23 @@ const { createClient } = await import(
 /** This checkout's QA server (`bun run qa:serve`), or `QA_ORIGIN`. */
 export const ORIGIN = qaOrigin();
 let n = 0;
-/** Sign-ups are limited per IP (x-real-ip, as the edge sets it): each one poses as a new address. */
-const from = (ip) => createClient({ endpoint: `${ORIGIN}/api/rivet`, headers: { "x-real-ip": ip } });
-const client = from("10.9.9.9");
+/** The server's actors. Sign-ups are limited per IP (x-real-ip, as the edge sets it): each one poses as a new `ip`. */
+export const clientAt = (ip) =>
+  createClient({ endpoint: `${ORIGIN}/api/rivet`, headers: { "x-real-ip": ip } });
+export const client = clientAt("10.9.9.9");
+
+/** One turn of an agent, as the helper sends it. `turn` says whose, when and with which model. */
+export const turnEvent = (perTurn, turn) => ({
+  agentId: null,
+  requestId: null,
+  messageType: "assistant",
+  inputTokens: perTurn,
+  outputTokens: perTurn / 4,
+  cacheCreationTokens: 0,
+  cacheReadTokens: perTurn * 20,
+  reasoningTokens: null,
+  ...turn,
+});
 
 /**
  * A new player with an hour of usage, a turn a minute, so there is something to spend.
@@ -23,28 +38,22 @@ const client = from("10.9.9.9");
 export async function signUp(prefix = "qa", perTurn = 40_000, company = false, agoMin = 0) {
   const name = `${prefix}${Date.now().toString(36).slice(-4)}${n++}`;
   const ip = `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
-  const u = await from(ip).town.getOrCreate(["main"]).signUp(name);
+  const u = await clientAt(ip).town.getOrCreate(["main"]).signUp(name);
 
   const now = Date.now();
   const usageEnds = now - agoMin * 60_000;
   const usageStarts = usageEnds - 60 * 60_000;
   const events = [];
   for (let t = usageStarts; t < usageEnds; t += 60_000) {
-    events.push({
-      source: "claude_code",
-      sessionId: `${name}-s`,
-      agentId: null,
-      messageId: `${name}-${t}`,
-      requestId: null,
-      timestamp: t,
-      model: "claude-sonnet-4-5",
-      messageType: "assistant",
-      inputTokens: perTurn,
-      outputTokens: perTurn / 4,
-      cacheCreationTokens: 0,
-      cacheReadTokens: perTurn * 20,
-      reasoningTokens: null,
-    });
+    events.push(
+      turnEvent(perTurn, {
+        source: "claude_code",
+        sessionId: `${name}-s`,
+        messageId: `${name}-${t}`,
+        timestamp: t,
+        model: "claude-sonnet-4-5",
+      }),
+    );
   }
   await client.player.get([String(u.userId)], { params: { token: u.token } }).ingest(events);
   if (company)
@@ -79,6 +88,30 @@ export const TIERS = ["low", "medium", "high", "ultra"];
 export function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : fallback;
+}
+
+/** The folder a script's pictures go in, made: `--out`, or `OUT`, or `.data/qa/<name>` in this checkout. */
+export function outDir(name) {
+  const dir = arg("out", process.env.OUT ?? `.data/qa/${name}`);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+const started = Date.now();
+let wrong = 0;
+/** Prints whether something is as it should be, and counts it for `end` when it isn't. */
+export const check = (what, is, extra = "") => {
+  if (!is) wrong++;
+  const at = ((Date.now() - started) / 1000).toFixed(1).padStart(5);
+  console.log(`${at}s ${is ? "ok  " : "FAIL"} ${what} ${extra}`);
+};
+export const checkErrors = (page) =>
+  check("no errors on the page", page.errors.length === 0, page.errors.slice(0, 10).join(" | "));
+
+/** How it went, and out: exits 1 when a check failed. */
+export function end() {
+  console.log(wrong ? `${wrong} wrong` : "all well");
+  process.exit(wrong ? 1 : 0);
 }
 
 export const graphicsKey = (choice, overrides = {}) =>
@@ -150,11 +183,11 @@ export const room = (page) => page.evaluate(() => window.__tm.world.room);
 
 /**
  * Walks to tile (x, y) and waits until the player stands there. Clicking the canvas depends on the renderer,
- * so this asks the game to walk, as a click would.
+ * so this asks the game to walk, as a click would. Returns whether the player got there, and says so when not.
  */
 export async function walkTile(page, x, y, ms = 20_000) {
   await page.evaluate(([x, y]) => window.__tm.walkTo(x, y), [x, y]);
-  await page
+  const arrived = await page
     .waitForFunction(
       ([x, y]) => {
         const me = window.__tm.self();
@@ -163,7 +196,12 @@ export async function walkTile(page, x, y, ms = 20_000) {
       [x, y],
       { timeout: ms },
     )
-    .catch(() => {});
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!arrived) console.log(`never arrived at ${x},${y} in ${await room(page)}`);
+  return arrived;
 }
 
 /** Every portal tile of the current room: [{ ch, x, y }]. */
@@ -198,9 +236,8 @@ export async function enter(page, ch) {
   return p ? through(page, p.x, p.y) : null;
 }
 
-/** From the dorm or the Tavern, where a new player wakes, out into the town. Throws if it doesn't get there. */
+/** From the Tavern, where a new player gets up, out into the town. Throws if it doesn't get there. */
 export async function toTown(page) {
-  if ((await room(page)) === "upstairs") await enter(page, "d");
   if ((await room(page)) === "inn") await enter(page, "x");
   if ((await room(page)) !== "town") throw new Error(`in ${await room(page)}, wanted the town`);
 }

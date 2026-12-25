@@ -8,13 +8,14 @@
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { GameMap } from "./maps.ts";
 import { worldWall } from "./range.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 export interface Spot {
   x: number;
   y: number;
 }
 
-/** Pak RT's tile: the east side of the square, clear of the paths, the fountain and the merchant's and pølse carts (x 16 and up), facing west. */
+/** Pak RT's tile: the east side of the square, clear of the paths, the fountain and the merchant's and pølse carts (x 16 and up). */
 export const NPC_TILE: Spot = { x: 12, y: 11 };
 
 /** The gapura's two posts, on the square's south edge; the gate spans the four tiles between and including them. */
@@ -88,10 +89,8 @@ export const BUNTING_ROWS: readonly (readonly [Spot, Spot])[] = [
   ],
 ];
 
-/** What stands at `days` from 17 August (-7 .. 0). */
+/** What stands at `days` from 17 August (-7 .. 0). The flags along the streets are there from the first day. */
 export interface Standing {
-  /** Flags and umbul-umbul along the streets: from the first day. */
-  flags: boolean;
   /** The gapura and the bunting: from the 12th. */
   gapura: boolean;
   /** The lomba's props: from the 14th. */
@@ -103,7 +102,6 @@ export interface Standing {
 }
 
 export const standing = (days: number): Standing => ({
-  flags: true,
   gapura: days >= -5,
   lomba: days >= -3,
   play: days >= -2,
@@ -157,7 +155,7 @@ export const isUmbul = (i: number): boolean => i % 3 === 2;
 /** Panjat pinang: climb 10 steps up the greased pole. Each press of E is one try: a step up, or a slip back. */
 export const PANJAT_TOP = 10;
 /** The chance a try gets a step higher. */
-export const PANJAT_GRIP = 0.62;
+const PANJAT_GRIP = 0.62;
 /** Without a press for this long, the climber slides down a step a second. */
 export const PANJAT_SLIDE_MS = 1100;
 
@@ -170,7 +168,6 @@ export const KERUPUK_BITES = 6;
 export const KERUPUK_GAP_MS = 1400;
 
 /** Balap karung: from the start flag to the finish, along the lane, within this long to win a medal. */
-export const SACK_TILES = SACK.laneX1 - SACK.laneX0 + 2;
 export const SACK_PAR_MS = 4200;
 
 /** The three medals a player can win in a year. */
@@ -183,7 +180,6 @@ export const LOMBA_NAMES: Record<Lomba, string> = {
 
 /** Pak RT, the neighbourhood head. Each line is one press of E. */
 export const AGUSTUSAN_NPC: FestiveNpc = {
-  id: "agustusan",
   name: "Pak Budi (RT 05)",
   ...NPC_TILE,
   facing: "down",
@@ -197,7 +193,7 @@ export const AGUSTUSAN_NPC: FestiveNpc = {
     "Makan kerupuk: the cracker on a string, hands behind your back. Face the string, press E to bite, and keep biting. Too slow and it swings away from you. Six bites and the medal is yours.",
     "Balap karung is the sack race. Press E at the start flag on the left of the square, then run the lane to the finish flag. In the old days we did it in a real rice sack! The medals are yours to keep this year.",
     "Panjat pinang started under the Dutch, you know: they greased the poles for fun and watched us climb for the prizes. Now we do it for ourselves, and the prize at the top is for everyone to share.",
-    "Tarik tambang, the tug of war, is next year: the rope is still at the kampung. But the music, the flags, the red and white headband from the Clothes shop, and a peci for the proud: all here until the evening of the 17th.",
+    `Tarik tambang, the tug of war, is next year: the rope is still at the kampung. But the music, the flags, the red and white headband from ${SHOPS.clothes.name}, and a peci for the proud: all here until the evening of the 17th.`,
     "Merdeka! Hand on heart: that is how we say it. One more thing, nak: take a medal home. It is not the pole we are celebrating. It is that we climbed it together.",
   ],
 };

@@ -1,5 +1,5 @@
 /**
- * The Nusantara case's pets (core/src/case-nusantara.ts, pet.400 to pet.405) as voxel sculptures on the same `petvox`
+ * The Nusantara case's pets (core/src/case-nusantara.ts, from `NUSANTARA_BASE`) as voxel sculptures on the same `petvox`
  * grid as the Night Market's: a komodo dragon, a tarsier, a rhinoceros hornbill (enggang), a walking rafflesia, a
  * greater bird-of-paradise (cenderawasih) and an orangutan. Daylight colours, no glow. Builders are the same shape as
  * `pets3d-night.ts`: a `body` grid, a `head` joint that carries the eyes and gear, and an `fx` that walks the limbs.
@@ -9,6 +9,7 @@ import { Model } from "../kit/kit.ts";
 import {
   type Built,
   DARK,
+  DARK_EYES,
   darken,
   eye,
   eyePair,
@@ -20,22 +21,16 @@ import {
   noise,
   put,
   SIDES,
-  slab,
   speckle,
+  trot,
   U,
 } from "./petvox.ts";
-
-/** Swings a limb joint about x as a trot: `i` picks its phase (diagonal pairs move together). */
-function trot(l: THREE.Object3D, t: number, moving: boolean, i: number, amp = 0.7, rate = 13): void {
-  l.rotation.x = moving ? Math.sin(t * rate + (i % 2 ? Math.PI : 0) + (i > 1 ? 1.5 : 0)) * amp : 0;
-}
 
 // MARK: Komodo
 
 /** A komodo dragon: an olive-grey lizard with banded scales, splayed legs, a long tail and a yellow forked tongue. */
 export function komodo(): Built {
   const body = new Model();
-  const fore = new Model();
   const OLIVE = "#7b7a4c";
   const DARK_OLIVE = "#575636";
   const BELLY = "#bdb283";
@@ -61,9 +56,9 @@ export function komodo(): Built {
   ).map(([s, z], i) => {
     const j = joint(body, [s * 4.6, 4, z]);
     const g = new Grid();
-    slab(g, 0, s * 2, -1, 0, -1, 1, OLIVE);
-    slab(g, s * 2, s * 3, -3, 0, -1, 1, OLIVE);
-    slab(g, s * 2, s * 4, -3, -3, -1, 3, DARK_OLIVE);
+    g.box(0, s * 2, -1, 0, -1, 1, OLIVE);
+    g.box(s * 2, s * 3, -3, 0, -1, 1, OLIVE);
+    g.box(s * 2, s * 4, -3, -3, -1, 3, DARK_OLIVE);
     for (const dx of [2, 3, 4]) g.set(s * dx, -3, 4, "#2a2a1f");
     put(j, g, [0, 0, 0], 5 + i);
     return j;
@@ -80,19 +75,16 @@ export function komodo(): Built {
     hg.ell(s * 2.6, 1.8, 1.4, 0.9, 0.9, 1.3, DARK_OLIVE);
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      2.85,
-      1.3,
-      1.9,
-      [
-        ["#e3b53a", DARK],
-        [DARK, DARK],
-      ],
-      1.1,
-    ),
+  const eyes = eyePair(
+    head,
+    2.85,
+    1.3,
+    1.9,
+    [
+      ["#e3b53a", DARK],
+      [DARK, DARK],
+    ],
+    1.1,
   );
   // The tongue: a long yellow fork that shoots out and pulls back in.
   const tongue = joint(head, [0, -1.6, 8]);
@@ -121,13 +113,10 @@ export function komodo(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-1.5), U(-2)],
       neckR: U(2.8),
       top: [0, U(2.6), 0],
-      tilt: false,
       span: U(4),
       fx: (t, moving) => {
         legs.forEach((l, i) => {
@@ -142,7 +131,6 @@ export function komodo(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -151,7 +139,6 @@ export function komodo(): Built {
 /** A tarsier: a tiny tan primate with ears like a bat, enormous round eyes, spindly fingers and a long tufted tail. */
 export function tarsier(): Built {
   const body = new Model();
-  const fore = new Model();
   const TAN = "#b08a58";
   const FUR = "#9a7648";
   const PALE = "#d9bf92";
@@ -242,13 +229,10 @@ export function tarsier(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-3), U(0)],
       neckR: U(3.2),
       top: [0, U(4), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         feet.forEach((f, i) => {
@@ -264,7 +248,6 @@ export function tarsier(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -273,7 +256,6 @@ export function tarsier(): Built {
 /** A rhinoceros hornbill: a black body, white thighs and a white tail with a black band, and the orange-red casque up on a cream bill. */
 export function enggang(): Built {
   const body = new Model();
-  const fore = new Model();
   const BLACK = "#1e1d26";
   const SHEEN = "#34364a";
   const WHITE = "#f6f2e6";
@@ -350,31 +332,24 @@ export function enggang(): Built {
   }
   hg.box(0, 0, 4, 5, 4, 4, "#2a1a14");
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      3.2,
-      0.7,
-      1.7,
-      [
-        ["#e8d9a0", "#e8d9a0"],
-        [DARK, "#c8322a"],
-      ],
-      1.2,
-    ),
+  const eyes = eyePair(
+    head,
+    3.2,
+    0.7,
+    1.7,
+    [
+      ["#e8d9a0", "#e8d9a0"],
+      [DARK, "#c8322a"],
+    ],
+    1.2,
   );
   return {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-3), U(-2)],
       neckR: U(3.4),
       top: [0, U(3.5), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         // A beat behind: the wings give a slow flap when it stands and a hurried one as it walks, and it bobs.
@@ -390,7 +365,6 @@ export function enggang(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -399,7 +373,6 @@ export function enggang(): Built {
 /** A rafflesia that got up and walked off: a wide brick-red five-petal bloom, cream warts, a round face in the cup, and two tiny legs. Flies follow. */
 export function rafflesia(): Built {
   const body = new Model();
-  const fore = new Model();
   const RED = "#c32a30";
   const DEEP = "#8d1a22";
   const WART = "#f2e2c0";
@@ -447,16 +420,7 @@ export function rafflesia(): Built {
   }
   cg.set(0, -1.6, 4.4, "#b8423a").set(-1, -1.2, 4.4, "#b8423a").set(1, -1.2, 4.4, "#b8423a");
   put(tilt, cg, [0, 0, 0], 30);
-  const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.position.set(U(s * 1.5), U(0.5), U(4.5));
-    tilt.add(e);
-    eyes.push(e);
-  }
+  const eyes = eyePair(tilt, 1.5, 0.5, 4.5, DARK_EYES);
   // A couple of flies, drawn to it.
   const flies = [0, 1].map((i) => {
     const g = new Grid();
@@ -469,13 +433,9 @@ export function rafflesia(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-6), U(0)],
       neckR: U(4.5),
       top: [0, U(9), 0],
-      tilt: false,
       span: U(0),
       fx: (t, moving) => {
         legs.forEach((l, i) => {
@@ -494,7 +454,6 @@ export function rafflesia(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -503,7 +462,6 @@ export function rafflesia(): Built {
 /** A greater bird-of-paradise: a yellow-and-chestnut body, an emerald throat, golden flank plumes and two long tail wires that curl and bob. */
 export function cenderawasih(): Built {
   const body = new Model();
-  const fore = new Model();
   const CHEST = "#7e4a22";
   const GOLD = "#f4cc34";
   const EMERALD = "#1d9d62";
@@ -583,31 +541,14 @@ export function cenderawasih(): Built {
     2.2,
   );
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      2.7,
-      0.8,
-      1.2,
-      [
-        [DARK, DARK],
-        [DARK, GLINT],
-      ],
-      1.0,
-    ),
-  );
+  const eyes = eyePair(head, 2.7, 0.8, 1.2, DARK_EYES, 1.0);
   return {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2.5), U(-1)],
       neckR: U(3),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(1),
       fx: (t, moving) => {
         legs.forEach((l, i) => {
@@ -625,7 +566,6 @@ export function cenderawasih(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -634,7 +574,6 @@ export function cenderawasih(): Built {
 /** An orangutan: a shaggy orange mass, a darker face in a round disc, long arms that reach the ground and a crest of fur. */
 export function orangutan(): Built {
   const body = new Model();
-  const fore = new Model();
   const ORANGE = "#d8681c";
   const LIGHT = "#ee8a2e";
   const DEEP = "#a24a14";
@@ -711,13 +650,9 @@ export function orangutan(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-4), U(1)],
       neckR: U(5),
       top: [0, U(7.5), 0],
-      tilt: false,
       span: U(3),
       fx: (t, moving) => {
         arms.forEach((a, i) => {
@@ -732,7 +667,6 @@ export function orangutan(): Built {
       },
     },
     body,
-    fore,
   };
 }
 

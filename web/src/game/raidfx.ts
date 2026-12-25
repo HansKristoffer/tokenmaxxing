@@ -1,5 +1,5 @@
-import { countdown } from "@tokenmaxxing/core/format.ts";
 import type { RungBoss } from "@tokenmaxxing/core/raid.ts";
+import { pad2 } from "@tokenmaxxing/core/range.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 
 /**
@@ -10,6 +10,25 @@ import type { Raid } from "@tokenmaxxing/server/registry";
 /** HP left on the current rung. */
 export const hpLeft = (r: Pick<Raid, "hp" | "damage">): number => Math.max(0, r.hp - r.damage);
 
+/** The share of the rung's HP that is left, 0 to 1. */
+export const hpShare = (r: Pick<Raid, "hp" | "damage">): number => (r.hp > 0 ? hpLeft(r) / r.hp : 0);
+
+/** `hpShare` for the terminals that follow the fight: null while there is none. */
+export const fightShare = (r: Raid | null): number | null => (r && !r.closed && r.hp > 0 ? hpShare(r) : null);
+
+type HpTone = "ok" | "low" | "dire";
+
+/** Green above half the HP, amber above a fifth, red below that. */
+export function hpTone(share: number): HpTone {
+  if (share > 0.5) return "ok";
+  if (share > 0.2) return "low";
+  return "dire";
+}
+
+/** The HP bar over the boss, and the one on the green terminals. */
+export const BOSS_HP: Record<HpTone, string> = { ok: "#72bf52", low: "#e9b73d", dire: "#e06c5f" };
+export const TERMINAL_HP: Record<HpTone, string> = { ok: "#3ddc84", low: "#f5d14a", dire: "#e8584f" };
+
 /** Missiles a second from a laptop burning `burn` tokens a minute: 1 at 100k, ~3 at 1M, at most 6. */
 export const fireRate = (burn: number): number => (burn > 0 ? Math.min(6, Math.sqrt(burn / 1e5)) : 0);
 /** Agents running with nothing synced lately: the odd sputter. */
@@ -18,9 +37,9 @@ export const SPUTTER = 0.08;
 /** A raider's missiles a second: a closed week fires none; a quiet laptop only sputters. */
 export const raiderRate = (burn: number, closed: boolean): number => (closed ? 0 : fireRate(burn) || SPUTTER);
 
-/** Nobody fires: the gate isn't open yet, the week is over, or the whole ladder has fallen. */
-export const resting = (r: Pick<Raid, "prelaunch" | "closed"> & { cleared?: boolean }): boolean =>
-  r.prelaunch || r.closed || r.cleared === true;
+/** Nobody fires: the week is over, or the whole ladder has fallen. */
+export const resting = (r: Pick<Raid, "closed"> & { cleared?: boolean }): boolean =>
+  r.closed || r.cleared === true;
 
 /** Where a raider's body sits: the height of the chair's seat, in the war desks' rows. */
 export const RAID_SEAT_Y = 0.33;
@@ -47,8 +66,6 @@ export function owedShots(owed: number, rate: number, dtMs: number): { owed: num
 
 /** What a hit on the raid boss between two polls looks like. */
 interface RaidEvents {
-  /** The gate's boards burst off (the first raid launched). */
-  launch: boolean;
   /** The boss that fell since `before`, if one did. */
   kill: RungBoss | null;
   /** Damage that landed, and how much of it was the viewer's. */
@@ -58,14 +75,13 @@ interface RaidEvents {
 
 /** What `after` did since `before`. `damage` starts again on each rung: the week's total is what landed. */
 export function raidEvents(before: Raid | null, after: Raid): RaidEvents {
-  const none: RaidEvents = { launch: false, kill: null, hit: 0, mine: 0 };
-  if (before?.prelaunch && !after.prelaunch) return { ...none, launch: true };
+  const none: RaidEvents = { kill: null, hit: 0, mine: 0 };
   if (!before || before.week !== after.week) return none;
   const newKills = after.kills.slice(before.kills.length);
   const kill = newKills.at(-1)?.boss ?? null;
   const hit = Math.max(0, after.totalDamage - before.totalDamage);
   const mine = hit > 0 ? Math.max(0, (after.me?.damage ?? 0) - (before.me?.damage ?? 0)) : 0;
-  return { launch: false, kill, hit, mine };
+  return { kill, hit, mine };
 }
 
 /** How many minions to draw for a raider with `agents` running: the first agent is them. */
@@ -96,23 +112,15 @@ export function peopleShown<T extends { id: number; burn: number }>(raiders: rea
   return [...raiders].sort((a, b) => b.burn - a.burn || a.id - b.id).slice(0, cap);
 }
 
-/** The gate in town: open, boarded up before the first raid, or shut (a portcullis) till the week opens. */
-export type GateState = "open" | "boarded" | "shut";
-
-export function gateState(r: Pick<Raid, "prelaunch" | "closed"> | null): GateState {
-  if (!r) return "open";
-  if (r.prelaunch) return "boarded";
-  return r.closed ? "shut" : "open";
-}
+/** The gate in town: open, or shut (a portcullis) till the week opens. */
+export const gateState = (r: Pick<Raid, "closed"> | null): "open" | "shut" => (r?.closed ? "shut" : "open");
 
 /** "08:00": when a closed week's next ladder opens. */
-export const opensAt = (r: Pick<Raid, "rules">): string => `${String(r.rules.opensHour).padStart(2, "0")}:00`;
+export const opensAt = (r: Pick<Raid, "rules">): string => `${pad2(r.rules.opensHour)}:00`;
 
 /** The words over the gate, or null when there is no raid yet. A shut week reads as shut even when cleared. */
-export function gateText(r: Raid | null, now = Date.now()): string | null {
+export function gateText(r: Raid | null): string | null {
   if (!r) return null;
-  if (r.prelaunch)
-    return now < r.launchAt ? `⚠️ Something is coming… ${countdown(r.launchAt)}` : "⚔️ The gate is opening…";
   if (r.closed) return `⚔️ Raid Dungeon · shut · opens ${opensAt(r)}`;
   if (r.cleared) return `⚔️ Raid Dungeon · cleared · back Monday ${opensAt(r)}`;
   const pct = r.hp > 0 ? Math.ceil((hpLeft(r) / r.hp) * 100) : 0;
@@ -127,6 +135,10 @@ export function weekOverText(
     ? `🏁 ${r.cleared ? "Ladder cleared" : "Week over"} · ${r.kills.length} fell · opens ${opensAt(r)} Mon`
     : null;
 }
+
+/** How long a killed boss takes to fall, and how long the next one's banner stays up, in seconds. */
+export const FALL_S = 2.2;
+export const BANNER_S = 3.5;
 
 /** Loot animation phases, in seconds: the beam's pop, the flight, then the landing (`dungeon-live.ts`). */
 export const LOOT_POP_S = 0.7;

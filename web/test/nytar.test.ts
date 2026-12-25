@@ -3,11 +3,9 @@ import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { NYTAR_CHAIR, NYTAR_CLOCK, NYTAR_TABLE } from "@tokenmaxxing/core/nytar.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { layerAt } from "./support.ts";
+import { frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { festiveNow } = await import("../src/game/festive.ts");
 const { hud } = await import("../src/store.ts");
@@ -24,8 +22,6 @@ afterAll(() => hud.set({ festivePin: null }));
 const map = townMap([0, 1]);
 /** Tiles to the 3D town's world units, as `buildTown3d` lays them out. */
 const toWorld = (tx: number, ty: number): [number, number] => [tx - map.x0 + 1.5, ty - map.y0 + 1.5];
-const frame = (t: number, calm = false) =>
-  ({ now: t * 1000, t, dt: 0.016, calm, density: 1, me: null, camera: null, overlay: null }) as never;
 
 test("the theme is on by the pin, in the town, and its tiles block", () => {
   expect(festiveNow()?.id).toBe("nytar");
@@ -43,7 +39,7 @@ test("the 3D props stand on their tiles, in a few meshes, and go when the theme 
   Object.assign(world, { room: "town", map });
   const town = new Nytar3d(layerAt(toWorld));
   expect(town.group.visible).toBe(false);
-  town.update(frame(1));
+  town.update(frameAt(1));
   expect(town.group.visible).toBe(true);
   town.group.updateMatrixWorld(true);
   const where = new Map<string, THREE.Box3>();
@@ -52,7 +48,7 @@ test("the 3D props stand on their tiles, in a few meshes, and go when the theme 
   town.group.traverse((o) => {
     const m = o as THREE.Mesh;
     // The confetti is one instanced mesh, placed instance by instance.
-    if (!m.isMesh || !m.geometry || (m as unknown as THREE.InstancedMesh).isInstancedMesh) return;
+    if (!m.isMesh || !m.geometry || (m as THREE.InstancedMesh).isInstancedMesh) return;
     meshes++;
     m.geometry.computeBoundingBox();
     box.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld);
@@ -82,10 +78,10 @@ test("the 3D props stand on their tiles, in a few meshes, and go when the theme 
   expect(meshes).toBeLessThan(80);
   town.dispose();
   expect(town.group.children).toHaveLength(0);
-  town.update(frame(2));
+  town.update(frameAt(2));
   expect(town.group.visible).toBe(true);
   Object.assign(world, { room: "inn" });
-  town.update(frame(3));
+  town.update(frameAt(3));
   expect(town.group.visible).toBe(false);
   expect(town.group.children).toHaveLength(0);
 });

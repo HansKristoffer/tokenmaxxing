@@ -11,7 +11,7 @@ import { gameHits } from "./games.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { FONT } from "./labels.ts";
 import { drawPoker } from "./poker.ts";
-import { hpLeft } from "./raidfx.ts";
+import { fightShare, hpTone, TERMINAL_HP } from "./raidfx.ts";
 import { drawRoulette } from "./roulette.ts";
 import { skyNow } from "./sky.ts";
 import { serverNow, world } from "./world.ts";
@@ -50,7 +50,7 @@ const namesOf = (game: WorldGame): string[] => {
 };
 
 /** `text`, cut with an ellipsis until it fits `maxW` in the current font. */
-function cut(g: CanvasRenderingContext2D, text: string, maxW: number): string {
+export function cut(g: CanvasRenderingContext2D, text: string, maxW: number): string {
   while (text.length > 2 && g.measureText(text).width > maxW) text = `${text.slice(0, -2)}…`;
   return text;
 }
@@ -64,7 +64,7 @@ export function drawBasement(f: Frame): void {
   const lan = isLanParty(skyNow());
   const ink = lan ? "#ff7be0" : "#7be0ff";
   const area = glass();
-  void refreshTournament();
+  void refreshTournament().catch(() => {});
   const board = hud.get().tournament;
   const running = board?.current?.status === "running" && board.current.bracket ? board.current : null;
   if (area && running) screenBracket(f, area, running, ink);
@@ -72,7 +72,7 @@ export function drawBasement(f: Frame): void {
     const [sx, sy] = f.toScreen(area.x, area.y);
     const w = area.w * f.scale;
     const more = world.games.size - FEED_ROWS;
-    // Over three live: a thin "+N more" strip under the rows, a click on which opens the Arcade lobby.
+    // More live than that: a thin "+N more" strip under the rows, a click on which opens the Arcade lobby.
     const strip = more > 0 ? area.h * 0.16 * f.scale : 0;
     const rowH = (area.h * f.scale - strip) / FEED_ROWS;
     const games = feed(world.games.values());
@@ -98,7 +98,7 @@ export function drawBasement(f: Frame): void {
         const y = sy + i * rowH;
         g.fillStyle = lan ? "rgba(120, 30, 110, 0.35)" : "rgba(40, 90, 140, 0.3)";
         g.fillRect(sx + 1, y + 1, w - 2, rowH - 2);
-        const def = GAMES[game.game]!;
+        const def = GAMES[game.game];
         const big = Math.max(7, rowH * 0.3);
         const small = Math.max(6, rowH * 0.22);
         g.font = `700 ${big}px ${FONT}`;
@@ -137,25 +137,28 @@ export function drawBasement(f: Frame): void {
   if (board?.champion) championName(f, board.champion.name);
 }
 
-/** The champion's name under the tournament board, until the next tournament has one. */
-function championName(f: Frame, name: string): void {
-  const tile = world.map.find("i")[0];
-  if (!tile) return;
+/** A dark name plate with `text` centred on (`x`, `y`), in world pixels. */
+function plate(f: Frame, x: number, y: number, text: string, colour: string): void {
   const { g } = f;
-  const [sx, sy] = f.toScreen(tile[0] * TILE + TILE / 2, tile[1] * TILE + TILE + 3);
+  const [sx, sy] = f.toScreen(x, y);
   f.labels.push(() => {
     g.save();
     g.font = `700 ${Math.max(7, f.scale * 3.4)}px ${FONT}`;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const text = `👑 ${name}`;
     const w = g.measureText(text).width;
     g.fillStyle = "rgba(10, 8, 28, 0.75)";
     g.fillRect(sx - w / 2 - 2, sy - f.scale * 2.2, w + 4, f.scale * 4.4);
-    g.fillStyle = "#ffd75a";
+    g.fillStyle = colour;
     g.fillText(text, sx, sy);
     g.restore();
   });
+}
+
+/** The champion's name under the tournament board, until the next tournament has one. */
+function championName(f: Frame, name: string): void {
+  const tile = world.map.find("i")[0];
+  if (tile) plate(f, tile[0] * TILE + TILE / 2, tile[1] * TILE + TILE + 3, `👑 ${name}`, "#ffd75a");
 }
 
 /** The big screen while a bracket runs: the round being played and its matches (a click opens the board). */
@@ -185,7 +188,7 @@ function screenBracket(
     const pad = 4 * f.scale;
     g.font = `700 ${Math.max(7, rowH * 0.5)}px ${FONT}`;
     g.fillStyle = ink;
-    const def = GAMES[t.game]!;
+    const def = GAMES[t.game];
     g.fillText(
       cut(g, `🏆 ${def.name} · ${roundName(rounds.length, r)}`, w - 2 * pad),
       sx + pad,
@@ -220,24 +223,11 @@ const CABINET_NAME: Record<(typeof CABINET_GAMES)[number], string> = {
 
 /** A small label in its game's colour above each cabinet's marquee. */
 function cabinetLabels(f: Frame): void {
-  const { g } = f;
   for (const [i, [x, y]] of world.map.find("C").entries()) {
     const game = CABINET_GAMES[i];
     if (!game) continue;
-    const [sx, sy] = f.toScreen(x * TILE + TILE / 2, y * TILE - 15);
-    f.labels.push(() => {
-      g.save();
-      g.font = `700 ${Math.max(7, f.scale * 3.4)}px ${FONT}`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      const label = CABINET_NAME[game];
-      const w = g.measureText(label).width;
-      g.fillStyle = "rgba(10, 8, 28, 0.75)";
-      g.fillRect(sx - w / 2 - 2, sy - f.scale * 2.2, w + 4, f.scale * 4.4);
-      g.fillStyle = `rgb(${CABINET_GLOW[i % CABINET_GLOW.length]})`;
-      g.fillText(label, sx, sy);
-      g.restore();
-    });
+    const colour = `rgb(${CABINET_GLOW[i % CABINET_GLOW.length]})`;
+    plate(f, x * TILE + TILE / 2, y * TILE - 15, CABINET_NAME[game], colour);
   }
 }
 
@@ -264,12 +254,11 @@ function terminals(f: Frame): void {
         g.fillRect(lx * TILE + x + (Math.floor(now / 500) % w), ly * TILE + y + 2, 1, 1);
       }
       // The raid's boss HP, green to red as it falls.
-      const raid = state.raid;
-      const share = raid && !raid.prelaunch && !raid.closed && raid.hp > 0 ? hpLeft(raid) / raid.hp : null;
+      const share = fightShare(state.raid);
       g.fillStyle = "#12301f";
       g.fillRect(rx * TILE + x, ry * TILE + y + 1, w, 3);
       if (share !== null) {
-        g.fillStyle = share > 0.5 ? "#3ddc84" : share > 0.2 ? "#f5d14a" : "#e8584f";
+        g.fillStyle = TERMINAL_HP[hpTone(share)];
         g.fillRect(rx * TILE + x, ry * TILE + y + 1, Math.max(1, Math.round(share * w)), 3);
       } else {
         g.fillStyle = "#2f7a4f";

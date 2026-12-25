@@ -10,7 +10,7 @@ import { MILESTONES } from "./milestones.ts";
 // MARK: Levels
 
 /** A level pays this plus its number: level 5 pays 7. */
-export const LEVEL_COINS_BASE = 2;
+const LEVEL_COINS_BASE = 2;
 
 /**
  * Every level up to `level` pays once, except the milestone levels (`MILESTONES`), which already pay
@@ -104,11 +104,11 @@ export const trophyCoins = (ids: readonly string[]): number =>
 // MARK: The streak multiplier
 
 /** Each day in a row adds this to the next day's multiplier. */
-export const STREAK_STEP = 0.5;
+const STREAK_STEP = 0.5;
 /** The multiplier tops out here. */
-export const STREAK_MAX = 3;
+const STREAK_MAX = 3;
 /** The steps a streak can hold: the first active day is ×1, the fifth ×3. */
-export const STREAK_STEPS = (STREAK_MAX - 1) / STREAK_STEP;
+const STREAK_STEPS = (STREAK_MAX - 1) / STREAK_STEP;
 
 /**
  * The first world day the multiplier pays. Days before it keep their plain coins, so no balance moves at
@@ -153,22 +153,8 @@ export function streakBonus(days: readonly string[], coinsOf: (day: string) => n
 }
 
 /** The multiplier the next active day would have, going on from yesterday: for the HUD. */
-export function streakNow(days: readonly string[], today: string): number {
-  const all = streakMultipliers(days);
-  const onToday = all.get(today);
-  if (onToday !== undefined) return onToday;
-
-  const last = [...all.keys()].sort().at(-1);
-  if (!last) return 1;
-
-  // Today isn't active yet: what today would be worth, one step on from the last active day's run.
-  const lastMultiplier = all.get(last)!;
-  const steps = Math.min((lastMultiplier - 1) / STREAK_STEP + 1, STREAK_STEPS);
-
-  // A missed day since the last active one resets the run, so today starts again at one step.
-  const runBroken = between(last, today) > 1;
-  return 1 + STREAK_STEP * (runBroken ? 0 : steps);
-}
+export const streakNow = (days: readonly string[], today: string): number =>
+  streakMultipliers([...days, today]).get(today)!;
 
 // MARK: The new-model launch bonus
 

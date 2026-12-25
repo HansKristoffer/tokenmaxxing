@@ -1,10 +1,10 @@
 /**
- * Daily quests: three a day, one per tier (5, 10 and 15 coins), drawn from a pool and seeded by the world
+ * Daily quests: three a day, one per tier (`coinsOf`), drawn from a pool and seeded by the world
  * day, with targets scaled to the player's own 30-day median (floors and caps keep light players
  * on easy ones and whales from farming). Plus one weekly quest. Nothing but the picks and the in-town
  * counters is stored: a quest is done when the day's rollups pass its target, so a late sync still pays.
  */
-import { sumBy } from "hanzio";
+import { isOneOf, sumBy } from "hanzio";
 import { compact, plural } from "./format.ts";
 import { random, seedOf } from "./games/random.ts";
 
@@ -13,9 +13,6 @@ import { random, seedOf } from "./games/random.ts";
  * wallets don't move at deploy.
  */
 export const LEGACY_FROM = "2026-10-26";
-
-/** The coffee quest needs the Tavern: coffee drunk in the `inn` room counts (`drink` in the world actor). */
-export const COFFEE_LIVE = true;
 
 /** One day's rollups: tokens from `usage_daily`, the rest from `activity_daily`, models and games from their own tables. */
 export interface DayFacts {
@@ -51,14 +48,12 @@ export interface Counts {
 
 export const EMPTY_COUNTS: Counts = { coffee: 0, bench: 0, paper: 0, fountain: 0 };
 export const COUNT_KINDS = Object.keys(EMPTY_COUNTS) as (keyof Counts)[];
-export const isCountKind = (k: unknown): k is keyof Counts => (COUNT_KINDS as readonly unknown[]).includes(k);
+export const isCountKind = (k: unknown): k is keyof Counts => isOneOf(COUNT_KINDS, k);
 /** A counter never goes past this. */
 export const COUNT_CAP = 3;
 
 /** What a player usually does on a day they're active: medians over their last 30 days. */
 export interface Baseline {
-  /** Active days it's from. */
-  days: number;
   peakAgents: number;
   activeBuckets: number;
   prs: number;
@@ -86,10 +81,9 @@ export function baselineOf(rows: DayFacts[]): Baseline {
   const active = rows.filter(isActive);
   const models = Math.max(0, ...active.map((r) => r.models));
   if (active.length < MIN_BASELINE_DAYS)
-    return { days: active.length, peakAgents: 0, activeBuckets: 0, prs: 0, prompts: 0, tokens: 0, models };
+    return { peakAgents: 0, activeBuckets: 0, prs: 0, prompts: 0, tokens: 0, models };
   const of = (k: keyof DayFacts) => median(active.map((r) => r[k]));
   return {
-    days: active.length,
     peakAgents: of("peakAgents"),
     activeBuckets: of("activeBuckets"),
     prs: of("prs"),
@@ -127,7 +121,7 @@ const span = (buckets: number): string => {
 const one = (): number => 1;
 
 export const POOL: readonly QuestDef[] = [
-  // Tier 1: a base of 1 coin (see `coinsOf`).
+  // Tier 1.
   {
     id: "warm",
     tier: 1,
@@ -156,8 +150,8 @@ export const POOL: readonly QuestDef[] = [
     town: true,
     text: () => "Have a coffee at the Tavern",
     target: one,
+    // Coffee drunk in the `inn` room counts (`drink` in the world actor).
     value: (_f, c) => c.coffee,
-    eligible: () => COFFEE_LIVE,
   },
   {
     id: "bench",
@@ -183,7 +177,7 @@ export const POOL: readonly QuestDef[] = [
     target: one,
     value: (_f, c) => c.fountain,
   },
-  // Tier 2: a base of 2 coins (see `coinsOf`).
+  // Tier 2.
   {
     id: "parallel",
     tier: 2,
@@ -214,7 +208,7 @@ export const POOL: readonly QuestDef[] = [
     target: one,
     value: (f) => f.gamesPlayed,
   },
-  // Tier 3: a base of 3 coins (see `coinsOf`).
+  // Tier 3.
   {
     id: "haul",
     tier: 3,
@@ -347,7 +341,6 @@ const WEEKLY = [
 ] as const;
 
 export interface WeeklyProgress {
-  week: string;
   id: string;
   text: string;
   coins: number;
@@ -361,7 +354,6 @@ export function weeklyProgress(week: string, days: DayTally[]): WeeklyProgress {
   const w = WEEKLY[seedOf(`weekly:${week}`) % WEEKLY.length]!;
   const value = w.value(days);
   return {
-    week,
     id: w.id,
     text: w.text(w.target),
     coins: weeklyCoins(week),
@@ -373,7 +365,6 @@ export function weeklyProgress(week: string, days: DayTally[]): WeeklyProgress {
 
 /** What the quests panel shows: today's three, the week's, and what today's quests have paid so far. */
 export interface QuestBoard {
-  day: string;
   daily: Progress[];
   weekly: WeeklyProgress;
   /** Coins today's quests have paid so far. */

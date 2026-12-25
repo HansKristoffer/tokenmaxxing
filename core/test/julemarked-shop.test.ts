@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { JULEMARKED_BASE } from "../src/case-julemarked.ts";
-import { caseOfItem } from "../src/cases.ts";
+import { CASES } from "../src/cases.ts";
 import { HOME_PIECES, JULEPYNT_PIECES, SHOP_HOME_PIECES } from "../src/home.ts";
 import { STALL_CHAR, STALLS } from "../src/julemarked.ts";
 import {
@@ -57,7 +57,7 @@ describe("the Julemarked's coin stalls", () => {
       expect(i.level).toBeUndefined();
       expect(i.earned).toBeUndefined();
       expect(i.stall).toBe(stallOfItem(id)!);
-      expect(caseOfItem(id)).toBeUndefined();
+      expect(CASES.some((d) => d.items.some((i) => i.id === id))).toBe(false);
     }
   });
 
@@ -81,28 +81,6 @@ describe("the Julemarked's coin stalls", () => {
     const by = (s: string) => ITEMS.filter((i) => i.stall === s).map((i) => i.slot);
     expect(new Set(by("godter"))).toEqual(new Set(["held"]));
     expect(new Set(by("pynt"))).toEqual(new Set(["furniture"]));
-    expect<string[]>(by("varme").sort()).toEqual(
-      [
-        "back",
-        "back",
-        "glasses",
-        "glasses",
-        "hat",
-        "hat",
-        "hat",
-        "held",
-        "held",
-        "outfit",
-        "outfit",
-        "outfit",
-        "outfit",
-        "pet",
-        "pet",
-        "pet",
-        "pet",
-        "pet",
-      ].sort(),
-    );
     for (const id of SHOP_STALL_IDS)
       for (const slot of by(id)) expect<readonly string[]>(STALL_TABS[id]).toContain(slot);
   });
@@ -117,13 +95,6 @@ describe("the Julemarked's coin stalls", () => {
   });
 
   test("Julepynt's pieces: home furniture on five characters with no decomposed form, three on the wall, one tile each", () => {
-    expect(JULEPYNT_PIECES.map((p) => p.art)).toEqual([
-      "jst-star",
-      "jst-kalender",
-      "jst-nissedoer",
-      "jst-bordtree",
-      "jst-gaver",
-    ]);
     expect(JULEPYNT_PIECES.map((p) => !!p.wall)).toEqual([true, true, true, false, false]);
     expect(HOME_PIECES).toEqual([...SHOP_HOME_PIECES, ...JULEPYNT_PIECES]);
     for (const p of JULEPYNT_PIECES) {

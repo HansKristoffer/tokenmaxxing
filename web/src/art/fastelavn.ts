@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, once } from "./pixels.ts";
+import { bake, box, cached, once } from "./pixels.ts";
 
 /**
  * Fastelavn (`game/fastelavn.ts`): the frame the barrel hangs from, three tiles wide (its posts stand on the
@@ -21,8 +21,7 @@ export const frameSprite = once(() =>
       p.rect(x, 3, 3, 31, C.ink);
       p.rect(x + 1, 4, 1, 29, WOOD);
     }
-    p.rect(2, 1, 45, 4, C.ink);
-    p.rect(3, 2, 43, 2, WOOD);
+    box(p, 2, 1, 45, 4, WOOD);
     p.rect(23, 5, 2, 5, "#d9c7a0");
 
     // Paper streamers on the bar.

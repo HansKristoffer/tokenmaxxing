@@ -8,7 +8,8 @@
  * trunk and Knud (`blocksTile`).
  */
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
-import { FESTIVE_DOORS, frontOf, type GameMap, stepOf } from "./maps.ts";
+import { FESTIVE_DOORS, frontOf, type GameMap, PLAZA, stepOf } from "./maps.ts";
+import { SHOPS } from "./shoprooms.ts";
 import type { Front } from "./town-plan.ts";
 
 /** The tree, on the square's paving south of the fountain: it blocks its own tile. */
@@ -30,10 +31,10 @@ export const GIFTS_MAX = 8;
 
 /** The square's four lamps (`L` on the map), top-left to bottom-right: the lights are strung between them. */
 export const SQUARE_LAMPS: readonly [number, number][] = [
-  [1, 7],
-  [19, 7],
-  [1, 15],
-  [19, 15],
+  [PLAZA.left, PLAZA.top],
+  [PLAZA.right, PLAZA.top],
+  [PLAZA.left, PLAZA.bottom],
+  [PLAZA.right, PLAZA.bottom],
 ];
 /** The garlands: a string of lights between each pair of lamps along the square's top and bottom edges. */
 export const GARLANDS: readonly { from: number; to: number }[] = [
@@ -122,9 +123,7 @@ export interface DoorSpot {
   /** The door's tile. */
   x: number;
   y: number;
-  /** The Tavern's wreath is the bigger one. */
-  inn: boolean;
-  /** Which kind of door: the 3D buildings sit differently to their door tile. */
+  /** The Tavern's wreath is the bigger one, and the 3D buildings sit differently to their door tile. */
   kind: "inn" | "company" | "shop";
   /** Which way it faces: the wreath hangs on the outside of it. */
   front: Front;
@@ -185,7 +184,7 @@ export const blocksTile = (x: number, y: number): boolean =>
 // MARK: What Knud says and what the gifts say
 
 /** The lines under the tree, one a day (a gift a player opens): flavour, no reward. */
-export const GIFT_LINES: readonly string[] = [
+const GIFT_LINES: readonly string[] = [
   "A card from the Tokenhavn Bryggeri: 'Happy holidays, drink responsibly, deploy on Monday.'",
   "A rubber duck. Again. It has a tiny Santa hat.",
   "Socks. Wool, red, size 'whatever the cache hit rate is'.",
@@ -210,7 +209,6 @@ export function giftLine(day: number): string {
  * and what can be done now (they are the manual for the theme's few interactions).
  */
 export const CHRISTMAS_NPC: FestiveNpc = {
-  id: "knud",
   name: "Nisse Knud",
   x: NISSE_TILE.x,
   y: NISSE_TILE.y,
@@ -225,7 +223,7 @@ export const CHRISTMAS_NPC: FestiveNpc = {
     "The hearts are woven paper, red and white. Every Danish child makes them in December and every Danish child's are crooked. That is the tradition.",
     "The lights between the lamps get brighter every day. The wreaths on the doors are up since the first morning. Look at my cousins on the doorsteps, they are keeping watch.",
     "Under the tree: the gift pile. One more box a day. Press E on it and see what the Tavern left. Do not shake it.",
-    "Julekalender at your desk, one door a day up to the 24th. Julefrokost in the Tavern on Fridays and Saturdays. And the Clothes shop sells a Santa hat, antlers and a gløgg mug until the 26th.",
+    `Julekalender at your desk, one door a day up to the 24th. Julefrokost in the Tavern on Fridays and Saturdays. And ${SHOPS.clothes.name} sells a Santa hat, antlers and a gløgg mug until the 26th.`,
     "And that Julehue on your head, if you have one? Good hat. Honest hat. A Santa hat is for people who deliver, a nisse hat is for people who WATCH.",
   ],
 };

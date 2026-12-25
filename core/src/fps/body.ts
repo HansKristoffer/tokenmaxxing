@@ -15,14 +15,14 @@ export const TALL = 1.13;
 export const DUCKED = 0.78;
 /** Where the eyes are, standing and ducked. */
 export const EYE = 1;
-export const EYE_DUCKED = 0.66;
+const EYE_DUCKED = 0.66;
 
 /** Tiles a second. */
 export const RUN = 4.3;
 export const SPRINT = 5.9;
-export const DUCK_WALK = 2.1;
+const DUCK_WALK = 2.1;
 /** Speed while aiming down a sight, times the rest. */
-export const AIM_PACE = 0.62;
+const AIM_PACE = 0.62;
 const JUMP = 4.15;
 const GRAVITY = 14.5;
 const FRICTION = 9;
@@ -35,7 +35,7 @@ const AIR_STEP = 0.16;
 /** Seconds it takes to duck, or to get up. */
 const DUCK_TIME = 0.13;
 /** Hit, you stagger: this much of your speed is left, for `STAGGER` ticks. */
-export const STAGGER_PACE = 0.62;
+const STAGGER_PACE = 0.62;
 export const STAGGER = ticksOf(260);
 
 /** What is held down, as bits: a command's `keys`. */
@@ -87,7 +87,7 @@ export const tallOf = (duck: number): number => TALL + (DUCKED - TALL) * duck;
 export const eyeOf = (duck: number): number => EYE + (EYE_DUCKED - EYE) * duck;
 
 /** The way a yaw looks, on the ground: 0 is down the map (+z), a quarter turn to the left of that +x. */
-export const forwardOf = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)];
+const forwardOf = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)];
 
 export interface Wish {
   keys: number;

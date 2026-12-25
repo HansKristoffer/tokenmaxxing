@@ -1,4 +1,4 @@
-import { LEFT_PLATES, plaqueOf, plateText, REGULARS_TOP, type Regular } from "@tokenmaxxing/core/regulars.ts";
+import { plaqueRows, plateText, type Regular } from "@tokenmaxxing/core/regulars.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { barTabSide, nameboard } from "../art/tavern.ts";
 import { town } from "../net.ts";
@@ -40,15 +40,7 @@ export function drawRegulars({ g, items }: Frame): void {
   askRegulars();
   const plaques = [...world.map.find("P")].sort((a, b) => a[0] - b[0]);
   for (const [i, [x, y]] of plaques.entries()) {
-    // Rank order, three rows on the left plaque and two on the right; an empty rank is a dash.
-    const first = i === 0 ? 1 : LEFT_PLATES + 1;
-    const last = i === 0 ? LEFT_PLATES : REGULARS_TOP;
-    const names: string[] = [];
-    for (let rank = first; rank <= last; rank++) {
-      const row = board.rows.find((r) => r.rank === rank && plaqueOf(r.rank) === Math.min(i, 1));
-      names.push(row ? plateText(row) : "");
-    }
-    const face = nameboard(names);
+    const face = nameboard(plaqueRows(board.rows, i));
     // Over the plaque's own board (its post starts 7 pixels into the tile), inside its tile's width.
     items.push({
       y: y * TILE + TILE,

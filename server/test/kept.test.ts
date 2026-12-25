@@ -65,7 +65,9 @@ test("a save writes only what changed since the last, and takes out what is gone
   expect(ran).toEqual([]);
 
   kept.value.players[3]!.x = 99;
+  kept.markDirty("players", 3);
   delete kept.value.players[4];
+  kept.markDirty("players", 4);
   delete kept.value.stars;
   await kept.save();
   expect(ran).toEqual(["INSERT players/3", "DELETE players/4,stars"]);
@@ -94,6 +96,7 @@ test("saves asked for together are one write, and a change during a save is in t
   await Promise.resolve();
   // The first is writing now. This change missed it, and the save asked for here writes it after.
   kept.value.players[1]!.x = 5;
+  kept.markDirty("players", 1);
   const second = kept.save();
   expect(second).not.toBe(first);
   await Promise.all([first, second]);
@@ -157,7 +160,7 @@ test("an action's changes are on disk before it answers, also when it throws hal
   expect(rows().seeded).toBe(true);
 });
 
-test("dirty-tracked byEntry keys serialize and write only marked entries, and retry on failure", async () => {
+test("a save serializes and writes only the entries marked, and retry on failure", async () => {
   const { sql, ran, rows } = await database();
   let fail = false;
   const flaky: TxSql = {
@@ -165,7 +168,6 @@ test("dirty-tracked byEntry keys serialize and write only marked entries, and re
     transaction: (fn) => (fail ? Promise.reject(new Error("io err")) : sql.transaction(fn)),
   };
   const kept = await Kept.load<Town>(flaky, ["players"], fresh);
-  kept.trackDirty("players");
   for (let id = 1; id <= 50; id++) kept.value.players[id] = { name: `p${id}`, x: id };
   await kept.save();
   expect(Object.keys(rows())).toHaveLength(51);

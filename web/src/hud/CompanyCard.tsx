@@ -5,11 +5,9 @@ import { useState } from "react";
 import { town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
-import { BoardRow } from "./Leaderboard.tsx";
+import { BoardRow, openCard } from "./Leaderboard.tsx";
 import { DailyChart, RANGES, StatsGrid } from "./PlayerCard.tsx";
 import { AvatarImage, House, Modal, Pills, useLoad } from "./ui.tsx";
-
-const openCard = (userId: number) => hud.set({ panel: { kind: "card", userId } });
 
 /** A company's page, like a player's: its house and logo, website, numbers and people. */
 export function CompanyCard({ companyId }: { companyId: number }) {

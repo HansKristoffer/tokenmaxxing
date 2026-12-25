@@ -8,17 +8,10 @@ import {
   slideOfShelf,
   VENDOR_COINS,
 } from "../src/cases.ts";
+import { random } from "../src/games/random.ts";
 import { RARITIES, type Rarity } from "../src/rarity.ts";
 import type { Item } from "../src/shop.ts";
 import { SHOPS, shelfAt } from "../src/shoprooms.ts";
-
-/** A small seeded generator, so the distribution test is repeatable. */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 
 const night = caseById("night-market")!;
 const fake = (id: string, rarity: Rarity): Item => ({
@@ -48,11 +41,8 @@ describe("cases", () => {
     for (let i = 0; i < NATMARKED_CASES.length; i++) expect(slideOfShelf(i)).toBe(i);
     expect(slideOfShelf(undefined)).toBe(0);
     // A shelf with no case yet opens the locked slide, one past the last case, while a shelf is empty.
-    if (NATMARKED_CASES.length < CASE_SHELVES)
-      expect(slideOfShelf(NATMARKED_CASES.length)).toBe(NATMARKED_CASES.length);
-    expect(slideOfShelf(CASE_SHELVES + 3)).toBe(
-      NATMARKED_CASES.length < CASE_SHELVES ? NATMARKED_CASES.length : 0,
-    );
+    expect(slideOfShelf(3)).toBe(3);
+    expect(slideOfShelf(CASE_SHELVES + 3)).toBe(3);
   });
 
   test("no case by an unknown id; the vendor pays by rarity", () => {
@@ -63,7 +53,7 @@ describe("cases", () => {
   test("tier distribution over 200k rolls follows the odds", () => {
     // A pool with every tier, so nothing falls through.
     const def = mini(RARITIES.flatMap((r) => [fake(`${r}1`, r), fake(`${r}2`, r)]));
-    const rand = seeded(42);
+    const rand = random(42);
     const n = 200_000;
     const seen: Record<string, number> = {};
     for (let i = 0; i < n; i++) {
@@ -79,7 +69,7 @@ describe("cases", () => {
     expect(rollCase(def, low, none, 8).tier).toBe("common");
     expect(rollCase(def, low, none, 9).tier).toBe("rare");
     // Over a long run with a counter, no 10 in a row below rare.
-    const rand = seeded(7);
+    const rand = random(7);
     let dry = 0;
     let worst = 0;
     for (let i = 0; i < 50_000; i++) {
@@ -101,7 +91,7 @@ describe("cases", () => {
     expect(rollCase(def, () => same.shift() ?? 0, owned, 0).item.id).toBe("a");
     // Never leaves the tier.
     for (let i = 0; i < 100; i++) {
-      const r = rollCase(def, seeded(i), new Set(["a", "b"]), 0);
+      const r = rollCase(def, random(i), new Set(["a", "b"]), 0);
       expect(r.item.rarity).toBe(r.tier);
     }
   });

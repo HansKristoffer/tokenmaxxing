@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { COSTUME_BASE, COSTUMES, costumeAt, offSeason, onSale } from "../src/costumes.ts";
+import { COSTUME_BASE, COSTUMES, offSeason, onSale } from "../src/costumes.ts";
 import { EDITION_BASE, EDITIONS } from "../src/editions.ts";
 import { pumpkinSpots, pumpkinsOut } from "../src/halloween.ts";
 import { doorOf, stepOf, townMap } from "../src/maps.ts";
@@ -63,8 +63,7 @@ test("costumes never meet the shop, the raid's loot or the merchant's editions",
   expect(LOOK_OPTIONS.hat).toBeLessThanOrEqual(EDITION_BASE);
   expect(Math.max(...EDITIONS.map((e) => e.index))).toBeLessThan(COSTUME_BASE);
   for (const c of COSTUMES) {
-    expect(costumeAt(c.slot, c.index)).toBe(c);
+    expect(COSTUMES.filter((x) => x.slot === c.slot && x.index === c.index)).toEqual([c]);
     expect(c.blurb.length).toBeGreaterThan(0);
   }
-  expect(costumeAt("glasses", COSTUME_BASE)).toBeUndefined();
 });

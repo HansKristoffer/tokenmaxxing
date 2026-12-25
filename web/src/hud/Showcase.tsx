@@ -3,7 +3,7 @@ import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { useState } from "react";
 import { town } from "../net.ts";
 import { AwardIcon } from "./Collection.tsx";
-import { dayText } from "./format.ts";
+import { dateText } from "./format.ts";
 import { rarityStripe } from "./ItemTag.tsx";
 import { useLoad, useRun } from "./ui.tsx";
 
@@ -17,7 +17,7 @@ const PinIcon = ({ pin }: { pin: PinView }) =>
     <AwardIcon name={pin.name} frame={pin.frame} emoji={pin.emoji} />
   );
 
-const earned = (pin: PinView) => (pin.at ? dayText(new Date(pin.at).toISOString().slice(0, 10), DATE) : null);
+const earned = (pin: PinView) => (pin.at ? dateText(pin.at, DATE) : null);
 
 /** The card's shelf: three slots, what's pinned in each, and (on my own card) a button to change it. */
 export function Shelf({ pins, mine, onEdit }: { pins: PinView[]; mine: boolean; onEdit: () => void }) {
@@ -47,7 +47,7 @@ export function Shelf({ pins, mine, onEdit }: { pins: PinView[]; mine: boolean; 
       </ul>
       {mine && (
         <button type="button" className="link small" onClick={onEdit}>
-          {pins.length ? "✏️ Edit shelf" : "📌 Pin something to your shelf"}
+          ✏️ Edit shelf
         </button>
       )}
     </section>
@@ -125,7 +125,7 @@ export function ShelfPicker({
           );
         })}
       </ul>
-      {(error || loadError) && <p className="error">{error ?? loadError}</p>}
+      {error && <p className="error">{error}</p>}
       <p>
         <button type="button" onClick={save} disabled={busy}>
           Save

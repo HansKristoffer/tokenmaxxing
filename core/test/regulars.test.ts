@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { lastWeekOf, plaqueOf, plateText, rankRegulars, tabHours, tabLine } from "../src/regulars.ts";
+import { lastWeekOf, plaqueRows, plateText, rankRegulars, tabHours, tabLine } from "../src/regulars.ts";
 
 test("last week is the Monday to Sunday before this one's", () => {
   expect(lastWeekOf("2026-10-22")).toEqual({ from: "2026-10-12", to: "2026-10-18" });
@@ -33,7 +33,9 @@ test("chalk lines show names and hours, never tokens or cost", () => {
 });
 
 test("five plates: the first three on the left plaque, the rest on the right", () => {
-  expect([1, 2, 3, 4, 5].map(plaqueOf)).toEqual([0, 0, 0, 1, 1]);
+  const board = [1, 2, 3, 5].map((rank) => ({ rank, name: `n${rank}` }));
+  expect(plaqueRows(board, 0)).toEqual(["N1", "N2", "N3"]);
+  expect(plaqueRows(board, 1)).toEqual(["", "N5"]);
 });
 
 test("a plaque row says what fits of the name, in capitals", () => {

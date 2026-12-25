@@ -294,7 +294,7 @@ export function directory(doors: readonly Door[], me: number | null): DirectoryR
   return [...rows.filter((r) => r.mine), ...rows.filter((r) => !r.mine)];
 }
 
-/** Where slot `n` is: hallway ⌊n/6⌋, tile 3 + 3·(n mod 6). */
+/** Where slot `n` is: `DOORS_PER_HALLWAY` to a hallway, left to right. */
 export const slotSpot = (n: number): { x: number; y: number } => ({
   x: DOOR_X0 + DOOR_GAP * (n % DOORS_PER_HALLWAY),
   y: -HALL_H * Math.floor(n / DOORS_PER_HALLWAY) - 3,
@@ -386,8 +386,8 @@ export const doorAt = (doors: readonly Door[], x: number, y: number): Door | und
 export type OfficeTier = 0 | 1 | 2 | 3;
 
 /**
- * The sizes of a personal office, and what each costs. The first comes with the office (about 20% bigger
- * than the old 12 × 9); the others are bought with coins, in order, at Møbelhuset (`office.size.<tier>`).
+ * The sizes of a personal office, and what each costs. The first comes with the office; the
+ * others are bought with coins, in order, at Møbelhuset (`office.size.<tier>`).
  * Growth is only right and down, so every tile keeps its coordinates; only the pet bed and the door row move.
  */
 export const OFFICE_SIZES: readonly { w: number; h: number; price: number }[] = [

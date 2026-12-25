@@ -13,6 +13,7 @@ import {
 import { castTown } from "@tokenmaxxing/core/fps/rays.ts";
 import type { Solids } from "@tokenmaxxing/core/fps/solids.ts";
 import type { Tick } from "@tokenmaxxing/core/fps/wire.ts";
+import { approach } from "../render3d/people/motion.ts";
 
 /** Words kept: over a second of them. */
 const KEPT = 40;
@@ -20,6 +21,8 @@ const KEPT = 40;
 const BLINKED = 2;
 /** The most an orb is shown ahead for a slow line, ms: past this it would leap out of nowhere. */
 const AHEAD_MOST = 220;
+/** How slowly the speed of its feet eases to the latest (`approach`). */
+const EASE_MS = 75;
 
 export interface Foe {
   id: number;
@@ -60,6 +63,7 @@ const turnTo = (a: number, b: number, k: number): number => {
 export class Foes {
   private past: { t: number; foes: SeenFoe[] }[] = [];
   private flights: Flight[] = [];
+  private placedAt = 0;
   readonly foes = new Map<number, Foe>();
   /** Where the orbs are now. */
   orbs: Orb[] = [];
@@ -100,6 +104,8 @@ export class Foes {
   }
 
   private place(at: number, ahead: number, now: number): void {
+    const dt = now - this.placedAt;
+    this.placedAt = now;
     let i = this.past.length - 1;
     while (i > 0 && this.past[i]!.t > at) i--;
     const a = this.past[i];
@@ -123,7 +129,7 @@ export class Foes {
         x,
         z,
         yaw: turnTo(p.yaw, q.yaw, k),
-        speed: old ? old.speed + (speed - old.speed) * 0.2 : speed,
+        speed: old ? approach(old.speed, speed, dt, EASE_MS) : speed,
         act: newest.act,
         since: newest.since + Math.max(0, ahead - latest!.t),
         hp: newest.hp,

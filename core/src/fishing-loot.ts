@@ -5,6 +5,7 @@
  * indices from `FISHING_BASE`, so no range ever meets another. The art is keyed by the same indices.
  */
 import { type CaseItem, caseItems } from "./case.ts";
+import { weightedIndex } from "./games/random.ts";
 import type { Rarity } from "./rarity.ts";
 
 /** Look indices from here up to `FISHING_BASE + 99`, in a case slot, are pond treasures. */
@@ -18,8 +19,6 @@ export const LUCKY_CASTS = 25;
 export const TREASURE_TIERS: Partial<Record<Rarity, number>> = { rare: 0.6, epic: 0.3, legendary: 0.1 };
 
 /** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
-// A catalog reads best one item a line.
-// prettier-ignore
 export const FISHING_ITEMS = caseItems(FISHING_BASE, [
   ["hat", 0, "Lucky lure hat", "rare", "Seven lures in the band. Not one has ever caught a thing."],
   ["held", 0, "Golden rod", "rare", "Never needs bait. Mostly needs polishing."],
@@ -40,17 +39,7 @@ export function rollTreasure(
 ): CaseItem | null {
   if (!lucky || rand() >= TREASURE_ODDS) return null;
 
-  const tiers = Object.entries(TREASURE_TIERS) as [Rarity, number][];
-  let x = rand();
-  // Whatever the weights leave over falls to the last tier.
-  let tier = tiers.at(-1)![0];
-  for (const [r, p] of tiers) {
-    if (x < p) {
-      tier = r;
-      break;
-    }
-    x -= p;
-  }
+  const tier = Object.keys(TREASURE_TIERS)[weightedIndex(Object.values(TREASURE_TIERS), rand)];
   const pool = FISHING_ITEMS.filter((i) => i.rarity === tier);
   const draw = () => pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;
   const first = draw();

@@ -1,13 +1,11 @@
-// bun scripts/qa/sleep.mjs [tier]: a company member goes offline (asleep in a bed of the company house) after dropping a hat in the town; another member checks both are drawn in 3D (screenshots in /tmp/v2-qa-shots).
-// Needs a local server and Playwright (see lib.mjs).
-import { mkdirSync } from "node:fs";
-import { launch, openGame, ready, signUp, toTown } from "./lib.mjs";
+// bun scripts/qa/sleep.mjs [tier]: a company member goes offline (asleep in a bed of the company house) after dropping a hat in the town; another member checks both are drawn in 3D (screenshots in .data/qa/sleep).
+import { launch, openGame, outDir, ready, signUp, toTown } from "./lib.mjs";
 
 const { ITEMS } = await import("../../core/src/shop.ts");
 const { doorOf } = await import("../../core/src/maps.ts");
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
-mkdirSync("/tmp/v2-qa-shots", { recursive: true });
+const shots = outDir("sleep");
 const hat = ITEMS.filter((i) => i.slot === "hat" && i.tradeable && i.price > 0).sort(
   (a, b) => a.price - b.price,
 )[0];
@@ -45,7 +43,7 @@ console.log(
   "drawn",
   await a.evaluate(() => window.__r3d?.drops?.group?.children.length ?? null),
 );
-await a.screenshot({ path: "/tmp/v2-qa-shots/sleep-drops.png" });
+await a.screenshot({ path: `${shots}/sleep-drops.png` });
 // Into the company house.
 const [dx, dy] = doorOf(company.plot);
 await a.evaluate(([x, y]) => window.__tm.walkTo(x, y), [dx, dy]);
@@ -77,6 +75,6 @@ const house = await a.evaluate((id) => {
   };
 }, bId);
 console.log("house", JSON.stringify(house));
-await a.screenshot({ path: "/tmp/v2-qa-shots/sleep-house.png" });
+await a.screenshot({ path: `${shots}/sleep-house.png` });
 console.log("errors", a.errors);
 await browser.close();

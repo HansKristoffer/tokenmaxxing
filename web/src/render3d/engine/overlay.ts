@@ -146,16 +146,12 @@ export class Overlay {
     if (near && el.style.opacity !== opacity) el.style.opacity = opacity;
     this.px = x;
     this.py = y;
-    this.setTransform(el, x, y);
+    this.lift(el, x, y);
     return true;
   }
 
-  /** Moves an element placed this frame to another screen point (a label lifted off the ones below). */
+  /** Moves an element to a screen point: one placed this frame, too (a label lifted off the ones below). */
   lift(el: HTMLElement, x: number, y: number): void {
-    this.setTransform(el, x, y);
-  }
-
-  private setTransform(el: HTMLElement, x: number, y: number): void {
     const rx = Math.round(x * 10);
     const ry = Math.round(y * 10);
     let last = this.placed.get(el);

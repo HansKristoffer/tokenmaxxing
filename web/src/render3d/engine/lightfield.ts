@@ -12,15 +12,9 @@
 import * as THREE from "three";
 import { sceneEpoch } from "../perf/bake.ts";
 import type { NightGlow } from "../town/props.ts";
+import { QUAD_VERTEX } from "./quad.ts";
+import type { Bounds } from "./rig.ts";
 import { NO_BOUNCE, NO_LAMPS, OPEN_SKY, SHADE } from "./shade.ts";
-
-export interface FieldBox {
-  minX: number;
-  maxX: number;
-  minZ: number;
-  maxZ: number;
-  height: number;
-}
 
 /** How many directions the sky is looked at from. */
 const SKY_DIRS = 44;
@@ -41,10 +35,6 @@ const ABOVE = { y: 40, near: 1, far: 60 };
 const LOOK_FOR_LAMPS_MS = 1500;
 /** The most lamps one room lights its surfaces with. */
 const MAX_LAMPS = 160;
-
-const QUAD_VERT = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 const SKY_FRAG = /* glsl */ `
 uniform sampler2DShadow uDepth;
@@ -220,7 +210,7 @@ export class LightField {
   /** Which shape of the room the picture from above (its depth: how high things stand) was drawn of. */
   private topsFor = -1;
 
-  constructor(b: FieldBox, staticLayer: number) {
+  constructor(b: Bounds, staticLayer: number) {
     const w = b.maxX - b.minX;
     const d = b.maxZ - b.minZ;
     this.cell = Math.max(MIN_CELL, Math.max(w, d) / MAX_CELLS);
@@ -240,7 +230,7 @@ export class LightField {
       uSize: { value: this.size },
     };
     const add = {
-      vertexShader: QUAD_VERT,
+      vertexShader: QUAD_VERTEX,
       depthTest: false,
       depthWrite: false,
       blending: THREE.CustomBlending,
@@ -261,7 +251,7 @@ export class LightField {
       },
     });
     this.lampMat = new THREE.ShaderMaterial({
-      vertexShader: QUAD_VERT,
+      vertexShader: QUAD_VERTEX,
       fragmentShader: LAMP_FRAG,
       depthTest: false,
       depthWrite: false,
@@ -471,9 +461,7 @@ export class LightField {
       const d = this.lampData;
       if (l.light) {
         l.light.getWorldPosition(l.at);
-        let shown = true;
-        for (let p: THREE.Object3D | null = l.light; p; p = p.parent) if (p.userData.dark) shown = false;
-        const now1 = shown ? l.light.intensity : 0;
+        const now1 = l.light.intensity;
         // Eased towards, unless it was switched or turned well up or down.
         const jump = Math.abs(now1 - l.steady) > 0.45 * Math.max(now1, l.steady, 0.05);
         l.steady = l.steady < 0 || jump ? now1 : l.steady + (now1 - l.steady) * 0.02;
@@ -616,11 +604,6 @@ export class LightField {
   /** The lamps' light, cell by cell: what mist between them glows with. */
   get lampMap(): THREE.Texture {
     return this.lit && this.lampA ? this.lampA.texture : NO_LAMPS;
-  }
-
-  /** Lamps were added or taken away without the room's shape changing. */
-  relamp(): void {
-    this.lampsFor = -1;
   }
 
   dispose(): void {

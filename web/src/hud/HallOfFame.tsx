@@ -6,7 +6,7 @@ import { POKER_GAME } from "@tokenmaxxing/core/poker.ts";
 import { badgeFrame, FRAME_SIZE } from "../art/trophies.ts";
 import { town } from "../net.ts";
 import { hud } from "../store.ts";
-import { dayText } from "./format.ts";
+import { dateText } from "./format.ts";
 import { Modal, Pixels, useLoad } from "./ui.tsx";
 
 const SIZE = FRAME_SIZE * 3;
@@ -20,8 +20,7 @@ function Who({ userId, name }: { userId: number; name: string }) {
   );
 }
 
-const when = (at: number) =>
-  dayText(new Date(at).toISOString().slice(0, 10), { day: "numeric", month: "short" });
+const when = (at: number) => dateText(at, { day: "numeric", month: "short" });
 
 /** The wall in the Tavern: the rarest honours, this week's firsts, and who won the week. Everyone by name. */
 export function HallOfFame() {

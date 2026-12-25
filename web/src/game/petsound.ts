@@ -28,7 +28,6 @@ let armed = false;
 /** A small cue for a pet's reaction, on the music's master (so "Music off" mutes it); `soft` for someone else's. */
 export function petSound(act: PetAct, soft: boolean): void {
   const c = audio();
-  if (!c) return;
   // Browsers keep audio asleep until the page has had a click or key: this one is lost, the next input wakes it.
   if (c.state !== "running") {
     if (!armed) wakeOnInput(c);

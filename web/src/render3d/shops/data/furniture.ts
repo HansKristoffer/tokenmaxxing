@@ -2,7 +2,7 @@
  * Everything Møbelhuset sells, from core: the basics (`FURNITURE`), the company pieces (`COMPANY_FURNITURE` without
  * the posters), the home pieces (`SHOP_HOME_PIECES`), the posters, the desks and the wallpapers and floors.
  * Ids are the 2D purchase names: `furn.<ch>`, `decor.<kind>.<id>`, `desk.<id>`. `asset` names the 3D model (an
- * `Asset` id in furniture.ts / furniture3d.ts / posters3d.ts, a look id in decor3d.ts, or a `DESK_TIERS` index).
+ * `Asset` id in furniture.ts / furniture3d.ts / posters3d.ts, a look id in decor3d.ts, or a `DESKS` index).
  */
 import { DECORS, type Decor } from "@tokenmaxxing/core/decor.ts";
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
@@ -19,8 +19,6 @@ export interface FurnRow {
   group: FurnGroup;
   /** 3D asset (or decor look) id. */
   asset: string;
-  /** Tiles wide in the showroom. */
-  w: number;
   /** Earned at this level, never sold. */
   level?: number;
   /** Earned some other way, never sold. */
@@ -29,20 +27,20 @@ export interface FurnRow {
   blurb?: string;
 }
 
-/** The basics' 3D models (core has no art for them), and the showroom's width where it is not core's. */
-const BASICS: Record<string, [asset: string, w?: number]> = {
-  "=": ["rug", 3],
-  p: ["plant"],
-  L: ["lamp"],
-  c: ["chair"],
-  k: ["shelf"],
-  B: ["bench"],
-  d: ["desk", 2],
-  o: ["coffee"],
-  b: ["bed"],
-  s: ["sofa", 2],
-  t: ["tv"],
-  g: ["touched-grass"],
+/** The basics' 3D models (core has no art for them). */
+const BASICS: Record<string, string> = {
+  "=": "rug",
+  p: "plant",
+  L: "lamp",
+  c: "chair",
+  k: "shelf",
+  B: "bench",
+  d: "desk",
+  o: "coffee",
+  b: "bed",
+  s: "sofa",
+  t: "tv",
+  g: "touched-grass",
 };
 
 /**
@@ -78,7 +76,6 @@ const row = (
   id: string,
   item: { name: string; price: number; level?: number; earned?: string },
   asset: string,
-  w: number,
   blurb?: string,
 ): FurnRow => ({
   id,
@@ -86,7 +83,6 @@ const row = (
   price: item.price,
   group,
   asset,
-  w,
   ...(item.level !== undefined && { level: item.level }),
   ...(item.earned !== undefined && { earned: item.earned }),
   ...(blurb && { blurb }),
@@ -94,7 +90,7 @@ const row = (
 
 const piece = (group: FurnGroup, p: Piece & { art: string }): FurnRow => {
   const id = `furn.${p.ch}`;
-  return row(group, id, p, p.art, p.w ?? 1, SHOWROOM_BLURBS[id]);
+  return row(group, id, p, p.art, SHOWROOM_BLURBS[id]);
 };
 
 const isPoster = (p: Piece): boolean => POSTERS.some((poster) => poster.ch === p.ch);
@@ -108,19 +104,18 @@ const decorRows = (kind: "wall" | "floor", group: FurnGroup): FurnRow[] =>
     )
     .map((d) => {
       const id = `decor.${kind}.${d.id}`;
-      return row(group, id, d, d.id, 1, SHOWROOM_BLURBS[id] ?? d.blurb);
+      return row(group, id, d, d.id, SHOWROOM_BLURBS[id] ?? d.blurb);
     });
 
-export const FURNITURE_ROWS: readonly FurnRow[] = FURNITURE.map((p) => {
-  const [asset, w] = BASICS[p.ch]!;
-  return row("Furniture", `furn.${p.ch}`, p, asset, w ?? p.w ?? 1);
-});
+export const FURNITURE_ROWS: readonly FurnRow[] = FURNITURE.map((p) =>
+  row("Furniture", `furn.${p.ch}`, p, BASICS[p.ch]!),
+);
 const COMPANY_ROWS = COMPANY_FURNITURE.filter((p) => !isPoster(p)).map((p) => piece("Company", p));
 const HOME_ROWS = SHOP_HOME_PIECES.map((p) => piece("Home", p));
 export const POSTER_ROWS: readonly FurnRow[] = POSTERS.map((p) => piece("Posters", p));
 /** `asset` is the tier index. */
 export const DESK_ROWS: readonly FurnRow[] = DESKS.map((d, i) =>
-  row("Desks", `desk.${d.id}`, d, String(i), 2, d.blurb),
+  row("Desks", `desk.${d.id}`, d, String(i), d.blurb),
 );
 export const WALLPAPER_ROWS: readonly FurnRow[] = decorRows("wall", "Wallpaper");
 export const FLOOR_ROWS: readonly FurnRow[] = decorRows("floor", "Floors");

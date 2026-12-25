@@ -28,7 +28,6 @@ export interface FighterInfo {
   name: string;
   look: Look;
   level: number;
-  companyId: number | null;
   team: Team;
   /** This round. */
   kills: number;
@@ -137,42 +136,36 @@ export function readTick(wire: string): Tick {
   const [t, seen, shots, foes, orbs, popped] = wire.split("|") as [string, string, string, ...string[]];
   return {
     t: Number(t),
-    seen: seen
-      ? seen.split(";").map((part): Seen => {
-          const [id, x, y, z, yaw, pitch, flags, gun, age] = part.split(",").map(Number) as number[];
-          const has = (f: number) => (flags! & f) !== 0;
-          return {
-            id: id!,
-            age: age!,
-            x: x! / 100,
-            y: y! / 100,
-            z: z! / 100,
-            yaw: yaw! / 1000,
-            pitch: pitch! / 1000,
-            duck: has(FLAG.duck) ? 1 : 0,
-            gun: GUN_IDS[gun!] ?? "knife",
-            aiming: has(FLAG.aim),
-            onGround: !has(FLAG.air),
-            sprinting: has(FLAG.sprint),
-            reloading: has(FLAG.reload),
-            shielded: has(FLAG.shield),
-          };
-        })
-      : [],
-    shots: shots
-      ? shots.split(";").map((part): SeenShot => {
-          const n = part.split(",").map(Number);
-          const ends: SeenShot["ends"] = [];
-          for (let i = 2; i + 3 < n.length; i += 4)
-            ends.push({
-              x: n[i]! / 100,
-              y: n[i + 1]! / 100,
-              z: n[i + 2]! / 100,
-              met: MET[n[i + 3]!] ?? "sky",
-            });
-          return { id: n[0]!, gun: GUN_IDS[n[1]!] ?? "knife", ends };
-        })
-      : [],
+    seen: readRows(seen).map(([id, x, y, z, yaw, pitch, flags, gun, age]): Seen => {
+      const has = (f: number) => (flags! & f) !== 0;
+      return {
+        id: id!,
+        age: age!,
+        x: x! / 100,
+        y: y! / 100,
+        z: z! / 100,
+        yaw: yaw! / 1000,
+        pitch: pitch! / 1000,
+        duck: has(FLAG.duck) ? 1 : 0,
+        gun: GUN_IDS[gun!] ?? "knife",
+        aiming: has(FLAG.aim),
+        onGround: !has(FLAG.air),
+        sprinting: has(FLAG.sprint),
+        reloading: has(FLAG.reload),
+        shielded: has(FLAG.shield),
+      };
+    }),
+    shots: readRows(shots).map((n): SeenShot => {
+      const ends: SeenShot["ends"] = [];
+      for (let i = 2; i + 3 < n.length; i += 4)
+        ends.push({
+          x: n[i]! / 100,
+          y: n[i + 1]! / 100,
+          z: n[i + 2]! / 100,
+          met: MET[n[i + 3]!] ?? "sky",
+        });
+      return { id: n[0]!, gun: GUN_IDS[n[1]!] ?? "knife", ends };
+    }),
     foes: readRows(foes).map(([id, kind, x, z, yaw, act, since, hp]): SeenFoe => ({
       id: id!,
       kind: KINDS[kind!] ?? "minion",
@@ -264,7 +257,7 @@ export interface HitNews {
   damage: number;
   head: boolean;
   killed: boolean;
-  /** The first of you to see it lands here: for the number that floats up. */
+  /** Where it landed: for the number that floats up. */
   x: number;
   y: number;
   z: number;

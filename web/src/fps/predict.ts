@@ -4,7 +4,7 @@
  * have pressed since is done again on top; the picture eases over the difference.
  */
 
-import type { Handled } from "@tokenmaxxing/core/fps/arms.ts";
+import { type Handled, NOTHING } from "@tokenmaxxing/core/fps/arms.ts";
 import { eyeOf, TICK } from "@tokenmaxxing/core/fps/body.ts";
 import { type Command, type Fighter, newFighter, stepFighter } from "@tokenmaxxing/core/fps/fighter.ts";
 import type { Loadout } from "@tokenmaxxing/core/fps/guns.ts";
@@ -32,7 +32,6 @@ export interface Swing {
   pitch: number;
   aim: number;
 }
-const NOTHING: Handled = { shot: null, dry: false, reloaded: false, startedReload: false, swapped: false };
 
 export class Predictor {
   fighter: Fighter;

@@ -1,6 +1,6 @@
-import type { CaseBoxKind } from "./case-box.ts";
+import type { CaseBoxArt } from "./case-box.ts";
 import { C } from "./palette.ts";
-import type { Pen } from "./pixels.ts";
+import { box, type Pen } from "./pixels.ts";
 
 /**
  * The Ship It case and its key in 2D pixel art (`case-box.ts` picks these by case id): Arsenalet's own olive hard case
@@ -86,8 +86,7 @@ function drawClosed(p: Pen): void {
 function drawOpen(p: Pen, frame: number): void {
   p.rect(2, 25, 20, 2, C.shadow);
   // The lid, thrown back: its foam, with a gun's shape cut out of it.
-  p.rect(1, 3, 22, 9, C.ink);
-  p.rect(2, 4, 20, 7, S.foam);
+  box(p, 1, 3, 22, 9, S.foam);
   p.rect(2, 4, 20, 1, S.olive);
   p.rect(6, 7, 11, 2, C.ink);
   p.rect(7, 9, 2, 1, C.ink);
@@ -128,10 +127,8 @@ function drawKey(p: Pen): void {
     [9, 8],
   ] as const)
     p.rect(x, y, 1, 1, S.steelLight);
-  p.rect(6, 10, 9, 13, C.ink);
-  p.rect(7, 11, 7, 11, S.steelDark);
-  p.rect(2, 9, 10, 14, C.ink);
-  p.rect(3, 10, 8, 12, S.steel);
+  box(p, 6, 10, 9, 13, S.steelDark);
+  box(p, 2, 9, 10, 14, S.steel);
   p.rect(3, 10, 8, 1, S.steelLight);
   p.rect(3, 10, 1, 12, S.steelLight);
   p.rect(6, 11, 2, 1, C.ink);
@@ -142,8 +139,4 @@ function drawKey(p: Pen): void {
   p.rect(12, 13, 1, 8, S.steel);
 }
 
-export function drawShipItBox(p: Pen, kind: CaseBoxKind, frame: number): void {
-  if (kind === "closed") drawClosed(p);
-  else if (kind === "open") drawOpen(p, frame);
-  else drawKey(p);
-}
+export const SHIP_IT_BOX: CaseBoxArt = { closed: drawClosed, open: drawOpen, key: drawKey };

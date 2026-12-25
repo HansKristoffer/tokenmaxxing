@@ -7,7 +7,7 @@ import type * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { light } from "../furniture/furniture.ts";
-import { glass, glow, Model, painted, tint } from "../kit/kit.ts";
+import { glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { type Pet3D, petFrom2D } from "../pets/pets3d.ts";
 import { nightGlow } from "../town/props.ts";
@@ -20,7 +20,6 @@ import {
   cushion,
   fence,
   foodBag,
-  live,
   type Mood,
   postSign,
   sparkles,
@@ -43,7 +42,6 @@ export interface Entry {
   kind: TagKind;
   mood?: Mood;
   wear?: number;
-  crown?: boolean;
 }
 /** Files item `id` at (`x`, `z`) on the fixture, and the model that shows it, for the pointer to find. */
 export type Reg = (id: string, x: number, z: number, shows?: THREE.Object3D) => void;
@@ -82,7 +80,6 @@ function stand(
 ): THREE.Object3D {
   const p = pool.get(poolKey(e))?.pop() ?? petFrom2D(e.species, e.variant);
   p.wear = e.wear ?? 0;
-  p.crown = !!e.crown;
   p.root.position.set(x, y, z);
   p.root.rotation.y = turn;
   p.root.scale.setScalar(scale);
@@ -140,7 +137,7 @@ export function petPen(o: PenOptions): Model {
     water.scale.set(pw / 2, 1, pd / 2);
     const water2 = m.cyl(1, 0.012, glass("#a8dcf7", 0.5), [-w * 0.2, 0.135, -d * 0.04], 1, 24);
     water2.scale.set(pw / 2 - 0.1, 1, pd / 2 - 0.1);
-    live(m, (t) =>
+    ticks.push((t) =>
       water2.scale.set(pw / 2 - 0.1 + Math.sin(t * 1.3) * 0.03, 1, pd / 2 - 0.1 + Math.cos(t * 1.1) * 0.02),
     );
     for (const [x, z] of [
@@ -185,7 +182,7 @@ export function petPen(o: PenOptions): Model {
     const turn = Math.sin(i * 2.7) * 0.7;
     const pet = stand(m, e, x, y, z, o.seed + i, turn);
     if (o.pond && i < 4) {
-      live(pet, (t) => (pet.position.y = y + Math.sin(t * 1.8 + i) * 0.012));
+      ticks.push((t) => (pet.position.y = y + Math.sin(t * 1.8 + i) * 0.012));
     }
 
     const card = tag(e.title, e.line, e.kind, { w: 0.48, accent: o.accent, lift: 0.07, lean: -0.55 });
@@ -377,9 +374,8 @@ export function terrariums(entries: Entry[], reg: Reg): Model {
     g.box([0.9, 0.03, 0.04], "#3c4454", [0, 0.83, -0.3], 0.008);
     g.cyl(0.12, 0.1, "#5d6470", [0, 0.72, -0.3], 0.05, 10);
     nightGlow(g.ball(0.05, "#f4e6c0", [0, 0.7, -0.3], [1, 1, 1], 8), th.glow);
-    // The glow of the lamp on the floor, lit at night.
-    const glowPool = g.cyl(0.38, 0.01, glass(th.glow, 0.2), [0, 0.06, 0], 0.38, 14);
-    live(glowPool, () => {});
+    // The pool of the lamp's light on the floor.
+    g.cyl(0.38, 0.01, glass(th.glow, 0.2), [0, 0.06, 0], 0.38, 14);
     if (i === 1 || i === 3 || i === 5) light(g, [0, 0.8, 0.2], th.glow, 1.6, 3.4);
     const pet = stand(g, e, 0, 0.08, 0.05, 71 + i, Math.sin(i * 1.3) * 0.5, 1.1);
     const t = tag(e.title, e.line, e.kind, { w: 0.62, accent: "#d2573c", lean: 0, lift: 0.06 });
@@ -443,7 +439,7 @@ export function fishTank(): Model {
     m.add(p.root);
     return { p, i };
   });
-  live(m, (t) => {
+  ticks.push((t) => {
     for (const { p, i } of fish) {
       const a = t * (0.22 + i * 0.05) + i * 2.1;
       const x = Math.cos(a) * (1.5 - i * 0.2);
@@ -462,7 +458,7 @@ export function fishTank(): Model {
   const bubbles = Array.from({ length: 7 }, () =>
     m.ball(0.022, glass("#ffffff", 0.7), [0, 0, 0], [1, 1, 1], 6),
   );
-  live(m, (t) =>
+  ticks.push((t) =>
     bubbles.forEach((b, i) => {
       const u = (t * 0.35 + i / 7) % 1;
       b.position.set(-0.7 + Math.sin(u * 9 + i) * 0.04, y0 + 0.15 + u * (H - 0.3), 0.1);
@@ -558,7 +554,7 @@ export function crownDome(): Model {
       const cr = crownProp(1.15);
       cr.position.set(0, 0.8, 0);
       m.add(cr);
-      live(cr, (t) => (cr.rotation.y = t * 0.6));
+      ticks.push((t) => (cr.rotation.y = t * 0.6));
       sparkles(m, [0, 1.05, 0], 0.22, 5);
     },
     "Pet crown",

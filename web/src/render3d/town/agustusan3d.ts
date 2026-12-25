@@ -1,5 +1,4 @@
 import {
-  AGUSTUSAN_NPC,
   anniversary,
   BUNTING_ROWS,
   GAPURA,
@@ -19,7 +18,7 @@ import { mergeStill } from "../engine/merge3d.ts";
 import { canvasTexture, Model } from "../kit/kit.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import { type BuntingStyle, buntingMeshes } from "./bunting3d.ts";
-import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
+import { type LayerCtx, markScenery, Seasonal } from "./seasonal3d.ts";
 
 const RED = "#d8283a";
 const RED_D = "#a81d2c";
@@ -31,12 +30,6 @@ const GOLD_D = "#c9971f";
 const STONE = "#8e8a82";
 
 type At = (tx: number, ty: number) => [number, number];
-
-/** Decoration on the square: a click passes through it, and it blocks no tile. */
-const markScenery = (o: THREE.Object3D): void => {
-  o.userData.nopick = true;
-  o.userData.noBlock = true;
-};
 
 /** A bendera on a bamboo pole at `at` (world x, z): the red-over-white cloth, flying toward `turn`. */
 function bendera(m: Model, at: [number, number], turn: number): void {
@@ -406,7 +399,6 @@ export class Agustusan3d extends Seasonal<Built> {
     mergeStill(tm);
     root.add(tum);
 
-    root.traverse(markScenery);
     this.group.add(root);
     return { root, flags: null, flagsUp: -1, gate, lomba, tumpeng: tum, climber: c, swing };
   }
@@ -432,29 +424,19 @@ export class Agustusan3d extends Seasonal<Built> {
     b.flagsUp = up;
   }
 
-  /** Pak Budi's name and the lomba's, over their tiles (the 2D town labels them the same). */
+  /** The lomba's names over their tiles, while they can be played (the 2D town labels them the same). */
   signs(): Sign[] {
     const a = agustusanNow();
-    if (!a || !this.built) return [];
+    if (!a?.stand.play || !this.built) return [];
     const at = (s: Spot, y: number): [number, number, number] => {
       const [x, z] = this.toWorld(s.x, s.y);
       return [x, y, z];
     };
-    const out: Sign[] = [
-      {
-        key: "agustusan-npc",
-        at: at(AGUSTUSAN_NPC, 1.7),
-        kind: "label",
-        text: AGUSTUSAN_NPC.name,
-        cls: "gold",
-      },
+    return [
+      { key: "agustusan-panjat", at: at(PANJAT, 5.0), kind: "label", text: "🧗 Panjat pinang" },
+      { key: "agustusan-kerupuk", at: at(KERUPUK, 2.6), kind: "label", text: "🍘 Makan kerupuk" },
+      { key: "agustusan-karung", at: at(SACK.start, 2.7), kind: "label", text: "🏁 Balap karung" },
+      { key: "agustusan-finish", at: at(SACK.finish, 2.7), kind: "label", text: "🏁 Finish" },
     ];
-    if (a.stand.play)
-      out.push(
-        { key: "agustusan-panjat", at: at(PANJAT, 5.0), kind: "label", text: "🧗 Panjat pinang" },
-        { key: "agustusan-kerupuk", at: at(KERUPUK, 2.6), kind: "label", text: "🍘 Makan kerupuk" },
-        { key: "agustusan-karung", at: at(SACK.start, 2.7), kind: "label", text: "🏁 Balap karung" },
-      );
-    return out;
   }
 }

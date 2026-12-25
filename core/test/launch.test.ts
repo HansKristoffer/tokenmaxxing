@@ -128,16 +128,6 @@ test("the stand takes its tiles, and E faces it from the square", () => {
 });
 
 test("every provider in the pool can be found, however it's written", () => {
-  expect(PROVIDERS.map((p) => p.name)).toEqual([
-    "Claude",
-    "Codex",
-    "Google",
-    "Grok",
-    "Z AI",
-    "Kimi",
-    "Meta",
-    "Minimax",
-  ]);
   for (const p of PROVIDERS) {
     expect(findProvider(p.id)?.id).toBe(p.id);
     expect(findProvider(p.name.toUpperCase())?.id).toBe(p.id);

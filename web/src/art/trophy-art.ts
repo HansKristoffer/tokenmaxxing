@@ -5,7 +5,6 @@ import type { Palette } from "./pixels.ts";
  * Every trophy's grid and colours, 7×8: the 2D shelf (`art/trophies.ts`) and the 3D one (`dungeon3d.ts`)
  * both draw from here. Everything stands on the shelf's bottom row. Pixel art reads as a grid.
  */
-// biome-ignore-all format: pixel art reads as a grid
 const GOLD = { a: C.flowerYellow, b: "#c98e22", w: "#fff4b8" };
 const SILVER = { a: "#d5dbe4", b: C.metalLight, w: C.white };
 const PLINTH = { k: C.wallTop, K: C.wallTopLight };

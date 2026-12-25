@@ -16,10 +16,18 @@ mod platform {
         delete_generic_password, get_generic_password, set_generic_password,
     };
 
+    /// `errSecItemNotFound`: there is no such entry.
+    const NOT_FOUND: i32 = -25300;
+
     pub fn get() -> Option<String> {
-        get_generic_password(SERVICE, ACCOUNT)
-            .ok()
-            .and_then(|bytes| String::from_utf8(bytes).ok())
+        match get_generic_password(SERVICE, ACCOUNT) {
+            Ok(bytes) => String::from_utf8(bytes).ok(),
+            Err(e) if e.code() == NOT_FOUND => None,
+            Err(e) => {
+                log::error!("could not read the token from the keychain: {e}");
+                None
+            }
+        }
     }
 
     pub fn set(token: &str) {
@@ -29,7 +37,11 @@ mod platform {
     }
 
     pub fn delete() {
-        let _ = delete_generic_password(SERVICE, ACCOUNT);
+        if let Err(e) = delete_generic_password(SERVICE, ACCOUNT) {
+            if e.code() != NOT_FOUND {
+                log::error!("could not delete the token from the keychain: {e}");
+            }
+        }
     }
 }
 

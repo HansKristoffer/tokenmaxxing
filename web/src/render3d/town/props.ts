@@ -86,12 +86,6 @@ export function onPropsNight(fn: (on: boolean) => void): () => void {
 export function setPropsNight(on: boolean): void {
   propsNight = on;
   for (const g of nightGlows) g.mesh.material = on ? g.night : g.day;
-  announceNight(on);
-}
-
-/** Tells the batches that it is night (or day) without swapping any prop. */
-function announceNight(on: boolean): void {
-  propsNight = on;
   for (const fn of nightListeners) fn(on);
 }
 
@@ -212,23 +206,14 @@ const CANOPY: Record<Exclude<TreeKind, "pine">, string[]> = {
 };
 
 /**
- * A few millimetres, different for every lobe of a canopy. The Voxel style draws each lobe as a block, and two
- * lobes whose blocks share a face (equal sizes, or centres a block apart) fought over it as the camera moved:
- * leaves flickering.
+ * A few millimetres, different for every lobe of a canopy, so that no two lobes share a face and flicker as the
+ * camera moves.
  */
 const nudge = (i: number): [number, number, number] => [
   ((i * 5) % 7) * 0.002 - 0.006,
   ((i * 3) % 5) * 0.002,
   ((i * 2 + 1) % 7) * 0.002 - 0.006,
 ];
-
-/** A tree; `size` scales it. Canopies are clusters of balls, so they read as foliage, not a lollipop. */
-export function tree(kind: TreeKind, seed: number, size = 1): Model {
-  if (kind === "pine") return pine(seed, size);
-  const greens = CANOPY[kind];
-  const n = lobeCount(kind === "oak");
-  return broadleaf(kind === "oak", seed, size, (i) => greens[shadeOf(i, n)]!, false);
-}
 
 const lobeCount = (oak: boolean) => (oak ? 11 : 7);
 /**
@@ -310,7 +295,6 @@ function broadleaf(
   const first = firstColour && m.ball(0.55 * s, firstColour, [0, h + 0.4 * s, 0], [1.1, 0.85, 1.1], 14);
   if (first) {
     first.position.add(new THREE.Vector3(...nudge(n + 2)));
-    first.userData.blockScale = 0.78;
   }
   for (let i = 0; i < n; i++) {
     // The randoms are drawn for every lobe, kept or not, so a tree's lobes stay where they are as it goes bare.
@@ -321,13 +305,11 @@ function broadleaf(
     const colour = lobe(i + 1);
     if (!colour) continue;
     const ball = m.ball(radius, colour, [Math.cos(a) * r, y, Math.sin(a) * r], [1, 0.85, 1], 8);
-    ball.userData.blockScale = 0.72;
     ball.position.add(new THREE.Vector3(...nudge(i)));
   }
   const topColour = lobe(n + 1);
   if (topColour) {
     const top = m.ball(0.3 * s, topColour, [0.05 * s, h + 0.85 * s, 0.05 * s], [1, 0.85, 1], 8);
-    top.userData.blockScale = 0.78;
     top.position.add(new THREE.Vector3(...nudge(n + 1)));
   }
   return m;

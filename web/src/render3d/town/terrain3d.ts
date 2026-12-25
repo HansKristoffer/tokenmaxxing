@@ -7,11 +7,11 @@
  * The water is not here: the composite lays it over whatever is lower than `WATER_LEVEL` (`engine/post.ts`).
  */
 
-import { PLAZA } from "@tokenmaxxing/core/maps.ts";
+import { type GameMap, PLAZA } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
+import { drift as planDrift } from "@tokenmaxxing/core/town-plan.ts";
 import * as THREE from "three";
 import { seasonGrass, seasonLookNow } from "../../game/seasons.ts";
-import type { TownMap } from "../data/town.ts";
 import { FLAT } from "../engine/flatlit.ts";
 import { SHADE } from "../engine/shade.ts";
 import { LAYER, SURFACE_GLSL, SURFACES } from "../engine/surfaces.ts";
@@ -33,26 +33,8 @@ const WET = 0.9;
 /** How far out the sea floor is drawn: by there nothing of it can be seen. */
 const DEEP = -13;
 
-/** A whole-number point's own number in 0..1. Called by the hundred thousand while a town is built: no closures. */
-function speck(x: number, y: number, k: number): number {
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 1274126177)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  h = Math.imul(h ^ (h >>> 16), 1597334677);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
-}
-
 /** Smooth noise in -1..1, the same everywhere: coasts, clumps of trees. */
-export function drift(x: number, z: number, k = 0): number {
-  const i = Math.floor(x);
-  const j = Math.floor(z);
-  const f = x - i;
-  const g = z - j;
-  const a = f * f * (3 - 2 * f);
-  const b = g * g * (3 - 2 * g);
-  const top = speck(i, j, k) * (1 - a) + speck(i + 1, j, k) * a;
-  const low = speck(i, j + 1, k) * (1 - a) + speck(i + 1, j + 1, k) * a;
-  return (top * (1 - b) + low * b) * 2 - 1;
-}
+export const drift = (x: number, z: number, k = 0): number => planDrift(x, z, k) * 2 - 1;
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const smooth = (a: number, b: number, x: number) => {
@@ -66,7 +48,7 @@ export class Island {
   readonly depth: number;
   private readonly pond: Set<number>;
 
-  constructor(readonly map: TownMap) {
+  constructor(readonly map: GameMap) {
     this.width = map.width + MARGIN * 2;
     this.depth = map.height + MARGIN * 2;
     // The pond runs on under its jetty.
@@ -589,7 +571,7 @@ const GROUND_NORMAL = /* glsl */ `#include <normal_fragment_maps>
     normal = normalize((viewMatrix * vec4(up, 0.0)).xyz);
   }`;
 
-/** Shared by the ground and the grass of the town that is built: set each frame by `terrainFrame`. */
+/** Shared by the ground and the grass of the town that is built: `terrain` sets the colours, `grass3d.ts` the rest. */
 export const TERRAIN = {
   uLush: { value: new THREE.Color() },
   uSunny: { value: new THREE.Color() },

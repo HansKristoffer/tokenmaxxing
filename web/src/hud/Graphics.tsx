@@ -39,6 +39,8 @@ export function GraphicsPanel() {
   const { choice, detected, meter, runtime } = useGraphics((s) => s);
   const { failed3d } = runtime;
   const effective = graphics.effective();
+  // The renderer has no shadows or effects to set on this tier (`pipelineOptions` in render3d/perf/tiers.ts).
+  const medium = effective.tier === "medium";
   const gpu = detected?.gpu ?? gpuName();
   const recommended = TIER_NAMES[detected?.tier ?? graphics.get().runtime.quick ?? "medium"];
   const set = graphics.override;
@@ -72,10 +74,15 @@ export function GraphicsPanel() {
         {effective.renderer === "2d" && (
           <p className="muted small">These apply to the 3D tiers; Low only uses the pixel density cap.</p>
         )}
+        {medium && (
+          <p className="muted small">
+            Medium draws without shadows, ambient occlusion and the haze, tilt-shift and colour effects, at a
+            fixed pixel density. High and Ultra have settings for them.
+          </p>
+        )}
         <div className="graphics-adv">
           <label>
-            {effective.tier === "medium" ? "Pixel detail" : "Resolution"}{" "}
-            {Math.round(effective.renderScale * 100)}%
+            {medium ? "Pixel detail" : "Resolution"} {Math.round(effective.renderScale * 100)}%
             <input
               type="range"
               min={0.5}
@@ -93,23 +100,28 @@ export function GraphicsPanel() {
               onChange={(v) => set("fpsCap", Number(v) as FpsCap)}
             />
           </span>
-          <span>
-            Shadows <Pills value={effective.shadows} options={SHADOWS} onChange={(v) => set("shadows", v)} />
-          </span>
-          <label>
-            <input type="checkbox" checked={effective.ao} onChange={(e) => set("ao", e.target.checked)} />{" "}
-            Ambient occlusion
-          </label>
-          {(["haze", "tiltShift", "grade"] as const).map((k) => (
-            <label key={k}>
-              <input
-                type="checkbox"
-                checked={effective.post[k]}
-                onChange={(e) => set("post", { ...graphics.get().overrides.post, [k]: e.target.checked })}
-              />{" "}
-              {{ haze: "Haze", tiltShift: "Tilt-shift", grade: "Colour grade" }[k]}
-            </label>
-          ))}
+          {!medium && (
+            <>
+              <span>
+                Shadows{" "}
+                <Pills value={effective.shadows} options={SHADOWS} onChange={(v) => set("shadows", v)} />
+              </span>
+              <label>
+                <input type="checkbox" checked={effective.ao} onChange={(e) => set("ao", e.target.checked)} />{" "}
+                Ambient occlusion
+              </label>
+              {(["haze", "tiltShift", "grade"] as const).map((k) => (
+                <label key={k}>
+                  <input
+                    type="checkbox"
+                    checked={effective.post[k]}
+                    onChange={(e) => set("post", { ...graphics.get().overrides.post, [k]: e.target.checked })}
+                  />{" "}
+                  {{ haze: "Haze", tiltShift: "Tilt-shift", grade: "Colour grade" }[k]}
+                </label>
+              ))}
+            </>
+          )}
           <label>
             Weather particles {Math.round(effective.weather * 100)}%
             <input
@@ -121,17 +133,19 @@ export function GraphicsPanel() {
               onChange={(e) => set("weather", Number(e.target.value))}
             />
           </label>
-          <label>
-            Pixel density cap {effective.dprCap}x
-            <input
-              type="range"
-              min={1}
-              max={3}
-              step={0.5}
-              value={Math.min(3, effective.dprCap)}
-              onChange={(e) => set("dprCap", Number(e.target.value))}
-            />
-          </label>
+          {!medium && (
+            <label>
+              Pixel density cap {effective.dprCap}x
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.5}
+                value={Math.min(3, effective.dprCap)}
+                onChange={(e) => set("dprCap", Number(e.target.value))}
+              />
+            </label>
+          )}
           <label>
             <input
               type="checkbox"

@@ -13,20 +13,10 @@ import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import type { TxSql } from "../src/actors/shared.ts";
 import { deleteUser } from "../src/town/admin.ts";
-import {
-  bag,
-  floors,
-  giveItem,
-  pickUp,
-  settleTrade,
-  type Trade,
-  takeOut,
-  unclaimed,
-  wallet,
-} from "../src/town/coins.ts";
+import { bag, floors, giveItem, pickUp, settleTrade, takeOut, unclaimed, wallet } from "../src/town/coins.ts";
 import { browse, buy, cancel, expire, list, mine, sawSales } from "../src/town/market.ts";
 import { buyEdition, copiesOf } from "../src/town/merchant.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { addTrade, addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the merchant's cart is in. */
@@ -80,7 +70,7 @@ describe("putting something on display", () => {
     expect(await browse(sql, NOW)).toEqual([listing]);
     // Escrowed, it is not in a bag, on a floor or up for the sweeper, and none of the routes out finds it.
     await expect(takeOut(sql, 1, BEANIE, NOW)).rejects.toMatchObject({ code: "not_owned" });
-    const t: Trade = {
+    const t = await addTrade(sql, {
       fromId: 1,
       from: "ada",
       toId: 2,
@@ -88,13 +78,7 @@ describe("putting something on display", () => {
       give: { coins: 0, items: [BEANIE] },
       want: { coins: 0, items: [] },
       at: NOW,
-    };
-    await sql.execute(
-      "INSERT INTO trades (from_id, to_id, give, want, at) VALUES (1, 2, ?, ?, ?)",
-      JSON.stringify(t.give),
-      JSON.stringify(t.want),
-      NOW,
-    );
+    });
     await expect(settleTrade(sql, t, NOW)).rejects.toMatchObject({ code: "not_owned" });
     expect(await pickUp(sql, row, 2, "town")).toBe(false);
     expect(await unclaimed(sql, NOW + 365 * DAY)).toEqual([]);
@@ -119,14 +103,17 @@ describe("putting something on display", () => {
 
   test("a copy that isn't yours, or isn't that kind, can't be listed", async () => {
     const theirs = await giveItem(sql, 2, BEANIE, NOW);
-    await giveItem(sql, 1, DRAGON, NOW);
+    const dragon = await giveItem(sql, 1, DRAGON, NOW);
     await expect(list(sql, 1, { item: BEANIE, slot: 0, price: 10, copy: theirs }, NOW)).rejects.toMatchObject(
       { code: "not_owned" },
     );
-    await expect(list(sql, 1, { item: BEANIE, slot: 0, price: 10, copy: 1 }, NOW)).rejects.toMatchObject({
-      code: "not_owned",
-    });
+    await expect(list(sql, 1, { item: BEANIE, slot: 0, price: 10, copy: dragon }, NOW)).rejects.toMatchObject(
+      {
+        code: "not_owned",
+      },
+    );
     expect(await held(2, BEANIE)).toBe(1);
+    expect(await held(1, DRAGON)).toBe(1);
   });
 
   test("is refused for what can't be sold, a bad price, a bad slot, and below the level", async () => {
@@ -267,7 +254,7 @@ describe("buying", () => {
     expect(await held(2, BEANIE)).toBe(0);
   });
 
-  test("an account can buy from its third day on", async () => {
+  test("an account can buy once it is `MARKET_BUYER_AGE` old", async () => {
     await giveItem(sql, 1, BEANIE, NOW);
     const { listing } = await list(sql, 1, { item: BEANIE, slot: 2, price: 10 }, NOW);
     await user(3, "cy", 0, DAY);

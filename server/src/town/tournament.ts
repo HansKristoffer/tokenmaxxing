@@ -9,6 +9,7 @@ import {
   isTournamentGame,
   makeBracket,
   report,
+  SIZES,
   type Size,
   startDue,
   startsAt,
@@ -99,6 +100,16 @@ async function tick(sql: Sql, now: number, lines: string[]): Promise<Row | undef
   return { ...row, status: "running", bracket: JSON.stringify(bracket), updated_at: now };
 }
 
+/**
+ * Starts a due board or calls off an idle one, for a caller to tell the town before `open` or `signup`:
+ * those can refuse, and a refusal carries no lines.
+ */
+export async function catchUp(sql: Sql, now: number): Promise<Result> {
+  const lines: string[] = [];
+  await tick(sql, now, lines);
+  return { lines };
+}
+
 /** The live bracket (starting or calling it off first, if it's due) and the latest champion. */
 export async function board(sql: Sql, now: number): Promise<TournamentBoard & Result> {
   const lines: string[] = [];
@@ -112,17 +123,15 @@ export async function board(sql: Sql, now: number): Promise<TournamentBoard & Re
   if (done?.winner) ids.add(done.winner);
   const who = await namesOf(sql, ids);
   const champ: Champion | null = done?.winner
-    ? { userId: done.winner, name: who[done.winner] ?? "?", game: done.game, at: done.updated_at }
+    ? { userId: done.winner, name: who[done.winner] ?? "?", game: done.game }
     : null;
   if (!row) return { current: null, champion: champ, lines };
   const players = idsOf(row);
   return {
     current: {
-      id: row.id,
       game: row.game,
       size: row.size,
       status: row.status as "open" | "running",
-      host: row.host,
       players: players.map((id) => ({ id, name: who[id] ?? "?" })),
       bracket: row.bracket ? (JSON.parse(row.bracket) as Bracket) : null,
       startsAt:
@@ -142,7 +151,7 @@ export async function open(
   now: number,
 ): Promise<Result> {
   if (!isTournamentGame(game)) throw new UserError("That game can't have a bracket.", { code: "bad_game" });
-  if (!isSize(size)) throw new UserError("A bracket is 4 or 8 players.", { code: "bad_size" });
+  if (!isSize(size)) throw new UserError(`A bracket is ${SIZES.join(" or ")} players.`, { code: "bad_size" });
   const lines: string[] = [];
   if (await tick(sql, now, lines)) throw new UserError("There's a tournament on already.", { code: "busy" });
   await sql.execute(

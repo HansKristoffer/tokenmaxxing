@@ -9,11 +9,12 @@
  */
 
 import { pieceOf } from "@tokenmaxxing/core/office.ts";
+import type { MerchKind } from "@tokenmaxxing/core/shop.ts";
 import * as THREE from "three";
+import type { MerchCompany } from "../art/merch.ts";
 import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
 import { buildCaseBox, buildCaseKey } from "./case-box3d.ts";
-import { buildBoss } from "./dungeon/bossvox.ts";
 import { trophy } from "./dungeon/dungeon3d.ts";
 import { disposeObject } from "./engine/dispose.ts";
 import { deskTier } from "./furniture/desks3d.ts";
@@ -24,7 +25,7 @@ import { IconQueue, LruCache } from "./icon-queue.ts";
 import { blockify } from "./kit/blocky.ts";
 import { setSmoothBands, withTicks } from "./kit/kit.ts";
 import { avatarFor, type Look2D } from "./people/gear3d.ts";
-import { type MerchCompany, type MerchKind, merchProp } from "./people/merch3d.ts";
+import { merchProp } from "./people/merch3d.ts";
 import { view } from "./perf/freeze.ts";
 import { MAX_PIXEL_RATIO } from "./perf/tiers.ts";
 import { petFrom2D } from "./pets/pets3d.ts";
@@ -47,7 +48,6 @@ export type IconSpec =
   | { kind: "merch"; company: MerchCompany; merch: MerchKind }
   | { kind: "trophy"; id: string; earned?: boolean }
   | { kind: "desk"; tier: number }
-  | { kind: "boss"; id: string }
   | { kind: "case"; what: "closed" | "open" | "key"; caseId?: string };
 
 export type IconSize = 64 | 128;
@@ -71,14 +71,16 @@ const pieceAsset = (ch: string): Asset | undefined => {
 /** Faces the model towards the camera (which looks along the azimuth π/4): +z turns to (+x, +z). */
 const TO_CAMERA = Math.PI / 4;
 
-/** Runs `fn` with the culling test passing everything: an icon has no camera of its own to cull against. */
+/** Runs `fn` with everything in view and close by: an icon has no camera of its own, only the game's last one. */
 function withoutCulling(fn: () => void): void {
-  const sees = view.sees;
+  const { sees, pxPerUnit } = view;
   view.sees = () => true;
+  view.pxPerUnit = Number.POSITIVE_INFINITY;
   try {
     fn();
   } finally {
     view.sees = sees;
+    view.pxPerUnit = pxPerUnit;
   }
 }
 
@@ -156,12 +158,6 @@ function build(s: IconSpec): Built {
     case "case":
       root.add(s.what === "key" ? buildCaseKey(s.caseId) : buildCaseBox(s.what === "open", s.caseId));
       break;
-    case "boss": {
-      const b = buildBoss(s.id, true);
-      b.update({ t: 0, hurt: 0, attack: -1, fall: 0 });
-      root.add(b.root);
-      break;
-    }
   }
   removeLights(root);
   return { root, focus, skip, dispose };
@@ -221,7 +217,7 @@ class IconRenderer {
     r.setPixelRatio(1);
     r.setClearColor(0x000000, 0);
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     const { scene, sun, fill, hemi } = this;
     sun.castShadow = true;
     sun.shadow.mapSize.set(512, 512);
@@ -238,7 +234,7 @@ class IconRenderer {
   }
 
   /** Lights as a room has them on this tier: the voxel pipeline's warm sun and cool sky, or the classic ones. */
-  private light(voxel: boolean, shadow: boolean): void {
+  private light(voxel: boolean): void {
     const { hemi, sun, fill } = this;
     hemi.color.set("#fff4e0");
     hemi.groundColor.set("#7a6a8a");
@@ -253,8 +249,8 @@ class IconRenderer {
       sun.intensity *= 1.4;
     }
     fill.intensity = voxel ? Math.min(1.2, sun.intensity * 0.22) : 0;
-    sun.castShadow = shadow;
-    this.ground.visible = shadow;
+    sun.castShadow = voxel;
+    this.ground.visible = voxel;
   }
 
   /**
@@ -330,7 +326,7 @@ class IconRenderer {
     this.ground.position.y = box.min.y;
   }
 
-  draw(spec: IconSpec, px: number, voxel: boolean, shadow: boolean): HTMLCanvasElement {
+  draw(spec: IconSpec, px: number, voxel: boolean): HTMLCanvasElement {
     // A still picture: what would animate the model is dropped.
     const built = withTicks(() => build(spec)).value;
     const { scene, renderer } = this;
@@ -338,7 +334,7 @@ class IconRenderer {
       scene.add(built.root);
       setSmoothBands(voxel);
       if (voxel) blockify(built.root);
-      this.light(voxel, shadow);
+      this.light(voxel);
       this.aim(built.root, built.focus ?? built.root, built.skip);
       renderer.setSize(px, px, false);
       renderer.render(scene, this.camera);
@@ -354,19 +350,12 @@ class IconRenderer {
   }
 
   /** Draws a model kept between frames (the Bag's stage) into `out`, `px` square, framed round `box`. */
-  drawLive(
-    root: THREE.Object3D,
-    box: THREE.Box3,
-    px: number,
-    voxel: boolean,
-    shadow: boolean,
-    out: HTMLCanvasElement,
-  ): void {
+  drawLive(root: THREE.Object3D, box: THREE.Box3, px: number, voxel: boolean, out: HTMLCanvasElement): void {
     const { scene, renderer } = this;
     scene.add(root);
     try {
       setSmoothBands(voxel);
-      this.light(voxel, shadow);
+      this.light(voxel);
       this.aimAt(box, STAGE_PAD);
       renderer.setSize(px, px, false);
       renderer.render(scene, this.camera);
@@ -383,6 +372,8 @@ class IconRenderer {
     this.ground.geometry.dispose();
     (this.ground.material as THREE.Material).dispose();
     this.renderer.dispose();
+    // Give the GPU context back now: browsers allow only a handful at once.
+    this.renderer.forceContextLoss();
   }
 }
 
@@ -401,23 +392,29 @@ export function iconsAvailable(): boolean {
   if (renderer !== undefined) return renderer !== null;
   try {
     const canvas = document.createElement("canvas");
-    renderer = new IconRenderer(canvas);
+    const made = new IconRenderer(canvas);
+    renderer = made;
     canvas.addEventListener("webglcontextlost", (e) => {
+      // One we let go of ourselves (`disposeIcons`): the event arrives later, when the next may be at work.
+      if (renderer !== made) return;
       e.preventDefault();
-      if (renderer) renderer.lost = true;
+      made.lost = true;
       queue.pause();
     });
     canvas.addEventListener("webglcontextrestored", () => {
-      if (renderer) renderer.lost = false;
+      if (renderer !== made) return;
+      made.lost = false;
       queue.resume();
     });
+    // The one before may have gone while its context was lost.
+    queue.resume();
   } catch {
     renderer = null;
   }
   return renderer !== null;
 }
 
-const specs = new Map<string, { spec: IconSpec; px: number; voxel: boolean; shadow: boolean }>();
+const specs = new Map<string, { spec: IconSpec; px: number; voxel: boolean }>();
 
 const cache = new LruCache<HTMLCanvasElement>(MAX_ENTRIES, MAX_PIXELS, (c) => c.width * c.height);
 const queue = new IconQueue<HTMLCanvasElement>(
@@ -426,7 +423,7 @@ const queue = new IconQueue<HTMLCanvasElement>(
     const job = specs.get(key);
     specs.delete(key);
     if (!job || !renderer) throw new Error("icon: nothing to draw");
-    return renderer.draw(job.spec, job.px, job.voxel, job.shadow);
+    return renderer.draw(job.spec, job.px, job.voxel);
   },
   {
     budgetMs: FRAME_BUDGET_MS,
@@ -449,7 +446,7 @@ export function requestIcon(spec: IconSpec, size: IconSize) {
   const voxel = iconsVoxel();
   const px = devicePixels(size);
   const key = `${iconKey(spec)}@${px}${voxel ? "v" : "c"}`;
-  if (!specs.has(key)) specs.set(key, { spec, px, voxel, shadow: voxel });
+  if (!specs.has(key)) specs.set(key, { spec, px, voxel });
   const r = queue.request(key);
   return {
     promise: r.promise,
@@ -490,7 +487,7 @@ export function warmIcons(): void {
     // The style the tier draws icons in (as `requestIcon` picks it): its shaders are the ones to have ready.
     const voxel = iconsVoxel();
     try {
-      renderer.draw(s, 16, voxel, voxel);
+      renderer.draw(s, 16, voxel);
     } catch {
       // Warm-up is best effort: a shader that fails here fails again when that icon is really drawn.
     }
@@ -538,7 +535,7 @@ export class IconStage {
 
   /** Dresses the stage: a new look rebuilds it. */
   set(look: Look2D, pet: { pet: number; variant: number; name: string; wear: number } | null): void {
-    this.clear();
+    this.dispose();
     if (!renderer) return;
     const root = new THREE.Group();
     // The stage poses the model itself (`pose`): what the kit would animate it with is dropped.
@@ -580,8 +577,7 @@ export class IconStage {
     this.sway += ((idle ? 1 : 0) - this.sway) * Math.min(1, dt * 1.5);
     avatar.root.rotation.y = this.turn + Math.sin(now / 1600) * SWAY * this.sway;
     this.pose(avatar, this.pet, now / 1000, dt);
-    const voxel = iconsVoxel();
-    renderer.drawLive(root, this.box, px, voxel, voxel, this.out);
+    renderer.drawLive(root, this.box, px, iconsVoxel(), this.out);
   }
 
   /** Breathing and blinking: the culling test has no camera here, so it must see them. */
@@ -593,15 +589,11 @@ export class IconStage {
     });
   }
 
-  private clear(): void {
+  dispose(): void {
     this.avatar?.dispose();
     this.pet?.dispose();
     if (this.root) disposeObject(this.root);
     this.root = this.avatar = this.pet = null;
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }
 
@@ -614,5 +606,5 @@ const iconStats = () => ({
 });
 
 if (storage.getItem("tokenmaxxing.qa") === "1") {
-  (globalThis as unknown as { __tmIcons: unknown }).__tmIcons = { stats: iconStats, request: requestIcon };
+  (globalThis as unknown as { __tmIcons: unknown }).__tmIcons = { stats: iconStats };
 }

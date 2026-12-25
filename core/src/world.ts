@@ -50,6 +50,8 @@ export const IDLE_MS = 3 * 60_000;
 /** Offline and agents active this recently → working at a desk. */
 export const WORKING_MS = 10 * 60_000;
 export const CHAT_MAX_LENGTH = 280;
+/** A player's name, or a company's. */
+export const NAME_MAX = 32;
 /** A bio on the player card: one line. */
 export const BIO_MAX_LENGTH = 120;
 export const CHAT_HISTORY = 50;
@@ -67,13 +69,7 @@ const FIXED_ROOMS = [
   "upstairs",
   "basement",
   "dungeon",
-  "shop-furniture",
-  "shop-clothes",
-  "shop-barber",
-  "shop-pets",
-  "shop-natmarked",
-  "shop-market",
-  "shop-guns",
+  ...Object.values(SHOP_ROOM),
   "julemarked",
 ] as const;
 
@@ -153,7 +149,6 @@ export interface Drop {
   x: number;
   y: number;
   by: number;
-  at: number;
   /** The company it belongs to: bought from its wallet, it stays in its building (`COMPANY_FURNITURE`). */
   co?: number;
   /** How far a piece of furniture is turned, in quarter turns (F, `canTurn`); left out for 0. */
@@ -336,7 +331,6 @@ export interface PlayerInfo {
   /** Their prestige (`prestige-run.ts`); absent is none. */
   prestige?: PrestigeBadge;
   companyId: number | null;
-  todayTokens: number;
   /** Agents that ran in the last 10 minutes. */
   liveAgents: number;
   online: boolean;
@@ -344,19 +338,19 @@ export interface PlayerInfo {
   coffeeUntil: number;
   /** When their pølse wears off (epoch ms); see `POLSE` in `street.ts`. */
   polseUntil: number;
-  /** When the Tavern's special wears off (epoch ms); see `SPECIAL`. Absent from older servers: 0. */
-  specialUntil?: number;
+  /** When the Tavern's special wears off (epoch ms); see `SPECIAL`. */
+  specialUntil: number;
   /** Online but no input for `IDLE_MS`: snoozing in place. */
   dozing: boolean;
-  /** The desk setup they chose (a tier in `DESKS`, desks.ts). Absent from older servers: the laptop. */
-  desk?: number;
-  /** The dance they're doing (`DANCES` in dances.ts), 0 for none, since `danceSince` (epoch ms). Absent from older servers: none. */
-  dance?: number;
-  danceSince?: number;
-  /** Their line in the pond, if they're fishing (`fishing.ts`). Absent from older servers: none. */
-  angling?: Angling | null;
-  /** Their last catch, held up for `LANDED_MS` from its `at`. Absent from older servers: none. */
-  landing?: Landing | null;
+  /** The desk setup they chose (a tier in `DESKS`, desks.ts). */
+  desk: number;
+  /** The dance they're doing (`DANCES` in dances.ts), 0 for none, since `danceSince` (epoch ms). */
+  dance: number;
+  danceSince: number;
+  /** Their line in the pond, if they're fishing (`fishing.ts`). */
+  angling: Angling | null;
+  /** Their last catch, held up for `LANDED_MS` from its `at`. */
+  landing: Landing | null;
 }
 
 /**
@@ -371,8 +365,8 @@ interface Raider {
   agents: number;
   /** Tokens a minute over the 10 minutes before their last sync, fading out as that sync gets old. */
   burn: number;
-  /** The desk setup they chose (a tier in `DESKS`): their war desk wears it. Absent from older servers: the laptop. */
-  desk?: number;
+  /** The desk setup they chose (a tier in `DESKS`): their war desk wears it. */
+  desk: number;
 }
 
 /** The dungeon's raiders: the busiest `RAIDERS_SHOWN`, and how many more there are. */
@@ -447,15 +441,15 @@ export interface CompanyInfo {
   members: number;
   todayTokens: number;
   tokens30d: number;
-  /** The 30-day tokens of its `HOUSE_TOP` heaviest users: what builds the house. Absent from older servers. */
-  topTokens30d?: number;
+  /** The 30-day tokens of its `HOUSE_TOP` heaviest users: what builds the house. */
+  topTokens30d: number;
   /** Bare host, e.g. `acme.com`. */
   website: string | null;
   brand: Brand | null;
   /** What its people drew for its merch; absent or null is its colours and initials. */
   merch?: MerchDesign | null;
-  /** The house-wide desk tier the wallet bought (`DESKS`). Absent from older servers: the laptop. */
-  deskFleet?: number;
+  /** The house-wide desk tier the wallet bought (`DESKS`). */
+  deskFleet: number;
 }
 
 export interface ChatLine {
@@ -464,7 +458,6 @@ export interface ChatLine {
   userId: number;
   name: string;
   text: string;
-  at: number;
 }
 
 /** Someone inside a company house, as seen through its walls from town. */
@@ -511,7 +504,7 @@ export interface Snapshot {
   /** Only in town: who is inside each house. */
   houses: Houses;
   /** Company buildings with an active worker in a private office. */
-  officeLights?: number[];
+  officeLights: number[];
   /** Games being played in town, with their tables or arenas. */
   games: WorldGame[];
   /** Only in an office: whose it is (for the banner). */
@@ -536,6 +529,8 @@ export interface Snapshot {
   breakout: BreakoutNews | null;
   /** Your own agents, on every computer of yours; only you are told. Later news arrives as the `agents` event. */
   agents: AgentsNow;
+  /** The server's clock as it was written: what every time it sends is on. */
+  now: number;
 }
 
 /** A game on show in town: where its table (or arena) is, who's at it, and how it's going. */
@@ -627,9 +622,11 @@ export function readMoves(wire: string): Moves {
   return asleep === undefined ? { room, join, m, leave } : { room, join, m, leave, asleep };
 }
 
-/** What `step` answers when it didn't simply move you. */
+/** What `step` answers when it didn't simply move you. `tossed`: a coin went in (`toss`). */
 export type StepResult =
-  null | { notice: string } | { x: number; y: number; facing: Facing; state: PlayerState; room: RoomId };
+  | null
+  | { notice: string; tossed?: boolean }
+  | { x: number; y: number; facing: Facing; state: PlayerState; room: RoomId };
 
 // MARK: Houses
 

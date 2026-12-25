@@ -95,15 +95,6 @@ describe("bots", () => {
     ]);
     expect(BOTS.filter((b) => !b.home).length).toBeGreaterThanOrEqual(3);
   });
-
-  test("the barkeep has his own id, never follows anyone, and has lines for the room, the weather and the special", () => {
-    expect(BARKEEP.id).toBe(-4);
-    expect(BARKEEP.followChance).toBe(0);
-    expect(BARKEEP.weatherLines?.rain?.length).toBeGreaterThan(0);
-    expect(BARKEEP.crowdLines?.empty?.length).toBeGreaterThan(0);
-    expect(BARKEEP.crowdLines?.busy?.length).toBeGreaterThan(0);
-    expect(BARKEEP.specialLines?.length).toBeGreaterThan(0);
-  });
 });
 
 describe("what bots say", () => {

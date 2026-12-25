@@ -4,6 +4,7 @@
  * `PET_VARIANTS[pet][n - 1]`). The order is saved in looks: `core/test/item-ids.test.ts` pins it. The art
  * for each id is in `web/src/art/pet-variants/`.
  */
+import { isOneOf } from "hanzio";
 import type { Look } from "./world.ts";
 
 export const PET_VARIANTS: Record<number, readonly string[]> = {
@@ -91,7 +92,7 @@ export function petOutfit(look: Pick<Look, "pet" | "petVariant" | "petName">): s
  */
 export const PET_ACTS = ["pet", "treat", "trick"] as const;
 export type PetAct = (typeof PET_ACTS)[number];
-export const isPetAct = (v: unknown): v is PetAct => (PET_ACTS as readonly unknown[]).includes(v);
+export const isPetAct = (v: unknown): v is PetAct => isOneOf(PET_ACTS, v);
 
 /** Coins a treat costs, and how many a player can give in a world day. Both are checked in the town's SQL. */
 export const TREAT_COST = 2;

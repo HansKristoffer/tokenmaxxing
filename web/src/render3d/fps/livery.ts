@@ -5,6 +5,26 @@
  * (`Part`) is in thousandths of a tile, as `guns3d.ts` has it.
  */
 import type { FinishId } from "@tokenmaxxing/core/skins.ts";
+import {
+  BLADE,
+  BRASS,
+  DOT,
+  EDGE,
+  GLASS,
+  GLOW,
+  GREEN_DARK,
+  INK,
+  KEEN,
+  RED,
+  RED_DARK,
+  RUBBER,
+  SAND,
+  SAND_DARK,
+  STEEL,
+  STEEL_LIGHT,
+  WOOD,
+  WOOD_DARK,
+} from "./metals.ts";
 
 export type View = "side" | "top" | "front" | "back";
 export interface Part {
@@ -94,29 +114,23 @@ export const coats: Record<FinishId, ReturnType<typeof palette>> = {
     "0.75 + 0.7*sin(53.0*vColor.z+sign(vColor.y)*uFinishTime*3.4)",
   ),
 };
-const ink = "#1f2329",
-  steel = "#343a44",
-  edge = "#7d8796",
-  rubber = "#262a30",
-  blade = "#c9d2dc",
-  keen = "#eef3f7";
 type Pen = CanvasRenderingContext2D;
 export function decorate(id: FinishId, p: Part, view: View, w: number, h: number, g: Pen, e: Pen) {
   const { frame: f, shell: s, trim: t, signal: a, glow } = coats[id];
   const { metal: m, z, y, d, group } = p;
   const trims: Record<string, string> = {
-    [ink]: f,
-    [rubber]: t,
-    [edge]: s,
-    "#d2a545": a,
-    "#7fc4e8": a,
-    "#ff5a3c": a,
-    "#7dff8a": a,
-    "#c4463a": a,
-    "#b23a30": t,
-    "#86704e": t,
-    "#6b4327": f,
-    "#475439": t,
+    [INK]: f,
+    [RUBBER]: t,
+    [EDGE]: s,
+    [BRASS]: a,
+    [GLASS]: a,
+    [GLOW]: a,
+    [DOT]: a,
+    [RED]: a,
+    [RED_DARK]: t,
+    [SAND_DARK]: t,
+    [WOOD_DARK]: f,
+    [GREEN_DARK]: t,
   };
   const top = view === "top",
     side = view === "side",
@@ -171,8 +185,8 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       return light(0, 0, w, h, z < 175 ? "#7153ff" : z < 220 ? "#20bfff" : a);
     return light();
   }
-  if (m === "#7dff8a" || m === "#ff5a3c") return light();
-  if (m === "#7fc4e8") {
+  if (m === DOT || m === GLOW) return light();
+  if (m === GLASS) {
     panel(f, 1);
     if (id === "window") {
       box("#103a59", 2, 2, w - 4, h - 4);
@@ -185,20 +199,20 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
     }
     return;
   }
-  if (m === "#d2a545") return light();
+  if (m === BRASS) return light();
   if (id === "frost" || id === "invoice" || id === "heat") {
     // Distance around the claw, independent of how each short bevel was turned.
     const k = Math.atan2(z - 65, y + 65);
-    if (m === edge) {
+    if (m === EDGE) {
       box(id === "invoice" ? s : t);
       if (id === "heat" && y < 4) light(0, 0, w, 2);
       if (id === "frost") rail(a, 1);
       return;
     }
-    if (m === rubber) return box(id === "frost" ? t : f);
-    if (m === ink) return box(id === "invoice" ? t : s);
-    if (m === keen) return light();
-    if (m === blade) {
+    if (m === RUBBER) return box(id === "frost" ? t : f);
+    if (m === INK) return box(id === "invoice" ? t : s);
+    if (m === KEEN) return light();
+    if (m === BLADE) {
       if (id === "invoice") {
         box(s);
         if (side) {
@@ -227,7 +241,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
   }
   if (id === "merge" || id === "fall" || id === "split") {
     const branch = y > 0;
-    if (m === steel) {
+    if (m === STEEL) {
       box(id === "fall" ? f : branch ? s : t);
       if (side) {
         box(f, 1, 1, w - 2, h - 2);
@@ -235,13 +249,13 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === ink) return id === "fall" ? light(0, 0, w, h, z > 0 ? a : t) : box(branch ? t : s);
-    if (m === edge || m === "#4d5562") {
-      if (m === edge && d > 60) return light(0, 0, w, h, id === "split" ? f : id === "merge" ? s : a);
-      return box(m === edge ? s : f);
+    if (m === INK) return id === "fall" ? light(0, 0, w, h, z > 0 ? a : t) : box(branch ? t : s);
+    if (m === EDGE || m === STEEL_LIGHT) {
+      if (m === EDGE && d > 60) return light(0, 0, w, h, id === "split" ? f : id === "merge" ? s : a);
+      return box(m === EDGE ? s : f);
     }
-    if (m === keen) return light(0, 0, w, h, id === "merge" ? "#ff294f" : a);
-    if (m === blade) {
+    if (m === KEEN) return light(0, 0, w, h, id === "merge" ? "#ff294f" : a);
+    if (m === BLADE) {
       box(id === "split" ? (d < 30 ? f : s) : f);
       if (side && w > 12) {
         if (id === "fall") {
@@ -259,7 +273,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
     return;
   }
   if (id === "draft" || id === "diff" || id === "review") {
-    if (m === rubber) {
+    if (m === RUBBER) {
       box(id === "draft" ? t : f);
       if (side && id === "draft") {
         box(s, 3, 3, w - 6, h - 6);
@@ -267,10 +281,10 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === ink) return box(id === "diff" ? s : t);
-    if (m === edge) return box(id === "draft" ? f : a);
-    if (m === keen) return box(a);
-    if (m === blade) {
+    if (m === INK) return box(id === "diff" ? s : t);
+    if (m === EDGE) return box(id === "draft" ? f : a);
+    if (m === KEEN) return box(a);
+    if (m === BLADE) {
       box(id === "diff" ? t : s);
       if (side && d > 50) {
         if (id === "draft") {
@@ -298,7 +312,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
   }
   if (id === "light" || id === "hotfix" || id === "prompt") {
     if (group === "mag") return box(a);
-    if (m === rubber) {
+    if (m === RUBBER) {
       box(f);
       if (side) {
         box(t, 3, 4, w - 6, h - 8);
@@ -314,9 +328,9 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (group !== "bolt") return box(m === ink ? f : t);
-    if (m === ink) return box(d === 4 && z < 0 ? t : f);
-    if (m === edge) return box(f);
+    if (group !== "bolt") return box(m === INK ? f : t);
+    if (m === INK) return box(d === 4 && z < 0 ? t : f);
+    if (m === EDGE) return box(f);
     if (end) {
       panel(f, 1);
       if (view === "back") {
@@ -376,7 +390,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === "#8c5a35") {
+    if (m === WOOD) {
       box(f);
       if (side) {
         box(t, 3, 3, w - 6, h - 6);
@@ -384,18 +398,18 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === steel) {
+    if (m === STEEL) {
       box(id === "copper" ? a : id === "batch" ? s : t);
       if (end && id === "load") light(1, 1, w - 2, h - 2);
       return;
     }
-    if (m === edge && z < 60 && end) {
+    if (m === EDGE && z < 60 && end) {
       panel(id === "copper" ? t : id === "batch" ? s : f, 1);
       if (id === "load") slots(2, 2, 2, w - 2, h - 4, a);
       if (id === "batch") box(a, 2, mid - 3, w - 4, 5);
       return;
     }
-    if (m === edge && z > 60) {
+    if (m === EDGE && z > 60) {
       box(s);
       if (id === "batch") {
         box(t, 0, 0, 17, h);
@@ -415,8 +429,8 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
     return box(f);
   }
   if (id === "beige" || id === "freeze" || id === "pipe") {
-    if (group === "bolt") return box(m === "#8c5a35" ? (id === "freeze" ? t : f) : id === "beige" ? t : s);
-    if (m === "#8c5a35") {
+    if (group === "bolt") return box(m === WOOD ? (id === "freeze" ? t : f) : id === "beige" ? t : s);
+    if (m === WOOD) {
       box(id === "beige" ? t : id === "freeze" ? s : f);
       if (top) {
         if (id === "pipe") {
@@ -452,7 +466,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       if (id === "pipe" && y > 55) rail(a, 2);
       return;
     }
-    if (m !== steel) return;
+    if (m !== STEEL) return;
     if (end) {
       panel(f);
       if (id === "pipe") slots(3, 4, 3, w - 6, 5, a);
@@ -500,7 +514,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === "#475439") {
+    if (m === GREEN_DARK) {
       box(t);
       if (top && d > 50) {
         panel(f, 2);
@@ -541,7 +555,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    return box(m === steel ? t : f);
+    return box(m === STEEL ? t : f);
   }
   if (group === "bolt") return box(a);
   if (group === "mag") {
@@ -557,7 +571,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
     return;
   }
   if (id === "dark" || id === "aurora" || id === "build") {
-    if (m === "#a88f66") {
+    if (m === SAND) {
       box(s);
       if (z < 0) {
         panel(t, 2);
@@ -572,13 +586,13 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === "#86704e") return box(d > 20 ? a : t);
+    if (m === SAND_DARK) return box(d > 20 ? a : t);
     if (y > 84) {
       box(f);
       if (end || top) box(id === "dark" ? t : a, 0, 0, w, 1, true);
       return;
     }
-    if (m === steel) {
+    if (m === STEEL) {
       if (end) {
         panel(f, 1);
         if (id === "dark") box(a, 3, 4, w - 6, 1);
@@ -612,14 +626,14 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
       }
       return;
     }
-    if (m === ink && d > 110) {
+    if (m === INK && d > 110) {
       box(f);
       if (id !== "dark") rail(a, 1);
       return;
     }
-    return box(m === rubber ? t : f);
+    return box(m === RUBBER ? t : f);
   }
-  if (m === rubber && side && d > 15) {
+  if (m === RUBBER && side && d > 15) {
     box(f);
     box(t, 2, 3, w - 4, h - 6);
     if (id === "cop") box(s, 2, 3, w - 4, 4);
@@ -627,18 +641,18 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
     if (id === "cache") screw(4, h - 8);
     return;
   }
-  if (m === edge) {
+  if (m === EDGE) {
     box(d > 80 ? (id === "cop" ? t : s) : f);
     if (d > 80 && id === "cop") box(s, 5, 0, 9, h);
     return;
   }
-  if (m === ink && d > 100) {
+  if (m === INK && d > 100) {
     box(f);
     if (top && id === "queue") slots(3, w - 27, mid - 1, 24, 2, a);
     if (top && id === "cache") rail(t);
     return;
   }
-  if (m === steel) {
+  if (m === STEEL) {
     if (end) {
       panel(f);
       if (id === "cop") {
@@ -670,9 +684,10 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
     }
     return;
   }
-  if (m === "#4d5562") {
+  if (m === STEEL_LIGHT) {
     box(f);
     if (side && id === "cop") {
+      // "429", three glyphs of five rows, three bits to a row.
       const digits = [5, 5, 7, 1, 1, 7, 1, 7, 4, 7, 7, 5, 7, 1, 7];
       for (let i = 0; i < 15; i++)
         for (let j = 0; j < 3; j++)

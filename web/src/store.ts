@@ -6,7 +6,9 @@ import type { GameId } from "@tokenmaxxing/core/games/types.ts";
 import type { Frame, Lobby, MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
 import type { JukeboxNow } from "@tokenmaxxing/core/jukebox.ts";
 import type { ShopStallId } from "@tokenmaxxing/core/julemarked-shop.ts";
+import type { Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Listing, MyMarket, Sale } from "@tokenmaxxing/core/market.ts";
+import type { Outage } from "@tokenmaxxing/core/picnic.ts";
 import type { Card, PokerState } from "@tokenmaxxing/core/poker.ts";
 import type { QuestBoard } from "@tokenmaxxing/core/quests.ts";
 import type { RouletteState } from "@tokenmaxxing/core/roulette.ts";
@@ -170,10 +172,14 @@ interface HudState {
   stars: Stars;
   /** The fastelavn barrel on Fastelavn Sunday: its whacks and its king; null the rest of the year (`barrel`). */
   barrel: Barrel | null;
+  /** Whose status page says they're down, for the picnic; null when nobody is (`outage`). Read it with `outageNow`. */
+  outage: Outage | null;
+  /** The keynotes to come or on, soonest first (`keynotes`). Read them with `useKeynotes`. */
+  keynotes: Keynote[];
   /** What the Tavern's jukebox is playing for the room, or null (`world` sends `jukebox`). */
   jukebox: JukeboxNow | null;
   jukeSettings: JukeSettings;
-  /** The Tavern's poker table as the room sees it, and when it arrived (its clocks are counted from then); null away from the Tavern. */
+  /** The net cafe's poker table as the room sees it, and when it arrived (its clocks are counted from then); null away from the net cafe. */
   poker: (PokerState & { at: number }) | null;
   /** My two cards at the poker table (`world` sends `pokerHole` to me alone). */
   pokerHole: Card[];
@@ -236,6 +242,8 @@ let state: HudState = {
   festivePin: null,
   stars: { count: null, show: null },
   barrel: null,
+  outage: null,
+  keynotes: [],
 };
 const listeners = new Set<() => void>();
 
@@ -258,7 +266,6 @@ export const TOAST_ORDER = [
   "market",
   "quest",
   "prestige",
-  "raid-open",
   "raid-fell",
   "loot",
   "festive",

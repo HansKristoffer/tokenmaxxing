@@ -8,6 +8,7 @@
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { PITCH_MAX, roundAngle } from "@tokenmaxxing/core/fps/fighter.ts";
 import type { Slot } from "@tokenmaxxing/core/fps/guns.ts";
+import { typing } from "../typing.ts";
 import { fps } from "./store.ts";
 
 /** Radians for a push of one pixel, at a sensitivity of 1. */
@@ -122,9 +123,6 @@ function look(dx: number, dy: number, zoom: number): void {
 export function turnAtEdge(dtS: number): void {
   if (edge) controls.yaw = roundAngle(controls.yaw - edge * EDGE_TURN * fps.get().settings.sensitivity * dtS);
 }
-
-const typing = (e: Event): boolean =>
-  e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 /** Listens until the returned function is called. `stage` is what the mouse is caught on. */
 export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
@@ -251,7 +249,7 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
 async function askForMouse(stage: HTMLElement, options?: { unadjustedMovement: boolean }): Promise<boolean> {
   const isCaught = () => document.pointerLockElement === stage;
   try {
-    const asked = stage.requestPointerLock(options) as unknown as Promise<void> | undefined;
+    const asked = stage.requestPointerLock(options) as Promise<void> | undefined;
     if (asked) {
       await asked;
       return isCaught();

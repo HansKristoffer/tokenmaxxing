@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { foldable, folded, type Lit } from "../perf/bake.ts";
 
 /** Meshes closer together than this (world units, in x and z) can share a draw call. */
-const CHUNK = 100;
+export const CHUNK = 100;
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true;
 
@@ -27,16 +28,7 @@ function visibleThroughout(o: THREE.Object3D, root: THREE.Object3D): boolean {
   return true;
 }
 
-type PlainMat = THREE.MeshToonMaterial & { flatShading?: boolean; fog?: boolean };
-
-function plainFoldable(m: THREE.Material): m is PlainMat {
-  const a = m as PlainMat;
-  if (m.type !== "MeshToonMaterial" && m.type !== "MeshBasicMaterial") return false;
-  if (a.map || m.alphaTest || m.opacity !== 1 || m.transparent || a.vertexColors) return false;
-  return !a.emissive || a.emissive.getHex() === 0;
-}
-
-function plainKey(m: PlainMat): string {
+function plainKey(m: Lit): string {
   return [
     "vc",
     m.type,
@@ -47,16 +39,6 @@ function plainKey(m: PlainMat): string {
     m.depthWrite ? 1 : 0,
     m.customProgramCacheKey?.() ?? "",
   ].join(":");
-}
-
-function foldedPlain(m: PlainMat): THREE.Material {
-  const c = m.clone() as PlainMat;
-  c.vertexColors = true;
-  c.color.set(0xffffff);
-  c.onBeforeCompile = m.onBeforeCompile;
-  c.customProgramCacheKey = m.customProgramCacheKey;
-  if (m.gradientMap) (c as THREE.MeshToonMaterial).gradientMap = m.gradientMap;
-  return c;
 }
 
 /**
@@ -71,10 +53,9 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
     if (isMesh(n)) all.push(n);
   });
   const candidates = all.filter((m) => {
-    if (Array.isArray(m.material) || (m.material as THREE.Material).transparent) return false;
+    if (Array.isArray(m.material) || m.material.transparent) return false;
     const isInstancedOrSkinned =
-      (m as unknown as THREE.InstancedMesh).isInstancedMesh ||
-      (m as unknown as THREE.SkinnedMesh).isSkinnedMesh;
+      (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh;
     if (isInstancedOrSkinned) return false;
     if (m.userData.nopick || m.userData.nobatch || keep(m) || kept(m, root)) return false;
     // A mirrored mesh (negative determinant) would turn its faces inside out when merged.
@@ -92,8 +73,8 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
     centre.copy(m.geometry.boundingBox!.getCenter(boxCenter)).applyMatrix4(m.matrixWorld);
     const shadows = `${+m.castShadow}${+m.receiveShadow}`;
     const patch = `${Math.floor(centre.x / CHUNK)},${Math.floor(centre.z / CHUNK)}`;
-    const fold = plainFoldable(mat);
-    const matId = fold ? plainKey(mat as PlainMat) : mat.uuid;
+    const fold = foldable(mat);
+    const matId = fold ? plainKey(mat) : mat.uuid;
     const key = [matId, shadows, m.renderOrder, patch].join("|");
     const entry = groups.get(key);
     if (entry) entry.list.push(m);
@@ -124,7 +105,7 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
       }
       const n = g.attributes.position!.count;
       if (bakeColor) {
-        const col = (m.material as PlainMat).color;
+        const col = (m.material as Lit).color;
         const c = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) {
           const j = i * 3;
@@ -146,7 +127,7 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
     if (!merged) continue;
     merged.computeBoundingSphere();
     merged.computeBoundingBox();
-    const mesh = new THREE.Mesh(merged, bakeColor ? foldedPlain(lead.material as PlainMat) : lead.material);
+    const mesh = new THREE.Mesh(merged, bakeColor ? folded(lead.material as Lit) : lead.material);
     mesh.castShadow = lead.castShadow;
     mesh.receiveShadow = lead.receiveShadow;
     mesh.renderOrder = lead.renderOrder;

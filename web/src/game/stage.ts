@@ -104,7 +104,7 @@ export function startStage(host: HTMLElement, tick: (now: number) => boolean): v
   const swap = async (kind: RendererKind) => {
     loading = kind;
     const turn = ++swaps;
-    const { renderer: next, reason, fellBack } = await loadRenderer(kind);
+    const { renderer: next, reason } = await loadRenderer(kind);
     if (turn !== swaps) return next.dispose();
     loading = null;
     next.mount(host);
@@ -113,9 +113,9 @@ export function startStage(host: HTMLElement, tick: (now: number) => boolean): v
     renderer = active = next;
     sizedW = -1;
     next.setQuality(graphics.effective());
-    if (fellBack) {
-      graphics.setRuntime({ failed3d: reason ?? "not available" });
-      if (reason) graphics.toast(`3D graphics couldn't start (${reason}). Using classic 2D.`);
+    if (reason !== null) {
+      graphics.setRuntime({ failed3d: reason });
+      graphics.toast(`3D graphics couldn't start (${reason}). Using classic 2D.`);
     }
   };
 

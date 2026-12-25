@@ -10,6 +10,7 @@
  */
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import { FESTIVE_DOORS, type GameMap } from "./maps.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 /**
  * The båltaler's tile: the lawn south of the pond, four tiles west of the bonfire (9, 6), off every path and
@@ -18,7 +19,6 @@ import { FESTIVE_DOORS, type GameMap } from "./maps.ts";
 export const BALTALER_TILE = { x: 5, y: 6 } as const;
 
 export const BALTALER: FestiveNpc = {
-  id: "baltaler",
   name: "Birgit the båltaler",
   x: BALTALER_TILE.x,
   y: BALTALER_TILE.y,
@@ -32,7 +32,7 @@ export const BALTALER: FestiveNpc = {
     "Bring a blanket! The red and white ones on the lawn are for everyone. Sit down, put a snobrød on a stick over the embers, eat a sausage and wait for the sun to go down. In Aarhus it hardly does.",
     "See the Dannebrog on the poles? Denmark's flag is the oldest national flag still in use, they say it fell from the sky in 1219. And the green wreaths on the doors are birch and flowers: midsummer is greenery.",
     "The little lights over the lawn are Sankt Hans-orme, glow-worms. They really do glow around now, which is why we named them after the night.",
-    "The Clothes shop has a Midsommerkrans, a Heksehat and a Sankt Hans straw hat for the week. Wear one at the bål and the whole town will know you were here. Glædelig Sankt Hans!",
+    `${SHOPS.clothes.name} has a Midsommerkrans, a Heksehat and a Sankt Hans straw hat for the week. Wear one at the bål and the whole town will know you were here. Glædelig Sankt Hans!`,
   ],
 };
 
@@ -48,7 +48,7 @@ const FLAGS: readonly [number, number][] = [
 
 /** The picnic blankets (their left tile; each is two wide), on the lawns round the bonfire. */
 const BLANKETS: readonly [number, number][] = [
-  [11, 6],
+  [6, 6],
   [1, 6],
   [4, 5],
 ];
@@ -71,15 +71,13 @@ const grassy = (map: GameMap, x: number, y: number): boolean => {
 };
 
 /** Flag poles standing on grass in `map` (all of them; `flagCount` says how many show). */
-export const flagSpots = (map: GameMap): [number, number][] =>
-  FLAGS.filter(([x, y]) => grassy(map, x, y)).map(([x, y]) => [x, y]);
+export const flagSpots = (map: GameMap): [number, number][] => FLAGS.filter(([x, y]) => grassy(map, x, y));
 
 /** Blankets whose two tiles are both grass (left tile). */
 export const blanketSpots = (map: GameMap): [number, number][] =>
-  BLANKETS.filter(([x, y]) => grassy(map, x, y) && grassy(map, x + 1, y)).map(([x, y]) => [x, y]);
+  BLANKETS.filter(([x, y]) => grassy(map, x, y) && grassy(map, x + 1, y));
 
-export const wreathDoors = (map: GameMap): [number, number][] =>
-  FESTIVE_DOORS.flatMap((ch) => map.find(ch).map(([x, y]): [number, number] => [x, y]));
+export const wreathDoors = (map: GameMap): [number, number][] => FESTIVE_DOORS.flatMap((ch) => map.find(ch));
 
 /** The corners of the lawn where the glow-worms drift: the grass by the pond and the bonfire, in tiles. */
 export const WORM_LAWN = { x0: 1, y0: 1, x1: 13, y1: 7 } as const;

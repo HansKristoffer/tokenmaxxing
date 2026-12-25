@@ -36,6 +36,7 @@ describe("gathering in town", () => {
     expect(spot.w).toBe(6);
     const seats = seatsFor(spot, 6);
     expect(seats.every((s) => s.y === 6 && s.facing === "up")).toBe(true);
-    expect(propTiles(spot)).toHaveLength(6);
+    // One desk per column, on the row north of the seats.
+    expect(propTiles(spot)).toEqual([5, 6, 7, 8, 9, 10].map((x) => [x, 5]));
   });
 });

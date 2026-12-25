@@ -8,7 +8,7 @@
  * dorm's beds.
  *
  * Ids follow the 2D catalogue: `tile:<char>` for map tiles, `tavern:<name>` for what has no tile.
- * Hooks (all additive, none needed): a board's `redraw` (bar tab, plaques, easel), `JukeboxModel.playing`,
+ * What moves it: a board's `redraw` (bar tab, plaques, easel), `JukeboxModel.playing`,
  * `ClocksModel.show()`, `FountainModel.toss()` (the tip jar's coin toss), `setTavernNight()`.
  */
 
@@ -16,13 +16,14 @@ import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { bandPlaying } from "../../game/tavern-performance.ts";
-import { type Asset, assetById, light } from "../furniture/furniture.ts";
+import { type Asset, assetById, fixture as wide } from "../furniture/furniture.ts";
 import { fireCard } from "../kit/fire.ts";
 import {
   canvasTexture,
   geometryDetail,
   glass,
   glow,
+  glowTexture,
   Model,
   painted,
   planks,
@@ -30,12 +31,13 @@ import {
   ticks,
   tint,
   type V3,
+  wrapText,
 } from "../kit/kit.ts";
 import { type Panel, panel } from "../kit/panel.ts";
 import { Avatar, type Look, personLook } from "../people/avatar.ts";
 import { stool as barStool } from "../town/props.ts";
 import { exitPlate, exitStairs } from "./exits3d.ts";
-import { type Placed, Room, type Turn } from "./room.ts";
+import { Room, type Turn } from "./room.ts";
 
 const BRASS = "#c98e22";
 const BRASS_LIGHT = "#fff4b8";
@@ -46,52 +48,12 @@ const CHALK_DIM = "#a9b0b4";
 const INK = C.ink;
 const FONT = "ui-monospace, Menlo, Consolas, monospace";
 
-/** Whether the room's lights are on. Read off the hearth's own light, or forced with `setTavernNight`. */
-let lit = false;
-let forced: boolean | null = null;
-const isLit = () => forced ?? lit;
-/** Forces the Tavern's glow (candles, notes) on or off; call it where the scene's night is switched. */
-export function setTavernNight(on: boolean | null): void {
-  forced = on;
+/** Whether the room's lights are on: the candles' halos and the hearth's glow on the floor. */
+let isNight = false;
+/** Turns the Tavern's glow on or off, with the sky's lamps. */
+export function setTavernNight(on: boolean): void {
+  isNight = on;
 }
-
-/** A point light that flickers with a candle's or fire's wobble, on only when night turns lights on. */
-function flame(
-  m: Model,
-  at: V3,
-  color: string,
-  intensity: number,
-  distance: number,
-  seed: number,
-): THREE.PointLight {
-  light(m, at, color, intensity, distance);
-  const l = m.children[m.children.length - 1] as THREE.PointLight;
-  ticks.push((t) => {
-    if (l.intensity <= 0) return;
-    const k = 0.86 + 0.09 * Math.sin(t * 9 + seed) + 0.05 * Math.sin(t * 23 + seed * 3);
-    l.intensity = (l.userData.night as number) * k;
-  });
-  return l;
-}
-
-/** A soft round glow texture for additive halos. */
-const haloTexture = (() => {
-  let t: THREE.CanvasTexture | null = null;
-  return () =>
-    (t ??= canvasTexture(
-      32,
-      32,
-      (g) => {
-        const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-        r.addColorStop(0, "rgba(255,255,255,1)");
-        r.addColorStop(0.35, "rgba(255,255,255,0.45)");
-        r.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = r;
-        g.fillRect(0, 0, 32, 32);
-      },
-      true,
-    ));
-})();
 
 /** A flat, see-through quad that always faces the camera (a Mesh, so the outline pass leaves it out). */
 function billboard(mat: THREE.Material): THREE.Mesh {
@@ -104,7 +66,7 @@ function billboard(mat: THREE.Material): THREE.Mesh {
 /** A glow halo (a camera-facing sprite) that swells at night; the stand-in for a light we can't afford. */
 function halo(m: Model, at: V3, size: number, color: string, seed = 0): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
-    map: haloTexture(),
+    map: glowTexture(),
     color,
     transparent: true,
     depthWrite: false,
@@ -119,7 +81,7 @@ function halo(m: Model, at: V3, size: number, color: string, seed = 0): THREE.Me
   const glowing = geometryDetail() ? 0.26 : 0.7;
   ticks.push((t) => {
     const k = 0.85 + 0.15 * Math.sin(t * 8 + seed * 2.1);
-    mat.opacity = (isLit() ? glowing : 0.12) * k;
+    mat.opacity = (isNight ? glowing : 0.12) * k;
     s.scale.setScalar(size * (0.94 + 0.06 * k));
   });
   return s;
@@ -142,12 +104,12 @@ function littleFlame(m: Model, at: V3, size: number, seed: number): void {
 }
 
 /** A candle in a brass dish; its flame and halo glow. */
-function candle(m: Model, at: V3, seed: number, withHalo = true): void {
+function candle(m: Model, at: V3, seed: number): void {
   const [x, y, z] = at;
   m.cyl(0.07, 0.02, BRASS, [x, y, z], 0.08, 10);
   m.cyl(0.028, 0.1, "#f4ead2", [x, y + 0.02, z], 0.028, 8);
   littleFlame(m, [x, y + 0.17, z], 0.03, seed);
-  if (withHalo) halo(m, [x, y + 0.2, z], 0.7, "#ffce78", seed);
+  halo(m, [x, y + 0.2, z], 0.7, "#ffce78", seed);
 }
 
 const WOOD = C.wood;
@@ -179,10 +141,9 @@ const text = (
   y: number,
   size: number,
   color: string,
-  bold = true,
   align: CanvasTextAlign = "left",
 ) => {
-  g.font = `${bold ? "bold " : ""}${Math.round(size)}px ${FONT}`;
+  g.font = `bold ${Math.round(size)}px ${FONT}`;
   g.fillStyle = color;
   g.textAlign = align;
   g.textBaseline = "top";
@@ -217,11 +178,10 @@ function barCounter(tap: boolean): Model {
   m.cyl(0.07, 0.15, glass("#f5d14a", 0.9), [0.27, 1.03, 0.2], 0.065, 12);
   m.cyl(0.07, 0.025, C.white, [0.27, 1.18, 0.2], 0.07, 12);
   m.box([0.03, 0.09, 0.05], "#f5d14a", [0.35, 1.06, 0.2], 0.01);
-  // The tap's lamp: a brass lantern with a warm light at night.
+  // The tap's lamp: a brass lantern, brighter at night.
   m.cyl(0.055, 0.03, BRASS_DARK, [0.3, 1.03, -0.15], 0.06, 10);
   m.cyl(0.045, 0.14, glow("#ffcf7a"), [0.3, 1.06, -0.15], 0.045, 10);
   m.cyl(0.05, 0.02, BRASS_DARK, [0.3, 1.2, -0.15], 0.06, 10);
-  light(m, [0.3, 1.25, -0.1], "#ffcf7a", 1.1, 3.2);
   halo(m, [0.3, 1.14, -0.15], 0.55, "#ffce78", 4);
   return m;
 }
@@ -308,7 +268,7 @@ function shelfUnit(): Model {
 }
 
 /** A wooden tavern chair facing +z. */
-function tavernChair(): Model {
+export function tavernChair(): Model {
   const m = new Model();
   for (const sx of [-1, 1])
     for (const sz of [-1, 1]) m.cyl(0.025, 0.4, WOOD_DARK, [sx * 0.17, 0, sz * 0.17], 0.025, 8);
@@ -335,13 +295,6 @@ function tavernTable(w: number): () => Model {
     m.cyl(0.05, 0.02, C.white, [-len / 2 + 0.2, 0.845, 0.2], 0.05, 10);
     return m;
   };
-}
-
-/** A stool at the bar: the town's, with the Tavern's red cushion. */
-function barStoolRed(): Model {
-  const m = new Model();
-  m.add(barStool(C.rug));
-  return m;
 }
 
 /** A raised stool for the singer: the bar stool, standing on the stage's boards. */
@@ -429,13 +382,13 @@ const hearthInner = (): Model => {
   m.box([0.9, 0.02, 0.35], glow("#c0412f"), [0, 0.05, 0.05], 0.004);
   // The flames: nested cones that sway and stretch, like the 2D sprite's two frames.
   const reds = ["#c0412f", "#ee7a2c", "#f8c43a", "#fff0a8"];
-  const flames: { mesh: THREE.Mesh; base: number; speed: number; x: number }[] = [];
-  const tongues: [number, number, number, number][] = [
-    [-0.3, 0.14, 0, 0],
-    [-0.1, 0.3, 0, 0],
-    [0.12, 0.34, 0, 0],
-    [0.3, 0.2, 0, 0],
-    [0, 0.4, -0.04, 0],
+  const flames: { mesh: THREE.Mesh; speed: number; x: number }[] = [];
+  const tongues: [number, number, number][] = [
+    [-0.3, 0.14, 0],
+    [-0.1, 0.3, 0],
+    [0.12, 0.34, 0],
+    [0.3, 0.2, 0],
+    [0, 0.4, -0.04],
   ];
   // The full tiers burn a real one (`kit/fire.ts`): a broad blaze, and a smaller one in front of it.
   if (geometryDetail()) {
@@ -453,7 +406,7 @@ const hearthInner = (): Model => {
     for (const [layer, col] of reds.entries()) {
       const k = 1 - layer * 0.2;
       const f = m.cyl(0.12 * k, (h + 0.12) * k, glow(col), [x, 0.07, 0.04 + z + layer * 0.004], 0.003, 9);
-      flames.push({ mesh: f, base: 1, speed: 6 + i * 1.7 + layer, x });
+      flames.push({ mesh: f, speed: 6 + i * 1.7 + layer, x });
     }
   }
   ticks.push((t) => {
@@ -464,12 +417,11 @@ const hearthInner = (): Model => {
       f.mesh.rotation.z = Math.sin(t * 4 + i) * 0.08;
     }
   });
-  // Night: the fire's own light, a warm pool on the floor, and a halo in the opening.
-  const fire = flame(m, [0, 0.5, 0.55], "#ff9a3c", 3.4, 8, 1);
+  // Night: a warm pool on the floor, and a halo in the opening.
   const pool = new THREE.Mesh(
     new THREE.PlaneGeometry(3.4, 2.4),
     new THREE.MeshBasicMaterial({
-      map: haloTexture(),
+      map: glowTexture(),
       color: "#ff8a3a",
       transparent: true,
       depthWrite: false,
@@ -484,8 +436,7 @@ const hearthInner = (): Model => {
   // Candlesticks on the mantel.
   for (const s of [-1, 1]) candle(m, [s * 0.78, 1.28, 0.08], 12 + s);
   ticks.push((t) => {
-    lit = fire.intensity > 0;
-    (pool.material as THREE.MeshBasicMaterial).opacity = (lit ? 0.5 : 0.14) * (0.9 + 0.1 * Math.sin(t * 7));
+    pool.material.opacity = (isNight ? 0.5 : 0.14) * (0.9 + 0.1 * Math.sin(t * 7));
   });
   return m;
 };
@@ -510,7 +461,6 @@ function sconce(): Model {
   m.cyl(0.07, 0.025, BRASS, [0, 0.07, 0.13], 0.08, 10);
   m.cyl(0.03, 0.14, "#f4ead2", [0, 0.095, 0.13], 0.03, 8);
   littleFlame(m, [0, 0.29, 0.13], 0.035, 5);
-  flame(m, [0, 0.35, 0.3], "#ffce78", 1.2, 4.2, 6);
   halo(m, [0, 0.3, 0.13], 0.8, "#ffce78", 6);
   return m;
 }
@@ -532,8 +482,8 @@ const NOTE_TEX = ["♪", "♫"].map((glyph) =>
   ),
 );
 
-/** `♪` and `♫` rising from the stage, each on its own slow loop, once the lights are on (or `forced`). */
-function driftingNotes(m: Model, w: number, d: number, count = 7, on: () => boolean = isLit): void {
+/** `♪` and `♫` rising from the stage, each on its own slow loop, while `on`. */
+function driftingNotes(m: Model, w: number, d: number, count: number, on: () => boolean): void {
   const rnd = seeded(33);
   const notes = Array.from({ length: count }, (_, i) => {
     const mat = new THREE.MeshBasicMaterial({
@@ -591,7 +541,6 @@ function stage(w: number, d: number): () => Model {
       m.ball(0.045, glow("#ffe0a0"), [x, 0.23, d / 2 - 0.13]);
       halo(m, [x, 0.25, d / 2 - 0.13], 0.7, "#ffe0a0", x);
     }
-    light(m, [0, 0.8, d / 2 - 0.2], "#ffd890", 1.4, 5);
     const notes = m.part([0, 0.14, 0]);
     driftingNotes(notes, w, d, 7, bandPlaying);
     return m;
@@ -637,7 +586,7 @@ const jukebox = (): Model => {
   m.box([0.04, 1.0, 0.54], C.rugDark, [0.44, 0.1, 0], 0.01);
   // The lit window with a record in it.
   const window = canvasTexture(52, 40, () => {});
-  const g = (window.image as HTMLCanvasElement).getContext("2d")!;
+  const g = window.image.getContext("2d")!;
   const glowMat = glow("#fff", window);
   m.box([0.66, 0.56, 0.04], INK, [0, 0.64, 0.26], 0.01);
   m.plane(0.6, 0.5, glowMat, [0, 0.92, 0.285]);
@@ -759,7 +708,7 @@ function barTabDraw(
         g.fill();
       }
       text(g, name, w * 0.14, y, u * 11, row ? CHALK : CHALK_DIM);
-      text(g, hours, w * 0.96, y, u * 11, CHALK_DIM, true, "right");
+      text(g, hours, w * 0.96, y, u * 11, CHALK_DIM, "right");
     }
   };
 }
@@ -784,7 +733,7 @@ function plaqueDraw(names: readonly string[]): (g: CanvasRenderingContext2D, w: 
     const row = h / names.length;
     for (const [i, n] of names.entries()) {
       const label = (n || "---").slice(0, 3);
-      text(g, label, w / 2, i * row + row * 0.12, row * 0.72, BRASS_DARK, true, "center");
+      text(g, label, w / 2, i * row + row * 0.12, row * 0.72, BRASS_DARK, "center");
     }
   };
 }
@@ -834,7 +783,7 @@ const corkBoard = (
     g.fillStyle = "#dcab76";
     g.fillRect(0, 0, 96, 1);
   });
-  const p = panel(W, H, (g, w, h) => g.drawImage(cork.image as HTMLCanvasElement, 0, 0, w, h), {
+  const p = panel(W, H, (g, w, h) => g.drawImage(cork.image, 0, 0, w, h), {
     frame: WOOD_DARK,
     lift,
     px: 40,
@@ -879,7 +828,7 @@ const corkBoard = (
     (g, w, h) => {
       g.fillStyle = WOOD;
       g.fillRect(0, 0, w, h);
-      text(g, label, w / 2, h * 0.14, h * 0.72, PAPER, true, "center");
+      text(g, label, w / 2, h * 0.14, h * 0.72, PAPER, "center");
     },
     { frame: INK, lift: lift + H + 0.18, px: 64, smooth: true },
   );
@@ -1041,7 +990,6 @@ const officeBoard = (): Model => {
   // The window is lit from inside. Its height is the house's middle on the sign's face.
   const windowY = 0.85 + 0.06 + 0.78 * 0.5 - 0.1 + 0.02;
   m.plane(0.1, 0.1, glow("#f8c43a"), [0.1, windowY, -0.46 + 0.05]);
-  light(m, [0, 1.3, -0.2], "#f8c43a", 0.5, 2.5);
   return m;
 };
 
@@ -1058,25 +1006,13 @@ function specialDraw(special: string): (g: CanvasRenderingContext2D, w: number, 
     g.fillStyle = "#3a4a42";
     const rnd = seeded(2);
     for (let i = 0; i < 8; i++) g.fillRect(rnd() * w, rnd() * h, 18, 4);
-    text(g, "TODAY'S SPECIAL", w / 2, h * 0.06, h * 0.075, CHALK, true, "center");
+    text(g, "TODAY'S SPECIAL", w / 2, h * 0.06, h * 0.075, CHALK, "center");
     g.fillStyle = C.flowerYellow;
     g.fillRect(w * 0.12, h * 0.17, w * 0.76, Math.max(2, h * 0.012));
     g.font = `bold ${Math.round(h * 0.078)}px ${FONT}`;
-    // Wrap it by words.
-    const lines: string[] = [];
-    let line = "";
-    for (const word of special.split(" ")) {
-      const next = line ? `${line} ${word}` : word;
-      if (g.measureText(next).width > w * 0.84 && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = next;
-      }
-    }
-    lines.push(line);
+    const lines = wrapText(g, special, w * 0.84);
     for (const [i, l] of lines.slice(0, 6).entries()) {
-      text(g, l, w / 2, h * 0.24 + i * h * 0.095, h * 0.078, i ? CHALK_DIM : CHALK, true, "center");
+      text(g, l, w / 2, h * 0.24 + i * h * 0.095, h * 0.078, i ? CHALK_DIM : CHALK, "center");
     }
     // A doodle in pink chalk: a heart.
     const hx = w * 0.82;
@@ -1183,7 +1119,7 @@ function clocksDraw({
       g.beginPath();
       g.arc(cx, cy, 2, 0, Math.PI * 2);
       g.fill();
-      text(g, city, cx, h * 0.84, h * 0.13, i === 0 && lit ? BRASS_LIGHT : PAPER, true, "center");
+      text(g, city, cx, h * 0.84, h * 0.13, i === 0 && lit ? BRASS_LIGHT : PAPER, "center");
     }
   };
 }
@@ -1237,8 +1173,6 @@ const exitDoor = (): Model => {
 interface FountainModel extends Model {
   /** Throws a coin from the stools; it arcs into the jar on the bar and clinks. */
   toss: () => void;
-  /** Throw a coin every few seconds by itself. */
-  auto: boolean;
 }
 
 /**
@@ -1247,7 +1181,6 @@ interface FountainModel extends Model {
  */
 const tipJar = (): Model => {
   const m = new Model() as FountainModel;
-  m.auto = true;
   m.cyl(0.115, 0.3, glass("#cfe9f0", 0.5), [0, 0, 0], 0.105, 14);
   m.cyl(0.108, 0.02, BRASS_DARK, [0, 0.3, 0], 0.108, 14);
   m.cyl(0.095, 0.1, glow("#f5d14a"), [0, 0.02, 0], 0.095, 12);
@@ -1264,12 +1197,7 @@ const tipJar = (): Model => {
       from: [0.25 + Math.random() * 0.4, 0.8 + Math.random() * 0.3],
     });
   };
-  let next = 3;
   ticks.push((t) => {
-    if (m.auto && t > next) {
-      next = t + 5 + Math.random() * 5;
-      m.toss();
-    }
     for (let i = flights.length - 1; i >= 0; i--) {
       const f = flights[i]!;
       const k = (t - f.start) / 0.8;
@@ -1491,89 +1419,69 @@ function makeBarkeep(): Barkeep {
   };
 }
 
-const wide = (
-  id: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({
-  id,
-  name,
-  price: 0,
-  w,
-  d,
-  build,
-  ...extra,
-});
-
 const CUSHION: V3 = [0, 0.43, 0.05];
 
 export const TAVERN_ASSETS: readonly Asset[] = [
-  wide("tile:a", "Tavern bar", 1, 1, () => barCounter(false)),
-  wide("tile:y", "Beer tap", 1, 1, () => barCounter(true)),
-  wide("tavern:back-bar", "Back-bar shelves", 7, 1, () => backBar(7)),
-  wide("tile:k", "Tavern shelf", 1, 1, shelfUnit),
+  wide("tile:a", 1, 1, () => barCounter(false)),
+  // The beer tap.
+  wide("tile:y", 1, 1, () => barCounter(true)),
+  wide("tavern:back-bar", 7, 1, () => backBar(7)),
+  wide("tile:k", 1, 1, shelfUnit),
   // Seats: `seat.at` is where the sitter's hips go (model space, facing +z), `turn` adds to the way it faces.
-  wide("tile:v", "Bar stool", 1, 1, barStoolRed, { seat: { at: [0, 0.66, 0], turn: 0 } }),
-  wide("tavern:stage-stool", "Singer's stool", 1, 1, stageStool, { seat: { at: [0, 0.8, 0], turn: 0 } }),
-  wide("tile:n", "Tavern table", 1, 1, tavernTable(1)),
-  wide("tavern:table-long", "Long tavern table", 2, 1, tavernTable(2)),
-  wide("tavern:chair", "Tavern chair", 1, 1, tavernChair, { seat: { at: [0, 0.46, 0.03], turn: 0 } }),
-  wide("tavern:sofa-l", "Sofa seat (arm left)", 1, 1, seatUnit("sofa", true, false), {
+  wide("tile:v", 1, 1, () => barStool(C.rug), { seat: { at: [0, 0.66, 0], turn: 0 } }),
+  wide("tavern:stage-stool", 1, 1, stageStool, { seat: { at: [0, 0.8, 0], turn: 0 } }),
+  wide("tile:n", 1, 1, tavernTable(1)),
+  wide("tavern:table-long", 2, 1, tavernTable(2)),
+  wide("tavern:chair", 1, 1, tavernChair, { seat: { at: [0, 0.46, 0.03], turn: 0 } }),
+  wide("tavern:sofa-l", 1, 1, seatUnit("sofa", true, false), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:sofa-r", "Sofa seat (arm right)", 1, 1, seatUnit("sofa", false, true), {
+  wide("tavern:sofa-r", 1, 1, seatUnit("sofa", false, true), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:armchair", "Armchair", 1, 1, seatUnit("armchair", true, true), {
+  wide("tavern:armchair", 1, 1, seatUnit("armchair", true, true), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:booth-l", "Booth seat (end left)", 1, 1, seatUnit("booth", true, false), {
+  wide("tavern:booth-l", 1, 1, seatUnit("booth", true, false), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tavern:booth-r", "Booth seat (end right)", 1, 1, seatUnit("booth", false, true), {
+  wide("tavern:booth-r", 1, 1, seatUnit("booth", false, true), {
     seat: { at: CUSHION, turn: 0 },
   }),
-  wide("tile:f", "Hearth", 2, 1, hearth),
-  wide("tavern:sconce", "Wall sconce", 1, 1, () => {
+  wide("tile:f", 2, 1, hearth),
+  wide("tavern:sconce", 1, 1, () => {
     const m = new Model();
     m.add(sconce());
     m.children[0]!.position.set(0, 1.5, -0.5);
     return m;
   }),
-  wide("tile:e", "Stage board", 1, 1, stageTile),
-  wide("tavern:stage", "Stage", 5, 2, stage(5, 2)),
-  wide("tile:h", "Barrel", 1, 1, barrel),
-  wide("tile:z", "Jukebox", 1, 1, jukebox),
-  wide("tile:J", "Bar tab", 4, 1, barTab),
-  wide("tile:m", "Quest board", 2, 1, questBoard),
-  wide("tile:?", "Request pile", 1, 1, requestBoard),
-  wide("tile:◷", "World clocks", 2, 1, worldClocks),
-  wide("tile:A", "Hall of Fame", 2, 1, hallOfFame),
-  wide("tile:P", "Regulars' plaque", 1, 1, plaque(3)),
-  wide("tavern:plaque-2", "Regulars' plaque (right)", 1, 1, plaque(2)),
-  wide("tile:w", "Open offices board", 1, 1, officeBoard),
-  wide("tile:K", "Daily special easel", 1, 1, easel),
-  wide("tile:S", "Stairs down", 1, 1, () =>
-    exitStairs("down", { wall: "#8a6a52", wood: WOOD_DARK, tread: WOOD_LIGHT }),
-  ),
-  wide("tile:u", "Stairs up", 1, 1, () =>
-    exitStairs("up", { wall: "#8a6a52", wood: WOOD_DARK, tread: WOOD_LIGHT }),
-  ),
-  wide("tile:x", "Exit door", 1, 1, exitDoor),
-  wide("tavern:tip-jar", "Tip jar", 1, 1, tipJar),
-  wide("tavern:kitchen-door", "Kitchen door", 1, 1, kitchenDoor),
-  wide("tile:O", "Coat stand", 1, 1, coatStand),
-  wide("tavern:umbrella-stand", "Umbrella stand", 1, 1, umbrellaStand),
-  wide("tavern:picture-0", "Harbour picture", 1, 1, picture(0)),
-  wide("tavern:picture-1", "Hops picture", 1, 1, picture(1)),
-  wide("tavern:picture-2", "Pint picture", 1, 1, picture(2)),
-  wide("tile:b", "Dorm bed", 1, 2, dormBed, { bed: [0, 0.3, -0.27] }),
-  wide("tavern:dorm-rug", "Dorm runner rug", 14, 1, dormRug(14)),
+  wide("tile:e", 1, 1, stageTile),
+  wide("tavern:stage", 5, 2, stage(5, 2)),
+  wide("tile:h", 1, 1, barrel),
+  wide("tile:z", 1, 1, jukebox),
+  wide("tile:J", 4, 1, barTab),
+  wide("tile:m", 2, 1, questBoard),
+  wide("tile:?", 1, 1, requestBoard),
+  wide("tile:◷", 2, 1, worldClocks),
+  wide("tile:A", 2, 1, hallOfFame),
+  wide("tile:P", 1, 1, plaque(3)),
+  wide("tavern:plaque-2", 1, 1, plaque(2)),
+  wide("tile:w", 1, 1, officeBoard),
+  wide("tile:K", 1, 1, easel),
+  wide("tile:S", 1, 1, () => exitStairs("down", { wood: WOOD_DARK, tread: WOOD_LIGHT })),
+  wide("tile:u", 1, 1, () => exitStairs("up", { wood: WOOD_DARK, tread: WOOD_LIGHT })),
+  wide("tile:x", 1, 1, exitDoor),
+  wide("tavern:tip-jar", 1, 1, tipJar),
+  wide("tavern:kitchen-door", 1, 1, kitchenDoor),
+  wide("tile:O", 1, 1, coatStand),
+  wide("tavern:umbrella-stand", 1, 1, umbrellaStand),
+  wide("tavern:picture-0", 1, 1, picture(0)),
+  wide("tavern:picture-1", 1, 1, picture(1)),
+  wide("tavern:picture-2", 1, 1, picture(2)),
+  wide("tile:b", 1, 2, dormBed, { bed: [0, 0.3, -0.27] }),
+  wide("tavern:dorm-rug", 14, 1, dormRug(14)),
   // A long red runner under the barkeep's feet (the cell behind the bar is a rug, not a floor).
-  wide("tavern:cell-rug", "Barkeep's cell rug", 9, 1, dormRug(9)),
+  wide("tavern:cell-rug", 9, 1, dormRug(9)),
 ];
 
 export interface TavernRoom {
@@ -1581,7 +1489,7 @@ export interface TavernRoom {
   barkeep: Barkeep;
   jukebox: JukeboxModel;
   /** The tip jar on the bar: `toss()` throws a coin in. */
-  fountain: FountainModel | null;
+  fountain: FountainModel;
   /** Models by their asset id, for the hooks (`setBarTab`, `setPlaque`, `setSpecial`). */
   by: Map<string, Model[]>;
   /** The tile character each tile of the 2D map should carry (room tiles, wall rows at -1 and `D`), for `maps.ts`. */
@@ -1615,13 +1523,7 @@ export const TAVERN_D = 16;
 /** A Tavern asset by id. Shared pieces such as the rug, plant and coffee table come from the furniture catalogue. */
 const findAsset = (id: string): Asset => TAVERN_ASSETS.find((t) => t.id === id) ?? assetById.get(id)!;
 
-/**
- * The Tavern's floor plan (`inn` in `core/src/maps.ts`), less its walls: 26 by 16 tiles, north wall at the top.
- * The bar runs along the north wall's west end with the barkeep's cell and the back-bar behind it, the boards
- * hang on clear stretches of the north and west walls, the hearth is set into the north wall with its sofa nook,
- * the stage and jukebox are on the west wall, dining tables and booths fill the floor round a two-wide aisle
- * from the door, and the stairs are in the corners.
- */
+/** The Tavern's floor plan (`inn` in `core/src/maps.ts`), less its walls. */
 export function buildTavernRoom(): TavernRoom {
   const W = TAVERN_W;
   const D = TAVERN_D;
@@ -1629,9 +1531,6 @@ export function buildTavernRoom(): TavernRoom {
     floor: "#9c6a40",
     wall: "#8a6a52",
     stripe: "#7a5a44",
-    north: [],
-    door: null,
-    west: [],
   });
   const by = new Map<string, Model[]>();
   const layout = new Map<string, string>();
@@ -1786,6 +1685,13 @@ export function buildTavernRoom(): TavernRoom {
   const barkeep = makeBarkeep();
   barkeep.root.position.set(4.5, 0.02, 1.5);
   room.group.add(barkeep.root);
+  let lastTick = performance.now() / 1000;
+  ticks.push((t) => {
+    // A long frame's step is capped, so he doesn't jump.
+    const dt = Math.min(0.1, Math.max(0, t - lastTick));
+    lastTick = t;
+    barkeep.update(dt, t);
+  });
   return {
     room,
     barkeep,
@@ -1796,28 +1702,22 @@ export function buildTavernRoom(): TavernRoom {
   };
 }
 
-interface DormRoom {
-  room: Room;
-  beds: Placed[];
-}
-
 /** The dorm above the Tavern (`upstairs`): two rows of nine beds, a runner rug, plants; 18 by 7 tiles. */
-export function buildDormRoom(): DormRoom {
+export function buildDormRoom(): { room: Room } {
   bedCount = 0;
-  const room = new Room(18, 7, { floor: "#b98855", wall: "#e6d8bd", stripe: "#d6c4a2", bare: true });
-  const beds: Placed[] = [];
+  const room = new Room(18, 7, { floor: "#b98855", wall: "#e6d8bd", stripe: "#d6c4a2" });
   put(room, "tavern:dorm-rug", 2, 2);
   for (let i = 0; i < 9; i++) {
-    beds.push(put(room, "tile:b", i * 2, 0));
-    beds.push(put(room, "tile:b", i * 2, 4, 2));
+    put(room, "tile:b", i * 2, 0);
+    put(room, "tile:b", i * 2, 4, 2);
   }
   put(room, "plant", 17, 0);
   put(room, "plant", 0, 6);
   put(room, "plant", 16, 6);
   put(room, "tile:S", 9, 6, 2);
-  return { room, beds };
+  return { room };
 }
 
-function put(room: Room, id: string, x: number, z: number, turn: Turn = 0): Placed {
-  return room.place(findAsset(id), x, z, turn);
+function put(room: Room, id: string, x: number, z: number, turn: Turn = 0): void {
+  room.place(findAsset(id), x, z, turn);
 }

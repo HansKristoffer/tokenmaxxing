@@ -1,7 +1,9 @@
 # Privacy: what leaves your computer
 
-Only **token counts, model names, timestamps and opaque session/message ids** leave your computer, and, while
-the app runs, [whose turn it is](#whose-turn-it-is). Message content never does. The app reads local logs,
+Only **token counts, model names, timestamps and opaque session/message ids** leave your computer, with what
+Cursor charged for each request, when you sent a prompt (never its text) and, while the app runs,
+[whose turn it is](#whose-turn-it-is). Message content never does. A [linked computer](../README.md#a-second-computer)
+also sends its name and platform when you link it. The app reads local logs,
 OpenCode's and Antigravity's local databases, Cursor dashboard usage and, with your API key, Capy's usage API:
 
 | Source | Where |
@@ -19,7 +21,8 @@ OpenCode's and Antigravity's local databases, Cursor dashboard usage and, with y
 
 Cursor must be installed and signed in. Its session credential is read locally and sent only to
 `cursor.com`; it is never uploaded to Tokenmaxxing or saved in sync state. Every 15 minutes, the helper
-fetches paginated input, output, cache-write and cache-read counts from the dashboard, using the
+fetches paginated input, output, cache-write and cache-read counts, and what Cursor charged for each
+request, from the dashboard, using the
 [authentication approach from cursorbar](https://github.com/c-johannesen/cursorbar). The first sync requests
 all history available from Cursor, sending pages of up to 1000 events as they arrive; later syncs
 re-read seven days to catch delayed usage. The personal dashboard misses usage a team plan bills to
@@ -30,10 +33,8 @@ the team, which is where Grok Bot rows show for those accounts, so
 `owningUser` is you, so teammates' usage is never counted. A row both reads return has the same
 message id and counts once. No public
 Cursor profile is required. Requests without a token breakdown are skipped. API failures retry on the
-next sync without advancing the checkpoint or falling back to text estimates. Existing estimates are
-replaced on world days with dashboard events; earlier days remain as previously synced.
-Grok Bot models on that dashboard are stored as Grok Bot, not Cursor. An older checkpoint re-reads
-history once so rows that used to be skipped are included.
+next sync without advancing the checkpoint or falling back to text estimates.
+Grok Bot models on that dashboard are stored as Grok Bot, not Cursor.
 
 Capy's key is read locally and sent only to `api.capy.ai`; it is never uploaded to Tokenmaxxing or saved in
 sync state (only a hash of it names its checkpoint). At most every `CAPY_EVERY_MS` (`core/src/sync/collect.ts`)
@@ -56,8 +57,8 @@ totals, cost, parallelism, models and daily activity, and the leaderboard ranks 
 to your card (a bio is one line and can be reported), when you work, and your time in the Tavern.
 
 **Company websites.** When a company's owner sets its website, the server asks
-[Firecrawl](https://firecrawl.dev) to read that site's colours and logo, sends those to Claude to pick the
-house's colours, and keeps a copy of the logo. Only the company's public website is involved; nobody's usage
+[Firecrawl](https://firecrawl.dev) to read that site's colours and logo, sends the company's name, its website and
+the site's colours and style to Claude to pick the house's colours, and keeps a copy of the logo. Only the company's public website is involved; nobody's usage
 data is sent anywhere for this.
 
 **Weather.** The server asks [Open-Meteo](https://open-meteo.com) for Aarhus's weather (temperature, visibility, wind,
@@ -74,11 +75,16 @@ star counter on the square. Nothing about players is sent.
 
 **The statue of the #1 model.** Four times a day the server reads the top of
 [LMArena's published leaderboard](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) (its
-Hugging Face dataset, CC BY 4.0, no key) and puts the Text Arena's #1 on the plinth. It is the only one of the
-candidates that is official, public and machine-readable. lmarena.ai itself is behind Cloudflare, Artificial
-Analysis needs an API key, OpenRouter's rankings measure tokens spent rather than quality, and SWE-bench ranks
-agent systems. If a read fails, the last leader stays up, and the admin page can pin another model over it.
+Hugging Face dataset, CC BY 4.0, no key) and puts the Text Arena's #1 on the plinth. If a read
+fails, the last leader stays up, and the admin page can pin another model over it.
 Nothing about you is sent.
+
+**Requests in the Tavern.** Anyone can read a request you post there. The server can also forward a new one, with your
+player id, name, the text and the time, to a webhook its owner has set, so an agent can start on it.
+
+**Linked computers.** `tokenmaxxing link` sends the computer's hostname (or the name you give with `--name`) and its
+platform. The server keeps them, with when it was linked and last seen, until you remove the computer. Only you see
+the list.
 
 ## Whose turn it is
 

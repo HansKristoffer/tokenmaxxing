@@ -37,7 +37,7 @@ for (const batched of [false, true]) {
       root.box([8, 0.1, 8], "#887766", [0, -0.1, 0], 0);
       prepareCutaways(root);
       const layer = batched ? bakeStatic(root) : null;
-      layer?.show("block");
+      layer?.show();
       try {
         const reveal = new PlayerOcclusion(root).update(player, camera, 0.1, true);
         expect(reveal).toBe(scenario.hidden ? 1 : 0);
@@ -169,7 +169,7 @@ test("large indexed batches retain exact cutaway verdicts across triangle ranges
   const expected = points.map((at) => new PlayerOcclusion(root).update(at, camera, 0.1, true));
   root.userData.rigid = true;
   const layer = bakeStatic(root)!;
-  layer.show("smooth");
+  layer.show();
   try {
     expect(points.map((at) => new PlayerOcclusion(root).update(at, camera, 0.1, true))).toEqual(expected);
     root.position.x = 20;

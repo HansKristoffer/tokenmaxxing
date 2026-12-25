@@ -9,7 +9,7 @@
  */
 import { compact } from "../format.ts";
 import { BACKSTAB, damageOf, GUNS, type Gun, type GunId } from "./guns.ts";
-import type { Ray } from "./rays.ts";
+import { castPost, type Ray } from "./rays.ts";
 
 /** From somebody opening the gate until it comes out. */
 export const BREAKOUT_LOBBY_MS = 15_000;
@@ -183,30 +183,31 @@ export function castFoe(
   limit: number,
 ): { at: number; head: boolean } | null {
   let best: { at: number; head: boolean } | null = null;
-  const [ox, oz] = [ray.x - foe.x, ray.z - foe.z];
-  const a = ray.dx * ray.dx + ray.dz * ray.dz;
-  const b = ox * ray.dx + oz * ray.dz;
   for (const { r, y0, y1, head } of shapeOf(foe.kind).posts) {
-    const within = best?.at ?? limit;
-    const c = ox * ox + oz * oz - r * r;
-    if (a > 1e-12) {
-      const root = b * b - a * c;
-      if (root < 0) continue;
-      const t = (-b - Math.sqrt(root)) / a;
-      const y = ray.y + ray.dy * t;
-      if (t > 0 && t < within && y >= y0 && y <= y1) {
-        best = { at: t, head };
-        continue;
-      }
-    }
-    // Down onto the top of it, or up from below.
-    if (ray.dy === 0) continue;
-    const t = ((ray.dy < 0 ? y1 : y0) - ray.y) / ray.dy;
-    if (t <= 0 || t >= within) continue;
-    const [px, pz] = [ox + ray.dx * t, oz + ray.dz * t];
-    if (px * px + pz * pz <= r * r) best = { at: t, head };
+    const at = castPost(ray, foe.x, foe.z, r, y0, y1, best?.at ?? limit);
+    if (at !== null) best = { at, head };
   }
   return best;
+}
+
+/** Whether a ray starts within the foe's trunk. */
+function isInside(ray: Ray, foe: { kind: FoeKind; x: number; z: number }): boolean {
+  const trunk = shapeOf(foe.kind).posts[0]!;
+  return Math.hypot(ray.x - foe.x, ray.z - foe.z) < trunk.r && ray.y >= trunk.y0 && ray.y <= trunk.y1;
+}
+
+/**
+ * Where a shot along `ray` hits a foe standing at (x, z), within `limit`: the server's word and the shooter's own
+ * picture of it. Nothing hits one that is down or going in at its gate.
+ */
+export function shootFoe(
+  ray: Ray,
+  foe: { kind: FoeKind; act: FoeAct; x: number; z: number },
+  limit: number,
+): { at: number; head: boolean } | null {
+  if (foe.act === "fall" || foe.act === "home") return null;
+  // From inside it (nothing keeps one out) there is no missing it.
+  return isInside(ray, foe) ? { at: 0, head: false } : castFoe(ray, foe, limit);
 }
 
 // MARK: Over the line
@@ -261,8 +262,6 @@ export interface Breakout {
   emoji: string;
   /** What the raid had taken off it before it came out, 0 to `SOFTEN_MOST`. */
   softened: number;
-  /** All the health it could have had; it came out with `1 - softened` of it. */
-  hp: number;
   startsAt: number;
   /** `on`: when it has had enough. `over`: when everyone is back to the usual. */
   endsAt: number;
@@ -285,7 +284,6 @@ export type BossTally = { id: number; damage: number }[];
 export interface BreakoutNews {
   phase: Breakout["phase"];
   by: string;
-  boss: string;
   name: string;
   emoji: string;
   startsAt: number;

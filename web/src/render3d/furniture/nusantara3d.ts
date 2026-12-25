@@ -7,6 +7,7 @@
  */
 import * as THREE from "three";
 import { canvasTexture, glass, Model, painted, ticks, toon } from "../kit/kit.ts";
+import type { Asset } from "./furniture.ts";
 
 const TEAK = "#8a5a2b";
 const TEAK_DARK = "#5a3a1c";
@@ -26,7 +27,7 @@ const BAMBOO = "#d2b55a";
 const BAMBOO_DARK = "#a8873a";
 
 /** A flat shape (a sail, a pennant) extruded a little, in `color`, standing in the x-y plane. */
-function cutout(
+export function cutout(
   m: Model,
   pts: [number, number][],
   depth: number,
@@ -579,17 +580,11 @@ const pinisi = (): Model => {
   return m;
 };
 
-export const NUSANTARA_ASSETS: readonly {
-  id: string;
-  name: string;
-  w: number;
-  d: number;
-  build: () => Model;
-}[] = [
-  { id: "nus-batik-hanging", name: "Batik hanging", w: 2, d: 1, build: batikHanging },
-  { id: "nus-sawah-rug", name: "Sawah rug", w: 2, d: 1, build: sawahRug },
-  { id: "nus-warung-stool", name: "Warung stool", w: 1, d: 1, build: warungStool },
-  { id: "nus-angkringan-cart", name: "Angkringan cart", w: 2, d: 1, build: angkringanCart },
-  { id: "nus-bonang-rack", name: "Bonang rack", w: 2, d: 1, build: bonangRack },
-  { id: "nus-pinisi", name: "Pinisi on the stand", w: 3, d: 1, build: pinisi },
+export const NUSANTARA_ASSETS: readonly Asset[] = [
+  { id: "nus-batik-hanging", w: 2, d: 1, build: batikHanging },
+  { id: "nus-sawah-rug", w: 2, d: 1, build: sawahRug },
+  { id: "nus-warung-stool", w: 1, d: 1, build: warungStool },
+  { id: "nus-angkringan-cart", w: 2, d: 1, build: angkringanCart },
+  { id: "nus-bonang-rack", w: 2, d: 1, build: bonangRack },
+  { id: "nus-pinisi", w: 3, d: 1, build: pinisi },
 ];

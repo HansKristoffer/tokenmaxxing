@@ -106,7 +106,7 @@ export const REMARK_GAP_MS = 30_000;
 /** Whether he may speak up again at `now`, given when he last did. */
 export const mayRemark = (last: number, now: number): boolean => now - last >= REMARK_GAP_MS;
 
-/** His one-liner for a fresh award: a gold or diamond badge tier, or a level milestone. Null if unknown. */
+/** His one-liner for a fresh award: a badge tier in gold or better, or a level milestone. Null if unknown. */
 export function awardRemark(name: string, badge: string, tier: number): string | null {
   if (badge === "level") return `${name} just hit level ${tier}. Drinks are on the house. Not really.`;
   const def = BADGES.find((b) => b.id === badge);

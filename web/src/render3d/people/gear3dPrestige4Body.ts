@@ -4,11 +4,10 @@
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type BodyCtx, grid, marks, px, roll, tails } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { place, U, Vx, vpart } from "./voxgear.ts";
+import { mergeParts, place, U, Vx, vpart } from "./voxgear.ts";
 
 const IVORY = "#f5e6b8";
 const IVORY_DARK = "#cdb98a";
@@ -75,7 +74,6 @@ const arms = (c: BodyCtx, build: (v: Vx, side: 1 | -1) => void) =>
     build(new Vx(vpart(arm)), i ? 1 : -1);
   });
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Worldbuilder regalia: an ivory coat with a blueprint drawn over it (a drafted circle and dimension line on the
   // chest, a floor plan on the back), a gold gear turning over the heart, gold collar, pauldrons with fringe, cuffs
@@ -140,8 +138,8 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     gv.b(-0.35, -0.35, 0.6, 0.7, 0.7, 0.2, lit(GLOW));
     // And a glint that crosses the coat, drawn like a pen stroke.
     const glint = v.b(-3, 6.8, 2.1, 0.7, 0.7, 0.2, lit("#ffffff"));
-    c.tick((t, walking) => {
-      gear.rotation.z = -t * (walking ? 1.4 : 0.5);
+    c.tick((t, _walking, walked) => {
+      gear.rotation.z = -(t * 0.5 + walked * 0.9);
       // One pass across the coat every few seconds; the glint swells to the middle of its run and fades at each end.
       const k = (t * 0.3) % 1;
       glint.position.set((-3 + k * 6) * U, (6.8 - k * 4.5) * U, 2.3 * U);
@@ -223,10 +221,8 @@ function wing(side: 1 | -1): Wing {
       new THREE.BoxGeometry(size * U, size * U, depth * U).translate(x * side * U, y * U, z * U),
     );
   const merge = (parts: THREE.BufferGeometry[]) => {
-    // Every part is a non-indexed box, so their attributes match and the merge cannot come back null.
-    const g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
+    const g = mergeParts(parts);
     g.userData.shared = true;
-    for (const p of parts) p.dispose();
     return g;
   };
   // The membrane: a flat fan from the root out to each spar's tip, a hair behind the lattice.
@@ -248,12 +244,10 @@ function wing(side: 1 | -1): Wing {
   return made;
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Lattice wings: two wings of gold spars and ivory struts with glowing joints and ruler ticks, a pale membrane
   // behind the lattice, a gold harness over the shoulder blades. They beat slowly when still and quicker as they
   // walk, and a spark runs out along one spar now and then.
-  // Lattice wings
   "back.703": (b, tick) => {
     const v = new Vx(b);
     // The harness: a gold plate between the shoulder blades and a hub for each wing.

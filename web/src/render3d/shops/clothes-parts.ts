@@ -4,31 +4,15 @@
  */
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
-import { canvasTexture, glow, Model, painted } from "../kit/kit.ts";
-import { isLocked, metaOf, type ShopItem } from "./clothes-items.ts";
+import { canvasTexture, glow, Model, painted, wrapText } from "../kit/kit.ts";
+import { isLocked, metaOf } from "./clothes-items.ts";
+import type { ShopItem } from "./types.ts";
 
 export const INK = "#2a2230";
 export const GOLD = "#f5c842";
 export const PLUM = "#6b3f6e";
 export const PINK = "#e8789a";
 export const CREAM = "#fbf4ea";
-
-/** Word-wraps `text` to `max` pixels. Two lines at most: `priceTag` has room for two under the rarity bar. */
-const fit = (ctx: CanvasRenderingContext2D, text: string, max: number): string[] => {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > max && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  return lines.slice(0, 2);
-};
 
 /** A padlock glyph drawn on the canvas: a shackle over a body, with a keyhole in INK. */
 function lockGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string): void {
@@ -72,7 +56,8 @@ export function priceTag(item: ShopItem, w = 0.8, h = 0.3): Model {
       ctx.fillStyle = INK;
       ctx.textBaseline = "middle";
       ctx.font = `800 ${Math.round(ch * 0.2)}px system-ui, sans-serif`;
-      const lines = fit(ctx, item.name, cw - 12);
+      // There is room for two lines under the rarity bar.
+      const lines = wrapText(ctx, item.name, cw - 12).slice(0, 2);
       for (const [index, line] of lines.entries()) ctx.fillText(line, 6, ch * (0.36 + index * 0.19), cw - 10);
 
       const y = ch * 0.8;

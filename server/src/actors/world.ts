@@ -6,6 +6,7 @@ import {
   BURN_FRESH_MS,
   type Burn,
   COP,
+  COP_CHASE_MS,
   chargeOf,
   pullOverLine,
   speeder,
@@ -85,7 +86,13 @@ import {
   withPieces,
 } from "@tokenmaxxing/core/office.ts";
 import { isPetAct, PET_COOLDOWN_MS, type PetAct } from "@tokenmaxxing/core/pets.ts";
-import { type Outage, onBlanket, PICNIC_SEATS, sameOutage } from "@tokenmaxxing/core/picnic.ts";
+import {
+  type Outage,
+  onBlanket,
+  PICNIC_NOTICE,
+  PICNIC_SEATS,
+  sameOutage,
+} from "@tokenmaxxing/core/picnic.ts";
 import {
   type Action,
   act,
@@ -109,6 +116,7 @@ import {
   colorOf,
   nextPhase,
   RESULT_MS,
+  ROULETTE_HISTORY,
   type RouletteOutcome,
   type RoulettePhase,
   type RouletteSeat,
@@ -210,6 +218,7 @@ import { readLeader, STATUE_EVERY_MS, STATUE_RETRY_MS } from "../statue.ts";
 import { counts, TavernClock } from "../tavern-clock.ts";
 import type { Whack } from "../town/fastelavn.ts";
 import { trickOrTreatOn } from "../town/halloween.ts";
+import type { OpenOffice } from "../town/offices.ts";
 import { parseChatText } from "../validate.ts";
 import {
   fetchPollen,
@@ -230,6 +239,7 @@ import {
   type ConnParams,
   callerFrom,
   callerOf,
+  limit,
   Memo,
   main,
   requireInternal,
@@ -273,11 +283,10 @@ interface WorldState {
   companies: Record<string, CompanyInfo>;
   /** Games on show in town. */
   games: Record<string, WorldGame>;
-  /** Whether each office is open, by owner: `town`'s, sent on wake (`seed`). No entry is open: `officeOf`. */
+  /** Each office's decor and size, by owner: `town`'s, sent on wake (`seed`). No entry is a plain one: `officeOf`. */
   offices: Record<string, Office>;
   /**
-   * Each office owner's door slot in their company's building (`assignSlots`), by user id. A world from
-   * before slots had none, and its first rebuild packed them by id, which is where every door stood.
+   * Each office owner's door slot in their company's building (`assignSlots`), by user id.
    */
   doorSlots: Record<string, { company: number; slot: number }>;
   /**
@@ -338,8 +347,6 @@ const WATCH_EVERY = 50; // ticks
 /** At the watch party, a bot in the crowd says something this often, and hops for joy about once in this many steps. */
 const CHEER_EVERY_MS: [number, number] = [10_000, 25_000];
 const HOP_ONE_IN = 25;
-const PICNIC_BADGE =
-  "🧺 I was there. The outage picnic is on your card now, and 🌱 Touched grass is in your bag for your office.";
 /** At most this many drops on one room's floor (an office holds `OFFICE_PIECES`). */
 const DROPS_PER_ROOM = 30;
 const REST_CHECK_EVERY = 10; // ticks
@@ -399,7 +406,6 @@ const view = (p: WorldPlayer, online: boolean): PlayerView => ({
   look: p.look,
   level: p.level,
   companyId: p.companyId,
-  todayTokens: p.todayTokens,
   ...(p.prestige && p.prestige.rank > 0 ? { prestige: p.prestige } : {}),
   liveAgents: p.liveAgents,
   online: online || isBot(p.id),
@@ -431,7 +437,6 @@ const pos = (p: WorldPlayer): PlayerPos => [p.id, p.x, p.y, p.facing, p.state];
 /** The world's memory (`c.vars`); its type is `Vars`. */
 async function makeVars(d: TxSql) {
   const kept = await Kept.load<WorldState>(d, ["players"], freshWorld);
-  kept.trackDirty("players");
   const state = kept.value as Partial<WorldState>;
   for (const [key, value] of Object.entries(freshWorld())) (state as Record<string, unknown>)[key] ??= value;
   return {
@@ -458,9 +463,8 @@ async function makeVars(d: TxSql) {
     /** Players indexed by room, so room queries and snapshots never scan every registered player. */
     playersByRoom: new Map<RoomId, Set<WorldPlayer>>(),
     playerRoom: new Map<number, RoomId>(),
-    /** Cached town house views; reused across snapshots until `housesRev` advances. */
-    cachedHouses: null as { rev: number; inside: Houses; lights: number[] } | null,
-    housesRev: 1,
+    /** Cached town house views; reused across snapshots until `markHousesStale`. */
+    cachedHouses: null as { inside: Houses; lights: number[] } | null,
     /** Room just returned by `join()` for a single-tab player, so `flush()` skips a duplicate snapshot. */
     joinedRoom: new Map<number, RoomId>(),
     /** Players that moved or changed room since the last tick. */
@@ -475,20 +479,11 @@ async function makeVars(d: TxSql) {
      * it: kept, it would be a write on every step.
      */
     lastInput: new Map<number, number>(),
-    /** When each player last jumped. */
-    jumps: new Map<number, number>(),
-    /** When each player last did each thing with their pet (`petPlay`), so a held button can't flood the room. */
-    petPlays: new Map<number, Partial<Record<PetAct, number>>>(),
-    /** When each player last tossed a coin in the fountain, so a held key can't flood the ledger. */
-    tosses: new Map<number, number>(),
+    /** When each player last did each thing that has a cooldown (`tooSoon`), so a held key can't flood anyone. */
+    lastDid: new Map<number, Partial<Record<Deed, number>>>(),
     fishing: new Map<number, FishingCast>(),
-    fishingStarts: new Map<number, number>(),
-    /** When each player last whacked the fastelavn barrel, and the barrel as `town` last said (null off the day). */
-    whacks: new Map<number, number>(),
-    /** When each player last knocked on a Halloween door, so a held key can't flood `town`. */
-    knocks: new Map<number, number>(),
+    /** The fastelavn barrel as `town` last said (null off the day). */
     barrel: null as Barrel | null,
-    barrelAt: 0,
     chat: new RateLimiter(CHAT_PER_MIN, 60_000),
     /** Each room's recent chat, once a snapshot has asked for it (`chatOf`). */
     chatLines: new Memo<RoomId, ChatLine[]>(),
@@ -510,16 +505,13 @@ async function makeVars(d: TxSql) {
     bots: new Map<number, BotRun>(),
     /** The outage picnic: one status check for everyone (`picnic.ts`), kept when a check fails. */
     outage: null as Outage | null,
-    outageAt: 0,
     /** New models from OpenRouter's list (`launch.ts`): one read for everyone, kept when a read fails. */
     launches: [] as Launch[],
-    launchesAt: 0,
     /** Every pool model seen in that list (`graveyard.ts`, kept in SQLite), and the stones it shows. */
     plots: [] as Plot[],
     graves: [] as Stone[],
     /** The keynote watch parties (`keynote.ts`): `town`'s schedule, still to come or on, soonest first. */
     keynotes: [] as Keynote[],
-    keynotesAt: 0,
     /** Counts `town`'s pushes, so a poll that was asked before the latest push can't put back the list it replaced. */
     keynotesPushed: 0,
     /** Badges for a keynote asked of `town` already (`keynoteId:userId`), so being there costs one call. */
@@ -530,23 +522,19 @@ async function makeVars(d: TxSql) {
     /** Visits already sent to `town` today (`countVisit`), so a door in and out costs one write. */
     visited: { day: "", keys: new Set<string>() },
     /** The sky: one fetch for everyone (`weather.ts`), kept when a fetch fails. */
-    weather: initialWeather() as Weather,
-    weatherAt: 0,
-    pollenAt: 0,
+    weather: initialWeather(),
     /** The power grid: one read for everyone (`grid.ts`), kept when a read fails. */
     grid: initialGrid() as GridState,
-    gridAt: 0,
     /** Green hours `town` has been told about, so each is sent until it lands, then not again. */
     greenSent: new Set<number>(),
-    /** When the GitHub stars are read next (`github-stars.ts`): one read for everyone. */
-    starsAt: 0,
+    /** When each of `FEEDS` is read next; one that isn't here yet is due. */
+    due: {} as Partial<Record<keyof typeof FEEDS, number>>,
     /** Minutes in the Tavern since the last flush (`tavernBeat`). */
     tavern: new TavernClock(),
     /** When the barkeep last mentioned an award. */
     remarkAt: 0,
-    /** The Tavern's jukebox (`core/jukebox.ts`), and when each player last started a track. In memory only. */
+    /** The Tavern's jukebox (`core/jukebox.ts`). In memory only. */
     jukebox: null as Jukebox,
-    jukeStarts: new Map<number, number>(),
     /** The last jukebox state sent to the room, to send again only when it changes. */
     jukeKey: "",
     /**
@@ -560,6 +548,8 @@ async function makeVars(d: TxSql) {
     pokerHole: new Map<number, string>(),
     pokerBusy: new Set<number>(),
     pokerFlushing: false,
+    /** After a failed settle: not again before this. */
+    pokerRetryAt: 0,
     pokerActs: new RateLimiter(POKER_PER_MIN, 60_000),
     /** The net cafe's roulette table: who holds a spot, the last spin, the recent pockets. In memory only. */
     roulette: newRoulette(),
@@ -590,22 +580,16 @@ export const world = actor({
       client: () => c.client(),
       broadcast: (name: string, ...args: unknown[]) => c.broadcast(name, ...args),
     };
-    // Every floor, and every office's lock, are `town`'s: the world only keeps them in memory.
+    // Every floor, and every office's decor and size, are `town`'s: the world only keeps them in memory.
     // ponytail: `seed` sends everyone every time, for the floors; split it if that gets big.
     const seed = await main(c.client()).town.seed();
     // First start (or a wiped world): everyone too, put to bed.
     if (!v.state.seeded) {
-      for (const co of seed.companies) v.state.companies[co.id] = co;
       for (const p of seed.players) upsert(v.state, p, v);
       v.state.seeded = true;
     }
-    // Where each company stands is `town`'s too: a release that moves the houses moves them there (`movePlots`).
-    const sites = new Map(seed.companies.map((co) => [String(co.id), co.plot]));
-    for (const [id, co] of Object.entries(v.state.companies)) {
-      const site = sites.get(id);
-      if (site === undefined) delete v.state.companies[id];
-      else co.plot = site;
-    }
+    // The companies are `town`'s whole: where each stands (`movePlots`), and what its people used by now.
+    v.state.companies = Object.fromEntries(seed.companies.map((co) => [co.id, co]));
     v.state.offices = seed.offices;
     v.plots = await loadPlots(c.db);
     v.graves = stonesOf(v.plots);
@@ -620,9 +604,8 @@ export const world = actor({
     for (const id of Object.keys(v.state.companies)) buildHq(v.state, Number(id));
     // Tidying and building move people without the index: it's made again from where they are now.
     rebuildPlayerIndex(v);
-    rebuildTabIndex(v);
     watchOffline(v, Date.now());
-    v.kept?.markAllDirty("players");
+    v.kept.markAllDirty("players");
     // `seed` is every floor: what was here before sleeping (a drop whose call failed, say) goes.
     for (const room of DROPS.keys()) setDrops(room, []);
     for (const d of seed.drops) lay(ctx, d);
@@ -658,26 +641,11 @@ export const world = actor({
           talkBots(ctx, now);
           cheerBots(ctx, now);
         }
-        if (now >= v.outageAt) {
-          v.outageAt = now + OUTAGE_EVERY_MS;
-          void refreshOutage(ctx, now);
-        }
-        if (now >= v.launchesAt) {
-          v.launchesAt = now + LAUNCHES_EVERY_MS;
-          void refreshLaunches(ctx, now).catch((err) => console.warn(`[launch] refresh: ${String(err)}`));
-        }
+        readFeeds(ctx, now);
         // When it's due (kept, so a restart doesn't read it again), and once at a time.
         if (now >= v.state.statue.nextAt) {
           v.state.statue = { ...v.state.statue, nextAt: now + STATUE_RETRY_MS };
           void refreshStatue(ctx, now);
-        }
-        if (now >= v.keynotesAt) {
-          v.keynotesAt = now + KEYNOTES_EVERY_MS;
-          void refreshKeynotes(ctx);
-        }
-        if (now >= v.barrelAt) {
-          v.barrelAt = now + BARREL_EVERY_MS;
-          void refreshBarrel(ctx, now);
         }
         if (n % WATCH_EVERY === 0) watchBeat(ctx, now);
         copBeat(ctx, now);
@@ -685,22 +653,6 @@ export const world = actor({
         jukeboxBeat(ctx, now);
         pokerBeat(ctx, now);
         rouletteBeat(ctx, now);
-        if (now >= v.weatherAt) {
-          v.weatherAt = now + WEATHER_EVERY_MS;
-          void refreshWeather(ctx);
-        }
-        if (now >= v.pollenAt) {
-          v.pollenAt = now + POLLEN_EVERY_MS;
-          void refreshPollen(ctx);
-        }
-        if (now >= v.gridAt) {
-          v.gridAt = now + GRID_EVERY_MS;
-          void refreshGrid(ctx, now);
-        }
-        if (now >= v.starsAt) {
-          v.starsAt = now + STARS_EVERY_MS;
-          void refreshStars(ctx, now);
-        }
         flush(ctx);
         if (n % SAVE_EVERY === 0)
           void v.kept.save().catch((err) => console.warn(`[world] save: ${String(err)}`));
@@ -883,8 +835,7 @@ export const world = actor({
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const p = v.state.players[userId];
       const now = Date.now();
-      if (p?.state !== "idle" || now - (v.jumps.get(userId) ?? 0) < JUMP_MS) return;
-      v.jumps.set(userId, now);
+      if (p?.state !== "idle" || tooSoon(v, userId, "jump", JUMP_MS, now)) return;
       const ctx = { vars: v };
       touch(ctx, p, now);
       sendToRoom(ctx, p.room, "jump", userId);
@@ -903,9 +854,8 @@ export const world = actor({
       // In their own office the pet is curled up in its bed (drawn on the client): let it sleep.
       if (ownerOfOffice(p.room) === userId) return "Your pet is asleep in its bed.";
       const now = Date.now();
-      const last = c.vars.petPlays.get(userId) ?? {};
-      if (now - (last[what] ?? 0) < PET_COOLDOWN_MS[what]) return "Give your pet a moment.";
-      c.vars.petPlays.set(userId, { ...last, [what]: now });
+      if (tooSoon(c.vars, userId, `pet:${what}`, PET_COOLDOWN_MS[what], now))
+        return "Give your pet a moment.";
       touch(c, p, now);
       if (what === "treat") {
         try {
@@ -932,8 +882,7 @@ export const world = actor({
       const p = c.vars.state.players[userId];
       if (!p) return;
       const now = Date.now();
-      if (!c.vars.dances.take(String(userId), now))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(c.vars.dances, userId, "Slow down a little.", now);
       touch(c, p, now);
       if (index === 0) {
         if (stopDance(p)) {
@@ -982,13 +931,16 @@ export const world = actor({
         void main(c.client())
           .town.picnicked(userId, outage.since)
           .then((fresh) => {
-            if (fresh) c.conn.send("notice", { text: PICNIC_BADGE } satisfies Notice);
+            if (fresh) c.conn.send("notice", { text: PICNIC_NOTICE } satisfies Notice);
           })
           .catch((err) => console.warn(`[picnic] ${userId}: ${String(err)}`));
       return correction(p);
     },
 
-    /** E while facing the fountain in the town square or the tip jar on the Tavern's bar: a coin in (1 coin out of the wallet, `town.toss`). */
+    /**
+     * E while facing the fountain in the town square or the tip jar on the Tavern's bar: a coin in (1 coin out of the
+     * wallet, `town.toss`). `tossed` says it went in, for the client to show it.
+     */
     toss: async (c, facing: unknown): Promise<StepResult> => {
       const p = free(c);
       if (p?.room !== "town" && p?.room !== "inn") return null;
@@ -996,17 +948,20 @@ export const world = actor({
       const ahead = tileAhead(p, facing);
       if (mapOf(p.room).kind(ahead.x, ahead.y).tosses !== true) return null;
       const now = Date.now();
-      if (now - (c.vars.tosses.get(p.id) ?? 0) < TOSS_MS) return { notice: "⛲ One coin at a time." };
-      c.vars.tosses.set(p.id, now);
+      const jar = p.room === "inn";
+      const at = jar ? "🪙" : "⛲";
+      if (tooSoon(c.vars, p.id, "toss", TOSS_MS, now)) return { notice: `${at} One coin at a time.` };
       try {
         await main(c.client()).town.toss(p.id);
       } catch (err) {
         if ((err as { code?: string }).code === "too_poor")
-          return { notice: "⛲ Not a coin to spare right now." };
+          return { notice: `${at} Not a coin to spare right now.` };
         console.warn(`[toss] ${p.id}: ${String(err)}`);
         return { notice: "That didn't work. Try again." };
       }
-      return { notice: "⛲ Plink. You toss a coin in and wish for a green CI." };
+      return jar
+        ? { notice: "🪙 Clink. A coin in the tip jar. The barkeep nods.", tossed: true }
+        : { notice: "⛲ Plink. You toss a coin in and wish for a green CI.", tossed: true };
     },
 
     /**
@@ -1020,8 +975,7 @@ export const world = actor({
       touch(c, p, now);
       const ahead = tileAhead(p, facing);
       if (!isBarrel(ahead.x, ahead.y, now)) return null;
-      if (now - (c.vars.whacks.get(p.id) ?? 0) < WHACK_MS) return null;
-      c.vars.whacks.set(p.id, now);
+      if (tooSoon(c.vars, p.id, "whack", WHACK_MS, now)) return null;
       let r: Whack;
       try {
         r = await main(c.client()).town.whack(p.id);
@@ -1064,8 +1018,7 @@ export const world = actor({
       if (!step) return null;
       if (!trickOrTreatOn(now))
         return { notice: "🎃 Nobody answers. Trick-or-treat is on the 30th and 31st of October." };
-      if (now - (c.vars.knocks.get(p.id) ?? 0) < KNOCK_MS) return null;
-      c.vars.knocks.set(p.id, now);
+      if (tooSoon(c.vars, p.id, "knock", KNOCK_MS, now)) return null;
       let r: Knock;
       try {
         r = await main(c.client()).town.knock(
@@ -1112,14 +1065,17 @@ export const world = actor({
       touch(c, p, now);
       if (isFacing(facing)) p.facing = facing;
       if (!facesCart(p.x, p.y, p.facing)) return null;
-      if (!cartOpen(now)) return { notice: "🌭 Lukket. The pølsevogn opens 11:00 to 14:00." };
+      if (!cartOpen(now))
+        return {
+          notice: `🌭 Lukket. The pølsevogn opens ${POLSE.opens / 60}:00 to ${POLSE.closes / 60}:00.`,
+        };
       if (hasPolse(p.polseUntil ?? 0, now)) return { notice: "🌭 You're still full from the last one." };
       p.polseUntil = now + POLSE.ms;
       changed(c, p, c.vars.online.has(p.id));
       return { notice: `🌭 One rød pølse, med det hele. You walk quicker for ${POLSE.ms / 60_000} minutes.` };
     },
 
-    /** E on the Tavern's tap, or ordered at its bar: the day's special, free, and a glow or a jitter for 15 minutes. */
+    /** E on the Tavern's tap, or ordered at its bar: the day's special, free, and a glow or a jitter for `SPECIAL.ms`. */
     tavern: (c, facing: unknown): StepResult => {
       const p = free(c);
       if (p?.room !== "inn") return null;
@@ -1148,14 +1104,13 @@ export const world = actor({
       const now = Date.now();
       const pending = c.vars.fishing.get(p.id);
       if (pending && now < pending.endsAt) return { ok: true, cast: pending, now };
-      if (now - (c.vars.fishingStarts.get(p.id) ?? 0) < CAST_COOLDOWN_MS)
+      if (tooSoon(c.vars, p.id, "cast", CAST_COOLDOWN_MS, now))
         return { ok: false, message: "Give the pond a moment before casting again." };
       touch(c, p, now);
       p.facing = facing;
       c.vars.dirty.add(p.id);
       const cast = newCast(p.x, p.y, water, now);
       c.vars.fishing.set(p.id, cast);
-      c.vars.fishingStarts.set(p.id, now);
       p.angling = { waterX: cast.waterX, waterY: cast.waterY, biteAt: cast.biteAt, endsAt: cast.endsAt };
       p.landing = null;
       sendInfo(c, p, info(p, true));
@@ -1215,14 +1170,15 @@ export const world = actor({
       if (p?.room !== "inn") return "The jukebox is in the Tavern.";
       const now = Date.now();
       touch(c, p, now);
-      const r = start(c.vars.jukebox, String(track), p.id, c.vars.jukeStarts.get(p.id), now);
+      const last = lastDidOf(c.vars, p.id);
+      const r = start(c.vars.jukebox, String(track), p.id, last.track, now);
       if (!r.ok) {
         if (r.why === "busy") return "Something is already playing.";
         if (r.why === "cooldown") return "Give someone else a turn. One track a minute.";
         return "That track isn't on the jukebox.";
       }
       c.vars.jukebox = r.jukebox;
-      c.vars.jukeStarts.set(p.id, now);
+      last.track = now;
       sendJukebox(c, now);
       return null;
     },
@@ -1234,7 +1190,7 @@ export const world = actor({
       const now = Date.now();
       touch(c, p, now);
       if (!c.vars.jukebox) return "Nothing is playing.";
-      c.vars.jukebox = voteSkip(c.vars.jukebox, p.id, inTavern(c));
+      c.vars.jukebox = voteSkip(c.vars.jukebox, p.id, onlineIn(c.vars, "inn"));
       jukeboxBeat(c, now);
       return null;
     },
@@ -1305,6 +1261,7 @@ export const world = actor({
       touch(c, p, Date.now());
       const r = c.vars.roulette;
       if (r.seats.some((s) => s.userId === p.id)) return { notice: "You're at the table already." };
+      if (pokerSeated(c, p.id)) return { notice: "🃏 Leave the poker table first." };
       const spots = rouletteSpots();
       const spot = spots.findIndex((_, i) => !rouletteTaken(c, p, i));
       toNetCafe(c, p);
@@ -1331,7 +1288,8 @@ export const world = actor({
       if (!c.vars.rouletteActs.take(String(p.id), Date.now())) return { notice: "Easy. One move at a time." };
       if (r.phase !== "betting" || r.busy || Date.now() >= r.phaseEndsAt)
         return { notice: "Bets are closed." };
-      if (r.betting.has(p.id)) return { notice: "One moment." };
+      // A refund on its way would take back what they put down now.
+      if (r.betting.has(p.id) || r.refunds.some((f) => f.userId === p.id)) return { notice: "One moment." };
       const round = r.round;
       r.betting.add(p.id);
       try {
@@ -1339,10 +1297,7 @@ export const world = actor({
         if (r.players.get(p.id) === me && r.round === round) {
           me.bets = out.bets;
           sendRoulette(c);
-        } else
-          await main(c.client())
-            .town.rouletteRefund(p.id, round)
-            .catch((err) => console.warn(`[roulette] refund: ${String(err)}`));
+        } else r.refunds.push({ userId: p.id, round });
         return null;
       } catch (err) {
         const code = (err as { code?: unknown }).code;
@@ -1455,25 +1410,19 @@ export const world = actor({
         p.companyId !== null && (p.room === `hq:${p.companyId}` || p.room === `common:${p.companyId}`);
       if (!office && !building)
         return { notice: "Put things away in your own office or your company's building.", count: 0 };
-      const mine = dropsIn(p.room).filter(
+      // They may walk out while the pieces are written down: this room is still the one being cleared.
+      const { room } = p;
+      const mine = dropsIn(room).filter(
         (d) => pieceOfDrop(d) && (office ? d.co === undefined : d.co === p.companyId),
       );
       let count = 0;
       let failed = 0;
       for (const d of mine) {
         // Someone else may have taken or moved it while the last one was written down.
-        if (!dropsIn(p.room).some((o) => o.id === d.id)) continue;
-        lift(c, d);
-        const took = await main(c.client())
-          .town.pickUp(d.id, userId, d.room)
-          .catch((err) => {
-            console.warn(`[putAway] ${d.id}: ${String(err)}`);
-            return null;
-          });
-        if (took === null) {
-          lay(c, d);
-          failed++;
-        } else if (took) count++;
+        if (!dropsIn(room).some((o) => o.id === d.id)) continue;
+        const took = await pickUp(c, d, userId, "putAway");
+        if (took === null) failed++;
+        else if (took) count++;
       }
       return { notice: putAwayNotice(count, failed, office), count };
     },
@@ -1514,19 +1463,21 @@ export const world = actor({
         return { notice: "It doesn't fit there." };
       const { rot: _, ...rest } = d;
       const moved: Drop = { ...rest, x: x as number, y: y as number, ...(turned && { rot: turned }) };
-      setDrops(p.room, [...dropsIn(p.room).filter((o) => o.id !== d.id), moved]);
+      const { room } = d;
+      setDrops(room, [...dropsIn(room).filter((o) => o.id !== d.id), moved]);
       const wrote = await main(c.client())
         .town.moved(moved)
         .catch((err) => {
           console.warn(`[move] ${d.id}: ${String(err)}`);
           return false;
         });
+      // Taken or moved again meanwhile: that has told the room already.
+      const isThere = dropsIn(room).includes(moved);
       if (!wrote) {
-        setDrops(p.room, [...dropsIn(p.room).filter((o) => o.id !== d.id), d]);
-        sendToRoom(c, p.room, "drop", d);
+        if (isThere) lay(c, d);
         return { notice: "That didn't work. Try again." };
       }
-      sendToRoom(c, p.room, "drop", moved);
+      if (isThere) sendToRoom(c, room, "drop", moved);
       const still = moved.x === d.x && moved.y === d.y;
       const turnedOnly = turned !== was && (still || sideways(turned) !== sideways(was));
       return { notice: `${turnedOnly ? "Turned" : "Moved"} the ${dropName(moved)}.`, drop: moved };
@@ -1539,8 +1490,7 @@ export const world = actor({
       const text = parseChatText(rawText);
       if (!p || !text) return;
       const now = Date.now();
-      if (!v.chat.take(String(userId), now))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(v.chat, userId, "Slow down a little.", now);
       const ctx = { vars: v, db: c.db };
       touch(ctx, p, now);
       const line = await announce(ctx, p.room, text, userId, p.name);
@@ -1569,7 +1519,7 @@ export const world = actor({
           notice: owner?.id === p.id ? "You don't have an office yet." : "They don't have an office yet.",
         };
       touch(c, p, Date.now());
-      const arrived = enter(c, p, `office:${owner.id}`);
+      const arrived = enter(c, p, roomEntry(`office:${owner.id}`));
       countVisit(c, p);
       return arrived;
     },
@@ -1638,7 +1588,7 @@ export const world = actor({
       const p = free(c);
       if (!p) return null;
       touch(c, p, Date.now());
-      return enter(c, p, "dungeon");
+      return enter(c, p, roomEntry("dungeon"));
     },
 
     /**
@@ -1652,11 +1602,9 @@ export const world = actor({
       const to = room === "town" ? townSpawn() : roomEntry(room);
       if (!canReturn(c.vars.state, p, to)) return { notice: "You can't get in there." };
       touch(c, p, Date.now());
-      Object.assign(p, to, { state: "idle" });
-      syncPlayerRoom(c.vars, p);
-      c.vars.dirty.add(p.id);
+      const arrived = enter(c, p, to);
       countVisit(c, p);
-      return correction(p);
+      return arrived;
     },
 
     /** After a game: back to where you were before it. */
@@ -1687,7 +1635,10 @@ export const world = actor({
       const map = mapOf("town");
       const others = Object.values(games).map((g) => g.spot);
       const at = findSpot(map, from, w, h, others) ?? findSpot(map, TOWN_SPAWN, w, h, others);
-      if (!at) return;
+      if (!at) {
+        console.warn(`[world] no room in town for match ${id}`);
+        return;
+      }
       const spot: Spot = { ...at, w, h, kind };
       const seats = seatsFor(spot, players.length);
       games[id] = {
@@ -1794,6 +1745,7 @@ export const world = actor({
       const online = v.online.has(core.id);
       // Before `upsert` writes over it: every sync pushes, and most change nothing anyone sees.
       const shown = old && JSON.stringify(info(old, online));
+      const tokensBefore = old?.todayTokens;
       const p = upsert(v.state, core, v);
       v.kept.markDirty("players", p.id);
       const from = p.room;
@@ -1813,6 +1765,9 @@ export const world = actor({
       const next = info(p, online);
       const ctx = { vars: v, db: c.db };
       if (JSON.stringify(next) !== shown) sendInfo(ctx, p, next, from);
+      // More tokens show to nobody else, but `info` is what makes their own tabs read their stats again.
+      else if (p.todayTokens !== tokensBefore)
+        for (const t of v.tabsByUser.get(p.id) ?? []) t.conn.send("info", next);
       // A new name, level or look shows through the house's walls too.
       if (companyOfRoom(p.room) !== null) markHousesStale(v);
       const lifted: number[] = [];
@@ -1846,23 +1801,14 @@ export const world = actor({
       const p = v.state.players[userId];
       if (!p) return ids;
       sendToRoom(ctx, p.room, "moves", writeMoves({ room: p.room, join: [], m: [], leave: [userId] }));
+      rouletteLeave(ctx, userId);
+      // Before the player goes: it's their room that finds a tab in the index.
+      for (const [id, tab] of [...v.tabs]) if (tab.userId === userId) removeTab(v, id);
       unindexPlayer(v, p);
       delete v.state.players[userId];
       v.kept.markDirty("players", userId);
       markHousesStale(v);
-      for (const vars of [
-        v.online,
-        v.announced,
-        v.steps,
-        v.lastInput,
-        v.jumps,
-        v.petPlays,
-        v.tosses,
-        v.fishing,
-        v.fishingStarts,
-        v.whacks,
-        v.knocks,
-      ])
+      for (const vars of [v.online, v.announced, v.steps, v.lastInput, v.lastDid, v.fishing, v.joinedRoom])
         vars.delete(userId);
       for (const set of [v.dirty, v.hidden]) set.delete(userId);
       for (const [id, who] of v.callers) {
@@ -1881,9 +1827,14 @@ export const world = actor({
     setCompany: (c, company: CompanyInfo): number[] => {
       requireInternal(callerOf(c));
       const before = c.vars.state.companies[company.id];
-      // Every member's sync sends it: most often only its tokens today moved, or nothing did.
       if (before && JSON.stringify(before) === JSON.stringify(company)) return [];
       c.vars.state.companies[company.id] = company;
+      // Every member's sync sends it: most often only its tokens moved, which shows on the sign in town alone.
+      // Whoever comes into town later has it from the snapshot.
+      if (before && onlyTokensMoved(before, company)) {
+        sendToRoom(c, "town", "companyToday", { id: company.id, todayTokens: company.todayTokens });
+        return [];
+      }
       c.broadcast("companies", Object.values(c.vars.state.companies));
       // The town's map is its plots: only a new company or a moved one rebuilds it.
       if (before?.plot === company.plot) return [];
@@ -1917,29 +1868,17 @@ export const world = actor({
     openOffices: (c) => {
       const v = c.vars;
       requireInternal(callerFrom(v.callers, c.conn.id));
-      const out: {
-        id: number;
-        name: string;
-        level: number;
-        company: string;
-        tier: number;
-        inside: number;
-      }[] = [];
+      const out: OpenOffice[] = [];
       for (const key in v.state.players) {
         const p = v.state.players[key]!;
         if (!hasOffice(p)) continue;
-        const roomSet = v.playersByRoom.get(`office:${p.id}`);
-        let inside = 0;
-        if (roomSet) {
-          for (const o of roomSet) if (v.online.has(o.id)) inside++;
-        }
         out.push({
           id: p.id,
           name: p.name,
           level: p.level,
           company: v.state.companies[p.companyId!]?.name ?? "",
           tier: officeTier(p.level, officeOf(v.state, p.id).size),
-          inside,
+          inside: onlineIn(v, `office:${p.id}`).length,
         });
       }
       return out;
@@ -2051,7 +1990,7 @@ export const world = actor({
         piece &&
         !furnitureFits(
           p.room,
-          { id, item, room: p.room, x: onto.x, y: onto.y, by, at: 0 },
+          { id, item, room: p.room, x: onto.x, y: onto.y, by },
           piece,
           onto.x,
           onto.y,
@@ -2083,7 +2022,6 @@ export const world = actor({
         room: p.room,
         ...spot,
         by,
-        at: Date.now(),
         ...(co !== undefined && { co }),
         ...(rot && { rot }),
       };
@@ -2097,7 +2035,7 @@ export const world = actor({
       return c.vars.state.players[userId]?.room ?? null;
     },
 
-    /** From `town`: drops already on a floor (an office's desk and chair, at level 10). */
+    /** From `town`: drops already on a floor (an office's desk and chair, at `OFFICE_LEVEL`). */
     placeDrops: (c, drops: Drop[]): void => {
       requireInternal(callerOf(c));
       for (const d of drops) lay(c, d);
@@ -2121,7 +2059,14 @@ export const world = actor({
     },
 
     /** From `player` after an ingest: offline players work at their desk while agents run. */
-    activity: (c, userId: number, lastAt: number, liveAgents: number, burn = 0, hourTokens = 0): void => {
+    activity: (
+      c,
+      userId: number,
+      lastAt: number,
+      liveAgents: number,
+      burn: number,
+      hourTokens: number,
+    ): void => {
       const v = c.vars;
       requireInternal(callerFrom(v.callers, c.conn.id));
       const now = Date.now();
@@ -2152,6 +2097,24 @@ export const world = actor({
 
 // Plain functions over what the world keeps. The tick and the actions both use them.
 
+/** What a player can only do so often. */
+type Deed = "jump" | "toss" | "whack" | "knock" | "cast" | "track" | `pet:${PetAct}`;
+
+/** When `userId` last did each thing, to read and to write. */
+function lastDidOf(v: Pick<Vars, "lastDid">, userId: number): Partial<Record<Deed, number>> {
+  const last = v.lastDid.get(userId) ?? {};
+  v.lastDid.set(userId, last);
+  return last;
+}
+
+/** Whether `userId` did `deed` less than `ms` ago. If not, they do it now. */
+function tooSoon(v: Pick<Vars, "lastDid">, userId: number, deed: Deed, ms: number, now: number): boolean {
+  const last = lastDidOf(v, userId);
+  if (now - (last[deed] ?? 0) < ms) return true;
+  last[deed] = now;
+  return false;
+}
+
 /** Whether someone has an office: in a company, from `OFFICE_LEVEL`. */
 const hasOffice = (p: PlayerCore) => p.companyId !== null && p.level >= OFFICE_LEVEL;
 
@@ -2164,145 +2127,79 @@ type Broadcaster = Ctx & { broadcast(name: string, ...args: unknown[]): void };
 
 type IndexVars = Pick<Vars, "state" | "tabs" | "tabsByUser" | "tabsByRoom" | "playersByRoom" | "playerRoom">;
 
-function markHousesStale(v: Pick<Vars, "housesStale" | "housesRev">): void {
+function markHousesStale(v: Pick<Vars, "housesStale" | "cachedHouses">): void {
   v.housesStale = true;
-  v.housesRev++;
+  v.cachedHouses = null;
+}
+
+/** Puts `value` in the set at `key`. */
+function addTo<K, T>(sets: Map<K, Set<T>>, key: K, value: T): void {
+  const set = sets.get(key);
+  if (set) set.add(value);
+  else sets.set(key, new Set([value]));
+}
+
+/** Takes `value` out of the set at `key`; an empty set goes. */
+function dropFrom<K, T>(sets: Map<K, Set<T>>, key: K, value: T): void {
+  const set = sets.get(key);
+  if (set?.delete(value) && set.size === 0) sets.delete(key);
 }
 
 function rebuildPlayerIndex(v: IndexVars): void {
   v.playersByRoom.clear();
   v.playerRoom.clear();
-  const players = v.state.players;
-  for (const key in players) {
-    const p = players[key]!;
-    let set = v.playersByRoom.get(p.room);
-    if (!set) {
-      set = new Set();
-      v.playersByRoom.set(p.room, set);
-    }
-    set.add(p);
+  for (const p of Object.values(v.state.players)) {
+    addTo(v.playersByRoom, p.room, p);
     v.playerRoom.set(p.id, p.room);
-  }
-}
-
-function rebuildTabIndex(v: IndexVars): void {
-  v.tabsByUser.clear();
-  v.tabsByRoom.clear();
-  for (const tab of v.tabs.values()) indexTab(v, tab);
-}
-
-function indexTab(v: IndexVars, tab: Tab): void {
-  let byUser = v.tabsByUser.get(tab.userId);
-  if (!byUser) {
-    byUser = new Set();
-    v.tabsByUser.set(tab.userId, byUser);
-  }
-  byUser.add(tab);
-  const room = v.state.players[tab.userId]?.room;
-  if (room !== undefined) {
-    let byRoom = v.tabsByRoom.get(room);
-    if (!byRoom) {
-      byRoom = new Set();
-      v.tabsByRoom.set(room, byRoom);
-    }
-    byRoom.add(tab);
   }
 }
 
 function addTab(v: IndexVars, connId: string, tab: Tab): void {
   if (v.tabs.has(connId)) removeTab(v, connId);
   v.tabs.set(connId, tab);
-  indexTab(v, tab);
+  addTo(v.tabsByUser, tab.userId, tab);
+  const room = v.state.players[tab.userId]?.room;
+  if (room !== undefined) addTo(v.tabsByRoom, room, tab);
 }
 
 function removeTab(v: IndexVars, connId: string): Tab | undefined {
   const tab = v.tabs.get(connId);
   if (!tab) return undefined;
   v.tabs.delete(connId);
-  const byUser = v.tabsByUser.get(tab.userId);
-  if (byUser) {
-    byUser.delete(tab);
-    if (byUser.size === 0) v.tabsByUser.delete(tab.userId);
-  }
+  dropFrom(v.tabsByUser, tab.userId, tab);
   const room = v.playerRoom.get(tab.userId) ?? v.state.players[tab.userId]?.room;
-  if (room !== undefined) {
-    const byRoom = v.tabsByRoom.get(room);
-    if (byRoom) {
-      byRoom.delete(tab);
-      if (byRoom.size === 0) v.tabsByRoom.delete(room);
-    }
-  }
+  if (room !== undefined) dropFrom(v.tabsByRoom, room, tab);
   return tab;
 }
 
+/** Moves `p` and their tabs to the room they are in now. Whatever changes a player's room calls it in the same go. */
 function syncPlayerRoom(v: IndexVars, p: WorldPlayer): void {
   const prev = v.playerRoom.get(p.id);
   if (prev === p.room) return;
-  if (prev !== undefined) {
-    const oldSet = v.playersByRoom.get(prev);
-    if (oldSet) {
-      oldSet.delete(p);
-      if (oldSet.size === 0) v.playersByRoom.delete(prev);
-    }
-  }
-  let nextSet = v.playersByRoom.get(p.room);
-  if (!nextSet) {
-    nextSet = new Set();
-    v.playersByRoom.set(p.room, nextSet);
-  }
-  nextSet.add(p);
+  if (prev !== undefined) dropFrom(v.playersByRoom, prev, p);
+  addTo(v.playersByRoom, p.room, p);
   v.playerRoom.set(p.id, p.room);
-
-  const tabs = v.tabsByUser.get(p.id);
-  if (tabs && tabs.size > 0) {
-    if (prev !== undefined) {
-      const oldTabs = v.tabsByRoom.get(prev);
-      if (oldTabs) {
-        for (const t of tabs) oldTabs.delete(t);
-        if (oldTabs.size === 0) v.tabsByRoom.delete(prev);
-      }
-    }
-    let nextTabs = v.tabsByRoom.get(p.room);
-    if (!nextTabs) {
-      nextTabs = new Set();
-      v.tabsByRoom.set(p.room, nextTabs);
-    }
-    for (const t of tabs) nextTabs.add(t);
+  for (const t of v.tabsByUser.get(p.id) ?? []) {
+    if (prev !== undefined) dropFrom(v.tabsByRoom, prev, t);
+    addTo(v.tabsByRoom, p.room, t);
   }
 }
 
 function unindexPlayer(v: IndexVars, p: WorldPlayer): void {
   const prev = v.playerRoom.get(p.id);
-  if (prev !== undefined) {
-    const set = v.playersByRoom.get(prev);
-    if (set) {
-      set.delete(p);
-      if (set.size === 0) v.playersByRoom.delete(prev);
-    }
-    v.playerRoom.delete(p.id);
-  }
+  if (prev === undefined) return;
+  dropFrom(v.playersByRoom, prev, p);
+  v.playerRoom.delete(p.id);
 }
 
-function roomPlayers(v: IndexVars, room: RoomId): WorldPlayer[] {
-  const set = v.playersByRoom.get(room);
-  if (!set) return [];
-  const players = v.state.players;
-  const out: WorldPlayer[] = [];
-  for (const p of set) {
-    if (players[p.id] === p && p.room === room) out.push(p);
-  }
-  return out;
-}
+const roomPlayers = (v: IndexVars, room: RoomId): WorldPlayer[] => [...(v.playersByRoom.get(room) ?? [])];
 
-function roomHasPlayerAt(v: IndexVars, room: RoomId, x: number, y: number, exceptId?: number): boolean {
-  const set = v.playersByRoom.get(room);
-  if (!set) return false;
-  const players = v.state.players;
-  for (const o of set) {
-    if (o.id !== exceptId && players[o.id] === o && o.room === room && o.x === x && o.y === y) return true;
-  }
-  return false;
-}
+/** The ids of everyone online in `room`. */
+const onlineIn = (v: IndexVars & Pick<Vars, "online">, room: RoomId): number[] =>
+  roomPlayers(v, room).flatMap((p) => (v.online.has(p.id) ? [p.id] : []));
+
+const roomHasPlayerAt = (v: IndexVars, room: RoomId, x: number, y: number, exceptId?: number): boolean =>
+  roomPlayers(v, room).some((o) => o.id !== exceptId && o.x === x && o.y === y);
 
 /** Ticks in a minute, and in the five between flushes: the regulars' plaques (`TavernClock`). */
 const MINUTE_TICKS = 600;
@@ -2372,9 +2269,7 @@ function buildTown(s: WorldState, dirty?: Set<number>): void {
  * nobody else's moves.
  */
 function doorsOf(s: WorldState, companyId: number): Door[] {
-  const members = Object.values(s.players).filter(
-    (p) => p.companyId === companyId && p.level >= OFFICE_LEVEL,
-  );
+  const members = Object.values(s.players).filter((p) => p.companyId === companyId && hasOffice(p));
   const slots = s.doorSlots;
   const kept = new Map<number, number>();
   for (const [id, v] of Object.entries(slots)) {
@@ -2396,9 +2291,8 @@ function doorsOf(s: WorldState, companyId: number): Door[] {
   );
 }
 
-/** What puts a door in a building: their company and name, from level 10. */
-const doorKey = (p?: PlayerCore) =>
-  p && p.companyId !== null && p.level >= OFFICE_LEVEL ? `${p.companyId}:${p.name}` : "";
+/** What puts a door in a building: their company and name, from `OFFICE_LEVEL`. */
+const doorKey = (p?: PlayerCore) => (p && hasOffice(p) ? `${p.companyId}:${p.name}` : "");
 
 /**
  * Rebuilds a company's building for its doors (a closed company's goes). Like `buildTown`, anyone now
@@ -2454,7 +2348,7 @@ function rest(p: WorldPlayer, state: "away" | "working", v: IndexVars): void {
 
 /**
  * Whether `p` may go back to `to`: a tile you can stand or sit on (the map may have changed since), not
- * a house they've left, not an office that's closed to them or gone.
+ * a house they've left, not an office that's gone.
  */
 function canReturn(s: WorldState, p: WorldPlayer, to: Place): boolean {
   const tile = mapOf(to.room).kind(to.x, to.y);
@@ -2585,10 +2479,7 @@ function settle(v: Vars, now: number): WorldPlayer[] {
   return dozed;
 }
 
-/**
- * A table or desk of a game in town, the pølsevogn, a launch stand while it's up, the J-dag truck while it's
- * parked, or a tombstone: nobody walks onto it.
- */
+/** Anything standing in town at `now` that isn't on the map: nobody walks onto it. */
 function onProp(
   s: WorldState,
   v: Pick<Vars, "launches" | "graves">,
@@ -2606,14 +2497,7 @@ function onProp(
     stoneAt(v.graves, x, y) !== undefined
   )
     return true;
-  const games = s.games;
-  if (!games) return false;
-  for (const key in games) {
-    for (const [tx, ty] of propTiles(games[key]!.spot)) {
-      if (tx === x && ty === y) return true;
-    }
-  }
-  return false;
+  return Object.values(s.games).some((g) => propTiles(g.spot).some(([tx, ty]) => tx === x && ty === y));
 }
 
 /** A line in a room's chat: someone's (`say`), or the town's own by default (a game's result). */
@@ -2636,7 +2520,7 @@ async function announce(
   );
   const id = must(row, () => new Error("announce: the insert returned no row")).id;
   await c.db.execute("DELETE FROM chat WHERE room = ? AND id <= ?", room, id - CHAT_KEEP);
-  const line: ChatLine = { id, room, userId, name, text, at };
+  const line: ChatLine = { id, room, userId, name, text };
   // A room whose chat is in memory gets the line there too (one that is not reads it from SQLite when asked).
   const kept = c.vars.chatLines.peek(room);
   if (kept)
@@ -2716,11 +2600,7 @@ const runOf = (
  */
 function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
   const map = mapOf("town");
-  const inTown: number[] = [];
-  const townSet = v.playersByRoom.get("town");
-  if (townSet) {
-    for (const o of townSet) if (v.online.has(o.id)) inTown.push(o.id);
-  }
+  const inTown = onlineIn(v, "town");
   const drank: WorldPlayer[] = [];
   const live = liveKeynote(v.keynotes, now);
   for (const b of BOTS) {
@@ -2878,10 +2758,7 @@ async function refreshBarrel(c: Broadcaster, now: number): Promise<void> {
 }
 
 /** Keeps the barrel and tells everyone when it changed. */
-function keepBarrel(
-  c: { vars: Vars; broadcast(name: string, ...args: unknown[]): void },
-  b: Barrel | null,
-): void {
+function keepBarrel(c: Broadcaster, b: Barrel | null): void {
   const was = c.vars.barrel;
   if (was === b || (was && b && was.hits === b.hits && was.king?.id === b.king?.id && was.year === b.year))
     return;
@@ -2890,10 +2767,7 @@ function keepBarrel(
 }
 
 /** Keeps the schedule, and tells everyone when it changed: the screen goes up or down on its own clock. */
-function keepKeynotes(
-  c: { vars: Vars; broadcast(name: string, ...args: unknown[]): void },
-  list: Keynote[],
-): void {
+function keepKeynotes(c: Broadcaster, list: Keynote[]): void {
   if (sameKeynotes(list, c.vars.keynotes)) return;
   c.vars.keynotes = list;
   c.broadcast("keynotes", list);
@@ -2926,8 +2800,7 @@ function watchBeat(c: Ctx, now: number): void {
 /** The barkeep says of a fresh award, if anyone is in the Tavern to hear it and he hasn't just spoken. */
 function barkeepRemark(c: Sender & { vars: Vars }, text: string): void {
   const now = Date.now();
-  const here = [...c.vars.online.keys()].some((id) => c.vars.state.players[id]?.room === "inn");
-  if (!here || !mayRemark(c.vars.remarkAt, now)) return;
+  if (!someoneIn(c, "inn") || !mayRemark(c.vars.remarkAt, now)) return;
   c.vars.remarkAt = now;
   sendToRoom(c, "inn", "bubble", { userId: BARKEEP.id, text });
 }
@@ -2944,11 +2817,7 @@ function talkBots(c: Sender & { vars: Vars }, now: number): void {
     const keynote = p.room === "inn" ? keynoteTalk(v.keynotes, now) : undefined;
     run.sayAt = now + between(keynote?.live && GOERS.includes(b) ? CHEER_EVERY_MS : b.every);
     const leader = run.following === null ? null : players[run.following];
-    let crowd = 0;
-    const inRoom = v.playersByRoom.get(p.room);
-    if (inRoom) {
-      for (const o of inRoom) if (v.online.has(o.id)) crowd++;
-    }
+    const crowd = onlineIn(v, p.room).length;
     const text = lineFor(b, now, { leader, cups: run.cups, crowd, weather: v.weather.kind, keynote });
     run.cups = 0;
     if (crowd === 0) continue;
@@ -2959,7 +2828,6 @@ function talkBots(c: Sender & { vars: Vars }, now: number): void {
 
 /** How fast he runs after a speeder, how long before he gives up, and how long he stands writing. */
 const COP_STEP_MS = 180;
-const COP_CHASE_MS = 60_000;
 const COP_WRITE_MS = 8_000;
 
 /** What the cop knows, in memory: a restart forgets it, and `town` still stops a second ticket in a day. */
@@ -3090,17 +2958,28 @@ function inFps(s: WorldState, online: Map<number, number>): number {
 }
 
 /** The number at the side of everyone's screen, when it has changed. */
-function sendFpsCount(c: { vars: Vars; broadcast(name: string, ...args: unknown[]): void }): void {
+function sendFpsCount(c: Broadcaster): void {
   const n = inFps(c.vars.state, c.vars.online);
   if (n === c.vars.fpsCount) return;
   c.vars.fpsCount = n;
   c.broadcast("fps", n);
 }
 
+const tierOf = (co: CompanyInfo): number => houseTier(co.topTokens30d ?? co.tokens30d, co.members);
+
+/** Whether `b` is `a` with other token counts, and not enough of them for another house. */
+function onlyTokensMoved(a: CompanyInfo, b: CompanyInfo): boolean {
+  const { todayTokens, tokens30d, topTokens30d } = b;
+  return (
+    tierOf(a) === tierOf(b) &&
+    JSON.stringify({ ...a, todayTokens, tokens30d, topTokens30d }) === JSON.stringify(b)
+  );
+}
+
 /** Every company's house as the shooter knows it: where, and how grand. */
 const housesNow = (s: WorldState): HouseAt[] =>
   Object.values(s.companies)
-    .map((co) => ({ plot: co.plot, tier: houseTier(co.topTokens30d ?? co.tokens30d, co.members) }))
+    .map((co) => ({ plot: co.plot, tier: tierOf(co) }))
     .sort((a, b) => a.plot - b.plot);
 
 /** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall. */
@@ -3134,15 +3013,18 @@ function questEvent(
 /** Into the net cafe from wherever `p` is, for its tables. */
 function toNetCafe(c: Parameters<typeof countVisit>[0], p: WorldPlayer): void {
   if (p.room === "basement") return;
-  enter(c, p, "basement");
+  enter(c, p, roomEntry("basement"));
   countVisit(c, p);
 }
 
-/** In through `room`'s entry, on their feet. */
-function enter(c: { vars: Vars }, p: WorldPlayer, room: RoomId): StepResult {
-  Object.assign(p, roomEntry(room), { state: "idle" });
+/** Straight to `to` (a room's entry, say), on their feet: a dance ends, and the rod is put away. */
+function enter(c: Sender & { vars: Vars }, p: WorldPlayer, to: Place): StepResult {
+  const stopped = [stopDance(p), stopFishing(p)].some(Boolean);
+  c.vars.fishing.delete(p.id);
+  Object.assign(p, to, { state: "idle" });
   syncPlayerRoom(c.vars, p);
   c.vars.dirty.add(p.id);
+  if (stopped) sendInfo(c, p, info(p, true));
   return correction(p);
 }
 
@@ -3172,14 +3054,7 @@ const counted = (p: WorldPlayer, online: Map<number, number>) =>
   p.room === DORM && p.state === "away" && !online.has(p.id);
 
 function asleepAtInn(v: IndexVars & { online: Map<number, number> }): number {
-  const dorm = v.playersByRoom.get(DORM);
-  if (!dorm) return 0;
-  const players = v.state.players;
-  let n = 0;
-  for (const p of dorm) {
-    if (players[p.id] === p && counted(p, v.online)) n++;
-  }
-  return n;
+  return roomPlayers(v, DORM).filter((p) => counted(p, v.online)).length;
 }
 
 /** `SKY_SEASON`, read once: the town's season pinned for every client. */
@@ -3188,10 +3063,7 @@ const SEASON_PIN = pinnedSeason();
 const THEME_PIN = pinnedTheme();
 
 function housesData(v: Vars): { inside: Houses; lights: number[] } {
-  if (v.cachedHouses && v.cachedHouses.rev === v.housesRev) return v.cachedHouses;
-  const inside = houses(v);
-  const lights = officeLights(v.state);
-  v.cachedHouses = { rev: v.housesRev, inside, lights };
+  v.cachedHouses ??= { inside: houses(v), lights: officeLights(v.state) };
   return v.cachedHouses;
 }
 
@@ -3202,14 +3074,9 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
   const room = self.room;
   const owner = ownerOfOffice(room);
   const companyId = companyOfRoom(room);
-  const inRoom = v.playersByRoom.get(room);
-  const players: PlayerView[] = [];
-  if (inRoom) {
-    const map = s.players;
-    for (const p of inRoom) {
-      if (map[p.id] === p && p.room === room && !counted(p, online)) players.push(view(p, online.has(p.id)));
-    }
-  }
+  const players: PlayerView[] = roomPlayers(v, room)
+    .filter((p) => !counted(p, online))
+    .map((p) => view(p, online.has(p.id)));
   const townHouses = room === "town" ? housesData(v) : null;
   return {
     room,
@@ -3242,6 +3109,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     ...(SEASON_PIN === null ? {} : { seasonDay: SEASON_PIN }),
     ...(THEME_PIN === null ? {} : { festivePin: THEME_PIN }),
     raiders: room === "dungeon" ? raiders(s, Date.now()) : null,
+    now: Date.now(),
   };
 }
 
@@ -3274,7 +3142,7 @@ async function refreshLaunches(c: Broadcaster & { db: TxSql }, now: number): Pro
 }
 
 /** Reads the ranking, and tells everyone when the plinth's leader changes; a failed read keeps it and tries again sooner. */
-async function refreshStatue(c: Sender & { broadcast(name: string, ...args: unknown[]): void }, now: number) {
+async function refreshStatue(c: Broadcaster, now: number) {
   const leader = await readLeader();
   const next = afterRead(
     c.vars.state.statue,
@@ -3289,10 +3157,7 @@ async function refreshStatue(c: Sender & { broadcast(name: string, ...args: unkn
  * Keeps `next`, and when what the plinth shows changed, tells everyone; a new model on it has a bot
  * on the square say so (the unveiling itself is the clients', from `since`).
  */
-function setStatue(
-  c: Sender & { broadcast(name: string, ...args: unknown[]): void },
-  next: StatueState,
-): void {
+function setStatue(c: Broadcaster, next: StatueState): void {
   const was = shownStatue(c.vars.state.statue);
   c.vars.state.statue = next;
   const shown = shownStatue(next);
@@ -3310,10 +3175,7 @@ const starsOf = ({ count, show }: StarsState): Stars => ({ count, show });
  * Reads the repo's GitHub stars and tells everyone when the count changes; passing a milestone sets off
  * the fireworks (the `show` in what's sent) and the town says so. A failed read keeps the last count.
  */
-async function refreshStars(
-  c: Sender & { vars: Pick<Vars, "chatLines">; db: Sql; broadcast(name: string, ...args: unknown[]): void },
-  now: number,
-): Promise<void> {
+async function refreshStars(c: Broadcaster & { db: Sql }, now: number): Promise<void> {
   const count = await fetchStars();
   const prev = c.vars.state.stars;
   const next = readStars(prev, count, now);
@@ -3331,10 +3193,7 @@ async function refreshStars(
  * Reads the status pages (or `PICNIC_OUTAGE`), and tells everyone when the picnic starts, changes or
  * ends. When it ends, whoever sat on a blanket (bots too) stands up.
  */
-async function refreshOutage(
-  c: Sender & { vars: Vars; broadcast(name: string, ...args: unknown[]): void },
-  now: number,
-): Promise<void> {
+async function refreshOutage(c: Broadcaster, now: number): Promise<void> {
   const prev = c.vars.outage;
   const pinned = forced(now);
   const next =
@@ -3416,6 +3275,30 @@ async function refreshGrid(c: Broadcaster, now: number): Promise<void> {
   }
 }
 
+type Feed = [everyMs: number, read: (c: Broadcaster & { db: TxSql }, now: number) => Promise<void>];
+
+/** What the tick reads from outside, or asks `town` for, each on its own timer. */
+const FEEDS = {
+  outage: [OUTAGE_EVERY_MS, refreshOutage],
+  launches: [LAUNCHES_EVERY_MS, refreshLaunches],
+  keynotes: [KEYNOTES_EVERY_MS, refreshKeynotes],
+  barrel: [BARREL_EVERY_MS, refreshBarrel],
+  weather: [WEATHER_EVERY_MS, refreshWeather],
+  pollen: [POLLEN_EVERY_MS, refreshPollen],
+  grid: [GRID_EVERY_MS, refreshGrid],
+  stars: [STARS_EVERY_MS, refreshStars],
+} satisfies Record<string, Feed>;
+
+/** Starts a read of each feed that is due; one that fails is read again in its turn. */
+function readFeeds(c: Broadcaster & { db: TxSql }, now: number): void {
+  for (const name of Object.keys(FEEDS) as (keyof typeof FEEDS)[]) {
+    if (now < (c.vars.due[name] ?? 0)) continue;
+    const [every, read]: Feed = FEEDS[name];
+    c.vars.due[name] = now + every;
+    void read(c, now).catch((err) => console.warn(`[${name}] refresh: ${String(err)}`));
+  }
+}
+
 /** What's on a room's floor. `DROPS` is the world's only copy: `town` has them all for a restart (`seed`). */
 const dropsIn = (room: RoomId): Drop[] => [...(DROPS.get(room) ?? [])];
 
@@ -3442,12 +3325,27 @@ function lift(c: Sender & { vars: Vars }, d: Drop): void {
   sendToRoom(c, d.room, "pickup", { id: d.id });
 }
 
+/**
+ * `d` off the floor and to `userId` in `town`: off the floor before asking, so nobody takes it twice meanwhile. False
+ * when it was gone already; null when `town` couldn't write it down, and it lies where it was.
+ */
+async function pickUp(c: Ctx, d: Drop, userId: number, tag: string): Promise<boolean | null> {
+  lift(c, d);
+  return main(c.client())
+    .town.pickUp(d.id, userId, d.room)
+    .catch((err) => {
+      console.warn(`[${tag}] ${d.id}: ${String(err)}`);
+      lay(c, d);
+      return null;
+    });
+}
+
 /** A tile a piece's left end stands on. */
 type TileAt = { x: number; y: number };
 
 /**
  * Takes the drop `d` off `p`'s room: the owner's rule (an office floor is its owner's, a company's furniture its
- * members'), then off the floor before asking `town`, so nobody takes it twice meanwhile.
+ * members').
  */
 async function takeDrop(
   c: Ctx,
@@ -3461,17 +3359,8 @@ async function takeDrop(
   // A company's furniture: its people move it, into the storeroom.
   if (d.co !== undefined && d.co !== p.companyId)
     return { notice: `That belongs to ${c.vars.state.companies[d.co]?.name ?? "the company"}.` };
-  lift(c, d);
-  const took = await main(c.client())
-    .town.pickUp(d.id, userId, d.room)
-    .catch((err) => {
-      console.warn(`[take] ${d.id}: ${String(err)}`);
-      return null;
-    });
-  if (took === null) {
-    lay(c, d);
-    return { notice: "That didn't work. Try again." };
-  }
+  const took = await pickUp(c, d, userId, "take");
+  if (took === null) return { notice: "That didn't work. Try again." };
   // False: the sweeper sent it home first, so it was gone already.
   if (!took) return null;
   return {
@@ -3531,16 +3420,10 @@ const officeOf = (s: WorldState, userId: number): Office => s.offices[userId] ??
 /** Everyone inside each company house, for drawing them through its walls from town. */
 function houses(v: IndexVars): Houses {
   const out: Houses = {};
-  const map = v.state.players;
   for (const [room, set] of v.playersByRoom) {
     const companyId = companyOfRoom(room);
-    if (companyId === null) continue;
-    const list: Houses[number] = [];
-    for (const p of set) {
-      if (map[p.id] === p && p.room === room)
-        list.push({ id: p.id, name: p.name, level: p.level, look: p.look, state: p.state });
-    }
-    if (list.length > 0) out[companyId] = list;
+    if (companyId !== null)
+      out[companyId] = [...set].map(({ id, name, level, look, state }) => ({ id, name, level, look, state }));
   }
   return out;
 }
@@ -3565,7 +3448,7 @@ function chatOf(c: { vars: Pick<Vars, "chatLines">; db: Sql }, room: RoomId): Pr
   return c.vars.chatLines.get(room, () =>
     all<ChatLine>(
       c.db,
-      "SELECT id, room, user_id AS userId, name, text, at FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
+      "SELECT id, room, user_id AS userId, name, text FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
       room,
       CHAT_HISTORY,
     ).then((rows) => rows.reverse()),
@@ -3601,13 +3484,6 @@ function sendToScreens(c: Sender, event: "game" | "gameOver", payload: unknown):
   sendToRoom(c, "basement", event, payload);
 }
 
-/**
- * `p`'s `info`, to their own tabs and whoever can see them: in their room, the room they were just in
- * (`from`), or the one last told they're there (`announced`; `flush` moves them over next). The game
- * reads it only for someone it shows (`applyInfo`) and for itself. Sent to every connection, each sync
- * of each player (tokens today, agents) went to every tab, and a burst of joins cost joins × tabs.
- * Visitors to their office also need the info so empty desks keep up with the owner's setup.
- */
 /** `p` changed: kept with the next save, and everyone who sees them told. */
 function changed(
   c: Sender & { vars: Pick<Vars, "announced" | "kept"> },
@@ -3618,6 +3494,13 @@ function changed(
   sendInfo(c, p, info(p, online));
 }
 
+/**
+ * `p`'s `info`, to their own tabs and whoever can see them: in their room, the room they were just in
+ * (`from`), or the one last told they're there (`announced`; `flush` moves them over next). The game
+ * reads it only for someone it shows (`applyInfo`) and for itself. Sent to every connection, each sync
+ * of each player (tokens today, agents) went to every tab, and a burst of joins cost joins × tabs.
+ * Visitors to their office also need the info so empty desks keep up with the owner's setup.
+ */
 function sendInfo(
   c: Sender & { vars: Pick<Vars, "announced"> },
   p: WorldPlayer,
@@ -3720,7 +3603,7 @@ async function rebuildHq(c: Sender & { vars: Vars; db: Sql }, companyId: number)
 }
 
 /** One tick: batched moves per room, and head counts when they change. */
-function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...args: unknown[]): void }): void {
+function flush(c: Broadcaster & { db: Sql }): void {
   const v = c.vars;
   const { dirty, announced, online, hidden } = v;
   const s = v.state;
@@ -3749,7 +3632,7 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
         companyOfRoom(p.room) !== null ||
         companyOfRoom(was) !== null ||
         ownerOfOffice(p.room) !== null ||
-        (was !== undefined && ownerOfOffice(was) !== null)
+        ownerOfOffice(was) !== null
       )
         markHousesStale(v);
       // Counted asleep at the Inn, they're a number to the room: they leave it when they fall asleep
@@ -3770,7 +3653,6 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
       announced.set(id, p.room);
       const justJoined = v.joinedRoom.get(id);
       if (justJoined !== undefined) v.joinedRoom.delete(id);
-      // Nothing awaits it: an uncaught rejection here (the database closing) would end the process.
       if (online.has(id) && was !== p.room && justJoined !== p.room)
         sendSnapshot(c, p)
           .then(() => {
@@ -3824,25 +3706,15 @@ function flush(c: Sender & { vars: Vars; db: Sql; broadcast(name: string, ...arg
   sendToRoom(c, "dungeon", "raiders", list);
 }
 
-/** Everyone online in the Tavern: the jukebox's audience and electorate. */
-function inTavern(c: { vars: Vars }): number[] {
-  const v = c.vars;
-  const inn = v.playersByRoom.get("inn");
-  if (!inn) return [];
-  const players = v.state.players;
-  const out: number[] = [];
-  for (const p of inn) if (players[p.id] === p && p.room === "inn" && v.online.has(p.id)) out.push(p.id);
-  return out;
-}
-
 /** What the room last heard, to tell when it changed: the track, its votes and what skipping needs. */
 const jukeKey = (j: Jukebox, present: readonly number[]): string =>
   j ? `${j.startedAt}:${votesOf(j, present)}:${skipNeeded(present.length)}` : "";
 
-/** The jukebox as the room hears it, to `userId` (just arrived) or everyone in the net cafe. */
+/** The jukebox as the room hears it, to `userId` (just arrived) or everyone in the Tavern. */
 function sendJukebox(c: Sender & { vars: Vars }, now: number, userId?: number): void {
   const j = c.vars.jukebox;
-  const present = inTavern(c);
+  // The jukebox's audience and electorate.
+  const present = onlineIn(c.vars, "inn");
   const payload = j ? wire(j, c.vars.state.players[j.by]?.name ?? "Someone", present, now) : null;
   if (userId !== undefined) {
     sendToUser(c, userId, "jukebox", payload);
@@ -3855,7 +3727,7 @@ function sendJukebox(c: Sender & { vars: Vars }, now: number, userId?: number): 
 /** Each tick: a track that ended or was skipped (a voter may have walked out) stops; changed votes show. */
 function jukeboxBeat(c: Sender & { vars: Vars }, now: number): void {
   if (!c.vars.jukebox && !c.vars.jukeKey) return;
-  const present = inTavern(c);
+  const present = onlineIn(c.vars, "inn");
   c.vars.jukebox = settleJukebox(c.vars.jukebox, present, now);
   if (jukeKey(c.vars.jukebox, present) !== c.vars.jukeKey) sendJukebox(c, now);
 }
@@ -3878,9 +3750,16 @@ interface RouletteMem {
   betting: Set<number>;
   /** The pocket that landed, added to the history when the result starts. */
   pending: number | null;
-  /** Stakes to hand back (a player left during betting), sent to the town by the beat. */
+  /** Stakes to hand back (a player left during betting): the beat asks the town until it has done it. */
   refunds: { userId: number; round: number }[];
+  /** The refunds are being asked for. */
+  refunding: boolean;
+  /** Not before: after a failed refund, when to try again. */
+  refundAt: number;
 }
+
+/** How long a table (roulette, poker) waits after a failed call to `town` before it tries again. */
+const TABLE_RETRY_MS = 2000;
 
 const newRoulette = (): RouletteMem => ({
   seats: [],
@@ -3896,6 +3775,8 @@ const newRoulette = (): RouletteMem => ({
   betting: new Set(),
   pending: null,
   refunds: [],
+  refunding: false,
+  refundAt: 0,
 });
 
 /** The table as it is sent; someone outside the net cafe is told a new one (`newRoulette`): idle and empty. */
@@ -3932,13 +3813,26 @@ function rouletteLeave(c: Sender & { vars: Vars }, userId: number): void {
   sendRoulette(c);
 }
 
-/** Each tick: moves the table to its next phase (see `nextPhase`). */
+/** Asks the town for the refunds owed; one that fails stays owed. Twice is safe: the first takes the bet's row. */
+async function rouletteRefunds(c: Ctx): Promise<void> {
+  const r = c.vars.roulette;
+  r.refunding = true;
+  for (const f of [...r.refunds]) {
+    try {
+      await main(c.client()).town.rouletteRefund(f.userId, f.round);
+      r.refunds.splice(r.refunds.indexOf(f), 1);
+    } catch (err) {
+      console.warn(`[roulette] refund: ${String(err)}`);
+      r.refundAt = Date.now() + TABLE_RETRY_MS;
+    }
+  }
+  r.refunding = false;
+}
+
+/** Each tick: refunds what's owed, and moves the table to its next phase (see `nextPhase`). */
 function rouletteBeat(c: Ctx, now: number): void {
   const r = c.vars.roulette;
-  for (const f of r.refunds.splice(0))
-    main(c.client())
-      .town.rouletteRefund(f.userId, f.round)
-      .catch((err) => console.warn(`[roulette] refund: ${String(err)}`));
+  if (r.refunds.length > 0 && !r.refunding && now >= r.refundAt) void rouletteRefunds(c);
   if (r.busy || now < r.retryAt) return;
   const seated = [...r.players.values()];
   const next = nextPhase({
@@ -3958,7 +3852,6 @@ function rouletteBeat(c: Ctx, now: number): void {
       .then(({ pocket, results }) => {
         r.last = {
           id: r.nextId++,
-          round,
           pocket,
           color: colorOf(pocket),
           results: results as RouletteOutcome[],
@@ -3973,12 +3866,12 @@ function rouletteBeat(c: Ctx, now: number): void {
       .catch((err) => {
         console.warn(`[roulette] resolve: ${String(err)}`);
         r.busy = false;
-        r.retryAt = Date.now() + 2000;
+        r.retryAt = Date.now() + TABLE_RETRY_MS;
       });
     return;
   }
   if (next === "result" && r.pending !== null) {
-    r.history = [r.pending, ...r.history].slice(0, 12);
+    r.history = [r.pending, ...r.history].slice(0, ROULETTE_HISTORY);
     r.pending = null;
   }
   r.phase = next;
@@ -4037,7 +3930,7 @@ function rouletteSeat(c: Sender & { vars: Vars }, p: WorldPlayer, spot: number):
   const r = c.vars.roulette;
   // Above the table they look down at it, below it up.
   const table = rouletteTable();
-  Object.assign(p, { x, y, facing: table && y < table.y ? "down" : "up" });
+  Object.assign(p, { x, y, state: "idle", facing: table && y < table.y ? "down" : "up" });
   if (stopDance(p)) sendInfo(c, p, info(p, true));
   c.vars.dirty.add(p.id);
   r.seats.push({ spot, userId: p.id, name: p.name });
@@ -4134,11 +4027,12 @@ function pokerSync(c: Ctx, now: number): void {
 
 /**
  * Tells the town the stacks after a hand and pays the seats that left (their stacks go back to their wallets).
- * Only between hands, when the stacks are all in the seats; a call that fails is tried again next tick.
+ * Only between hands, when the stacks are all in the seats; a call that fails is tried again after `TABLE_RETRY_MS`.
  */
 function pokerFlush(c: Ctx): void {
   const t = c.vars.poker;
-  if (c.vars.pokerFlushing || t.street !== null || (!t.dirty && t.owed.length === 0)) return;
+  if (c.vars.pokerFlushing || Date.now() < c.vars.pokerRetryAt) return;
+  if (t.street !== null || (!t.dirty && t.owed.length === 0)) return;
   const sent = [...t.owed];
   const v = t.v;
   const stacks = t.seats.flatMap((s) => (s?.ready ? [{ userId: s.userId, stack: s.stack }] : []));
@@ -4146,7 +4040,10 @@ function pokerFlush(c: Ctx): void {
   main(c.client())
     .town.pokerSettle({ stacks, out: sent })
     .then(() => settled(t, sent, v))
-    .catch((err) => console.warn(`[poker] settle: ${String(err)}`))
+    .catch((err) => {
+      console.warn(`[poker] settle: ${String(err)}`);
+      c.vars.pokerRetryAt = Date.now() + TABLE_RETRY_MS;
+    })
     .finally(() => {
       c.vars.pokerFlushing = false;
     });

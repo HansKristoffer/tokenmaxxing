@@ -1,26 +1,19 @@
-// bun scripts/qa/icons.mjs [--tier high] [--tag after] [--out /tmp/v2-icons/shots] [--viewport 1280x900]
+// bun scripts/qa/icons.mjs [--tier high] [--out .data/qa/icons] [--viewport 1280x900]
 // Opens the Shop (furniture, clothes, pets), Bag, Collection and Merchant as a player with a bag of items, and for
 // each: the time from opening the panel to its first paint, the frames while the 3D icons stream in (rAF deltas)
-// and what the icon queue says it spent (`window.__tmIcons`, absent on builds without the icon queue). Screenshots each panel.
+// and what the icon queue says it spent (`window.__tmIcons`). Screenshots each panel.
 // Needs a local server (`bun run qa:serve`; with QA_ORIGIN, that server's ADMIN_TOKEN too) and Playwright (lib.mjs).
-import { mkdirSync, writeFileSync } from "node:fs";
-import { arg, launch, ORIGIN, openGame, ready, signUp } from "./lib.mjs";
+import { writeFileSync } from "node:fs";
+import { arg, client, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 import { qaAdminToken } from "./server.mjs";
 
-const { createClient } = await import(
-  Bun.resolveSync("rivetkit/client", new URL("../../server/", import.meta.url).pathname)
-);
-
 const tier = arg("tier", "high");
-const tag = arg("tag", "after");
-const out = arg("out", "/tmp/v2-icons/shots");
+const out = outDir("icons");
 const [vw, vh] = arg("viewport", "1280x900").split("x").map(Number);
 const admin = qaAdminToken();
-mkdirSync(out, { recursive: true });
 
 // A player in a company (merch, an office), rich, with one of most things in the bag.
 const user = await signUp("icons", 8_000_000, true);
-const client = createClient({ endpoint: `${ORIGIN}/api/rivet` });
 await client.town.getOrCreate(["main"], { params: { admin } }).adminSetCoins(user.userId, 100_000);
 const town = client.town.getOrCreate(["main"], { params: { token: user.token } });
 const items = [
@@ -49,7 +42,7 @@ for (const id of items) {
 }
 console.log(`${bought.length} items bought`);
 
-const browser = await launch(["--enable-unsafe-swiftshader"]);
+const browser = await launch();
 const page = await openGame(browser, user, tier, { viewport: { width: vw, height: vh } });
 await ready(page);
 await page.waitForTimeout(1500);
@@ -62,7 +55,6 @@ const PANELS = [
   ["bag", { kind: "bag" }],
   ["collection", { kind: "collection" }],
   ["merchant", { kind: "merchant" }],
-  ["look", { kind: "look" }],
   ["desk", { kind: "desk" }],
   ["trophies", { kind: "trophies", userId: user.userId, name: "me" }],
 ];
@@ -107,7 +99,7 @@ for (const [name, panel] of PANELS) {
   const modal = page.locator(".modal").first();
   const icons = await page.locator(".icon3d").count();
   const waiting = await page.locator(".icon3d.waiting").count();
-  await modal.screenshot({ path: `${out}/${tag}-${tier}-${name}.png` });
+  await modal.screenshot({ path: `${out}/${tier}-${name}.png` });
   const d = timing.deltas.slice().sort((a, b) => a - b);
   const pct = (p) => d[Math.min(d.length - 1, Math.floor(d.length * p))];
   const q =
@@ -136,6 +128,6 @@ for (const [name, panel] of PANELS) {
   results.push(row);
   console.log(JSON.stringify(row));
 }
-writeFileSync(`${out}/${tag}-${tier}-results.json`, JSON.stringify(results, null, 2));
+writeFileSync(`${out}/${tier}-results.json`, JSON.stringify(results, null, 2));
 await browser.close();
 process.exit(results.some((r) => r.errors.length) ? 1 : 0);

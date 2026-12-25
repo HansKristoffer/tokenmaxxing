@@ -1,6 +1,6 @@
-import { lit, ring } from "./gear3dHead.ts";
+import { lit } from "./gear3dHead.ts";
 import { addGear, type GearTable } from "./gearModels.ts";
-import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { ring, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const GOLD = "#f2c230";
 const GOLD_LIGHT = "#ffe27a";
@@ -17,11 +17,9 @@ const TEAL_LIGHT = "#5cc7b5";
 const BRASS = "#d9a441";
 const BLACK = "#2b2f36";
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Golden rod: a gold rod held at a slant, a cork grip, a reel with a crank, gold guides and a thin line hanging off the
   // tip to a small red and white bobber. The line sways, the bobber bobs and a glint runs up the blank.
-  // Golden rod
   "held.600": (h, tick) => {
     // The rod leans forward and up from the hand; each section of the blank bends a little more, so it arcs.
     const lean = 0.9;
@@ -106,12 +104,10 @@ function hung(p: VoxModel, kind: "spoon" | "jig"): void {
   v.b(-0.15, -5.4, -0.15, 0.3, 1.0, 0.3, STEEL_DARK);
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Tackle box pack: a green-teal metal tackle box on the back, ribbed, with brass corners, two steel latches, a black
   // carrying handle across the top and a fish sticker on the lid. Two lures dangle off its sides; walking sets them
   // swinging and rattles the lid.
-  // Tackle box pack
   "back.600": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders, down the chest.

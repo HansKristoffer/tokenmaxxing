@@ -12,6 +12,7 @@ import {
   TURN_MS,
 } from "@tokenmaxxing/core/poker.ts";
 import { useState } from "react";
+import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
 import { useHud } from "../store.ts";
@@ -254,7 +255,8 @@ export function Poker() {
   const turnLeft = Math.max(0, poker.turnMs - since);
   const turnS = Math.ceil(turnLeft / 1000);
   const nextS = Math.max(0, Math.ceil((poker.nextMs - since) / 1000));
-  const act = async (type: string, to = 0) => setProblem(await conn.pokerAct(type, to));
+  const ask = (call: Promise<string | null>) => call.then(setProblem, (e) => setProblem(errorText(e)));
+  const act = (type: string, to = 0) => ask(conn.pokerAct(type, to));
   const pot = poker.pot;
   const status = statusText(poker, seat, turn, turnS, nextS);
   const result = poker.street === null ? resultLine(poker) : null;
@@ -270,7 +272,7 @@ export function Poker() {
         <span className={turn ? "pk-status mine" : "pk-status"} role="status">
           {status}
         </span>
-        <button type="button" onClick={() => void conn.pokerLeave().then(setProblem)}>
+        <button type="button" onClick={() => void ask(conn.pokerLeave())}>
           Leave table
         </button>
       </header>

@@ -7,6 +7,8 @@ export interface PetVariant {
   name: string;
   frames: [string[], string[]];
   pal: Palette;
+  /** As in `Pet`. */
+  headFrom?: number;
 }
 
 /** `[row, column, character]`: one pixel of the grid changed. */
@@ -17,7 +19,7 @@ export type Patch = [number, number, string];
  * (in both frames, as given; use `patches1` for the second frame only where the hop moves the pixel).
  */
 export function swap(
-  base: { frames: [string[], string[]]; pal: Palette },
+  base: { frames: [string[], string[]]; pal: Palette; headFrom?: number },
   id: string,
   name: string,
   pal: Palette,
@@ -37,11 +39,24 @@ export function swap(
     name,
     frames: [edit(base.frames[0], patches), edit(base.frames[1], patches1)],
     pal: { ...base.pal, ...pal },
+    headFrom: base.headFrom,
   };
 }
 
 /** The same pixels a row higher: the hop frame is the standing one lifted a row. */
-export const up = (patches: Patch[]): Patch[] => patches.map(([y, x, ch]) => [y - 1, x, ch]);
+const up = (patches: Patch[]): Patch[] => patches.map(([y, x, ch]) => [y - 1, x, ch]);
+
+/**
+ * A swap whose hop frame is the standing one lifted a row: the patches are written once, for the
+ * standing frame, and the hop gets them moved up.
+ */
+export const liftedSwap = (
+  base: Parameters<typeof swap>[0],
+  id: string,
+  name: string,
+  pal: Palette,
+  patches: Patch[],
+) => swap(base, id, name, pal, patches, up(patches));
 
 /** Pixels of `ch` along row `y`, columns `from` to `to` (inclusive). */
 export const line = (y: number, from: number, to: number, ch: string): Patch[] =>

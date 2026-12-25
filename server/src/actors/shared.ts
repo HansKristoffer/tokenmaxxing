@@ -6,6 +6,7 @@ import { RivetError, UserError } from "rivetkit";
 import type { Client } from "rivetkit/client";
 import { PricingCache } from "../pricing.ts";
 import { CLIENT_IP_HEADER } from "../proxy.ts";
+import type { RateLimiter } from "../rate-limit.ts";
 import type { registry } from "./registry.ts";
 
 export const sha256 = (s: string): string => createHash("sha256").update(s).digest("hex");
@@ -282,6 +283,11 @@ export async function waitForTick(signal: AbortSignal, ms: number): Promise<bool
     if (signal.aborted) return false;
     throw err;
   }
+}
+
+/** Takes one from `limiter` for `key`, or refuses with `message`. */
+export function limit(limiter: RateLimiter, key: string | number, message: string, now = Date.now()): void {
+  if (!limiter.take(String(key), now)) throw new UserError(message, { code: "rate_limited" });
 }
 
 /** The part of `c.db` the helpers need, so they can live outside an actor definition. */

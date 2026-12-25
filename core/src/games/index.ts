@@ -9,7 +9,7 @@ import { tokenmaxxing } from "./tokenmaxxing.ts";
 import type { GameDef, GameId, Options } from "./types.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: each game has its own state and view types
-export const GAMES: Partial<Record<GameId, GameDef<any, any>>> = { spr, hype, dice, sprint, tokenmaxxing };
+export const GAMES: Record<GameId, GameDef<any, any>> = { spr, hype, dice, sprint, tokenmaxxing };
 
 export const gameOf = (id: unknown) =>
   typeof id === "string" && id in GAMES ? GAMES[id as GameId] : undefined;

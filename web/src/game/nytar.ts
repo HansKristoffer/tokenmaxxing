@@ -10,13 +10,14 @@
  *
  * `?theme=nytar&day=12-31T23:59&sky=2026-12-31T23:59` pins the evening; `?fireworks` adds a show.
  */
+import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import {
   hopsIntoYear,
   isNytarProp,
   midnightOf,
+  NEW_YEAR_MS,
   NYTAR_CHAIR,
   NYTAR_CLOCK,
-  NYTAR_LAMPS,
   NYTAR_TABLE,
   nytarCaption,
   nytarShow,
@@ -139,7 +140,11 @@ let ambientCarry = 0;
 
 /** The year and whether the player has already hopped into it (a flag in `localStorage`). */
 const hopKey = (year: number) => `nytar:hop:${year}`;
-export const hoppedInto = (year: number): boolean => storage.getItem(hopKey(year)) === "1";
+let hop: { year: number; done: boolean } | null = null;
+export function hoppedInto(year: number): boolean {
+  if (hop?.year !== year) hop = { year, done: storage.getItem(hopKey(year)) === "1" };
+  return hop.done;
+}
 
 /**
  * Once a frame, from either renderer (`now` its animation clock in ms): moves the confetti, drops some from the sky
@@ -189,7 +194,7 @@ export function nytarTick(now: number): void {
   if (f && f.intensity > 0.6 && dt > 0) {
     const ms = skyNow();
     const after = ms - midnightOf(ms).at;
-    const boost = after >= 0 && after < 10 * 60_000 ? 3 : 1;
+    const boost = after >= 0 && after < NEW_YEAR_MS ? 3 : 1;
     ambientCarry += 26 * ((f.intensity - 0.55) / 0.45) * density * boost * dt;
     while (ambientCarry >= 1) {
       ambientCarry -= 1;
@@ -215,6 +220,7 @@ export function nytarTick(now: number): void {
     const year = midnightOf(wall).year;
     if (mine && !hoppedInto(year)) {
       storage.setItem(hopKey(year), "1");
+      hop = { year, done: true };
       hud.set({ dialog: `🎉 You jumped into ${year}! Godt nytår!` });
     }
   }
@@ -239,11 +245,11 @@ interface Bulb {
 
 /** The strings of lights: each from lamp to lamp at a height (world pixels, the lamps' heads are 11 above their tile), with a sag. */
 const STRING_DEFS = [
-  { y: NYTAR_LAMPS.top * TILE - 11, sag: 13 },
-  { y: NYTAR_LAMPS.bottom * TILE - 11, sag: 10 },
+  { y: PLAZA.top * TILE - 11, sag: 13 },
+  { y: PLAZA.bottom * TILE - 11, sag: 10 },
 ] as const;
-const STRING_X0 = NYTAR_LAMPS.left * TILE + TILE / 2;
-const STRING_X1 = NYTAR_LAMPS.right * TILE + TILE / 2;
+const STRING_X0 = PLAZA.left * TILE + TILE / 2;
+const STRING_X1 = PLAZA.right * TILE + TILE / 2;
 const sagAt = (def: (typeof STRING_DEFS)[number], t: number): number => def.y + 4 * def.sag * t * (1 - t);
 
 /** The bulbs along each string, evenly spaced. */

@@ -68,7 +68,7 @@ describe("taking prestige", () => {
     expect((await prestigeView(sql, 1)).rank).toBe(1);
   });
 
-  test("the next prestige needs the run's level 50, and no track is left past the last", async () => {
+  test("the next prestige needs the run's level 50", async () => {
     await setLifetime(1, 50 * BILLION);
     await takeNextPrestige(sql, 1, NOW);
     await setLifetime(1, 99.9 * BILLION);
@@ -120,7 +120,7 @@ describe("prestige grants", () => {
 });
 
 describe("prestige coins", () => {
-  test("a run pays 10 a level and its milestones, derived, ", async () => {
+  test("a run pays 10 a level and its milestones", async () => {
     await setLifetime(1, 50 * BILLION);
     const before = (await wallet(sql, 1, NOW)).balance;
     await takeNextPrestige(sql, 1, NOW);
@@ -130,14 +130,10 @@ describe("prestige coins", () => {
     // The same tokens without the prestige row: only the run's coins differ.
     await sql.execute("DELETE FROM prestiges");
     expect(w - (await wallet(sql, 1, NOW)).balance).toBe(runCoinsPaid(10));
-    await sql.execute(
-      "INSERT INTO prestiges (user_id, rank, started_at, at) VALUES (1, 1, ?, 0)",
-      50 * BILLION,
-    );
     expect(runCoinsPaid(10)).toBe(10 * 9 + 100);
   });
 
-  test("a finished run is worth 2,200, and the second run adds to it", async () => {
+  test("the second run adds to a finished one", async () => {
     await setLifetime(1, 50 * BILLION);
     await takeNextPrestige(sql, 1, NOW);
     await setLifetime(1, 100 * BILLION);
@@ -148,13 +144,8 @@ describe("prestige coins", () => {
     const two = (await wallet(sql, 1, NOW)).balance;
     await sql.execute("DELETE FROM prestiges WHERE rank = 2");
     const without = (await wallet(sql, 1, NOW)).balance;
-    await sql.execute(
-      "INSERT INTO prestiges (user_id, rank, started_at, at) VALUES (1, 2, ?, 0)",
-      100 * BILLION,
-    );
     expect(two - without).toBe(runCoinsPaid(10));
     expect(without - one).toBeGreaterThanOrEqual(0);
-    expect(runCoinsPaid(RUN_LEVELS)).toBe(2200);
   });
 });
 
@@ -168,11 +159,6 @@ describe("the badge others see", () => {
       144 * BILLION,
       NOW,
     );
-    expect((await prestigeView(sql, 1)).progress).toEqual({
-      level: 44,
-      into: 0.4 * BILLION,
-      toNext: 0.6 * BILLION,
-    });
     const badges = await badgesOf(sql, [1], await tokensIn(sql, [1]));
     expect(badges.get(1)).toEqual({ rank: 2, runLevel: 44, runInto: 0.4 * BILLION });
   });

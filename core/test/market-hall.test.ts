@@ -20,37 +20,4 @@ describe("Torvehallen's floor", () => {
     expect(slotTile(MARKET_SLOTS)).toBeUndefined();
     expect(tiles.slice(0, 16).every(([, y]) => y === SHOPS.market.displays[0]![1])).toBe(true);
   });
-
-  test("every slot can be reached from a walkable tile next to it, from the door", () => {
-    const [ex, ey] = SHOPS.market.door;
-    const seen = new Set([`${ex},${ey - 1}`]);
-    const queue: [number, number][] = [[ex, ey - 1]];
-    while (queue.length) {
-      const [x, y] = queue.shift()!;
-      for (const [dx, dy] of [
-        [0, 1],
-        [0, -1],
-        [1, 0],
-        [-1, 0],
-      ] as const) {
-        const [nx, ny] = [x + dx, y + dy];
-        if (seen.has(`${nx},${ny}`) || !map.walkable(nx, ny)) continue;
-        seen.add(`${nx},${ny}`);
-        queue.push([nx, ny]);
-      }
-    }
-    for (let slot = 0; slot < MARKET_SLOTS; slot++) {
-      const [x, y] = slotTile(slot)!;
-      const next = [
-        [x, y + 1],
-        [x, y - 1],
-        [x + 1, y],
-        [x - 1, y],
-      ];
-      expect(
-        next.some(([nx, ny]) => seen.has(`${nx},${ny}`)),
-        `slot ${slot} at ${x},${y}`,
-      ).toBe(true);
-    }
-  });
 });

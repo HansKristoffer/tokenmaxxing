@@ -4,7 +4,6 @@ import { C } from "./palette.ts";
 /** Påske's three costumes (`core/src/costumes.ts`, indices 60-62), merged into `HATS` in `editions.ts`. */
 const INK = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const PAASKE_HATS: Record<string, Art> = {
   // Bunny ears: two tall white ears, pink inside, on a pink band.

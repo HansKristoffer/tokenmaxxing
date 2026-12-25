@@ -11,6 +11,7 @@ import {
   eveOn,
   GARLANDS,
   GIFT_TILES,
+  GIFTS_MAX,
   garlandLit,
   giftLine,
   giftsShown,
@@ -27,7 +28,7 @@ import {
 } from "@tokenmaxxing/core/christmas.ts";
 import type { Festive } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { worldWall } from "@tokenmaxxing/core/range.ts";
+import { dayKey, worldWall } from "@tokenmaxxing/core/range.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import {
   BULBS,
@@ -45,11 +46,10 @@ import {
 } from "../art/christmas.ts";
 import { C } from "../art/palette.ts";
 import { perObject } from "../art/pixels.ts";
-import { storage } from "../storage.ts";
+import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { festiveInTown } from "./festive.ts";
-import type { Frame } from "./frame.ts";
-import { inView } from "./frame.ts";
+import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { candlesLit } from "./halloween.ts";
 import { skyNow } from "./sky.ts";
@@ -76,19 +76,9 @@ export const blocksChristmas = (x: number, y: number): boolean => christmasNow()
 const HEARTS_KEY = "tokenmaxxing.christmas.hearts";
 
 /** The days (YYYY-MM-DD, world time) the player hung a julehjerte, this year's first. */
-function heartDays(): string[] {
-  try {
-    const v = JSON.parse(storage.getItem(HEARTS_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((d): d is string => typeof d === "string") : [];
-  } catch {
-    return [];
-  }
-}
+const heartDays = (): string[] => readList(HEARTS_KEY);
 
-const today = (): string => {
-  const { y, m, d } = worldWall(skyNow());
-  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-};
+const today = (): string => dayKey(skyNow());
 
 /** The julehjerter the player has hung this Christmas (this year's window): up to eight, one a day. */
 let heartsShown: { year: number; n: number } | null = null;
@@ -114,7 +104,7 @@ function hangHeart(): void {
     });
     return;
   }
-  // Only the latest 40 days are kept, so the stored list stays small.
+  // Only the latest ones, so the saved list stays small.
   storage.setItem(HEARTS_KEY, JSON.stringify([...days, t].slice(-40)));
   heartsShown = null;
   const n = ownHearts();
@@ -140,7 +130,7 @@ export function christmasInteract(x: number, y: number): boolean {
       dialog:
         n === 0
           ? "The place under the tree is bare. Give it a day or two."
-          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${8 - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
+          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${GIFTS_MAX - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
     });
     return true;
   }
@@ -230,7 +220,7 @@ export function drawChristmas(f: Frame): void {
   }
   // Wreaths over the doors, candles on the sills at each side.
   for (const w of wreaths) {
-    const s = wreathSprite(w.inn);
+    const s = wreathSprite(w.kind === "inn");
     const ox = w.x * TILE + TILE / 2 - Math.floor(s.width / 2);
     const oy = w.y * TILE + 1;
     if (!inView(f, ox - 20, oy, s.width + 40, s.height + 20, TILE)) continue;

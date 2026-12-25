@@ -3,7 +3,17 @@ import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { itemById, merchId, merchPrice } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { buyMerch, floors, giveBack, pickUp, placed, unclaimed, wallet } from "../src/town/coins.ts";
+import {
+  buyMerch,
+  floors,
+  giveBack,
+  giveItem,
+  pickUp,
+  placed,
+  takeOut,
+  unclaimed,
+  wallet,
+} from "../src/town/coins.ts";
 import {
   buyPiece,
   type CompanyRow,
@@ -122,10 +132,17 @@ describe("company furniture", () => {
     expect((await sql.execute("SELECT 1 FROM items WHERE owner_id IS NOT NULL")).length).toBe(0);
   });
 
+  test("buying it doesn't use up the buyer's own five drops", async () => {
+    await fund(1, 5000);
+    for (let i = 0; i < 6; i++) await buyPiece(sql, await row(1), 1, sofa, NOW);
+    const duck = await giveItem(sql, 1, "pet.1", NOW);
+    expect(await takeOut(sql, 1, "pet.1", NOW)).toBe(duck);
+  });
+
   test("on the floor it stays: members put it back in the storeroom, outsiders can't take it", async () => {
     await fund(1, 600);
     const id = await buyPiece(sql, await row(1), 1, sofa, NOW);
-    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 1, at: NOW, co: 1 });
+    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 1, co: 1 });
     expect(await storedPieces(sql, 1)).toEqual([]);
     expect(await unclaimed(sql, NOW + 86_400_000)).toEqual([]); // the sweeper leaves it
     expect(await pickUp(sql, id, 3, "hq:1")).toBe(false);
@@ -133,7 +150,7 @@ describe("company furniture", () => {
     expect(await pickUp(sql, id, 2, "hq:1")).toBe(true);
     expect(await storedPieces(sql, 1)).toEqual([{ item: "furn.Σ", count: 1 }]);
     expect(await unstore(sql, 1, sofa.id, 2, NOW)).toBe(id);
-    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 2, at: NOW, co: 1 });
+    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 2, co: 1 });
     // A rebuilt building with no place for it: back to the storeroom, not to whoever placed it.
     await giveBack(sql, [id]);
     expect(await storedPieces(sql, 1)).toEqual([{ item: "furn.Σ", count: 1 }]);
@@ -142,13 +159,13 @@ describe("company furniture", () => {
   test("a piece turned comes back turned, and faces as bought again once stored", async () => {
     await fund(1, 300);
     const id = await buyPiece(sql, await row(1), 1, sofa, NOW);
-    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 1, at: NOW, co: 1 });
+    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 1, co: 1 });
     expect((await floors(sql)).find((d) => d.id === id)?.rot).toBeUndefined();
-    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 1, at: NOW, co: 1, rot: 3 });
+    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 3, y: 4, by: 1, co: 1, rot: 3 });
     expect((await floors(sql)).find((d) => d.id === id)).toMatchObject({ x: 3, y: 4, co: 1, rot: 3 });
     expect(await pickUp(sql, id, 2, "hq:1")).toBe(true);
     await unstore(sql, 1, sofa.id, 2, NOW);
-    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 5, y: 4, by: 2, at: NOW, co: 1 });
+    await placed(sql, { id, item: sofa.id, room: "hq:1", x: 5, y: 4, by: 2, co: 1 });
     expect((await floors(sql)).find((d) => d.id === id)?.rot).toBeUndefined();
   });
 
@@ -162,7 +179,7 @@ describe("company furniture", () => {
     expect(await storedPieces(sql, 1)).toEqual([{ item: "furn.0", count: 1 }]);
     expect(await unstore(sql, 1, poster.id, 2, NOW)).toBe(id);
     // The wall row is a spot like any other for `placed`; it stays the company's, and stays put.
-    await placed(sql, { id, item: poster.id, room: "hq:1", x: 5, y: 1, by: 2, at: NOW, co: 1 });
+    await placed(sql, { id, item: poster.id, room: "hq:1", x: 5, y: 1, by: 2, co: 1 });
     expect(await unclaimed(sql, NOW + 86_400_000)).toEqual([]);
     expect(await pickUp(sql, id, 2, "hq:1")).toBe(true);
     expect(await storedPieces(sql, 1)).toEqual([{ item: "furn.0", count: 1 }]);

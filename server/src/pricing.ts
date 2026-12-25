@@ -11,20 +11,6 @@ export interface ModelPrice {
 const LITELLM_URL =
   "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 
-// Provider prefixes commonly seen on model names ("anthropic/claude-...",
-// "openai/gpt-...", etc.). LiteLLM mostly keys by bare model name, so
-// stripping these and re-looking-up handles a fair number of edge cases.
-const COMMON_PREFIXES = [
-  "anthropic/",
-  "openai/",
-  "google/",
-  "vertex_ai/",
-  "vercel_ai_gateway/",
-  "bedrock/",
-  "azure/",
-  "azure_ai/",
-];
-
 interface RawEntry {
   input_cost_per_token?: number;
   output_cost_per_token?: number;
@@ -46,17 +32,9 @@ function normalizeEntry(raw: RawEntry): ModelPrice | null {
 }
 
 /**
- * Models that show up in real traffic but that LiteLLM does not publish a price for. Without an entry
- * the model prices at $0 with `unknownPrice`. A silent $0 understates a total far more misleadingly
- * than a close approximation does: `codex-auto-review` alone carries ~4B cache-read tokens across the fleet.
- *
- * Each alias maps to the nearest published model. Each one is an approximation, not a discovered rate:
- *   codex-auto-review: the review sub-agent Codex spawns to check its own diffs. It runs real inference
- *     on a real model, but OpenAI publishes no separate rate for it. Mapped to gpt-5-codex, the cheaper
- *     of the two plausible codex tiers, so the estimate errs low rather than inventing spend.
- *
- * Applied in buildMap, so an upstream refresh cannot drop them. An alias only applies when upstream has
- * no entry of its own: once LiteLLM publishes one, the real price wins.
+ * Models people run that LiteLLM has no price for, each mapped to the nearest one it has, so they don't
+ * count as $0. Approximations: once LiteLLM publishes a price of its own, that one wins.
+ * `codex-auto-review` is Codex's review sub-agent, on the cheaper plausible tier so the estimate errs low.
  */
 const PRICE_ALIASES: Record<string, string> = {
   "codex-auto-review": "gpt-5-codex",
@@ -125,12 +103,9 @@ export class PricingCache {
   }
 
   private match(key: string): ModelPrice | null {
-    const candidates = [key];
-    for (const prefix of COMMON_PREFIXES) {
-      if (key.startsWith(prefix)) candidates.push(key.slice(prefix.length));
-    }
-    const slash = key.lastIndexOf("/");
-    if (slash >= 0 && slash < key.length - 1) candidates.push(key.slice(slash + 1));
+    // LiteLLM mostly keys by bare model name: drop the router and provider in front, one at a time.
+    const parts = key.split("/");
+    const candidates = parts.map((_, i) => parts.slice(i).join("/")).filter(Boolean);
     // Cursor dashboard names use a cursor- prefix for these same Grok versions.
     for (const candidate of [...candidates]) {
       if (/^cursor-grok-4\.(?:5|6|7)(?:-|$)/.test(candidate)) candidates.push(candidate.slice(7));

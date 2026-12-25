@@ -29,7 +29,6 @@ const COLORS: Record<string, string> = {
   r: "#d9574a", // roof
   R: "#b0443a", // roof, shade
   h: "#f1e6d2", // wall
-  H: "#dccbad", // wall, shade
   d: "#8c5c36", // door
   l: "#ffe28a", // lit window
   t: "#80563a", // trunk
@@ -234,7 +233,6 @@ const icons = "app/desktop/src-tauri/icons";
 write(`${icons}/32x32.png`, 32);
 write(`${icons}/128x128.png`, 128);
 write(`${icons}/128x128@2x.png`, 256);
-write(`${icons}/icon.png`, 1024);
 const workDir = mkdtempSync(join(tmpdir(), "icon-"));
 const iconset = join(workDir, "icon.iconset");
 mkdirSync(iconset);

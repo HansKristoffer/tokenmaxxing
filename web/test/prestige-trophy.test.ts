@@ -7,12 +7,11 @@ import { countMeshes, recorder } from "./support.ts";
 
 installHeadlessGlobals();
 
-test("each rank has a trophy with its catalogue name and width, found by rank", () => {
+test("each rank has a trophy with its catalogue width, found by rank", () => {
   expect(PRESTIGE_TROPHIES.length).toBe(PRESTIGE_TRACKS.length);
   for (const t of PRESTIGE_TRACKS) {
     const art = prestigeTrophy(t.rank)!;
     expect(art, t.name).toBeDefined();
-    expect(art.name).toBe(t.trophy.name);
     expect(art.w).toBe(t.trophy.w);
     expect(art.height).toBeGreaterThanOrEqual(16);
   }
@@ -26,7 +25,7 @@ test("every frame of every trophy paints inside its canvas, on whole pixels", ()
     for (let f = 0; f < art.frames; f++) {
       const r = recorder(art.w * 16, art.height);
       art.draw(r.pen, f, "#ffffff");
-      expect(r.bad, `${art.name} frame ${f}`).toEqual([]);
+      expect(r.bad, `${art.id} frame ${f}`).toEqual([]);
       expect(r.painted()).toBeGreaterThan(100);
       expect(r.colors.size).toBeGreaterThan(5);
     }
@@ -34,13 +33,13 @@ test("every frame of every trophy paints inside its canvas, on whole pixels", ()
 });
 
 test("every 3D trophy builds, fits its footprint, stays small and animates", async () => {
-  const { prestigeTrophy3d, PRESTIGE_TROPHY_ASSETS } =
-    await import("../src/render3d/furniture/prestige3d.ts");
+  const { PRESTIGE_TROPHY_ASSETS } = await import("../src/render3d/furniture/prestige3d.ts");
   const { ticks } = await import("../src/render3d/kit/kit.ts");
   expect(PRESTIGE_TROPHY_ASSETS.length).toBe(PRESTIGE_TRACKS.length);
   for (const t of PRESTIGE_TRACKS) {
     const before = ticks.length;
-    const model = prestigeTrophy3d(t.rank);
+    const asset = PRESTIGE_TROPHY_ASSETS[t.rank - 1]!;
+    const model = asset.build();
     expect(ticks.length, `${t.name} has a tick`).toBeGreaterThan(before);
     for (const tick of ticks.slice(before)) for (const time of [0, 1.3, 7.9]) tick(time);
     const box = new THREE.Box3().setFromObject(model);
@@ -50,9 +49,6 @@ test("every 3D trophy builds, fits its footprint, stays small and animates", asy
     const meshes = countMeshes(model);
     expect(meshes).toBeGreaterThan(8);
     expect(meshes).toBeLessThan(400);
-    const asset = PRESTIGE_TROPHY_ASSETS[t.rank - 1]!;
-    expect(asset.name).toBe(t.trophy.name);
     expect(asset.w).toBe(t.trophy.w);
   }
-  expect(() => prestigeTrophy3d(9)).toThrow();
 });

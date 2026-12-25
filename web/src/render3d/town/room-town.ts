@@ -1,9 +1,11 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
+import { isRaining } from "@tokenmaxxing/core/sky.ts";
 import { nextMilestone } from "@tokenmaxxing/core/stars.ts";
 import { STATUE_TILE } from "@tokenmaxxing/core/statue.ts";
+import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { seasonLookNow } from "../../game/seasons.ts";
-import { darknessNow, lightsNow, weatherNow, windPush } from "../../game/sky.ts";
+import { darknessNow, lightsNow, perMinute, weatherNow, windPush } from "../../game/sky.ts";
 import { starCount } from "../../game/stars.ts";
 import { drawPos, world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
@@ -14,6 +16,7 @@ import { ExitMarkers } from "../rooms/exit-markers.ts";
 import { type RoomCtx, type RoomView, registerRoom, type Sign } from "../rooms/rooms.ts";
 import { Fireworks3d } from "./fireworks3d.ts";
 import { plantsFrom, setLeafKeep } from "./foliage3d.ts";
+import { windOf } from "./fx3d.ts";
 import { GamesLayer } from "./games3d.ts";
 import { grassFor, grassFrom, pressGrass } from "./grass3d.ts";
 import { Graveyard3D } from "./graveyard3d.ts";
@@ -46,9 +49,8 @@ const COAST = 7;
  * the game's clock, and the windmill turns with its weather.
  */
 export function buildTownView(id: string, ctx: RoomCtx): RoomView {
-  const built = withTicks(() => buildTown3d([...ctx.companies]));
+  const built = withTicks(() => buildTown3d([...ctx.companies], ctx.minutes));
   const town: Town3d = built.value;
-  town.setClock(ctx.minutes);
   town.setWeather(weatherNow);
   const [width, depth] = town.size;
   const events = new TownEvents((tx, ty) => town.toWorld(tx, ty));
@@ -78,7 +80,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     officeWindows.push({ companyId: door.companyId, light });
   }
 
-  // What changes with the game: the raid gate's boards, and the tables of the games on the square.
+  // What changes with the game: the raid gate's portcullis, and the tables of the games on the square.
   const gate = town.doors.find((d) => d.kind === "dungeon");
   const gateLive = gate ? new GateLive([gate.at[0], gate.at[1] + 0.25]) : null;
   const games = new GamesLayer((tx, ty) => town.toWorld(tx, ty));
@@ -121,6 +123,14 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       starCount(count),
       count === null ? "Press E to star it" : `Next: ${nextMilestone(count).toLocaleString("en-US")}`,
     );
+  };
+  // The chalkboard has the day's special: the one the Tavern pours, so on the real clock.
+  const specialNow = perMinute((ms) => specialOn(new Date(ms)), Date.now);
+  let special: string | null = null;
+  const showSpecial = () => {
+    if (specialNow() === special) return;
+    special = specialNow();
+    town.boards.chalkboard.write(special);
   };
 
   const fireworks = new Fireworks3d((tx, ty) => town.toWorld(tx, ty));
@@ -194,7 +204,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     },
     tick(t, _dt, toward) {
       for (const f of built.ticks) f(t);
-      gateLive?.update(t);
+      gateLive?.update();
       games.update(t, toward);
     },
     extras: events.group,
@@ -208,6 +218,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
 
       showBoard();
       showStars();
+      showSpecial();
 
       fireworks.update();
       markers.update(f.me, f.t);
@@ -219,11 +230,8 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       if (life) {
         const w = weatherNow();
         const { look } = seasonLookNow();
-        const heading = (w.windDir * Math.PI) / 180;
-        const gust = Math.min(1, w.windMs / 10);
-        breeze.set(-Math.sin(heading) * gust * 2.5, Math.cos(heading) * gust * 1.2);
-        const wet = w.kind === "rain" || w.kind === "storm" || w.kind === "snow" || w.kind === "drizzle";
-        life.update(f.t, 1 - darknessNow(f.now), 1 - look.dormant, wet ? 0 : 1, breeze, f.calm);
+        const wet = isRaining(w.kind) || w.kind === "snow";
+        life.update(f.t, 1 - darknessNow(f.now), 1 - look.dormant, wet ? 0 : 1, windOf(w, breeze), f.calm);
       }
 
       const [x, z] = f.me ?? [width / 2, depth / 2];
@@ -242,14 +250,13 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       ...(gateLive?.signs() ?? []),
       ...games.signs(),
       ...graveyard.signs(),
+      ...statue.signs(),
     ],
     night: (on) => setPropsNight(on),
     dispose() {
       markers.dispose();
-      life?.dispose();
       for (const layer of layers) layer.dispose?.();
       statue.dispose();
-      fireworks.dispose();
       events.dispose();
       games.dispose();
       graveyard.dispose();

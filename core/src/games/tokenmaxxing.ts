@@ -70,7 +70,7 @@ export const tokenmaxxing: GameDef<TokenmaxxingState, TokenmaxxingView> = {
   holdPlayers: false,
 
   setup(players, _seed, options, now) {
-    const minutes = Number(options.minutes) || 60;
+    const minutes = Number(options.minutes);
     // On the minute, at least a minute from now.
     const startsAt = Math.ceil((now + COUNTDOWN_MS) / 60_000) * 60_000;
     return {

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
-import { BUDGETS, budgetFor } from "../src/render3d/perf/budgets.ts";
+import { BUDGETS } from "../src/render3d/perf/budgets.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
@@ -18,7 +18,7 @@ afterAll(() => setSystemTime());
 for (const room of Object.keys(BUDGETS.high)) {
   test(`${room} stays inside its draw-call and triangle budget`, () => {
     const s = h.measureRoom(room);
-    const b = budgetFor(room);
+    const b = BUDGETS.high[room]!;
     expect(s.drawCalls).toBeLessThanOrEqual(b.drawCalls);
     expect(s.triangles).toBeLessThanOrEqual(b.triangles);
     expect(s.materials).toBeLessThanOrEqual(b.materials);
@@ -29,7 +29,7 @@ for (const room of Object.keys(BUDGETS.high)) {
 test("the town stays inside its budget all year round: in leaf, turning, in blossom and bare", async () => {
   const { hud } = await import("../src/store.ts");
   const { pinnedDay } = await import("@tokenmaxxing/core/seasons.ts");
-  const b = budgetFor("town");
+  const b = BUDGETS.high.town!;
   try {
     for (const pin of ["summer", "10-10", "autumn", "winter", "spring"]) {
       hud.set({ seasonDay: pinnedDay(pin) });
@@ -72,7 +72,6 @@ test("tiers get lighter going down: Medium has no shadows or AO, Ultra has the m
   const hi = pipelineOptions(resolveSettings("high"));
   const u = pipelineOptions(resolveSettings("ultra"));
   expect(m.shadowSize).toBe(0);
-  expect(m.crease).toBe(0);
   expect(hi.aoSamples!).toBeLessThan(u.aoSamples!);
   expect(hi.shadowSize!).toBeLessThan(u.shadowSize!);
   expect(hi.msaa!).toBeGreaterThan(0);

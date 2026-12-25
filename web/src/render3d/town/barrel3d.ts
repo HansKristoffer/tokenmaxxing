@@ -2,7 +2,7 @@ import { BARREL, cracks } from "@tokenmaxxing/core/fastelavn.ts";
 import * as THREE from "three";
 import { barrelNow, barrelSign } from "../../game/fastelavn.ts";
 import { hud } from "../../store.ts";
-import { mergeStill } from "../engine/merge3d.ts";
+import { mergeCentred } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import type { LayerCtx } from "./seasonal3d.ts";
@@ -72,14 +72,7 @@ export class Barrel3d {
     this.barrel.position.y = HANG_Y;
     this.group.add(frame, this.barrel, this.broken);
 
-    // Merged off the origin, so each lies in one patch of floor (the batching splits at multiples of 100).
-    for (const m of [frame, this.barrel, this.broken]) {
-      m.position.x += 50;
-      m.position.z += 50;
-      mergeStill(m);
-      m.position.x -= 50;
-      m.position.z -= 50;
-    }
+    for (const m of [frame, this.barrel, this.broken]) mergeCentred(m);
 
     this.group.traverse((o) => {
       o.userData.nopick = true;

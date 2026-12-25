@@ -26,7 +26,6 @@ const PAL: Palette = {
   g: PENCIL,
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const CAP: Record<View, string[]> = {
   down: [
@@ -53,7 +52,6 @@ const CAP: Record<View, string[]> = {
 };
 
 /** Over the body, from row 9: collar and tie, a badge on the chest, the belt and its buckle. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const UNIFORM: Record<View, string[]> = {
   down: [
@@ -74,7 +72,6 @@ const UNIFORM: Record<View, string[]> = {
 };
 
 /** The notepad held up in front, from row 9; the pencil's tip moves along it (`scribble`). */
-// Pixel art reads as a grid.
 // prettier-ignore
 const NOTEPAD: Record<"down" | "side", string[]> = {
   down: [

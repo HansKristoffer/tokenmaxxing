@@ -8,7 +8,7 @@
  * without the server ticking anything.
  */
 import { worldDayNumber } from "./holidays.ts";
-import { findProvider, PROVIDERS } from "./launch.ts";
+import { findProvider } from "./launch.ts";
 import { clockTime, worldWall } from "./range.ts";
 import { DIRS, type Facing } from "./world.ts";
 
@@ -84,11 +84,7 @@ export const sameKeynotes = (a: readonly Keynote[], b: readonly Keynote[]): bool
   JSON.stringify(a) === JSON.stringify(b);
 
 /** A launch stand's colour for a host it knows ("OpenAI", "Anthropic", "xAI"), else the Tavern's red. */
-export function hostAccent(host: string): string {
-  const key = host.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const p = findProvider(host) ?? PROVIDERS.find((q) => q.openrouter.replace(/[^a-z0-9]/g, "") === key);
-  return p?.accent ?? "#c4544b";
-}
+export const hostAccent = (host: string): string => findProvider(host)?.accent ?? "#c4544b";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

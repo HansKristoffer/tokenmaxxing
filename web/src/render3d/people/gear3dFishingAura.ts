@@ -1,34 +1,28 @@
 /**
- * The pond treasures' legendary aura in 3D (`core/src/fishing-loot.ts`, slot "aura"): Bubble stream. Like the cases'
- * (`gear3dAura.ts`, `gear3dRagnarokAura.ts`) the builder gets a frame at the middle of the body, scaled to the avatar's
- * height (one unit is one metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by
- * `gear3dFishing.ts`.
+ * The pond treasures' legendary aura in 3D (`core/src/fishing-loot.ts`): Bubble stream.
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
+import { CUBE, flatMaterials, smooth } from "./voxgear.ts";
 
 const flat = flatMaterials();
 /** Water and glints: always see-through, never hiding what is behind. */
 const basic = (color: string, opacity: number) =>
   flat(color, opacity, { transparent: true, depthWrite: false });
 
-const SPHERE = new THREE.SphereGeometry(0.5, 12, 8);
-
 // Bubble stream: translucent bubbles lift off the feet and rise round the wearer, wobbling, each with a bright glint.
 // At the top of the climb a bubble swells and pops in a few droplets, and a new one is born small at the feet.
 addGear({
   "aura.600": (m, tick) => {
-    const geo = isVox(m) ? CUBE : SPHERE;
     const rnd = seeded(600);
     const N = 14;
     const bubbles = Array.from({ length: N }, (_, i) => {
-      const o = new THREE.Mesh(geo, basic(i % 3 ? "#bfeeff" : "#d8f6ff", 0.3));
+      const o = new THREE.Mesh(CUBE, basic(i % 3 ? "#bfeeff" : "#d8f6ff", 0.3));
       o.userData.noBlock = true;
       m.add(o);
       // The glint sits on the upper-left of the bubble, in the bubble's own units, so it wobbles with it.
-      const glint = new THREE.Mesh(geo, basic("#ffffff", 0.9));
+      const glint = new THREE.Mesh(CUBE, basic("#ffffff", 0.9));
       glint.userData.noBlock = true;
       glint.position.set(-0.2, 0.22, 0.3);
       glint.scale.setScalar(0.2);
@@ -52,12 +46,11 @@ addGear({
         s: 0.9 + rnd() * 0.3,
       };
     });
-    const cubes = isVox(m) ? 0.85 : 1;
-    tick((t, walking) => {
-      const pace = walking ? 1.4 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.4;
       for (let i = 0; i < bubbles.length; i++) {
         const b = bubbles[i]!;
-        const k = (t * 0.1 * b.s * pace + b.p) % 1;
+        const k = (run * 0.1 * b.s + b.p) % 1;
         // Up from the feet (-0.5) to just over the head (0.58), drifting round and in and out as it climbs.
         const a = b.a + t * 0.45 + k * 2.5;
         const r = b.r + Math.sin(k * 7 + b.w) * 0.035;
@@ -69,7 +62,7 @@ addGear({
         const born = smooth(0, 0.06, k);
         const pop = smooth(0.94, 0.965, k);
         const swell = 1 + smooth(0.9, 0.96, k) * 0.35;
-        const size = b.d * Math.min(born, 1 - pop) * swell * cubes;
+        const size = b.d * Math.min(born, 1 - pop) * swell * 0.85;
         const wob = Math.sin(t * 5 + b.w) * 0.09;
         b.o.scale.set(size * (1 + wob), size * (1 - wob), size);
         b.o.visible = size > 0.002;

@@ -222,10 +222,14 @@ describe("ingest", () => {
   test("only the device token can ingest, and only into its own player", async () => {
     const a = await signUp("own");
     const b = await signUp("other");
-    await expect(as(b.token).player(a.userId).ingest([event()])).rejects.toThrow();
+    await expect(as(b.token).player(a.userId).ingest([event()])).rejects.toMatchObject({
+      code: "unauthorized",
+    });
     const code = await as(a.token).player(a.userId).mintLoginCode();
     const session = await client.player.get([String(a.userId)]).redeemLoginCode(code);
-    await expect(as(session).player(a.userId).ingest([event()])).rejects.toThrow();
+    await expect(as(session).player(a.userId).ingest([event()])).rejects.toMatchObject({
+      code: "unauthorized",
+    });
   });
 });
 
@@ -328,7 +332,7 @@ describe("linked computers", () => {
     const { u, computer } = await linked("link");
     await expect(
       client.player.get([String(u.userId)]).redeemLinkCode("1.nope-nope-nope-nope", "x", "linux"),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "expired" });
     const now = Date.now();
     await as(u.token)
       .player(u.userId)
@@ -344,7 +348,7 @@ describe("linked computers", () => {
     const code = await as(u.token).player(u.userId).mintLinkCode();
     const anon = client.player.get([String(u.userId)]);
     await anon.redeemLinkCode(code, "one", "linux");
-    await expect(anon.redeemLinkCode(code, "two", "linux")).rejects.toThrow();
+    await expect(anon.redeemLinkCode(code, "two", "linux")).rejects.toMatchObject({ code: "expired" });
   });
 
   test("the same events from both computers count once", async () => {
@@ -363,18 +367,18 @@ describe("linked computers", () => {
     const me = as(computer);
     await me.town.today();
     expect(await me.arcade.battle()).toBeNull();
-    await expect(me.town.me()).rejects.toThrow();
-    await expect(me.town.rename("stolen")).rejects.toThrow();
-    await expect(me.player(u.userId).mintLoginCode()).rejects.toThrow();
-    await expect(me.player(u.userId).mintLinkCode()).rejects.toThrow();
-    await expect(me.player(u.userId).devices()).rejects.toThrow();
+    await expect(me.town.me()).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(me.town.rename("stolen")).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(me.player(u.userId).mintLoginCode()).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(me.player(u.userId).mintLinkCode()).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(me.player(u.userId).devices()).rejects.toMatchObject({ code: "unauthorized" });
   });
 
   test("only the app makes link codes", async () => {
     const u = await signUp("linksession");
     const code = await as(u.token).player(u.userId).mintLoginCode();
     const session = await client.player.get([String(u.userId)]).redeemLoginCode(code);
-    await expect(as(session).player(u.userId).mintLinkCode()).rejects.toThrow();
+    await expect(as(session).player(u.userId).mintLinkCode()).rejects.toMatchObject({ code: "unauthorized" });
   });
 
   test("the player lists and removes computers; a computer can only remove itself", async () => {

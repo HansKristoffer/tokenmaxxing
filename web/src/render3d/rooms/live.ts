@@ -1,12 +1,13 @@
 import { GAMES } from "@tokenmaxxing/core/games/index.ts";
-import { LEFT_PLATES, plaqueOf, plateText, REGULARS_TOP, tabLine } from "@tokenmaxxing/core/regulars.ts";
+import { plaqueRows, tabLine } from "@tokenmaxxing/core/regulars.ts";
 import { isLanParty, specialOn } from "@tokenmaxxing/core/tavern.ts";
 import { roundName } from "@tokenmaxxing/core/tournament.ts";
 import { TUNES } from "@tokenmaxxing/core/tunes.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import { FEED_ROWS, feed } from "../../game/basement.ts";
 import { clockFaces } from "../../game/clocks.ts";
-import { hpLeft } from "../../game/raidfx.ts";
+import { playerName } from "../../game/games.ts";
+import { fightShare } from "../../game/raidfx.ts";
 import { askRegulars, regularsBoard } from "../../game/regulars.ts";
 import { skyNow } from "../../game/sky.ts";
 import { world } from "../../game/world.ts";
@@ -38,6 +39,20 @@ function watch<T>(paint: (v: T) => void): (v: T) => void {
     if (key === last) return;
     last = key;
     paint(v);
+  };
+}
+
+/** The boards' data is looked at this often (seconds): it changes with the server's events and the minute. */
+const LOOK_EVERY_S = 0.25;
+
+/** `look`, run at most once every `LOOK_EVERY_S` of the frame clock. */
+function nowAndThen(look: () => void): (t: number) => void {
+  let last = Number.NEGATIVE_INFINITY;
+  return (t) => {
+    // The distance either way: a room being warmed is ticked at 0 first.
+    if (Math.abs(t - last) < LOOK_EVERY_S) return;
+    last = t;
+    look();
   };
 }
 
@@ -84,15 +99,7 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
     }
 
     for (const [i, plaque] of plaques.entries()) {
-      if (!plaque) continue;
-      const first = i === 0 ? 1 : LEFT_PLATES + 1;
-      const lastRank = i === 0 ? LEFT_PLATES : REGULARS_TOP;
-      const names: string[] = [];
-      for (let rank = first; rank <= lastRank; rank++) {
-        const row = rows.find((q) => q.rank === rank && plaqueOf(q.rank) === i);
-        names.push(row ? plateText(row) : "");
-      }
-      setPlaque(plaque, names);
+      if (plaque) setPlaque(plaque, plaqueRows(rows, i));
     }
   });
   const paintSpecial = watch<string>((s) => {
@@ -104,7 +111,7 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
   });
   const clocks = inn.by.get("tile:◷")?.[0] as ClocksModel | undefined;
   const paintClocks = watch<ClocksShown>((s) => clocks?.show(s));
-  return () => {
+  const boards = nowAndThen(() => {
     askRegulars();
 
     const { rows, last } = regularsBoard();
@@ -114,6 +121,9 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
 
     const { hands, lit } = clockFaces();
     paintClocks({ hands, lit });
+  });
+  return (t) => {
+    boards(t);
 
     const playing = hud.get().jukebox;
     inn.jukebox.playing = playing !== null;
@@ -124,23 +134,15 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
   };
 }
 
-const nameOf = (id: number): string => {
-  const lobbyPlayer = hud
-    .get()
-    .lobby?.matches.flatMap((m) => m.players)
-    .find((p) => p.userId === id);
-  return lobbyPlayer?.name ?? world.avatars.get(id)?.info.name ?? "?";
-};
-
 function matchRow(game: WorldGame): MatchRow {
-  const def = GAMES[game.game]!;
+  const def = GAMES[game.game];
   const endsInMin = game.endsAt ? Math.max(0, Math.ceil((game.endsAt - Date.now()) / 60_000)) : null;
 
   return {
     emoji: def.emoji,
     name: def.name,
     headline: game.headline,
-    players: game.players.map(nameOf),
+    players: game.players.map(playerName),
     watchers: game.watchers,
     endsInMin,
   };
@@ -155,8 +157,9 @@ export function liveBasement(b: BasementScene): (t: number) => void {
   const showBoard = watch<Parameters<typeof b.board.show>[0]>((v) => b.board.show(v));
   const showTop = watch<{ tokens: number }[]>((rows) => b.terminals[0].show(rows));
   const showRaid = watch<number | null>((share) => b.terminals[1].show(share));
-  return () => {
+  return nowAndThen(() => {
     setLanParty(isLanParty(skyNow()));
+    // It handles a failed request itself, but not a room drawn with no server connection (the headless checks).
     refreshTournament().catch(() => {});
 
     const tournament = hud.get().tournament;
@@ -183,7 +186,7 @@ export function liveBasement(b: BasementScene): (t: number) => void {
       showScreen({
         matches: [],
         bracket: {
-          game: GAMES[running.game]!.name,
+          game: GAMES[running.game].name,
           round: roundName(rounds.length, shownRound),
           matches: openMatches,
         },
@@ -207,8 +210,6 @@ export function liveBasement(b: BasementScene): (t: number) => void {
       .map((r) => ({ tokens: r.tokens }));
     showTop(topTokens);
 
-    const raid = hud.get().raid;
-    const raidIsUp = raid && !raid.prelaunch && !raid.closed && raid.hp > 0;
-    showRaid(raidIsUp ? hpLeft(raid) / raid.hp : null);
-  };
+    showRaid(fightShare(hud.get().raid));
+  });
 }

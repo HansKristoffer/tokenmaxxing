@@ -7,8 +7,8 @@
 // acne or shading noise: something that shimmers as the camera moves. Each cluster of such pixels is raycast to say what is
 // there. Edges are left out: an edge always changes a little between frames, which is no fault.
 // OUT=dir keeps an overlay per room and turn (red: flickering pixels); JSON=file keeps the clusters.
-// Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
+import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM } from "../../core/src/shoprooms.ts";
 import { launch, openGame, portals, ready, reopen, room as roomOf, signUp, TIERS, through } from "./lib.mjs";
 
 const args = process.argv.slice(2);
@@ -22,11 +22,7 @@ const ALL = [
   "hq",
   "office",
   "common",
-  "shop-furniture",
-  "shop-clothes",
-  "shop-barber",
-  "shop-pets",
-  "shop-natmarked",
+  ...SHOP_IDS.map((id) => SHOP_ROOM[id]),
   "julemarked",
 ];
 const wanted = args.length ? args : ALL;
@@ -37,11 +33,7 @@ const EDGES = {
   town: {
     inn: "I",
     dungeon: "G",
-    "shop-furniture": "ƒ",
-    "shop-clothes": "Ç",
-    "shop-barber": "Ð",
-    "shop-pets": "ð",
-    "shop-natmarked": "Ñ",
+    ...Object.fromEntries(SHOP_IDS.map((id) => [SHOP_ROOM[id], SHOP_DOOR_CHAR[id]])),
     julemarked: "Ȣ",
     hq: "D",
   },
@@ -49,11 +41,7 @@ const EDGES = {
   basement: { inn: "*" },
   upstairs: { inn: "*" },
   dungeon: { town: "*" },
-  "shop-furniture": { town: "*" },
-  "shop-clothes": { town: "*" },
-  "shop-barber": { town: "*" },
-  "shop-pets": { town: "*" },
-  "shop-natmarked": { town: "*" },
+  ...Object.fromEntries(SHOP_IDS.map((id) => [SHOP_ROOM[id], { town: "*" }])),
   julemarked: { town: "*" },
   hq: { town: "x", office: "R", common: "u" },
   office: { hq: "*" },
@@ -201,9 +189,8 @@ for (const target of wanted) {
         }
       const flick = new Uint8Array(W * H);
       let count = 0;
-      const limit = Number(window.__thresh ?? 10);
       for (let p = 0; p < W * H; p++) {
-        if (range[p] <= limit || near[p]) continue;
+        if (range[p] <= 10 || near[p]) continue;
         flick[p] = 1;
         count++;
       }

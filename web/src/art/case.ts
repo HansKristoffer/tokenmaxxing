@@ -10,7 +10,6 @@ import { C } from "./palette.ts";
 
 const o = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CASE_HATS: Record<string, Art> = {
   // Straw kasa: a wide woven cone, ribbed, with a chin cord.
@@ -66,8 +65,6 @@ export const CASE_HATS: Record<string, Art> = {
   },
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const CASE_GLASSES: Record<string, Art> = {
   // LED mask: a black visor with a little pixel grin scrolling across a glowing screen.
   "glasses.300": {

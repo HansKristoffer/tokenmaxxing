@@ -41,12 +41,13 @@ import type { Drop } from "@tokenmaxxing/core/world.ts";
 import { sumBy } from "hanzio";
 import { UserError } from "rivetkit";
 import { all, one, type Sql, scalar, type TxSql } from "../actors/shared.ts";
-import { companyLedgerAdd } from "./companies.ts";
+import { companyLedgerAdd, companyOrGone } from "./companies.ts";
 import { greenPay } from "./grid.ts";
 import { type LaunchPaid, launchesPaid } from "./launch-bonus.ts";
 import { grantPrestige, prestigeCoins, prestigesAmong } from "./prestige.ts";
 import { bumpCount, dayPicks, loadQuestData, noQuestData, type QuestData, questPay } from "./quests.ts";
 import { raidHistory } from "./raid.ts";
+import { grantOnce } from "./rewards.ts";
 import { trophyAwardCoins } from "./trophy-awards.ts";
 import { among, type Ids, lookOf, signupDays, TOKENS, userById } from "./users.ts";
 
@@ -58,12 +59,8 @@ export interface Wallet {
   streak: number;
   /** Launches from yesterday or today whose model I used on its launch day, each paid `LAUNCH_COINS` (the HUD's 🚀). */
   launches: LaunchPaid[];
-  /** Coins from raids: every rung that fell with me a raider by its day. */
-  raids: number;
   /** Coins today's green hours have paid so far (part of `today`). */
   green: number;
-  /** Days finished in the top 3, newest first (the last 30 days). */
-  wins: { day: string; place: number; coins: number }[];
   /** Item ids I hold, one of each kind: what I can wear or trade. */
   owned: string[];
   /** How many things are in my bag, rewards included. */
@@ -160,13 +157,7 @@ export async function grantRewards(sql: Sql, userId: number, level: number, now:
   const had = new Set(rewardRows.map((r) => r.item));
   for (const i of due) {
     if (had.has(i.id)) continue;
-    const [fresh] = await all(
-      sql,
-      "INSERT INTO rewards (user_id, item) VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING item",
-      userId,
-      i.id,
-    );
-    if (fresh) await giveItem(sql, userId, i.id, now);
+    if (await grantOnce(sql, userId, i.id)) await giveItem(sql, userId, i.id, now);
   }
   return drops;
 }
@@ -179,9 +170,6 @@ interface Earned {
   quests: QuestData;
   questDaily: Map<string, number>;
   green: Map<string, number>;
-  /** Days finished in the top 3, newest first. */
-  wins: Wallet["wins"];
-  raids: number;
   launches: LaunchPaid[];
 }
 
@@ -224,11 +212,9 @@ async function earnings(
   }
   const quests = await loadQuestData(sql, from);
   const green = await greenPay(sql, from, (id, day) => paying.get(id)?.get(day) ?? 0);
-  const places = new Map<number, Wallet["wins"]>();
-  for (const p of top ?? (await podiums(sql, now))) {
-    const win = { day: p.day, place: p.place, coins: PODIUM_COINS[p.place - 1]! };
-    places.set(p.userId, [...(places.get(p.userId) ?? []), win]);
-  }
+  const podiumPay = new Map<number, number>();
+  for (const p of top ?? (await podiums(sql, now)))
+    podiumPay.set(p.userId, (podiumPay.get(p.userId) ?? 0) + PODIUM_COINS[p.place - 1]!);
   const weeks = raids ?? (await raidHistory(sql, now));
   const prestiges = await prestigesAmong(sql, ids);
   const badgeRows = await all<{ userId: number; tier: number }>(
@@ -257,14 +243,12 @@ async function earnings(
     const dayCoins = (day: string) => coinsForTokens(byDay.get(day) ?? 0, day) + (pay.daily.get(day) ?? 0);
     const active = [...byDay].filter(([, tokens]) => tokens > 0).map(([day]) => day);
     const level = levelFor(lifetime.get(id) ?? 0);
-    const wins = places.get(id) ?? [];
-    const raided = raidCoins(weeks, id);
     const greenDays = green.get(id) ?? new Map<string, number>();
     const launches = launched.get(id) ?? [];
     const earned =
       sumBy([...byDay], ([day, tokens]) => coinsForTokens(tokens, day)) +
-      sumBy(wins, "coins") +
-      raided +
+      (podiumPay.get(id) ?? 0) +
+      raidCoins(weeks, id) +
       sumBy([...greenDays.values()], (n) => n) +
       pay.total +
       pay.weekly +
@@ -281,8 +265,6 @@ async function earnings(
       quests: data,
       questDaily: pay.daily,
       green: greenDays,
-      wins,
-      raids: raided,
       launches,
     });
   }
@@ -307,7 +289,6 @@ export async function wallet(
   const data = e.quests;
   // Pay only counts frozen days; today's unfrozen picks are shown, and paid once frozen.
   const live = today >= LEGACY_FROM ? (data.picks.get(today) ?? (await dayPicks(sql, userId, today))) : null;
-  const since = addDays(today, -29);
   const todays = data.facts.get(today) ?? EMPTY_DAY;
   const counts = data.counts.get(today) ?? EMPTY_COUNTS;
   const todayBase = coinsForTokens(todays.tokens, today) + (e.questDaily.get(today) ?? 0);
@@ -320,9 +301,7 @@ export async function wallet(
     today: todayBase + greenToday + todayStreak,
     streak: streakNow(e.active, today),
     launches: e.launches.filter((l) => l.day >= addDays(today, -1)),
-    raids: e.raids,
     green: greenToday,
-    wins: e.wins.filter((w) => w.day >= since),
     owned: held.map((r) => r.item),
     items: sumBy(held, "count"),
     bag: held,
@@ -502,6 +481,17 @@ export async function skinsHeld(sql: Sql, userId: number): Promise<number[]> {
   return SKINS.filter((s) => held.has(skinItem(s.index))).map((s) => s.index);
 }
 
+/** What `userId` has bought whose item id starts with `prefix`. */
+export async function boughtItems(sql: Sql, userId: number, prefix: string): Promise<Set<string>> {
+  const rows = await all<{ item: string }>(
+    sql,
+    "SELECT item FROM purchases WHERE user_id = ? AND item LIKE ? || '%'",
+    userId,
+    prefix,
+  );
+  return new Set(rows.map((r) => r.item));
+}
+
 /** `w` after one `itemId` came into the bag for `price`, without reading it all again. */
 function bought(w: Wallet, itemId: string, price: number): Wallet {
   const had = w.bag.some((r) => r.item === itemId);
@@ -528,8 +518,7 @@ export async function buyMerch(
   now: number,
   kept?: WalletCache,
 ): Promise<Wallet> {
-  const company = await one<{ id: number }>(sql, "SELECT id FROM companies WHERE id = ?", item.companyId);
-  if (!company) throw new UserError("That company is gone.", { code: "not_found" });
+  const company = await companyOrGone(sql, item.companyId);
   const employee = (await userById(sql, userId)).companyId === company.id;
   const price = merchPrice(item.id.split(".")[2] as MerchKind, employee);
   if (price === 0 && (await holds(sql, userId, item.id)))
@@ -612,7 +601,7 @@ export async function starterDrops(sql: Sql, userId: number, now: number): Promi
       x,
       y,
     );
-    drops.push({ id: row!.id, item, room, x, y, by: userId, at: now });
+    drops.push({ id: row!.id, item, room, x, y, by: userId });
   }
   return drops;
 }
@@ -817,7 +806,7 @@ const DROPS_PER_PERSON = 5;
  * Takes one `item` out of `userId`'s bag for the floor (`owner_id` NULL, with who and when). Only items
  * that can be traded or kept go out: a reward can't, though an earned piece (Touched grass) can, since
  * `world` lands it only in their own office. Past `DROPS_PER_PERSON` a person's drops are refused.
- * What sits in their own office is furniture and is not counted.
+ * What sits in their own office is furniture and is not counted, nor is their company's furniture.
  * Returns the row's id. Run it serialized, like `buy`.
  * ponytail: with five out elsewhere, furnishing waits too (the room isn't known yet). Count after
  * `placeDrop` answers if anyone minds.
@@ -827,7 +816,8 @@ export async function takeOut(sql: Sql, userId: number, item: unknown, now: numb
     throw new UserError("That one stays with you.", { code: "not_tradeable" });
   const n = await scalar(
     sql,
-    "SELECT COUNT(*) AS n FROM items WHERE dropped_by = ? AND owner_id IS NULL AND room IS NOT 'office:' || ?",
+    `SELECT COUNT(*) AS n FROM items
+     WHERE dropped_by = ? AND owner_id IS NULL AND company_id IS NULL AND room IS NOT 'office:' || ?`,
     userId,
     userId,
   );
@@ -930,7 +920,7 @@ export const floors = async (sql: Sql): Promise<Drop[]> =>
   (
     await all<Omit<Drop, "co" | "rot"> & { co: number | null; rot: number | null }>(
       sql,
-      `SELECT id, item, room, x, y, dropped_by AS "by", dropped_at AS at, company_id AS co, rot FROM items
+      `SELECT id, item, room, x, y, dropped_by AS "by", company_id AS co, rot FROM items
        WHERE owner_id IS NULL AND room IS NOT NULL`,
     )
   ).map(({ co, rot, ...d }) => {

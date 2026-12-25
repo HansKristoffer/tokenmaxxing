@@ -54,7 +54,7 @@ export const COLOURS: readonly string[] = [
  * for `BURST_MS`.
  */
 export const EVERY_MS = 420;
-export const RISE_MS = 950;
+const RISE_MS = 950;
 export const BURST_MS = 1_600;
 const FINALE_MS = 6_000;
 /** Each rocket goes up up to this much after its slot (ms), so they don't tick like a clock. */

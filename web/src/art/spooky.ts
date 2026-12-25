@@ -1,7 +1,7 @@
 import { CANDY_COLORS, type StoneKind } from "@tokenmaxxing/core/spooky.ts";
 import type { Facing } from "@tokenmaxxing/core/world.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once } from "./pixels.ts";
+import { bake, box, cached, once } from "./pixels.ts";
 
 /**
  * Halloween's 2D sprites (`game/spooky.ts`, the 3D ones are `render3d/town/halloween3d-models.ts`): bats, ghosts,
@@ -12,7 +12,6 @@ const BLACK = "#14091f";
 const BONE = "#eef2ff";
 const SHADE = "#b9c0e6";
 
-// prettier-ignore
 const BAT = [
   ["oo.....oo", "ooo.o.ooo", ".ooooooo.", "..ooooo..", "...o.o..."],
   ["...o.o...", ".ooooooo.", "ooooooooo", "oo.ooo.oo", "o.......o"],
@@ -24,7 +23,6 @@ export const batSprite = cached(
   (frame: number) => bake(9, 5, (p) => p.grid(BAT[frame]!, { o: BLACK })),
 );
 
-// prettier-ignore
 const GHOST = [
   "....oooo....",
   "..ooWWWWoo..",
@@ -39,7 +37,6 @@ const GHOST = [
   "oWWWWWWWWSSo",
   "oWWWWWWWSSSo",
 ];
-// prettier-ignore
 const HEM = [
   ["oWWo.WWo.WWo", ".oo..oo..oo."],
   [".oWWo.WWo.Wo", "..oo..oo..o."],
@@ -142,8 +139,7 @@ export const extraStoneSprite = cached(
         p.rect(7, 3, 1, 13, C.stoneLight);
         p.rect(9, 6, 3, 2, C.stoneDark);
       } else if (kind === "slab") {
-        p.rect(2, 6, 12, 12, C.ink);
-        p.rect(3, 7, 10, 10, C.stoneDark);
+        box(p, 2, 6, 12, 12, C.stoneDark);
         p.rect(3, 7, 10, 2, C.stoneLight);
         p.rect(3, 7, 1, 10, C.stoneLight);
       } else {

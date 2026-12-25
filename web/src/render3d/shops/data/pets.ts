@@ -3,7 +3,6 @@
  * (`petwear.<n>`). A pet's looks (`PET_VARIANTS`) come with it, so a variant has no price of its own.
  */
 import { PET_VARIANTS } from "@tokenmaxxing/core/pets.ts";
-import { type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { ITEMS, itemById } from "@tokenmaxxing/core/shop.ts";
 
 export interface ShopPet {
@@ -41,8 +40,6 @@ export interface ShopPetwear {
   index: number;
   name: string;
   price: number;
-  rarity: Rarity;
-  blurb: string;
 }
 
 export const SHOP_PETWEAR: readonly ShopPetwear[] = ITEMS.filter((item) => item.slot === "petwear").map(
@@ -51,7 +48,5 @@ export const SHOP_PETWEAR: readonly ShopPetwear[] = ITEMS.filter((item) => item.
     index: item.index,
     name: item.name,
     price: item.price,
-    rarity: rarityOf(item),
-    blurb: item.blurb ?? "",
   }),
 );

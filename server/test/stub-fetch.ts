@@ -9,4 +9,4 @@ export const stubFetch = (reply: (url: string, init?: RequestInit) => unknown, o
     const body = reply(url, init);
     if (body instanceof Error) throw body;
     return { ok, json: async () => body };
-  }) as unknown as typeof fetch);
+  }) as typeof fetch);

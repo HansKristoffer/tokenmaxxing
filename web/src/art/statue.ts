@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, once } from "./pixels.ts";
+import { bake, box, cached, once } from "./pixels.ts";
 
 /**
  * The statue of the #1 model (`game/statue.ts`): a marble figure holding up a star, a sash in its maker's
@@ -26,11 +26,9 @@ export const statueSprite = cached(
     bake(STATUE_W, STATUE_H, (p) => {
       p.rect(1, 32, 14, 2, C.shadow);
       // The plinth: a wide foot, the block, and its cap.
-      p.rect(0, 27, 16, 5, C.ink);
-      p.rect(1, 28, 14, 3, C.stoneDark);
+      box(p, 0, 27, 16, 5, C.stoneDark);
       p.rect(1, 28, 14, 1, C.stone);
-      p.rect(2, 18, 12, 10, C.ink);
-      p.rect(3, 19, 10, 8, C.stone);
+      box(p, 2, 18, 12, 10, C.stone);
       p.rect(3, 19, 1, 8, C.stoneLight);
       p.rect(12, 19, 1, 8, C.stoneDark);
       p.rect(1, CAP, 14, 2, C.ink);
@@ -50,8 +48,7 @@ export const statueSprite = cached(
       p.rect(10, 8, 1, 5, MARBLE_SHADE);
       // The sash, corner to corner.
       for (let i = 0; i < 5; i++) p.rect(5 + i, 8 + i, 2, 1, accent);
-      p.rect(5, 2, 6, 6, C.ink);
-      p.rect(6, 3, 4, 4, MARBLE);
+      box(p, 5, 2, 6, 6, MARBLE);
       p.rect(9, 4, 1, 3, MARBLE_SHADE);
       p.rect(5, 2, 6, 1, GOLD);
       p.px(5, 3, GOLD);

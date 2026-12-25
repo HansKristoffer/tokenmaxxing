@@ -16,8 +16,8 @@ import {
 } from "@tokenmaxxing/core/office.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { UserError } from "rivetkit";
-import { addColumns, all, type Sql } from "../actors/shared.ts";
-import { grantRewards, purchase, type Wallet, type WalletCache } from "./coins.ts";
+import { addColumns, all, one, type Sql } from "../actors/shared.ts";
+import { boughtItems, grantRewards, purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { levelOf } from "./users.ts";
 
 /**
@@ -45,7 +45,7 @@ export interface OpenOffice {
 }
 
 /** Days a visit counts for in the open offices list. */
-export const VISIT_DAYS = 7;
+const VISIT_DAYS = 7;
 
 /** `visitorId` was in `ownerId`'s office today: once a day each, never the owner's own. */
 export async function recordVisit(sql: Sql, ownerId: number, visitorId: number, now: number): Promise<void> {
@@ -73,14 +73,7 @@ export async function visitorCounts(sql: Sql, now: number): Promise<Record<numbe
 }
 
 /** What `userId` has bought, as `decorItem` names. */
-async function bought(sql: Sql, userId: number): Promise<Set<string>> {
-  const rows = await all<{ item: string }>(
-    sql,
-    "SELECT item FROM purchases WHERE user_id = ? AND item LIKE 'decor.%'",
-    userId,
-  );
-  return new Set(rows.map((r) => r.item));
-}
+const bought = (sql: Sql, userId: number) => boughtItems(sql, userId, "decor.");
 
 function pick(kind: unknown, id: unknown): { kind: DecorKind; id: string } {
   if (!isDecorKind(kind) || typeof id !== "string" || !decorOf(kind, id))
@@ -106,10 +99,11 @@ export async function decorNow(
   sql: Sql,
   userId: number,
 ): Promise<{ wall: string | null; floor: string | null }> {
-  const [row] = (await sql.execute("SELECT wall, floor FROM offices WHERE user_id = ?", userId)) as {
-    wall: string | null;
-    floor: string | null;
-  }[];
+  const row = await one<{ wall: string | null; floor: string | null }>(
+    sql,
+    "SELECT wall, floor FROM offices WHERE user_id = ?",
+    userId,
+  );
   return { wall: row?.wall ?? null, floor: row?.floor ?? null };
 }
 

@@ -7,7 +7,7 @@ import {
   type RequestStatus,
   STATUS_LABEL,
 } from "@tokenmaxxing/core/requests.ts";
-import { type Leader, makerOf, RANKING, type StatueAdmin } from "@tokenmaxxing/core/statue.ts";
+import { type Leader, makerOf, PIN_MAX, RANKING, type StatueAdmin } from "@tokenmaxxing/core/statue.ts";
 import { houseTierName } from "@tokenmaxxing/core/world.ts";
 import type { AdminCompany, AdminLogEntry, AdminOverview, AdminUser } from "@tokenmaxxing/server/registry";
 import { typedSwitch } from "hanzio";
@@ -686,12 +686,17 @@ function Statue({ s, conn, act }: { s: StatueAdmin; conn: AdminConn; act: Act })
         <p className="muted small">
           It stays on the plinth over the ranking's until you unpin it. A provider's name gets its colour.
         </p>
-        <input placeholder="Model" value={model} maxLength={48} onChange={(e) => setModel(e.target.value)} />
+        <input
+          placeholder="Model"
+          value={model}
+          maxLength={PIN_MAX.model}
+          onChange={(e) => setModel(e.target.value)}
+        />
         <input
           placeholder="Made by"
           list="statue-makers"
           value={maker}
-          maxLength={32}
+          maxLength={PIN_MAX.org}
           onChange={(e) => setMaker(e.target.value)}
         />
         <datalist id="statue-makers">
@@ -702,7 +707,7 @@ function Statue({ s, conn, act }: { s: StatueAdmin; conn: AdminConn; act: Act })
         <input
           placeholder={RANKING}
           value={ranking}
-          maxLength={48}
+          maxLength={PIN_MAX.ranking}
           onChange={(e) => setRanking(e.target.value)}
         />
         <div className="actions">
@@ -776,7 +781,7 @@ function Keynotes({ keynotes, conn, act }: { keynotes: Keynote[]; conn: AdminCon
   const now = Date.now();
   const columns: Column<Keynote>[] = [
     {
-      label: "",
+      label: "State",
       sort: (k) => k.startsAt,
       cell: (k) =>
         k.endsAt <= now ? <span className="muted">over</span> : k.startsAt <= now ? "🔴 live" : "soon",

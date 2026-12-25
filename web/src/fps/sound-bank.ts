@@ -28,16 +28,15 @@ class Filter {
     private readonly rate: number,
     private readonly q = 0.9,
   ) {}
-  run(x: number, hz: number): { low: number; band: number; high: number } {
+  run(x: number, hz: number): { low: number; band: number } {
     const f = 2 * Math.sin((Math.PI * Math.min(hz, this.rate / 6.5)) / this.rate);
     // Twice a sample: steadier up high.
-    let high = 0;
     for (let i = 0; i < 2; i++) {
-      high = x - this.low - this.q * this.band;
+      const high = x - this.low - this.q * this.band;
       this.band += f * high * 0.5;
       this.low += f * this.band * 0.5;
     }
-    return { low: this.low, band: this.band, high };
+    return { low: this.low, band: this.band };
   }
 }
 

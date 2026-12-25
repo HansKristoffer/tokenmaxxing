@@ -19,8 +19,6 @@ import {
 
 export interface Asset {
   id: string;
-  name: string;
-  price: number;
   w: number;
   d: number;
   build: () => Model;
@@ -29,6 +27,15 @@ export interface Asset {
   /** Where a sleeper lies. */
   bed?: V3;
 }
+
+/** A piece only a room of ours places: nobody buys it, and it is in no catalogue. */
+export const fixture = (
+  id: string,
+  w: number,
+  d: number,
+  build: () => Model,
+  extra: Partial<Asset> = {},
+): Asset => ({ id, w, d, build, ...extra });
 
 /** A lamp's light: off by day, `intensity` at night. */
 export function light(m: Model, at: V3, color: string, intensity: number, distance = 4): void {
@@ -46,31 +53,59 @@ function legs(m: Model, w: number, d: number, h: number, color: string, inset = 
 }
 
 const BOOKS = ["#c4544b", "#4f8fe0", "#58b36a", "#f0b53c", "#9b6fd6", "#e8e2d4", "#3c4454", "#f28bb2"];
-/** A row of books between `x0` and `x1`, standing on `y`. */
-function books(m: Model, x0: number, x1: number, y: number, z: number, maxH: number, seed: number): void {
+/** A row of books between `x0` and `x1`, standing on `y`; about `tilted` of them (0 to 1) lean on the next. */
+export function books(
+  m: Model,
+  x0: number,
+  x1: number,
+  y: number,
+  z: number,
+  maxH: number,
+  seed: number,
+  palette: readonly string[] = BOOKS,
+  tilted = 0.12,
+): void {
   const rnd = seeded(seed);
   let x = x0;
   while (x < x1 - 0.04) {
     const w = 0.035 + rnd() * 0.035;
     if (x + w > x1) break;
     const h = maxH * (0.65 + rnd() * 0.35);
-    const book = m.box([w, h, 0.17], BOOKS[Math.floor(rnd() * BOOKS.length)]!, [x + w / 2, y, z], 0.006);
-    if (rnd() < 0.12 && x + 0.12 < x1) book.rotation.z = -0.25;
+    const book = m.box([w, h, 0.17], palette[Math.floor(rnd() * palette.length)]!, [x + w / 2, y, z], 0.006);
+    if (rnd() < tilted && x + 0.12 < x1) book.rotation.z = -0.25;
     x += w + 0.004;
   }
 }
 
-/** A pot with soil, its rim `h` high. */
-function pot(m: Model, r: number, h: number, color = "#c8734a"): number {
-  m.cyl(r * 0.78, h - 0.006, color, [0, 0, 0], r, 16);
-  m.cyl(r + 0.015, 0.05, tint(color, -0.12), [0, h - 0.05, 0], r + 0.015, 16);
-  m.cyl(r * 0.9, 0.01, "#5e3d28", [0, h - 0.02, 0], r * 0.9, 16);
-  return h;
+/** A pot with soil standing on `at`; returns the height of its rim, `h` up. */
+export function pot(m: Model, r: number, h: number, color = "#c8734a", at: V3 = [0, 0, 0]): number {
+  const [x, y, z] = at;
+  m.cyl(r * 0.78, h - 0.006, color, [x, y, z], r, 16);
+  m.cyl(r + 0.015, 0.05, tint(color, -0.12), [x, y + h - 0.05, z], r + 0.015, 16);
+  m.cyl(r * 0.9, 0.01, "#5e3d28", [x, y + h - 0.02, z], r * 0.9, 16);
+  return y + h;
+}
+
+/** A flattened oval lying on the floor at (`x`, `z`): a disc `rx` wide and `rz` deep. */
+export function disc(
+  m: Model,
+  rx: number,
+  rz: number,
+  y: number,
+  h: number,
+  color: string,
+  x = 0,
+  z = 0,
+  segments = 32,
+): void {
+  const d = m.cyl(rx, h, color, [x, y, z], rx, segments);
+  d.scale.z = rz / rx;
 }
 
 /** A tuft of leaves: balls in three greens round `at`. */
-function foliage(m: Model, at: V3, size: number, seed: number, count = 7): void {
+function foliage(m: Model, at: V3, size: number, seed: number): void {
   const rnd = seeded(seed);
+  const count = 7;
   const greens = [C.leaf, C.leafLight, C.leafDark];
   m.ball(size, C.leaf, at, [1, 0.85, 1], 10);
   for (let i = 0; i < count; i++) {
@@ -186,33 +221,41 @@ const bench = (): Model => {
   return m;
 };
 
+/** How high a desk's top is. */
+export const DESK_TOP = 0.62;
+
+/** The two-tile desk itself: a top, a side panel, a drawer unit. */
+export function deskFrame(m: Model): void {
+  const w = 1.7;
+  const d = 0.7;
+  m.box([w, 0.05, d], C.woodLight, [0, DESK_TOP, 0], 0.015);
+  m.box([0.05, DESK_TOP, d - 0.08], C.wood, [-w / 2 + 0.06, 0, 0]);
+  m.box([0.4, DESK_TOP - 0.02, d - 0.08], C.wood, [w / 2 - 0.24, 0, 0]);
+  for (let i = 0; i < 3; i++) {
+    m.box([0.36, 0.17, 0.02], C.woodLight, [w / 2 - 0.24, 0.04 + i * 0.19, d / 2 - 0.045]);
+    m.box([0.08, 0.015, 0.02], C.metal, [w / 2 - 0.24, 0.13 + i * 0.19, d / 2 - 0.035]);
+  }
+}
+
 export const desk =
-  (seed = 1, tiles = 2) =>
+  (tiles = 2) =>
   (): Model => {
     const m = new Model();
-    const h = 0.62;
+    const h = DESK_TOP;
     if (tiles === 1) {
       // One tile, as the map and the 2D desk have it: a top on two side panels, the screen in the middle.
       const w = 0.9;
       const d = 0.7;
       m.box([w, 0.05, d], C.woodLight, [0, h, 0], 0.015);
       for (const x of [-1, 1]) m.box([0.05, h, d - 0.08], C.wood, [x * (w / 2 - 0.06), 0, 0]);
-      monitor(m, [0, h + 0.05, -0.15], seed);
+      monitor(m, [0, h + 0.05, -0.15], 1);
       m.box([0.36, 0.02, 0.12], "#3c4454", [0, h + 0.05, 0.14], 0.008);
       m.cyl(0.045, 0.1, "#e25d5d", [0.3, h + 0.05, 0.05], 0.045, 10);
       return m;
     }
-    const w = 1.7;
-    const d = 0.7;
-    m.box([w, 0.05, d], C.woodLight, [0, h, 0], 0.015);
-    m.box([0.05, h, d - 0.08], C.wood, [-w / 2 + 0.06, 0, 0]);
-    m.box([0.4, h - 0.02, d - 0.08], C.wood, [w / 2 - 0.24, 0, 0]);
-    for (let i = 0; i < 3; i++) {
-      m.box([0.36, 0.17, 0.02], C.woodLight, [w / 2 - 0.24, 0.04 + i * 0.19, d / 2 - 0.045]);
-      m.box([0.08, 0.015, 0.02], C.metal, [w / 2 - 0.24, 0.13 + i * 0.19, d / 2 - 0.035]);
-    }
+    deskFrame(m);
     // The screen is over the left tile, where the chair goes.
-    monitor(m, [-0.45, h + 0.05, -0.15], seed);
+    monitor(m, [-0.45, h + 0.05, -0.15], 1);
     m.box([0.36, 0.02, 0.12], "#3c4454", [-0.45, h + 0.05, 0.14], 0.008);
     m.box([0.07, 0.025, 0.1], "#3c4454", [-0.12, h + 0.05, 0.15], 0.012);
     m.cyl(0.045, 0.1, "#e25d5d", [0.25, h + 0.05, 0.05], 0.045, 10);
@@ -758,74 +801,66 @@ const neonSign = (): Model => {
 };
 
 export const ASSETS: readonly Asset[] = [
-  { id: "rug", name: "Rug", price: 15, w: 3, d: 2, build: rug },
-  { id: "plant", name: "Plant", price: 30, w: 1, d: 1, build: plant },
-  { id: "lamp", name: "Lamp", price: 40, w: 1, d: 1, build: lamp },
-  { id: "chair", name: "Chair", price: 45, w: 1, d: 1, build: chair, seat: { at: [0, 0.35, 0.02], turn: 0 } },
-  { id: "shelf", name: "Shelf", price: 60, w: 1, d: 1, build: shelf },
-  { id: "bench", name: "Bench", price: 60, w: 1, d: 1, build: bench, seat: { at: [0, 0.33, 0], turn: 0 } },
-  { id: "desk", name: "Desk", price: 75, w: 2, d: 1, build: desk(1) },
-  { id: "coffee", name: "Coffee machine", price: 90, w: 1, d: 1, build: coffee },
-  { id: "bed", name: "Bed", price: 120, w: 1, d: 2, build: bed(), bed: [0, 0.3, -0.15] },
+  { id: "rug", w: 3, d: 2, build: rug },
+  { id: "plant", w: 1, d: 1, build: plant },
+  { id: "lamp", w: 1, d: 1, build: lamp },
+  { id: "chair", w: 1, d: 1, build: chair, seat: { at: [0, 0.35, 0.02], turn: 0 } },
+  { id: "shelf", w: 1, d: 1, build: shelf },
+  { id: "bench", w: 1, d: 1, build: bench, seat: { at: [0, 0.33, 0], turn: 0 } },
+  { id: "desk", w: 2, d: 1, build: desk() },
+  { id: "coffee", w: 1, d: 1, build: coffee },
+  { id: "bed", w: 1, d: 2, build: bed(), bed: [0, 0.3, -0.15] },
   {
     id: "sofa",
-    name: "Sofa",
-    price: 100,
     w: 2,
     d: 1,
     build: sofa(),
     seat: { at: [-0.4, 0.38, 0.05], turn: 0 },
   },
-  { id: "tv", name: "TV", price: 180, w: 2, d: 1, build: tv },
+  { id: "tv", w: 2, d: 1, build: tv },
   {
     id: "beanbag",
-    name: "Beanbag",
-    price: 35,
     w: 1,
     d: 1,
     build: beanbag,
     seat: { at: [0, 0.32, 0.05], turn: 0 },
   },
-  { id: "bonsai", name: "Bonsai", price: 45, w: 1, d: 1, build: bonsai },
-  { id: "water-cooler", name: "Water cooler", price: 55, w: 1, d: 1, build: waterCooler },
-  { id: "mini-fridge", name: "Retro mini fridge", price: 70, w: 1, d: 1, build: fridge },
-  { id: "coffee-table", name: "Walnut coffee table", price: 80, w: 2, d: 1, build: coffeeTable },
-  { id: "monstera", name: "Big monstera", price: 90, w: 1, d: 1, build: monstera },
-  { id: "lava-lamp", name: "Lava lamp", price: 100, w: 1, d: 1, build: lavaLamp },
-  { id: "whiteboard", name: "Whiteboard", price: 110, w: 2, d: 1, build: whiteboard },
-  { id: "arc-lamp", name: "Arc floor lamp", price: 120, w: 1, d: 1, build: arcLamp },
-  { id: "bookshelf", name: "Library bookshelf", price: 140, w: 1, d: 1, build: shelf },
+  { id: "bonsai", w: 1, d: 1, build: bonsai },
+  { id: "water-cooler", w: 1, d: 1, build: waterCooler },
+  { id: "mini-fridge", w: 1, d: 1, build: fridge },
+  { id: "coffee-table", w: 2, d: 1, build: coffeeTable },
+  { id: "monstera", w: 1, d: 1, build: monstera },
+  { id: "lava-lamp", w: 1, d: 1, build: lavaLamp },
+  { id: "whiteboard", w: 2, d: 1, build: whiteboard },
+  { id: "arc-lamp", w: 1, d: 1, build: arcLamp },
+  { id: "bookshelf", w: 1, d: 1, build: shelf },
   {
     id: "lounge-chair",
-    name: "Danish lounge chair",
-    price: 180,
     w: 1,
     d: 1,
     build: loungeChair,
     seat: { at: [0, 0.4, 0.04], turn: 0 },
   },
-  { id: "record-player", name: "Vinyl record player", price: 200, w: 1, d: 1, build: recordPlayer },
-  { id: "neon-sign", name: "Neon sign", price: 220, w: 2, d: 1, build: neonSign },
+  { id: "record-player", w: 1, d: 1, build: recordPlayer },
+  { id: "neon-sign", w: 2, d: 1, build: neonSign },
   {
     id: "sofa-chesterfield",
-    name: "Chesterfield sofa",
-    price: 240,
     w: 3,
     d: 1,
     build: sofa("#3f8c50", 3),
     seat: { at: [0.78, 0.38, 0.05], turn: 0 },
   },
-  { id: "vending-machine", name: "Vending machine", price: 240, w: 1, d: 1, build: vending },
-  { id: "standing-desk", name: "Standing desk, two screens", price: 260, w: 2, d: 1, build: standingDesk },
-  { id: "foosball", name: "Foosball table", price: 350, w: 2, d: 1, build: foosball },
-  { id: "espresso-bar", name: "Espresso bar", price: 400, w: 2, d: 1, build: espressoBar },
-  { id: "server-rack", name: "Server rack", price: 420, w: 1, d: 1, build: serverRack },
-  { id: "arcade-cabinet", name: "Arcade cabinet", price: 450, w: 1, d: 1, build: arcade },
-  { id: "trophy-case", name: "Trophy case", price: 500, w: 2, d: 1, build: trophyCase },
-  { id: "aquarium", name: "Aquarium", price: 550, w: 2, d: 1, build: aquarium },
-  { id: "ping-pong", name: "Ping-pong table", price: 600, w: 3, d: 2, build: pingPong },
-  { id: "gong", name: "Ship-it gong", price: 750, w: 2, d: 1, build: gong },
-  { id: "rubber-duck-statue", name: "Rubber-duck statue", price: 1000, w: 1, d: 1, build: duckStatue },
+  { id: "vending-machine", w: 1, d: 1, build: vending },
+  { id: "standing-desk", w: 2, d: 1, build: standingDesk },
+  { id: "foosball", w: 2, d: 1, build: foosball },
+  { id: "espresso-bar", w: 2, d: 1, build: espressoBar },
+  { id: "server-rack", w: 1, d: 1, build: serverRack },
+  { id: "arcade-cabinet", w: 1, d: 1, build: arcade },
+  { id: "trophy-case", w: 2, d: 1, build: trophyCase },
+  { id: "aquarium", w: 2, d: 1, build: aquarium },
+  { id: "ping-pong", w: 3, d: 2, build: pingPong },
+  { id: "gong", w: 2, d: 1, build: gong },
+  { id: "rubber-duck-statue", w: 1, d: 1, build: duckStatue },
 ];
 
 export const assetById = new Map(ASSETS.map((a) => [a.id, a]));

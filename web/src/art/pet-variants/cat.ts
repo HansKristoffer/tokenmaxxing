@@ -1,20 +1,13 @@
 import { C } from "../palette.ts";
 import { PETS } from "../pets.ts";
-import type { Palette } from "../pixels.ts";
-import { type Patch, type PetVariant, swap, up } from "./types.ts";
+import { liftedSwap, type PetVariant } from "./types.ts";
 
 const BASE = PETS[2]!;
-
-/**
- * A swap whose hop frame is the standing one lifted a row: the patches are written once, for the
- * standing frame, and the hop gets them moved up.
- */
-const liftedSwap = (id: string, name: string, pal: Palette, patches: Patch[]) =>
-  swap(BASE, id, name, pal, patches, up(patches));
 
 /** Colour swaps of the cat. Shapes are in other-shapes.ts. */
 export const CAT_SWAPS: PetVariant[] = [
   liftedSwap(
+    BASE,
     "black",
     "Black cat",
     {
@@ -30,6 +23,7 @@ export const CAT_SWAPS: PetVariant[] = [
     ],
   ),
   liftedSwap(
+    BASE,
     "tuxedo",
     "Tuxedo",
     {
@@ -48,6 +42,7 @@ export const CAT_SWAPS: PetVariant[] = [
     ],
   ),
   liftedSwap(
+    BASE,
     "siamese",
     "Siamese",
     {
@@ -70,6 +65,7 @@ export const CAT_SWAPS: PetVariant[] = [
     ],
   ),
   liftedSwap(
+    BASE,
     "calico",
     "Calico",
     {
@@ -92,6 +88,7 @@ export const CAT_SWAPS: PetVariant[] = [
     ],
   ),
   liftedSwap(
+    BASE,
     "greytabby",
     "Grey tabby",
     {

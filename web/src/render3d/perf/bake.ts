@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { markMiddle } from "../engine/seethrough.ts";
-import { blockMoves, blockStandIn } from "../kit/blocky.ts";
+import { lookOn } from "../engine/shade.ts";
+import { blockStandIn } from "../kit/blocky.ts";
 import { type Cladding, clad, claddingOf, cladUv } from "../kit/cladding.ts";
-import { geometryDetail, ticks } from "../kit/kit.ts";
+import { geometryDetail } from "../kit/kit.ts";
 import { isPropsNight, type NightGlow, onPropsNight } from "../town/props.ts";
 import {
   type Atlas,
@@ -16,20 +17,20 @@ import {
   uvInside,
 } from "./atlas.ts";
 import type { DetailRange } from "./details.ts";
+import { inScene, isUnder, topOf } from "./graph.ts";
 
 /**
  * Static batching. A room is hundreds to thousands of tiny meshes (a tree is a trunk and five balls), each its
  * own draw call, twice over once the shadow pass counts. `bakeStatic` folds everything that never moves into a
  * handful of merged meshes (per material and per cell of tiles, so frustum culling still works), hides the
- * originals and keeps them as the source of truth. Anything that animates is found by running the kit's tick
- * functions at a few times and comparing world matrices, and stays live; so does whatever the builders flag
+ * originals and keeps them as the source of truth. Anything that animates is found by running the root's
+ * `userData.sample` at a few times and comparing world matrices, and stays live; so does whatever the builders flag
  * with `userData.live = true` (night swaps, walls that lower, anything a caller keeps a handle to).
  *
- * Two variants are kept per layer: the smooth meshes, and the blocky ones the Voxel style swaps in (see
- * `blocky.ts`), built on first use. `syncBaked` flips between them, so there is no per-frame traversal.
+ * A layer is merged for the look that is on when it is first shown (`lookOn`): the full look's surfaces say what they
+ * are made of, and its people and pets are blocks (see `blocky.ts`). A change of look comes with a change of geometry
+ * detail, for which every room is built again.
  */
-
-export type BakeMode = "smooth" | "block";
 
 /** Set on an object (or anything above it) to keep it out of the batches. */
 export const LIVE = "live";
@@ -38,14 +39,14 @@ export const LIVE = "live";
  * is batched on its own, in its own space, and the batch rides along.
  */
 const RIGID = "rigid";
-/** Set on a room's root: `bakeScene` batches it. */
+/** Set on a room's root: `syncBaked` batches it. */
 const BAKE = "bake";
 
 /** The side of a batch cell in tiles. */
 const CELL = 8;
 /** Two places this close are the same one: what turns with its root comes out of the matrices a rounding error off. */
 const SAME = 1e-5;
-/** The times (s) `sampleTicks` runs the tick functions and a root's `userData.sample` at. */
+/** The times (s) `sampleMotion` runs a root's `userData.sample` at. */
 export const SAMPLE_TIMES = [0.37, 3.91, 11.3, 29.77];
 
 /** `?nobake` turns batching off (to compare pictures, or to see what it costs). */
@@ -66,8 +67,7 @@ export const staticShadowEpoch = (): number => shadowEpoch;
 export const stillEpoch = (scene: THREE.Object3D): number =>
   (scene.userData.still as number | undefined) ?? 0;
 function noteStill(root: THREE.Object3D): void {
-  let top = root;
-  while (top.parent) top = top.parent;
+  const top = topOf(root);
   top.userData.still = stillEpoch(top) + 1;
 }
 export const bumpStaticShadow = (): void => void shadowEpoch++;
@@ -128,30 +128,25 @@ function hiddenAbove(o: THREE.Object3D, root: THREE.Object3D): boolean {
   return false;
 }
 
-function bakeable(m: THREE.Mesh, literal = false): boolean {
+function bakeable(m: THREE.Mesh): boolean {
   const mat = m.material;
-  if (Array.isArray(mat) || (mat as THREE.Material).userData.dynamic) return false;
+  if (Array.isArray(mat) || mat.userData.dynamic) return false;
   if ((m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh) return false;
   if (m.renderOrder !== 0 || m.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) return false;
   const g = m.geometry;
-  return (
-    !!g.getAttribute("position") &&
-    g.getAttribute("position").count > 0 &&
-    !g.morphAttributes.position &&
-    (literal || !blockMoves(m))
-  );
+  return g.getAttribute("position")?.count > 0 && !g.morphAttributes.position;
 }
 
 const tex = (t: THREE.Texture | null | undefined): string =>
   t ? `${t.uuid}:${t.offset.x},${t.offset.y},${t.repeat.x},${t.repeat.y},${t.rotation}` : "-";
 
-type Lit = THREE.MeshToonMaterial & { flatShading?: boolean; fog?: boolean };
+export type Lit = THREE.MeshToonMaterial & { flatShading?: boolean; fog?: boolean };
 
 /**
  * Plain colour materials (no texture, no glow tricks) fold into one material per kind; their colour moves to the
  * vertices.
  */
-function foldable(m: THREE.Material): boolean {
+export function foldable(m: THREE.Material): m is Lit {
   const a = m as Lit;
   if (m.type !== "MeshToonMaterial" && m.type !== "MeshBasicMaterial") return false;
   if (a.map || m.alphaTest || (m.opacity !== 1 && !m.transparent) || a.vertexColors) return false;
@@ -181,16 +176,16 @@ function matKey(m: THREE.Material, atlasTag?: string): string {
 }
 
 /** The shared vertex-coloured stand-in for a folded material. */
-function folded(m: THREE.Material): THREE.Material {
-  const a = m as Lit;
+export function folded(m: Lit): Lit {
   const c = m.clone() as Lit;
+  // The clone is its batch's own, though the kit's material it came from is everyone's.
+  c.userData.shared = false;
   c.vertexColors = true;
   c.color.set(0xffffff);
-  c.userData.baked = true;
   // A snow or tint shader the scene taught the original keeps working on the batch.
   c.onBeforeCompile = m.onBeforeCompile;
   c.customProgramCacheKey = m.customProgramCacheKey;
-  if (a.gradientMap) (c as THREE.MeshToonMaterial).gradientMap = a.gradientMap;
+  if (m.gradientMap) c.gradientMap = m.gradientMap;
   return c;
 }
 
@@ -204,10 +199,14 @@ function sharedMaterial(
   const key = matKey(mat);
   let material = reps.get(key);
   if (!material) {
-    material = foldable(mat) ? folded(mat) : mat;
+    material = mat;
+    if (foldable(mat)) {
+      material = folded(mat);
+      material.userData.baked = true;
+    }
     reps.set(key, material);
   }
-  return { key, material, color: foldable(mat) ? (mat as Lit).color : undefined };
+  return { key, material, color: foldable(mat) ? mat.color : undefined };
 }
 
 function matState(m: THREE.Material): string {
@@ -263,30 +262,19 @@ function noteMoved(a: Snap, b: Snap, moved: Set<number>): void {
   }
 }
 
-/** Runs every tick function at a few times and notes what they move (world matrices, materials). */
-function sampleTicks(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>): void {
-  const base = snapshot(root, meshes);
+/** Runs the root's own animation at a few times and notes what it moves (world matrices, materials). */
+function sampleMotion(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>): void {
   // Something above may animate its parts by its own means (an avatar's gear moves when it walks): it says how to sample that.
   let sample: ((t: number) => void) | undefined;
   for (let p: THREE.Object3D | null = root; p && !sample; p = p.parent)
     sample = p.userData.sample as typeof sample;
-  if (sample) {
-    for (const t of SAMPLE_TIMES) {
-      try {
-        sample(t);
-      } catch {
-        /* a model torn down */
-      }
-      noteMoved(base, snapshot(root, meshes), moved);
-    }
-  }
+  if (!sample) return;
+  const base = snapshot(root, meshes);
   for (const t of SAMPLE_TIMES) {
-    for (const tick of ticks) {
-      try {
-        tick(t);
-      } catch {
-        /* a tick that belongs to something torn down */
-      }
+    try {
+      sample(t);
+    } catch {
+      /* a model torn down */
     }
     noteMoved(base, snapshot(root, meshes), moved);
   }
@@ -372,11 +360,10 @@ interface LayerOptions {
   literal?: boolean;
 }
 
-/** A batch of static meshes, in one variant per style, built from the geometry the meshes have right now. */
+/** A batch of static meshes, merged when it is first shown from the geometry the meshes have then. */
 export class BakedLayer {
   readonly group = new THREE.Group();
-  mode: BakeMode | null = null;
-  private readonly variants: Partial<Record<BakeMode, THREE.Group>> = {};
+  private built = false;
   private sources: Source[] = [];
   private sealed = false;
   /** Subtrees made of nothing but batched meshes: switched off for the scene graph walks (see `seal`). */
@@ -411,36 +398,26 @@ export class BakedLayer {
 
   /** Lamps and windows: the day copies or the night copies. */
   setNight(on: boolean): void {
-    for (const v of Object.values(this.variants)) {
-      for (const c of v?.children ?? []) {
-        const g = c.userData.glow as string | undefined;
-        if (g) c.visible = g === (on ? "night" : "day");
-      }
+    for (const c of this.group.children) {
+      const g = c.userData.glow as string | undefined;
+      if (g) c.visible = g === (on ? "night" : "day");
     }
   }
 
-  /** Shows the variant for `mode`, building it the first time. */
-  show(mode: BakeMode): void {
-    if (this.mode === mode) return;
-    this.mode = mode;
-    let v = this.variants[mode];
-    if (!v) {
-      v = this.build(mode);
-      this.variants[mode] = v;
-      this.group.add(v);
-      this.bump();
+  /** Shows the merged copy, building it the first time, and hides the originals behind it. */
+  show(): void {
+    if (this.disposed || this.sealed) return;
+    if (!this.built) {
+      this.built = true;
+      this.build();
       // Placed once: only a move of the room itself (a forced update) touches them again.
       this.group.updateMatrixWorld(true);
       // Batches of something that moves (an avatar's limb, a wall) ride along with it.
-      if (!dynamicRoot(this.root)) for (const c of v.children) c.matrixWorldAutoUpdate = false;
+      if (!dynamicRoot(this.root)) for (const c of this.group.children) c.matrixWorldAutoUpdate = false;
     }
-    for (const m of ["smooth", "block"] as const) {
-      const variant = this.variants[m];
-      if (variant) variant.visible = m === mode;
-    }
+    this.group.visible = true;
     this.bump();
-    // Sources a variant left out keep drawing themselves, the rest are hidden behind the merged copy.
-    if (!this.sealed) this.seal();
+    this.seal();
   }
 
   /**
@@ -490,9 +467,8 @@ export class BakedLayer {
     return this.atlases.length > 0;
   }
 
-  private build(mode: BakeMode): THREE.Group {
-    const out = new THREE.Group();
-    out.matrixAutoUpdate = false;
+  private build(): void {
+    const inBlocks = lookOn() && !this.options.literal;
     const groups = new Map<
       string,
       {
@@ -505,7 +481,7 @@ export class BakedLayer {
     >();
     const items = this.sources.map((s) => {
       const m = s.mesh;
-      const standIn = mode === "block" && !this.options.literal ? blockStandIn(m) : null;
+      const standIn = inBlocks ? blockStandIn(m) : null;
       const geo = standIn ?? m.geometry;
       return {
         s,
@@ -596,7 +572,8 @@ export class BakedLayer {
           let g = m.geometry;
           if (g.userData.shared || (geoRefs.get(g) ?? 0) > 1) {
             g = g.clone();
-            delete g.userData.shared;
+            // A clone's `userData` is the original's own object, and the kit's copy stays shared.
+            g.userData = { ...g.userData, shared: false };
             m.geometry = g;
           }
           remapUv(g, r, smoothAtlas);
@@ -655,10 +632,7 @@ export class BakedLayer {
         groups.set(key, grp);
       }
       // What it is made of, for the full look: only where plain colours are folded together, never on people.
-      const surf =
-        s.color && mode === "block" && !this.options.literal
-          ? cladUv(geo, tmp, claddingOf(m, s.paint))
-          : undefined;
+      const surf = s.color && inBlocks ? cladUv(geo, tmp, claddingOf(m, s.paint)) : undefined;
       const part = prepared(geo, tmp, s.color, surf);
       if (rect && atlas && !remapped) remapUv(part, rect, atlas);
       scaleVec.setFromMatrixScale(tmp);
@@ -670,8 +644,8 @@ export class BakedLayer {
         if (a.detail === b.detail) return 0;
         return (b.detail || Infinity) - (a.detail || Infinity);
       });
-      // A single flat piece used to expand every indexed neighbour into separate triangle corners.
-      // Give just the flat pieces consecutive indices instead. These are private, prepared copies.
+      // One flat piece in a merge would expand every indexed neighbour into separate triangle corners, so the flat
+      // pieces get consecutive indices. These are private, prepared copies.
       const indexed = grp.parts.some((p) => p.geometry.index);
       const ranges: DetailRange[] = [];
       let end = 0;
@@ -709,9 +683,8 @@ export class BakedLayer {
       }
       mesh.userData.noBake = true;
       if (!dynamicRoot(this.root)) mesh.layers.set(STATIC_LAYER);
-      out.add(mesh);
+      this.group.add(mesh);
     }
-    return out;
   }
 
   disposed = false;
@@ -732,20 +705,11 @@ export class BakedLayer {
     }
   }
 
-  /** Puts the originals back in the picture and hides the merged copy (it keeps its geometry for `resume`). */
+  /** Puts the originals back in the picture and hides the merged copy (it keeps its geometry for the next `show`). */
   suspend(): void {
     this.bump();
-    for (const v of Object.values(this.variants)) {
-      if (v) v.visible = false;
-    }
+    this.group.visible = false;
     this.unseal();
-    this.mode = null;
-  }
-
-  /** Hides the originals again behind the kept merged copy. */
-  resume(mode: BakeMode): void {
-    if (this.disposed) return;
-    this.show(mode);
   }
 
   private unseal(): void {
@@ -769,13 +733,11 @@ export class BakedLayer {
     frozen.delete(this);
     this.bump();
     const materials = new Set<THREE.Material>();
-    for (const v of Object.values(this.variants)) {
-      for (const c of v?.children ?? []) {
-        const mesh = c as THREE.Mesh;
-        mesh.geometry.dispose();
-        const mat = mesh.material as THREE.Material;
-        if (mat.userData.baked) materials.add(mat);
-      }
+    for (const c of this.group.children) {
+      const mesh = c as THREE.Mesh;
+      mesh.geometry.dispose();
+      const mat = mesh.material as THREE.Material;
+      if (mat.userData.baked) materials.add(mat);
     }
     for (const s of this.sources) {
       if (s.material.userData.baked) materials.add(s.material);
@@ -843,13 +805,13 @@ function layerOf(root: THREE.Object3D, meshes: THREE.Mesh[], moved: Set<number>)
   return new BakedLayer(root, sources);
 }
 
-/** Batches the static meshes under `root` right now, trusting the tick sampling and the `live` flags. */
+/** Batches the static meshes under `root` right now, trusting `userData.sample` and the `live` flags. */
 export function bakeStatic(root: THREE.Object3D): BakedLayer | null {
   const { meshes, rigids } = collect(root);
-  for (const r of rigids) bakeStatic(r)?.show("smooth");
+  for (const r of rigids) bakeStatic(r)?.show();
   if (!meshes.length) return null;
   const moved = new Set<number>();
-  sampleTicks(root, meshes, moved);
+  sampleMotion(root, meshes, moved);
   return layerOf(root, meshes, moved);
 }
 
@@ -858,7 +820,7 @@ const rushed = new WeakSet<THREE.Object3D>();
 
 /**
  * A root that is complete the moment it is built (the real game's rooms) skips the warm-up frames: the next `syncBaked`
- * batches it from the tick sampling alone, so the first picture of a room is already batched.
+ * batches it from its `userData.sample` alone, so the first picture of a room is already batched.
  */
 export const batchWithoutWarmup = (root: THREE.Object3D): void => void rushed.add(root);
 
@@ -894,11 +856,7 @@ export function invalidateBaked(obj: THREE.Object3D): void {
 /** True while a root of `scene` is still being watched (not yet batched): its shadow can't be split into baked and live yet. */
 export function bakePending(scene: THREE.Object3D): boolean {
   if (!watching.size) return false;
-  for (const root of watching.keys()) {
-    let top: THREE.Object3D | null = root;
-    while (top?.parent) top = top.parent;
-    if (top === scene) return true;
-  }
+  for (const root of watching.keys()) if (topOf(root) === scene) return true;
   return false;
 }
 
@@ -911,21 +869,20 @@ export function dropBaked(root: THREE.Object3D): void {
   if ((root as THREE.Scene).isScene) seen.delete(root as THREE.Scene);
 }
 
-/** What `syncBaked` knows about one scene: the epoch it last looked at, the mode shown and the layers built. */
+/** What `syncBaked` knows about one scene: the epoch it last looked at and the layers built. */
 interface SceneBake {
   epoch: number;
-  mode: BakeMode | null;
   layers: BakedLayer[];
 }
 const seen = new WeakMap<THREE.Scene, SceneBake>();
 
 /**
  * Called every frame by the pipeline: finds roots flagged `userData.bake`, watches each for a few frames of
- * real animation, batches the still ones, and shows the variant for `mode`. Does nothing once it has settled.
+ * real animation, and batches the still ones. Does nothing once it has settled.
  */
-export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
+export function syncBaked(scene: THREE.Scene): BakedLayer[] {
   if (disabled) return [];
-  const s: SceneBake = seen.get(scene) ?? { epoch: -1, mode: null, layers: [] };
+  const s: SceneBake = seen.get(scene) ?? { epoch: -1, layers: [] };
   seen.set(scene, s);
   if (s.epoch !== epoch) {
     s.layers = s.layers.filter((l) => !l.disposed);
@@ -945,11 +902,10 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
     look(scene, 0);
     s.epoch = epoch;
   }
+  const made: BakedLayer[] = [];
   if (watching.size) {
     for (const [root, w] of [...watching]) {
-      let top: THREE.Object3D | null = root;
-      while (top?.parent) top = top.parent;
-      if (top !== scene) {
+      if (topOf(root) !== scene) {
         // Never reached the scene (or left it) in 900 frames: stop carrying it.
         if (++w.orphan > 900) watching.delete(root);
         continue;
@@ -958,18 +914,18 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
       if (WARMUP.includes(w.frames)) noteMoved(w.base, snapshot(root, w.meshes), w.moved);
       if (w.frames < WARMUP.at(-1)! && !rushed.has(root)) continue;
       watching.delete(root);
-      sampleTicks(root, w.meshes, w.moved);
+      sampleMotion(root, w.meshes, w.moved);
       const l = layerOf(root, w.meshes, w.moved);
       layers.set(root, l);
-      if (l) s.layers.push(l);
+      if (l) made.push(l);
       s.epoch = epoch;
-      s.mode = null;
     }
   }
   for (const l of s.layers) if (l.hasPictures) l.syncPictures();
-  if (s.mode !== mode) {
-    s.mode = mode;
-    for (const l of s.layers) l.show(mode);
+  // Not before the last root is sampled: showing one hides meshes the next may look at.
+  if (made.length) {
+    for (const l of made) l.show();
+    s.layers.push(...made);
     s.epoch = epoch;
   }
   return s.layers;
@@ -979,26 +935,21 @@ export function syncBaked(scene: THREE.Scene, mode: BakeMode): BakedLayer[] {
 
 const frozen = new Set<BakedLayer>();
 
-function underRoot(o: THREE.Object3D, root: THREE.Object3D): boolean {
-  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true;
-  return false;
-}
-
 /**
  * Merges everything under `root` that can be merged, in the pose it is in right now, and hides the originals: a person
- * standing still costs two draw calls instead of fifteen. `layer.suspend()` gives the live parts back, `resume` hides
+ * standing still costs two draw calls instead of fifteen. `layer.suspend()` gives the live parts back, `show` hides
  * them again. Null while the model's own limbs are still being watched for batching, or when there is nothing to merge.
  */
-export function freezeLayer(root: THREE.Object3D, mode: BakeMode = "smooth"): BakedLayer | null {
+export function freezeLayer(root: THREE.Object3D): BakedLayer | null {
   if (disabled) return null;
-  for (const w of watching.keys()) if (underRoot(w, root)) return null;
+  for (const w of watching.keys()) if (isUnder(w, root)) return null;
   root.updateMatrixWorld(true);
   const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
   const reps = new Map<string, THREE.Material>();
   const sources: Source[] = [];
   root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || m.userData.bakedSource || hiddenAbove(m, root) || !bakeable(m, true)) return;
+    if (!m.isMesh || m.userData.bakedSource || hiddenAbove(m, root) || !bakeable(m)) return;
     sources.push({
       mesh: m,
       paint: m.material as THREE.Material,
@@ -1009,7 +960,7 @@ export function freezeLayer(root: THREE.Object3D, mode: BakeMode = "smooth"): Ba
   });
   if (sources.length < 3) return null;
   const layer = new BakedLayer(root, sources, { literal: true });
-  layer.show(mode);
+  layer.show();
   frozen.add(layer);
   return layer;
 }
@@ -1017,9 +968,7 @@ export function freezeLayer(root: THREE.Object3D, mode: BakeMode = "smooth"): Ba
 /** Frozen layers of models that have left every scene are freed (a person who left, a pet that was removed). */
 export function sweepFrozen(): void {
   for (const l of frozen) {
-    let top: THREE.Object3D = l.root;
-    while (top.parent) top = top.parent;
-    if (!(top as THREE.Scene).isScene) {
+    if (!inScene(l.root)) {
       l.dispose();
       frozen.delete(l);
     }

@@ -3,6 +3,7 @@
  * everyone can add a 👍. People who build the game read it, sort it by votes and mark what they take on.
  * Free and cosmetic; the rules are here, `server/src/town/requests.ts` keeps them.
  */
+import { isOneOf } from "hanzio";
 
 export const REQUEST_MIN = 8;
 export const REQUEST_MAX = 280;
@@ -24,8 +25,7 @@ export const STATUS_LABEL: Record<RequestStatus, string> = {
   declined: "Not now",
 };
 
-export const isStatus = (v: unknown): v is RequestStatus =>
-  typeof v === "string" && (REQUEST_STATUSES as readonly string[]).includes(v);
+export const isStatus = (v: unknown): v is RequestStatus => isOneOf(REQUEST_STATUSES, v);
 
 /** One request as the board shows it. */
 export interface RequestEntry {

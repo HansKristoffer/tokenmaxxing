@@ -4,11 +4,9 @@ import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { frameAt, layerAt } from "./support.ts";
+import { frameAt, layerAt, record2D } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { drawBarrel, barrelSign } = await import("../src/game/fastelavn.ts");
 const { drawBonfire } = await import("../src/game/sankthans.ts");
@@ -30,25 +28,11 @@ afterEach(() => setSystemTime());
 
 /** Draws a 2D pass and returns the tiles its sprites' bottom-left corners land on, and its labels' count. */
 function drawn2D(draw: (f: never) => void): { tiles: [number, number][]; labels: number } {
-  const items: { y: number; draw: () => void }[] = [];
-  const labels: (() => void)[] = [];
-  const tiles: [number, number][] = [];
-  const g = {
-    drawImage: (s: { height: number }, x: number, y: number) =>
-      tiles.push([Math.floor(x / TILE), Math.floor((y + s.height - 1) / TILE)]),
-  };
-  const view = { x0: -1e4, y0: -1e4, x1: 1e4, y1: 1e4 };
-  draw({
-    g,
-    items,
-    labels,
-    now: 0,
-    dpr: 1,
-    scale: 1,
-    view,
-    toScreen: (x: number, y: number) => [x, y],
-  } as never);
-  for (const i of items) i.draw();
+  const { images, labels } = record2D(draw);
+  const tiles = images.map(({ x, y, h }): [number, number] => [
+    Math.floor(x / TILE),
+    Math.floor((y + h - 1) / TILE),
+  ]);
   return { tiles, labels: labels.length };
 }
 

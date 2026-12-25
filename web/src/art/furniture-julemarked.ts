@@ -3,11 +3,13 @@
  * other cases' (same three-quarter view, ink outlines): `furniture-fancy.ts` looks these up through `fancyPiece`.
  * Wool, paper and candlelight; reds are matte.
  */
-import type { FancyPiece } from "./furniture-fancy.ts";
+import { withAlpha } from "hanzio";
+import { type FancyPiece, piece } from "./furniture-base.ts";
 import { C } from "./palette.ts";
 import { blob, box, oval, type Pen, shadow } from "./pixels.ts";
 
-const J = {
+/** The market's colours, for its other furniture too (`julemarked-stall-furniture.ts`). */
+export const J = {
   red: "#b8302c",
   redDark: "#8c2220",
   redLight: "#d0504a",
@@ -66,8 +68,7 @@ function hearts(p: Pen, list: readonly (readonly [number, number, boolean])[], o
   }
 }
 
-const rgba = (rgb: string, a: number) => `rgba(${rgb}, ${Math.round(a * 100) / 100})`;
-const WARM = "255, 205, 110";
+const WARM = "#ffcd6e";
 
 /** A soft round glow (translucent pixels fading outward), clipped to the `W`x`H` sprite. */
 function halo(
@@ -78,20 +79,19 @@ function halo(
   cy: number,
   r: number,
   alpha: number,
-  rgb = WARM,
+  color = WARM,
 ): void {
   for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(H - 1, Math.ceil(cy + r)); y++) {
     for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(W - 1, Math.ceil(cx + r)); x++) {
       // The glow fades with distance; anything under 4% opacity is too faint to draw.
       const dist = Math.hypot(x - cx, y - cy);
       const a = alpha * (1 - dist / r) ** 1.5;
-      if (a >= 0.04 && dist <= r) p.px(x, y, rgba(rgb, a));
+      if (a >= 0.04 && dist <= r) p.px(x, y, withAlpha(color, a));
     }
   }
 }
 
 // A candle flame, 3x5: tall, leaning right, leaning left, short and fat.
-// prettier-ignore
 const FLAMES: readonly (readonly string[])[] = [
   [".o.", "oyo", "oyo", "owo", ".b."],
   ["..o", ".oy", "oyo", "owo", ".b."],
@@ -164,8 +164,8 @@ function kalenderlys(p: Pen, f: number): void {
   shadow(p, 3, 22, 10);
 
   // Candlelight pooled on the floor and the holder.
-  p.rect(2, 22, 12, 1, rgba(WARM, flick * 0.7));
-  p.rect(4, 23, 8, 1, rgba(WARM, flick * 0.45));
+  p.rect(2, 22, 12, 1, withAlpha(WARM, flick * 0.7));
+  p.rect(4, 23, 8, 1, withAlpha(WARM, flick * 0.45));
 
   // A brass holder with a ring handle.
   p.rect(3, 19, 10, 3, C.ink);
@@ -230,8 +230,8 @@ function pebernodBowl(p: Pen, f: number): void {
       [8, 2],
     ] as const) {
       const x = base + Math.round(1.2 * Math.sin((f * Math.PI) / 2 + y * 1.4 + ph));
-      p.px(x, 3 - y, rgba("255, 238, 214", a));
-      p.px(x + 1, 3 - y, rgba("255, 238, 214", a * 0.5));
+      p.px(x, 3 - y, withAlpha("#ffeed6", a));
+      p.px(x + 1, 3 - y, withAlpha("#ffeed6", a * 0.5));
     }
   });
 
@@ -262,8 +262,8 @@ function pebernodBowl(p: Pen, f: number): void {
   ];
   const [gx, gy] = glints[f % 4]!;
   p.px(gx, gy, "#ffffff");
-  p.px(gx - 1, gy, rgba("255, 255, 255", 0.5));
-  p.px(gx + 1, gy, rgba("255, 255, 255", 0.5));
+  p.px(gx - 1, gy, withAlpha("#ffffff", 0.5));
+  p.px(gx + 1, gy, withAlpha("#ffffff", 0.5));
 
   // The bowl: cream, gold-rimmed, a red zigzag band and a stamped heart.
   box(p, 1, 9, 14, 5, J.cream);
@@ -367,7 +367,6 @@ function advent(p: Pen, f: number): void {
 }
 
 // The nisse behind the ledge: hat, brim, face and beard. 16x12; the pom-pom and the face are painted separately.
-// prettier-ignore
 const NISSE = [
   "................",
   "................",
@@ -391,7 +390,6 @@ type NisseMove = {
   pose: "peek" | "blink" | "wave" | "wave2" | "smile" | "gasp";
   pom: -1 | 0 | 1;
 };
-// prettier-ignore
 const NISSE_MOVES: readonly NisseMove[] = [
   { dy: 0, look: 0, pose: "peek", pom: 0 },
   { dy: 0, look: -1, pose: "peek", pom: -1 },
@@ -425,9 +423,7 @@ function kravlenisse(p: Pen, f: number): void {
   if (m.dy < 6) halo(p, 16, 16, 8, 6 + m.dy, 9, 0.2);
 
   // Head, hat and beard, clipped at the ledge.
-  NISSE.forEach((row, y) => {
-    if (y + m.dy < LEDGE) p.grid([row], NISSE_PAL, 0, y + m.dy);
-  });
+  p.grid(NISSE.slice(0, LEDGE - m.dy), NISSE_PAL, 0, m.dy);
 
   // The pom-pom, bobbing.
   const px0 = 6 + m.pom;
@@ -566,11 +562,7 @@ function juletrae(p: Pen, f: number): void {
       if (row[dx] === "x") p.rect(20 + dx - 1, 5 + dy - 1, 3, 3, C.ink);
     }
   });
-  star.forEach((row, dy) => {
-    for (let dx = 0; dx < row.length; dx++) {
-      if (row[dx] === "x") p.px(20 + dx, 5 + dy, J.gold);
-    }
-  });
+  p.grid(star, { x: J.gold }, 20, 5);
   p.px(24, 6, J.flame);
   p.px(24, 7, J.flame);
   p.px(23, 8, J.flame);
@@ -578,9 +570,9 @@ function juletrae(p: Pen, f: number): void {
   p.px(26, 7, J.goldDark);
   if (pulse > 0) {
     for (let k = 0; k < pulse; k++) {
-      p.px(24, 3 - k - 1, k ? rgba("255, 233, 160", 0.6) : "#ffffff");
-      p.px(18 - k, 8, k ? rgba("255, 233, 160", 0.6) : "#ffffff");
-      p.px(30 + k, 8, k ? rgba("255, 233, 160", 0.6) : "#ffffff");
+      p.px(24, 3 - k - 1, k ? withAlpha("#ffe9a0", 0.6) : "#ffffff");
+      p.px(18 - k, 8, k ? withAlpha("#ffe9a0", 0.6) : "#ffffff");
+      p.px(30 + k, 8, k ? withAlpha("#ffe9a0", 0.6) : "#ffffff");
     }
   }
 
@@ -672,52 +664,16 @@ function juletrae(p: Pen, f: number): void {
   if (f % 3 === 1) p.px(5, 54, "#ffffff");
 }
 
-const piece = (
-  id: string,
-  name: string,
-  w: number,
-  height: number,
-  draw: FancyPiece["draw"],
-  extra: Partial<Pick<FancyPiece, "frames" | "frameMs" | "placement" | "rarity">>,
-): FancyPiece => ({
-  id,
-  name,
-  w,
-  h: 1,
-  height,
-  price: 0,
-  rarity: "common",
-  frames: 1,
-  frameMs: 500,
-  tint: null,
-  placement: "floor",
-  draw,
-  ...extra,
-});
-
 /** The Julemarked case's pieces (`JULEMARKED_PIECES` in core/src/case-julemarked.ts). */
 export const JULEMARKED_FURNITURE: readonly FancyPiece[] = [
-  piece("jul-heart-garland", "Julehjerte-guirlande", 2, 16, heartGarland, {
+  piece("jul-heart-garland", 2, 16, heartGarland, {
     frames: 4,
     frameMs: 380,
     placement: "wall",
-    rarity: "common",
   }),
-  piece("jul-kalenderlys", "Kalenderlys", 1, 24, kalenderlys, {
-    frames: 4,
-    frameMs: 170,
-    rarity: "common",
-  }),
-  piece("jul-pebernod-bowl", "Pebernødskål", 1, 16, pebernodBowl, {
-    frames: 4,
-    frameMs: 330,
-    rarity: "common",
-  }),
-  piece("jul-advent", "Adventsstage", 1, 24, advent, { frames: 8, frameMs: 450, rarity: "uncommon" }),
-  piece("jul-kravlenisse", "Kravlenisse", 1, 16, kravlenisse, {
-    frames: 15,
-    frameMs: 300,
-    rarity: "uncommon",
-  }),
-  piece("jul-tree", "Juletræ", 3, 64, juletrae, { frames: 6, frameMs: 220, rarity: "rare" }),
+  piece("jul-kalenderlys", 1, 24, kalenderlys, { frames: 4, frameMs: 170 }),
+  piece("jul-pebernod-bowl", 1, 16, pebernodBowl, { frames: 4, frameMs: 330 }),
+  piece("jul-advent", 1, 24, advent, { frames: 8, frameMs: 450 }),
+  piece("jul-kravlenisse", 1, 16, kravlenisse, { frames: 15, frameMs: 300 }),
+  piece("jul-tree", 3, 64, juletrae, { frames: 6, frameMs: 220 }),
 ];

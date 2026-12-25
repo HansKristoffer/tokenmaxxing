@@ -1,7 +1,7 @@
 import { COP_ID } from "@tokenmaxxing/core/cop.ts";
 import { auraOf } from "@tokenmaxxing/core/dances.ts";
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
-import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
 import { SNEEZE_MS } from "@tokenmaxxing/core/sky.ts";
 import { hasPolse } from "@tokenmaxxing/core/street.ts";
 import { hasSpecial, specialBuff } from "@tokenmaxxing/core/tavern.ts";
@@ -16,7 +16,7 @@ import { BURST_MS } from "../../game/emoji.ts";
 import { STOOL_Y, seatPose } from "../../game/gamefx.ts";
 import { LABEL_FAR } from "../../game/near.ts";
 import { followPet, prunePets, reactionOf } from "../../game/pets.ts";
-import { type Lap, racing } from "../../game/race.ts";
+import { racing } from "../../game/race.ts";
 import { RAID_SEAT_Y } from "../../game/raidfx.ts";
 import { raidPet, seatedAt } from "../../game/raidseat.ts";
 import { weatherNow } from "../../game/sky.ts";
@@ -26,6 +26,7 @@ import {
   type Avatar as GameAvatar,
   gamesOf,
   gameTag,
+  serverNow,
   stepping,
   WARP_MS,
   world,
@@ -91,8 +92,6 @@ interface Rig {
   aura: Aura | null;
   /** Officer 429 only: his light bar and notepad, and what his lines say he is doing. */
   cop: { gear: CopGear; watch: CopWatch } | null;
-  /** Where a Sprint Race has them (laps of the square) this frame, when it has. */
-  lap: Lap | null;
   pet: {
     model: Pet3D;
     root: THREE.Group;
@@ -100,7 +99,6 @@ interface Rig {
     x: number;
     z: number;
     yaw: number;
-    moving: boolean;
     placed: boolean;
   } | null;
   // Labels
@@ -186,12 +184,12 @@ export class Entities {
   private readonly tagged: Rig[] = [];
   /** Everyone drawn this frame: the room's people, and those popping out of it. */
   private readonly list: GameAvatar[] = [];
-  /** Emoji bursts on screen this frame, counted against `maxBursts`. */
   /** Who stands on each tile (`tileKey`), lowest id first; `crowded` is the tiles in use this frame. */
   private readonly crowds = new Map<number, number[]>();
   private readonly crowded: number[][] = [];
   /** Who is in an aura battle this frame (`battlers`). */
   private fights: ReadonlySet<number> = NONE;
+  /** Emoji bursts on screen this frame, counted against `maxBursts`. */
   private bursts = 0;
   /** What the cold does to people this frame: outdoors only. */
   private chill: Chill | null = null;
@@ -202,9 +200,9 @@ export class Entities {
   private readonly v = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
   /** Showcase pins of those near me, for the chips on their name tags (asked a few at a time). */
-  private readonly showcase = new ShowcaseCache({
-    fetch: (id) => town.profile(id, "today").then((p) => p.showcase ?? []),
-  });
+  private readonly showcase = new ShowcaseCache((id) =>
+    town.profile(id, "today").then((p) => p.showcase ?? []),
+  );
 
   constructor(private readonly overlay: Overlay) {
     this.group.name = "entities";
@@ -218,15 +216,6 @@ export class Entities {
   /** What `info` is drawn wearing: their look, or the try-on if it is the local player. */
   private lookOf(info: GameAvatar["info"]): GameAvatar["info"]["look"] {
     return this.fitting && info.id === world.selfId ? { ...info.look, ...this.fitting } : info.look;
-  }
-
-  get size(): number {
-    return this.rigs.size;
-  }
-
-  /** The player ids drawn right now. */
-  ids(): number[] {
-    return [...this.rigs.keys()];
   }
 
   /** Where someone is drawn (world x, z), if they are in the room. */
@@ -307,7 +296,6 @@ export class Entities {
       sneeze: null,
       aura: null,
       cop: a.info.id === COP_ID ? { gear: new CopGear(avatar, root), watch: new CopWatch() } : null,
-      lap: null,
       pet: null,
       stack,
       tag: null,
@@ -488,7 +476,6 @@ export class Entities {
     // Where they are: the 2D game's own step interpolation, eased so corners round off.
     // In a Sprint Race they run laps of the square instead of standing at their table.
     const lap = racing(info.id, now);
-    r.lap = lap;
     // At your own war desk in the raid dungeon (`game/raidseat.ts`) you are drawn on the seat, typing.
     const sit = !lap && info.id === world.selfId ? seatedAt() : null;
     const p = lap ?? (sit ? { x: sit[0], y: sit[1] } : drawPos(a, now));
@@ -516,11 +503,7 @@ export class Entities {
     if (moving) r.walkUntil = now + WALK_HOLD_MS;
     const seatKind = lap ? undefined : world.map.kind(a.x, a.y).seat;
     const onSeat = !lap && (a.state === "sit" || a.state === "working");
-    const placed = poseOf(
-      { state: lap ? "idle" : a.state, dozing: info.dozing && !lap },
-      onSeat ? seatKind : undefined,
-      now < r.walkUntil,
-    );
+    const placed = poseOf(lap ? "idle" : a.state, onSeat ? seatKind : undefined, now < r.walkUntil);
     const lying = placed.lying && !sit;
     // At a game table they sit on a stool, at an arena desk they type.
     const gamePose = a.state === "playing" ? seatPose(gamesOf(info.id)[0], lap !== null) : null;
@@ -551,7 +534,7 @@ export class Entities {
     r.yaw = turnToward(r.yaw, yawTarget, dt, 70);
 
     // Coffee and the Tavern's special: a buzz, or a warm glow.
-    const special = hasSpecial(info.specialUntil ?? 0, unow) ? specialBuff(info.specialUntil ?? 0) : null;
+    const special = hasSpecial(info.specialUntil, unow) ? specialBuff(info.specialUntil) : null;
     // A buzz off the clock (`tremor.ts`), the same at any frame rate: feet planted, the body vibrating over
     // them. The Tavern special's jitter counts as 1.5 cups.
     const cups = this.calm ? 0 : Math.max(cupsLeft(info.coffeeUntil, unow), special === "jitter" ? 1.5 : 0);
@@ -589,7 +572,7 @@ export class Entities {
     // An aura dance farms its aura: it grows over the first half-minute (`auraOf`).
     if (dance?.aura) {
       r.aura ??= new Aura(r.root);
-      r.aura.update(dance.aura, auraOf(info.danceSince ?? 0, unow), t, this.calm);
+      r.aura.update(dance.aura, auraOf(info.danceSince, unow), t, this.calm);
     } else if (r.aura) {
       r.aura.dispose();
       r.aura = null;
@@ -659,7 +642,7 @@ export class Entities {
       return;
     }
     const legendary = a.info.level >= LEGENDARY_LEVEL;
-    const prestigeWear = petwearRank((a.info as { prestige?: PrestigeBadge }).prestige);
+    const prestigeWear = petwearRank(a.info.prestige);
     const sig =
       r.pet && !r.changed
         ? r.pet.sig
@@ -677,7 +660,7 @@ export class Entities {
       model.root.scale.setScalar(PET_SCALE);
       root.add(model.root);
       this.group.add(root);
-      r.pet = { model, root, sig, x: r.x, z: r.z, yaw: 0, moving: false, placed: false };
+      r.pet = { model, root, sig, x: r.x, z: r.z, yaw: 0, placed: false };
     }
     const owner = ownerOfOffice(world.room);
     const bed = owner === a.info.id ? world.map.find("Q")[0] : undefined;
@@ -702,7 +685,6 @@ export class Entities {
     }
     const speed = Math.hypot(ddx, ddz) / Math.max(dt / 1000, 0.001);
     const pm = spot.moving && !spot.asleep;
-    pet.moving = pm;
     pet.model.moving = pm;
     if (pm && speed > 0.25) pet.yaw = turnToward(pet.yaw, Math.atan2(ddx, ddz), dt, 90);
     else if (!spot.asleep) pet.yaw = turnToward(pet.yaw, Math.atan2(r.x - pet.x, r.z - pet.z), dt, 220);
@@ -772,6 +754,9 @@ export class Entities {
     r.tagOn = false;
     if (!near || a.warp?.out) {
       if (r.stack.style.display !== "none") r.stack.style.display = "none";
+      // Nobody steps it while they are out of the picture, and it would count against the cap for good.
+      r.burst?.dispose();
+      r.burst = null;
       return;
     }
     const resting = a.state === "away";
@@ -801,8 +786,9 @@ export class Entities {
         badges: pins?.chips.badges,
         trophies: pins?.chips.trophies,
       });
-      r.tag.classList.remove("label");
       r.tagMade = r.tagKey;
+      r.tagShown.hide = false;
+      r.tagShown.alpha = 1;
       r.stack.append(r.tag);
     } else if (isMe && r.tag) {
       r.tag.remove();
@@ -822,7 +808,7 @@ export class Entities {
       r.bubble.style.opacity =
         said.left < BUBBLE_FADE_MS ? String(Math.max(0, said.left / BUBBLE_FADE_MS)) : "1";
     } else r.bubble.style.display = "none";
-    show(r.pills.polse, hasPolse(info.polseUntil, Date.now()) ? "🌭" : null);
+    show(r.pills.polse, hasPolse(info.polseUntil, serverNow()) ? "🌭" : null);
     show(r.pills.battle, this.fights.has(info.id) ? "⚔️ Aura battle" : null);
     show(r.pills.game, gameTag(info.id));
     show(r.pills.work, a.state === "working" ? `💻 ×${Math.max(1, info.liveAgents)}` : null);

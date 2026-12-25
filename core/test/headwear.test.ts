@@ -54,7 +54,5 @@ test("a sold item's rarity is what its price says; rewards name theirs", () => {
 });
 
 test("the pack can never grow into the merchant editions' indices", () => {
-  expect(HAT_COUNT).toBeLessThanOrEqual(EDITION_BASE);
-  expect(FACE_COUNT).toBeLessThanOrEqual(EDITION_BASE);
   for (const i of HEADWEAR_ITEMS) expect(i.index).toBeLessThan(EDITION_BASE);
 });

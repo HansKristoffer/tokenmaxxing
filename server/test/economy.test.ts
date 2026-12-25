@@ -4,7 +4,7 @@ import { levelFor } from "@tokenmaxxing/core/format.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
 import { coinsForTokens, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { wallet } from "../src/town/coins.ts";
+import { balances, wallet } from "../src/town/coins.ts";
 import { recordLaunches } from "../src/town/launch-bonus.ts";
 import { trophyStep } from "../src/town/trophy-awards.ts";
 import { addUsage, addUser, townDb } from "./memory-sql.ts";
@@ -12,10 +12,6 @@ import { addUsage, addUser, townDb } from "./memory-sql.ts";
 let sql: TxSql;
 const at = (day: string) => Date.parse(`${day}T12:00:00Z`);
 const NOW = at("2026-12-10");
-
-async function usage(userId: number, day: string, tokens: number) {
-  await addUsage(sql, userId, day, tokens);
-}
 
 beforeEach(async () => {
   sql = (await townDb()).sql;
@@ -25,18 +21,19 @@ beforeEach(async () => {
 describe("the new ways to earn", () => {
   test("a streak pays more each day, and the wallet and the admin page agree", async () => {
     for (const day of ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"])
-      await usage(1, day, 100e6);
+      await addUsage(sql, 1, day, 100e6);
     // 23 coins a day, at ×1, ×1.5, ×2, ×2.5 and ×3: the part past the plain coins is the multiplier's. Every finished day wins the podium.
     const c = coinsForTokens(100e6, "2026-12-01");
     const extra = [1, 1.5, 2, 2.5, 3].reduce((n, m) => n + streakExtra(c, m), 0);
     const expected = 5 * c + extra + 5 * PODIUM_COINS[0] + levelUpCoins(levelFor(500e6));
     expect((await wallet(sql, 1, NOW)).balance).toBe(expected);
+    expect((await balances(sql, NOW)).get(1)).toBe(expected);
     expect((await wallet(sql, 1, NOW)).streak).toBe(1);
   });
 
   test("a day off resets the streak", async () => {
     for (const day of ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-07"])
-      await usage(1, day, 100e6);
+      await addUsage(sql, 1, day, 100e6);
     // The day back after the gap is ×1.
     const c = coinsForTokens(100e6, "2026-12-01");
     const extra = [1, 1.5, 2, 2.5, 3, 1].reduce((n, m) => n + streakExtra(c, m), 0);
@@ -98,6 +95,7 @@ describe("the new ways to earn", () => {
       await recordLaunches(sql, [launch(at("2026-12-09"))]);
       await recordLaunches(sql, [launch(at("2026-12-09"))]);
       expect((await wallet(sql, 1, NOW)).balance).toBe(before + LAUNCH_COINS);
+      expect((await balances(sql, NOW)).get(1)).toBe(before + LAUNCH_COINS);
       expect(await bonus()).toEqual([
         { id: "anthropic/claude-opus-5.5", model: "claude-opus-5-5", day: "2026-12-09", coins: LAUNCH_COINS },
       ]);

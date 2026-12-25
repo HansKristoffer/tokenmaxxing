@@ -38,21 +38,18 @@ class Spring {
   push(by: number): void {
     this.speed += by;
   }
-  step(dt: number, to = 0): number {
+  step(dt: number): number {
     // In small steps: a slow frame must not make it ring.
     for (let left = dt; left > 0; left -= 0.008) {
       const h = Math.min(0.008, left);
-      this.speed += ((to - this.value) * this.stiff - this.speed * this.damp) * h;
+      this.speed += (-this.value * this.stiff - this.speed * this.damp) * h;
       this.value += this.speed * h;
     }
     return this.value;
   }
 }
 
-const smooth = (a: number, b: number, x: number): number => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
+const smooth = (a: number, b: number, x: number): number => THREE.MathUtils.smoothstep(x, a, b);
 /** Up to 1 at the middle of a stretch of a reload and back. */
 const bump = (a: number, b: number, x: number): number =>
   Math.sin(Math.PI * Math.min(1, Math.max(0, (x - a) / (b - a))));
@@ -257,7 +254,7 @@ export class Hands3D {
         this.lean * 0.05 * loose,
     );
     if (g.grip) slash(hands, (now - this.cycleAt) / 380, h.shots % 2 ? 1 : -1, g.grip);
-    this.show(g, h, now);
+    this.show(g, h, now, dt);
 
     this.reload(g, h, now);
     this.placeHands(g, h);
@@ -271,7 +268,7 @@ export class Hands3D {
   }
 
   /** A knife's trick, as it is drawn or looked at; or any other gun held up to the light, one side and then the other. */
-  private show(g: GunModel, h: Hands, now: number): void {
+  private show(g: GunModel, h: Hands, now: number, dt: number): void {
     if (h.lookedAt !== this.lookedAt) {
       this.lookedAt = h.lookedAt;
       this.trick = { kind: "look", at: h.lookedAt };
@@ -294,7 +291,7 @@ export class Hands3D {
     }
     const t = (now - h.lookedAt) / LOOK_MS;
     const isBusy = h.reload !== null || h.aim > 0.05 || h.sprinting || this.cycleAt > h.lookedAt;
-    this.looked += ((t < 1 && !isBusy ? 1 : 0) - this.looked) * 0.14;
+    this.looked += ((t < 1 && !isBusy ? 1 : 0) - this.looked) * (1 - Math.exp(-dt / 0.11));
     const k = this.looked;
     if (k < 0.002) return;
     const over = smooth(0.42, 0.6, t);
@@ -459,7 +456,7 @@ function slash(o: THREE.Object3D, t: number, way: 1 | -1, grip: Grip): void {
   o.rotation.z += (grip.hooked ? 0.31 : 0.55) * swing;
 }
 
-/** What comes out of the end of it: a star of three hot blades and a ball. */
+/** What comes out of the end of it: a star of hot blades and a ball. */
 function muzzleFlash(): THREE.Group {
   const g = new THREE.Group();
   const hot = new THREE.MeshBasicMaterial({

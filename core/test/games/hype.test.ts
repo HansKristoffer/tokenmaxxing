@@ -54,13 +54,13 @@ describe("Hype Cycle", () => {
 
   test("cash out counts at arrival; too late after the crash; a crash scores 0", () => {
     let s = start();
+    // Find a seed whose first round runs long enough to cash out.
+    for (let seed = 1; s.rounds[0]!.crash < 150; seed++) s = hype.setup([1, 2], seed, {}, T0);
     expect(isRefused(hype.move(s, 1, { cashOut: true }, T0))).toBe(true); // still counting down
     const r = s.rounds[0]!;
-    const early = r.startsAt + msToReach(Math.min(1.01, r.crash / 100)) - 1;
-    if (r.crash > 101) {
-      s = move(s, 1, early);
-      expect(s.rounds[0]!.cashed[1]).toBe(Math.floor(multiplier(early - r.startsAt) * 100));
-    }
+    const early = r.startsAt + msToReach(1.2);
+    s = move(s, 1, early);
+    expect(s.rounds[0]!.cashed[1]).toBe(Math.floor(multiplier(early - r.startsAt) * 100));
     expect(isRefused(hype.move(s, 2, { cashOut: true }, r.startsAt + msToReach(r.crash / 100) + 5))).toBe(
       true,
     );

@@ -99,11 +99,8 @@ export function evaluate(cards: readonly Card[]): number {
   const quads = ranksWith(counts, 4);
   const trips = ranksWith(counts, 3);
   const pairs = ranksWith(counts, 2);
-  const singles = ranksWith(counts, 1, true).filter((r) => !quads.includes(r));
-  if (quads.length > 0) {
-    const kicker = Math.max(...ranksWith(counts, 1, true).filter((r) => r !== quads[0]));
-    return score(7, [quads[0]!, kicker]);
-  }
+  const present = ranksWith(counts, 1, true);
+  if (quads.length > 0) return score(7, [quads[0]!, present.find((r) => r !== quads[0])!]);
   if (trips.length > 0 && trips.length + pairs.length >= 2) {
     const over = trips[0]!;
     return score(6, [over, Math.max(...[...trips.slice(1), ...pairs])]);
@@ -111,13 +108,13 @@ export function evaluate(cards: readonly Card[]): number {
   if (flush) return score(5, flush);
   const high = straightHigh(mask);
   if (high >= 0) return score(4, [high]);
-  if (trips.length > 0) return score(3, [trips[0]!, ...singles.filter((r) => r !== trips[0]).slice(0, 2)]);
+  if (trips.length > 0) return score(3, [trips[0]!, ...present.filter((r) => r !== trips[0]).slice(0, 2)]);
   if (pairs.length >= 2) {
     const [a, b] = pairs as [number, number];
-    return score(2, [a, b, ...singles.filter((r) => r !== a && r !== b).slice(0, 1)]);
+    return score(2, [a, b, ...present.filter((r) => r !== a && r !== b).slice(0, 1)]);
   }
-  if (pairs.length === 1) return score(1, [pairs[0]!, ...singles.filter((r) => r !== pairs[0]).slice(0, 3)]);
-  return score(0, singles);
+  if (pairs.length === 1) return score(1, [pairs[0]!, ...present.filter((r) => r !== pairs[0]).slice(0, 3)]);
+  return score(0, present);
 }
 
 export const categoryOf = (score: number): number => Math.floor(score / BASE);
@@ -663,9 +660,8 @@ export interface TableView {
   street: Street | null;
   board: Card[];
   pot: number;
-  /** The bet to match on this street, and the least a raise adds. */
+  /** The bet to match on this street. */
   bet: number;
-  raise: number;
   toAct: number;
   /** What the player to act may do (the calls and raises are public: the bets are on the table). */
   legal: Legal | null;
@@ -699,7 +695,6 @@ export function view(t: Table, now: number): TableView {
     board: [...t.board],
     pot: potOf(t),
     bet: t.bet,
-    raise: t.raise,
     toAct: t.toAct,
     legal: t.toAct >= 0 ? legal(t, t.toAct) : null,
     turnMs: t.toAct >= 0 ? Math.max(0, t.deadline - now) : 0,

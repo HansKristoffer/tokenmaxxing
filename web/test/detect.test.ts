@@ -7,7 +7,6 @@ const base: Signals = {
   memory: 8,
   cores: 8,
   mobile: false,
-  batteryLow: false,
   saveData: false,
   desktopApp: false,
   benchMs: null,
@@ -44,9 +43,8 @@ test("weak GPUs are Low unless the benchmark says otherwise", () => {
   expect(tier({ gpu: "NVIDIA GeForce RTX 4090", benchMs: 40 })).toBe("medium");
 });
 
-test("phones, low battery and little memory cap the tier", () => {
+test("phones, few cores and little memory cap the tier", () => {
   expect(tier({ gpu: "Apple GPU", mobile: true, benchMs: 1 })).toBe("medium");
-  expect(tier({ gpu: "NVIDIA GeForce RTX 4090", batteryLow: true })).toBe("medium");
   expect(tier({ gpu: "NVIDIA GeForce RTX 4090", memory: 2 })).toBe("low");
   expect(tier({ gpu: "NVIDIA GeForce RTX 4090", cores: 2 })).toBe("medium");
 });

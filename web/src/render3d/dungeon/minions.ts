@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { graphics } from "../../settings/graphics.ts";
+import { blobMesh } from "../engine/blob.ts";
 import { buildMinion } from "./bossvox.ts";
 
 /**
@@ -60,42 +61,11 @@ function pose(t: number): Pose {
 const IDLE_T = 0.63;
 const FIRE_T = 0.2;
 
-/** Where no shadow map runs (Medium, or shadows off) each minion gets a soft disc on the floor, in one instanced draw. */
-function blobDiscs(max: number): THREE.InstancedMesh {
-  const c = document.createElement("canvas");
-  c.width = 32;
-  c.height = 32;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(16, 16, 2, 16, 16, 16);
-  grad.addColorStop(0, "rgba(0,0,0,0.55)");
-  grad.addColorStop(0.6, "rgba(0,0,0,0.28)");
-  grad.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  const mat = new THREE.MeshBasicMaterial({
-    map: new THREE.CanvasTexture(c),
-    transparent: true,
-    depthWrite: false,
-  });
-  const mesh = new THREE.InstancedMesh(
-    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-    mat,
-    Math.max(1, max),
-  );
-  mesh.count = 0;
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
-  mesh.userData.live = true;
-  mesh.userData.nopick = true;
-  mesh.userData.nobatch = true;
-  mesh.userData.noBake = true;
-  return mesh;
-}
-
 const BLOB_RADIUS = 0.34;
 
 export class Minions {
   readonly group = new THREE.Group();
+  /** Where no shadow map runs (Medium, or shadows off) each minion gets a soft disc on the floor. */
   private readonly blob: THREE.InstancedMesh;
   private blobs = 0;
   private seen: unknown = null;
@@ -110,7 +80,7 @@ export class Minions {
 
   constructor(readonly max: number) {
     this.group.userData.live = true;
-    this.blob = blobDiscs(max);
+    this.blob = blobMesh(Math.max(1, max));
     this.group.add(this.blob);
     const idle = pose(IDLE_T);
     const fire = pose(FIRE_T);

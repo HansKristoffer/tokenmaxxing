@@ -5,7 +5,7 @@
 import type { GameId } from "@tokenmaxxing/core/games/types.ts";
 import { typedSwitch, typedSwitchGroup } from "hanzio";
 import { C } from "./palette.ts";
-import { bake, cached, type Pen } from "./pixels.ts";
+import { bake, box, cached, type Pen } from "./pixels.ts";
 
 /** A round wooden table on one leg, with something on top. */
 function tableBase(p: Pen, top: string, rim: string): void {
@@ -35,8 +35,7 @@ export const gameTable = cached(
         hype: () => {
           // A small screen with a line shooting up.
           tableBase(p, C.wood, C.woodDark);
-          p.rect(3, 1, 10, 8, C.ink);
-          p.rect(4, 2, 8, 6, "#1b1f2a");
+          box(p, 3, 1, 10, 8, "#1b1f2a");
           for (const [x, y] of [
             [4, 7],
             [6, 6],
@@ -49,8 +48,7 @@ export const gameTable = cached(
         sprint: () => {
           // A keyboard with a row of keys lit up, mid-race.
           tableBase(p, C.wood, C.woodDark);
-          p.rect(2, 4, 12, 6, C.ink);
-          p.rect(3, 5, 10, 4, C.metal);
+          box(p, 2, 4, 12, 6, C.metal);
           for (let x = 3; x < 13; x += 2) {
             p.px(x, 5, C.metalLight);
             p.px(x + 1, 7, C.metalLight);
@@ -75,14 +73,12 @@ export const arenaDesk = cached(
   (glow: number) => String(glow),
   (glow: number) =>
     bake(16, 16, (p) => {
-      p.rect(0, 6, 16, 8, C.ink);
-      p.rect(1, 7, 14, 6, C.woodLight);
+      box(p, 0, 6, 16, 8, C.woodLight);
       p.rect(1, 12, 14, 1, C.woodDark);
       p.rect(2, 13, 2, 3, C.woodDark);
       p.rect(12, 13, 2, 3, C.woodDark);
       // The laptop, its lid towards us.
-      p.rect(4, 1, 8, 7, C.ink);
-      p.rect(5, 2, 6, 5, ["#2a3a55", "#3f6fb0", "#6fb8ff", "#bfe9ff"][glow]!);
+      box(p, 4, 1, 8, 7, ["#2a3a55", "#3f6fb0", "#6fb8ff", "#bfe9ff"][glow]!);
       p.rect(4, 8, 8, 1, C.metalLight);
     }),
 );

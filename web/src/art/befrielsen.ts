@@ -1,5 +1,5 @@
 import { CANDLE_SLOTS, MEMORIAL_PLAQUE } from "@tokenmaxxing/core/befrielsen.ts";
-import type { Facing, Look } from "@tokenmaxxing/core/world.ts";
+import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
 import { FLAT_CAP } from "./befrielsen-hats.ts";
 import { characterFrame } from "./characters.ts";
 import { C } from "./palette.ts";
@@ -7,8 +7,8 @@ import { bake, cached, type Pen } from "./pixels.ts";
 
 /**
  * Befrielsen in 2D (`game/befrielsen.ts`, `core/src/befrielsen.ts`): the memorial with its candle tray, the
- * Dannebrog on its pole, a candle in a window, Henning the storyteller, and the two hats. Quiet colours: granite,
- * wool, candle cream and one small flame of yellow.
+ * Dannebrog on its pole, a candle in a window, and Henning the storyteller (the two hats are in
+ * `befrielsen-hats.ts`). Quiet colours: granite, wool, candle cream and one small flame of yellow.
  */
 
 const o = C.ink;
@@ -148,8 +148,6 @@ export const windowCandle = cached(
     bake(3, 7, (p) => {
       p.rect(1, 4, 2, 3, CREAM);
       p.px(0, 6, "#9a8a60");
-      p.px(1, 6, "#9a8a60");
-      p.px(2, 6, "#9a8a60");
       p.rect(1, 6, 2, 1, "#cfc6aa");
 
       if (lit) {
@@ -163,29 +161,13 @@ export const windowCandle = cached(
 // MARK: Henning
 
 /** The old man under the cap: a plain look (his coat is outfit 4). */
-const HENNING_LOOK: Look = {
-  style: 0,
-  skin: 1,
-  hair: 4,
-  outfit: 4,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const HENNING_LOOK = lookWith({ style: 0, skin: 1, hair: 4, outfit: 4 });
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const GREY_HAIR = {
   down: ["................", "................", "................", "................", "...gh......hg...", "...g........g...", "................", "......wwww......", ".....w....w....."],
   side: ["................", "................", "................", "................", "...g............", "...gh...........", "................", ".......www......", "........w......."],
 };
-// Pixel art reads as a grid.
 // prettier-ignore
 const SCARF = {
   down: ["................", "................", "................", "................", "................", "................", "................", "................", "................", ".....rrrrrr.....", ".....rwrwrr....."],

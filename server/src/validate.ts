@@ -8,11 +8,13 @@ import {
 } from "@tokenmaxxing/core/keynote.ts";
 import { REQUEST_MAX, REQUEST_MIN } from "@tokenmaxxing/core/requests.ts";
 import { type MessageType, SOURCES, type Source, type TokenEvent } from "@tokenmaxxing/core/types.ts";
-import { BIO_MAX_LENGTH, CHAT_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
+import { BIO_MAX_LENGTH, CHAT_MAX_LENGTH, NAME_MAX } from "@tokenmaxxing/core/world.ts";
 import { isOneOf, normalizeWhitespace } from "hanzio";
 
 /** Zero-width, bidi and byte-order marks: they hide text or flip it. */
 const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/** The invisible ones chat drops: the joiners and direction marks stay, as emoji, Persian and Hebrew use them. */
+const CHAT_INVISIBLE = /[\u200b\u202a-\u202e\u2060-\u2069\ufeff]/g;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this strips
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 /** A scheme, `www.`, or something dotted that ends in a common top-level domain. */
@@ -21,7 +23,7 @@ const LINKISH =
 
 /** One line of plain text: no control, zero-width or bidi characters, single spaces. */
 const oneLine = (raw: unknown): string =>
-  typeof raw === "string" ? raw.replace(INVISIBLE, "").replace(CONTROL, " ").replace(/\s+/g, " ").trim() : "";
+  typeof raw === "string" ? normalizeWhitespace(raw.replace(INVISIBLE, "").replace(CONTROL, " ")) : "";
 
 /**
  * A bio as stored: one line (newlines and runs of space become one space), no control, zero-width or
@@ -87,21 +89,24 @@ export function parseKeynote(raw: unknown, now: number): KeynoteInput | string {
   return { title, host, startsAt, endsAt, url };
 }
 
-/** Lowercase handle, 2–32 chars. Shown to other users, so no free-form text. */
-const NAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/;
+/** Lowercase handle, 2 characters to `NAME_MAX`. Shown to other users, so no free-form text. */
+const NAME_RE = /^[a-z0-9][a-z0-9._-]+$/;
 
 export function parseUserName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim().toLowerCase();
-  return NAME_RE.test(name) ? name : null;
+  return NAME_RE.test(name) && name.length <= NAME_MAX ? name : null;
 }
 
-/** Company names are display-only (React escapes them); trimmed, 1–32 chars, no control chars. */
+/**
+ * Company names are display-only (React escapes them); trimmed, up to `NAME_MAX`, no control chars. Zero-width and
+ * bidi characters go, so no name is blank or passes for another.
+ */
 export function parseCompanyName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const name = normalizeWhitespace(raw);
+  const name = normalizeWhitespace(raw.replace(INVISIBLE, ""));
   // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is the point
-  if (name.length < 1 || name.length > 32 || /[\u0000-\u001f\u007f]/.test(name)) return null;
+  if (name.length < 1 || name.length > NAME_MAX || /[\u0000-\u001f\u007f]/.test(name)) return null;
   return name;
 }
 
@@ -120,11 +125,16 @@ export function parseWebsite(raw: unknown): string | null {
   }
 }
 
-/** Chat text is shown to everyone in the room (React escapes it); control chars become spaces. */
+/**
+ * Chat text is shown to everyone in the room (React escapes it); control chars become spaces, and what hides
+ * or flips text goes. Null when nothing visible is left.
+ */
 export function parseChatText(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
+  const shown = raw.replace(CHAT_INVISIBLE, "");
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control chars is the point
-  const text = raw.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  const text = shown.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  if (!text.replace(INVISIBLE, "").trim()) return null;
   return text.length >= 1 && text.length <= CHAT_MAX_LENGTH ? text : null;
 }
 
@@ -185,9 +195,9 @@ export function parseEvent(raw: unknown, now: number): TokenEvent | string {
     ...(e.costCents !== undefined ? { costCents: e.costCents as number | null } : {}),
     source: e.source as Source,
     sessionId: e.sessionId,
-    agentId: (e.agentId as string | null | undefined) ?? null,
+    agentId: e.agentId ?? null,
     messageId: e.messageId,
-    requestId: e.requestId as string | null,
+    requestId: e.requestId,
     timestamp: e.timestamp,
     model: e.model === "" || MODEL_RE.test(e.model) ? e.model : "unknown",
     messageType: e.messageType as MessageType,
@@ -195,6 +205,6 @@ export function parseEvent(raw: unknown, now: number): TokenEvent | string {
     outputTokens: e.outputTokens as number,
     cacheCreationTokens: e.cacheCreationTokens as number,
     cacheReadTokens: e.cacheReadTokens as number,
-    reasoningTokens: e.reasoningTokens as number | null,
+    reasoningTokens: e.reasoningTokens,
   };
 }

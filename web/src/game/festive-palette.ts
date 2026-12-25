@@ -81,7 +81,8 @@ const LOOK: Record<FestiveId, Look> = {
   },
 };
 
-const mix = (a: RGB, b: RGB, t: number): RGB => [
+/** `a` moved `t` (0..1) of the way to `b`. */
+export const mix = (a: RGB, b: RGB, t: number): RGB => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,

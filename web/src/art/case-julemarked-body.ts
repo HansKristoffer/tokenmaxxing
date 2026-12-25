@@ -20,7 +20,6 @@ const blank = markRow(0, "");
 
 // Marks sit over the body from row 9 (down to row 15 for a long gown or boots). The second walking frame (`walk`)
 // is laid over them. Rarity shows: the commons carry one signature detail, the uncommons a few, the epics move.
-// Pixel art reads as a grid.
 // prettier-ignore
 export const JULEMARKED_OUTFITS: Record<number, Outfit> = {
   // Islandsk sweater: cream wool, a bold red and green snowflake yoke, a ribbed hem, gold thread that sparkles.
@@ -131,7 +130,6 @@ export const JULEMARKED_OUTFITS: Record<number, Outfit> = {
 
 // `h` is the hand: the item is placed so that it lands on the character's hand (and, past it, within 16 columns).
 // `walk` is the second walking frame, the same shape as `rows`.
-// Pixel art reads as a grid.
 // prettier-ignore
 export const JULEMARKED_HELD: Record<number, Held> = {
   // Gløgg mug: a cream mug with a red band, dark wine with an almond and raisin, an orange slice on the rim, a
@@ -168,8 +166,6 @@ export const JULEMARKED_HELD: Record<number, Held> = {
 };
 
 // MARK: On the back
-
-/** An empty 16×16 frame, then `rows` dropped in at row `y`. */
 
 // The sack's glint is a red bow pixel turning white on the walking frame, on row 1.
 const glintRow = (glint: boolean) => (row: string, y: number) =>
@@ -263,7 +259,6 @@ const WING_UP = WING_L.slice(1, 10);
 const wingsSide = (y: number, left: string[], drift: [number, number][]): string[] =>
   wings(y, left, drift).map((row) => `${row.slice(0, 4)}............`);
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const JULEMARKED_BACKS: Record<number, Back> = {
   // Gavesæk: the sack over one shoulder, lumps out each side from the front, a gift peeking out and a glint.

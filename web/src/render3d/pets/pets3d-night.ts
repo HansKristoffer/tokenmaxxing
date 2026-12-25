@@ -1,5 +1,5 @@
 /**
- * The Night Market case's pets (core/src/case.ts, pet.200 to pet.205) as voxel sculptures on the same `petvox`
+ * The Night Market case's pets (core/src/case.ts, from `CASE_BASE`) as voxel sculptures on the same `petvox`
  * grid as the others: a koi, a paper crane, a tanuki pup, a maneki cat, the nine-tailed kitsune with a lantern
  * on every tail, and the tengu. Cells whose colour starts with "*" glow (the lanterns, the neon sparks).
  */
@@ -10,9 +10,9 @@ import {
   type Built,
   type Cell,
   DARK,
+  DARK_EYES,
   eye,
   eyePair,
-  GLINT,
   Grid,
   hash,
   joint,
@@ -20,6 +20,7 @@ import {
   put,
   SIDES,
   speckle,
+  trot,
   U,
 } from "./petvox.ts";
 
@@ -28,7 +29,6 @@ import {
 /** A koi, white with orange and black patches, swimming through the air with a gentle wave in its tail. */
 export function koi(): Built {
   const body = new Model();
-  const fore = new Model();
   const WHITE = "#fbf6ee";
   const ORANGE = "#ff7a2a";
   const INK = "#241f2b";
@@ -61,20 +61,7 @@ export function koi(): Built {
     return { j, s };
   });
   const head = joint(body, [0, 0, 6]);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      3.3,
-      1.6,
-      1.2,
-      [
-        [DARK, DARK],
-        [DARK, GLINT],
-      ],
-      1.15,
-    ),
-  );
+  const eyes = eyePair(head, 3.3, 1.6, 1.2, DARK_EYES, 1.15);
   // The tail: a fan of fin, white at the root and orange at the edge.
   const tail = joint(body, [0, 0, -9.5]);
   const tg = new Grid();
@@ -91,13 +78,10 @@ export function koi(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-2), U(-2)],
       neckR: U(4),
       top: [0, U(5), 0],
-      tilt: false,
       float: 0.5,
       span: U(2),
       fx: (t, moving) => {
@@ -108,7 +92,6 @@ export function koi(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -117,7 +100,6 @@ export function koi(): Built {
 /** A folded paper crane: white with a red beak and tail tip. Its wings flap when the owner walks. */
 export function crane(): Built {
   const body = new Model();
-  const fore = new Model();
   const W = "#fbf8f2";
   const SH = "#d6dbe8";
   const RED = "#e0405a";
@@ -155,14 +137,7 @@ export function crane(): Built {
   hg.box(0, 0, -1, 0, 2, 4, RED);
   hg.set(0, 0, 5, "#a82a3c");
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([[DARK]]);
-    e.rotation.y = s * (Math.PI / 2);
-    e.position.set(U(s * 1.75), U(0.6), U(0.6));
-    head.add(e);
-    eyes.push(e);
-  }
+  const eyes = eyePair(head, 1.75, 0.6, 0.6, [[DARK]], Math.PI / 2);
   // Wings: a folded triangle each, a crease down the middle and a red edge on the tip.
   const wings = SIDES.map((s) => {
     const j = joint(body, [s * 2, 2, 0]);
@@ -188,13 +163,9 @@ export function crane(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-6), U(-1)],
       neckR: U(1.7),
       top: [0, U(2), 0],
-      tilt: false,
       float: 0.5,
       span: U(2),
       fx: (t, moving) => {
@@ -205,7 +176,6 @@ export function crane(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -214,7 +184,6 @@ export function crane(): Built {
 /** A round brown-grey pup with a leaf on its head, a dark mask over its eyes and a ringed tail. */
 export function tanuki(): Built {
   const body = new Model();
-  const fore = new Model();
   const BROWN = "#8d7a68";
   const DK = "#4a3b33";
   const CREAM = "#e6d5b5";
@@ -250,16 +219,7 @@ export function tanuki(): Built {
     hg.set(s * 4.9, 5.2, 0.6, "#c9a98a");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.position.set(U(s * 3.2), U(1.3), U(5.8));
-    head.add(e);
-    eyes.push(e);
-  }
+  const eyes = eyePair(head, 3.2, 1.3, 5.8, DARK_EYES);
   // The leaf, a little askew.
   const leaf = joint(head, [0.5, 6.4, 0.5]);
   const lg = new Grid();
@@ -278,29 +238,23 @@ export function tanuki(): Built {
   const tg = new Grid();
   tg.ell(0, 2, -3, 3, 3.2, 5, (c) => (Math.floor(c.z / 2) % 2 ? "#5a4a40" : BROWN), 2.2);
   put(tail, tg, [0, 0, 0], 4);
-  const idle = legs.map((l) => l.position.z);
   return {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-4), U(1)],
       neckR: U(5),
       top: [0, U(6), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         legs.forEach((l, i) => {
-          l.rotation.x = moving ? Math.sin(t * 13 + (i % 2 ? Math.PI : 0) + (i > 1 ? 1.5 : 0)) * 0.7 : 0;
-          l.position.z = idle[i]!;
+          trot(l, t, moving, i);
         });
         leaf.rotation.z = 0.3 + Math.sin(t * 2) * 0.05;
       },
     },
     body,
-    fore,
   };
 }
 
@@ -309,7 +263,6 @@ export function tanuki(): Built {
 /** A white lucky cat: one paw up and waving, a gold bell on a red collar, a coin held in the other paw. */
 export function maneki(): Built {
   const body = new Model();
-  const fore = new Model();
   const W = "#fbf8f2";
   const GOLD = "#f5c842";
   const RED = "#d6303a";
@@ -419,13 +372,10 @@ export function maneki(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-5), U(1)],
       neckR: U(5.5),
       top: [0, U(6), 0],
-      tilt: false,
       span: U(0),
       fx: (t, moving) => {
         arm.rotation.z = -0.25 + Math.sin(t * (moving ? 9 : 4.5)) * 0.4;
@@ -436,7 +386,6 @@ export function maneki(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -445,7 +394,6 @@ export function maneki(): Built {
 /** A nine-tailed fox, each tail tipped with a small glowing paper lantern, a soft glow round it. */
 export function kitsune(): Built {
   const body = new Model();
-  const fore = new Model();
   const ORANGE = "#ff9a3c";
   const CREAM = "#fff3dc";
   const SOCK = "#3a2a2a";
@@ -487,17 +435,8 @@ export function kitsune(): Built {
   }
   hg.box(0, 0, 3, 3, 3, 3, "#d8362f");
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  for (const s of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.rotation.z = -s * 0.25;
-    e.position.set(U(s * 2.2), U(0.9), U(3.55));
-    head.add(e);
-    eyes.push(e);
-  }
+  const eyes = eyePair(head, 2.2, 0.9, 3.55, DARK_EYES);
+  for (const [i, s] of SIDES.entries()) eyes[i]!.rotation.z = -s * 0.25;
   // Nine tails in a fan, a lantern on each tip.
   const tailsAt = joint(body, [0, 10, -7]);
   const tails: Model[] = [];
@@ -538,11 +477,9 @@ export function kitsune(): Built {
       eyes,
       fore: fores,
       hind: hinds,
-      tails: [],
       neck: [0, U(-3), U(-1)],
       neckR: U(4),
       top: [0, U(6), 0],
-      tilt: false,
       span: U(0),
       fx: (t, moving) => {
         tails.forEach((p, i) => {
@@ -556,7 +493,6 @@ export function kitsune(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -568,7 +504,6 @@ export function kitsune(): Built {
  */
 export function tengu(): Built {
   const body = new Model();
-  const fore = new Model();
   const ROBE = "#2b2b3a";
   const RED = "#d8362f";
   const bg = new Grid();
@@ -700,13 +635,9 @@ export function tengu(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-4), U(1)],
       neckR: U(4.2),
       top: [0, U(7), 0],
-      tilt: false,
       float: 0.8,
       span: U(4),
       fx: (t, moving) => {
@@ -726,6 +657,5 @@ export function tengu(): Built {
       },
     },
     body,
-    fore,
   };
 }

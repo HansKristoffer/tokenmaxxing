@@ -27,7 +27,7 @@ import {
   wallet,
 } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { addTrade, addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const NOW = Date.UTC(2026, 8, 29, 12);
@@ -206,7 +206,7 @@ describe("the bag", () => {
   test("an office furnished before it had a row gets its desk and chair in the bag, not on its floor", async () => {
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (1, 'furn.s', 0)");
     const sofaId = await takeOut(sql, 1, "furn.s", NOW);
-    await placed(sql, { id: sofaId, item: "furn.s", room: "office:1", x: 5, y: 3, by: 1, at: NOW });
+    await placed(sql, { id: sofaId, item: "furn.s", room: "office:1", x: 5, y: 3, by: 1 });
     expect(await grantRewards(sql, 1, 10, NOW)).toEqual([]);
     expect(await bag(sql, 1)).toEqual([
       { item: "furn.d", count: 1 },
@@ -257,14 +257,14 @@ describe("drops", () => {
   async function dropIn(userId: number, item: string, room: `office:${number}` | "inn", at = NOW) {
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (?, ?, ?)", userId, item, at);
     const id = await takeOut(sql, userId, item, at);
-    await placed(sql, { id, item, room, x: 1, y: 1, by: userId, at });
+    await placed(sql, { id, item, room, x: 1, y: 1, by: userId });
     return id;
   }
 
   test("a personal room's placement rotations survive loading from storage", async () => {
     const id = await dropIn(1, "furn.s", "office:1");
     for (const rot of [1, 2, 3, 0] as const) {
-      await placed(sql, { id, item: "furn.s", room: "office:1", x: 3, y: 4, by: 1, at: NOW, rot });
+      await placed(sql, { id, item: "furn.s", room: "office:1", x: 3, y: 4, by: 1, rot });
       const loaded = (await floors(sql)).find((d) => d.id === id)!;
       expect(loaded).toMatchObject({ x: 3, y: 4 });
       expect(loaded.rot ?? 0).toBe(rot);
@@ -303,8 +303,6 @@ describe("the wallet", () => {
     await Promise.all([4e9, 3e9, 2e9, 1e9].map((tokens, i) => earn(4 + i, "2026-03-03", tokens)));
     const wins = await Promise.all([4, 5, 6, 7].map((id) => wallet(sql, id, NOW)));
     expect(wins.map((w) => w.balance)).toEqual([63 + 25, 54 + 15, 44 + 10, 31]);
-    // Only the last 30 days are listed, but old wins still count in the balance.
-    expect(wins[0]!.wins).toEqual([]);
   });
 
   test("days before signing up pay nothing and win nothing", async () => {
@@ -382,8 +380,8 @@ describe("the admin page's balances", () => {
 describe("trades", () => {
   const specs = itemById("glasses.1")!; // Nerd specs, 60
   /** ada (124) offers bo (75), unless told otherwise. */
-  async function offer(t: Partial<Trade>): Promise<Trade> {
-    const out = {
+  const offer = (t: Partial<Trade>) =>
+    addTrade(sql, {
       fromId: 1,
       from: "ada",
       toId: 2,
@@ -392,17 +390,7 @@ describe("trades", () => {
       want: { coins: 0, items: [] },
       at: NOW,
       ...t,
-    };
-    await sql.execute(
-      "INSERT OR REPLACE INTO trades (from_id, to_id, give, want, at) VALUES (?, ?, ?, ?, ?)",
-      out.fromId,
-      out.toId,
-      JSON.stringify(out.give),
-      JSON.stringify(out.want),
-      out.at,
-    );
-    return out;
-  }
+    });
 
   test("coins both ways net the difference, and the ref sums to 0", async () => {
     await settleTrade(

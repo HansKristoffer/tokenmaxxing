@@ -4,7 +4,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
-const { townMap } = await import("../src/render3d/data/town.ts");
+const { townMap } = await import("@tokenmaxxing/core/maps.ts");
 const { MARGIN } = await import("../src/render3d/town/ground3d.ts");
 const { Island, TURF_ENDS, WATER_LEVEL } = await import("../src/render3d/town/terrain3d.ts");
 const { growPlants, plant } = await import("../src/render3d/town/foliage3d.ts");
@@ -21,7 +21,7 @@ const middleOf = (x: number, y: number): [number, number] => [
 test("everywhere a player can stand is flat dry ground at height 0", () => {
   for (let y = map.y0; y < map.y0 + map.height; y++)
     for (let x = map.x0; x < map.x0 + map.width; x++) {
-      if (!map.walkable(x, y)) continue;
+      if (!map.walkable(x, y) && !map.kind(x, y).portal) continue;
       const [wx, wz] = middleOf(x, y);
       // The jetty's boards stand over the pond; every other tile is the ground itself.
       const overWater = map.at(x, y - 1) === "~" && map.at(x, y + 1) === "~";
@@ -61,14 +61,19 @@ test("every plant marked in a model is drawn once, where its marker stands", () 
     garden.add(p);
   }
   root.add(garden);
-  const { group, stand } = growPlants(root, seasonLook(pinnedDay("summer")!));
-  let drawn = 0;
+  const group = growPlants(root, seasonLook(pinnedDay("summer")!));
+  const at = new THREE.Matrix4();
+  const drawn: string[] = [];
   group.traverse((o) => {
-    if ((o as THREE.InstancedMesh).isInstancedMesh) drawn += (o as THREE.InstancedMesh).count;
+    const mesh = o as THREE.InstancedMesh;
+    if (!mesh.isInstancedMesh) return;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, at);
+      const p = new THREE.Vector3().setFromMatrixPosition(at);
+      drawn.push(`${p.x},${p.z}`);
+    }
   });
-  expect(drawn).toBe(5);
-  expect(stand.map((s) => s.x).sort((a, b) => a - b)).toEqual([10, 11, 12, 13, 14]);
-  expect(new Set(stand.map((s) => s.z))).toEqual(new Set([20]));
+  expect(drawn.sort()).toEqual(["10,20", "11,20", "12,20", "13,20", "14,20"]);
 });
 
 test("no grass grows on a path, in a building or on the paving", () => {

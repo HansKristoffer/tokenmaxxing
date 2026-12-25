@@ -14,13 +14,10 @@
 import * as THREE from "three";
 import type { LightField } from "./lightfield.ts";
 import { NOISE_SIZE, noiseTexture } from "./noise.ts";
+import { QUAD_VERTEX, type Quad } from "./quad.ts";
 import { SEE } from "./seethrough.ts";
 import { NO_LAMPS } from "./shade.ts";
 import { WAVE_SIZE, WAVE_TILE, Waves } from "./waves.ts";
-
-const VERTEX = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 /** Depth reads shared by the AO pass, its blur and the composite. */
 const DEPTH = /* glsl */ `
@@ -63,8 +60,8 @@ uniform float pxPerUnit;
 float pxAt(float d) { return pxPerUnit; }
 #endif
 uniform int aoSamples;
-uniform float aoRadius;
-uniform float aoStrength;
+const float aoRadius = 0.42;
+const float aoStrength = 2.5;
 
 void main() {
   vec2 uv = snap(vUv);
@@ -155,7 +152,7 @@ const BLOOM_UP = /* glsl */ `
 uniform sampler2D tFrom;
 uniform sampler2D tSame;
 uniform vec2 texel;
-uniform float spread;
+const float spread = 0.6;
 varying vec2 vUv;
 void main() {
   vec2 t = texel;
@@ -166,7 +163,7 @@ void main() {
 }`;
 
 const WAVE_TURN = 17;
-/** The water, as the composite sees it: `lookThrough` turns a pixel lower than its surface into water. */
+/** The water, as the composite sees it: `water()` turns a pixel lower than its surface into water. */
 const WATER = /* glsl */ `
 uniform sampler2D tNoise;
 uniform sampler2D tWaves;
@@ -385,7 +382,6 @@ uniform vec3 skyHor;
 uniform float gradient;
 uniform float exposure;
 uniform float grade;
-uniform float night;
 uniform vec4 uSee;
 ${WATER}
 ${MIST}
@@ -576,8 +572,7 @@ vec3 water(vec3 P, float d, bool open, out float surfaceDepth) {
 #ifndef PERSPECTIVE
   if (open && depthAt(domeUv) > span * 0.999) sky = max(sky + texture2D(tColor, domeUv).rgb - mix(uDomeLow, uDomeHigh, up), 0.0);
 #endif
-  vec2 surfaceUv = vUv;
-  vec4 seen = mirror(surfaceUv, surfaceDepth, aside.x * 0.01, uWaterY, 7.5);
+  vec4 seen = mirror(vUv, surfaceDepth, aside.x * 0.01, uWaterY, 7.5);
   vec3 mirrored = mix(sky, texture2D(tColor, seen.xy).rgb, seen.z);
   // At its edge the water is a film: hardly a mirror, or the shallows go the grey of the sky.
   c = mix(c, mirrored, clamp(fresnel + seen.z * 0.16, 0.0, 0.8) * smoothstep(0.0, pond ? 0.12 : 0.34, under));
@@ -847,8 +842,6 @@ export interface PostFrame {
 
 const BLOOM_STEPS = 5;
 
-type Quad = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-
 export class Post {
   private readonly plane = new THREE.PlaneGeometry(2, 2);
   private readonly camera = new THREE.Camera();
@@ -871,7 +864,6 @@ export class Post {
   private downs: THREE.WebGLRenderTarget[] = [];
   private ups: THREE.WebGLRenderTarget[] = [];
   private bloomKey = "";
-  passes = 0;
 
   /** `firstPerson`: for a perspective camera. */
   constructor(private readonly firstPerson = false) {
@@ -880,7 +872,7 @@ export class Post {
         this.plane,
         new THREE.ShaderMaterial({
           defines: firstPerson ? { PERSPECTIVE: "" } : {},
-          vertexShader: VERTEX,
+          vertexShader: QUAD_VERTEX,
           fragmentShader,
           uniforms,
           depthTest: false,
@@ -898,10 +890,7 @@ export class Post {
     this.aoQuad = quad(AO_FRAGMENT, {
       ...depth(),
       pxPerUnit: v(40),
-      uSee: SEE,
       aoSamples: v(12),
-      aoRadius: v(0.42),
-      aoStrength: v(1.3),
     });
     this.blurQuad = quad(AO_BLUR, { ...depth(), tAo: v(null), blurStep: v(new THREE.Vector2()) });
     this.down = quad(BLOOM_DOWN, {
@@ -914,7 +903,6 @@ export class Post {
       tFrom: v(null),
       tSame: v(null),
       texel: v(new THREE.Vector2()),
-      spread: v(0.6),
     });
     this.settle = quad(SETTLE, {
       tFrom: v(null),
@@ -941,7 +929,6 @@ export class Post {
       gradient: v(0),
       exposure: v(1),
       grade: v(1),
-      night: v(0),
       pxPerUnit: v(40),
       uSee: SEE,
       uFoot: v(0.02),
@@ -979,7 +966,6 @@ export class Post {
   private draw(r: THREE.WebGLRenderer, quad: Quad, to: THREE.WebGLRenderTarget | null): void {
     r.setRenderTarget(to);
     r.render(quad, this.camera);
-    this.passes++;
   }
 
   private drawAo(r: THREE.WebGLRenderer, f: PostFrame, span: number): THREE.Texture | null {
@@ -1012,7 +998,6 @@ export class Post {
     a.span!.value = span;
     if (c instanceof THREE.OrthographicCamera) a.pxPerUnit!.value = f.width / ((c.right - c.left) / c.zoom);
     a.aoSamples!.value = f.aoSamples;
-    a.aoStrength!.value = 2.5;
     this.draw(r, this.aoQuad, this.aoRaw);
     const b = this.blurQuad.material.uniforms;
     b.tDepth!.value = f.depth;
@@ -1078,9 +1063,8 @@ export class Post {
     return small.texture;
   }
 
-  /** Runs the passes and draws the frame to `to` (the screen, by default). */
-  render(r: THREE.WebGLRenderer, f: PostFrame, to: THREE.WebGLRenderTarget | null = null): void {
-    this.passes = 0;
+  /** Runs the passes and draws the frame to the screen. */
+  render(r: THREE.WebGLRenderer, f: PostFrame): void {
     const c = f.camera;
     // In first person depth is the distance itself, and `span` the furthest there is.
     const span = this.firstPerson ? c.far : c.far - c.near;
@@ -1108,7 +1092,6 @@ export class Post {
     u.skyHor!.value.copy(f.skyHor);
     u.exposure!.value = f.exposure;
     u.grade!.value = f.grade ? 1 : 0;
-    u.night!.value = f.night;
     // The picture's box in the world: any pixel's place is a corner plus so much right, up and away.
     const m = c.matrixWorld.elements;
     const [x, y, z] = [
@@ -1173,12 +1156,12 @@ export class Post {
     }
     const settles = f.tilt || f.slip.x !== 0 || f.slip.y !== 0;
     // Both ways once at the start, so that the first step anyone takes compiles nothing.
-    if (!settles || !this.met) this.draw(r, this.composite, to);
-    if (settles || !this.met) this.drawSettled(r, f, to);
+    if (!settles || !this.met) this.draw(r, this.composite, null);
+    if (settles || !this.met) this.drawSettled(r, f);
     this.met = true;
   }
 
-  private drawSettled(r: THREE.WebGLRenderer, f: PostFrame, to: THREE.WebGLRenderTarget | null): void {
+  private drawSettled(r: THREE.WebGLRenderer, f: PostFrame): void {
     if (this.picture?.width !== f.width || this.picture.height !== f.height) {
       this.picture?.dispose();
       this.picture = new THREE.WebGLRenderTarget(f.width, f.height, { depthBuffer: false });
@@ -1189,7 +1172,7 @@ export class Post {
     u.texel!.value.set(1 / f.width, 1 / f.height);
     u.slip!.value.copy(f.slip);
     u.tilt!.value = f.tilt ? f.height / 1000 : 0;
-    this.draw(r, this.settle, to);
+    this.draw(r, this.settle, null);
   }
 
   dispose(): void {

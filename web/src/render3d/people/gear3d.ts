@@ -12,16 +12,17 @@ import { LOOT_FIRST } from "@tokenmaxxing/core/loot.ts";
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import { RARITIES, RARITY_COLOR, type Rarity, rarityOf, TIER_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { ITEMS, type Item } from "@tokenmaxxing/core/shop.ts";
+import { escapeHtml } from "hanzio";
 import * as THREE from "three";
 import { LOOT_OUTFITS } from "../../art/loot.ts";
-import { goneCompany, knownColours, merchColours } from "../../art/merch.ts";
+import { coloursOf } from "../../art/merch.ts";
 import { HAIRS, OUTFITS, PANTS, SKINS } from "../../art/palette.ts";
 import { wardrobePalette } from "../../art/wardrobe.ts";
-import { type Model, tint } from "../kit/kit.ts";
+import type { Model } from "../kit/kit.ts";
 import { Avatar, type Gear, type Look } from "./avatar.ts";
 import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
-import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
-import { GEAR, type HatModel } from "./gearModels.ts";
+import { type Ctx, lit, see } from "./gear3dHead.ts";
+import { GEAR, type HatModel, type Tick } from "./gearModels.ts";
 // Every file that adds models to `GEAR` (`addGear`), so a look finds them all.
 import "./gear3dAura.ts";
 import "./gear3dCamo.ts";
@@ -57,7 +58,7 @@ import "./midsommerHats.ts";
 import "./paaske-hats3d.ts";
 import { prestigeLabelHtml } from "./prestige-label.ts";
 import type { Hat, Look as VLook } from "./voxel.ts";
-import { U, vpart } from "./voxgear.ts";
+import { ring, U, vpart } from "./voxgear.ts";
 
 /** A worn item's 3D model, by its slot's index (`GEAR` in `gearModels.ts`). A hat's bare builder is a `HatModel`. */
 export const hatModel = (index: number): HatModel | undefined => {
@@ -90,8 +91,6 @@ export interface Look2D {
 export interface LookOptions {
   /** Their level: 50 lights the golden aura. */
   level?: number;
-  /** A company's merch colours (`merchColours` in `art/merch.ts`); without it the world's companies, else a pair by id. */
-  company?: MerchLook;
 }
 
 type Slot = "hat" | "glasses" | "outfit" | "held" | "back" | "aura";
@@ -122,8 +121,6 @@ export const FREE_OUTFIT_NAMES = [
   "Pink tee",
   "White tee",
 ];
-export const outfitName = (i: number): string =>
-  FREE_OUTFIT_NAMES[i] ?? itemAt("outfit", i)?.name ?? `Outfit ${i}`;
 
 /** The outfits whose 3D colours are not the 2D ones (`paletteOf` in `art/characters.ts`): [main, dark, trousers]. */
 const OWN_OUTFIT_COLOURS: Record<number, [string, string, string]> = {
@@ -166,24 +163,14 @@ export function outfitColours(i: number): { outfit: [string, string]; pants: str
 
 /** Company merch as the world has it (the colours, initials and print 2D wears), else a pair picked by the id. */
 export function merchFor(companyId: number): MerchLook {
-  const known = knownColours(companyId);
-  if (known)
-    return {
-      main: known.main,
-      shade: known.shade,
-      accent: known.accent,
-      initials: known.initials,
-      design: known.design?.rows ?? null,
-    };
-  const { main, accent, initials } = merchColours(goneCompany(companyId));
-  return { main, shade: tint(main, -0.25), accent, initials };
+  const { main, shade, accent, initials, design } = coloursOf(companyId);
+  return { main, shade, accent, initials, design: design?.rows ?? null };
 }
 
-/** What a 2D look is wearing, by name, for galleries and tooltips. */
+/** What a 2D look is wearing. */
 export interface Worn {
   hat?: Item;
   glasses?: Item;
-  outfit: string;
   held?: Item;
   back?: Item;
   aura?: Item;
@@ -194,7 +181,6 @@ export interface Worn {
 export function wornBy(look: Look2D): Worn {
   const bits = look.merch ? (look.merchWorn ?? 0) : 0;
   const worn: Worn = {
-    outfit: outfitName(look.outfit),
     merch: { top: (bits & 3) > 0, hoodie: (bits & 2) > 0, cap: (bits & 4) > 0, mug: (bits & 8) > 0 },
     rarity: "common",
   };
@@ -214,16 +200,14 @@ export function wornBy(look: Look2D): Worn {
   return worn;
 }
 
-type Tick = (t: number, walking: boolean) => void;
-
 /** The gear for one look. It is built once the avatar's body exists; `update` then runs what the builders ticked. */
 class Dress implements Gear {
   private readonly ticks: Tick[] = [];
+  /** How long they have walked, in seconds. */
+  private walked = 0;
   constructor(
     private readonly look2d: Look2D,
     private readonly outfit: [string, string],
-    private readonly pants: string,
-    private readonly skin: string,
     private readonly hair: string,
     private readonly opts: LookOptions,
   ) {}
@@ -232,14 +216,8 @@ class Dress implements Gear {
     const l = this.look2d;
     const worn = wornBy(l);
     const tick = (fn: Tick) => this.ticks.push(fn);
-    const merch = l.merch ? (this.opts.company ?? merchFor(l.merch)) : undefined;
-    const ctx: Ctx = {
-      skin: this.skin,
-      hair: this.hair,
-      outfit: this.outfit,
-      pants: this.pants,
-      tick: (fn) => tick((t) => fn(t)),
-    };
+    const merch = l.merch ? merchFor(l.merch) : undefined;
+    const ctx: Ctx = { hair: this.hair, tick: (fn) => tick((t) => fn(t)) };
     const fit = VOXEL_FIT;
 
     // The head: a hat (or the company cap), then the face piece. Builders draw for a round head 0.5 across
@@ -267,10 +245,9 @@ class Dress implements Gear {
       const torso = vpart(chest, [0, 0, 0]);
       const body: BodyCtx = {
         body: torso,
-        arms: a.arms as [Model, Model],
+        arms: a.arms,
         main: this.outfit[0],
         dark: this.outfit[1],
-        pants: this.pants,
         tick,
       };
       if (merch && worn.merch.top) merchTop(body, merch, worn.merch.hoodie);
@@ -301,8 +278,8 @@ class Dress implements Gear {
       around.scale.setScalar(k);
       wornAura(around, (fn) => {
         // Posed once now, so an icon (which never ticks) shows the effect spread round them.
-        fn(2, false);
-        tick((t, walking) => fn(t, walking));
+        fn(2, false, 0);
+        tick(fn);
       });
     }
 
@@ -361,14 +338,15 @@ class Dress implements Gear {
     return this.ticks.length > 0;
   }
 
-  update(a: Avatar, _dt: number, t: number): void {
+  update(a: Avatar, dt: number, t: number): void {
     const walking = a.pose === "walk";
-    for (const fn of this.ticks) fn(t, walking);
+    if (walking) this.walked += dt;
+    for (const fn of this.ticks) fn(t, walking, this.walked);
   }
 }
 
 /** Where the voxel head is, for the builders' round head (0.5 across, centred on the origin). */
-const VOXEL_FIT = {
+export const VOXEL_FIT = {
   /** Head-local height of its centre, and of its top. */
   y: 0.1575,
   top: 0.36,
@@ -409,7 +387,7 @@ function mug(h: Model, m: MerchLook): void {
 export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
   const { outfit, pants } = outfitColours(look.outfit);
   const bits = look.merch ? (look.merchWorn ?? 0) : 0;
-  const company = look.merch ? (opts.company ?? merchFor(look.merch)) : undefined;
+  const company = look.merch ? merchFor(look.merch) : undefined;
   const wearsTop = !!company && (bits & 3) > 0;
   const colours: [string, string] = company && wearsTop ? [company.main, company.shade] : outfit;
   const hat = look.hat ?? 0;
@@ -433,7 +411,7 @@ export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
   };
   const own = worn.glasses ? VOXEL_FACE[worn.glasses.name] : undefined;
   if (own) Object.assign(out, own);
-  out.gear = new Dress(look, colours, pants, out.skin, out.hair, opts);
+  out.gear = new Dress(look, colours, out.hair, opts);
   return out;
 }
 
@@ -444,7 +422,7 @@ export const avatarFor = (look: Look2D, opts?: LookOptions): Avatar => new Avata
 const SEATED_TAG_LIFT: Record<string, number> = { sleep: 0.55, sit: 0.97, type: 0.97 };
 
 /** How far over a character's head a name tag should float, in world units: higher over a halo. */
-export const tagLift = (level = 0, pose = "stand"): number =>
+export const tagLift = (level: number, pose: string): number =>
   (SEATED_TAG_LIFT[pose] ?? 1.35) + (level >= LEGENDARY_LEVEL ? 0.14 : 0);
 
 export interface BadgeChip {
@@ -457,10 +435,10 @@ export interface TagOptions {
   name: string;
   level: number;
   /** Their prestige badge (`prestige-run.ts`); a chip over the name when rank is 1 or more. */
-  prestige?: { rank: number; runLevel: number };
+  prestige: { rank: number; runLevel: number };
   /** Colours the tag: the rarest thing they wear (`wornBy(look).rarity`). */
-  rarity?: Rarity;
-  online?: boolean;
+  rarity: Rarity;
+  online: boolean;
   /** Their company, as a coloured tag. */
   company?: { name: string; color: string };
   badges?: readonly BadgeChip[];
@@ -488,19 +466,19 @@ function ensureStyle(): void {
 
 /**
  * The stack over a character: name and level (outlined in the colour of their rarest item), a company
- * tag, then a row of badge and trophy chips. Add it to the `#labels` layer like any label.
+ * tag, then a row of badge and trophy chips.
  */
 export function nameTag(o: TagOptions): HTMLDivElement {
   ensureStyle();
   const el = document.createElement("div");
-  el.className = "label gear-tag";
+  el.className = "gear-tag";
   const name = document.createElement("div");
-  name.className = `name${o.online === false ? " off" : ""}`;
-  if (o.rarity) name.style.setProperty("--rar", RARITY_COLOR[o.rarity]);
-  const gem = o.rarity && o.rarity !== "common" ? '<span class="gem"></span>' : "";
+  name.className = `name${o.online ? "" : " off"}`;
+  name.style.setProperty("--rar", RARITY_COLOR[o.rarity]);
+  const gem = o.rarity !== "common" ? '<span class="gem"></span>' : "";
   name.innerHTML = `${gem}${escapeHtml(o.name)} <span class="lv">· Lv${o.level}${o.level >= LEGENDARY_LEVEL ? " ✦" : ""}</span>`;
   el.append(name);
-  if (o.prestige && o.prestige.rank > 0) {
+  if (o.prestige.rank > 0) {
     const pr = document.createElement("div");
     pr.className = "chips";
     pr.innerHTML = prestigeLabelHtml(o.prestige.rank, o.prestige.runLevel);
@@ -538,6 +516,3 @@ export function nameTag(o: TagOptions): HTMLDivElement {
   }
   return el;
 }
-
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

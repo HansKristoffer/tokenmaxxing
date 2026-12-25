@@ -12,6 +12,7 @@ import { addPatch } from "../kit/patches.ts";
 import { type GunModel, gunModel } from "./guns3d.ts";
 import { KNIVES } from "./knives3d.ts";
 import { coats, decorate, type Part, type View } from "./livery.ts";
+import { STEEL, STEEL_LIGHT } from "./metals.ts";
 
 /** Tiles to a texel, and how many a sheet is. */
 const TEXEL = 0.002;
@@ -29,7 +30,7 @@ function fittings(gun: GunModel, id: FinishId) {
   const add = (on: Model, x: number, y: number, z: number, w: number, h: number, d: number, lit = false) => {
     const mesh = on.box(
       [w / 1000, h / 1000, d / 1000],
-      toon("#343a44"),
+      toon(STEEL),
       [x / 1000, (y - h / 2) / 1000, z / 1000],
       0.0004,
     );
@@ -243,7 +244,7 @@ export function putOn(gun: GunModel, id: FinishId) {
         p.fromBufferAttribute(pos, j);
         box.getParameter(p, p);
         let u = face === "side" || face === "top" ? p.z : p.x;
-        if (id === "cop" && part.metal === "#4d5562" && face === "side" && n.x > 0) u = 1 - u;
+        if (id === "cop" && part.metal === STEEL_LIGHT && face === "side" && n.x > 0) u = 1 - u;
         const v = face === "top" ? p.x : p.y;
         uv[j * 2] = (r.x + 0.45 + u * (r.w - 0.9)) / SHEET.w;
         uv[j * 2 + 1] = 1 - (r.y + 0.45 + (1 - v) * (r.h - 0.9)) / SHEET.h;

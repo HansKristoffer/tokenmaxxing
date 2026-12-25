@@ -1,9 +1,9 @@
 /**
- * Finding a way over the town for something wider than a person: a breakout's boss and its robots
- * (`breakout-sim.ts`). The town is a grid of cells, each open when a body that wide can stand at its middle, joined
- * to the next when it can walk straight across. A cell is a tile, and half one for something as wide as the boss,
- * which would otherwise miss every street whose middle runs along a tile's edge. A way is a field of distances from
- * where it leads, so whoever is after the same somebody shares one.
+ * Finding a way over the town: for the bots (`bots.ts`), and for a breakout's boss and its robots
+ * (`breakout-sim.ts`), which are wider than a person. The town is a grid of cells, each open when a body that wide
+ * can stand at its middle, joined to the next when it can walk straight across. A cell is a tile, and half one for
+ * something as wide as the boss, which would otherwise miss every street whose middle runs along a tile's edge. A
+ * way is a field of distances from where it leads, so whoever is after the same somebody shares one.
  */
 import { isClear } from "./body.ts";
 import type { Solids } from "./solids.ts";
@@ -64,7 +64,7 @@ export class Paths {
   }
 
   private constructor(
-    private readonly solids: Solids,
+    readonly solids: Solids,
     private readonly r: number,
   ) {
     const g = solids.ground;
@@ -120,6 +120,12 @@ export class Paths {
   private middle(i: number): Spot {
     const [tx, tz] = [i % this.width, Math.floor(i / this.width)];
     return { x: this.x0 + (tx + 0.5) * this.cell, z: this.z0 + (tz + 0.5) * this.cell };
+  }
+
+  /** The cell (x, z) is in; -1 out of town. */
+  private cellAt({ x, z }: Spot): number {
+    const [cx, cz] = [Math.floor((x - this.x0) / this.cell), Math.floor((z - this.z0) / this.cell)];
+    return cx < 0 || cx >= this.width || cz < 0 || cz >= this.height ? -1 : cz * this.width + cx;
   }
 
   /** Whether a body this wide can walk straight from `a` to `b`. Where it starts is taken as read. */
@@ -206,6 +212,29 @@ export class Paths {
       best = next;
     }
     return best;
+  }
+
+  /**
+   * The middles of the cells to go by from `from` to `to`, the last of them `to`'s own; null when there is no way, or
+   * nobody this wide can stand in the middle of `to`'s.
+   */
+  way(from: Spot, to: Spot): Spot[] | null {
+    const goal = this.cellAt(to);
+    const part = this.part[goal] ?? -1;
+    if (part < 0) return null;
+    // Close to a wall one may stand where nobody stands in the middle: from the nearest cell that leads there, then.
+    const own = this.cellAt(from);
+    let at = (this.part[own] ?? -1) < 0 ? this.nearest(from.x, from.z, part) : own;
+    if (this.part[at] !== part) return null;
+    const far = this.field(goal);
+    const out = [this.middle(at)];
+    while (at !== goal) {
+      this.neighbours(at, (n) => {
+        if (far[n]! < far[at]!) at = n;
+      });
+      out.push(this.middle(at));
+    }
+    return out;
   }
 
   /** About how far it is to walk from `from` to `to`, tiles: never less than it is. */

@@ -2,7 +2,7 @@ import { expect, jest, spyOn, test } from "bun:test";
 import { RivetError } from "rivetkit";
 import { authenticate, serial, type TxSql, waitForTick } from "../src/actors/shared.ts";
 import { eventually } from "./eventually.ts";
-import { connOf, fakeClient, unsaved, wakingTown } from "./fake-actor.ts";
+import { connOf, fakeClient, unsaved, wakingTown, worldVars } from "./fake-actor.ts";
 
 const TOKEN = `1.${"a".repeat(43)}`;
 
@@ -179,14 +179,11 @@ test("a database error while the tick sends a snapshot is logged, not fatal", as
     },
     transaction: (fn) => fn(db),
   };
-  const vars = await (world.config as unknown as { createVars: (c: object) => Promise<object> }).createVars({
-    db,
-  });
+  const vars = await worldVars({ seeded: true, players: { 1: p }, companies: {} }, db);
   // Online and just changed room: the next tick sends a snapshot, which reads the chat.
   const ctx = {
     vars: {
       ...vars,
-      state: { ...(vars as { state: object }).state, seeded: true, players: { 1: p }, companies: {} },
       online: new Map([[1, 1]]),
       dirty: new Set([1]),
       loop: null as Promise<void> | null,

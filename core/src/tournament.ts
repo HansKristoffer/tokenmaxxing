@@ -1,4 +1,3 @@
-import { GAMES } from "./games/index.ts";
 import { random, shuffle } from "./games/random.ts";
 import type { GameId } from "./games/types.ts";
 
@@ -19,9 +18,7 @@ export const MIN_PLAYERS = 4;
 export const IDLE_MS = 2 * 3_600_000;
 
 /** One match in the bracket: head to head, so games that seat two. Tokenmaxxing is a day long; not here. */
-export const TOURNAMENT_GAMES: GameId[] = (["spr", "hype", "dice", "sprint"] as const).filter(
-  (g) => (GAMES[g]?.players.min ?? 9) <= 2 && (GAMES[g]?.players.max ?? 0) >= 2,
-);
+export const TOURNAMENT_GAMES: readonly GameId[] = ["spr", "hype", "dice", "sprint"];
 
 export interface Pairing {
   a: number | null;
@@ -118,11 +115,9 @@ export function roundName(rounds: number, r: number): string {
 
 /** What the board shows, with names filled in by the server. */
 export interface TournamentView {
-  id: number;
   game: GameId;
   size: Size;
   status: "open" | "running";
-  host: number;
   players: { id: number; name: string }[];
   bracket: Bracket | null;
   /** When an open board starts by itself, if it has enough players. */
@@ -133,7 +128,6 @@ export interface Champion {
   userId: number;
   name: string;
   game: GameId;
-  at: number;
 }
 
 export interface TournamentBoard {

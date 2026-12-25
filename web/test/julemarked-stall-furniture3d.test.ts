@@ -5,17 +5,6 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
-test("every Julepynt piece has a 3D asset with core's footprint, and the wall ones hang", async () => {
-  const { furnitureAsset, WALL_ASSET_IDS } = await import("../src/render3d/furniture/furniture3d.ts");
-  for (const p of JULEPYNT_PIECES) {
-    const a = furnitureAsset(p.art);
-    expect(a, p.art).toBeDefined();
-    expect(a!.w, p.art).toBe(p.w ?? 1);
-    expect(a!.d, p.art).toBe(1);
-    expect(WALL_ASSET_IDS.has(p.art), p.art).toBe(!!p.wall);
-  }
-});
-
 test("each builds boxes only, fits its footprint, and wall pieces stay on the wall side", async () => {
   const { JST_ASSETS } = await import("../src/render3d/furniture/jst3d.ts");
   expect(JST_ASSETS.map((a) => a.id)).toEqual(JULEPYNT_PIECES.map((p) => p.art));

@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { lineup } from "@tokenmaxxing/core/merchant.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
-import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { bag, settleTrade, type Trade, takeOut, wallet } from "../src/town/coins.ts";
+import { bag, setBalance, settleTrade, takeOut, wallet } from "../src/town/coins.ts";
 import { buyEdition, cart, copiesOf } from "../src/town/merchant.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { addTrade, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the cart is in. */
@@ -14,25 +13,11 @@ const SAT = Date.UTC(2026, 9, 24, 10);
 const WED = Date.UTC(2026, 9, 21, 10);
 const first = lineup(raidWeekAt(SAT))[0]!;
 
-/** Puts `t` in the trades table, as an offer waiting to be settled. */
-async function offer(t: Trade) {
-  await sql.execute(
-    "INSERT INTO trades (from_id, to_id, give, want, at) VALUES (?, ?, ?, ?, ?)",
-    t.fromId,
-    t.toId,
-    JSON.stringify(t.give),
-    JSON.stringify(t.want),
-    t.at,
-  );
-  return t;
-}
-
 beforeEach(async () => {
   sql = (await townDb()).sql;
   for (const id of [1, 2]) {
     await addUser(sql, id, { createdAt: Date.UTC(2026, 0, 1) });
-    // 10B tokens a day for 400 days: plenty of coins.
-    for (let d = 0; d < 400; d++) await addUsage(sql, id, addDays("2026-01-02", d), 1e10);
+    await setBalance(sql, id, 1_000_000, WED);
   }
 });
 
@@ -71,7 +56,7 @@ describe("the traveling merchant", () => {
 
   test("a copy's number goes with it in a trade", async () => {
     await buyEdition(sql, 1, first.id, SAT);
-    const t = await offer({
+    const t = await addTrade(sql, {
       fromId: 1,
       from: "u1",
       toId: 2,
@@ -89,7 +74,7 @@ describe("the traveling merchant", () => {
 
   test("a trade, or a drop, moves the newest copy of a kind and the first one stays", async () => {
     for (let i = 0; i < 3; i++) await buyEdition(sql, 1, first.id, SAT);
-    const t = await offer({
+    const t = await addTrade(sql, {
       fromId: 1,
       from: "u1",
       toId: 2,

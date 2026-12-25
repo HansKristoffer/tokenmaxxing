@@ -16,6 +16,7 @@ import {
 } from "@tokenmaxxing/core/games/payouts.ts";
 import type { GameId, Options, Outcome } from "@tokenmaxxing/core/games/types.ts";
 import type { Lobby, MatchInfo, TableView } from "@tokenmaxxing/core/games/wire.ts";
+import { HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import type { Battle } from "@tokenmaxxing/core/protocol.ts";
 import { isRecord, isString, must, sortBy } from "hanzio";
 import { actor, UserError } from "rivetkit";
@@ -50,15 +51,7 @@ interface Invite {
   counter: number | null;
 }
 
-interface Table {
-  id: number;
-  game: GameId;
-  host: number;
-  stake: number;
-  seats: number;
-  split: Split;
-  open: boolean;
-  options: Options;
+interface Table extends Omit<TableView, "seated" | "invited"> {
   seated: number[];
   invited: Invite[];
   createdAt: number;
@@ -107,12 +100,11 @@ const BIG_POT = 500;
 /** Invites a host can send a minute (each one is a toast for someone). */
 const INVITES_PER_MIN = 10;
 /** A match still unfinished this long after it started is stuck: it's called off and refunded. */
-const HOUR = 3_600_000;
-const stuckAfter = (game: GameId) => (GAMES[game]?.holdPlayers === false ? 25 * HOUR : 30 * 60_000);
+const stuckAfter = (game: GameId) => (GAMES[game]?.holdPlayers === false ? 25 * HOUR_MS : 30 * 60_000);
 /**
  * A held game whose match hasn't moved on in this long has stopped (an engine hiccup can leave its
- * match dead), and is called off the same way. Nobody moving, the rules still move it on within a
- * minute: a pick is 15 s, a turn 30 s, a Hype Cycle round at most 47 s plus 6 s between rounds.
+ * match dead), and is called off the same way. Nobody moving, the rules still move it on well
+ * within this.
  */
 const QUIET_MS = 3 * 60_000;
 const stopped = (live: Live, now: number) =>
@@ -328,7 +320,7 @@ export const arcade = actor({
       c.vars.serial(async () => {
         const userId = requireUser(callerOf(c));
         const table = hostedTable(c.vars.state, userId, tableId);
-        const min = GAMES[table.game]!.players.min;
+        const min = GAMES[table.game].players.min;
         if (table.seated.length < min)
           throw new UserError(`${gameName(table)} needs at least ${min} players.`, { code: "too_few" });
         await startMatch(c, table);
@@ -416,6 +408,8 @@ export const arcade = actor({
           return;
         }
         table.seated = [...live.players];
+        // Kept like any other table, so a match that fails to start gives both stakes back.
+        c.vars.state.tables[id] = table;
         await startMatch(c, table);
         push(c);
       }),
@@ -470,7 +464,7 @@ const usageMatch = (s: ArcadeState, userId: number) =>
   Object.values(s.matches).find((m) => !m.outcome && m.players.includes(userId) && GAMES[m.game]?.usage);
 
 const nameOf = (s: ArcadeState, userId: number) => s.names[userId] ?? "Someone";
-const gameName = (t: { game: GameId }) => GAMES[t.game]!.name;
+const gameName = (t: { game: GameId }) => GAMES[t.game].name;
 
 /** The players who placed first. A void or unfinished match has none. */
 const winnersOf = (outcome: Outcome | null): number[] =>
@@ -559,7 +553,7 @@ async function startIfFull(c: ArcadeCtx, table: Table): Promise<void> {
 
 async function startMatch(c: ArcadeCtx, table: Table): Promise<void> {
   const client = c.client();
-  const game = GAMES[table.game]!;
+  const game = GAMES[table.game];
   const players = table.seated.map((userId) => ({ userId, name: nameOf(c.vars.state, userId) }));
   const split = effectiveSplit(table.split, players.length);
 
@@ -595,7 +589,7 @@ async function startMatch(c: ArcadeCtx, table: Table): Promise<void> {
   // Where the players stand in `world` does not decide the match, so a failed gather does not stop it.
   await main(client)
     .world.gather(table.id, table.game, table.seated, game.holdPlayers !== false)
-    .catch(() => {});
+    .catch((err) => console.warn(`[arcade] ${table.id} gather: ${String(err)}`));
 }
 
 /**
@@ -751,7 +745,6 @@ const tableView = (s: ArcadeState, t: Table): TableView => ({
   options: t.options,
   seated: t.seated.map((userId) => ({ userId, name: nameOf(s, userId) })),
   invited: t.invited.map((i) => ({ ...i, name: nameOf(s, i.userId) })),
-  createdAt: t.createdAt,
 });
 
 const matchInfo = (s: ArcadeState, m: Live): MatchInfo => ({

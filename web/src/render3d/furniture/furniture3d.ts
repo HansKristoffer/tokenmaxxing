@@ -1,24 +1,19 @@
 /**
- * The furniture `furniture.ts` lacks, one builder per 2D piece, under the 2D catalog's ids and prices:
- * the company house's rest (`COMPANY_FURNITURE` in core/src/office.ts), touched grass (`FURNITURE`), the
- * raid's two trophies (`TROPHIES` in core/src/loot.ts), the 14 personal-office pieces (core/src/home.ts),
- * and the ten game posters (`posters3d.ts`). The shapes follow the sprites in web/src/art/furniture-fancy.ts,
- * furniture-home.ts and objects.ts. Same conventions as furniture.ts: a model stands on its footprint's
- * centre, front towards +z; a footprint is `w` by `d` tiles.
+ * The furniture `furniture.ts` lacks, one builder per 2D piece under the 2D catalog's id, and the registry that adds
+ * the cases', Julepynt's, the prestige trophies' and the posters' own files. Same conventions as furniture.ts: a
+ * model stands on its footprint's centre, front towards +z; a footprint is `w` by `d` tiles.
  *
  * `WALL_ASSET_IDS` are the ones that hang (`room.hang(model, x, y)`: they build on y = 0 facing +z),
  * `CEILING_ASSET_IDS` hang from the ceiling (built to reach a 2.6 high wall).
  */
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
-
-import { JULEPYNT_PIECES } from "@tokenmaxxing/core/home.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { glyphPixels, Pen } from "../../art/pixels.ts";
 import { canvasTexture, glass, glow, Model, painted, seeded, ticks, tint, type V3 } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { deskTier } from "./desks3d.ts";
-import { type Asset, assetById, bed, desk, light, sofa } from "./furniture.ts";
+import { type Asset, assetById, bed, books, desk, disc, light, pot, sofa } from "./furniture.ts";
 import { JST_ASSETS } from "./jst3d.ts";
 import { JUL_ASSETS } from "./jul3d.ts";
 import { NIGHT_ASSETS } from "./night3d.ts";
@@ -37,34 +32,6 @@ const CREAM = "#efe6d2";
 // MARK: Helpers
 
 const BOOKS = ["#c8503c", "#3d6f9e", "#e8c14a", "#58b36a", "#9b6fd6", "#f2f0ea", "#8c5c36", "#e86bd8"];
-/** A row of books between `x0` and `x1`, standing on `y`. */
-function books(m: Model, x0: number, x1: number, y: number, z: number, maxH: number, seed: number): void {
-  const rnd = seeded(seed);
-  let x = x0;
-  while (x < x1 - 0.04) {
-    const w = 0.035 + rnd() * 0.035;
-    if (x + w > x1) break;
-    const h = maxH * (0.65 + rnd() * 0.35);
-    const book = m.box([w, h, 0.17], BOOKS[Math.floor(rnd() * BOOKS.length)]!, [x + w / 2, y, z], 0.006);
-    if (rnd() < 0.1 && x + 0.12 < x1) book.rotation.z = -0.25;
-    x += w + 0.004;
-  }
-}
-
-/** A pot with soil, its rim `h` high. */
-function pot(m: Model, r: number, h: number, color = "#c2703d", at: V3 = [0, 0, 0]): number {
-  const [x, y, z] = at;
-  m.cyl(r * 0.78, h - 0.006, color, [x, y, z], r, 16);
-  m.cyl(r + 0.015, 0.05, tint(color, -0.12), [x, y + h - 0.05, z], r + 0.015, 16);
-  m.cyl(r * 0.9, 0.01, "#5e3d28", [x, y + h - 0.02, z], r * 0.9, 16);
-  return y + h;
-}
-
-/** A flattened oval lying on the floor: a disc `rx` wide and `rz` deep. */
-function disc(m: Model, rx: number, rz: number, y: number, h: number, color: string): void {
-  const d = m.cyl(rx, h, color, [0, y, 0], rx, 32);
-  d.scale.z = rz / rx;
-}
 
 /** A rubber duck standing on `at`. */
 function duck(m: Model, at: V3, pirate = false): void {
@@ -339,7 +306,7 @@ const bookshelfLibrary = (): Model => {
   for (let i = 0; i < 4; i++) {
     const y = 0.03 + i * 0.5;
     m.box([w, 0.04, d], wood, [0, y, 0]);
-    if (i < 3) books(m, -w / 2 + 0.07, w / 2 - 0.07, y + 0.04, 0, 0.36, i * 5 + 9);
+    if (i < 3) books(m, -w / 2 + 0.07, w / 2 - 0.07, y + 0.04, 0, 0.36, i * 5 + 9, BOOKS, 0.1);
   }
   // A library ladder leaning on the right half, with a brass rail along the top.
   const ladder = m.part([0.55, 0, 0.2]);
@@ -590,11 +557,11 @@ const bookcase = (): Model => {
     m.box([w, 0.04, d], TEAK, [0, y, 0]);
     // The middle shelf leaves a gap for a small plant.
     if (i === 1) {
-      books(m, -w / 2 + 0.07, 0.25, y + 0.04, 0, 0.38, 77);
-      books(m, 0.62, w / 2 - 0.07, y + 0.04, 0, 0.38, 78);
+      books(m, -w / 2 + 0.07, 0.25, y + 0.04, 0, 0.38, 77, BOOKS, 0.1);
+      books(m, 0.62, w / 2 - 0.07, y + 0.04, 0, 0.38, 78, BOOKS, 0.1);
       const rim = pot(m, 0.06, 0.1, "#c2703d", [0.43, y + 0.04, 0]);
       m.ball(0.085, C.leaf, [0.43, rim + 0.06, 0], [1, 0.9, 1], 8);
-    } else books(m, -w / 2 + 0.07, w / 2 - 0.07, y + 0.04, 0, 0.38, i * 3 + 61);
+    } else books(m, -w / 2 + 0.07, w / 2 - 0.07, y + 0.04, 0, 0.38, i * 3 + 61, BOOKS, 0.1);
   }
   return m;
 };
@@ -678,49 +645,44 @@ const keyboardCase = (): Model => {
 
 const asset = (
   id: string,
-  name: string,
-  price: number,
   w: number,
   d: number,
   build: () => Model,
   extra: Partial<Pick<Asset, "seat" | "bed">> = {},
-): Asset => ({ id, name, price, w, d, build, ...extra });
+): Asset => ({ id, w, d, build, ...extra });
 
-/** Every piece `furniture.ts` lacks, ids and prices from the 2D catalogs. */
+/** Every piece `furniture.ts` lacks, under the 2D catalogs' ids. */
 export const FURNITURE_EXTRA_ASSETS: readonly Asset[] = [
   // The map's own desk, sofa and bed are one tile each (`FURNITURE` has no width for them), as in 2D.
-  asset("office-desk", "Desk", 75, 1, 1, desk(1, 1)),
-  asset("office-sofa", "Sofa", 150, 1, 1, sofa(C.fabric, 1), { seat: { at: [0, 0.38, 0.05], turn: 0 } }),
-  asset("office-bed", "Bed", 120, 1, 1, bed(1), { bed: [0, 0.3, -0.05] }),
-  asset("touched-grass", "Touched grass", 0, 2, 1, touchedGrass),
-  asset("rug-persian", "Persian rug", 60, 3, 2, rugPersian),
-  asset("globe", "Desk globe", 90, 1, 1, globe),
-  asset("bookshelf-library", "Library bookshelf", 140, 2, 1, bookshelfLibrary),
-  asset("plant-wall", "Plant wall", 300, 2, 1, plantWall),
-  asset("chandelier", "Crystal chandelier", 900, 2, 1, chandelier),
-  asset("cactus", "Cactus", 60, 1, 1, cactus),
-  asset("certificate", "Framed certificate", 70, 1, 1, certificate),
-  asset("bean-bag", "Bean bag", 90, 1, 1, beanBag, { seat: { at: [0, 0.32, 0.05], turn: 0 } }),
-  asset("hanging-plant", "Hanging plant", 105, 1, 1, hangingPlant),
-  asset("wool-rug", "Wool rug", 105, 2, 1, woolRug),
-  asset("floor-lamp", "Floor lamp", 120, 1, 1, floorLamp),
-  asset("fiddle-fig", "Fiddle-leaf fig", 135, 1, 1, fiddleFig),
-  asset("duck-shelf", "Rubber-duck shelf", 150, 1, 1, duckShelf),
-  asset("wall-whiteboard", "Office whiteboard", 165, 2, 1, wallWhiteboard),
-  asset("home-fridge", "Mini fridge", 180, 1, 1, homeFridge),
-  asset("bonsai-stand", "Bonsai on a stand", 195, 1, 1, bonsaiStand),
-  asset("bookcase", "Bookcase", 225, 2, 1, bookcase),
-  asset("wall-neon", "Pink neon sign", 300, 2, 1, wallNeon),
-  asset("keyboard-case", "Mechanical keyboard display", 390, 2, 1, keyboardCase),
-  ...NIGHT_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  ...NUSANTARA_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  ...NORSE_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  ...JUL_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
-  // Julepynt's pieces cost coins (the catalog's price), unlike the case's.
-  ...JST_ASSETS.map((a) =>
-    asset(a.id, a.name, JULEPYNT_PIECES.find((p) => p.art === a.id)?.price ?? 0, a.w, a.d, a.build),
-  ),
-  ...PRESTIGE_TROPHY_ASSETS.map((a) => asset(a.id, a.name, 0, a.w, a.d, a.build)),
+  asset("office-desk", 1, 1, desk(1)),
+  asset("office-sofa", 1, 1, sofa(C.fabric, 1), { seat: { at: [0, 0.38, 0.05], turn: 0 } }),
+  asset("office-bed", 1, 1, bed(1), { bed: [0, 0.3, -0.05] }),
+  asset("touched-grass", 2, 1, touchedGrass),
+  asset("rug-persian", 3, 2, rugPersian),
+  asset("globe", 1, 1, globe),
+  asset("bookshelf-library", 2, 1, bookshelfLibrary),
+  asset("plant-wall", 2, 1, plantWall),
+  asset("chandelier", 2, 1, chandelier),
+  asset("cactus", 1, 1, cactus),
+  asset("certificate", 1, 1, certificate),
+  asset("bean-bag", 1, 1, beanBag, { seat: { at: [0, 0.32, 0.05], turn: 0 } }),
+  asset("hanging-plant", 1, 1, hangingPlant),
+  asset("wool-rug", 2, 1, woolRug),
+  asset("floor-lamp", 1, 1, floorLamp),
+  asset("fiddle-fig", 1, 1, fiddleFig),
+  asset("duck-shelf", 1, 1, duckShelf),
+  asset("wall-whiteboard", 2, 1, wallWhiteboard),
+  asset("home-fridge", 1, 1, homeFridge),
+  asset("bonsai-stand", 1, 1, bonsaiStand),
+  asset("bookcase", 2, 1, bookcase),
+  asset("wall-neon", 2, 1, wallNeon),
+  asset("keyboard-case", 2, 1, keyboardCase),
+  ...NIGHT_ASSETS,
+  ...NUSANTARA_ASSETS,
+  ...NORSE_ASSETS,
+  ...JUL_ASSETS,
+  ...JST_ASSETS,
+  ...PRESTIGE_TROPHY_ASSETS,
   ...POSTER_ASSETS,
 ];
 
@@ -750,8 +712,6 @@ export const furnitureAsset = (id: string): Asset | undefined => assetById.get(i
 /** The five desk setups as catalog entries (`desk.<id>`, the 2D purchase item names), laptop to battlestation. */
 export const DESK_TIER_ASSETS: readonly Asset[] = DESKS.map((t, i) => ({
   id: `desk.${t.id}`,
-  name: t.name,
-  price: t.price,
   w: 2,
   d: 1,
   build: () => deskTier(i),

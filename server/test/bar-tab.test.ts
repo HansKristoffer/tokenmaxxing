@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
 import { lastWeekOf } from "@tokenmaxxing/core/regulars.ts";
 import { town } from "../src/actors/town.ts";
-import { eventually } from "./eventually.ts";
 import { callFrom, townVars } from "./fake-actor.ts";
 import { addUser, townDb } from "./memory-sql.ts";
 
@@ -30,11 +29,8 @@ test("the regulars board carries last week's winner next to this week's top", as
     [2, 35, 1],
   ]);
   const asAda = callFrom({ kind: "user", userId: 1, via: "token" }, sql, await townVars());
-  const board = await eventually(async () => {
-    const b = await actions.regulars!(asAda as never);
-    expect(b.last).toEqual({ userId: 2, name: "bob" });
-    return b;
-  });
+  const board = await actions.regulars!(asAda as never);
+  expect(board.last).toEqual({ userId: 2, name: "bob" });
   expect(board.top.map((r) => [r.rank, r.name, r.minutes])).toEqual([
     [1, "ada", 60],
     [2, "bob", 35],

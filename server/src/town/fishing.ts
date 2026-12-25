@@ -52,7 +52,7 @@ export function fishingJournal(sql: Sql, userId: number): Promise<FishingEntry[]
 const luckAfter = (used: number): Luck => ({ left: Math.max(0, LUCKY_CASTS - used), of: LUCKY_CASTS });
 
 /** The day's lucky casts left for `userId`. */
-export async function luckOf(sql: Sql, userId: number, now: number): Promise<Luck> {
+async function luckOf(sql: Sql, userId: number, now: number): Promise<Luck> {
   const used =
     (
       await one<{ catches: number }>(
@@ -66,7 +66,7 @@ export async function luckOf(sql: Sql, userId: number, now: number): Promise<Luc
 }
 
 /** The pond's records, with their holders' names. */
-export function pondRecords(sql: Sql): Promise<PondRecord[]> {
+function pondRecords(sql: Sql): Promise<PondRecord[]> {
   return all<PondRecord>(
     sql,
     `SELECT r.fish, r.cm, r.user_id AS userId, COALESCE(u.name, 'Someone') AS name
@@ -75,7 +75,7 @@ export function pondRecords(sql: Sql): Promise<PondRecord[]> {
 }
 
 /** The treasures `userId` has found, one id per find, oldest first. */
-export async function treasuresOf(sql: Sql, userId: number): Promise<string[]> {
+async function treasuresOf(sql: Sql, userId: number): Promise<string[]> {
   return (
     await all<{ item: string }>(
       sql,
@@ -116,7 +116,7 @@ export async function recordFish(
   now: number,
   rand: () => number = secureRandom,
 ): Promise<Landed> {
-  const fish = caught && fishById(caught.fish);
+  const fish = fishById(caught.fish);
   if (!fish || !Number.isInteger(caught.cm) || caught.cm < fish.min || caught.cm > fish.max)
     throw new UserError("Invalid catch.", { code: "invalid_catch" });
   const day = dayKey(now);

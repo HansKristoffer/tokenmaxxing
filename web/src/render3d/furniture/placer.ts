@@ -1,5 +1,7 @@
 import { pieceOf, type Rot, sideways } from "@tokenmaxxing/core/office.ts";
 import * as THREE from "three";
+import { disposeObject } from "../engine/dispose.ts";
+import { withTicks } from "../kit/kit.ts";
 import { assetOfChar, turnOfChar } from "../rooms/room-furnished.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 import type { Asset } from "./furniture.ts";
@@ -60,7 +62,8 @@ export class Placer {
     group.userData.nopick = true;
     group.userData.live = true;
 
-    const model = asset?.build();
+    // The ghost stands still: what would animate the piece is dropped.
+    const model = withTicks(() => asset?.build()).value;
     if (model) {
       // One flat colour over the whole piece (the shape is what matters).
       model.traverse((o) => {
@@ -114,8 +117,10 @@ export class Placer {
   }
 
   cancel(): void {
-    this.ghost?.group.removeFromParent();
-    this.ghost?.material.dispose();
+    if (this.ghost) {
+      this.ghost.group.removeFromParent();
+      disposeObject(this.ghost.group);
+    }
     this.ghost = null;
     this.itemId = null;
   }

@@ -113,7 +113,19 @@ uniform vec3 uFieldInv;
 uniform float uFieldStep;
 uniform vec4 uShadeK;
 uniform vec3 uSunW;
+uniform sampler2D uNoise;
+uniform vec4 uCloudAt;
 
+// The sun through the clouds: 1 in the clear, less under one.
+float cloudShade(vec3 p) {
+  if (uShadeK.z <= 0.0) return 1.0;
+  vec2 at = (p.xz - uSunW.xz * (p.y / max(uSunW.y, 0.2))) * uCloudAt.z + uCloudAt.xy;
+  // Its first level always: asked inside a branch, where a pixel's neighbours may not answer.
+  float c = textureLod(uNoise, at, 0.0).r;
+  return 1.0 - uShadeK.z * smoothstep(1.0 - uCloudAt.w, 1.12 - uCloudAt.w, c);
+}
+// A shadow's edge is warm: red light carries furthest into it.
+vec3 sunEdge(float seen) { return vec3(pow(seen, 0.72), seen, pow(seen, 1.18)); }
 vec3 fieldUvw(vec3 p) { return (p - uFieldMin).xzy * uFieldInv; }
 // The share of the sky's light a surface facing n gets at p: 1 for an open field's floor, a half for its walls.
 // Some always finds its way in: light that has bounced more than the once that is baked.
@@ -156,20 +168,8 @@ varying vec3 vAt;
 varying vec3 vOwn;
 varying vec3 vSurf;
 uniform mediump sampler2DArray uSurfaces;
-uniform sampler2D uNoise;
-uniform vec4 uCloudAt;
 uniform float uRelief;
 ${FIELD_GLSL}
-// The sun through the clouds: 1 in the clear, less under one.
-float cloudShade(vec3 p) {
-  if (uShadeK.z <= 0.0) return 1.0;
-  vec2 at = (p.xz - uSunW.xz * (p.y / max(uSunW.y, 0.2))) * uCloudAt.z + uCloudAt.xy;
-  // Its first level always: asked inside a branch, where a pixel's neighbours may not answer.
-  float c = textureLod(uNoise, at, 0.0).r;
-  return 1.0 - uShadeK.z * smoothstep(1.0 - uCloudAt.w, 1.12 - uCloudAt.w, c);
-}
-// A shadow's edge is warm: red light carries furthest into it.
-vec3 sunEdge(float seen) { return vec3(pow(seen, 0.72), seen, pow(seen, 1.18)); }
 float dappleHash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1130, 0.1370));
   p += dot(p, p.yzx + 33.33);
@@ -228,7 +228,7 @@ const CLAD_NORMAL = /* glsl */ `#include <normal_fragment_maps>
     vec3 r1 = cross(cladPy, normal);
     vec3 r2 = cross(normal, cladPx);
     float det = dot(cladPx, r1);
-    vec3 lean = sign(det) * (hx * r1 + hy * r2) * CLAD_DEPTH * clearOfSnow;
+    vec3 lean = sign(det) * (hx * r1 + hy * r2) * uRelief * clearOfSnow;
     normal = normalize(abs(det) * normal - lean);
   }
 #endif`;
@@ -241,7 +241,7 @@ function shadeToon(sh: Shader): void {
   sh.fragmentShader = sh.fragmentShader
     .replace("#include <common>", `#include <common>${FRAGMENT_PARS}`)
     .replace("#include <color_fragment>", CLAD)
-    .replace("#include <normal_fragment_maps>", CLAD_NORMAL.replace("CLAD_DEPTH", "uRelief"))
+    .replace("#include <normal_fragment_maps>", CLAD_NORMAL)
     .replace("#include <lights_fragment_begin>", AMBIENT);
 }
 

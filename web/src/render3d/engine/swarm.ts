@@ -35,11 +35,6 @@ export class Swarm {
     this.mesh.userData.nobatch = true;
   }
 
-  /** How many boxes were added since `begin`. */
-  get size(): number {
-    return this.n;
-  }
-
   begin(): void {
     this.n = 0;
   }

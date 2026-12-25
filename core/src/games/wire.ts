@@ -24,7 +24,6 @@ export interface TableView {
   options: Options;
   seated: Seat[];
   invited: (Seat & { expiresAt: number; counter: number | null })[];
-  createdAt: number;
 }
 
 /** A game being played, as the lobby and the world see it. */

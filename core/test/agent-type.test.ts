@@ -1,14 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { type AgentFacts, agentTypeOf, workHours } from "../src/agentType.ts";
-import { badgeStates } from "../src/badges.ts";
-import { mondayOf } from "../src/range.ts";
-import { isTavernRoom } from "../src/tavern.ts";
 
 const base: AgentFacts = {
   activeDays: 20,
   activeHours: 40,
   parallelism: 1.5,
-  peakAgents: 3,
   subShare: 0.1,
   turnsPerPrompt: 15,
 };
@@ -70,40 +66,4 @@ describe("work hours", () => {
     expect(workHours(at([8, 5], [9, 6]))?.id).toBe("day");
     expect(workHours(at([9, 10]))?.id).toBe("day");
   });
-});
-
-test("mondayOf starts the week on Monday", () => {
-  expect(mondayOf("2026-10-19")).toBe("2026-10-19");
-  expect(mondayOf("2026-10-22")).toBe("2026-10-19");
-  expect(mondayOf("2026-10-25")).toBe("2026-10-19");
-  expect(mondayOf("2026-10-26")).toBe("2026-10-26");
-  expect(mondayOf("2026-01-01")).toBe("2025-12-29");
-});
-
-test("the basement counts as the Tavern, the town doesn't", () => {
-  expect(isTavernRoom("inn")).toBe(true);
-  expect(isTavernRoom("basement")).toBe(true);
-  expect(isTavernRoom("town")).toBe(false);
-  expect(isTavernRoom("office:3")).toBe(false);
-});
-
-test("the Tavern and Helper badges climb their tiers", () => {
-  const f = {
-    streak: 0,
-    bestDay: 0,
-    podiums: 0,
-    peakAgents: 0,
-    prs: 0,
-    wins: 0,
-    biggestPot: 0,
-    founder: false,
-  };
-  const tier = (badge: string, facts: object) =>
-    badgeStates({ ...f, ...facts }).find((b) => b.id === badge)!.tier;
-  expect(tier("tavern", { tavernDays: 6 })).toBe(0);
-  expect(tier("tavern", { tavernDays: 7 })).toBe(1);
-  expect(tier("tavern", { tavernDays: 100 })).toBe(3);
-  expect(tier("helper", { helped: 1 })).toBe(1);
-  expect(tier("helper", { helped: 10 })).toBe(2);
-  expect(tier("helper", { helped: 50 })).toBe(3);
 });
