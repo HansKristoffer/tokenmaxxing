@@ -55,15 +55,13 @@ export interface Raid {
   /**
    * The raid hasn't launched yet: the first ladder opens at `launchAt`. Until then `week` is the
    * first raid's, `closed` is true, `boss` is rung 1 and `hp` its HP so far (it grows with this
-   * week's damage until the launch); there are no kills, raiders, top or companies, and `last` is null.
+   * week's damage until the launch); there are no kills, top or companies, and `last` is null.
    */
   prelaunch: boolean;
   /** When the first ladder opens (or opened): the first raid's Monday, 08:00 world time. */
   launchAt: number;
   /** The Monday of the week shown. */
   week: string;
-  /** When this week's ladder opened: its Monday, 08:00 world time. */
-  opensAt: number;
   /** When it ends: the next Monday, 08:00, when the next ladder opens. */
   endsAt: number;
   /** The week is over (Monday before 08:00): this is how it ended, and the gate opens at `endsAt`. */
@@ -82,8 +80,6 @@ export interface Raid {
   /** Everything the town hit this week, across every rung; and how much of it was shot off when the boss broke out. */
   totalDamage: number;
   shots: number;
-  /** Players with `raiderAt` damage this week. */
-  raiders: number;
   top: RaidRow[];
   companies: { companyId: number; name: string; damage: number }[];
   /** `weekCoins`: from this week's kills; `coins`: from every raid. */
@@ -254,12 +250,10 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
   }
   const mine = raiders.findIndex((r) => r.userId === userId);
   const last = at > 0 ? weeks[at - 1]! : null;
-  const count = (rs: RaidWeek["raiders"]) => rs.filter((r) => r.damage >= RAIDER_AT).length;
   return {
     prelaunch: false,
     launchAt: opensAt(start),
     week,
-    opensAt: opensAt(week),
     endsAt: opensAt(addDays(week, 7)),
     // Showing last week while the world is already in the next one: Monday before 08:00.
     closed: dayKey(now) >= addDays(week, 7),
@@ -278,7 +272,6 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
     })),
     totalDamage: w?.damage ?? 0,
     shots: w?.shots ?? 0,
-    raiders: count(raiders),
     top: raiders
       .slice(0, TOP)
       .map((r) => ({ userId: r.userId, name: byId.get(r.userId)?.name ?? "?", damage: r.damage })),
@@ -293,7 +286,7 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
       boss: last.kills.at(-1)?.boss ?? bossAt(1),
       cleared: last.kills.length,
       defeated: last.kills.length > 0,
-      raiders: count(last.raiders),
+      raiders: last.raiders.filter((r) => r.damage >= RAIDER_AT).length,
     },
     rules: RULES,
   };
@@ -307,7 +300,6 @@ async function prelaunch(sql: Sql, start: string): Promise<Raid> {
     prelaunch: true,
     launchAt,
     week: start,
-    opensAt: launchAt,
     endsAt: opensAt(addDays(start, 7)),
     closed: true,
     level: 1,
@@ -318,7 +310,6 @@ async function prelaunch(sql: Sql, start: string): Promise<Raid> {
     kills: [],
     totalDamage: 0,
     shots: 0,
-    raiders: 0,
     top: [],
     companies: [],
     me: { damage: 0, rank: null, weekCoins: 0, coins: 0 },

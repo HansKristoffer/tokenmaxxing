@@ -1,9 +1,10 @@
 /** Which models the town runs, and who spends the most and the least: the Models board on the leaderboard. */
-import { type RangeKey, rangeDays } from "@tokenmaxxing/core/range.ts";
+import type { RangeKey } from "@tokenmaxxing/core/range.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { all, pricing, type Sql } from "../actors/shared.ts";
 import { rowCost, rowTokens, type UsageRow } from "../stats.ts";
-import { lookOf, type UserRow } from "./users.ts";
+import { bounds, SUMS } from "./boards.ts";
+import { among, lookOf, type UserRow } from "./users.ts";
 
 export interface BoardModel {
   model: string;
@@ -25,7 +26,6 @@ export interface Spender {
 }
 
 export interface ModelBoard {
-  range: RangeKey;
   /** Busiest first. */
   models: BoardModel[];
   /** Who spent the most dollars, the biggest first, and who spent the least of the people who spent anything. */
@@ -48,15 +48,11 @@ const SPENDERS_TOP = 5;
 
 /** Every model run in the range, ranked by tokens, with the town's totals. Models with no name aren't listed. */
 export async function modelBoard(sql: Sql, range: RangeKey, now: number): Promise<ModelBoard> {
-  const { from, to } = rangeDays(range, now);
   const rows = await all<UsageRow & { userId: number }>(
     sql,
-    `SELECT user_id AS userId, model, SUM(input) AS input, SUM(output) AS output,
-            SUM(cache_creation) AS cacheCreation, SUM(cache_read) AS cacheRead, SUM(turns) AS turns,
-            SUM(reported_cost_cents) AS reportedCostCents
+    `SELECT user_id AS userId, model, ${SUMS}
      FROM usage_daily WHERE day >= ? AND day <= ? AND model != 'unknown' GROUP BY user_id, model`,
-    from ?? "0000-00-00",
-    to,
+    ...bounds(range, now),
   );
   const priced = rows
     .map((r) => ({ ...r, tokens: rowTokens(r), costUsd: rowCost(pricing, r) }))
@@ -81,20 +77,17 @@ export async function modelBoard(sql: Sql, range: RangeKey, now: number): Promis
   const most = spend.slice(0, SPENDERS_TOP);
   // Never the same person at both ends: with few people the least are whoever the most left over.
   const least = spend.slice(SPENDERS_TOP).reverse().slice(0, SPENDERS_TOP);
-  const ids = [...most, ...least].map((s) => s.userId);
-  const people = new Map(
-    ids.length === 0
-      ? []
-      : (
-          await all<UserRow & { company: string | null }>(
-            sql,
-            `SELECT u.id, u.name, u.company_id AS companyId, u.look, c.name AS company
-             FROM users u LEFT JOIN companies c ON c.id = u.company_id
-             WHERE u.id IN (${ids.map(() => "?").join(",")})`,
-            ...ids,
-          )
-        ).map((u) => [u.id, u]),
+  const [where, ...ids] = among(
+    "u.id",
+    [...most, ...least].map((s) => s.userId),
   );
+  const rowsOf = await all<UserRow & { company: string | null }>(
+    sql,
+    `SELECT u.id, u.name, u.company_id AS companyId, u.look, c.name AS company
+     FROM users u LEFT JOIN companies c ON c.id = u.company_id WHERE ${where}`,
+    ...ids,
+  );
+  const people = new Map(rowsOf.map((u) => [u.id, u]));
   const named = (list: typeof spend): Spender[] =>
     list.flatMap((s) => {
       const u = people.get(s.userId);
@@ -104,7 +97,6 @@ export async function modelBoard(sql: Sql, range: RangeKey, now: number): Promis
   const promptSide = priced.reduce((n, r) => n + r.input + r.cacheCreation + r.cacheRead, 0);
   const cached = priced.reduce((n, r) => n + r.cacheRead, 0);
   return {
-    range,
     models: models.slice(0, MODELS_TOP),
     spenders: { most: named(most), least: named(least) },
     totals: {

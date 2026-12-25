@@ -59,7 +59,7 @@ async function greenDays(sql: Sql, from: string): Promise<Map<string, number[]>>
 export async function greenPay(
   sql: Sql,
   from: Record<number, string>,
-  dayTokens?: (userId: number, day: string) => number,
+  dayTokens: (userId: number, day: string) => number,
 ): Promise<Map<number, Map<string, number>>> {
   const out = new Map<number, Map<string, number>>();
   const green = await greenDays(sql, GREEN_FROM);
@@ -75,8 +75,7 @@ export async function greenPay(
   for (const r of rows) {
     const tokens = greenTokens(r.hours, green.get(r.day) ?? []);
     // Never more than the day's own tokens: the green hours can't pay for tokens the day didn't have.
-    const dayCap = dayTokens?.(r.userId, r.day) ?? tokens;
-    const coins = greenCoins(Math.min(tokens, dayCap));
+    const coins = greenCoins(Math.min(tokens, dayTokens(r.userId, r.day)));
     if (coins === 0) continue;
     const days = out.get(r.userId) ?? new Map<string, number>();
     days.set(r.day, coins);

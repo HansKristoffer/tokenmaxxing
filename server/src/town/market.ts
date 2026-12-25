@@ -156,13 +156,7 @@ export async function list(
               item.id,
             );
       if (!row) throw new UserError("You don't have that in your bag.", { code: "not_owned" });
-      const out = await all(
-        tx,
-        "UPDATE items SET owner_id = NULL WHERE id = ? AND owner_id = ? RETURNING id",
-        row.id,
-        userId,
-      );
-      if (out.length === 0) throw new UserError("You don't have that in your bag.", { code: "not_owned" });
+      await tx.execute("UPDATE items SET owner_id = NULL WHERE id = ?", row.id);
       const made = await one<{ id: number }>(
         tx,
         `INSERT INTO market_listings (slot, seller_id, item_row, item, price, at, expires_at)
@@ -247,7 +241,9 @@ export async function buy(
       );
       if (!me) throw new UserError("Unknown player.", { code: "not_found" });
       if (now - me.createdAt < minAge)
-        throw new UserError("New accounts can buy in the hall from their third day.", { code: "too_new" });
+        throw new UserError(`New accounts can buy in the hall after ${minAge / 86_400_000} days.`, {
+          code: "too_new",
+        });
       const dayAgo = now - 24 * 3_600_000;
       const weekAgo = now - 7 * 24 * 3_600_000;
       if ((await spent(tx, buyerId, dayAgo)) + l.price > MARKET_DAY_BUY)

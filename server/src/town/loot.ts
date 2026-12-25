@@ -154,7 +154,7 @@ export async function raidLoot(
   userId: number,
   week: string,
   boss: RungBoss,
-  boost = lootBoost(),
+  boost: number,
 ): Promise<RaidLoot> {
   const ownedRows = await all<{ item: string }>(
     sql,

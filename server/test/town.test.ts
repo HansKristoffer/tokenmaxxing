@@ -227,7 +227,7 @@ describe("model board", () => {
     expect(board.totals.users).toBeGreaterThanOrEqual(2);
     expect(board.totals.cacheHit).toBeGreaterThan(0);
     expect(board.totals.cacheHit).toBeLessThan(1);
-    expect(await a.town.modelBoard("nonsense")).toMatchObject({ range: "today" });
+    expect(await a.town.modelBoard("nonsense")).toEqual(await a.town.modelBoard("today"));
   });
 
   test("lists the biggest and the lightest spenders, never the same person twice", async () => {

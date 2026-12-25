@@ -30,14 +30,8 @@ export async function migratePrestige(sql: Sql): Promise<void> {
 }
 
 /** `userId`'s prestiges, first to latest. */
-async function prestigesOf(sql: Sql, userId: number): Promise<PrestigeTaken[]> {
-  const rows = await all<{ rank: number }>(
-    sql,
-    "SELECT rank FROM prestiges WHERE user_id = ? ORDER BY rank",
-    userId,
-  );
-  return rows.map((r) => ({ startedAt: runStart(r.rank) }));
-}
+const prestigesOf = async (sql: Sql, userId: number): Promise<PrestigeTaken[]> =>
+  (await prestigesAmong(sql, [userId])).get(userId) ?? [];
 
 /** The prestiges of `userIds` (only those who took one). */
 export async function prestigesAmong(sql: Sql, userIds: Ids): Promise<Map<number, PrestigeTaken[]>> {

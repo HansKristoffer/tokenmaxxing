@@ -23,7 +23,6 @@ export interface MyCompany {
   isOwner: boolean;
   plot: number;
   tier: number;
-  tokens30d: number;
   /** What its `HOUSE_TOP` heaviest users made in 30 days: what builds the house. */
   topTokens30d: number;
   website: string | null;
@@ -31,7 +30,7 @@ export interface MyCompany {
   branding: "working" | "failed" | null;
   members: { userId: number; name: string; isOwner: boolean }[];
   /** People asking to join, oldest first. Only the owner sees them. */
-  applicants: { userId: number; name: string; level: number; at: number }[];
+  applicants: { userId: number; name: string; level: number }[];
   /** Coins in the company wallet: members' token coins matched, and merch sold, less furniture. */
   wallet: number;
   /** The house-wide desk tier its wallet has bought (`DESKS`, desks.ts). */
@@ -59,7 +58,6 @@ export interface Listing {
   website: string | null;
   members: number;
   tier: number;
-  tokens30d: number;
   topTokens30d: number;
   full: boolean;
 }
@@ -146,7 +144,6 @@ export async function myCompany(sql: Sql, companyId: number, viewer: number): Pr
     isOwner,
     plot: company.plot,
     tier: houseTier(info?.topTokens30d ?? 0, members.length),
-    tokens30d: info?.tokens30d ?? 0,
     topTokens30d: info?.topTokens30d ?? 0,
     website: company.website,
     branding: company.branding,
@@ -319,7 +316,6 @@ export async function listings(sql: Sql): Promise<Listing[]> {
       website: c.website,
       members: c.members,
       tier: houseTier(c.topTokens30d ?? 0, c.members),
-      tokens30d: c.tokens30d,
       topTokens30d: c.topTokens30d ?? 0,
       full: c.members >= COMPANY_CAP,
     })),
@@ -337,9 +333,9 @@ export const applicationOf = async (sql: Sql, userId: number) =>
   )) ?? null;
 
 async function applicants(sql: Sql, companyId: number): Promise<MyCompany["applicants"]> {
-  const rows = await all<{ userId: number; name: string; at: number }>(
+  const rows = await all<{ userId: number; name: string }>(
     sql,
-    `SELECT a.user_id AS userId, u.name, a.at FROM applications a JOIN users u ON u.id = a.user_id
+    `SELECT a.user_id AS userId, u.name FROM applications a JOIN users u ON u.id = a.user_id
      WHERE a.company_id = ? ORDER BY a.at`,
     companyId,
   );

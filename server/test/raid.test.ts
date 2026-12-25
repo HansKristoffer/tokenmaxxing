@@ -58,6 +58,10 @@ beforeEach(async () => {
   await launch(RAID_START);
 });
 
+/** What raids alone put in `userId`'s wallet at `at`. */
+const raidPay = async (userId: number, at: number) =>
+  (await wallet(sql, userId, at)).balance - (await wallet(sql, userId, at, { raids: [] })).balance;
+
 test("the town's hits add up against the first rung", async () => {
   await use(1, day(0), 300e6);
   await use(2, day(1), 100e6);
@@ -73,13 +77,10 @@ test("the town's hits add up against the first rung", async () => {
   expect(r.damage).toBe(300e6 + 100e6 + 2 * PR_HIT + 5e6);
   expect(r.totalDamage).toBe(r.damage);
   expect(r.kills).toEqual([]);
-  expect(r.opensAt).toBe(opensAt(RAID_START));
   expect(r.endsAt).toBe(dayStart(day(7)) + 8 * 3_600_000);
   expect(r.top.map((t) => t.name)).toEqual(["ada", "bo", "cy"]);
   expect(r.companies).toEqual([{ companyId: 1, name: "Acme", damage: 300e6 + 100e6 + 2 * PR_HIT }]);
   expect(r.me).toEqual({ damage: 100e6 + 2 * PR_HIT, rank: 2, weekCoins: 0, coins: 0 });
-  // cy did under the raider threshold.
-  expect(r.raiders).toBe(2);
   expect(r.rules.rewards).toEqual([...RAID_REWARDS]);
 });
 
@@ -102,9 +103,9 @@ test("a fallen boss brings on the next and pays its raiders, in the wallet and o
   expect(r.damage).toBe(1e6); // cy's overflow
   expect(r.totalDamage).toBe(5e9 + 1e6);
   expect(r.me).toMatchObject({ weekCoins: OLD(2), coins: OLD(2) });
-  expect((await wallet(sql, 1, NOW)).raids).toBe(OLD(1) + OLD(2));
-  expect((await wallet(sql, 2, NOW)).raids).toBe(OLD(1) + OLD(2));
-  expect((await wallet(sql, 3, NOW)).raids).toBe(OLD(2));
+  expect(await raidPay(1, NOW)).toBe(OLD(1) + OLD(2));
+  expect(await raidPay(2, NOW)).toBe(OLD(1) + OLD(2));
+  expect(await raidPay(3, NOW)).toBe(OLD(2));
 });
 
 test("until 08:00 on Monday it shows last week as it ended; then the new ladder, Monday included", async () => {
@@ -124,12 +125,11 @@ test("until 08:00 on Monday it shows last week as it ended; then the new ladder,
   expect(before.kills.map((k) => k.rung)).toEqual([1]);
   expect(before.boss.rung).toBe(2);
   expect(before.damage).toBe(1e9);
-  expect((await wallet(sql, 1, early)).raids).toBe(OLD(1));
+  expect(await raidPay(1, early)).toBe(OLD(1));
 
   const after = await raid(sql, 1, await raidHistory(sql, gate), gate);
   expect(after.week).toBe(day(7));
   expect(after.closed).toBe(false);
-  expect(after.opensAt).toBe(gate);
   // Last week only cleared one boss, so rung 1 is the same 2B; Monday's 3B already beat it, 1B into rung 2.
   expect(after.boss.rung).toBe(2);
   expect(after.hp).toBe(MIN_HP * 1.5);
@@ -138,7 +138,7 @@ test("until 08:00 on Monday it shows last week as it ended; then the new ladder,
   expect(after.last).toMatchObject({ cleared: 1, defeated: true, raiders: 3 });
   expect(after.last!.boss.name).toBe("The Rate Limit");
   expect(after.me).toMatchObject({ weekCoins: NEW(1), coins: OLD(1) + NEW(1) });
-  expect((await wallet(sql, 1, gate)).raids).toBe(OLD(1) + NEW(1));
+  expect(await raidPay(1, gate)).toBe(OLD(1) + NEW(1));
 });
 
 test("a first sync's backfill from before sign-up doesn't hit the boss", async () => {
@@ -185,14 +185,14 @@ for (const [season, start] of [
       me: { coins: 0 },
     });
     expect(before.boss).toMatchObject({ name: "The Rate Limit", rung: 1 });
-    expect((await wallet(sql, 1, early)).raids).toBe(0);
+    expect(await raidPay(1, early)).toBe(0);
 
     const after = await raid(sql, 1, await raidHistory(sql, gate), gate);
     expect(after).toMatchObject({ prelaunch: false, launchAt: gate, week: start, closed: false });
     // 8B against 3B and 4.5B: two down, 0.5B into rung 3.
     expect(after.kills.map((k) => k.rung)).toEqual([1, 2]);
     expect(after.damage).toBe(0.5e9);
-    expect((await wallet(sql, 1, gate)).raids).toBe(rewardFor(1, 1, start) + rewardFor(2, 1, start));
+    expect(await raidPay(1, gate)).toBe(rewardFor(1, 1, start) + rewardFor(2, 1, start));
   });
 
 test("what is shot off the boss counts up to so much a player a day, and comes off its health", async () => {
@@ -219,6 +219,5 @@ test("what is shot off the boss counts up to so much a player a day, and comes o
   expect(after).toMatchObject({ hp: before.hp, damage: 300e6 + shots, totalDamage: 300e6 + shots, shots });
   // It is the town's doing: nobody's rank, and nobody's pay.
   expect(after.me).toEqual({ damage: 0, rank: null, weekCoins: 0, coins: 0 });
-  expect(after.raiders).toBe(1);
   expect(after.top.map((r) => r.userId)).toEqual([1]);
 });

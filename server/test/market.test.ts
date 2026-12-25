@@ -267,7 +267,7 @@ describe("buying", () => {
     expect(await held(2, BEANIE)).toBe(0);
   });
 
-  test("an account can buy from its third day on", async () => {
+  test("an account can buy once it is `MARKET_BUYER_AGE` old", async () => {
     await giveItem(sql, 1, BEANIE, NOW);
     const { listing } = await list(sql, 1, { item: BEANIE, slot: 2, price: 10 }, NOW);
     await user(3, "cy", 0, DAY);

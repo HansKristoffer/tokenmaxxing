@@ -68,7 +68,6 @@ export interface BoardCompany extends Totals {
 }
 
 export interface Leaderboard {
-  range: RangeKey;
   sort: SortKey;
   players: BoardPlayer[];
   companies: BoardCompany[];
@@ -89,7 +88,6 @@ export interface CompanyProfile {
   logo: string | null;
   brand: Brand | null;
   tier: number;
-  range: RangeKey;
   /** Among companies by tokens in the range; null with none. */
   rank: number | null;
   /** Coins in its wallet (`companyWallet`). */
@@ -109,7 +107,6 @@ export interface Profile {
   prestige?: PrestigeBadge;
   lifetimeTokens: number;
   company: { id: number; name: string } | null;
-  range: RangeKey;
   totals: Totals;
   models: { model: string; tokens: number; costUsd: number; turns: number }[];
   /** The last 30 world days, oldest first, zeros included. */
@@ -179,11 +176,11 @@ const BOARD_TOP = 100;
 const ACTIVITY_SUMS = `SUM(prompts) AS prompts, SUM(prs) AS prs, SUM(agent_buckets) AS agentBuckets,
               SUM(active_buckets) AS activeBuckets, MAX(peak_agents) AS peakAgents`;
 
-const SUMS = `SUM(input) AS input, SUM(output) AS output, SUM(cache_creation) AS cacheCreation,
+export const SUMS = `SUM(input) AS input, SUM(output) AS output, SUM(cache_creation) AS cacheCreation,
               SUM(cache_read) AS cacheRead, SUM(turns) AS turns, SUM(reported_cost_cents) AS reportedCostCents`;
 
 /** `[from, to]` as SQL bounds; all time starts at the beginning. */
-const bounds = (range: RangeKey, now: number): [string, string] => {
+export const bounds = (range: RangeKey, now: number): [string, string] => {
   const { from, to } = rangeDays(range, now);
   return [from ?? "0000-00-00", to];
 };
@@ -404,7 +401,6 @@ export async function profile(
     ...(prestige ? { prestige } : {}),
     lifetimeTokens: lifetime,
     company,
-    range,
     totals: totals(pricing, usage, activeActivity),
     models: sortBy(
       usage.map((r) => ({
@@ -475,7 +471,6 @@ export async function companyProfile(
     brand: info?.brand ?? null,
     // Not on the board yet: it opened a moment ago, before the board heard (`boardsChanged`).
     tier: row?.tier ?? houseTier(info?.topTokens30d ?? 0, info?.members ?? people.length),
-    range,
     rank: row && row.tokens > 0 ? row.rank : null,
     wallet: await companyWallet(sql, companyId),
     totals: row ?? companyTotals(people),
@@ -502,7 +497,6 @@ export async function leaderboard(
   const board = await boards(sql, range, sort, now);
   const players = board.players.filter((p) => p.tokens > 0 || p.prs > 0 || p.userId === userId);
   return {
-    range,
     sort,
     players: players.filter((p, i) => i < BOARD_TOP || p.userId === userId),
     companies: board.companies.slice(0, BOARD_TOP),

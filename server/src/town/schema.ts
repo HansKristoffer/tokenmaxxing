@@ -90,7 +90,7 @@ export async function migrate(sql: Sql): Promise<void> {
     const [{ n }] = (await sql.execute("SELECT COUNT(*) AS n FROM items")) as [{ n: number }];
     if (n > 0) console.log(`[town] ${n} items into the bag`);
   }
-  // Level rewards handed out, so each comes once.
+  // Rewards handed out once: level items, and keys such as `picnic:`, `keynote:`, `prestige:` and `ticket:`.
   await sql.execute(`CREATE TABLE IF NOT EXISTS rewards (
     user_id INTEGER NOT NULL, item TEXT NOT NULL, PRIMARY KEY (user_id, item))`);
   // Coins that move between players: stakes and side bets held, then paid out or refunded, and
@@ -108,7 +108,7 @@ export async function migrate(sql: Sql): Promise<void> {
     give TEXT NOT NULL, want TEXT NOT NULL, at INTEGER NOT NULL)`);
   await sql.execute("CREATE INDEX IF NOT EXISTS trades_to ON trades (to_id, at)");
   await companyLedger(sql);
-  // Whether each office is open. A row is also "the desk and chair are given" (`starterDrops`).
+  // A row says the desk and chair are given (`starterDrops`); nothing reads `open`.
   await sql.execute(`CREATE TABLE IF NOT EXISTS offices (
     user_id INTEGER PRIMARY KEY, open INTEGER NOT NULL DEFAULT 1)`);
   await migrateOffices(sql);

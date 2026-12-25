@@ -1,7 +1,7 @@
 import { all, type Sql } from "../actors/shared.ts";
 
 /**
- * Records a once-only reward in `rewards` (namespace the item: `quest:<id>:<day>`, `badge:<id>`).
+ * Records a once-only reward in `rewards` (namespace the item: `picnic:<since>`, `prestige:<item>`).
  * True only when the row is fresh, so the caller knows to pay out and notify.
  */
 export async function grantOnce(sql: Sql, userId: number, item: string): Promise<boolean> {

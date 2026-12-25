@@ -116,7 +116,7 @@ export async function recordFish(
   now: number,
   rand: () => number = secureRandom,
 ): Promise<Landed> {
-  const fish = caught && fishById(caught.fish);
+  const fish = fishById(caught.fish);
   if (!fish || !Number.isInteger(caught.cm) || caught.cm < fish.min || caught.cm > fish.max)
     throw new UserError("Invalid catch.", { code: "invalid_catch" });
   const day = dayKey(now);

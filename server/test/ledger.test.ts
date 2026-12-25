@@ -303,8 +303,6 @@ describe("the wallet", () => {
     await Promise.all([4e9, 3e9, 2e9, 1e9].map((tokens, i) => earn(4 + i, "2026-03-03", tokens)));
     const wins = await Promise.all([4, 5, 6, 7].map((id) => wallet(sql, id, NOW)));
     expect(wins.map((w) => w.balance)).toEqual([63 + 25, 54 + 15, 44 + 10, 31]);
-    // Only the last 30 days are listed, but old wins still count in the balance.
-    expect(wins[0]!.wins).toEqual([]);
   });
 
   test("days before signing up pay nothing and win nothing", async () => {
