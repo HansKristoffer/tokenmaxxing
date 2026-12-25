@@ -21,7 +21,6 @@ function hop(f0: string[], feet = f0[9]!): string[] {
 }
 
 // Gråspurv: a house sparrow, grey cap, black bib, a chestnut back and a little red scarf with a tail.
-// prettier-ignore
 const SPARROW: string[] = [
   "............",
   ".....oooo...",
@@ -36,7 +35,6 @@ const SPARROW: string[] = [
 ];
 
 // Snehare: a white winter hare, long ears with pink insides, a cotton tail, a pink nose, soft blue shadows.
-// prettier-ignore
 const HARE: string[] = [
   ".....ooo.oo.",
   ".....owoowo.",
@@ -51,7 +49,6 @@ const HARE: string[] = [
 ];
 
 // Pindsvin: a hedgehog, brown spines in two tones over the back, a pale snout with a dark nose, a bright eye.
-// prettier-ignore
 const HEDGEHOG: string[] = [
   "............",
   "...oooooo...",
@@ -66,7 +63,6 @@ const HEDGEHOG: string[] = [
 ];
 
 // Rødt egern: a red squirrel, a big bushy tail curled up behind, ear tufts, a cream chest, a nut-brown nose.
-// prettier-ignore
 const SQUIRREL: string[] = [
   ".ooo....o.o.",
   "oRRRo...oRoo",
@@ -81,7 +77,6 @@ const SQUIRREL: string[] = [
 ];
 
 // Sælunge: a grey seal pup, round and chubby, big dark eyes with a highlight, pale muzzle with whiskers.
-// prettier-ignore
 const SEAL: string[] = [
   "............",
   ".....oooo...",

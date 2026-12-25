@@ -41,7 +41,6 @@ const N = {
 } as const;
 
 // The raven on the cloth, in profile with its wings folded: 12×8.
-// prettier-ignore
 const BANNER_RAVEN = [
   "......kkk...",
   ".....kkkwbb.",
@@ -333,7 +332,6 @@ function feastTable(p: Pen, frame: number): void {
 }
 
 // Three safe glyphs, one over the other (Gebo, Raidho, Mannaz): 3×5 each, painted red.
-// prettier-ignore
 const STONE_GLYPHS = [
   ["X.X", "X.X", ".X.", "X.X", "X.X"],
   ["XX.", "X.X", "XX.", "X.X", "X.X"],

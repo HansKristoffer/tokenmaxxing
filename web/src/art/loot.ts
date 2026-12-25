@@ -65,8 +65,6 @@ export const LOOT_HATS: { rows: Record<View, string[]>; pal: Palette }[] = [
 ];
 
 /** Glasses from `LOOT_FIRST.glasses` on (after the head pack), over rows 5–7 of the head. */
-// Pixel art reads as a grid.
-// prettier-ignore
 export const LOOT_GLASSES: { rows: Record<"down" | "side", string[]>; pal: Palette }[] = [
   // 429 shades: red lenses, a glint, too many requests.
   {

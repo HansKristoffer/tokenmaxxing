@@ -21,7 +21,6 @@ interface Solid {
   e: Edge[];
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const SOLIDS: Solid[] = [
   // A cube.
   {

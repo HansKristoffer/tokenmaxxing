@@ -124,7 +124,6 @@ export const cartSprite = cached(
     }),
 );
 
-// prettier-ignore
 const SNAIL_FRAMES = [
   [
     "...........e..e.",
@@ -224,7 +223,6 @@ export const paperSprite = once(() =>
   }),
 );
 
-// prettier-ignore
 const SAUSAGE = [
   "..rrrrrrrrrr..",
   ".rRRRRRRRRRRr.",

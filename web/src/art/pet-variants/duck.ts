@@ -6,7 +6,6 @@ import { line, type PetVariant, swap } from "./types.ts";
 const BASE = PETS[1]!;
 
 /** Colour swaps of the duck. Shapes are in other-shapes.ts. */
-// prettier-ignore keeps each pixel row on one line, so the frames still read as the grid they draw.
 export const DUCK_SWAPS: PetVariant[] = [
   {
     id: "mallard",

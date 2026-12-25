@@ -556,7 +556,6 @@ const letters = (
   g.fillText(text, x, y);
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Beanie: the avatar draws it itself (`BASE_HATS`).
   "hat.1": { coversHair: true },
@@ -1777,7 +1776,6 @@ function pixelShades(m: Model): void {
   bridge(m, "#14121a");
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Nerd specs
   "glasses.1": (m) => {

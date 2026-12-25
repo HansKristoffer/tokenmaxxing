@@ -34,7 +34,6 @@ const rune = (g: CanvasRenderingContext2D, color: string, x: number, y: number, 
   }
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 const ROBES = (c: BodyCtx): void => {
   // The chest: a silver stripe down the middle with a violet collar either side, a line of runes in light on each
   // breast. The back carries one big rune and a chevron rising over it.
@@ -124,7 +123,6 @@ const ROBES = (c: BodyCtx): void => {
 addGear(outfitsFrom(PRESTIGE_BASE, { 0: ROBES }));
 
 /** A rune on the cape's outer face: bars as [x, y, w, h] from its centre line, in cubes, three shapes. */
-// biome-ignore format: a catalogue reads best one to a line
 const RUNES: readonly (readonly (readonly [number, number, number, number])[])[] = [
   [
     [-0.15, 0.2, 0.3, 1.1],
@@ -142,7 +140,6 @@ const RUNES: readonly (readonly (readonly [number, number, number, number])[])[]
   ],
 ];
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Runic cape: a long violet cape hung from silver shoulder clasps, each row of it hanging off the one above so it
   // ripples; a silver lining shows down both edges and a silver hem finishes it. A rune sits on each lower row and

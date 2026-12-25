@@ -180,8 +180,6 @@ export const bossSilhouette = cached(
   },
 );
 
-// Pixel art reads as a grid.
-// prettier-ignore
 /** The town's trophy, on the dais by a fallen boss. */
 const TROPHY = [
   ".oooooooooo.",

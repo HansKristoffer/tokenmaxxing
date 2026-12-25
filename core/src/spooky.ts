@@ -223,7 +223,6 @@ export const GERDA: FestiveNpc = {
  */
 export const HALLOWEEN_MUSIC: FestiveMusic = {
   // A: the haunted music box up the triad and down; B: the answer, climbing to the G sharp and not quite resolving.
-  // biome-ignore format: a score reads best eight steps a bar
   town: {
     name: "Trick or Treat.exe",
     emoji: "🎃",
@@ -233,7 +232,6 @@ export const HALLOWEEN_MUSIC: FestiveMusic = {
     bass: "a2 . e3 . a2 . e3 . | a2 . e3 . a2 . c3 . | f2 . c3 . f2 . c3 . | e2 . b2 . e2 . g#2 . | a2 . e3 . a2 . e3 . | d3 . a2 . d3 . a2 . | e2 . b2 . e2 . g#2 . | a2 . e3 . a2 _ . .",
     drums: "k...h... | k...h..h | k...h... | k..hs..h | k...h.h. | k..hs.h. | k...h.hh | k.h.s.hs",
   },
-  // biome-ignore format: a score reads best eight steps a bar
   tavern: {
     name: "Skeleton Jig",
     emoji: "💀",

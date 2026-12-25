@@ -50,7 +50,6 @@ const flake = (g: CanvasRenderingContext2D, color: string, cx: number, cy: numbe
     px(g, color, cx + dx * 3, cy + dy * 3, 3, 3);
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Wool tunic: a brown-grey tunic with a laced neck, a dark belt with a brass buckle, a flared hem, wool cuffs.
   0: (c) => {
@@ -326,7 +325,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
 };
 addGear(outfitsFrom(RAGNAROK_BASE, OUTFITS));
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Drinking horn: a curved bone horn with an iron tip cap and a gold rim, foam heaped over amber liquid (deliberately not
   // clearly beer). Held mouth up, the foam bobbing.
@@ -557,7 +555,6 @@ function furCape(b: VoxModel, tick: BodyCtx["tick"]): void {
   });
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Fur mantle: a shaggy grey cape over both shoulders, a fur collar round the neck, pinned at the front with a gold brooch.
   // Fur mantle

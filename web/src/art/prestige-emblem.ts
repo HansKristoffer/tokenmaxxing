@@ -13,7 +13,6 @@ import { bake, cached, type Palette } from "./pixels.ts";
 export const EMBLEM_SIZE = 16;
 
 // Pixel art reads as a grid. The symmetric crests are drawn as their left half and mirrored.
-// prettier-ignore
 const HALVES: Record<number, string[]> = {
   // Ascendant: a silver-spined arrowhead of light rising between two runic wings.
   1: [
@@ -94,7 +93,6 @@ const HALVES: Record<number, string[]> = {
 };
 
 // Cosmic is not symmetric (a ringed planet with a star), so it is the whole grid.
-// prettier-ignore
 const FULL: Record<number, string[]> = {
   2: [
     "..............w.",
@@ -118,7 +116,6 @@ const FULL: Record<number, string[]> = {
 
 // The shades each rank's crest needs beyond the track's three colours. `o` is a dark tint of the track, so the
 // outline reads on the dark HUD and the sky.
-// prettier-ignore
 const EXTRA: Record<number, Palette> = {
   1: { o: "#2b1a5c", a: "#d6dbe6", w: "#ffffff", d: "#5b34b8" },
   2: { o: "#050a1f", c: "#8cf0ff", a: "#a9b8e8", w: "#ffffff", d: "#14214d" },

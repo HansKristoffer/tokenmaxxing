@@ -68,7 +68,6 @@ function nebula(g: CanvasRenderingContext2D, w: number, h: number, seed: number)
   }
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Nebula suit: a midnight suit, a nebula of cyan, violet and pink swirling across the chest and back, pricked with stars; a
   // cyan collar, a belt of starlight with a glowing star clasp, cyan-cuffed sleeves with a stripe down the arm. The star
@@ -129,7 +128,6 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
 // Keys are offsets from COSMIC (PRESTIGE_BASE + 1), so key 0 is the Nebula suit.
 addGear(outfitsFrom(COSMIC, OUTFITS));
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Orbital backpack: a midnight rig on the back with a ringed planet set into its face, two thrusters that flicker
   // cyan, and a slow cyan orbit round the shoulders carrying a pale moon, a sand moon and a small ringed planet. The

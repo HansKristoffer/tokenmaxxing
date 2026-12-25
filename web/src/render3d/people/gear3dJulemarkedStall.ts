@@ -221,7 +221,6 @@ addGear({
   "glasses.901": hyggebriller,
 });
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // A red mug with a cream band, thick cocoa topped with stepped whipped cream, a chocolate dust, steam.
   // Varm kakao
@@ -421,7 +420,6 @@ function skirt(c: BodyCtx, color: string, trim: string, len: number): void {
   });
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Strikket sæt: a frost-blue knitted jumper with cream cable ribs, a ribbed hem and neck roll, red mittens.
   0: (c) => {
@@ -576,7 +574,6 @@ const BLANKET = "#b8302c";
 const BLANKET_DARK = "#7e1f1d";
 const BLANKET_GREEN = "#2f5d3a";
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Hyggetæppe: a wide plaid blanket over the shoulders, a deep stepped drape that sways, a cream fringe at the hem.
   // Hyggetæppe

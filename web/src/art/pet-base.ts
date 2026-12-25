@@ -23,8 +23,6 @@ export interface Pet {
   pal: Palette;
 }
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const PETS: (Pet | null)[] = [
   null,
   // Duck.

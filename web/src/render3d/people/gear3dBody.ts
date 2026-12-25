@@ -224,7 +224,6 @@ function steppedCape(parent: VoxModel, o: CapeLook, tick: BodyCtx["tick"], z: nu
 
 export type OutfitBuilder = (c: BodyCtx) => void;
 
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Hacker hoodie: green drawstrings, a pouch and a hood.
   "outfit.8": (c) => {
@@ -802,7 +801,6 @@ export function merchCap(h: Model, m: MerchLook): void {
 export type HeldBuilder = (h: Model, tick: (fn: (t: number) => void) => void) => void;
 
 /** Sits in the hand, a little in front of it. Origin: the hand; +y up; +z away from the body. */
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Coffee mug
   "held.1": (h, tick) => {
@@ -952,7 +950,6 @@ export type BackBuilder = (b: VoxModel, tick: (fn: (t: number, walking: boolean)
  * Origin: the top of the torso's back face (the nape), in a frame one metre = one metre, `y` up, `z` toward the
  * front, so things behind the body have negative z. Blocks are placed in cube units with `Vx`.
  */
-// biome-ignore format: a catalogue reads best one to a line
 addGear({
   // Cape
   "back.1": (b, tick) => {

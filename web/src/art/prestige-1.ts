@@ -16,7 +16,6 @@ const GLOW = "#c4a8ff";
 
 // Ascendant visor: a violet crown with a silver band round the brow and a dark violet lens set in under it, a bright
 // rune stone at the top, and two swept-back wings of light rising off the temples. It stops above the eyes.
-// prettier-ignore
 const HAT: Art = {
   down: [
     "..w....gg....w..",
@@ -114,7 +113,6 @@ const capeUp = (rune: string): string[] =>
     8,
   );
 
-// prettier-ignore
 const BACK: Back = {
   views: {
     down: { behind: CAPE_DOWN, front: frameAt(["....S......S...."], 9) },

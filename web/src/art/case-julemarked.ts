@@ -86,8 +86,6 @@ export const JULEMARKED_HATS: Record<string, Art> = {
   "hat.803": allSides({ down: LUCIA, pal: { o, ...jul, B: "#d4413a", h: "#f2c14e44", O: "#f08a3c", W: "#cbbf9f" } }),
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const JULEMARKED_GLASSES: Record<string, Art> = {
   // Kolde kinder (common): rosy cheeks, a red nose and a little cloud of cold breath.
   "glasses.800": {
@@ -133,8 +131,6 @@ interface WearWalk {
   pal: Art["pal"];
 }
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const JULEMARKED_WEAR_WALK: Record<string, WearWalk> = {
   // The bell on the nisse's tip swings and rings.
   "hat.800": {

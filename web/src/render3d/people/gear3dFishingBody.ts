@@ -17,7 +17,6 @@ const TEAL_LIGHT = "#5cc7b5";
 const BRASS = "#d9a441";
 const BLACK = "#2b2f36";
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // Golden rod: a gold rod held at a slant, a cork grip, a reel with a crank, gold guides and a thin line hanging off the
   // tip to a small red and white bobber. The line sways, the bobber bobs and a glint runs up the blank.
@@ -106,7 +105,6 @@ function hung(p: VoxModel, kind: "spoon" | "jig"): void {
   v.b(-0.15, -5.4, -0.15, 0.3, 1.0, 0.3, STEEL_DARK);
 }
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Tackle box pack: a green-teal metal tackle box on the back, ribbed, with brass corners, two steel latches, a black
   // carrying handle across the top and a fish sticker on the lid. Two lures dangle off its sides; walking sets them

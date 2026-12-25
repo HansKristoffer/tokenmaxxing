@@ -19,7 +19,6 @@ export const TREASURE_TIERS: Partial<Record<Rarity, number>> = { rare: 0.6, epic
 
 /** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
 // A catalog reads best one item a line.
-// prettier-ignore
 export const FISHING_ITEMS = caseItems(FISHING_BASE, [
   ["hat", 0, "Lucky lure hat", "rare", "Seven lures in the band. Not one has ever caught a thing."],
   ["held", 0, "Golden rod", "rare", "Never needs bait. Mostly needs polishing."],

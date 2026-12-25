@@ -12,7 +12,6 @@ const BLACK = "#14091f";
 const BONE = "#eef2ff";
 const SHADE = "#b9c0e6";
 
-// prettier-ignore
 const BAT = [
   ["oo.....oo", "ooo.o.ooo", ".ooooooo.", "..ooooo..", "...o.o..."],
   ["...o.o...", ".ooooooo.", "ooooooooo", "oo.ooo.oo", "o.......o"],
@@ -24,7 +23,6 @@ export const batSprite = cached(
   (frame: number) => bake(9, 5, (p) => p.grid(BAT[frame]!, { o: BLACK })),
 );
 
-// prettier-ignore
 const GHOST = [
   "....oooo....",
   "..ooWWWWoo..",
@@ -39,7 +37,6 @@ const GHOST = [
   "oWWWWWWWWSSo",
   "oWWWWWWWSSSo",
 ];
-// prettier-ignore
 const HEM = [
   ["oWWo.WWo.WWo", ".oo..oo..oo."],
   [".oWWo.WWo.Wo", "..oo..oo..o."],

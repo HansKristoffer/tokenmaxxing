@@ -407,7 +407,6 @@ const held = (h: Model, z: number, scale = 1.3): Model => {
   return p;
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // A cream mug with a red band and a handle, wine-dark gløgg, a cinnamon stick, an orange slice and rising steam.
   // Gløgg mug

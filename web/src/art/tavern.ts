@@ -121,7 +121,6 @@ export const hearth = once(() =>
   }),
 );
 
-// biome-ignore format: pixel art reads as a grid
 const FLAMES = [
   [
     ".......o........",

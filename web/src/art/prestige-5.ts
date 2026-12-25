@@ -27,7 +27,6 @@ const SPECTRUM = {
 
 // Prismatic crown: a pearl crown of five points, a gem of another colour on each, a band of pearl with the whole
 // spectrum set along it and a pink stone at the front. Seen from behind the spectrum runs the other way.
-// prettier-ignore
 const HAT: Art = {
   down: [
     ".......pp.......",
@@ -109,7 +108,6 @@ const WINGS_SIDE = [
 ];
 const wings = (rows: string[], y: number) => frontView(frameAt(rows, y));
 
-// prettier-ignore
 const BACK: Back = {
   views: {
     down: { behind: frameAt(WINGS, 3) },
