@@ -1009,6 +1009,7 @@ export const town = actor({
     tournamentOpen: (c, game: unknown, size: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
       return c.vars.serial(async () => {
+        await tellTown(c, (await tourney.catchUp(c.db, Date.now())).lines);
         await tellTown(c, (await tourney.open(c.db, userId, game, size, Date.now())).lines);
       });
     },
@@ -1017,6 +1018,7 @@ export const town = actor({
     tournamentJoin: (c, join: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
       return c.vars.serial(async () => {
+        await tellTown(c, (await tourney.catchUp(c.db, Date.now())).lines);
         await tellTown(c, (await tourney.signup(c.db, userId, join !== false, Date.now())).lines);
       });
     },

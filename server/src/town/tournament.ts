@@ -99,6 +99,16 @@ async function tick(sql: Sql, now: number, lines: string[]): Promise<Row | undef
   return { ...row, status: "running", bracket: JSON.stringify(bracket), updated_at: now };
 }
 
+/**
+ * Starts a due board or calls off an idle one, for a caller to tell the town before `open` or `signup`:
+ * those can refuse, and a refusal carries no lines.
+ */
+export async function catchUp(sql: Sql, now: number): Promise<Result> {
+  const lines: string[] = [];
+  await tick(sql, now, lines);
+  return { lines };
+}
+
 /** The live bracket (starting or calling it off first, if it's due) and the latest champion. */
 export async function board(sql: Sql, now: number): Promise<TournamentBoard & Result> {
   const lines: string[] = [];
