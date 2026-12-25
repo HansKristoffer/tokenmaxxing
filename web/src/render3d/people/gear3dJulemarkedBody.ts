@@ -207,7 +207,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
         o.position.set(
           (Math.sin(i * 2.7) * 2.2 + Math.sin(k * 5 + i) * 0.4) * U,
           (-2.2 + k * 6.4) * U + 0.4 * U,
-          0,
+          3.2 * U,
         );
         o.scale.setScalar(0.5 + k * 2.2);
         mat.opacity = 0.6 * Math.sin(Math.PI * k);

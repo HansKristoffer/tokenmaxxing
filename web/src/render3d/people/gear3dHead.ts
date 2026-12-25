@@ -568,8 +568,9 @@ addGear({
     coversHair: true,
     lift: 0.11,
     build: (m, c) => {
-      const body = m.cyl(0.19, 0.3, "#c9ced6", [0, 0.1, 0], 0.012, 7);
-      body.rotation.z = 0.04;
+      // In a part of its own: a block itself only turns by quarters.
+      const cone = m.part([0, 0.1, 0]);
+      cone.cyl(0.19, 0.3, "#c9ced6", [0, 0, 0], 0.012, 7);
       for (let i = 0; i < 5; i++) {
         const a = i * 1.26;
         const f = m.cyl(
@@ -583,7 +584,7 @@ addGear({
         f.rotation.set(Math.cos(a) * 0.3, a, Math.sin(a) * 0.3);
       }
       m.ball(0.02, "#ffffff", [0.06, 0.34, 0.03], [1, 1, 1], 6);
-      c.tick((t) => (body.rotation.z = 0.04 + Math.sin(t * 40) * 0.004));
+      c.tick((t) => (cone.rotation.z = Math.sin(t * 40) * 0.03));
     },
   },
   // Ship-it party hat
