@@ -101,11 +101,15 @@ export class Grid {
     for (const [k, c] of this.cells) fn((k >> 16) - 128, ((k >> 8) & 255) - 128, (k & 255) - 128, c);
   }
 
-  /** A solid box, corners inclusive. */
+  /** A solid box, corners inclusive and in either order (a mirrored part's x range runs backwards). */
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, p: Paint): this {
-    for (let x = Math.round(x0); x <= Math.round(x1); x++) {
-      for (let y = Math.round(y0); y <= Math.round(y1); y++) {
-        for (let z = Math.round(z0); z <= Math.round(z1); z++) this.fill(x, y, z, p);
+    const range = (a: number, b: number) => [Math.round(Math.min(a, b)), Math.round(Math.max(a, b))] as const;
+    const [left, right] = range(x0, x1);
+    const [bottom, top] = range(y0, y1);
+    const [back, front] = range(z0, z1);
+    for (let x = left; x <= right; x++) {
+      for (let y = bottom; y <= top; y++) {
+        for (let z = back; z <= front; z++) this.fill(x, y, z, p);
       }
     }
     return this;
@@ -481,8 +485,11 @@ export interface Rig {
   float?: number;
   /** Hip-to-nose length, to centre the pet on its tile. */
   span: number;
-  /** Own animation (flames, fins, props). */
-  fx?: (t: number, moving: boolean) => void;
+  /**
+   * Own animation (flames, fins, props). It may set the body's height and squash and the head's nod outright: the
+   * sit and sleep pose goes on top. `rest` runs from 0 on its feet to 1 sitting or asleep, for what must stop then.
+   */
+  fx?: (t: number, moving: boolean, rest: number) => void;
 }
 
 /** A small eye mesh from rows of colours (top row first, "" is empty); pivots on its middle so it squashes shut. */

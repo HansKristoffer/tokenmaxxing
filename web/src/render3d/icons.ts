@@ -71,14 +71,16 @@ const pieceAsset = (ch: string): Asset | undefined => {
 /** Faces the model towards the camera (which looks along the azimuth π/4): +z turns to (+x, +z). */
 const TO_CAMERA = Math.PI / 4;
 
-/** Runs `fn` with the culling test passing everything: an icon has no camera of its own to cull against. */
+/** Runs `fn` with everything in view and close by: an icon has no camera of its own, only the game's last one. */
 function withoutCulling(fn: () => void): void {
-  const sees = view.sees;
+  const { sees, pxPerUnit } = view;
   view.sees = () => true;
+  view.pxPerUnit = Number.POSITIVE_INFINITY;
   try {
     fn();
   } finally {
     view.sees = sees;
+    view.pxPerUnit = pxPerUnit;
   }
 }
 

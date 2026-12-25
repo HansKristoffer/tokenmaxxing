@@ -236,8 +236,8 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   updating. `userData.live` opts out, `userData.rigid` marks things that move as a whole (one draw each). Code that
   changes a room's shape after batching calls `invalidateBaked`. Small painted textures share an atlas
   (`perf/atlas.ts`).
-- **Freezing** (`perf/freeze.ts`): a person or pet standing, sitting or asleep is merged in that pose; past the
-  tier's crowd size, distant walkers are drawn frozen too.
+- **Freezing** (`perf/freeze.ts`): a person standing, sitting or asleep is merged in that pose; past the tier's
+  crowd size, or a few pixels tall, walkers and pets are drawn frozen too.
 - **Shadows** on High and Ultra bake static casters once into a big map and draw moving ones into a small one each
   frame; Medium draws a disc under each person instead.
 - **The full look** (High and Ultra; `setLook` in `engine/shade.ts`) is a patch on every toon material's prototype, so

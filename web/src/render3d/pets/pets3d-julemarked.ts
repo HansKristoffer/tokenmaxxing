@@ -255,9 +255,9 @@ export function roedkaelk(): Built {
       top: [0, U(3.4), 0],
       tilt: false,
       span: U(2),
-      fx: (t, moving) => {
+      fx: (t, moving, rest) => {
         // Hops on both feet, tilts its head to look at things, pecks now and then, and fluffs its breast.
-        const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.8))) ** 2;
+        const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.8))) ** 2 * (1 - rest);
         body.position.y = U(h * (moving ? 3 : 1.6));
         body.rotation.x = -h * 0.12;
         const peck = moving ? 0 : Math.max(0, Math.sin(t * 1.4 + 1)) ** 8 * 0.55;
@@ -416,9 +416,9 @@ export function marcipangris(): Built {
         });
         bow.rotation.z = Math.sin(t * 2 + 1) * 0.06;
         // A wink every 5.3 seconds, shut for 0.4 of one: the right eye shuts, the left stays open.
-        // Set from the clock, not from the last frame's scale, so the eye opens again after the wink.
+        // On top of the blink and the sleep, which set the scale afresh each frame.
         const wink = t % 5.3 > 3.4 && t % 5.3 < 3.8 ? 1 : 0;
-        eyeMeshes[1]!.scale.y = 1 - 0.9 * wink;
+        eyeMeshes[1]!.scale.y *= 1 - 0.9 * wink;
         for (const s of spark) {
           const f = Math.max(0, Math.sin(t * 2.4 + s.p * 9)) ** 4;
           s.o.position.set(
@@ -634,8 +634,8 @@ export function julesvaneand(): Built {
   pin.rotation.y = 0.6;
   const jingle = motes(cap, 4, GOLD, 0.011, 61);
   const prev = built.rig.fx;
-  built.rig.fx = (t, moving) => {
-    prev?.(t, moving);
+  built.rig.fx = (t, moving, rest) => {
+    prev?.(t, moving, rest);
     // At a stroll the hat sits and sways; at a waddle it flops from side to side a beat behind the body.
     const w = moving ? Math.sin(t * 9) : Math.sin(t * 1.3) * 0.2;
     cap.rotation.z = w * (moving ? 0.28 : 0.1);

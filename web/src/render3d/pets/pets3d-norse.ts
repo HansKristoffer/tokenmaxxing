@@ -139,20 +139,20 @@ export function huginn(): Built {
       top: [0, U(2.6), 0],
       tilt: false,
       span: 0,
-      fx: (t, moving) => {
+      fx: (t, moving, rest) => {
         const rate = moving ? 9 : 2.6;
         for (const { r, off, perch } of hops) {
           const [perchX, , perchZ] = perch;
           // A hop in turn: the other waits on the ground, pecking.
-          const h = Math.max(0, Math.sin(t * rate + off));
+          const h = Math.max(0, Math.sin(t * rate + off)) * (1 - rest);
           r.root.position.y = U(h * (moving ? 3.4 : 2.6));
           r.root.position.x = U(perchX);
           r.root.position.z = U(perchZ + h * (moving ? 1.2 : 0.5));
           r.root.rotation.x = -h * 0.22;
           const peck = h < 0.001 ? Math.max(0, Math.sin(t * 7 + off * 2)) ** 3 * 0.55 : -0.1;
-          r.head.rotation.x = r === a ? 0 : peck;
+          r.head.rotation.x = r === a ? 0 : peck * (1 - rest);
           r.feet.forEach((f, i) => {
-            f.rotation.x = h > 0 ? -0.5 : Math.sin(t * 3 + i) * 0.02;
+            f.rotation.x = h > 0.001 ? -0.5 : Math.sin(t * 3 + i) * 0.02;
           });
         }
         // Huginn looks about while Muninn pecks.

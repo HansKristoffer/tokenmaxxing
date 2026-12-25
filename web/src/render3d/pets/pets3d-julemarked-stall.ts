@@ -87,8 +87,8 @@ export function graaspurv(): Built {
       top: [0, U(3), 0],
       tilt: false,
       span: U(2),
-      fx: (t, moving) => {
-        const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.6))) ** 2;
+      fx: (t, moving, rest) => {
+        const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.6))) ** 2 * (1 - rest);
         body.position.y = U(h * (moving ? 3 : 1.4));
         body.rotation.x = -h * 0.1;
         const peck = moving ? 0 : Math.max(0, Math.sin(t * 1.3 + 2)) ** 8 * 0.6;

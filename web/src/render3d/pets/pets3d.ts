@@ -17,7 +17,7 @@ import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import type { Asset } from "../furniture/furniture.ts";
 import { glow, liveModel, Model, toon } from "../kit/kit.ts";
-import { gaitSettled, newGait, stepGait, walkPose } from "../people/motion.ts";
+import { newGait, stepGait, walkPose } from "../people/motion.ts";
 import { Freezer, TINY_PX, view } from "../perf/freeze.ts";
 import { JULEMARKED_PETS } from "./pets3d-julemarked.ts";
 import { JULEMARKED_STALL_PETS } from "./pets3d-julemarked-stall.ts";
@@ -271,23 +271,11 @@ export class Pet3D {
       this.last = t;
       return;
     }
-    // At rest (standing or sitting, nothing spinning or sparkling) a pet is merged into a few meshes.
-    const settled = Math.abs(this.sit - (this.pose === "sit" ? 1 : 0)) < 0.01 && this.sleep < 0.01;
-    const calm =
-      !this.moving &&
-      gaitSettled(this.gait) &&
-      settled &&
-      !this.crown &&
-      !this.prestigeWear &&
-      !this.spin &&
-      !this.rig.fx &&
-      this.pose !== "sleep";
     // Far down the crowd, or a few pixels tall (a display in a shop window seen from the street): a stride, a breath or
     // a blink is invisible, so it is drawn frozen whatever it does. Height: about half a unit, times the scale it is drawn at.
     const tiny = Math.hypot(e[4]!, e[5]!, e[6]!) * 0.5 * view.pxPerUnit < TINY_PX;
-    const far =
-      (this.root.userData.lod || tiny) && !this.crown && !this.prestigeWear && !this.spin && !this.rig.fx;
-    const key = far ? "far" : calm ? `${this.pose}:${this.wear}` : null;
+    const far = (this.root.userData.lod || tiny) && !this.crown && !this.prestigeWear && !this.spin;
+    const key = far ? `${this.pose}:${this.wear}` : null;
     if (this.freezer.holds(key)) {
       this.last = t;
       return;
@@ -317,10 +305,11 @@ export class Pet3D {
     // The trot: the people's cycle at twice the cadence, settling to rest instead of stopping dead.
     const trot = walkPose(this.gait.phase * 2, this.gait.weight);
     b.rotation.z = trot.sway * 2;
-    b.position.y = (r.tilt ? 0 : -0.07 * si) - 0.04 * sl + trot.bob * 1.6;
-    b.scale.set(1 + 0.05 * sl, 1 - 0.28 * sl + breath, 1);
-    this.fore.position.y = b.position.y;
-    r.head.rotation.x = (r.tilt ? 0.55 * si : 0) + 0.6 * sl;
+    const settle = (r.tilt ? 0 : -0.07 * si) - 0.04 * sl;
+    b.position.y = trot.bob * 1.6;
+    b.scale.set(1 + 0.05 * sl, 1, 1);
+    this.fore.position.y = b.position.y + settle;
+    r.head.rotation.x = 0;
     const stretch = r.tilt ? 1 + (r.sitStretch ?? 1.3) * si : 1 - 0.2 * si;
     for (const l of r.fore) l.scale.y = l.userData.paw ? 1 : stretch * (1 - 0.7 * sl);
     for (const l of r.hind) l.scale.y = l.userData.paw ? 1 : (1 - 0.5 * si) * (1 - 0.7 * sl);
@@ -331,7 +320,11 @@ export class Pet3D {
     for (const e of r.eyes) e.scale.y = (e.userData.sy ?? 1) * (1 - 0.88 * shut);
     for (const [i, tl] of r.tails.entries())
       tl.rotation.y = Math.sin(t * (walk ? 12 : 3) + i) * (0.5 - 0.35 * sl);
-    r.fx?.(t, walk);
+    r.fx?.(t, walk, Math.max(si, sl));
+    // The posture goes on top of what `fx` set; its nods and pecks fade out asleep.
+    b.position.y += settle;
+    b.scale.y *= 1 - 0.28 * sl + breath;
+    r.head.rotation.x = r.head.rotation.x * (1 - sl) + (r.tilt ? 0.55 * si : 0) + 0.6 * sl;
     // Gear and crown come off when asleep (the 2D pet curls up without them).
     this.syncGear();
     const dressed = sl < 0.5;
