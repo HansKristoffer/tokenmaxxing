@@ -268,3 +268,119 @@ test("server seating hides the clone, updates the prompt, and lets a pet fire wh
   w.room = "town";
   w.selfId = 0;
 });
+
+const killed = (rung: number) => ({
+  rung,
+  boss: bossAt(rung),
+  day: "2026-10-20",
+  coins: 10,
+  raiders: 3,
+  paid: true,
+});
+
+test("the boss on the dais is the raid's, also when no launch or kill says it changed", () => {
+  raidState.setRaiders(null);
+  // The room is built before the first answer about the raid.
+  store.hud.set({ raid: null });
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  l.update(0.1);
+  store.hud.set({ raid: raid({ boss: bossAt(3) }) });
+  l.update(0.2);
+  expect(l.boss.bossId).toBe(bossAt(3).id);
+  // A new week starts while somebody stands there.
+  store.hud.set({ raid: raid({ week: "2026-10-26", boss: bossAt(1) }) });
+  l.update(0.3);
+  expect(l.boss.bossId).toBe(bossAt(1).id);
+  l.dispose();
+});
+
+test("a second kill during the fall brings the boss that is up now", () => {
+  raidState.setRaiders(null);
+  store.hud.set({ raid: raid({ boss: bossAt(1) }) });
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  l.update(0.1);
+  store.hud.set({ raid: raid({ boss: bossAt(2), kills: [killed(1)] }) });
+  l.update(0.2);
+  store.hud.set({ raid: raid({ boss: bossAt(3), kills: [killed(1), killed(2)] }) });
+  l.update(1.2);
+  l.update(3);
+  expect(l.boss.bossId).toBe(bossAt(3).id);
+  expect(l.boss.rung).toBe(3);
+  l.dispose();
+});
+
+test("the killing blow's numbers float over the fall, and are freed once they have faded", async () => {
+  const { withTicks } = await import("../src/render3d/kit/kit.ts");
+  raidState.setRaiders(null);
+  store.hud.set({ raid: raid({ boss: bossAt(1), totalDamage: 1e9 }) });
+  const made = withTicks(() => new live.DungeonLive(MAPS.dungeon, fx.CAPS.full));
+  const l = made.value;
+  const step = (t: number) => {
+    for (const tick of made.ticks) tick(t);
+    l.update(t);
+  };
+  step(0.1);
+  const old = new Set(l.boss.root.children);
+  store.hud.set({
+    raid: raid({ boss: bossAt(2), kills: [killed(1)], totalDamage: 2e9, me: { damage: 5e8 } }),
+  });
+  step(0.2);
+  step(0.5);
+  expect(l.boss.fallen).toBe(true);
+  const floats = l.boss.root.children.filter((c) => !old.has(c));
+  expect(floats).toHaveLength(2);
+  let freed = 0;
+  for (const float of floats) {
+    float.traverse((o) => {
+      const map = ((o as import("three").Mesh).material as import("three").MeshBasicMaterial | undefined)
+        ?.map;
+      map?.addEventListener("dispose", () => freed++);
+    });
+  }
+  step(2.4);
+  expect(freed).toBe(2);
+  l.dispose();
+});
+
+test("a raider's monitors move, new clothes show, and only minions that aren't drawn are counted", async () => {
+  const { ticks } = await import("../src/render3d/kit/kit.ts");
+  store.hud.set({ raid: raid() });
+  const one = (o: Record<string, unknown>) => ({ top: [{ ...crowd(1).top[0]!, ...o }], more: 0 }) as never;
+  raidState.setRaiders(one({ agents: 5, desk: 1 }));
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  const leaked = ticks.length;
+  l.update(0.1);
+  l.signs();
+  const seat = () =>
+    [
+      ...(
+        l as unknown as {
+          seated: Map<number, { avatar: object | null; setup: { model: import("three").Object3D } }>;
+        }
+      ).seated.values(),
+    ][0]!;
+  const versions = () => {
+    const out: number[] = [];
+    seat().setup.model.traverse((o) => {
+      const map = ((o as import("three").Mesh).material as import("three").MeshBasicMaterial | undefined)
+        ?.map;
+      if (map) out.push(map.version);
+    });
+    return out;
+  };
+  const before = versions();
+  l.update(1.1);
+  l.update(1.2);
+  expect(before).toHaveLength(2);
+  expect(versions().every((version, i) => version > before[i]!)).toBe(true);
+  expect(ticks.length).toBe(leaked);
+  expect(l.signs().filter((s) => s.key.startsWith("extra:"))).toHaveLength(0);
+
+  const dressed = seat().avatar;
+  raidState.setRaiders(one({ agents: 5, desk: 1, look: { ...look, hat: 3 } }));
+  l.update(1.3);
+  expect(seat().avatar).not.toBeNull();
+  expect(seat().avatar).not.toBe(dressed);
+  l.dispose();
+  raidState.setRaiders(null);
+});

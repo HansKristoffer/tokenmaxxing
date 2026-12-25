@@ -11,6 +11,7 @@ import { LOOT_GLASSES, LOOT_HATS, LOOT_OUTFITS } from "../../art/loot.ts";
 import { C } from "../../art/palette.ts";
 import type { Palette } from "../../art/pixels.ts";
 import { TROPHY_ART } from "../../art/trophy-art.ts";
+import { disposeObject } from "../engine/dispose.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
 import { fireCard } from "../kit/fire.ts";
 import {
@@ -354,9 +355,9 @@ export class BossActor {
 
   /** A hit that landed: the boss flashes and shakes, and `text` floats off it (`gold` for the viewer's own). */
   flinch(text?: string, gold = false): void {
-    if (this.fallen) return;
-    this.hitAt = this.now;
+    // The killing blow's numbers float over the falling boss.
     if (text) this.float(text, gold ? "#ffd35c" : "#ff8a7a");
+    if (!this.fallen) this.hitAt = this.now;
   }
 
   /** A real hit: the boss flashes white, shakes, and `dmg` floats off it. */
@@ -390,6 +391,9 @@ export class BossActor {
     this.arriveAt = this.now;
     this.trophy.visible = false;
     this.body.remove(this.sc.root);
+    // Out of its white flash first, or its own materials would be missed.
+    this.flash(false);
+    disposeObject(this.sc.root);
     this.sc = buildBoss(this.bossId, this.silhouette);
     this.body.add(this.sc.root);
     this.plate.position.y = this.sc.height + 0.55;
@@ -512,6 +516,7 @@ export class BossActor {
       const k = (t - f.at) / 1.8;
       if (k >= 1) {
         this.root.remove(f.m);
+        disposeObject(f.m);
         this.floats.splice(i, 1);
         continue;
       }
