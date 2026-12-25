@@ -27,6 +27,7 @@ import {
 const raid = (o: Partial<Raid> = {}): Raid =>
   ({
     week: "2026-10-19",
+    prelaunch: false,
     closed: false,
     boss: bossAt(1),
     hp: 2e9,

@@ -56,6 +56,11 @@ export interface Raid {
   endsAt: number;
   /** The week is over (Monday before 08:00): this is how it ended, and the gate opens at `endsAt`. */
   closed: boolean;
+  /**
+   * Always false. Pages still open from before this field lost its meaning darken the 3D dungeon without it:
+   * drop it a release later.
+   */
+  prelaunch: false;
   /** The ladder's level: 1, then one more after each week the town cleared it ("II", "III"…). */
   level: number;
   /** All five bosses fell: nothing more to hit until the next ladder opens on `endsAt`. */
@@ -244,6 +249,7 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
     // A start that is still to come (`RAID_START_WEEK`) is shut until it opens, however many weeks off.
     endsAt: opensAt(start > week ? start : addDays(week, 7)),
     // Showing last week while the world is already in the next one: Monday before 08:00.
+    prelaunch: false,
     closed: start > week || dayKey(now) >= addDays(week, 7),
     level: w?.level ?? 1,
     cleared: w?.cleared ?? false,

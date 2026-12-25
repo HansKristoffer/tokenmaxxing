@@ -24,6 +24,7 @@ beforeAll(async () => {
 const raid = (o: Record<string, unknown> = {}) =>
   ({
     week: "2026-10-19",
+    prelaunch: false,
     closed: false,
     boss: bossAt(2),
     hp: 3e9,
