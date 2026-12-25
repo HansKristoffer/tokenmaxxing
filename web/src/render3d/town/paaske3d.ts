@@ -11,22 +11,19 @@ import {
   EGG_COLOURS,
   type Egg,
   eggKey,
-  FARMER_TILE,
   type Flower,
   FROKOST,
   flowerSpots,
-  PAASKE_FARMER,
   STALL,
   shown,
 } from "@tokenmaxxing/core/paaske.ts";
 import * as THREE from "three";
-import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 import { eggsLeft, followerNow, paaskeLayout, paaskeNow, paaskeTick } from "../../game/paaske.ts";
 import { skyNow } from "../../game/sky.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
-import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
 import { type BuntingStyle, buntingMeshes } from "./bunting3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
@@ -86,7 +83,7 @@ const tulip: Part = (m, x, z) => {
 
 const BLOOM = { narcissus, vintergaek, tulip };
 
-/** The flower clumps `from`..`to`, as one merged model in world units (`at` gives a tile's middle). */
+/** The clumps of `flowers` as one model in world units (`at` gives a tile's middle). */
 function flowerWave(flowers: Flower[], at: (x: number, y: number) => [number, number]): Model {
   const m = new Model();
   for (const f of flowers) {
@@ -118,7 +115,6 @@ function treeModel(): Model {
   m.cyl(0.2, 0.5, "#eaf1fb", [0, 0, 0], 0.24, 14);
   m.cyl(0.21, 0.06, "#4a7bc4", [0, 0.14, 0], 0.21, 14);
   m.cyl(0.235, 0.06, "#4a7bc4", [0, 0.34, 0], 0.235, 14);
-  const twigs: [number, number, number][] = [];
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
     const lean = 0.22 + noise(i, 3, 4) * 0.28;
@@ -131,7 +127,6 @@ function treeModel(): Model {
     side.rotation.z = i % 2 ? 0.7 : -0.7;
     side.cyl(0.008, 0.5, BIRCH, [0, 0, 0], 0.004, 4);
     t.ball(0.025, "#8cc87a", [0, len, 0], [1, 1.4, 1], 5);
-    twigs.push([Math.cos(a) * (lean * len * 0.9), len, Math.sin(a) * (lean * len * 0.9)]);
   }
   // Eggs and feathers hung along the twigs.
   for (let i = 0; i < 16; i++) {
@@ -300,7 +295,6 @@ interface Walker {
 }
 
 interface Built {
-  group: THREE.Group;
   waves: { from: number; model: Model }[];
   total: number;
   buntingShort: THREE.Object3D;
@@ -356,22 +350,6 @@ export class Paaske3d extends Seasonal<Built> {
       built.follower.position.set(x, step.hop * HOP.chick, z);
       built.follower.rotation.y = step.right ? Math.PI / 2 : -Math.PI / 2;
     }
-  }
-
-  /** Gudrun's name over her head, a button that talks to her; only while she is there. */
-  signs(): Sign[] {
-    if (!this.built) return [];
-    const [x, z] = this.toWorld(FARMER_TILE.x, FARMER_TILE.y);
-    return [
-      {
-        key: "paaske-gudrun",
-        at: [x, 1.95, z],
-        kind: "label",
-        text: `🥚 ${PAASKE_FARMER.name}`,
-        cls: "gold",
-        onClick: talkToFestiveNpc,
-      },
-    ];
   }
 
   /** The day's eggs still in the grass: rebuilt when the world day turns, hidden as they are found. */
@@ -432,7 +410,7 @@ export class Paaske3d extends Seasonal<Built> {
     mergeStill(props);
     // The waves merge too, in place (their parts are in world space).
     for (const w of waves) mergeStill(w.model);
-    // The first two strings always show; the rest come in from intensity 0.45 (see `update`).
+    // The first two strings always show; the rest come in from intensity 0.45 (see `show`).
     const strings = buntingStrings(map).map((s: Bunting) => {
       const [ax, az] = toWorld(s.ax, s.ay);
       const [bx, bz] = toWorld(s.bx, s.by);
@@ -452,13 +430,8 @@ export class Paaske3d extends Seasonal<Built> {
     follower.add(chickModel());
     follower.visible = false;
     group.add(follower);
-    group.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(group);
     return {
-      group,
       waves,
       total: flowers.length,
       buntingShort,

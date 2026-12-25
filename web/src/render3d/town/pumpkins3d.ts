@@ -5,7 +5,7 @@ import { candlesLit, pumpkinsOutNow } from "../../game/halloween.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
-import type { LayerCtx } from "./seasonal3d.ts";
+import { type LayerCtx, markScenery } from "./seasonal3d.ts";
 
 const ORANGE = "#e8772a";
 const RIB = "#c25a1c";
@@ -69,10 +69,7 @@ export class Pumpkins {
       this.group.add(mesh);
     }
 
-    this.group.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
+    this.group.traverse(markScenery);
     // They come and go with the calendar: the room's batching leaves them as they are.
     this.group.userData.nobatch = true;
     this.group.visible = false;

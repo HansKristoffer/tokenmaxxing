@@ -7,19 +7,16 @@ import {
   CANDY_SPOTS,
   CAULDRON,
   EXTRA_STONES,
-  GERDA,
-  GERDA_TILE,
   ghostAt,
   HAUNTS,
 } from "@tokenmaxxing/core/spooky.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { festiveNow } from "../../game/festive.ts";
-import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
-import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
 import {
   type BatRig,
   batModel,
@@ -119,13 +116,6 @@ export class HalloweenTown3d extends Seasonal<Built> {
     });
   }
 
-  /** Gerda's name over her, a button for E (`NPC_MODELS` draws her; this is the label). */
-  signs(): Sign[] {
-    if (!this.built) return [];
-    const [x, z] = this.toWorld(GERDA_TILE.x, GERDA_TILE.y);
-    return [{ key: "gerda", at: [x, 1.95, z], kind: "label", text: GERDA.name, onClick: talkToFestiveNpc }];
-  }
-
   protected build(): Built {
     const root = new THREE.Group();
     const still = new Model();
@@ -182,10 +172,6 @@ export class HalloweenTown3d extends Seasonal<Built> {
       return { rig, i };
     });
 
-    root.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(root);
     return { bats, ghosts, cauldron };
   }

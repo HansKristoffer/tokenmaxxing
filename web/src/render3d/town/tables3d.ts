@@ -1,11 +1,10 @@
 /**
- * The game tables in town (`web/src/art/tables.ts`), in 3D: a square table per game with a seat on two
- * sides, something of its game on top, and a watcher-count billboard that floats over it when anyone is
- * watching. Plus the arena desk, a laptop whose screen glows brighter the harder its player burns tokens.
+ * The game tables in town (`web/src/art/tables.ts`), in 3D: a square table per game with something of its game on
+ * top, and a watcher-count billboard that floats over it when anyone is watching. Plus the arena desk, a laptop
+ * whose screen glows brighter the harder its player burns tokens.
  */
 import { C } from "../../art/palette.ts";
-import type { Asset } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, type V3 } from "../kit/kit.ts";
+import { canvasTexture, centred, glow, Model, type V3 } from "../kit/kit.ts";
 import { liveScreen } from "../kit/livescreen.ts";
 
 type TableGame = "dice" | "hype" | "sprint" | "spr" | "tokenmaxxing";
@@ -13,20 +12,6 @@ type TableGame = "dice" | "hype" | "sprint" | "spr" | "tokenmaxxing";
 export interface GameTable extends Model {
   /** Shows "👀 n" over the table; nothing when n is 0. */
   setWatchers: (n: number) => void;
-}
-
-/** Where the two sitters go (from the footprint centre) and which way they face: the table is between them. */
-const TABLE_SEATS: readonly { at: V3; turn: number }[] = [
-  { at: [0, 0.38, 0.78], turn: Math.PI },
-  { at: [0, 0.38, -0.78], turn: 0 },
-];
-
-/** A stool at `z`, on either side of the table, with its back on the far side. */
-function stool(m: Model, z: number, color: string): void {
-  const back = z > 0 ? 1 : -1;
-  m.cyl(0.03, 0.3, C.metalLight, [0, 0, z], 0.03, 8);
-  m.cyl(0.2, 0.08, color, [0, 0.3, z], 0.2, 16);
-  m.box([0.34, 0.3, 0.05], color, [0, 0.4, z + back * 0.2], 0.02);
 }
 
 function dice(m: Model, at: V3, turn: number): void {
@@ -91,10 +76,7 @@ const TABLE_TOP: Record<TableGame, { top: string; rim: string }> = {
   tokenmaxxing: { top: C.woodLight, rim: C.wood },
 };
 
-/**
- * A stool at the origin, the seat of someone at a table. `gameTable` with `stools` off leaves the seating to the
- * caller, who places this.
- */
+/** A stool at the origin, the seat of someone at a table. */
 export function seatStool(): Model {
   const m = new Model();
   m.cyl(0.03, 0.3, C.metalLight, [0, 0, 0], 0.03, 8);
@@ -102,52 +84,46 @@ export function seatStool(): Model {
   return m;
 }
 
-/**
- * A square table for `game`, footprint 2×2, with a stool on two sides (unless `stools` is off) and the watcher
- * billboard.
- */
-export const gameTable =
-  (game: TableGame, stools = true) =>
-  (): GameTable => {
-    const m = new Model() as GameTable;
-    const h = 0.62;
-    const { top, rim } = TABLE_TOP[game];
-    m.cyl(0.05, h, C.woodDark, [0, 0, 0], 0.05, 8);
-    m.box([0.5, 0.04, 0.5], C.woodDark, [0, 0, 0], 0.01);
-    m.box([0.98, 0.07, 0.98], rim, [0, h - 0.07, 0], 0.025);
-    m.box([0.9, 0.02, 0.9], top, [0, h, 0], 0.008);
-    topOf(m, game, h + 0.02);
-    if (stools) {
-      stool(m, 0.78, C.fabric);
-      stool(m, -0.78, C.fabric);
-    }
-    // The billboard: a sign on a post by the table's corner.
-    const sign = liveScreen<number>(
-      0.7,
-      0.26,
-      0,
-      (g, width, height, watchers) => {
-        g.fillStyle = "#1b1f2a";
-        g.fillRect(0, 0, width, height);
-        g.fillStyle = "#ffe28a";
-        g.font = `700 ${height * 0.62}px 'Trebuchet MS', Arial, sans-serif`;
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(`👀 ${watchers}`, width / 2, height / 2 + 1);
-      },
-      { px: 48, frame: "#2b2433", lift: 0, lit: true },
-    );
-    sign.position.set(0.5, 1.45, 0.5);
-    sign.visible = false;
-    const post = m.cyl(0.02, 1.45, C.metal, [0.5, 0, 0.5], 0.02, 6);
-    post.visible = false;
-    m.add(sign);
-    m.setWatchers = (n) => {
-      sign.visible = post.visible = n > 0;
-      if (n > 0) sign.set(n);
-    };
-    return m;
+/** A square table for `game` with the watcher billboard. Its stools are the caller's to place (`seatStool`). */
+export function gameTable(game: TableGame): GameTable {
+  const m = new Model() as GameTable;
+  const h = 0.62;
+  const { top, rim } = TABLE_TOP[game];
+  m.cyl(0.05, h, C.woodDark, [0, 0, 0], 0.05, 8);
+  m.box([0.5, 0.04, 0.5], C.woodDark, [0, 0, 0], 0.01);
+  m.box([0.98, 0.07, 0.98], rim, [0, h - 0.07, 0], 0.025);
+  m.box([0.9, 0.02, 0.9], top, [0, h, 0], 0.008);
+  topOf(m, game, h + 0.02);
+  // The billboard: a sign on a post by the table's corner.
+  const sign = liveScreen<number>(
+    0.7,
+    0.26,
+    0,
+    (g, width, height, watchers) => {
+      g.fillStyle = "#1b1f2a";
+      g.fillRect(0, 0, width, height);
+      centred(
+        g,
+        `👀 ${watchers}`,
+        width / 2,
+        height / 2 + 1,
+        `700 ${height * 0.62}px 'Trebuchet MS', Arial, sans-serif`,
+        "#ffe28a",
+      );
+    },
+    { px: 48, frame: "#2b2433", lift: 0, lit: true },
+  );
+  sign.position.set(0.5, 1.45, 0.5);
+  sign.visible = false;
+  const post = m.cyl(0.02, 1.45, C.metal, [0.5, 0, 0.5], 0.02, 6);
+  post.visible = false;
+  m.add(sign);
+  m.setWatchers = (n) => {
+    sign.visible = post.visible = n > 0;
+    if (n > 0) sign.set(n);
   };
+  return m;
+}
 
 const GLOWS = ["#2a3a55", "#3f6fb0", "#6fb8ff", "#bfe9ff"] as const;
 
@@ -175,20 +151,3 @@ export const arenaDesk = (): ArenaDesk => {
   m.setGlow(2);
   return m;
 };
-
-const tableAsset = (game: TableGame): Asset => ({
-  id: `table:${game}`,
-  w: 2,
-  d: 2,
-  build: gameTable(game),
-  seat: { at: TABLE_SEATS[0]!.at, turn: TABLE_SEATS[0]!.turn },
-});
-
-export const TABLE_ASSETS: readonly Asset[] = [
-  tableAsset("dice"),
-  tableAsset("hype"),
-  tableAsset("sprint"),
-  tableAsset("spr"),
-  tableAsset("tokenmaxxing"),
-  { id: "arena-desk", w: 1, d: 1, build: arenaDesk },
-];

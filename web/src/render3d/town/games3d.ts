@@ -49,6 +49,7 @@ const CHEQUER = (() => {
       },
       false,
     );
+    tex.wrapT = THREE.RepeatWrapping;
     tex.userData.shared = true;
     return tex;
   };
@@ -158,7 +159,7 @@ export class GamesLayer {
     if (spot.kind === "table") {
       const [tx, ty] = propTiles(spot)[0]!;
       const [x, z] = this.toWorld(tx, ty);
-      const table = gameTable(game.game, false)();
+      const table = gameTable(game.game);
       table.position.set(x, 0, z);
       s.group.add(table);
       s.table = table;
@@ -197,18 +198,15 @@ export class GamesLayer {
       const key = JSON.stringify(lines);
       if (key === s.boardKey) return;
       s.boardKey = key;
-      if (!lines.length) {
-        s.board?.removeFromParent();
-        s.board = null;
-        return;
-      }
       const w = Math.max(2.6, game.spot.w * 0.95);
       const h = 0.32 * lines.length + 0.1;
-      if (!s.board || s.board.userData.rows !== lines.length || s.board.userData.w !== w) {
-        if (s.board) {
-          s.board.removeFromParent();
-          disposeObject(s.board);
-        }
+      if (s.board && (s.board.userData.rows !== lines.length || s.board.userData.w !== w)) {
+        s.board.removeFromParent();
+        disposeObject(s.board);
+        s.board = null;
+      }
+      if (!lines.length) return;
+      if (!s.board) {
         s.board = liveScreen<ScoreLine[]>(w, h, lines, paintScore, {
           px: 64,
           frame: "#e9b73d",
@@ -237,14 +235,15 @@ export class GamesLayer {
         if (span) {
           const [x, z0] = this.toWorld(span.x - 0.5, span.y0 - 0.5);
           const [, z1] = this.toWorld(span.x - 0.5, span.y1 - 0.5);
-          const tex = CHEQUER();
-          const mat = new THREE.MeshBasicMaterial({ map: tex });
+          const mat = new THREE.MeshBasicMaterial({ map: CHEQUER() });
           const len = Math.abs(z1 - z0);
           const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, len), mat);
           line.rotation.x = -Math.PI / 2;
-          line.position.set(x + 0.125, 0.03, (z0 + z1) / 2);
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(1, Math.max(1, Math.round(len * 4)));
+          line.position.set(x + 0.125, 0.08, (z0 + z1) / 2);
+          // Square on the ground: the strip is 4 squares wide. Set on the strip, as every race shares the texture.
+          const { uv } = line.geometry.attributes;
+          for (let i = 0; i < uv!.count; i++) uv!.setY(i, (uv!.getY(i) * len) / 2);
+          line.name = "start-line";
           line.userData.nopick = true;
           s.group.add(line);
           s.line = line;
@@ -315,7 +314,6 @@ export class GamesLayer {
   }
 
   dispose(): void {
-    for (const s of this.shown.values()) disposeObject(s.group);
     this.shown.clear();
     this.group.removeFromParent();
     disposeObject(this.group);

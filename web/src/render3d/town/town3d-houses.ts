@@ -5,6 +5,7 @@
  * front wall, the door in the middle: the door tile lies just in front of it.
  */
 
+import { HOUSES } from "@tokenmaxxing/core/fps/solids.ts";
 import { type Brand, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
@@ -12,6 +13,7 @@ import { light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
 import {
   canvasTexture,
+  centred,
   geometryDetail,
   glow,
   Model,
@@ -376,11 +378,7 @@ function nameSign(m: Model, name: string, at: [number, number], trim: string): v
       g.strokeStyle = trim;
       g.lineWidth = 4;
       g.strokeRect(5, 5, 310, 62);
-      g.fillStyle = "#ffe28a";
-      g.font = "800 34px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(signName(name), 160, 38);
+      centred(g, signName(name), 160, 38, "800 34px system-ui, sans-serif", "#ffe28a");
     },
     true,
   );
@@ -400,11 +398,7 @@ function nameBoard(m: Model, name: string, y: number, trim: string): void {
       g.beginPath();
       g.roundRect(0, 0, 320, 64, 14);
       g.fill();
-      g.fillStyle = "#ffe28a";
-      g.font = "800 34px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(signName(name), 160, 34);
+      centred(g, signName(name), 160, 34, "800 34px system-ui, sans-serif", "#ffe28a");
     },
     true,
   );
@@ -432,15 +426,7 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
 
   if (t === 0) return basement(m, name, s, brand);
 
-  const spec = [
-    null,
-    { w: 3, d: 2.1, floors: 1 },
-    { w: 5, d: 2.8, floors: 1 },
-    { w: 5, d: 3.0, floors: 2 },
-    { w: 7, d: 3.3, floors: 2 },
-    { w: 7, d: 3.5, floors: 3 },
-  ][t]!;
-  const { w, d, floors } = spec;
+  const { w, d, floors } = HOUSES[t]!;
   const h = floors * FLOOR + PLINTH + 0.05;
   const wide = t >= 4;
 
@@ -557,15 +543,9 @@ export function companyHouse(tier: number, name: string, brand: Brand | null): M
 /** How wide and deep the house of a tier is, walls and steps, from the middle of its front wall. */
 export function houseFootprint(tier: number): { w: number; d: number; front: number } {
   const t = Math.max(0, Math.min(tier, HOUSE_STYLES.length - 1));
-  const [w, d] = [
-    [3.2, 1.6],
-    [3, 2.1],
-    [5, 2.8],
-    [5, 3.0],
-    [7, 3.3],
-    [7, 3.5],
-  ][t] as [number, number];
-  return { w: w + 0.1, d: d + (t ? 0 : -0.5), front: t >= 4 ? 0.75 : t ? 0.12 : 0.45 };
+  if (t === 0) return { w: 3.3, d: 1.1, front: 0.45 };
+  const { w, d } = HOUSES[t]!;
+  return { w: w + 0.1, d, front: t >= 4 ? 0.75 : 0.12 };
 }
 
 /** Marks the top of a chimney, `y` up `m`, for the town to raise smoke from. */
@@ -694,11 +674,7 @@ export function tavernBuilding(): Model {
       g.strokeStyle = "#d4a93a";
       g.lineWidth = 5;
       g.strokeRect(6, 6, 372, 68);
-      g.fillStyle = "#ffe28a";
-      g.font = "900 46px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("THE TAVERN", 192, 44);
+      centred(g, "THE TAVERN", 192, 44, "900 46px system-ui, sans-serif", "#ffe28a");
     },
     true,
   );

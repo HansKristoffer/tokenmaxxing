@@ -5,7 +5,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
-const { seasonalTree, tree } = await import("../src/render3d/town/props.ts");
+const { seasonalTree } = await import("../src/render3d/town/props.ts");
 const { FallingLeaves } = await import("../src/render3d/town/leaves3d.ts");
 
 const look = (pin: string) => seasonLook(pinnedDay(pin)!);
@@ -19,41 +19,51 @@ const parts = (m: THREE.Object3D) => {
   });
   return out;
 };
-const balls = (m: THREE.Object3D) => parts(m).filter((p) => p.startsWith("SphereGeometry")).length;
+/** The colour of each lobe of leaves. */
+const lobes = (m: THREE.Object3D) =>
+  parts(m).flatMap((p) => (p.startsWith("SphereGeometry:") ? `#${p.split(":")[1]}` : []));
+const GREENS = {
+  round: ["#398d59", "#57a858", "#89bd58"],
+  oak: ["#246c51", "#368856", "#62a84e"],
+};
+const PINKS = ["#e889b2", "#f2a6c8", "#f7bfd8"];
 
-test("in high summer a seasonal tree is the plain one", () => {
+test("in high summer every lobe is there, in the tree's three greens", () => {
   for (const seed of [1, 2, 3]) {
-    expect(parts(seasonalTree("round", seed, 1, look("summer")))).toEqual(parts(tree("round", seed, 1)));
-    expect(parts(seasonalTree("oak", seed, 1.2, look("summer")))).toEqual(parts(tree("oak", seed, 1.2)));
+    const round = lobes(seasonalTree("round", seed, 1, look("summer")));
+    const oak = lobes(seasonalTree("oak", seed, 1.2, look("summer")));
+    expect([round.length, oak.length]).toEqual([9, 13]);
+    expect([...new Set(round)].sort()).toEqual(GREENS.round);
+    expect([...new Set(oak)].sort()).toEqual(GREENS.oak);
   }
 });
 
 test("broadleaves go bare in winter and pines stay green", () => {
   const bare = seasonalTree("round", 4, 1, look("winter"));
-  expect(balls(bare)).toBe(0);
+  expect(lobes(bare)).toHaveLength(0);
   expect(parts(bare).length).toBeGreaterThan(4);
-  expect(parts(seasonalTree("pine", 4, 1, look("winter")))).toEqual(parts(tree("pine", 4, 1)));
+  expect(parts(seasonalTree("pine", 4, 1, look("winter")))).toEqual(
+    parts(seasonalTree("pine", 4, 1, look("summer"))),
+  );
 });
 
 test("leaves turn and thin a lobe at a time through the autumn", () => {
-  const full = balls(tree("oak", 9, 1));
-  const counts = ["09-25", "10-20", "11-05", "11-20", "12-01"].map((d) =>
-    balls(seasonalTree("oak", 9, 1, look(d))),
+  const counts = ["09-25", "10-20", "11-05", "11-20", "12-01"].map(
+    (d) => lobes(seasonalTree("oak", 9, 1, look(d))).length,
   );
   for (let i = 1; i < counts.length; i++) expect(counts[i]!).toBeLessThanOrEqual(counts[i - 1]!);
-  expect(counts[0]).toBe(full);
+  expect(counts[0]).toBe(13);
   expect(counts.at(-1)).toBe(0);
   // Late October: most of what's left has turned.
-  const green = new Set(parts(tree("round", 5, 1)));
-  const now = parts(seasonalTree("round", 5, 1, look("autumn"))).filter((p) => p.startsWith("Sphere"));
-  expect(now.filter((p) => !green.has(p)).length).toBeGreaterThan(now.length / 2);
+  const now = lobes(seasonalTree("round", 5, 1, look("autumn")));
+  expect(now.filter((c) => !GREENS.round.includes(c)).length).toBeGreaterThan(now.length / 2);
 });
 
 test("cherries blossom in spring; the others don't", () => {
-  const pink = parts(tree("pink", 1, 1)).filter((p) => p.startsWith("Sphere"));
-  const cherry = parts(seasonalTree("cherry", 6, 1, look("spring")));
-  expect(cherry.some((p) => pink.includes(p))).toBe(true);
-  expect(parts(seasonalTree("round", 6, 1, look("spring"))).some((p) => pink.includes(p))).toBe(false);
+  const pink = (kind: "cherry" | "round") =>
+    lobes(seasonalTree(kind, 6, 1, look("spring"))).some((c) => PINKS.includes(c));
+  expect(pink("cherry")).toBe(true);
+  expect(pink("round")).toBe(false);
 });
 
 test("falling leaves: only in the season, near you, and never more than the cap", () => {

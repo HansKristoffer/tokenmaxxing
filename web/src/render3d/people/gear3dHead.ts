@@ -6,7 +6,7 @@
  * Builders are added to `GEAR` (`gearModels.ts`) by item id.
  */
 import * as THREE from "three";
-import { glow, type Model, type Paint, tint } from "../kit/kit.ts";
+import { canvasTexture, glow, type Model, type Paint, tint } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
 import {
   band,
@@ -1345,18 +1345,18 @@ function visor(
 }
 
 const gradientLens = (stops: [number, string][]): THREE.Material => {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 64;
-  const g = c.getContext("2d")!;
-  const grd = g.createLinearGradient(0, 0, c.width, 0);
-  for (const [t, col] of stops) grd.addColorStop(t, col);
-  g.fillStyle = grd;
-  g.fillRect(0, 0, c.width, c.height);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.ClampToEdgeWrapping;
-  return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 });
+  const map = canvasTexture(
+    256,
+    64,
+    (g) => {
+      const grd = g.createLinearGradient(0, 0, 256, 0);
+      for (const [t, col] of stops) grd.addColorStop(t, col);
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 256, 64);
+    },
+    true,
+  );
+  return new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.92 });
 };
 
 function shades(m: Model, frame: string, lens: string): void {

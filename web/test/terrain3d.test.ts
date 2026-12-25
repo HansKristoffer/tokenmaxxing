@@ -61,7 +61,7 @@ test("every plant marked in a model is drawn once, where its marker stands", () 
     garden.add(p);
   }
   root.add(garden);
-  const { group } = growPlants(root, seasonLook(pinnedDay("summer")!));
+  const group = growPlants(root, seasonLook(pinnedDay("summer")!));
   const at = new THREE.Matrix4();
   const drawn: string[] = [];
   group.traverse((o) => {

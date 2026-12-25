@@ -31,13 +31,12 @@ export type PlantKind =
 interface PlantMark {
   kind: PlantKind;
   seed: number;
-  size: number;
 }
 
 /** A plant to be drawn where this object ends up. `size` scales its model. */
 export function plant(kind: PlantKind, seed: number, size = 1): THREE.Object3D {
   const o = new THREE.Object3D();
-  o.userData.plant = { kind, seed, size } satisfies PlantMark;
+  o.userData.plant = { kind, seed } satisfies PlantMark;
   o.scale.setScalar(size);
   return o;
 }
@@ -587,7 +586,7 @@ function blossoms(s: Shaper, lobes: { c: THREE.Vector3; r: THREE.Vector3 }[], n:
   }
 }
 
-/** Low cushions of leaves, thick with flowers: `n` across and deep over `w` by `d`. */
+/** Low cushions of leaves, thick with flowers: `nx` across and `nz` deep over `w` by `d`. */
 function cushion(
   seed: number,
   w: number,
@@ -809,7 +808,6 @@ export function setLeafKeep(k: number): void {
   SHADOW_GROW.value = grown(Math.min(k, SHADOW_LEAVES));
   for (const m of models.values()) m.geometry.setDrawRange(0, rangeOf(m, k));
 }
-export const leafKeep = (): number => keep;
 
 /**
  * From eye level what counts is how far off a tree is, not the zoom: each patch gets a share of its leaves by its
@@ -848,16 +846,12 @@ const MODELS: Partial<Record<PlantKind, number>> = { oak: 2, beech: 2, spruce: 2
  * Grows every plant marked under `root`: instanced leaves and wood, and simple stand-ins (never drawn) for what looks
  * for things in the way: the player's cutaway and clicks.
  */
-export function growPlants(
-  root: THREE.Object3D,
-  look: SeasonLook,
-): { group: THREE.Group; stand: { x: number; z: number; r: number; kind: PlantKind; size: number }[] } {
+export function growPlants(root: THREE.Object3D, look: SeasonLook): THREE.Group {
   root.updateMatrixWorld(true);
   const group = new THREE.Group();
   group.name = "plants";
   group.userData.live = true;
   const patches = new Map<string, { kind: PlantKind; model: number; at: THREE.Matrix4[]; seeds: number[] }>();
-  const stand: { x: number; z: number; r: number; kind: PlantKind; size: number }[] = [];
   const p = new THREE.Vector3();
   const turn = new THREE.Matrix4();
   const marks: THREE.Object3D[] = [];
@@ -883,7 +877,6 @@ export function growPlants(
     }
     patch.at.push(at);
     patch.seeds.push(rnd(), rnd(), rnd());
-    stand.push({ x: p.x, z: p.z, r: m.size, kind: m.kind, size: m.size });
   });
   // Their work is done: hundreds of empty objects would be walked over every frame.
   for (const o of marks) o.removeFromParent();
@@ -900,6 +893,7 @@ export function growPlants(
       else if (kind === "sill") m = cushion(seed, 0.5, 0.15, 4, 1, 0.13, 20);
       else if (kind === "hedge") m = hedgeBlock(seed);
       else m = broadleaf(SHAPES[kind], seed, bare);
+      // The models stay for the next town.
       m.geometry.userData.shared = true;
       models.set(key, m);
       m.geometry.setDrawRange(0, rangeOf(m, keep));
@@ -1016,12 +1010,5 @@ export function growPlants(
     mesh.userData.live = true;
     group.add(mesh);
   }
-  group.userData.onDispose = () => {
-    // The models stay for the next town: only what this one drew them with goes.
-    for (const m of mats.values()) {
-      m.mat.dispose();
-      m.depth.dispose();
-    }
-  };
-  return { group, stand };
+  return group;
 }

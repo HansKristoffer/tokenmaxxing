@@ -11,6 +11,8 @@ import { hash } from "./ground3d.ts";
 const BUTTERFLIES = 22;
 const GULLS = 6;
 const FIREFLIES = 46;
+/** Puffs of smoke over each chimney. */
+const PUFFS = 9;
 
 const WINGED_VERTEX = /* glsl */ `
 attribute vec3 aWing;
@@ -178,7 +180,6 @@ export class TownLife {
   private readonly s = new THREE.Vector3();
   private readonly c = new THREE.Color();
   private readonly homes: (readonly [number, number])[];
-  private readonly own: { dispose(): void }[] = [];
 
   constructor(private readonly spots: LifeSpots) {
     this.group.name = "life";
@@ -197,9 +198,7 @@ export class TownLife {
         depth.defines = { LEAF_DEPTH: "" };
         mesh.customDepthMaterial = depth;
         mesh.castShadow = true;
-        this.own.push(depth);
       }
-      this.own.push(mat, mesh.geometry);
       this.group.add(mesh);
       return mesh;
     };
@@ -222,7 +221,6 @@ export class TownLife {
     this.fireflies.frustumCulled = false;
     this.fireflies.setColorAt(0, this.c.setRGB(1, 1, 1));
     this.group.add(this.fireflies);
-    this.own.push(glowMat, this.fireflies.geometry);
     if (spots.chimneys.length) {
       const mat = flatMaterial({
         vertexShader: PUFF_VERTEX,
@@ -234,12 +232,11 @@ export class TownLife {
       this.puffs = new THREE.InstancedMesh(
         new THREE.IcosahedronGeometry(1, 3),
         mat,
-        spots.chimneys.length * 9,
+        spots.chimneys.length * PUFFS,
       );
       this.puffs.frustumCulled = false;
       this.puffs.setColorAt(0, this.c.setRGB(1, 1, 1));
       this.group.add(this.puffs);
-      this.own.push(mat, this.puffs.geometry);
     }
     const rnd = seeded(31);
     this.homes = Array.from({ length: BUTTERFLIES }, () => {
@@ -320,10 +317,9 @@ export class TownLife {
       f.instanceColor!.needsUpdate = true;
     }
     if (this.puffs) {
-      const n = 9;
       this.spots.chimneys.forEach(([x, y, z], c) => {
-        for (let i = 0; i < n; i++) {
-          const k = c * 2.7 + i / n;
+        for (let i = 0; i < PUFFS; i++) {
+          const k = c * 2.7 + i / PUFFS;
           const life = (t * 0.115 + k) % 1;
           const seed = Math.floor(t * 0.115 + k) * 13 + i * 7 + c * 31;
           const sway = (hash(seed, 1, 96) - 0.5) * 0.5;
@@ -333,20 +329,15 @@ export class TownLife {
             z + (wind.y * 0.75 + sway * 0.4) * life ** 1.35 * 2.1,
           );
           this.puffs!.setMatrixAt(
-            c * n + i,
+            c * PUFFS + i,
             m.compose(p, q.identity(), s.setScalar(0.085 + life ** 0.7 * 0.34)),
           );
           const thick = Math.min(1, life * 9) * (1 - life) ** 1.4;
-          this.puffs!.setColorAt(c * n + i, this.c.setRGB(thick * 0.62, hash(seed, 2, 96), 0));
+          this.puffs!.setColorAt(c * PUFFS + i, this.c.setRGB(thick * 0.62, hash(seed, 2, 96), 0));
         }
       });
       this.puffs.instanceMatrix.needsUpdate = true;
       this.puffs.instanceColor!.needsUpdate = true;
     }
-  }
-
-  dispose(): void {
-    for (const o of this.own) o.dispose();
-    this.group.removeFromParent();
   }
 }

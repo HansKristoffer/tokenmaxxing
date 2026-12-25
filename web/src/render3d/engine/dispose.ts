@@ -88,6 +88,7 @@ export function disposeObject(root: THREE.Object3D): Freed {
     if (mesh.material) {
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) material(m);
     }
+    if (mesh.customDepthMaterial) material(mesh.customDepthMaterial);
     if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
     const lit = o as THREE.DirectionalLight;
     if (lit.isLight && lit.shadow) lit.shadow.dispose();

@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { foldable, folded, type Lit } from "../perf/bake.ts";
 
 /** Meshes closer together than this (world units, in x and z) can share a draw call. */
-const CHUNK = 100;
+export const CHUNK = 100;
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true;
 

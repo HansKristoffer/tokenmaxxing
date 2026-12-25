@@ -1,7 +1,7 @@
 import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
 import * as THREE from "three";
 import { bonfireNow } from "../../game/sankthans.ts";
-import { mergeStill } from "../engine/merge3d.ts";
+import { mergeCentred } from "../engine/merge3d.ts";
 import { fireCard } from "../kit/fire.ts";
 import { geometryDetail, glow, Model } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
@@ -51,11 +51,7 @@ export class Bonfire3d {
     this.group.position.set(x0 + (BONFIRE.w - 1) / 2, 0, z);
     const pile = pileModel();
     this.group.add(pile);
-
-    // Merged off the origin, so it lies in one patch of floor (the batching splits at multiples of 100).
-    pile.position.set(50, 0, 50);
-    mergeStill(pile);
-    pile.position.set(0, 0, 0);
+    mergeCentred(pile);
 
     if (geometryDetail()) {
       for (const [x, z, w, h] of FIRES) {

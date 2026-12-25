@@ -281,14 +281,12 @@ export function sow(
   const tall: Tuft[] = [];
   const flowers: { x: number; y: number; z: number; tall: number; size: number; kind: number }[] = [];
   const edge = 7;
-  const surface = (i: number, j: number) =>
-    i < 0 || j < 0 || i >= W || j >= D ? "." : map.at(i - MARGIN + map.x0, j - MARGIN + map.y0);
   const built = (x: number, z: number) =>
     footprints.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   const inTown = (i: number, j: number) => i >= MARGIN && j >= MARGIN && i < W - MARGIN && j < D - MARGIN;
   for (let j = -edge; j < D + edge; j++)
     for (let i = -edge; i < W + edge; i++) {
-      const ch = inTown(i, j) ? surface(i, j) : ".";
+      const ch = inTown(i, j) ? map.at(i - MARGIN + map.x0, j - MARGIN + map.y0) : ".";
       if (BUILT.test(ch) || ch === ":") continue;
       const wild = !inTown(i, j);
       const meadow = ch === '"' && pathAt(i + 0.5, j + 0.5) < 0.2;
@@ -389,7 +387,6 @@ export function sow(
     tuftGeometry(9, 0.1, 0.0125, 6, true),
     flowerGeometry(),
   ];
-  const own: THREE.BufferGeometry[] = [];
   const lay = <T extends { x: number; y: number; z: number }>(
     list: T[],
     base: THREE.BufferGeometry,
@@ -435,18 +432,12 @@ export function sow(
       m.castShadow = false;
       m.renderOrder = -4;
       m.matrixAutoUpdate = false;
-      own.push(g);
       group.add(m);
     }
   };
   lay(lawn, bases[0]!, blades, (t) => [t.tall, t.spread, t.kind, rnd()], "grass:lawn");
   lay(tall, bases[1]!, blades, (t) => [t.tall, t.spread, t.kind, rnd()], "grass:tall");
   lay(flowers, bases[2]!, heads, (t) => [t.tall, t.size, t.kind, rnd()], "grass:flowers");
-  group.userData.onDispose = () => {
-    for (const g of [...own, ...bases]) g.dispose();
-    blades.dispose();
-    heads.dispose();
-  };
   return group;
 }
 

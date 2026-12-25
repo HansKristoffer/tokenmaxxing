@@ -28,7 +28,7 @@ const PARTY: BuntingStyle = {
 };
 
 /** Point `f` (0 to 1) of a string from `a` to `b` that sags `sag` at its middle. */
-export function sagAt(a: THREE.Vector3, b: THREE.Vector3, sag: number, f: number): THREE.Vector3 {
+function sagAt(a: THREE.Vector3, b: THREE.Vector3, sag: number, f: number): THREE.Vector3 {
   return a
     .clone()
     .lerp(b, f)

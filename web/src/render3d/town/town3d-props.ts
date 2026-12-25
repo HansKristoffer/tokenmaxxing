@@ -1,14 +1,14 @@
 /**
  * The town's own props, one per tile character of the 2D map that isn't already in `props.ts`: the leaderboard
- * (N), the star counter (★), the chalkboard (K), the open-offices board (w), the coffee stand (o), the raid
+ * (N), the star counter (★), the chalkboard (K), the coffee stand (o), the raid
  * dungeon's gate (G), plus the street life of `core/src/street.ts` (pølsevogn, build snail and goal flag,
  * paperboy on his bike, the morning paper).
  */
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { assetById, light } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "../kit/kit.ts";
-import { type Panel, panel } from "../kit/panel.ts";
+import { canvasTexture, centred, glow, Model, painted, ticks, tint, toon, wrapText } from "../kit/kit.ts";
+import { panel } from "../kit/panel.ts";
 
 export interface BoardRow {
   name: string;
@@ -30,7 +30,6 @@ const LETTER_ROOM = 14;
 export interface Board extends Model {
   /** Repaint the board's rows (top five). */
   show: (rows: readonly BoardRow[]) => void;
-  face: Panel;
 }
 
 /** The leaderboard on the square (tile N): a framed board on two posts under a little roof, a bolt on top. */
@@ -41,11 +40,7 @@ export function leaderboard(): Board {
     g.fillRect(0, 0, w, h);
     g.fillStyle = "#2f3650";
     g.fillRect(0, 0, w, 36);
-    g.fillStyle = "#f2c23a";
-    g.font = "900 24px system-ui, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText("LEADERBOARD", w / 2, 19, w - LETTER_ROOM);
+    centred(g, "LEADERBOARD", w / 2, 19, "900 24px system-ui, sans-serif", "#f2c23a", w - LETTER_ROOM);
     if (!rows.length) {
       g.fillStyle = "#8a93ad";
       g.font = "700 15px system-ui, sans-serif";
@@ -107,7 +102,6 @@ export function leaderboard(): Board {
   mesh.position.z = -0.025;
   bolt.add(mesh);
   ticks.push((t) => (bolt.rotation.y = t * 0.7));
-  m.face = face;
   m.show = (rows) => face.redraw(paint(rows));
   return m;
 }
@@ -115,7 +109,6 @@ export function leaderboard(): Board {
 export interface StarCounter extends Model {
   /** Repaint the count, and the milestone it is heading for. */
   show: (count: string, next: string) => void;
-  face: Panel;
 }
 
 /** A five-pointed star's outline, `r` from its middle to a point. */
@@ -138,11 +131,7 @@ export function starCounter(): StarCounter {
     g.fillRect(0, 0, w, h);
     g.fillStyle = "#2f3650";
     g.fillRect(0, 0, w, 30);
-    g.fillStyle = "#f2c23a";
-    g.font = "900 19px system-ui, sans-serif";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText("GITHUB STARS", w / 2, 16, w - LETTER_ROOM);
+    centred(g, "GITHUB STARS", w / 2, 16, "900 19px system-ui, sans-serif", "#f2c23a", w - LETTER_ROOM);
     g.font = "900 40px system-ui, sans-serif";
     g.fillStyle = "#ffd23f";
     g.fillText(`★ ${count}`, w / 2, h / 2 + 8, w - LETTER_ROOM);
@@ -170,48 +159,42 @@ export function starCounter(): StarCounter {
   mesh.position.set(0, 0.2, -0.03);
   star.add(mesh);
   ticks.push((t) => (star.rotation.y = t * 0.9));
-  m.face = face;
   m.show = (count, next) => face.redraw(paint(count, next));
   return m;
 }
 
 export interface Chalkboard extends Model {
   /** Writes today's special on the board. */
-  write: (lines: readonly string[]) => void;
+  write: (special: string) => void;
 }
 
 /** The sandwich board outside the Tavern (tile K): today's special in chalk. */
 export function chalkboard(): Chalkboard {
   const m = new Model() as Chalkboard;
-  const paint = (lines: readonly string[]) => (g: CanvasRenderingContext2D, w: number, h: number) => {
+  const paint = (special: string) => (g: CanvasRenderingContext2D, w: number, h: number) => {
     g.fillStyle = "#26302c";
     g.fillRect(0, 0, w, h);
     g.fillStyle = "rgba(255,255,255,0.05)";
     for (let i = 0; i < 40; i++) g.fillRect((i * 37) % w, (i * 53) % h, 18, 2);
-    g.fillStyle = "#f4efe4";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = "900 22px system-ui, sans-serif";
-    g.fillText("TODAY'S SPECIAL", w / 2, 22, w - 2 * LETTER_ROOM);
+    const room = w - 2 * LETTER_ROOM;
+    centred(g, "TODAY'S SPECIAL", w / 2, 22, "900 18px system-ui, sans-serif", "#f4efe4", room);
     g.fillRect(14, 38, w - 28, 2);
     g.font = "700 18px system-ui, sans-serif";
     g.fillStyle = "#ffe28a";
-    lines.slice(0, 4).forEach((l, i) => {
-      g.fillText(l, w / 2, 62 + i * 24, w - 2 * LETTER_ROOM);
-    });
+    for (const [i, line] of wrapText(g, special, room).slice(0, 6).entries())
+      g.fillText(line, w / 2, 58 + i * 25, room);
     g.fillStyle = "#f4efe4";
     g.fillRect(14, h - 20, w - 28, 2);
   };
-  const lines = ["Stack Overflow Stew", "2 tokens"];
   const lean = 0.28;
   for (const s of [-1, 1]) {
     const side = m.part([0, 0, s * 0.3]);
     side.rotation.x = -s * lean;
     side.box([0.9, 1.1, 0.06], C.wood, [0, 0, 0], 0.02);
     if (s > 0) {
-      const p = panel(0.76, 0.86, paint(lines), { frame: C.woodDark, lift: 0.1, px: 128, smooth: true });
+      const p = panel(0.76, 0.86, paint(""), { frame: C.woodDark, lift: 0.1, px: 256, smooth: true });
       side.add(p);
-      m.write = (l) => p.redraw(paint(l));
+      m.write = (special) => p.redraw(paint(special));
     }
   }
   m.cyl(0.015, 0.1, "#f4efe4", [0.3, 0.01, 0.33], 0.015, 6).rotation.z = Math.PI / 2;
@@ -245,11 +228,7 @@ export function coffeeStand(): Model {
     (g) => {
       g.fillStyle = "#3a2a1c";
       g.fillRect(0, 0, 128, 32);
-      g.fillStyle = "#ffe28a";
-      g.font = "900 20px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("☕ COFFEE", 64, 17);
+      centred(g, "☕ COFFEE", 64, 17, "900 20px system-ui, sans-serif", "#ffe28a");
     },
     true,
   );
@@ -305,11 +284,7 @@ export function dungeonGate(): Model {
     (g) => {
       g.fillStyle = "#1c1924";
       g.fillRect(0, 0, 160, 36);
-      g.fillStyle = "#b98cff";
-      g.font = "900 22px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("RAID", 80, 19);
+      centred(g, "RAID", 80, 19, "900 22px system-ui, sans-serif", "#b98cff");
     },
     true,
   );
@@ -350,11 +325,7 @@ export function polseCart(): Cart {
       g.beginPath();
       g.roundRect(2, 2, 124, 36, 10);
       g.fill();
-      g.fillStyle = "#d8343c";
-      g.font = "900 24px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("PØLSER", 64, 22);
+      centred(g, "PØLSER", 64, 22, "900 24px system-ui, sans-serif", "#d8343c");
     },
     true,
   );
@@ -400,11 +371,7 @@ export function buildSnail(): Snail {
     (g) => {
       g.fillStyle = "#fbf7ef";
       g.fillRect(0, 0, 96, 40);
-      g.fillStyle = "#2b2433";
-      g.font = "900 18px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("BUILD", 48, 13);
+      centred(g, "BUILD", 48, 13, "900 18px system-ui, sans-serif", "#2b2433");
       g.fillStyle = "#58b36a";
       g.fillRect(8, 26, 80, 8);
     },

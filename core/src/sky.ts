@@ -153,6 +153,9 @@ export function moonPhase(ms: number): { age: number; lit: number; name: string 
 
 export type WeatherKind = "clear" | "cloudy" | "fog" | "drizzle" | "rain" | "storm" | "snow";
 
+export const isRaining = (kind: WeatherKind): boolean =>
+  kind === "drizzle" || kind === "rain" || kind === "storm";
+
 /** All the weather the game knows: small enough to ride along in every snapshot. */
 export interface Weather {
   kind: WeatherKind;

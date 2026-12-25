@@ -23,6 +23,7 @@ import {
   geometryDetail,
   glass,
   glow,
+  glowTexture,
   Model,
   painted,
   planks,
@@ -54,25 +55,6 @@ export function setTavernNight(on: boolean): void {
   isNight = on;
 }
 
-/** A soft round glow texture for additive halos. */
-const haloTexture = (() => {
-  let t: THREE.CanvasTexture | null = null;
-  return () =>
-    (t ??= canvasTexture(
-      32,
-      32,
-      (g) => {
-        const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-        r.addColorStop(0, "rgba(255,255,255,1)");
-        r.addColorStop(0.35, "rgba(255,255,255,0.45)");
-        r.addColorStop(1, "rgba(255,255,255,0)");
-        g.fillStyle = r;
-        g.fillRect(0, 0, 32, 32);
-      },
-      true,
-    ));
-})();
-
 /** A flat, see-through quad that always faces the camera (a Mesh, so the outline pass leaves it out). */
 function billboard(mat: THREE.Material): THREE.Mesh {
   const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
@@ -84,7 +66,7 @@ function billboard(mat: THREE.Material): THREE.Mesh {
 /** A glow halo (a camera-facing sprite) that swells at night; the stand-in for a light we can't afford. */
 function halo(m: Model, at: V3, size: number, color: string, seed = 0): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({
-    map: haloTexture(),
+    map: glowTexture(),
     color,
     transparent: true,
     depthWrite: false,
@@ -439,7 +421,7 @@ const hearthInner = (): Model => {
   const pool = new THREE.Mesh(
     new THREE.PlaneGeometry(3.4, 2.4),
     new THREE.MeshBasicMaterial({
-      map: haloTexture(),
+      map: glowTexture(),
       color: "#ff8a3a",
       transparent: true,
       depthWrite: false,

@@ -1,5 +1,4 @@
 import { COSTUME_BASE } from "@tokenmaxxing/core/costumes.ts";
-import { type FestiveNpc, festiveNpcOf } from "@tokenmaxxing/core/festive.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import {
   midnightOf,
@@ -12,8 +11,6 @@ import {
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { festiveNow } from "../../game/festive.ts";
-import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 import {
   CONFETTI_COLOURS,
   CONFETTI_MAX,
@@ -24,7 +21,7 @@ import {
 } from "../../game/nytar.ts";
 import { skyNow } from "../../game/sky.ts";
 
-import { mergeStill } from "../engine/merge3d.ts";
+import { mergeCentred } from "../engine/merge3d.ts";
 import { canvasTexture, glass, glow, Model, stepped } from "../kit/kit.ts";
 import { avatarFor } from "../people/gear3d.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
@@ -55,7 +52,7 @@ const LAMP_Y = 1.45;
 
 type ToWorld = (tx: number, ty: number) => [number, number];
 
-/** The hands of one dial: each turns about its pivot (set in `update`). */
+/** The hands of one dial: each turns about its pivot (set in `show`). */
 interface Hands {
   hour: THREE.Object3D;
   min: THREE.Object3D;
@@ -272,7 +269,6 @@ interface Built {
   bunches: THREE.Object3D[];
   confetti: THREE.InstancedMesh;
   clockAt: [number, number];
-  npcAt: [number, number];
 }
 
 const BASE_BULB = BULB_COLOURS.map((c) => new THREE.Color(c));
@@ -302,8 +298,7 @@ export class Nytar3d extends Seasonal<Built> {
     const { toWorld } = this;
     const root = new THREE.Group();
     const stills: Model[] = [];
-    // Each still piece stands in a holder at its place, itself at the holder's origin: the merge is done off the
-    // origin (the batching splits at multiples of 100), and the piece goes back to the holder's origin after.
+    // Each still piece stands in a holder at its place, itself at the holder's origin.
     const place = (m: Model, at: [number, number], scale = 1) => {
       const holder = new THREE.Group();
       holder.position.set(at[0], 0, at[1]);
@@ -329,12 +324,8 @@ export class Nytar3d extends Seasonal<Built> {
     lantern.cyl(0.14, 0.06, "#2b2433", [0, 1.66, 0], 0.01, 4).rotation.y = Math.PI / 4;
     lantern.box([0.24, 0.04, 0.24], "#2b2433", [0, 1.36, 0], 0.01);
     place(lantern, [npcAt[0] + 0.32, npcAt[1] + 0.42]);
-    for (const m of stills) {
-      m.position.set(50, 0, 50);
-      mergeStill(m);
-      m.position.set(0, 0, 0);
-    }
-    // Two bunches of balloons, which sway in `update`.
+    for (const m of stills) mergeCentred(m);
+    // Two bunches of balloons, which sway in `show`.
     const bunches = [
       balloons(["#f4c95d", "#ff5d73", "#5ee0ff"]),
       balloons(["#b18cff", "#fbf7ef", "#f4c95d"]),
@@ -358,10 +349,6 @@ export class Nytar3d extends Seasonal<Built> {
     flakes.setColorAt(0, this.tint.set("#ffffff"));
     flakes.count = 0;
     root.add(flakes);
-    root.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(root);
     return {
       hands,
@@ -370,7 +357,6 @@ export class Nytar3d extends Seasonal<Built> {
       bunches,
       confetti: flakes,
       clockAt,
-      npcAt,
     };
   }
 
@@ -420,15 +406,14 @@ export class Nytar3d extends Seasonal<Built> {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  /** The clock's sign, and the watchman's name (a button: it talks). */
+  /** The clock's sign. */
   signs(): Sign[] {
     const built = this.built;
-    const npc = festiveNpcOf(festiveNow());
     if (!built) return [];
 
     const sky = skyNow();
     const hopped = hoppedInto(built.year) ? " · ✓ hoppet" : "";
-    const out: Sign[] = [
+    return [
       {
         key: "nytar-clock",
         at: [built.clockAt[0], 5.4 * CLOCK_SCALE, built.clockAt[1]],
@@ -437,21 +422,11 @@ export class Nytar3d extends Seasonal<Built> {
         text: nytarCaption(sky) + hopped,
       },
     ];
-    if (npc) {
-      out.push({
-        key: "nytar-npc",
-        at: [built.npcAt[0], 2.3, built.npcAt[1]],
-        kind: "label",
-        text: npc.name,
-        onClick: talkToFestiveNpc,
-      });
-    }
-    return out;
   }
 }
 
 /** The registry entry (`NPC_MODELS.nytar`): Nattevagt Niels in a navy coat, the Midnight top hat, a gold scarf. */
-export function nytarNpcModel(_npc: FestiveNpc): THREE.Object3D {
+export function nytarNpcModel(): THREE.Object3D {
   const avatar = avatarFor({ style: 0, skin: 1, hair: 4, outfit: 5, hat: COSTUME_BASE + 56 });
   const root = new THREE.Group();
   root.add(avatar.root);

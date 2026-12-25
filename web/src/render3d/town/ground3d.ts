@@ -97,6 +97,26 @@ const COBBLE = ["#c3b7a3", "#b5a994", "#aa9e8a", "#bcb09c"];
 const COBBLE_JOINT = "#8d8272";
 const KERB = ["#e9e1cf", "#d3c9b4"];
 
+/**
+ * A strip `wide` across along a side of the tile at (`ox`, `oy`), `inset` in from its edge: `side` as in `SIDES`. It
+ * runs the whole side, or `len` of it from `start`.
+ */
+function edge(
+  g: CanvasRenderingContext2D,
+  px: number,
+  ox: number,
+  oy: number,
+  side: number,
+  inset: number,
+  wide: number,
+  start = 0,
+  len = px,
+): void {
+  const across = side % 2 ? px - inset - wide : inset;
+  if (side < 2) g.fillRect(ox + start, oy + across, len, wide);
+  else g.fillRect(ox + across, oy + start, wide, len);
+}
+
 /** The whole ground in one canvas, `px` pixels to the tile. */
 export function groundTexture(map: GameMap, px: number): THREE.CanvasTexture {
   const { look } = seasonLookNow();
@@ -171,12 +191,8 @@ export function groundTexture(map: GameMap, px: number): THREE.CanvasTexture {
         }
       };
       /** A strip along one side of a tile: `side` 0 north, 1 south, 2 west, 3 east; `inset` in from the edge. */
-      const strip = (ox: number, oy: number, side: number, inset: number, wide: number) => {
-        if (side === 0) g.fillRect(ox, oy + inset, px, wide);
-        else if (side === 1) g.fillRect(ox, oy + px - inset - wide, px, wide);
-        else if (side === 2) g.fillRect(ox + inset, oy, wide, px);
-        else g.fillRect(ox + px - inset - wide, oy, wide, px);
-      };
+      const strip = (ox: number, oy: number, side: number, inset: number, wide: number) =>
+        edge(g, px, ox, oy, side, inset, wide);
       /** Kerb stones along one side of a tile, a light one and a darker one in turn. */
       const kerb = (ox: number, oy: number, side: number, wide: number) => {
         const n = 4;
@@ -184,10 +200,7 @@ export function groundTexture(map: GameMap, px: number): THREE.CanvasTexture {
           g.fillStyle = KERB[i % 2]!;
           const a = Math.round((i * px) / n);
           const len = Math.round(((i + 1) * px) / n) - a;
-          if (side === 0) g.fillRect(ox + a, oy, len, wide);
-          else if (side === 1) g.fillRect(ox + a, oy + px - wide, len, wide);
-          else if (side === 2) g.fillRect(ox, oy + a, wide, len);
-          else g.fillRect(ox + px - wide, oy + a, wide, len);
+          edge(g, px, ox, oy, side, 0, wide, a, len);
         }
       };
 
@@ -473,16 +486,10 @@ function paveSquare(
           g.fillStyle = BRICK[Math.floor(hash(tx * 2 + i, ty * 2 + side, 53) * BRICK.length)]!;
           const a = Math.round((i * px) / n);
           const len = Math.round(((i + 1) * px) / n) - a - 1;
-          if (side === 0) g.fillRect(ox + a, oy, len, band);
-          else if (side === 1) g.fillRect(ox + a, oy + px - band, len, band);
-          else if (side === 2) g.fillRect(ox, oy + a, band, len);
-          else g.fillRect(ox + px - band, oy + a, band, len);
+          edge(g, px, ox, oy, side, 0, band, a, len);
         }
         g.fillStyle = SLAB[0]!;
-        if (side === 0) g.fillRect(ox, oy + band, px, u(1));
-        else if (side === 1) g.fillRect(ox, oy + px - band - u(1), px, u(1));
-        else if (side === 2) g.fillRect(ox + band, oy, u(1), px);
-        else g.fillRect(ox + px - band - u(1), oy, u(1), px);
+        edge(g, px, ox, oy, side, band, u(1));
       });
     }
   }
