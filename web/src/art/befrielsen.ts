@@ -7,8 +7,8 @@ import { bake, cached, type Pen } from "./pixels.ts";
 
 /**
  * Befrielsen in 2D (`game/befrielsen.ts`, `core/src/befrielsen.ts`): the memorial with its candle tray, the
- * Dannebrog on its pole, a candle in a window, and Henning the storyteller (the two hats are in `befrielsen-hats.ts`). Quiet colours: granite,
- * wool, candle cream and one small flame of yellow.
+ * Dannebrog on its pole, a candle in a window, and Henning the storyteller (the two hats are in
+ * `befrielsen-hats.ts`). Quiet colours: granite, wool, candle cream and one small flame of yellow.
  */
 
 const o = C.ink;

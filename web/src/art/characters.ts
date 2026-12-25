@@ -21,7 +21,6 @@ import { drawWardrobe, outfitMarks, wardrobeIcon, wardrobePalette } from "./ward
 export type View = "down" | "side" | "up";
 export type Pose = "stand" | "walkA" | "walkB" | "sit";
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const HEADS: Record<View, string[][]> = {
   down: [
@@ -165,7 +164,6 @@ const HEADS: Record<View, string[][]> = {
   ],
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const BODIES: Record<View, Record<Pose, string[]>> = {
   down: {
@@ -285,7 +283,6 @@ const BODIES: Record<View, Record<Pose, string[]>> = {
 };
 
 /** Glasses over the eyes (rows 5–7 of the head); from behind they don't show. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const GLASSES: Record<"down" | "side", string[]>[] = [
   { down: [], side: [] },
@@ -312,7 +309,6 @@ const GLASSES_COLORS: Palette[] = [
 ];
 
 /** Hats over the top of the head, from row 0. `o` outline. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const HATS: Record<View, string[]>[] = [
   { down: [], side: [], up: [] },
@@ -371,7 +367,6 @@ function wearOn(p: Pen, w: Art | undefined, view: View, base: Palette, oy = 0, f
 }
 
 /** Server-rack armour (outfit 12): seams and blinking lights over the top of the body. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const RACK: Record<View, string[]> = {
   down: [".....g.y.g......", "....llllllll....", ".....g.g.y......"],

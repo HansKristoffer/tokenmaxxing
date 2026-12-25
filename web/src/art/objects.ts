@@ -395,7 +395,8 @@ const gate = once(() =>
 
 /**
  * The gate before the first raid: planks nailed across the way down, caution tape over them
- * (`game/raid.ts` hangs `dangerSign` on it). Drawn over `gate` (same 24×28, same place); the gaps are left open for the glow.
+ * (`game/raid.ts` hangs `dangerSign` on it). Drawn over `gate` (same 24×28, same place); the gaps are left open
+ * for the glow.
  */
 export const boardedGate = once(() =>
   bake(24, 28, (p) => {
