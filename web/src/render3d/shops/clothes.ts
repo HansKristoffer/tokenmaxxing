@@ -248,7 +248,7 @@ function merchTable(items: ShopItem[], spots: { item: ShopItem; holder: THREE.Ob
   items.forEach((item, index) => {
     const x = -2.5 + (index + 0.5) * gap;
     m.cyl(0.38, 0.1, "#fbf4ea", [x, 0.76, -0.1], 0.38, 16);
-    m.cyl(0.39, 0.02, RARITY_COLOR.common, [x, 0.85, -0.1], 0.39, 16);
+    m.cyl(0.39, 0.02, RARITY_COLOR[metaOf.get(item.id)!.rarity], [x, 0.85, -0.1], 0.39, 16);
 
     const holder = fitted(item.preview(), 0.7, 0.65, 2.4);
     holder.position.set(x, 0.87, -0.1);

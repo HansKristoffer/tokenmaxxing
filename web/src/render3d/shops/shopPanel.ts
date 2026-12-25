@@ -1,8 +1,9 @@
 /**
- * The shared buy panel of the four shops: a card with a big rotating 3D preview of the item, its name, rarity,
+ * The shops' shared buy panel: a card with a big rotating 3D preview of the item, its name, rarity,
  * price or lock, a Buy button that pays from the player's or the company's coins, and then the item's own actions
- * (`shopActions.ts`). Also the confirm toast. Folds down to its header like the other menus.
+ * (`shopActions.ts`). Also the confirm toast.
  */
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
 import { disposeObject } from "../engine/dispose.ts";
@@ -11,7 +12,7 @@ import { type Tick, withTicks } from "../kit/kit.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
 import type { ShopBackend } from "./gameBackend.ts";
 import { failOf, type Outcome } from "./purchase.ts";
-import { actionsOf, type ItemInfo, infoOf, type PanelHooks, RARITY_COLOUR } from "./shopActions.ts";
+import { actionsOf, type ItemInfo, infoOf, type PanelHooks } from "./shopActions.ts";
 
 const CSS = `
 .shop-card{position:fixed;right:76px;bottom:12px;width:300px;display:flex;flex-direction:column;gap:8px;z-index:6}
@@ -39,10 +40,8 @@ const CSS = `
 export interface ShopPanel {
   open(shop: ShopId, item: ShopItem): void;
   close(): void;
-  readonly isOpen: boolean;
   /** Takes the card and the toast off the page. */
   dispose(): void;
-  toast(text: string): void;
   tip(text: string | null, x?: number, y?: number): void;
 }
 
@@ -103,7 +102,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
 
   const frame = () => {
     raf = 0;
-    if (el.hidden || el.classList.contains("cx-collapsed") || !pipe) return;
+    if (el.hidden || !pipe) return;
     const t = performance.now() / 1000;
     spin.rotation.y = t * 0.7;
     for (const tick of previewTicks) tick(t);
@@ -140,7 +139,6 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
   const kick = () => {
     if (!raf) raf = requestAnimationFrame(frame);
   };
-  new MutationObserver(kick).observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
 
   const clearPreview = () => {
     previewTicks = [];
@@ -182,7 +180,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     const rar = $<HTMLElement>(".r");
     rar.hidden = !info.rarity;
     rar.textContent = info.rarity ?? "";
-    rar.style.background = RARITY_COLOUR[info.rarity ?? ""] ?? "#c9ced6";
+    if (info.rarity) rar.style.background = RARITY_COLOR[info.rarity];
     $(".shop-meta").textContent = [info.group, info.blurb].filter(Boolean).join(" · ");
 
     const state = $(".shop-state");
@@ -196,7 +194,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       buy.className = "primary";
       buy.textContent = pending ? "Buying…" : label;
       buy.disabled = disabled;
-      buy.onclick = () => void run(() => backend.buy(shop, item), `Bought ${item.name}`);
+      buy.onclick = () => void run(() => backend.buy(item), `Bought ${item.name}`);
       return buy;
     };
 
@@ -277,7 +275,6 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       setPreview(item);
       render();
       el.hidden = false;
-      el.classList.remove("cx-collapsed");
       kick();
     },
     close() {
@@ -285,9 +282,6 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       current = null;
       clearPreview();
       hooks.previewLook(null);
-    },
-    get isOpen() {
-      return !el.hidden;
     },
     dispose() {
       unsub();
@@ -299,7 +293,6 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       pipe?.dispose();
       pipe?.renderer.forceContextLoss();
     },
-    toast,
     tip(text, x = 0, y = 0) {
       tipEl.hidden = text === null;
       if (text !== null) {

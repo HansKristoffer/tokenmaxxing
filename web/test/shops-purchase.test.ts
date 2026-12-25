@@ -10,7 +10,6 @@ import {
   lookWith,
   petVariantOf,
   purchaseOf,
-  realMerchId,
   wornIn,
 } from "../src/render3d/shops/purchase.ts";
 
@@ -78,9 +77,10 @@ test("what is free, earned or looted is never bought", () => {
 });
 
 test("merch is a real company's, or nothing", () => {
-  expect(realMerchId("merch.7.cap")).toBe("merch.7.cap");
-  expect(realMerchId("merch.acmecorp.tee")).toBeNull();
-  expect(realMerchId("merch.7.sock")).toBeNull();
+  for (const id of ["merch.acmecorp.tee", "merch.7.sock"]) {
+    expect(purchaseOf(id).kind, id).toBe("unknown");
+    expect(equipOf(id).kind, id).toBe("none");
+  }
   expect(purchaseOf("merch.7.mug")).toEqual({ kind: "merch", id: "merch.7.mug", companyId: 7 });
   expect(purchaseOf("merch.globex.mug").kind).toBe("unknown");
 });
@@ -110,16 +110,11 @@ test("wearing maps onto a look the server accepts", () => {
   expect(equipOf("furn.p")).toEqual({ kind: "place", id: "furn.p" });
 });
 
-test("a refusal says why", () => {
+test("a refusal says why, in the server's words", () => {
   expect(failOf({ code: "too_poor", message: "Rejected: Not enough coins yet." })).toEqual({
     ok: false,
-    reason: "coins",
     message: "Not enough coins yet.",
   });
-  expect(failOf({ code: "owned", message: "You have that already." }).reason).toBe("owned");
-  expect(failOf({ code: "not_member", message: "Join a company first." }).reason).toBe("company");
-  expect(failOf({ code: "not_owned", message: "Buy that one first." }).reason).toBe("unowned");
-  expect(failOf({ code: "rate_limited", message: "x" }).reason).toBe("slow");
-  expect(failOf(new Error("boom"))).toMatchObject({ reason: "other" });
+  expect(failOf(new Error("boom"))).toEqual({ ok: false, message: "boom" });
   expect(failOf(null).message).toBe("Something went wrong.");
 });

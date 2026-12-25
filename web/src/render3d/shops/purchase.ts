@@ -9,8 +9,8 @@ import { onSale } from "@tokenmaxxing/core/costumes.ts";
 import { type DecorKind, FLOORS, WALLPAPERS } from "@tokenmaxxing/core/decor.ts";
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
-import { PET_VARIANTS, wearPet } from "@tokenmaxxing/core/pets.ts";
-import { FREE_OUTFITS, itemById, MERCH } from "@tokenmaxxing/core/shop.ts";
+import { PET_VARIANTS } from "@tokenmaxxing/core/pets.ts";
+import { FREE_OUTFITS, itemById } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
 import { isWorn, withItem, withoutMerchTop } from "../../hud/lookOps.ts";
 
@@ -36,14 +36,6 @@ export type Purchase =
    */
   | { kind: "unsold"; why: "level" | "loot" | "case" | "edition" | "earned" | "season" }
   | { kind: "unknown" };
-
-const MERCH_ID = /^merch\.[1-9]\d{0,9}\.([a-z]+)$/;
-
-/** `id` if it is real merch (`merch.<companyId>.<kind>`), or null. */
-export function realMerchId(id: string): string | null {
-  const m = MERCH_ID.exec(id);
-  return m && MERCH.some((k) => k.kind === m[1]) ? id : null;
-}
 
 /** `pet.<n>.<variant name>` as the pet and its `Look.petVariant`, or null. */
 export function petVariantOf(id: string): { pet: number; variant: number } | null {
@@ -73,10 +65,6 @@ export function purchaseOf(id: string, now = Date.now()): Purchase {
   if (restyleOf(id)) return { kind: "free" };
   const variant = petVariantOf(id);
   if (variant) return { kind: "variant", ...variant };
-  if (id.startsWith("merch.")) {
-    const real = realMerchId(id);
-    return real ? { kind: "merch", id: real, companyId: Number(real.split(".")[1]) } : { kind: "unknown" };
-  }
   if (id.startsWith("decor.")) {
     const x = decorOf(id);
     if (!x) return { kind: "unknown" };
@@ -91,6 +79,7 @@ export function purchaseOf(id: string, now = Date.now()): Purchase {
   }
   const item = itemById(id);
   if (!item) return { kind: "unknown" };
+  if (item.slot === "merch") return { kind: "merch", id, companyId: item.companyId! };
   if (item.company) return { kind: "piece", id };
   if (editionById(id)) return { kind: "unsold", why: "edition" };
   if (item.case) return { kind: "unsold", why: "case" };
@@ -106,8 +95,8 @@ export function purchaseOf(id: string, now = Date.now()): Purchase {
 export type Equip =
   | { kind: "wear"; id: string }
   | { kind: "restyle"; slot: "style" | "skin" | "hair" | "outfit"; index: number }
+  /** A pet in one of its other looks. */
   | { kind: "pet"; pet: number; variant: number }
-  | { kind: "petwear"; index: number }
   | { kind: "decor"; decor: DecorKind; id: string }
   | { kind: "desk"; id: string }
   | { kind: "place"; id: string }
@@ -118,10 +107,6 @@ export function equipOf(id: string): Equip {
   if (r) return { kind: "restyle", ...r };
   const v = petVariantOf(id);
   if (v) return { kind: "pet", ...v };
-  if (id.startsWith("merch.")) {
-    const real = realMerchId(id);
-    return real ? { kind: "wear", id: real } : { kind: "none" };
-  }
   const d = decorOf(id);
   if (d) return { kind: "decor", decor: d.kind, id: d.d.id };
   if (id.startsWith("desk."))
@@ -129,8 +114,6 @@ export function equipOf(id: string): Equip {
   const item = itemById(id);
   if (!item) return { kind: "none" };
   if (item.slot === "furniture") return { kind: "place", id };
-  if (item.slot === "petwear") return { kind: "petwear", index: item.index };
-  if (item.slot === "pet") return { kind: "pet", pet: item.index, variant: 0 };
   return { kind: "wear", id };
 }
 
@@ -142,12 +125,7 @@ export function lookWith(look: Look, eq: Equip, on = true): Look {
         ? withoutMerchTop({ ...look, outfit: eq.index })
         : { ...look, [eq.slot]: eq.index };
     case "pet":
-      return {
-        ...wearPet(look, eq.pet),
-        petVariant: eq.variant || (look.pet === eq.pet ? look.petVariant : 0),
-      };
-    case "petwear":
-      return { ...look, petwear: on ? eq.index : 0 };
+      return { ...look, pet: eq.pet, petVariant: eq.variant };
     case "wear": {
       const item = itemById(eq.id);
       return item ? withItem(item, look, on) : look;
@@ -165,8 +143,6 @@ export function wornIn(look: Look, id: string): boolean {
       return look[eq.slot] === eq.index;
     case "pet":
       return look.pet === eq.pet && look.petVariant === eq.variant;
-    case "petwear":
-      return look.petwear === eq.index;
     case "wear": {
       const item = itemById(eq.id);
       return !!item && isWorn(item, look);
@@ -176,35 +152,16 @@ export function wornIn(look: Look, id: string): boolean {
   }
 }
 
-export type FailReason =
-  "coins" | "level" | "owned" | "unowned" | "company" | "unavailable" | "slow" | "offline" | "other";
-
-export type Outcome = { ok: true; message?: string } | { ok: false; reason: FailReason; message: string };
+export type Outcome = { ok: true; message?: string } | { ok: false; message: string };
 
 export const done = (message?: string): Outcome => ({ ok: true, message });
-export const fail = (reason: FailReason, message: string): Outcome => ({ ok: false, reason, message });
+export const fail = (message: string) => ({ ok: false as const, message });
 
-const CODES: Record<string, FailReason> = {
-  too_poor: "coins",
-  owned: "owned",
-  not_owned: "unowned",
-  not_member: "company",
-  not_owner: "company",
-  not_found: "unavailable",
-  not_for_sale: "unavailable",
-  not_tradeable: "unavailable",
-  rate_limited: "slow",
-  invalid_look: "other",
-  invalid_decor: "other",
-};
-
-/** A failed server call as an outcome the panel can toast: the server's own words, sorted into a reason. */
-export function failOf(err: unknown): Outcome & { ok: false } {
-  const e = err as { code?: string; message?: string } | null;
+/** A failed server call as an outcome the panel can toast: the server's own words. */
+export function failOf(err: unknown): Outcome {
+  const e = err as { message?: string } | null;
 
   // Drops everything up to the first `: `, so an `Error: ` style prefix does not reach the toast.
   const message = e?.message?.replace(/^.*?: /, "") || "Something went wrong.";
-  const reason = (e?.code && CODES[e.code]) || "other";
-
-  return { ok: false, reason, message };
+  return fail(message);
 }

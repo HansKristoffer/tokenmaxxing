@@ -73,8 +73,6 @@ export interface ClothesMeta {
   level?: number;
   /** Raid loot: never sold, a boss drops it. */
   boss?: string;
-  /** Free from the start (the eight plain tees). */
-  free?: boolean;
 }
 
 export const metaOf = new Map<string, ClothesMeta>();
@@ -269,7 +267,7 @@ const slotRows = (slot: ClothesRow["slot"]) =>
 function freeOutfits(): ShopItem[] {
   return FREE_OUTFIT_NAMES.map((name, index) => {
     const id = `outfit.${index}`;
-    metaOf.set(id, { index, rarity: "common", free: true });
+    metaOf.set(id, { index, rarity: "common" });
     return { id, name, price: 0, group: "Outfits", preview: () => outfitPreview(index) };
   });
 }
@@ -280,7 +278,7 @@ export function merchItems(companies: readonly MerchCompany[]): ShopItem[] {
   return MERCH.map((piece, index) => {
     const company = companies[index % companies.length]!;
     const id = merchId(company.id, piece.kind);
-    metaOf.set(id, { index: piece.bit, rarity: "common" });
+    metaOf.set(id, { index: piece.bit, rarity: rarityOf(itemById(id)!) });
     return {
       id,
       name: `${company.name} ${piece.name.toLowerCase()}`,

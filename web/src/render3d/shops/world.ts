@@ -13,8 +13,9 @@ export interface ShopWorld {
   renderStyle(): { style: "classic" | "voxel"; pixelSize: number; night: boolean };
   /**
    * Enters the Office placement mode for the personal furniture piece `itemId` (a core item id, `furn.<ch>`),
-   * taking the player to their Office first if need be. The renderer ends it with a drop through the same call
-   * the Bag uses (`town.drop`). False when it has no placement mode (the caller then drops where the player stands).
+   * taking the player to their Office first if need be, or with `company` for a piece of the company's. The
+   * renderer ends it with a drop through the same call the Bag uses (`town.drop`). False when it cannot start: a
+   * company piece is put out from inside the building.
    */
   startPlacement(itemId: string, company?: boolean): boolean;
   /**
