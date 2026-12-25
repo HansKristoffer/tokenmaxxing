@@ -72,7 +72,6 @@ export const casePieces = (rows: readonly PieceRow[]): readonly CasePiece[] =>
   }));
 
 /** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
-// A catalog reads best one item a line.
 export const CASE_ITEMS = caseItems(CASE_BASE, [
   // Common
   ["hat", 0, "Straw kasa", "common", "Keeps the rain off the noodles."],

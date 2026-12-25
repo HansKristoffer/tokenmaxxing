@@ -5,6 +5,7 @@ import { NUSANTARA_BASE } from "../src/case-nusantara.ts";
 import { RAGNAROK_BASE } from "../src/case-ragnarok.ts";
 import { CASES, caseById, caseOfItem, NATMARKED_CASES, rollCase } from "../src/cases.ts";
 import { GUN_IDS } from "../src/fps/guns.ts";
+import { random } from "../src/games/random.ts";
 import { RARITIES } from "../src/rarity.ts";
 import { canDropIn, ITEMS, type Item, isTradeable, itemById } from "../src/shop.ts";
 import { SKINS, skinItem, skinName } from "../src/skins.ts";
@@ -20,14 +21,6 @@ const PACKS = [
 
 const tiers = (items: readonly Item[]) =>
   RARITIES.map((r) => items.filter((i) => (i.rarity ?? "common") === r).length);
-
-/** A small seeded generator, so the roll test is repeatable. */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 
 test("the cases, in shelf order", () => {
   expect(CASES.map((c) => c.id)).toEqual([...PACKS.map((p) => p.id), "ship-it"]);
@@ -96,7 +89,7 @@ describe.each([...PACKS])("the $id case", ({ id, base, keyPrice, shop, chars }) 
   });
 
   test("a roll gives only its own items, reaches every one, and each belongs to this case alone", () => {
-    const rand = seeded(11);
+    const rand = random(11);
     const seen = new Set<string>();
     for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
     expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());
@@ -138,7 +131,7 @@ describe("the ship-it case", () => {
   });
 
   test("a roll gives only skins, reaches every one, and each belongs to this case alone", () => {
-    const rand = seeded(11);
+    const rand = random(11);
     const seen = new Set<string>();
     for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
     expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());

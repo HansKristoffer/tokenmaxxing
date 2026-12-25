@@ -15,6 +15,7 @@ import {
   type Lot,
   lanesOf,
   MEADOW,
+  SIDES,
   SQUARE,
   siteLot,
   speck,
@@ -64,13 +65,6 @@ const CORE = [
   ',......."::.......".',
   ',........::.".......',
 ];
-
-const SIDES = [
-  [1, 0],
-  [-1, 0],
-  [0, 1],
-  [0, -1],
-] as const;
 
 /** Grass kept round the outermost building or lane, before the ring of trees. */
 const HEM = 2;

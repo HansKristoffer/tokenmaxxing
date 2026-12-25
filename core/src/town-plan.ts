@@ -10,6 +10,7 @@
  *
  * Pure geometry: `maps.ts` turns it into tiles.
  */
+import { random } from "./games/random.ts";
 import { SHOP_IDS, type ShopId } from "./shoprooms.ts";
 
 /** Which way a building looks. Only these two: both fronts show from where the camera first stands. */
@@ -94,17 +95,6 @@ export function drift(x: number, y: number, k: number): number {
   return top * (1 - b) + low * b;
 }
 
-/** A run of numbers in 0..1 from a seed (mulberry32). */
-function dice(seed: number): () => number {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const doorIn = (x: number, y: number, w: number, h: number, front: Front): [number, number] =>
   front === "down" ? [x + Math.floor(w / 2), y + h - 1] : [x + w - 1, y + Math.floor(h / 2)];
 
@@ -128,7 +118,7 @@ export function doorstep(
     : { out: [x + 1, y], left: [x + 1, y + 1], right: [x + 1, y - 1] };
 }
 
-const SIDES = [
+export const SIDES = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -174,11 +164,8 @@ class Plan {
     for (let i = 0; i + 1 < TRAIL.length; i++) this.walk(TRAIL[i]!, (x, y) => this.is(TRAIL[i + 1]!, x, y));
     for (const id of FIXED) {
       const [w, h] = FIXED_SIZE[id === "julemarked" ? "julemarked" : "shop"];
-      const rnd = dice(SEED * 7919 + FIXED.indexOf(id) * 104729 + 1);
-      this.fixed.set(
-        id,
-        this.build(() => [w, h, "down"], rnd),
-      );
+      const rnd = random(SEED * 7919 + FIXED.indexOf(id) * 104729 + 1);
+      this.fixed.set(id, this.build(w, h, "down", rnd));
     }
     this.lanesAtFixed = this.laneTiles.length;
   }
@@ -198,18 +185,16 @@ class Plan {
   grow(n: number): void {
     while (this.companies.length < n) {
       const k = this.companies.length;
-      const rnd = dice(SEED * 15485863 + k * 32452843 + 5);
+      const rnd = random(SEED * 15485863 + k * 32452843 + 5);
       const front: Front = rnd() < 0.5 ? "right" : "down";
-      const size: [number, number, Front] =
-        front === "down" ? [PLOT_W, PLOT_H, front] : [PLOT_H, PLOT_W, front];
-      this.companies.push(this.build(() => size, rnd));
+      const [w, h] = front === "down" ? [PLOT_W, PLOT_H] : [PLOT_H, PLOT_W];
+      this.companies.push(this.build(w, h, front, rnd));
       this.lanes.push(this.laneTiles.length);
     }
   }
 
   /** Finds a building its ground, stands it there and treads its lanes. */
-  private build(size: () => readonly [number, number, Front], rnd: () => number): Lot {
-    const [w, h, front] = size();
+  private build(w: number, h: number, front: Front, rnd: () => number): Lot {
     const lot = this.place(w, h, front, rnd);
     for (let y = lot.y; y < lot.y + h; y++)
       for (let x = lot.x; x < lot.x + w; x++) this.ground[at(x, y)] = BUILT;
@@ -280,8 +265,8 @@ class Plan {
     return cost;
   }
 
-  /** Treads the easiest way from `from` to the first tile `to` says yes to. Returns whether there was one. */
-  private walk(from: readonly [number, number], to: (x: number, y: number) => boolean): boolean {
+  /** Treads the easiest way from `from` to the first tile `to` says yes to, if there is one. */
+  private walk(from: readonly [number, number], to: (x: number, y: number) => boolean): void {
     const [sx, sy] = from;
     const cost = new Map<number, number>([[at(sx, sy), 0]]);
     const prev = new Map<number, number>();
@@ -297,9 +282,9 @@ class Plan {
         const way: number[] = [];
         for (let k: number | undefined = i; k !== undefined; k = prev.get(k)) way.push(k);
         for (const k of way.reverse()) this.tread((k % SPAN) - MID, Math.floor(k / SPAN) - MID);
-        return true;
+        return;
       }
-      if (done.size > 9000) return false;
+      if (done.size > 9000) return;
       const here = cost.get(i)!;
       for (const [dx, dy] of SIDES) {
         const n = at(x + dx, y + dy);
@@ -311,7 +296,6 @@ class Plan {
         }
       }
     }
-    return false;
   }
 
   /**

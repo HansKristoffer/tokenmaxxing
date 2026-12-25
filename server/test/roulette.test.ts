@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { random } from "@tokenmaxxing/core/games/random.ts";
 import { PAYS } from "@tokenmaxxing/core/roulette.ts";
 import { UserError } from "rivetkit";
 import { wallet } from "../src/town/coins.ts";
@@ -43,14 +44,6 @@ const rejects = async (p: Promise<unknown>, code: string) => {
   expect(e).toBeInstanceOf(UserError);
   expect((e as UserError).code).toBe(code);
 };
-/** A seeded random number generator (mulberry32), so the long run below gives the same numbers every time. */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
 describe("roulette rounds", () => {
   test("two players, one pocket: each is paid by their own bets", async () => {
     const sql = await setup({ 7: 500, 8: 500 });
@@ -149,7 +142,7 @@ describe("roulette rounds", () => {
 
   test("100 on red over many rounds returns about 36/37", async () => {
     const sql = await setup({ 7: 1_000_000 });
-    const rand = seeded(12345);
+    const rand = random(12345);
     const n = 1500;
     for (let i = 1; i <= n; i++) {
       await rouletteBet(sql, 7, i, [{ on: "red", stake: 100 }], now);

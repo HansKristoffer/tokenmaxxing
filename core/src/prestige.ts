@@ -91,7 +91,6 @@ export const PRESTIGE_TRACKS: readonly PrestigeTrack[] = [
   },
 ];
 
-// A catalog reads best one item a line.
 const NAMES: readonly [hat: string, outfit: string, back: string, aura: string][] = [
   ["Ascendant visor", "Ascendant robes", "Runic cape", "Ascending sparks"],
   ["Starfield crown", "Nebula suit", "Orbital backpack", "Orbiting token sigil"],

@@ -18,7 +18,6 @@ export const LUCKY_CASTS = 25;
 export const TREASURE_TIERS: Partial<Record<Rarity, number>> = { rare: 0.6, epic: 0.3, legendary: 0.1 };
 
 /** The ids are in bags: `core/test/item-ids.test.ts` pins them. */
-// A catalog reads best one item a line.
 export const FISHING_ITEMS = caseItems(FISHING_BASE, [
   ["hat", 0, "Lucky lure hat", "rare", "Seven lures in the band. Not one has ever caught a thing."],
   ["held", 0, "Golden rod", "rare", "Never needs bait. Mostly needs polishing."],

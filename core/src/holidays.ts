@@ -55,7 +55,6 @@ export function firstWeekday(year: number, month: number, weekday: number): numb
   return 1 + ((weekday - first + 7) % 7);
 }
 
-// A calendar reads best one day to a line.
 export const HOLIDAYS: Record<HolidayId, Holiday> = {
   /** Seven weeks before Easter Sunday. */
   fastelavn: { name: "Fastelavn", emoji: "🎭", date: (y) => shift(y, easter(y), -49) },
