@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { JULEMARKED_BASE } from "../src/case-julemarked.ts";
-import { caseOfItem } from "../src/cases.ts";
+import { CASES } from "../src/cases.ts";
 import { HOME_PIECES, JULEPYNT_PIECES, SHOP_HOME_PIECES } from "../src/home.ts";
 import { STALL_CHAR, STALLS } from "../src/julemarked.ts";
 import {
@@ -57,7 +57,7 @@ describe("the Julemarked's coin stalls", () => {
       expect(i.level).toBeUndefined();
       expect(i.earned).toBeUndefined();
       expect(i.stall).toBe(stallOfItem(id)!);
-      expect(caseOfItem(id)).toBeUndefined();
+      expect(CASES.some((d) => d.items.some((i) => i.id === id))).toBe(false);
     }
   });
 

@@ -68,10 +68,6 @@ export const COSTUMES: readonly Costume[] = [
   costume(71, "Ikat kepala merah putih", 220, "agustusan", "A red-and-white headband for the lomba. Merdeka!"),
 ];
 
-/** The costume a look index stands for in a slot, if it is one. */
-export const costumeAt = (slot: string, index: number): Costume | undefined =>
-  index >= COSTUME_BASE ? COSTUMES.find((c) => c.slot === slot && c.index === index) : undefined;
-
 /** Whether the shop sells `item` at `ms`: always, unless it's a costume out of its season. */
 export const onSale = (item: Pick<Item, "holiday">, ms: number): boolean =>
   !item.holiday || near(item.holiday, ms, ON_SALE.before, ON_SALE.after);

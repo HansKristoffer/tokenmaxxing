@@ -27,6 +27,17 @@ export function shuffle<T>(list: readonly T[], rand: () => number): T[] {
   return out;
 }
 
+/** An index into `weights`, drawn with one `rand()` in proportion to them; they need not add up to 1. */
+export function weightedIndex(weights: readonly number[], rand: () => number): number {
+  let roll = rand() * weights.reduce((a, b) => a + b, 0);
+  const at = weights.findIndex((w) => {
+    roll -= w;
+    return roll < 0;
+  });
+  // Rounding can leave the roll past them all; the last one with any weight takes it.
+  return at < 0 ? weights.findLastIndex((w) => w > 0) : at;
+}
+
 /** Deterministic noise in [0, 1) from three integers. */
 export function noise(x: number, y: number, seed = 0): number {
   let h = Math.imul(x * 374761393 + y * 668265263 + seed * 2147483647, 1274126177);

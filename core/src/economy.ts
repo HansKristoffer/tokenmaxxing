@@ -153,22 +153,8 @@ export function streakBonus(days: readonly string[], coinsOf: (day: string) => n
 }
 
 /** The multiplier the next active day would have, going on from yesterday: for the HUD. */
-export function streakNow(days: readonly string[], today: string): number {
-  const all = streakMultipliers(days);
-  const onToday = all.get(today);
-  if (onToday !== undefined) return onToday;
-
-  const last = [...all.keys()].sort().at(-1);
-  if (!last) return 1;
-
-  // Today isn't active yet: what today would be worth, one step on from the last active day's run.
-  const lastMultiplier = all.get(last)!;
-  const steps = Math.min((lastMultiplier - 1) / STREAK_STEP + 1, STREAK_STEPS);
-
-  // A missed day since the last active one resets the run, so today starts again at one step.
-  const runBroken = between(last, today) > 1;
-  return 1 + STREAK_STEP * (runBroken ? 0 : steps);
-}
+export const streakNow = (days: readonly string[], today: string): number =>
+  streakMultipliers([...days, today]).get(today)!;
 
 // MARK: The new-model launch bonus
 

@@ -3,7 +3,7 @@ import { CASE_BASE } from "../src/case.ts";
 import { JULEMARKED_BASE } from "../src/case-julemarked.ts";
 import { NUSANTARA_BASE } from "../src/case-nusantara.ts";
 import { RAGNAROK_BASE } from "../src/case-ragnarok.ts";
-import { CASES, caseById, caseOfItem, NATMARKED_CASES, rollCase } from "../src/cases.ts";
+import { CASES, caseById, NATMARKED_CASES, rollCase } from "../src/cases.ts";
 import { GUN_IDS } from "../src/fps/guns.ts";
 import { random } from "../src/games/random.ts";
 import { RARITIES } from "../src/rarity.ts";
@@ -93,7 +93,7 @@ describe.each([...PACKS])("the $id case", ({ id, base, keyPrice, shop, chars }) 
     const seen = new Set<string>();
     for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
     expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());
-    for (const i of def.items) expect(caseOfItem(i.id)).toBe(def);
+    for (const i of def.items) expect(CASES.filter((d) => d.items.some((x) => x.id === i.id))).toEqual([def]);
   });
 });
 
@@ -135,6 +135,6 @@ describe("the ship-it case", () => {
     const seen = new Set<string>();
     for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
     expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());
-    for (const i of def.items) expect(caseOfItem(i.id)).toBe(def);
+    for (const i of def.items) expect(CASES.filter((d) => d.items.some((x) => x.id === i.id))).toEqual([def]);
   });
 });

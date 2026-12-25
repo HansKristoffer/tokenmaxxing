@@ -52,7 +52,7 @@ export const calendarOn = (ms: number): boolean => doorOn(ms) !== null;
 // MARK: Julefrokost
 
 /** Friday and Saturday evenings in December up to Christmas, from this hour to midnight. */
-const JULEFROKOST = { from: 18, until: 24 } as const;
+const JULEFROKOST_FROM = 18;
 
 /** What the tap serves at a julefrokost: one dish an evening, by the date. */
 export const JULEFROKOST_MENU = [
@@ -69,7 +69,7 @@ export function julefrokostOn(ms: number): boolean {
   const { m, d, weekday, hour } = worldWall(ms);
   const beforeChristmas = m === 12 && d < 24;
   const fridayOrSaturday = weekday === 5 || weekday === 6;
-  return beforeChristmas && fridayOrSaturday && hour >= JULEFROKOST.from;
+  return beforeChristmas && fridayOrSaturday && hour >= JULEFROKOST_FROM;
 }
 
 /** Tonight's dish: the menu walked by the day of the month. */

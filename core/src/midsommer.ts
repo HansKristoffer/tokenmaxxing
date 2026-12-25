@@ -19,7 +19,6 @@ import { SHOPS } from "./shoprooms.ts";
 export const BALTALER_TILE = { x: 5, y: 6 } as const;
 
 export const BALTALER: FestiveNpc = {
-  id: "baltaler",
   name: "Birgit the båltaler",
   x: BALTALER_TILE.x,
   y: BALTALER_TILE.y,
@@ -72,15 +71,13 @@ const grassy = (map: GameMap, x: number, y: number): boolean => {
 };
 
 /** Flag poles standing on grass in `map` (all of them; `flagCount` says how many show). */
-export const flagSpots = (map: GameMap): [number, number][] =>
-  FLAGS.filter(([x, y]) => grassy(map, x, y)).map(([x, y]) => [x, y]);
+export const flagSpots = (map: GameMap): [number, number][] => FLAGS.filter(([x, y]) => grassy(map, x, y));
 
 /** Blankets whose two tiles are both grass (left tile). */
 export const blanketSpots = (map: GameMap): [number, number][] =>
-  BLANKETS.filter(([x, y]) => grassy(map, x, y) && grassy(map, x + 1, y)).map(([x, y]) => [x, y]);
+  BLANKETS.filter(([x, y]) => grassy(map, x, y) && grassy(map, x + 1, y));
 
-export const wreathDoors = (map: GameMap): [number, number][] =>
-  FESTIVE_DOORS.flatMap((ch) => map.find(ch).map(([x, y]): [number, number] => [x, y]));
+export const wreathDoors = (map: GameMap): [number, number][] => FESTIVE_DOORS.flatMap((ch) => map.find(ch));
 
 /** The corners of the lawn where the glow-worms drift: the grass by the pond and the bonfire, in tiles. */
 export const WORM_LAWN = { x0: 1, y0: 1, x1: 13, y1: 7 } as const;

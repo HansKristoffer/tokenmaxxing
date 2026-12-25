@@ -12,7 +12,7 @@ const keeper = (
   id: ShopId,
   botId: number,
   facing: Facing,
-  def: Pick<BotDef, "look" | "bio" | "lines" | "every">,
+  def: Pick<BotDef, "look" | "bio" | "lines">,
 ): BotDef => ({
   id: botId,
   name: SHOPS[id].keeperName,
@@ -20,6 +20,7 @@ const keeper = (
   home: { room: SHOP_ROOM[id], x: SHOPS[id].keeper[0], y: SHOPS[id].keeper[1], facing },
   still: true,
   followChance: 0,
+  every: [40_000, 120_000],
   ...def,
 });
 
@@ -37,7 +38,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "Hygge is a lamp, a blanket and no notifications.",
       "Do you need a bookshelf? Everyone needs a bookshelf.",
     ],
-    every: [40_000, 120_000],
   }),
   keeper("clothes", -6, "down", {
     look: lookWith({ style: 2, skin: 2, hair: 5, outfit: 12, glasses: 2 }),
@@ -52,7 +52,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "Layers are a lifestyle. Also a fine way to hide a hoodie.",
       "Fits perfectly? Then it's the wrong size. Go one up.",
     ],
-    every: [40_000, 120_000],
   }),
   keeper("barber", -7, "down", {
     look: lookWith({ style: 0, skin: 1, hair: 5, outfit: 3, held: 1 }),
@@ -67,7 +66,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "Mind the chair. It spins. Everybody spins it.",
       "Beards are a work in progress. Like every codebase.",
     ],
-    every: [40_000, 120_000],
   }),
   keeper("pets", -8, "down", {
     look: lookWith({ style: 3, skin: 3, hair: 4, outfit: 9 }),
@@ -82,7 +80,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "If one of them naps on your keyboard, that is a promotion.",
       "Fresh water in every pen. Good habits start early.",
     ],
-    every: [40_000, 120_000],
   }),
   keeper("natmarked", -9, "down", {
     look: lookWith({ style: 1, skin: 2, hair: 3, outfit: 14, glasses: 0 }),
@@ -97,7 +94,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "Hats, pets, lanterns. The market never tells you in advance.",
       "Take your time. The night is long, and the stalls are not going anywhere.",
     ],
-    every: [40_000, 120_000],
   }),
   keeper("market", -10, "down", {
     look: lookWith({ style: 2, skin: 1, hair: 5, outfit: 9, glasses: 0 }),
@@ -112,7 +108,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "Cases are first come, first served. A sold one is free again at once.",
       "I only keep the keys. The hall belongs to whoever has something to show.",
     ],
-    every: [40_000, 120_000],
   }),
   keeper("guns", -11, "down", {
     look: lookWith({ style: 3, skin: 0, hair: 4, outfit: 1000, hat: 1000, glasses: 0 }),
@@ -127,7 +122,6 @@ export const SHOPKEEPERS: BotDef[] = [
       "The pistol is free. So is the advice: aim for the head.",
       "The circle has never once waited for anybody.",
     ],
-    every: [40_000, 120_000],
   }),
 ];
 

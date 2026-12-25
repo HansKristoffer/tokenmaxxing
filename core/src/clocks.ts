@@ -16,8 +16,6 @@ export const CLOCKS = [
   { id: "cph", city: "Copenhagen", short: "CPH", tz: WORLD_TZ },
 ] as const;
 
-export type Clock = (typeof CLOCKS)[number];
-
 const SF = CLOCKS[0];
 
 /** SF's working hours (minutes since midnight there), Monday to Friday: when launches tend to land. */

@@ -62,11 +62,8 @@ export interface CollectOptions extends Omit<ExtractOptions, "enabled"> {
 const extracted = (enabled: ReadonlySet<Source>): Set<Extracted> =>
   new Set(
     [...enabled].flatMap((s): Extracted[] => {
-      // Cursor's dashboard covers both its own usage and Grok Bot's.
       if (s === "cursor_local") return ["cursor_api", "grok_bot"];
-      // Router histories are explicit imports only. GitHub and Capy are collected below.
-      if (s === "omniroute" || s === "9router") return [];
-      if (s === "github" || s === "capy") return [];
+      if (s === "omniroute" || s === "9router" || s === "github" || s === "capy") return [];
       return [s];
     }),
   );
