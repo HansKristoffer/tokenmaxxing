@@ -5,7 +5,9 @@
  */
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
+import { disposeObject } from "../engine/dispose.ts";
 import { Pipeline } from "../engine/pipeline.ts";
+import { type Tick, withTicks } from "../kit/kit.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
 import type { ShopBackend } from "./gameBackend.ts";
 import { failOf, type Outcome } from "./purchase.ts";
@@ -96,12 +98,15 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
   let centreY = 0.5;
   let current: { shop: ShopId; item: ShopItem } | null = null;
   let raf = 0;
+  /** What moves the model on show, dropped with it. */
+  let previewTicks: Tick[] = [];
 
   const frame = () => {
     raf = 0;
     if (el.hidden || el.classList.contains("cx-collapsed") || !pipe) return;
     const t = performance.now() / 1000;
     spin.rotation.y = t * 0.7;
+    for (const tick of previewTicks) tick(t);
 
     const { style, pixelSize, night } = hooks.renderStyle();
     pipe.style = style;
@@ -137,9 +142,18 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
   };
   new MutationObserver(kick).observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
 
+  const clearPreview = () => {
+    previewTicks = [];
+    for (const c of [...spin.children]) {
+      spin.remove(c);
+      disposeObject(c);
+    }
+  };
+
   const setPreview = (item: ShopItem) => {
-    for (const c of [...spin.children]) spin.remove(c);
-    const model = item.preview();
+    clearPreview();
+    const { value: model, ticks } = withTicks(item.preview);
+    previewTicks = ticks;
     // Stand it on the spin axis so it turns in place.
     const pivot = new THREE.Group();
     pivot.add(model);
@@ -258,6 +272,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     close() {
       el.hidden = true;
       current = null;
+      clearPreview();
       hooks.previewLook(null);
     },
     get isOpen() {
@@ -268,7 +283,10 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       cancelAnimationFrame(raf);
       hooks.previewLook(null);
       for (const n of [styleEl, toastEl, tipEl, el]) n.remove();
-      pipe?.renderer.dispose();
+      clearPreview();
+      // Give the GPU context back now, as the world's renderer does: browsers allow only a handful at once.
+      pipe?.dispose();
+      pipe?.renderer.forceContextLoss();
     },
     toast,
     tip(text, x = 0, y = 0) {
