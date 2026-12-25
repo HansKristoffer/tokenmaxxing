@@ -52,13 +52,15 @@ jobs:
           git commit -am "chore: credit changelog authors"
           git push
 
-  # The desktop app: a universal build, signed, notarized, and its updater archive signed; the
-  # .dmg, .app.tar.gz, .sig and latest.json go on this release, where installed apps look for updates.
-  app:
+  # The desktop app's two halves, Apple Silicon and Intel, each compiled on a Mac of its own.
+  app-binary:
     needs: release-please
     if: needs.release-please.outputs.created == 'true'
     runs-on: macos-15
     timeout-minutes: 90
+    strategy:
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -66,11 +68,41 @@ jobs:
           bun-version-file: package.json
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: ${{ matrix.target }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: app/desktop/src-tauri
+          key: ${{ matrix.target }}
       - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bunx tauri build --no-bundle --target ${{ matrix.target }}
+        working-directory: app/desktop
+        env:
+          TOKENMAXXING_SERVER_URL: ${{ vars.TOKENMAXXING_SERVER_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ matrix.target }}
+          path: app/desktop/src-tauri/target/${{ matrix.target }}/release/tokenmaxxing
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 1
+
+  # Joined into a universal app, signed, notarized, and its updater archive signed; the .dmg, .app.tar.gz,
+  # .sig and latest.json go on this release, where installed apps look for updates.
+  app:
+    needs: [release-please, app-binary]
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: dist/app
+      - run: bash app/desktop/scripts/universal.sh dist/app
       # tauri-action merges into an existing latest.json and keeps its darwin signatures, so a rerun would
       # replace the update archive but leave the old run's signature on it: start this release's afresh.
       - name: Drop latest.json from a previous run
@@ -84,7 +116,6 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TOKENMAXXING_SERVER_URL: ${{ vars.TOKENMAXXING_SERVER_URL }}
           APPLE_CERTIFICATE: ${{ secrets.MACOS_CERT_P12 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
           APPLE_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
@@ -96,7 +127,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: app/desktop
-          tauriScript: bunx tauri
+          # Runs `tauri bundle` where the action asks for `tauri build`: the app is compiled already.
+          tauriScript: bash scripts/bundle.sh
           tagName: ${{ needs.release-please.outputs.tag }}
           includeUpdaterJson: true
           args: --target universal-apple-darwin
