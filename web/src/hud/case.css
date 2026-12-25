@@ -371,9 +371,6 @@
   font-size: 22px;
   padding: 18px 0 6px;
 }
-.cs-group li.mystery .cs-name {
-  white-space: normal;
-}
 .cs-group li.got {
   box-shadow: 0 0 10px var(--r);
 }
@@ -565,6 +562,7 @@
   grid-area: pic;
 }
 .cshop-items li.mystery {
+  grid-template-areas: "pic slot odds";
   background: radial-gradient(circle at 24px 50%, #6b4a12, #2b2210 70%);
 }
 .cshop-items li.mystery .cs-q {
@@ -623,7 +621,6 @@
 }
 
 .cs-box-wrap,
-.cshop-art-wrap,
 .cs-raven-wrap {
   display: contents;
 }
@@ -746,9 +743,6 @@
   gap: 16px;
   margin-bottom: 18px;
 }
-.cshop-board-heading h3 {
-  margin: 0 0 6px;
-}
 .cshop-board-heading p {
   margin: 0;
 }
@@ -761,11 +755,6 @@
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
-.cshop-board-table caption {
-  caption-side: bottom;
-  text-align: left;
-  padding-top: 12px;
-}
 .cshop-board-table th,
 .cshop-board-table td {
   padding: 12px 10px;
@@ -776,10 +765,6 @@
 .cshop-board-table thead th {
   vertical-align: bottom;
   white-space: nowrap;
-}
-.cshop-board-table thead th span {
-  display: block;
-  font-weight: normal;
 }
 .cshop-board-table th:nth-child(2) {
   text-align: left;

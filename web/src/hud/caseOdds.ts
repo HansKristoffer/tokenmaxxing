@@ -11,8 +11,7 @@ import { skinAt, skinOn } from "@tokenmaxxing/core/skins.ts";
 /** The chance of landing in each tier: a tier with no items hands its chance on as `rollCase` does (`landingTier`). */
 export function tierChances(def: CaseDef): Record<Rarity, number> {
   const out = Object.fromEntries(RARITIES.map((r) => [r, 0])) as Record<Rarity, number>;
-  // With every odd at zero the total is 1 rather than 0, so the chances come out 0 and not NaN.
-  const total = RARITIES.reduce((a, r) => a + def.odds[r], 0) || 1;
+  const total = RARITIES.reduce((a, r) => a + def.odds[r], 0);
   RARITIES.forEach((r, at) => {
     const rarity = RARITIES[landingTier(def, at)];
     if (rarity !== undefined) out[rarity] += def.odds[r] / total;

@@ -2,8 +2,8 @@ import { type CaseDef, MAX_OPEN, tierOf } from "@tokenmaxxing/core/cases.ts";
 import { RARITIES, RARITY_COLOR, type Rarity } from "@tokenmaxxing/core/rarity.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { caseBoxSprite } from "../art/case-box.ts";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { CASE_BOX_SIZE, caseBoxSprite } from "../art/case-box.ts";
 import { nissePointer } from "../art/case-julemarked-box.ts";
 import { ravenPointer } from "../art/case-ragnarok-box.ts";
 import { errorText } from "../errors.ts";
@@ -15,15 +15,17 @@ import { coins } from "./format.ts";
 import { ItemImage } from "./Shop.tsx";
 import { Modal, Pixels } from "./ui.tsx";
 
-/** What a case looks like on its opening screen: the emoji in its title, and the strip's own colours (case.css, `data-case`). */
-const THEME: Record<string, { emoji: string }> = {
-  "night-market": { emoji: "🏮" },
-  nusantara: { emoji: "⛵" },
-  "ragnarok-eve": { emoji: "❄️" },
-  julemarked: { emoji: "🎄" },
-  "ship-it": { emoji: "🎯" },
+/** The emoji in the opening screen's title, by case. */
+const EMOJI: Record<string, string> = {
+  "night-market": "🏮",
+  nusantara: "⛵",
+  "ragnarok-eve": "❄️",
+  julemarked: "🎄",
+  "ship-it": "🎯",
 };
-const themeOf = (def: CaseDef) => THEME[def.id] ?? THEME["night-market"]!;
+
+/** On the legendary slot of a case's contents, which names no item. */
+export const MYSTERY_HINT = "Something rarer than the rest. You find out when you open it.";
 
 const pickFrom = (list: readonly Item[]): Item => list[Math.floor(Math.random() * list.length)]!;
 
@@ -85,15 +87,27 @@ const speedClass = (pxPerSecond: number): string => {
   return "slow";
 };
 
-/** The case drawn from its pixel art: lid down, then lid up while it opens (`art/case-box.ts`). */
-function CaseArt({ opening, caseId }: { opening: boolean; caseId: string }) {
+/** A case drawn from its pixel art (`art/case-box.ts`) at `scale`×: lid down, or up while it is `open`. */
+export function CaseArt({
+  caseId,
+  scale,
+  open = false,
+  className,
+}: {
+  caseId: string;
+  scale: number;
+  open?: boolean;
+  className: string;
+}) {
+  const kind = open ? "open" : "closed";
+  const { w, h } = CASE_BOX_SIZE[kind];
   return (
     <span aria-hidden="true" className="cs-box-wrap">
       <Pixels
-        sprite={caseBoxSprite(opening ? "open" : "closed", 0, caseId)}
-        width={72}
-        height={84}
-        className="cs-box-art"
+        sprite={caseBoxSprite(kind, 0, caseId)}
+        width={w * scale}
+        height={h * scale}
+        className={className}
       />
     </span>
   );
@@ -106,7 +120,7 @@ function Tile({ item, won }: { item: Item; won?: boolean }) {
   return (
     <li
       className={`cs-tile${mystery ? " mystery" : ""}${won ? " won" : ""}`}
-      style={{ "--r": RARITY_COLOR[mystery ? "legendary" : rarity] } as CSSProperties}
+      style={{ "--r": RARITY_COLOR[rarity] } as CSSProperties}
     >
       {mystery ? (
         <>
@@ -132,6 +146,14 @@ const LOOK = defaultLook(1);
 const BELL_RISE = { rare: 0, epic: 1, legendary: 2 } as const;
 
 type Phase = "idle" | "waiting" | "spinning" | "reveal";
+
+/** The strip's tick as a tile passes the marker. */
+function tick(): void {
+  if (hud.get().jukeSettings.muted) return;
+  const c = audio();
+  if (c.state !== "running") return;
+  tone(c, c.currentTime, 0.04, 1500 + Math.random() * 80, "square", 0.25);
+}
 
 /** A rarity's place on the ladder: common is 0, legendary the last. */
 const rankOf = (r: Rarity): number => RARITIES.indexOf(r);
@@ -165,7 +187,7 @@ export function CaseOpening({
   const pool = def.items;
   const keyPrice = def.keyPrice;
   const filler = useMemo(() => fillerOf(pool, def.odds), [pool, def]);
-  const chances = useMemo(() => new Map(itemChances(def).map((c) => [c.item.id, c.chance])), [def]);
+  const chances = new Map(itemChances(def).map((c) => [c.item.id, c.chance]));
   const wallet = useHud((s) => s.wallet);
   const [phase, setPhase] = useState<Phase>("idle");
   const [count, setCount] = useState(1);
@@ -187,17 +209,7 @@ export function CaseOpening({
     () => Array.from({ length: MAX_OPEN }, () => Array.from({ length: 12 }, filler)),
     [filler],
   );
-  const byRarity = useMemo(
-    () => [...RARITIES].reverse().map((r) => ({ r, items: pool.filter((i) => tierOf(i) === r) })),
-    [pool],
-  );
-
-  const tick = useCallback(() => {
-    if (hud.get().jukeSettings.muted) return;
-    const c = audio();
-    if (!c || c.state !== "running") return;
-    tone(c, c.currentTime, 0.04, 1500 + Math.random() * 80, "square", 0.25);
-  }, []);
+  const byRarity = [...RARITIES].reverse().map((r) => ({ r, items: pool.filter((i) => tierOf(i) === r) }));
 
   // Runs the animation once the strips for `runs` are on screen: one frame loop for every reel, each with its own
   // landing spot and (with several) a little later than the one above. Only the top reel ticks.
@@ -246,7 +258,7 @@ export function CaseOpening({
     };
     raf.current = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf.current);
-  }, [phase, runs, tick]);
+  }, [phase, runs]);
 
   const affordable = (n: number) => !wallet || wallet.balance >= keyPrice * n;
 
@@ -287,7 +299,7 @@ export function CaseOpening({
     if (!bellFor || bellFor === "common" || bellFor === "uncommon") return;
     if (hud.get().jukeSettings.muted) return;
     const c = audio();
-    if (!c || c.state !== "running") return;
+    if (c.state !== "running") return;
 
     const up = BELL_RISE[bellFor];
     // E5, G5 and B5: a major triad, each bell rung in turn.
@@ -299,9 +311,9 @@ export function CaseOpening({
   }, [bellFor]);
 
   return (
-    <Modal title={`${themeOf(def).emoji} ${def.name}`} wide="xl">
+    <Modal title={`${EMOJI[def.id] ?? EMOJI["night-market"]} ${def.name}`} wide="xl">
       <div className="cs-top">
-        <CaseArt opening={busy} caseId={def.id} />
+        <CaseArt caseId={def.id} scale={3} open={busy} className="cs-box-art" />
         <div className="cs-info">
           <p>A key opens it. Everything inside is cosmetic, tradeable and found nowhere else.</p>
           {wallet && (
@@ -392,11 +404,10 @@ export function CaseOpening({
               {r === "legendary" ? (
                 // Like a CS knife: it says there is one in here, never which. You see it when you win it.
                 <li
-                  title="Something rarer than the rest. You find out when you open it."
+                  title={MYSTERY_HINT}
                   className={`mystery${wins.some((w) => tierOf(w) === "legendary") ? " got" : ""}`}
                 >
                   <span className="cs-q">???</span>
-                  <span className="cs-name">Legendary Item!</span>
                   <span className="cs-slot">
                     {percent(items.reduce((a, it) => a + (chances.get(it.id) ?? 0), 0))}
                   </span>
