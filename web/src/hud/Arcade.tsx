@@ -562,9 +562,14 @@ export function NewTable({
   );
 }
 
-/** "ada invites you to …" with Accept, Decline, or a counter offer. */
+/** The invite to answer now. Each table's starts afresh: no counter offer or error left from the one before. */
 export function InviteToast() {
   const invite = useHud((s) => s.inviteTable);
+  return invite === null ? null : <Invite key={invite} invite={invite} />;
+}
+
+/** "ada invites you to …" with Accept, Decline, or a counter offer. */
+function Invite({ invite }: { invite: number }) {
   const lobby = useHud((s) => s.lobby);
   const me = useHud((s) => s.me?.userId);
   const [counter, setCounter] = useState<number | null>(null);
@@ -572,7 +577,7 @@ export function InviteToast() {
   const table = lobby?.tables.find((t) => t.id === invite);
   const mine = table?.invited.find((i) => i.userId === me);
   useTicker(1000, mine !== undefined);
-  if (invite === null || !table || !mine) return null;
+  if (!table || !mine) return null;
   const host = table.seated.find((s) => s.userId === table.host)?.name ?? "Someone";
   const left = secondsUntil(mine.expiresAt, Date.now());
   const done = (fn: () => Promise<unknown>) =>

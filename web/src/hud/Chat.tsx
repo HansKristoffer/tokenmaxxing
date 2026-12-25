@@ -248,7 +248,7 @@ export const Chat = memo(function Chat({ match = false }: { match?: boolean }) {
             <span className="plaque">{roomName(room)}</span>
           )}
           <span className="box-tags">
-            {!inGame && <WhosHere count={here} />}
+            {!inGame && <WhosHere key={room} count={here} />}
             <button
               type="button"
               className="chat-fold"

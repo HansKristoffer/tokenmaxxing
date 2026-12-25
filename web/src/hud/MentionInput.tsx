@@ -13,8 +13,20 @@ function useSuggestions(query: string | null, myName: string | undefined): strin
     setRemote([]);
     if (!query) return;
     // The search waits for a 150 ms pause in typing, so it runs once per pause rather than per keystroke.
-    const id = setTimeout(() => void town.searchNames(query).then(setRemote, () => {}), 150);
-    return () => clearTimeout(id);
+    // An answer for text typed over since is dropped.
+    let live = true;
+    const id = setTimeout(
+      () =>
+        void town.searchNames(query).then(
+          (names) => live && setRemote(names),
+          () => {},
+        ),
+      150,
+    );
+    return () => {
+      live = false;
+      clearTimeout(id);
+    };
   }, [query]);
   if (query === null) return [];
 
