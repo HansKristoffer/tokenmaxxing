@@ -7,6 +7,7 @@
 
 import { pokerChairs, pokerTable, rouletteSpots } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
+import { CABINET_GAMES } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
@@ -64,7 +65,6 @@ const flick = (t: number, seed: number): number =>
   0.18 * Math.sin(t * 9 + seed * 2.1) * Math.sin(t * 3.7 + seed) -
   (Math.sin(t * 1.3 + seed * 5) > 0.97 ? 0.3 : 0);
 
-export const CABINET_GAMES = ["spr", "hype", "dice", "sprint", "tokenmaxxing"] as const;
 type CabinetGame = (typeof CABINET_GAMES)[number];
 /** Each game's marquee name and glow (2D: `CABINET_NAME`, `CABINET_GLOW`). */
 const CABINET: Record<CabinetGame, { label: string; hex: string; rgb: string }> = {
