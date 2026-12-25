@@ -1,3 +1,4 @@
+import { noise } from "@tokenmaxxing/core/games/random.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import {
   type Bunting,
@@ -14,7 +15,6 @@ import {
   type Flower,
   FROKOST,
   flowerSpots,
-  noise,
   PAASKE_FARMER,
   STALL,
   shown,

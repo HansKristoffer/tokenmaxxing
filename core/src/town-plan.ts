@@ -73,7 +73,7 @@ const at = (x: number, y: number): number => (y + MID) * SPAN + x + MID;
 /** The town's seed. Changing it moves every house in town: tried and looked at, not picked blind. */
 const SEED = 7;
 
-/** A whole-number point's own number in 0..1, the same on every machine. */
+/** A whole-number point's own number in 0..1, the same on every machine. Called by the hundred thousand: no closures. */
 export function speck(x: number, y: number, k: number): number {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 1274126177)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1103515245);

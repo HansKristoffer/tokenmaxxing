@@ -26,3 +26,10 @@ export function shuffle<T>(list: readonly T[], rand: () => number): T[] {
   }
   return out;
 }
+
+/** Deterministic noise in [0, 1) from three integers. */
+export function noise(x: number, y: number, seed = 0): number {
+  let h = Math.imul(x * 374761393 + y * 668265263 + seed * 2147483647, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1103515245);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}

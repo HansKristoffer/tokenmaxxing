@@ -6,6 +6,9 @@
 import { mapValues } from "hanzio";
 import { C } from "./palette.ts";
 
+/** Tile variation. */
+export { noise as hash } from "@tokenmaxxing/core/games/random.ts";
+
 export type Palette = Record<string, string>;
 
 export class Pen {
@@ -126,13 +129,6 @@ export function perObject<K extends object, V>(f: (k: K) => V, version?: () => n
 /** `pal` with every colour replaced by `to(key)`: a boss flashing white, a trophy's dim outline. */
 export const recolour = (pal: Palette, to: (key: string) => string): Palette =>
   mapValues(pal, (_, k) => to(k));
-
-/** Deterministic noise in [0, 1) for tile variation. */
-export function hash(x: number, y: number, seed = 0): number {
-  let h = Math.imul(x * 374761393 + y * 668265263 + seed * 2147483647, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1103515245);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 /** A 3×5 pixel font, row by row (`1` lit), for signs, initials on merch and the like. */
 // prettier-ignore keeps four glyphs to a line, so the table reads as a grid.
