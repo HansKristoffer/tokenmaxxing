@@ -67,9 +67,9 @@ export async function paperFacts(sql: Sql, day: string): Promise<PaperFacts> {
   const seed = Number(day.replaceAll("-", ""));
   const owner = owners[Math.floor(random(seed)() * owners.length)];
   const shipper = activity[0];
-  // A pet is at its owner's company when they have one, else at the Inn.
+  // A pet is at its owner's company when they have one, else at the Tavern.
   const ownerCompany = owner?.companyId ?? null;
-  const petPlace = (ownerCompany === null ? undefined : names.get(ownerCompany)) ?? "the Inn";
+  const petPlace = (ownerCompany === null ? undefined : names.get(ownerCompany)) ?? "the Tavern";
 
   // The days before: one query for the last two months, then every comparison is arithmetic.
   const from = addDays(day, -LOOKBACK);

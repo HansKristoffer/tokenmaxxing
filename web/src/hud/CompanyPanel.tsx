@@ -36,7 +36,7 @@ export function CompanyPanel() {
       <Modal title="🏢 Pick a company">
         <p className="muted">
           Companies get a house in town. Members sleep there, work at its desks while their agents run, and
-          share a private chat inside. You can also freelance for now and sleep at the Inn.
+          share a private chat inside. You can also freelance for now and sleep at the Tavern.
         </p>
         <CompanyForm
           label="Start a company"
