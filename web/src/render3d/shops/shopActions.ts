@@ -4,6 +4,7 @@
  * The buy panel (`shopPanel.ts`) shows this; `PanelHooks` is what it needs of the world.
  */
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import type { Look2D } from "../people/gear3d.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
 import { metaOf } from "./clothes-items.ts";
@@ -28,10 +29,15 @@ export interface PanelHooks {
 
 export type Gate =
   | { kind: "free" }
-  | { kind: "price"; price: number }
+  /** `freeAt`: a desk that is also given at that level. */
+  | { kind: "price"; price: number; freeAt?: number }
+  /** Shown here, sold in the shop called `seller`. */
+  | { kind: "elsewhere"; price: number; seller: string }
   | { kind: "earned"; level: number }
   | { kind: "level"; level: number }
   | { kind: "boss"; boss: string }
+  /** Earned by doing something (`how`, in core's words). */
+  | { kind: "feat"; how: string }
   | { kind: "needs"; what: string };
 
 export interface ItemInfo {
@@ -73,7 +79,7 @@ function describe(shop: ShopId, item: ShopItem, level: number, backend: ShopBack
     const r = FURNITURE_SHOP_ROWS.find((x) => x.id === item.id);
     blurb = r?.blurb;
     lvl = r?.level;
-    if (r?.earned) boss = r.earned;
+    if (r?.earned) return { group, blurb, gate: { kind: "feat", how: r.earned } };
   } else if (shop === "clothes") {
     const m = metaOf.get(item.id);
     rarity = m?.rarity;
@@ -105,15 +111,22 @@ function describe(shop: ShopId, item: ShopItem, level: number, backend: ShopBack
     }
   }
   if (boss) return { group, rarity, blurb, gate: { kind: "boss", boss: pretty(boss) } };
-  if (lvl !== undefined)
+  if (lvl !== undefined && level >= lvl)
+    return { group, rarity, blurb, gate: { kind: "earned", level: lvl } };
+  // A desk with a price can be bought before its level; everything else with a level is only ever given.
+  if (lvl !== undefined && item.price <= 0)
+    return { group, rarity, blurb, gate: { kind: "level", level: lvl } };
+  if (item.price <= 0) return { group, rarity, blurb, gate: { kind: "free" } };
+  // The barber's own goods are all free: the faces are bought at the clothes shop (`shopOf`).
+  if (shop === "barber")
     return {
       group,
       rarity,
       blurb,
-      gate: level >= lvl ? { kind: "earned", level: lvl } : { kind: "level", level: lvl },
+      gate: { kind: "elsewhere", price: item.price, seller: SHOPS.clothes.name },
     };
-  if (item.price <= 0) return { group, rarity, blurb, gate: { kind: "free" } };
-  return { group, rarity, blurb, gate: { kind: "price", price: item.price } };
+  const price = backend.priceOf(item);
+  return { group, rarity, blurb, gate: { kind: "price", price, ...(lvl !== undefined && { freeAt: lvl }) } };
 }
 
 export function infoOf(shop: ShopId, item: ShopItem, backend: ShopBackend): ItemInfo {
@@ -211,11 +224,13 @@ export function actionsOf(shop: ShopId, item: ShopItem, hooks: PanelHooks, backe
       run: tryIt,
     });
     out.push({ label: "Wear", primary: true, done: `You are wearing ${item.name}`, run: equip() });
-    if (backend.inUse(item.id))
+    // A free tee is what is left when an outfit comes off, so it has nothing to take off.
+    if (backend.inUse(item.id) && !metaOf.get(item.id)?.free)
       out.push({ label: "Take off", done: `${item.name} is off`, run: equip(false) });
   } else if (shop === "barber") {
     out.push({ label: "Try it", preview: show, done: "Have a look in the mirror", run: tryIt });
-    out.push({ label: "Apply", primary: true, done: `Done: ${item.name}`, run: equip() });
+    if (backend.owns(item.id))
+      out.push({ label: "Apply", primary: true, done: `Done: ${item.name}`, run: equip() });
   } else if (item.id.startsWith("petwear.")) {
     out.push({ label: "Put on my pet", primary: true, done: "Your pet is dressed", run: equip() });
     out.push({ label: "Take off", done: "Gear off", run: equip(false) });

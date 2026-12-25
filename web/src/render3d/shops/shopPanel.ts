@@ -190,47 +190,58 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     actions.replaceChildren();
     state.className = "shop-state";
 
+    const buyButton = (label: string, disabled: boolean) => {
+      const buy = document.createElement("button");
+      buy.type = "button";
+      buy.className = "primary";
+      buy.textContent = pending ? "Buying…" : label;
+      buy.disabled = disabled;
+      buy.onclick = () => void run(() => backend.buy(shop, item), `Bought ${item.name}`);
+      return buy;
+    };
+
     const g = info.gate;
     const level = backend.level();
     const purse = info.pays === "company" ? backend.companyCoins() : backend.coins();
 
-    if (g.kind === "level") {
-      state.classList.add("bad");
-      state.textContent = `🔒 Locked: reach level ${g.level} (you are ${level})`;
-    } else if (g.kind === "boss") {
-      state.classList.add("bad");
-      state.textContent = `🔒 Boss drop: ${g.boss} (raid loot, never sold)`;
-    } else if (g.kind === "needs") {
-      state.classList.add("bad");
-      state.textContent = `🔒 Needs the ${g.what} first`;
-    } else if (info.have && !info.again) {
+    if (info.have && !info.again) {
       state.classList.add("good");
       let owned = "✓ Owned";
       if (g.kind === "earned") owned = `✓ Earned at level ${g.level}`;
       else if (g.kind === "free") owned = "✓ Free";
       else if (info.inUse) owned = "✓ Using it now";
       state.textContent = owned;
+    } else if (g.kind === "level") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Locked: reach level ${g.level} (you are ${level})`;
+    } else if (g.kind === "boss") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Boss drop: ${g.boss} (raid loot, never sold)`;
+    } else if (g.kind === "feat") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Never sold, only earned: ${g.how}`;
+    } else if (g.kind === "elsewhere") {
+      state.textContent = `Try it on here · 🪙 ${g.price} at ${g.seller}`;
+    } else if (g.kind === "needs") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Needs the ${g.what} first`;
+    } else if (g.kind === "price" && g.price === 0) {
+      state.textContent = "Free for the company's own people, one each";
+      actions.append(buyButton("Take one · free", pending));
     } else if (g.kind === "price") {
       const whose = info.pays === "company" ? "company wallet" : "coins";
       const short = purse === null ? 0 : g.price - purse;
       const shortNote = short > 0 ? ` · ${short} short` : "";
+      const early = g.freeAt === undefined ? "" : ` · free at level ${g.freeAt}`;
       const held = info.count > 0 ? `✓ ${info.count} to put down · ` : "";
       state.innerHTML =
         purse === null
           ? `${held}<b>🪙 ${g.price}</b> · join a company to buy this`
-          : `${held}<b>🪙 ${g.price}</b> from your ${whose}${shortNote}`;
-
-      const buy = document.createElement("button");
-      buy.type = "button";
-      buy.className = "primary";
-      buy.textContent = pending ? "Buying…" : `Buy · 🪙 ${g.price}`;
-      buy.disabled = pending || purse === null || short > 0;
-      buy.onclick = () =>
-        void run(() => backend.buy(shop, item, g.price), `Bought ${item.name} for 🪙 ${g.price}`);
-      actions.append(buy);
+          : `${held}<b>🪙 ${g.price}</b> from your ${whose}${shortNote}${early}`;
+      actions.append(buyButton(`Buy · 🪙 ${g.price}`, pending || purse === null || short > 0));
     }
 
-    if (info.have) {
+    if (info.have || g.kind === "elsewhere") {
       for (const a of actionsOf(shop, item, hooks, backend)) {
         const b = document.createElement("button");
         b.type = "button";

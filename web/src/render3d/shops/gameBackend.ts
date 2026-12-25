@@ -44,8 +44,10 @@ export interface ShopBackend {
   stackable(id: string): boolean;
   /** It is on me, my pet, my walls or my desk right now. */
   inUse(id: string): boolean;
+  /** What `item` costs me: merch is free to its company's own staff. */
+  priceOf(item: ShopItem): number;
   /** Pays for `item` and, for what has a use, puts it to use. Coins go down at once and back if refused. */
-  buy(shop: ShopId, item: ShopItem, price: number): Promise<Outcome>;
+  buy(shop: ShopId, item: ShopItem): Promise<Outcome>;
   /** The look `item` would give me (for the fitting room and the barber's mirror), or null if it changes none. */
   preview(shop: ShopId, item: ShopItem): Look2D | null;
   /** Makes use of an item I have: wear, apply, adopt, put on the walls, place in the Office. */
@@ -177,13 +179,14 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
     world.previewLook(next);
     try {
       await net.setLook(next);
-      await net.refreshMe();
-      return done();
     } catch (err) {
       store.setMe(me);
       world.previewLook(null);
       return failOf(err);
     }
+    // Saved. A failed re-read changes nothing about that, and the next one catches up.
+    await net.refreshMe().catch(() => {});
+    return done();
   }
 
   async function applyDecorTo(kind: "wall" | "floor", id: string): Promise<Outcome> {
@@ -248,7 +251,14 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
     changed();
   }
 
-  async function buy(_shop: ShopId, item: ShopItem, listed: number): Promise<Outcome> {
+  /** Merch is priced by its kind, and cheaper for the company's own staff. */
+  const priceOf = (item: ShopItem): number => {
+    const p = purchase(item.id);
+    if (p.kind !== "merch") return item.price;
+    return merchPrice(item.id.split(".")[2] as MerchKind, store.me()?.company?.id === p.companyId);
+  };
+
+  async function buy(_shop: ShopId, item: ShopItem): Promise<Outcome> {
     const p = purchase(item.id);
     const me = store.me();
     const w = store.wallet();
@@ -266,10 +276,7 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
     }
     if (!stackable(item.id) && owns(item.id)) return fail("owned", "You have that already.");
 
-    // Merch is priced by its kind, and cheaper for the company's own staff.
-    const employee = p.kind === "merch" && me.company?.id === p.companyId;
-    const merchKind = item.id.split(".")[2] as MerchKind;
-    const price = p.kind === "merch" ? merchPrice(merchKind, employee) : listed;
+    const price = priceOf(item);
 
     const company = me.company;
     if (p.kind === "piece") {
@@ -314,8 +321,9 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
         default:
       }
     } catch (err) {
-      store.setWallet(before.wallet);
-      store.setMe(before.me);
+      // Only what was spent from: the other may have been read again meanwhile.
+      if (p.kind === "piece") store.setMe(before.me);
+      else store.setWallet(before.wallet);
       return failOf(err);
     }
 
@@ -329,9 +337,8 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
     else if (isFurniture(item.id)) bag.set(item.id, (bag.get(item.id) ?? 0) + 1);
     changed();
 
-    return used.ok
-      ? done(`Bought ${item.name} for 🪙 ${price}`)
-      : done(`Bought ${item.name}, but ${used.message}`);
+    if (!used.ok) return done(`Bought ${item.name}, but ${used.message}`);
+    return done(price > 0 ? `Bought ${item.name} for 🪙 ${price}` : `${item.name} is yours`);
   }
 
   async function equipItem(_shop: ShopId, item: ShopItem, on = true): Promise<Outcome> {
@@ -364,6 +371,7 @@ export function createGameBackend({ net, store, world }: GameDeps): ShopBackend 
     count,
     stackable,
     inUse,
+    priceOf,
     buy,
     preview(_shop, item) {
       const eq = equip(item.id);

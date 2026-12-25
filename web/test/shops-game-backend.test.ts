@@ -53,6 +53,7 @@ function setup(
   const preview: (Look | null)[] = [];
   const decor: unknown[] = [];
   let reject: Error | null = null;
+  let offline = false;
   const take = () => {
     if (reject) throw reject;
   };
@@ -95,7 +96,9 @@ function setup(
     decorOwned: async () => ["wall.plain", "floor.boards"],
     deskOwned: async () => ({ owned: ["laptop"], using: "laptop" }),
     bag: async () => [],
-    refreshMe: async () => {},
+    refreshMe: async () => {
+      if (offline) throw new Error("offline");
+    },
     refreshWallet: async () => {},
   };
   const b = createGameBackend({
@@ -127,6 +130,12 @@ function setup(
     decor,
     wallet: () => w,
     me: () => me,
+    setMe: (next: Me) => {
+      me = next;
+    },
+    dropLine: () => {
+      offline = true;
+    },
     reject: (e: Error | null) => {
       reject = e;
     },
@@ -135,7 +144,7 @@ function setup(
 
 test("buying spends coins, owns it and puts it on", async () => {
   const t = setup();
-  const r = await t.b.buy("clothes", item("outfit.9", 100), 100);
+  const r = await t.b.buy("clothes", item("outfit.9", 100));
   expect(r.ok).toBe(true);
   expect(t.calls).toEqual(["buy outfit.9", "setLook [9,0,0,0]"]);
   expect(t.wallet().balance).toBe(400);
@@ -146,7 +155,7 @@ test("buying spends coins, owns it and puts it on", async () => {
 test("a refusal puts the coins back and says why", async () => {
   const t = setup();
   t.reject(err("too_poor", "Rejected: Not enough coins yet."));
-  const r = await t.b.buy("clothes", item("outfit.9"), 100);
+  const r = await t.b.buy("clothes", item("outfit.9"));
   expect(r).toEqual({ ok: false, reason: "coins", message: "Not enough coins yet." });
   expect(t.wallet().balance).toBe(500);
   expect(t.b.owns("outfit.9")).toBe(false);
@@ -154,18 +163,18 @@ test("a refusal puts the coins back and says why", async () => {
 
 test("short of coins, owned, locked and companyless never reach the server", async () => {
   const poor = setup({ balance: 50 });
-  expect(await poor.b.buy("clothes", item("outfit.9"), 100)).toMatchObject({ ok: false, reason: "coins" });
+  expect(await poor.b.buy("clothes", item("outfit.9"))).toMatchObject({ ok: false, reason: "coins" });
   const has = setup({ owned: ["outfit.9"] });
-  expect(await has.b.buy("clothes", item("outfit.9"), 100)).toMatchObject({ ok: false, reason: "owned" });
-  expect(await has.b.buy("clothes", item("outfit.12", 0), 0)).toMatchObject({ ok: false, reason: "level" });
-  expect(await has.b.buy("pets", item("pet.2.black", 0), 0)).toMatchObject({ ok: false, reason: "owned" });
+  expect(await has.b.buy("clothes", item("outfit.9"))).toMatchObject({ ok: false, reason: "owned" });
+  expect(await has.b.buy("clothes", item("outfit.12", 0))).toMatchObject({ ok: false, reason: "level" });
+  expect(await has.b.buy("pets", item("pet.2.black", 0))).toMatchObject({ ok: false, reason: "owned" });
   const solo = setup();
-  expect(await solo.b.buy("furniture", item("furn.ε", 35), 35)).toMatchObject({
+  expect(await solo.b.buy("furniture", item("furn.ε", 35))).toMatchObject({
     ok: false,
     reason: "company",
   });
   const broke = setup({ company: { wallet: 10 } });
-  expect(await broke.b.buy("furniture", item("furn.ε", 35), 35)).toMatchObject({
+  expect(await broke.b.buy("furniture", item("furn.ε", 35))).toMatchObject({
     ok: false,
     reason: "coins",
   });
@@ -174,7 +183,7 @@ test("short of coins, owned, locked and companyless never reach the server", asy
 
 test("company furniture is paid from the company wallet", async () => {
   const t = setup({ company: { wallet: 100 } });
-  const r = await t.b.buy("furniture", item("furn.ε", 35), 35);
+  const r = await t.b.buy("furniture", item("furn.ε", 35));
   expect(r).toEqual({ ok: true, message: "Bought it." });
   expect(t.calls).toEqual(["buyPiece furn.ε"]);
   expect(t.wallet().balance).toBe(500);
@@ -206,10 +215,10 @@ test("decor and desks are bought, then used", async () => {
   await t.b.refresh();
   expect(t.b.owns("decor.wall.plain")).toBe(true);
   expect(t.b.owns("decor.wall.hygge")).toBe(false);
-  expect((await t.b.buy("furniture", item("decor.wall.hygge", 40), 40)).ok).toBe(true);
+  expect((await t.b.buy("furniture", item("decor.wall.hygge", 40))).ok).toBe(true);
   expect(t.calls).toEqual(["buyDecor wall hygge", "setDecor wall hygge"]);
   expect(t.decor).toEqual([{ wall: "hygge" }]);
-  expect((await t.b.buy("furniture", item("desk.triple", 120), 120)).ok).toBe(true);
+  expect((await t.b.buy("furniture", item("desk.triple", 120))).ok).toBe(true);
   expect(t.calls.slice(2)).toEqual(["buyDesk triple", "setDesk triple"]);
   expect(t.b.inUse("desk.triple")).toBe(true);
   await t.b.equip("furniture", item("decor.wall.plain", 0));
@@ -219,9 +228,33 @@ test("decor and desks are bought, then used", async () => {
 test("furniture waits to be placed, and falls back to a drop without a placement mode", async () => {
   const t = setup();
   expect(await t.b.equip("furniture", item("furn.p", 20))).toMatchObject({ ok: false });
-  await t.b.buy("furniture", item("furn.p", 20), 20);
+  await t.b.buy("furniture", item("furn.p", 20));
   expect(t.b.count("furn.p")).toBe(1);
   expect(t.b.stackable("furn.p")).toBe(true);
   const r = await t.b.equip("furniture", item("furn.p", 20));
   expect(r).toEqual({ ok: true, message: "Dropped." });
+});
+
+test("a saved look stays on when the re-read after it fails", async () => {
+  const t = setup({ owned: ["outfit.9"] });
+  t.dropLine();
+  expect((await t.b.equip("clothes", item("outfit.9"))).ok).toBe(true);
+  expect(t.me().look.outfit).toBe(9);
+});
+
+test("a refused buy leaves what else changed meanwhile alone", async () => {
+  const t = setup();
+  t.reject(err("too_poor", "Not enough coins yet."));
+  const buying = t.b.buy("clothes", item("outfit.9"));
+  t.setMe({ ...t.me(), name: "renamed" });
+  expect((await buying).ok).toBe(false);
+  expect(t.me().name).toBe("renamed");
+});
+
+test("a company's own people get its merch free", async () => {
+  const tee = item("merch.7.tee", 120);
+  expect(setup().b.priceOf(tee)).toBe(120);
+  const staff = setup({ balance: 0, company: { wallet: 0 } });
+  expect(staff.b.priceOf(tee)).toBe(0);
+  expect(await staff.b.buy("clothes", tee)).toEqual({ ok: true, message: "merch.7.tee is yours" });
 });
