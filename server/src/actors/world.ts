@@ -432,7 +432,6 @@ const pos = (p: WorldPlayer): PlayerPos => [p.id, p.x, p.y, p.facing, p.state];
 /** The world's memory (`c.vars`); its type is `Vars`. */
 async function makeVars(d: TxSql) {
   const kept = await Kept.load<WorldState>(d, ["players"], freshWorld);
-  kept.trackDirty("players");
   const state = kept.value as Partial<WorldState>;
   for (const [key, value] of Object.entries(freshWorld())) (state as Record<string, unknown>)[key] ??= value;
   return {

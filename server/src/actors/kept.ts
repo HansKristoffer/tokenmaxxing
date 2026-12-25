@@ -5,8 +5,8 @@
  *
  * A row holds one top-level key, or, under a key named in `byEntry` (`world`'s players), one entry: a
  * save writes the rows that changed, not the object. Which those are, `save` works out by comparing each
- * row's JSON with what it last wrote. That costs a `JSON.stringify` of the object for every save, and
- * nothing that changes the object has to say so.
+ * row's JSON with what it last wrote. For a plain key nothing that changes it has to say so; an entry is
+ * only looked at once it is marked (`markDirty`), so a save doesn't serialize every player.
  *
  * So the object holds only what JSON does: no `Infinity`, `Map`, `Date` or bigint.
  */
@@ -19,38 +19,23 @@ export const KEPT_TABLE =
 /** Rows in one statement: two parameters each, far under SQLite's limit. */
 const BATCH = 200;
 
-/** `value` as rows, by name. A key or an entry that is `undefined` has no row, as JSON has no `undefined`. */
-function keptRows(value: object, byEntry: readonly string[] = []): Map<string, string> {
-  const rows = new Map<string, string>();
-  for (const [key, v] of Object.entries(value)) {
-    if (v === undefined) continue;
-
-    // A row reads back as `key/entry` when it is an entry, so a plain key cannot hold a slash.
-    if (key.includes("/")) throw new Error(`kept: the key ${key} has a slash`);
-
-    if (!byEntry.includes(key)) {
-      rows.set(key, JSON.stringify(v));
-      continue;
-    }
-
-    for (const [entry, e] of Object.entries(v as object)) {
-      if (e !== undefined) rows.set(`${key}/${entry}`, JSON.stringify(e));
-    }
-  }
-  return rows;
+/** The keys of `value` that get a row: not one that is `undefined`, as JSON has no `undefined`. */
+function keptKeys(value: object): [string, unknown][] {
+  const keys = Object.entries(value).filter(([, v]) => v !== undefined);
+  // A row reads back as `key/entry` when it is an entry, so a plain key cannot hold a slash.
+  for (const [key] of keys) if (key.includes("/")) throw new Error(`kept: the key ${key} has a slash`);
+  return keys;
 }
 
 export class Kept<T extends object> {
   /** Each row's JSON as last written. */
   private readonly written: Map<string, string>;
-  /** Rows not under a dirty-tracked `byEntry` key: each save looks for every one of them. */
+  /** Rows not under a `byEntry` key: each save looks for every one of them. */
   private readonly scannedWritten = new Set<string>();
-  /** `byEntry` keys opted into incremental dirty tracking (`trackDirty`). */
-  private readonly tracked = new Set<string>();
-  /** Entry keys mutated since the last save, per tracked `byEntry` key. */
-  private readonly dirtyEntries = new Map<string, Set<string>>();
-  /** Tracked keys needing a full reconciliation on the next save (e.g. initial write or bulk mutation). */
-  private readonly fullScan = new Set<string>();
+  /** Entries changed since the last save, per `byEntry` key. */
+  private readonly dirtyEntries: Map<string, Set<string>>;
+  /** `byEntry` keys needing a full reconciliation on the next save (e.g. initial write or bulk mutation). */
+  private readonly fullScan: Set<string>;
   /** A save asked for that hasn't started: whoever asks before it does shares it. */
   private queued: Promise<void> | null = null;
   private tail: Promise<void> = Promise.resolve();
@@ -58,41 +43,28 @@ export class Kept<T extends object> {
   private constructor(
     readonly value: T,
     private readonly db: TxSql,
-    private readonly byEntry: readonly string[],
+    byEntry: readonly string[],
     written: Map<string, string>,
   ) {
     this.written = written;
-    for (const name of written.keys()) this.scannedWritten.add(name);
-  }
-
-  /**
-   * Opts a `byEntry` key (like `world`'s `players`) into incremental dirty tracking so `save()` only
-   * serializes entries marked via `markDirty` instead of every entry on every save.
-   */
-  trackDirty(key: string): void {
-    if (!this.byEntry.includes(key)) throw new Error(`kept: ${key} is not a byEntry key`);
-    if (this.tracked.has(key)) return;
-    this.tracked.add(key);
-    this.dirtyEntries.set(key, new Set());
-    const prefix = `${key}/`;
-    let hasWritten = false;
-    for (const name of this.written.keys()) {
-      if (name.startsWith(prefix)) {
-        this.scannedWritten.delete(name);
-        hasWritten = true;
-      }
+    this.dirtyEntries = new Map(byEntry.map((key) => [key, new Set()]));
+    // A key with no entry on disk may have some to write.
+    this.fullScan = new Set(byEntry);
+    for (const name of written.keys()) {
+      const key = name.split("/", 1)[0]!;
+      if (name.includes("/") && this.dirtyEntries.has(key)) this.fullScan.delete(key);
+      else this.scannedWritten.add(name);
     }
-    if (!hasWritten) this.fullScan.add(key);
   }
 
-  /** Marks one entry under a tracked `byEntry` key as changed or removed. */
+  /** Marks one entry under a `byEntry` key as changed or removed: a save writes no other. */
   markDirty(key: string, entry: string | number): void {
     this.dirtyEntries.get(key)?.add(String(entry));
   }
 
-  /** Forces the next save to scan every entry under a tracked `byEntry` key. */
+  /** Forces the next save to scan every entry under a `byEntry` key. */
   markAllDirty(key: string): void {
-    if (this.tracked.has(key)) this.fullScan.add(key);
+    if (this.dirtyEntries.has(key)) this.fullScan.add(key);
   }
 
   /**
@@ -128,8 +100,11 @@ export class Kept<T extends object> {
   }
 
   /** Writes a new actor's first `value`, in its `onCreate`: `load` reads it back. */
-  static async create(db: Sql, value: object, byEntry: readonly string[] = []): Promise<void> {
-    await upsert(db, [...keptRows(value, byEntry)]);
+  static async create(db: Sql, value: object): Promise<void> {
+    await upsert(
+      db,
+      keptKeys(value).map(([key, v]) => [key, JSON.stringify(v)]),
+    );
   }
 
   /**
@@ -167,11 +142,9 @@ export class Kept<T extends object> {
     const retriedFull: string[] = [];
     const retriedDirty: [string, Set<string>][] = [];
 
-    for (const [key, v] of Object.entries(this.value)) {
-      if (v === undefined) continue;
-      if (key.includes("/")) throw new Error(`kept: the key ${key} has a slash`);
-
-      if (!this.byEntry.includes(key)) {
+    for (const [key, v] of keptKeys(this.value)) {
+      const dirty = this.dirtyEntries.get(key);
+      if (!dirty) {
         scannedSeen.add(key);
         const json = JSON.stringify(v);
         if (this.written.get(key) !== json) changed.push([key, json]);
@@ -179,18 +152,6 @@ export class Kept<T extends object> {
       }
 
       const map = v as Record<string, unknown>;
-      if (!this.tracked.has(key)) {
-        for (const [entry, e] of Object.entries(map)) {
-          if (e === undefined) continue;
-          const name = `${key}/${entry}`;
-          scannedSeen.add(name);
-          const json = JSON.stringify(e);
-          if (this.written.get(name) !== json) changed.push([name, json]);
-        }
-        continue;
-      }
-
-      const dirty = this.dirtyEntries.get(key)!;
       if (this.fullScan.has(key)) {
         this.fullScan.delete(key);
         retriedFull.push(key);
@@ -246,8 +207,7 @@ export class Kept<T extends object> {
 
     for (const [name, json] of changed) {
       this.written.set(name, json);
-      const slash = name.indexOf("/");
-      if (slash < 0 || !this.tracked.has(name.slice(0, slash))) this.scannedWritten.add(name);
+      if (!name.includes("/")) this.scannedWritten.add(name);
     }
     for (const name of gone) {
       this.written.delete(name);
