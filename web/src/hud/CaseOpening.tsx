@@ -8,6 +8,7 @@ import { nissePointer } from "../art/case-julemarked-box.ts";
 import { ravenPointer } from "../art/case-ragnarok-box.ts";
 import { errorText } from "../errors.ts";
 import { audio, tone } from "../game/jukebox.ts";
+import { graphics } from "../settings/graphics.ts";
 import { hud, useHud } from "../store.ts";
 import { itemChances, kindOf, percent, shortName } from "./caseOdds.ts";
 import { coins } from "./format.ts";
@@ -76,9 +77,6 @@ const buildRun = (winner: Item, filler: () => Item): Run => {
   tiles[WINNER_AT] = winner;
   return { tiles, winner, jitter: (Math.random() - 0.5) * 0.84 };
 };
-
-const reducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The strip's speed class (case.css) for its speed in px a second. */
 const speedClass = (pxPerSecond: number): string => {
@@ -209,7 +207,7 @@ export function CaseOpening({
     const mounted = runs.map((run, i) => ({ run, el: strips.current[i], vp: viewports.current[i] }));
     if (!mounted.every((r): r is MountedReel => !!r.el && !!r.vp)) return;
 
-    const reduced = reducedMotion();
+    const reduced = graphics.effective().reduceMotion;
     const t0 = performance.now();
     const reels = mounted.map((r, i) => {
       const vw = r.vp.clientWidth;

@@ -13,7 +13,7 @@ import { house } from "../art/buildings.ts";
 import { characterFrame } from "../art/characters.ts";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
-import { prefersReducedMotion } from "../settings/graphics.ts";
+import { graphics } from "../settings/graphics.ts";
 import { hud, type Panel } from "../store.ts";
 import { coins } from "./format.ts";
 
@@ -76,7 +76,7 @@ function useCounted(value: number, ms = 450): number {
   useEffect(() => {
     const from = at.current;
     if (from === value) return;
-    if (prefersReducedMotion()) {
+    if (graphics.effective().reduceMotion) {
       at.current = value;
       setShown(value);
       return;

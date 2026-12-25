@@ -726,7 +726,7 @@ html.fps-fight .fps-hud * {
   flex: 1;
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fps-edges {
     transition: none;
   }
@@ -858,7 +858,7 @@ html.fps-fight .fps-hud * {
     outline-color: var(--accent);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fps-box.calling {
     animation: none;
   }
@@ -1113,7 +1113,7 @@ html.fps-fight .fps-hud * {
   box-shadow: inset 0 0 0 1px var(--rarity);
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fps-agents-run i,
   .fps-box.loose {
     animation: none;

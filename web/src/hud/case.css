@@ -269,7 +269,7 @@
     transform: rotate(0);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .cs-roulette[data-case="nusantara"].landed .cs-marker::before {
     animation: none;
   }
@@ -378,7 +378,7 @@
   box-shadow: 0 0 10px var(--r);
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .cs-tile.won,
   .cs-reveal,
   .cs-reveal-all li {
@@ -425,7 +425,7 @@
     transform: translateX(calc(var(--dir, 1) * 28px));
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .cshop-list > .cshop-card {
     animation: none;
   }
@@ -666,7 +666,7 @@
     transform: translateY(-5px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .cs-roulette.live .cs-raven {
     animation: none;
   }
@@ -731,7 +731,7 @@
       -8px 43px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .cs-roulette.live .cs-nisse,
   .cs-snowfall {
     animation: none;

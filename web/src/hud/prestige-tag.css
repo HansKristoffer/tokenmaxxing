@@ -108,7 +108,7 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .prestige-tag.pt-prismatic,
   .prestige-tag.pt-prismatic .pt-title {
     animation: none;
