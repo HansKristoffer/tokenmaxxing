@@ -772,6 +772,9 @@ export class Entities {
     r.tagOn = false;
     if (!near || a.warp?.out) {
       if (r.stack.style.display !== "none") r.stack.style.display = "none";
+      // Nobody steps it while they are out of the picture, and it would count against the cap for good.
+      r.burst?.dispose();
+      r.burst = null;
       return;
     }
     const resting = a.state === "away";
@@ -803,6 +806,8 @@ export class Entities {
       });
       r.tag.classList.remove("label");
       r.tagMade = r.tagKey;
+      r.tagShown.hide = false;
+      r.tagShown.alpha = 1;
       r.stack.append(r.tag);
     } else if (isMe && r.tag) {
       r.tag.remove();
