@@ -554,6 +554,51 @@ export function withTicks<T>(make: () => T): { value: T; ticks: Tick[] } {
   return { value, ticks: ticks.splice(before) };
 }
 
+/** A tick that also gets the seconds since its last run, capped so a long frame makes nobody jump. */
+export function stepped(fn: (dt: number, t: number) => void): Tick {
+  let last = 0;
+  return (t) => {
+    const dt = Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    fn(dt, t);
+  };
+}
+
+/** Registers `fn` to run while `obj` is in a scene. */
+export function whileInScene(obj: THREE.Object3D, fn: (dt: number, t: number) => void): void {
+  const step = stepped(fn);
+  ticks.push((t) => {
+    let top = obj;
+    while (top.parent) top = top.parent;
+    if ((top as THREE.Scene).isScene) step(t);
+  });
+}
+
+/** Takes off `root` what marks its parts as moving, so a figure that is posed once can be baked into the room. */
+export function letBake(root: THREE.Object3D): void {
+  root.traverse((node) => {
+    delete node.userData.rigid;
+    const { material } = node as THREE.Mesh;
+    if (material && !Array.isArray(material)) delete material.userData.dynamic;
+  });
+}
+
+/** The words of `text` in lines no wider than `max` px in the canvas's current font. */
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > max && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  return [...lines, line];
+}
+
 const CODE_COLOURS = ["#ff7ab6", "#8fe3ff", "#ffe28a", "#a5d977", "#c9b6ff", "#e4f5fd"];
 /** A monitor showing an agent writing code, scrolling a line at a time. */
 export function codeScreen(seed: number, bg = "#1b1f2a"): THREE.CanvasTexture {

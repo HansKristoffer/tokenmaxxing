@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { FLOORS, WALLPAPERS } from "../furniture/decor3d.ts";
 import { type Asset, assetById, fixture, light } from "../furniture/furniture.ts";
 import { DESK_TIER_ASSETS, furnitureAsset } from "../furniture/furniture3d.ts";
-import { glow, Model, painted, ticks } from "../kit/kit.ts";
+import { glow, Model, painted, stepped, ticks } from "../kit/kit.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { type Placed, Room, type Turn } from "../rooms/room.ts";
 import {
@@ -262,13 +262,8 @@ function buildInterior(): ShopInterior {
   keeper.root.rotation.y = 0.35;
   room.group.add(keeper.root);
 
-  // Her idle runs with the world's clock when nobody calls `update` on her.
-  let lastTick = performance.now() / 1000;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - lastTick));
-    lastTick = t;
-    keeper.update(dt, t);
-  });
+  // Her idle runs with the world's clock.
+  ticks.push(stepped((dt, t) => keeper.update(dt, t)));
 
   // The way out.
   const DOOR_X = 10;

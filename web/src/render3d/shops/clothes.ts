@@ -15,7 +15,7 @@ import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
 import { hud } from "../../store.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { canvasTexture, glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
+import { canvasTexture, glass, glow, Model, painted, stepped, ticks, tint } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
 import { avatarFor, type Look2D } from "../people/gear3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
@@ -587,16 +587,8 @@ function buildClothesInterior(
     };
   });
 
-  // The keeper's idle runs with the world's ticks, and only while she is in the room.
-  let lastTick = performance.now() / 1000;
-  const tick = (t: number) => {
-    if (!keeper.avatar.root.parent) return;
-
-    // Caps a long frame's step at 0.1 s.
-    keeper.update(Math.min(0.1, t - lastTick), t);
-    lastTick = t;
-  };
-  ticks.push(tick);
+  // The keeper's idle runs with the world's ticks.
+  ticks.push(stepped(keeper.update));
 
   return { room, displays, door: [5, D - 1] };
 }

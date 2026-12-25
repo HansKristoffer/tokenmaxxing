@@ -16,7 +16,7 @@ import type * as THREE from "three";
 import { SKINS } from "../../art/palette.ts";
 import { fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
-import { checker, geometryDetail, glass, glow, Model, seeded, ticks, tint } from "../kit/kit.ts";
+import { checker, geometryDetail, glass, glow, Model, seeded, stepped, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { along, wire } from "../kit/wire.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
@@ -534,12 +534,7 @@ function buildInterior(): ShopInterior & { slots: MarketSlots } {
   const slots = new MarketSlots();
   room.group.add(slots.group);
 
-  let last = 0;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    last = t;
-    keeper.update(dt, t);
-  });
+  ticks.push(stepped((dt, t) => keeper.update(dt, t)));
 
   return { room, displays: [], door: [dx - 1, dz - 2], slots };
 }

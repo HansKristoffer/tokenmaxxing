@@ -4,7 +4,7 @@ import { C } from "../../art/palette.ts";
 import { keynoteScreen } from "../../game/keynote.ts";
 import { serverNow } from "../../game/world.ts";
 import { hud } from "../../store.ts";
-import { Model } from "../kit/kit.ts";
+import { Model, wrapText } from "../kit/kit.ts";
 import { type Panel, panel } from "../kit/panel.ts";
 import type { Room } from "./room.ts";
 import type { LiveFrame } from "./rooms.ts";
@@ -24,22 +24,6 @@ const LIFT = 1.0;
 const HOUSING_Y = LIFT + H + 0.12;
 /** The projector, in room units: over the crowd (`CROWD`), level with the screen's middle. */
 const PROJECTOR = new THREE.Vector3(5.5, 2.25, 0);
-
-/** Words of `s` wrapped to lines no wider than `max` px in the canvas's current font. */
-function wrap(ctx: CanvasRenderingContext2D, s: string, max: number): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of s.split(" ")) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > max && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  return [...lines, line];
-}
 
 /** The slide on the screen: a band in the host's colour, the title, who's presenting, LIVE and where to watch. */
 function slideDraw(k: Keynote): (ctx: CanvasRenderingContext2D, w: number, h: number) => void {
@@ -69,7 +53,7 @@ function slideDraw(k: Keynote): (ctx: CanvasRenderingContext2D, w: number, h: nu
     ctx.textAlign = "left";
     ctx.fillStyle = C.ink;
     ctx.font = `bold ${Math.round(h * 0.15)}px ${FONT}`;
-    const titleLines = wrap(ctx, k.title, w * 0.9).slice(0, 3);
+    const titleLines = wrapText(ctx, k.title, w * 0.9).slice(0, 3);
     for (const [i, line] of titleLines.entries()) {
       ctx.fillText(line, w * 0.05, h * (0.26 + i * 0.18));
     }
@@ -97,7 +81,7 @@ function posterDraw(k: Keynote, now: number): (ctx: CanvasRenderingContext2D, w:
 
     ctx.fillStyle = C.ink;
     ctx.font = `bold ${Math.round(h * 0.1)}px ${FONT}`;
-    const titleLines = wrap(ctx, k.title, w * 0.88).slice(0, 3);
+    const titleLines = wrapText(ctx, k.title, w * 0.88).slice(0, 3);
     for (const [i, line] of titleLines.entries()) {
       ctx.fillText(line, w / 2, h * (0.3 + i * 0.12));
     }

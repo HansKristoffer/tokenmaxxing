@@ -8,7 +8,7 @@ import { onSale } from "@tokenmaxxing/core/costumes.ts";
 import { editionById } from "@tokenmaxxing/core/editions.ts";
 import { RARITIES, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { FREE_OUTFITS, ITEMS, itemById, MERCH, merchId, shopOf } from "@tokenmaxxing/core/shop.ts";
-import { type Model, ticks } from "../kit/kit.ts";
+import { letBake, type Model, whileInScene } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import {
   backModel,
@@ -85,29 +85,6 @@ export const isLocked = (id: string): boolean => {
   return !!meta && (meta.level !== undefined || meta.boss !== undefined);
 };
 
-/** Keeps `fn` running while `obj` is in a scene; stops once it has left (or never arrived). */
-function alive(obj: Model, fn: (t: number) => void): void {
-  let seen = false;
-  let waited = 0;
-  const tick = (t: number) => {
-    let top: Model["parent"] = obj;
-    while (top?.parent) top = top.parent;
-    const inScene = !!top && (top as { isScene?: boolean }).isScene === true;
-    if (inScene) {
-      seen = true;
-      fn(t);
-      return;
-    }
-
-    // Gives up on an object that never reaches the scene: 900 ticks of waiting, then it is dropped.
-    if (seen || ++waited > 900) {
-      const at = ticks.indexOf(tick);
-      if (at >= 0) ticks.splice(at, 1);
-    }
-  };
-  ticks.push(tick);
-}
-
 const MANNEQUIN = { skin: "#d9c4a0", hair: "#b79a6c" };
 const HEAD_Y = 0.37;
 
@@ -125,7 +102,7 @@ const previewContext = (m: Model) => ({
   hair: MANNEQUIN.hair,
   outfit: ["#8aa0c8", "#6b82ad"] as [string, string],
   pants: "#3d4a6b",
-  tick: (fn: (t: number) => void) => alive(m, fn),
+  tick: (fn: (t: number) => void) => whileInScene(m, (_dt, t) => fn(t)),
 });
 
 /** The three hats the avatar draws itself, redrawn for a display head. */
@@ -194,7 +171,7 @@ function heldPreview(index: number): Model {
   m.cyl(0.14, 0.04, "#3a3040", [0, 0, 0], 0.14, 12);
   const h = m.part([0, 0.1, 0]);
   h.scale.setScalar(2.6);
-  heldModel(index)?.(h, (fn) => alive(m, fn));
+  heldModel(index)?.(h, (fn) => whileInScene(m, (_dt, t) => fn(t)));
   return m;
 }
 
@@ -207,7 +184,7 @@ function backPreview(index: number): Model {
   const frame = turn.part([0, 0.1, 0]);
   frame.scale.set(1.05, 1.2, 0.9);
   frame.box([0.3, 0.26, 0.2], MANNEQUIN.skin, [0, 0.22, 0], 0.03);
-  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false)));
+  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => whileInScene(m, (_dt, t) => fn(t, false)));
   return m;
 }
 
@@ -219,7 +196,7 @@ export function mannequin(look: Look2D): Avatar {
 
   const avatar = new Avatar(fullLook);
   if (avatar.look.gear?.animated) {
-    alive(avatar.root, (t) => avatar.look.gear?.update?.(avatar, 0, t));
+    whileInScene(avatar.root, (_dt, t) => avatar.look.gear?.update?.(avatar, 0, t));
     return avatar;
   }
 
@@ -228,13 +205,7 @@ export function mannequin(look: Look2D): Avatar {
   delete avatar.root.userData.bake;
   delete avatar.root.userData.actor;
   delete avatar.root.userData.sample;
-  avatar.root.traverse((node) => {
-    delete node.userData.rigid;
-    const mesh = node as { isMesh?: boolean; material?: { userData?: { dynamic?: boolean } } | unknown[] };
-    if (mesh.isMesh && mesh.material && !Array.isArray(mesh.material) && mesh.material.userData?.dynamic) {
-      delete mesh.material.userData.dynamic;
-    }
-  });
+  letBake(avatar.root);
   return avatar;
 }
 

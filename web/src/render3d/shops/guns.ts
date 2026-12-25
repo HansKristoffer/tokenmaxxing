@@ -16,7 +16,7 @@ import { buildCaseBox } from "../case-box3d.ts";
 import { gunModel } from "../fps/guns3d.ts";
 import { fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
-import { Model, ticks, tint } from "../kit/kit.ts";
+import { Model, stepped, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import type { Avatar } from "../people/avatar.ts";
 import { avatarFor } from "../people/gear3d.ts";
@@ -391,13 +391,12 @@ function buildInterior(): ShopInterior {
   light(lamps, [W * 0.72, 2.2, 3.6], "#ffe2a8", 1.1, 8);
   room.group.add(lamps);
 
-  let last = 0;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    last = t;
-    keeper.update(dt, t);
-    for (const a of dummies) a.update(dt, 0);
-  });
+  ticks.push(
+    stepped((dt, t) => {
+      keeper.update(dt, t);
+      for (const a of dummies) a.update(dt, 0);
+    }),
+  );
 
   return { room, displays: [], door: [dx - 1, dz - 2] };
 }

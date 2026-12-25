@@ -15,7 +15,7 @@ import { HAIRS, SKINS } from "../../art/palette.ts";
 import { buildCaseBox } from "../case-box3d.ts";
 import { type Asset, fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
-import { geometryDetail, glow, Model, ticks, tint } from "../kit/kit.ts";
+import { geometryDetail, glow, Model, stepped, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { along, wire } from "../kit/wire.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
@@ -764,13 +764,12 @@ function buildInterior(): ShopInterior {
   lanternString(strings, [0.1, 2.4, 9.4], [17.9, 2.4, 9.4], 14, 0.3, 0.1, true);
   room.group.add(strings);
 
-  let last = 0;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    last = t;
-    keeper.update(dt, t);
-    for (const c of cooks) c.a.update(dt, t);
-  });
+  ticks.push(
+    stepped((dt, t) => {
+      keeper.update(dt, t);
+      for (const c of cooks) c.a.update(dt, t);
+    }),
+  );
 
   return { room, displays: [], door: [8, 11] };
 }

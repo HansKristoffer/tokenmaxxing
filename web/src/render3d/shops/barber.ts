@@ -20,6 +20,7 @@ import {
   glow,
   Model,
   painted,
+  stepped,
   ticks,
   tint,
 } from "../kit/kit.ts";
@@ -849,15 +850,14 @@ function buildInterior(): ShopInterior {
   });
 
   // Everyone moves.
-  let lastTick = 0;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - lastTick));
-    lastTick = t;
-    animateBarber(barber, dt, t);
-    for (const customer of customers) customer.update(dt, t);
-    reader.update(dt, t);
-    for (const helper of helpers) animateApprentice(helper.avatar, dt, t, helper.phase);
-  });
+  ticks.push(
+    stepped((dt, t) => {
+      animateBarber(barber, dt, t);
+      for (const customer of customers) customer.update(dt, t);
+      reader.update(dt, t);
+      for (const helper of helpers) animateApprentice(helper.avatar, dt, t, helper.phase);
+    }),
+  );
 
   // Each display where its things stand, in the room's own frame: the middle of all of them (a style's row of
   // wigs, a moustache's two heads), not its floor tile.

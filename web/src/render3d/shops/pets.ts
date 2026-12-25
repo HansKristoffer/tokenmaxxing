@@ -9,7 +9,7 @@ import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
-import { geometryDetail, glass, Model, ticks, tint } from "../kit/kit.ts";
+import { geometryDetail, glass, Model, stepped, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { PETS_ASSETS, petFrom2D } from "../pets/pets3d.ts";
@@ -32,7 +32,7 @@ import {
   toyShelf,
   wearRack,
 } from "./pets-fixtures.ts";
-import { animate, bowl, crownProp, cushion, live, sparkles } from "./pets-parts.ts";
+import { animate, bowl, crownProp, cushion, sparkles } from "./pets-parts.ts";
 import type { ShopInterior, ShopItem, ShopSpec } from "./types.ts";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -59,7 +59,7 @@ function petPreview(
   p.crown = !!opts.crown;
   p.pose = opts.pose ?? "stand";
   m.add(p.root);
-  animate(p, 3, opts.pose ?? "lively", true);
+  animate(p, 3, opts.pose ?? "lively");
   return m;
 }
 
@@ -70,7 +70,7 @@ function crownPreview(): Model {
   const cr = crownProp(1.15);
   cr.position.y = 0.12;
   m.add(cr);
-  live(cr, (t) => (cr.rotation.y = t * 0.6), true);
+  ticks.push((t) => (cr.rotation.y = t * 0.6));
   return m;
 }
 
@@ -192,15 +192,14 @@ function makeKeeper(): Avatar {
   cat.root.rotation.y = -0.3;
   b.add(cat.root);
   animate(cat, 5, "sit");
-  let last = 0;
-  live(avatar.root, (t) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    last = t;
-    const waving = t % 14 < 2.4;
-    avatar.pose = waving ? "wave" : "stand";
-    avatar.talking = (t % 6) / 6 < 0.8 && t % 6 > 0.3;
-    avatar.update(dt, t);
-  });
+  ticks.push(
+    stepped((dt, t) => {
+      const waving = t % 14 < 2.4;
+      avatar.pose = waving ? "wave" : "stand";
+      avatar.talking = (t % 6) / 6 < 0.8 && t % 6 > 0.3;
+      avatar.update(dt, t);
+    }),
+  );
   return avatar;
 }
 

@@ -6,7 +6,18 @@
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { light } from "../furniture/furniture.ts";
-import { canvasTexture, glass, glow, Model, painted, seeded, ticks, tint } from "../kit/kit.ts";
+import {
+  canvasTexture,
+  glass,
+  glow,
+  letBake,
+  Model,
+  painted,
+  seeded,
+  ticks,
+  tint,
+  whileInScene,
+} from "../kit/kit.ts";
 import { Avatar, type Look, personLook } from "../people/avatar.ts";
 import { type Look2D, lookFrom2D } from "../people/gear3d.ts";
 import type { BarberRow } from "./data/barber.ts";
@@ -42,32 +53,6 @@ export function bareHead(look: Look2D, voxelStyle?: number): { head: Model; avat
   return { head, avatar };
 }
 
-/** Keeps `fn` ticking while `obj` is in a scene; removes itself once the shop or preview is disposed. */
-function alive(obj: Model, fn: (dt: number, t: number) => void): void {
-  let seen = false;
-  let waited = 0;
-  let last = 0;
-  const tick = (t: number) => {
-    let top: Model["parent"] = obj;
-    while (top?.parent) top = top.parent;
-    const inScene = !!top && (top as { isScene?: boolean }).isScene === true;
-    if (inScene) {
-      seen = true;
-      const dt = last ? Math.min(0.1, Math.max(0, t - last)) : 0;
-      last = t;
-      fn(dt, t);
-      return;
-    }
-
-    // Gives up on an object that never reaches the scene: 900 ticks of waiting, then it is dropped.
-    if (seen || ++waited > 900) {
-      const at = ticks.indexOf(tick);
-      if (at >= 0) ticks.splice(at, 1);
-    }
-  };
-  ticks.push(tick);
-}
-
 /** A head on a little wooden stand, like a wig or a window dummy. `scale` grows the head, not the stand. */
 export function headOnStand(
   look: Look2D,
@@ -86,15 +71,9 @@ export function headOnStand(
   // Only heads with animated face gear (e.g. laser eyes) need ticking; static display heads bake into the room.
   if (opts.live && avatar.look.gear?.animated) {
     head.userData.live = true;
-    alive(head, (dt, t) => avatar.update(dt, t));
+    whileInScene(head, (dt, t) => avatar.update(dt, t));
   } else {
-    head.traverse((node) => {
-      delete node.userData.rigid;
-      const mesh = node as THREE.Mesh;
-      if (mesh.isMesh && !Array.isArray(mesh.material) && mesh.material.userData.dynamic) {
-        delete mesh.material.userData.dynamic;
-      }
-    });
+    letBake(head);
   }
   return m;
 }
