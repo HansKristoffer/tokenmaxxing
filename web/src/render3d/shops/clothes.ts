@@ -71,8 +71,6 @@ const woodDark = "#6e4a30";
 
 const asset = (id: string, w: number, d: number, build: () => Model): Asset => ({
   id,
-  name: id,
-  price: 0,
   w,
   d,
   build,

@@ -145,10 +145,8 @@ const WALL_H = 2.6;
 const RUGS = new Set(["rug", "rug-persian", "wool-rug"]);
 
 /** A shop-only asset: no price and no catalogue entry, just a footprint and a model. */
-const shopAsset = (id: string, name: string, w: number, d: number, build: () => Model): Asset => ({
+const shopAsset = (id: string, w: number, d: number, build: () => Model): Asset => ({
   id,
-  name,
-  price: 0,
   w,
   d,
   build,
@@ -286,7 +284,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   });
   const bank = shelfBank(4, slots);
   room.place(
-    shopAsset("shop:bank", "Shelf bank", 4, 1, () => bank.model),
+    shopAsset("shop:bank", 4, 1, () => bank.model),
     BANK_X,
     BANK_Z,
     0,
@@ -300,7 +298,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const CTR_X = 22;
   const CTR_Z = 14;
   room.place(
-    shopAsset("shop:counter", "Counter", 6, 1, () => counter(6)),
+    shopAsset("shop:counter", 6, 1, () => counter(6)),
     CTR_X,
     CTR_Z,
     0,
@@ -308,7 +306,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   const rolls = wallpaperRolls();
   room.place(
-    shopAsset("shop:rolls", "Wallpaper rolls", 1, 1, () => rolls),
+    shopAsset("shop:rolls", 1, 1, () => rolls),
     20,
     13,
     0,
@@ -318,7 +316,7 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   // The company-supplies catalogue desk by the door: E on it opens the Company tab (`SUPPLIES_DESK` in core).
   const supplies = suppliesDesk();
   room.place(
-    shopAsset("shop:supplies", "Company supplies", 2, 1, () => supplies),
+    shopAsset("shop:supplies", 2, 1, () => supplies),
     SUPPLIES_DESK[0] - INSET[0],
     SUPPLIES_DESK[1] - INSET[1],
     0,

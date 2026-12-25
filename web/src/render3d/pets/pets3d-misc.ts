@@ -4,40 +4,27 @@
  */
 import type * as THREE from "three";
 import { light } from "../furniture/furniture.ts";
-import { Model, type V3 } from "../kit/kit.ts";
+import { Model } from "../kit/kit.ts";
 import {
+  type Built,
   bake,
   type Cell,
   DARK,
+  DARK_EYES,
   darken,
   eye,
+  eyePair,
   GLINT,
   Grid,
   hash,
   lighten,
   mix,
+  put,
   type Rig,
   SIDES,
+  speckle,
   U,
 } from "./petvox.ts";
-
-const mixed = (a: string, b: string, p: Pick<Cell, "x" | "y" | "z">, seed: number, k = 0.3) =>
-  hash(p.x, p.y, p.z, seed) < k * 0.8 ? mix(a, b, 0.55) : a;
-
-/** A mesh from a grid, placed at `at` (cells), its origin on `origin` (cells). */
-function put(
-  parent: THREE.Object3D,
-  g: Grid,
-  at: V3,
-  origin: V3 = [0, 0, 0],
-  seed = 0,
-  opacity = 1,
-): THREE.Mesh {
-  const m = bake(g, { origin, seed, opacity });
-  m.position.set(U(at[0]), U(at[1]), U(at[2]));
-  parent.add(m);
-  return m;
-}
 
 // MARK: Duck
 
@@ -50,7 +37,7 @@ interface DuckSpec {
   eyes: string[][];
   feet: string;
   ghost?: boolean;
-  extra?: (g: { body: Grid; head: Grid; k: number }) => void;
+  extra?: (g: { body: Grid; head: Grid }) => void;
   fluff?: number;
 }
 
@@ -65,10 +52,10 @@ const duckBase = (): DuckSpec => ({
   coat: (part, c) => {
     const y = "#f5d14a";
     if (part === "bill") return c.t < 0.42 ? "#e07a2c" : "#f59a42";
-    if (part === "wing") return c.u > 0.55 ? "#d8aa30" : mixed("#e8bf3c", "#d8aa30", c, 4, 0.5);
+    if (part === "wing") return c.u > 0.55 ? "#d8aa30" : speckle(c, "#e8bf3c", "#d8aa30", 4, 0.5);
     if (part === "tail") return "#e0b83a";
-    if (part === "head" || part === "neck") return mixed(y, "#ffe27a", c, 2, 0.25);
-    return c.t < 0.3 ? mixed("#fbe28a", y, c, 3, 0.3) : mixed(y, "#ffe27a", c, 3, 0.3);
+    if (part === "head" || part === "neck") return speckle(c, y, "#ffe27a", 2, 0.25);
+    return c.t < 0.3 ? speckle(c, "#fbe28a", y, 3, 0.3) : speckle(c, y, "#ffe27a", 3, 0.3);
   },
 });
 
@@ -81,17 +68,17 @@ const ducks: Record<string, () => DuckSpec> = {
       const g = "#8c8077";
       const green = "#3f8a57";
       if (part === "bill") return c.t < 0.42 ? "#d9a02a" : "#f2b13b";
-      if (part === "head") return c.u < 0.15 ? "#2f6e44" : mixed(green, "#4aa068", c, 2, 0.3);
-      if (part === "neck") return c.t > 0.5 ? "#fbf7ef" : mixed(green, "#4aa068", c, 2, 0.3);
+      if (part === "head") return c.u < 0.15 ? "#2f6e44" : speckle(c, green, "#4aa068", 2, 0.3);
+      if (part === "neck") return c.t > 0.5 ? "#fbf7ef" : speckle(c, green, "#4aa068", 2, 0.3);
       if (part === "tail") return c.t > 0.5 ? "#2a2832" : "#6f655d";
       if (part === "wing") {
         // The blue speculum, edged in white.
         if (c.u > 0.45 && c.u < 0.7 && c.t > 0.3 && c.t < 0.75)
           return c.u < 0.5 || c.u > 0.65 ? "#fbf7ef" : "#3a5fc0";
-        return mixed("#6f655d", "#8c8077", c, 5, 0.4);
+        return speckle(c, "#6f655d", "#8c8077", 5, 0.4);
       }
-      if (c.u > 0.65 && c.t > 0.3) return mixed("#7a4a2e", "#8a5a3a", c, 6, 0.3);
-      return c.t < 0.3 ? mixed("#b3a99f", g, c, 7, 0.3) : mixed(g, "#9a8e84", c, 7, 0.4);
+      if (c.u > 0.65 && c.t > 0.3) return speckle(c, "#7a4a2e", "#8a5a3a", 6, 0.3);
+      return c.t < 0.3 ? speckle(c, "#b3a99f", g, 7, 0.3) : speckle(c, g, "#9a8e84", 7, 0.4);
     },
   }),
   rubber: () => ({
@@ -115,9 +102,9 @@ const ducks: Record<string, () => DuckSpec> = {
     ...duckBase(),
     coat: (part, c) => {
       if (part === "bill") return c.t < 0.42 ? "#e9782a" : "#f58f3c";
-      if (part === "wing") return mixed("#d9d3c8", "#bfb8ad", c, 4, 0.5);
+      if (part === "wing") return speckle(c, "#d9d3c8", "#bfb8ad", 4, 0.5);
       if (part === "tail") return "#efe8da";
-      return mixed("#f7f2e6", "#ece5d6", c, 3, 0.3);
+      return speckle(c, "#f7f2e6", "#ece5d6", 3, 0.3);
     },
   }),
   swedish: () => ({
@@ -129,14 +116,14 @@ const ducks: Record<string, () => DuckSpec> = {
     coat: (part, c) => {
       const b = "#3b4762";
       if (part === "bill") return c.t < 0.42 ? "#6a7488" : "#8a94a8";
-      if (part === "wing") return mixed("#2e384e", "#3b4762", c, 4, 0.4);
-      if (part === "head") return c.t > 0.65 ? "#7f93bd" : mixed(b, "#46547a", c, 2, 0.3);
-      if (part === "neck") return mixed(b, "#46547a", c, 2, 0.3);
+      if (part === "wing") return speckle(c, "#2e384e", "#3b4762", 4, 0.4);
+      if (part === "head") return c.t > 0.65 ? "#7f93bd" : speckle(c, b, "#46547a", 2, 0.3);
+      if (part === "neck") return speckle(c, b, "#46547a", 2, 0.3);
       if (part === "tail") return "#2e384e";
       // The white bib.
       if (c.u > 0.62 && c.t > 0.25 && c.t < 0.75 && Math.abs(c.s) < 0.7)
-        return mixed("#fbf7ef", "#e9e4dc", c, 6, 0.3);
-      return mixed(b, "#46547a", c, 3, 0.35);
+        return speckle(c, "#fbf7ef", "#e9e4dc", 6, 0.3);
+      return speckle(c, b, "#46547a", 3, 0.35);
     },
   }),
   duckling: () => ({
@@ -147,8 +134,8 @@ const ducks: Record<string, () => DuckSpec> = {
     coat: (part, c) => {
       const y = "#f7e08a";
       if (part === "bill") return c.t < 0.42 ? "#e9a04a" : "#f5b35a";
-      if (part === "wing") return mixed("#e8c862", "#f0d474", c, 4, 0.5);
-      return mixed(y, "#fff0b0", c, 3, 0.35);
+      if (part === "wing") return speckle(c, "#e8c862", "#f0d474", 4, 0.5);
+      return speckle(c, y, "#fff0b0", 3, 0.35);
     },
     extra: ({ head }) => {
       head.tube(
@@ -174,12 +161,12 @@ const ducks: Record<string, () => DuckSpec> = {
       part === "bill"
         ? "#fdf5e6"
         : part === "wing"
-          ? mixed("#d8d4e0", "#e8e4f0", c, 4, 0.5)
-          : mixed("#fbf7ef", "#eeeaf6", c, 3, 0.3),
+          ? speckle(c, "#d8d4e0", "#e8e4f0", 4, 0.5)
+          : speckle(c, "#fbf7ef", "#eeeaf6", 3, 0.3),
   }),
 };
 
-export function duck(variant: string): { rig: Rig; body: Model; fore: Model } {
+export function duck(variant: string): Built {
   const s = (ducks[variant] ?? ducks[""]!)();
   const k = s.k;
   const hk = s.hk;
@@ -215,7 +202,6 @@ export function duck(variant: string): { rig: Rig; body: Model; fore: Model } {
     return s.coat(part, wing ? { ...c, u: 1 - c.u } : c);
   });
   if (s.fluff) bg.fluff(s.fluff, 5, 0.1);
-  s.extra?.({ body: bg, head: new Grid(), k });
   // Head on its neck: pivot where the neck ends.
   const head = new Model();
   const hg = new Grid();
@@ -237,13 +223,13 @@ export function duck(variant: string): { rig: Rig; body: Model; fore: Model } {
       : s.coat("bill", c),
   );
   hg.merge(bill, 0, by - 1, bz);
-  s.extra?.({ body: new Grid(), head: hg, k });
-  put(head, hg, [0, 0, 0], [0, 0, 0], 2, opacity);
+  s.extra?.({ body: bg, head: hg });
+  put(head, hg, [0, 0, 0], 2, opacity);
   const hy = neckTop - 0.5 * k;
   const hz = 6.2 * k;
   head.position.set(U(0), U(hy), U(hz));
   body.add(head);
-  put(body, bg, [0, 0, 0], [0, 0, 0], 1, opacity);
+  put(body, bg, [0, 0, 0], 1, opacity);
   // Eyes at the sides of the head.
   const eyes: THREE.Mesh[] = [];
   const eh = s.eyes.length;
@@ -274,7 +260,7 @@ export function duck(variant: string): { rig: Rig; body: Model; fore: Model } {
     "#fff",
   );
   tg.paint((c) => s.coat("tail", c));
-  put(tail, tg, [0, 0, 0], [0, 0, 0], 3, opacity);
+  put(tail, tg, [0, 0, 0], 3, opacity);
   tail.position.set(0, U(cy + 0.3 * k), U(-7 * k));
   body.add(tail);
   const feet: THREE.Mesh[] = [];
@@ -284,12 +270,12 @@ export function duck(variant: string): { rig: Rig; body: Model; fore: Model } {
       const fw = Math.max(1, Math.round(1.5 * k));
       fg.box(-fw, fw, 0, 0, -1, 3, s.feet);
       for (const t of [-fw, 0, fw]) fg.set(t, 0, 4, darken(s.feet, 0.1));
-      const m = put(fore, fg, [sd * 3.2 * k, 0, 1.5 * k], [0, -0.5, 0], 4);
+      const m = put(fore, fg, [sd * 3.2 * k, 0, 1.5 * k], 4, 1, false, [0, -0.5, 0]);
       feet.push(m);
       // A short shank up into the body.
       const sg = new Grid();
       sg.box(0, 0, 0, Math.round(cy - 1), 0, 0, s.feet);
-      put(body, sg, [sd * 3.2 * k, 1, 1.5 * k], [0, 0, 0], 5);
+      put(body, sg, [sd * 3.2 * k, 1, 1.5 * k], 5);
     }
   } else {
     // A ghost has no feet: a wavy hem.
@@ -298,18 +284,16 @@ export function duck(variant: string): { rig: Rig; body: Model; fore: Model } {
       const a = (i / 8) * Math.PI * 2;
       hem.ell(Math.cos(a) * 4.8, 1.5, Math.sin(a) * 6.2, 1.6, 1.6, 1.6, "#fbf7ef", 2.2);
     }
-    put(body, hem, [0, 0, 0], [0, 0, 0], 6, 0.6);
+    put(body, hem, [0, 0, 0], 6, 0.6);
   }
   const rig: Rig = {
     head,
     eyes,
     fore: feet,
-    hind: [],
     tails: [tail],
     neck: [0, U(-1), U(0.5)],
     neckR: U(hr * 0.85),
     top: [0, U(hr * 1.5), U(hr * 0.1)],
-    tilt: false,
     float: s.ghost ? 0.1 : undefined,
     span: U(15.5 * k),
   };
@@ -366,7 +350,7 @@ const dragons: Record<string, Partial<DragonSpec>> = {
   baby: { g: "#8ccf86", g2: "#74b86e", w: "#f0a58a", y: "#f5e2a8", n: "#f5d14a", baby: true },
 };
 
-export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } {
+export function dragon(variant: string): Built {
   const d = { ...dragons[""], ...dragons[variant] } as DragonSpec;
   const baby = !!d.baby;
   const k = baby ? 0.78 : 1;
@@ -378,7 +362,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   const by = lh + 4;
   const bone = !!d.bone;
   const scale = (c: Cell, a: string, b: string) =>
-    (c.x + c.z + c.y) % 3 === 0 ? mix(a, b, 0.6) : mixed(a, b, c, 3, 0.2);
+    (c.x + c.z + c.y) % 3 === 0 ? mix(a, b, 0.6) : speckle(c, a, b, 3, 0.2);
   const bg = new Grid();
   bg.ell(0, by, zF / 2, 6.2 * k, 5.4 * k, zF / 2 + 4 * k, "#fff", 2.4);
   bg.ell(0, by + 1 * k, zF - 0.5, 4.8 * k, 4.8 * k, 4 * k, "#fff", 2.4);
@@ -397,14 +381,13 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
     2.6 * k,
     "#fff",
   );
-  const belly = !bone;
   bg.paint((c) => {
     if (bone) {
       // Dark hollows with white ribs across them; a bone spine on top.
-      if (c.t > 0.86) return mixed(d.g, d.g2, c, 2, 0.4);
-      return c.z % 3 === 0 ? mixed(d.g, d.g2, c, 2, 0.3) : "#4a4258";
+      if (c.t > 0.86) return speckle(c, d.g, d.g2, 2, 0.4);
+      return c.z % 3 === 0 ? speckle(c, d.g, d.g2, 2, 0.3) : "#4a4258";
     }
-    if (belly && c.t < 0.4 && Math.abs(c.s) < 0.85) return c.z % 2 === 0 ? mix(d.y, d.g, 0.12) : d.y;
+    if (c.t < 0.4 && Math.abs(c.s) < 0.85) return c.z % 2 === 0 ? mix(d.y, d.g, 0.12) : d.y;
     return scale(c, d.g, d.g2);
   });
   // Spines down the back: little pyramids.
@@ -424,7 +407,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   hg.ell(0, 1.5 * hk, 2.2 * hk, hw / 2 + 0.3, 3.4 * hk, 4.4 * hk, "#fff", 2.5);
   hg.ell(0, 0.4 * hk, 6.4 * hk, 2.9 * hk, 2.2 * hk, 3.2 * hk, "#fff", 2.8);
   hg.paint((c) => {
-    if (c.z > 5 * hk && c.t < 0.7 && !bone) return c.t < 0.35 ? d.y : mixed(d.g, d.g2, c, 3, 0.25);
+    if (c.z > 5 * hk && c.t < 0.7 && !bone) return c.t < 0.35 ? d.y : speckle(c, d.g, d.g2, 3, 0.25);
     if (bone && c.z > 5 * hk) return "#e4dcc4";
     return scale(c, d.g, d.g2);
   });
@@ -455,7 +438,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
     bone ? d.g : d.w,
   );
   for (const sd of SIDES) hg.merge(sd > 0 ? fin : fin.mirrored(), sd * 3.4 * hk, 1.5 * hk, -0.5 * hk);
-  put(head, hg, [0, 0, 0], [0, 0, 0], 2);
+  put(head, hg, [0, 0, 0], 2);
   head.position.set(U(hx), U(hy), U(hz));
   body.add(head);
   const eyeRows = [
@@ -479,7 +462,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   const flame = bake(flameG, { flat: true });
   flame.position.set(0, U(1.6 * hk), U(nose + 1));
   head.add(flame);
-  put(body, bg, [0, 0, 0], [0, 0, 0], 1);
+  put(body, bg, [0, 0, 0], 1);
 
   // Legs.
   const fores: THREE.Mesh[] = [];
@@ -497,7 +480,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
       lg.box(-1, 1, 0, 0, -1, 2, bone ? "#e4dcc4" : d.g2);
       // Claws.
       for (const x of [-1, 0, 1]) lg.set(x, 0, 3, bone ? "#fffaf0" : d.y);
-      const m = put(parent, lg, [sd * 4.2 * k, 0.5, z0], [0, 0.5, 0], 7);
+      const m = put(parent, lg, [sd * 4.2 * k, 0.5, z0], 7, 1, false, [0, 0.5, 0]);
       list.push(m);
     }
   }
@@ -525,7 +508,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   for (let x = 0; x <= 16 * k; x++) {
     for (let z = -14 * k; z <= 1; z++) {
       if (inside(x, z) && (!bone || hash(x, 0, z, 9) < 0.5)) {
-        wg.set(x, 0, z, mixed(d.w, lighten(d.w, 0.18), { x, y: 0, z }, 3, 0.3));
+        wg.set(x, 0, z, speckle({ x, y: 0, z }, d.w, lighten(d.w, 0.18), 3, 0.3));
       }
     }
   }
@@ -555,7 +538,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
   }
   for (const sd of SIDES) {
     const wing = new Model();
-    put(wing, sd > 0 ? wg : wg.mirrored(), [0, 0, 0], [0, 0, 0], 11 + sd);
+    put(wing, sd > 0 ? wg : wg.mirrored(), [0, 0, 0], 11 + sd);
     wing.position.set(U(sd * 3.6 * k), U(by + 4 * k), U(zF * 0.55));
     body.add(wing);
     wings.push(wing);
@@ -590,7 +573,7 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
     for (let i = 0; i < 4; i++) tg.box(-i, i, ty, ty, tz - 2 - i * 1.0, tz - 2 - i * 1.0, bone ? d.g : d.y);
     tg.box(-1, 1, ty, ty, tz - 6, tz - 6, bone ? d.g : d.y);
   }
-  put(tail, tg, [0, 0, 0], [0, 0, 0], 12);
+  put(tail, tg, [0, 0, 0], 12);
   tail.position.set(0, U(by - 0.5), U(-4 * k));
   body.add(tail);
 
@@ -622,13 +605,13 @@ export function dragon(variant: string): { rig: Rig; body: Model; fore: Model } 
 // MARK: Loot and special pets
 
 /** Sand golem: a block of every second you waited, eyes glowing. */
-export function golem(): { rig: Rig; body: Model; fore: Model } {
+export function golem(): Built {
   const body = new Model();
   const fore = new Model();
   const sand = (c: Cell, a: string, b: string, row = 3) => {
     // Strata: bands of two sands, with grit.
     const band = Math.floor((c.y + 100) / row) % 2 === 0;
-    return mixed(band ? a : b, band ? b : a, c, 7, 0.3);
+    return speckle(c, band ? a : b, band ? b : a, 7, 0.3);
   };
   const S = "#e3c07a";
   const D = "#b8934e";
@@ -652,15 +635,15 @@ export function golem(): { rig: Rig; body: Model; fore: Model } {
     ] as const) {
       const lg = new Grid();
       lg.box(-2, 2, 0, 8, -2, 2, (c) => (c.y < 3 ? D : sand(c, D, "#a8843f", 2)));
-      list.push(put(parent, lg, [sd * 3.6, 0, z0], [0, 0, 0], 2));
+      list.push(put(parent, lg, [sd * 3.6, 0, z0], 2));
     }
     const arm = new Grid();
     arm.box(-2, 2, 0, 11, -2, 2, (c) => sand(c, S, D, 3));
     arm.box(-3, 3, 0, 3, -3, 3, D);
-    const m = put(body, arm, [sd * 9.2, 6, 2], [0, 11, 0], 3);
+    const m = put(body, arm, [sd * 9.2, 6, 2], 3, 1, false, [0, 11, 0]);
     m.rotation.z = sd * 0.1;
   }
-  put(body, torso, [0, 0, 0], [0, 0, 0], 1);
+  put(body, torso, [0, 0, 0], 1);
   const head = new Model();
   const hg = new Grid();
   hg.box(-4, 4, 0, 7, -3, 4, (c) => sand(c, S, "#d6b068", 4));
@@ -668,7 +651,7 @@ export function golem(): { rig: Rig; body: Model; fore: Model } {
   for (const x of [-3, 3]) hg.box(x, x, 8, 8, 0, 0, D);
   hg.box(-2, 2, 2, 2, 5, 5, D);
   const hl = "*#ff9a3c";
-  put(head, hg, [0, 0, 0], [0, 0, 0], 4);
+  put(head, hg, [0, 0, 0], 4);
   head.position.set(0, U(20), U(2.5));
   body.add(head);
   const eyes: THREE.Mesh[] = [];
@@ -696,11 +679,9 @@ export function golem(): { rig: Rig; body: Model; fore: Model } {
       eyes,
       fore: fores,
       hind: hinds,
-      tails: [],
       neck: [0, U(-1), U(0)],
       neckR: U(4.2),
       top: [0, U(8), U(0)],
-      tilt: false,
       span: U(12),
       fx: (t) => {
         for (const { m, i } of grains) {
@@ -716,17 +697,16 @@ export function golem(): { rig: Rig; body: Model; fore: Model } {
 }
 
 /** Goldfish: floating along, a bubble at a time. It forgot already. */
-export function goldfish(): { rig: Rig; body: Model; fore: Model } {
+export function goldfish(): Built {
   const body = new Model();
-  const fore = new Model();
   const g = "#ff8a3c";
   const G = "#d9622b";
   const bg = new Grid();
   bg.ell(0, 0, 0, 5.2, 6.4, 8, "#fff", 2.3);
   bg.paint((c) => {
-    if (c.t < 0.28) return mixed("#ffb070", g, c, 2, 0.3);
+    if (c.t < 0.28) return speckle(c, "#ffb070", g, 2, 0.3);
     // Scales: a checker of two oranges.
-    return (c.x + c.y + c.z) % 2 === 0 ? mix(g, "#ffa050", 0.5) : mixed(g, "#ee7a30", c, 3, 0.2);
+    return (c.x + c.y + c.z) % 2 === 0 ? mix(g, "#ffa050", 0.5) : speckle(c, g, "#ee7a30", 3, 0.2);
   });
   // The dorsal fin and side fins.
   for (let z = -4; z <= 3; z++) bg.box(0, 0, 6 + (z < -1 ? 0 : -1), 9 - Math.abs(z + 1) * 0.5, z, z, G);
@@ -734,7 +714,7 @@ export function goldfish(): { rig: Rig; body: Model; fore: Model } {
     bg.box(sd * 5, sd * 6, -2, -1, 1, 4, G);
     bg.box(sd * 5, sd * 7, -3, -2, 2, 3, mix(G, g, 0.3));
   }
-  put(body, bg, [0, 0, 0], [0, 0, 0], 1);
+  put(body, bg, [0, 0, 0], 1);
   const head = new Model();
   head.position.set(0, 0, U(5));
   body.add(head);
@@ -754,7 +734,7 @@ export function goldfish(): { rig: Rig; body: Model; fore: Model } {
   mouth.set(0, 0, 0, "#c24a1c");
   mouth.set(-1, 0, 0, "#c24a1c");
   mouth.set(1, 0, 0, "#c24a1c");
-  put(head, mouth, [0, -1.5, 3.1], [0, 0, 0], 0);
+  put(head, mouth, [0, -1.5, 3.1]);
   const tail = new Model();
   const tg = new Grid();
   for (let i = 0; i < 9; i++) {
@@ -769,7 +749,7 @@ export function goldfish(): { rig: Rig; body: Model; fore: Model } {
       hash(i, 0, 0, 1) < 0.4 ? mix(G, g, 0.4) : G,
     );
   }
-  put(tail, tg, [0, 0, 0], [0, 0, 0], 2);
+  put(tail, tg, [0, 0, 0], 2);
   tail.position.set(0, 0, U(-7.5));
   body.add(tail);
   const bubbles = Array.from({ length: 3 }, (_, i) => {
@@ -783,13 +763,10 @@ export function goldfish(): { rig: Rig; body: Model; fore: Model } {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, 0, 0],
       neckR: U(5.2),
       top: [0, U(7), 0],
-      tilt: false,
       float: 0.25,
       span: U(17),
       fx: (t, moving) => {
@@ -803,28 +780,25 @@ export function goldfish(): { rig: Rig; body: Model; fore: Model } {
       },
     },
     body,
-    fore,
   };
 }
 
 /** A ghost: it says it exists. A sheet with a face and a wavy hem. */
-export function ghost(): { rig: Rig; body: Model; fore: Model } {
+export function ghost(): Built {
   const body = new Model();
-  const fore = new Model();
-  const sheet = (c: Cell) => mixed("#f4f6ff", "#e3e8fb", c, 5, 0.3);
+  const sheet = (c: Cell) => speckle(c, "#f4f6ff", "#e3e8fb", 5, 0.3);
   const bg = new Grid();
   bg.ell(0, 13, 0, 7.2, 7.8, 7, sheet, 2.3);
   bg.box(-7, 7, 4, 12, -6, 6, sheet);
   bg.ell(0, 8, 0, 7.4, 5, 6.8, sheet, 2.6);
   for (const sd of SIDES) bg.ell(sd * 9, 9, 1, 1.6, 4, 2.4, sheet, 2.3);
-  bg.paint((c) => sheet(c));
-  put(body, bg, [0, 0, 0], [0, 0, 0], 1, 0.82);
+  put(body, bg, [0, 0, 0], 1, 0.82);
   const hem: THREE.Mesh[] = [];
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
     const hg = new Grid();
     hg.ell(0, 0, 0, 2.6, 2.2, 2.6, sheet, 2.2);
-    const m = put(body, hg, [Math.cos(a) * 5.6, 3, Math.sin(a) * 5.2], [0, 0, 0], 2 + i, 0.82);
+    const m = put(body, hg, [Math.cos(a) * 5.6, 3, Math.sin(a) * 5.2], 2 + i, 0.82);
     hem.push(m);
   }
   const head = new Model();
@@ -844,19 +818,15 @@ export function ghost(): { rig: Rig; body: Model; fore: Model } {
   const mouth = new Grid();
   mouth.box(-1, 1, 0, 1, 0, 0, DARK);
   mouth.del(0, 0, 0);
-  put(head, mouth, [0, -2.5, 7.35], [0, 0, 0], 0);
+  put(head, mouth, [0, -2.5, 7.35]);
   light(head, [0, 0, 0.2], "#cfe0ff", 0.8, 2.6);
   return {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-5), 0],
       neckR: U(7),
       top: [0, U(8), 0],
-      tilt: false,
       float: 0.12,
       span: U(14),
       fx: (t) => {
@@ -867,26 +837,25 @@ export function ghost(): { rig: Rig; body: Model; fore: Model } {
       },
     },
     body,
-    fore,
   };
 }
 
 /** Piggy bank: a pink pig with a coin slot on its back and a gold coin bobbing above it, every one you owe. */
-export function piggy(): { rig: Rig; body: Model; fore: Model } {
+export function piggy(): Built {
   const body = new Model();
   const fore = new Model();
   const P = "#f0a0b8";
   const L = "#f7c0d0";
   const D = "#c05070";
   const SLOT = "#7a2a3f";
-  const skin = (c: Cell, k = 0.3) => (c.t < 0.3 ? mixed(L, P, c, 4, k) : mixed(P, "#e890aa", c, 5, k));
+  const skin = (c: Cell, k = 0.3) => (c.t < 0.3 ? speckle(c, L, P, 4, k) : speckle(c, P, "#e890aa", 5, k));
   const bg = new Grid();
   bg.ell(0, 9.5, 0, 6.6, 5.6, 8.2, "#fff", 2.3);
   bg.paint((c) => skin(c));
   // The coin slot, a dark groove along its back.
   bg.box(-0.5, 0.5, 14, 15, -2.5, 2.5, SLOT);
   bg.box(-0.5, 0.5, 13, 13, -2.5, 2.5, SLOT);
-  put(body, bg, [0, 0, 0], [0, 0, 0], 1);
+  put(body, bg, [0, 0, 0], 1);
   const hinds: THREE.Mesh[] = [];
   const fores: THREE.Mesh[] = [];
   for (const sd of SIDES) {
@@ -895,8 +864,8 @@ export function piggy(): { rig: Rig; body: Model; fore: Model } {
       [fore, fores, 4.2],
     ] as const) {
       const lg = new Grid();
-      lg.box(-1.5, 1.5, 0, 5, -1.5, 1.5, (c) => (c.y < 1 ? D : mixed(P, "#e890aa", c, 6, 0.3)));
-      list.push(put(parent, lg, [sd * 3.8, 0, z0], [0, 0, 0], 2));
+      lg.box(-1.5, 1.5, 0, 5, -1.5, 1.5, (c) => (c.y < 1 ? D : speckle(c, P, "#e890aa", 6, 0.3)));
+      list.push(put(parent, lg, [sd * 3.8, 0, z0], 2));
     }
   }
   const head = new Model();
@@ -912,19 +881,10 @@ export function piggy(): { rig: Rig; body: Model; fore: Model } {
     hg.box(sd * 3, sd * 4, 3, 5, -1, 1, mix(D, P, 0.45));
     hg.box(sd * 4, sd * 5, 2, 3, -1, 1, mix(D, P, 0.6));
   }
-  put(head, hg, [0, 0, 0], [0, 0, 0], 3);
+  put(head, hg, [0, 0, 0], 3);
   head.position.set(0, U(11), U(8));
   body.add(head);
-  const eyes: THREE.Mesh[] = [];
-  for (const sd of SIDES) {
-    const e = eye([
-      [DARK, DARK],
-      [DARK, GLINT],
-    ]);
-    e.position.set(U(sd * 2.6), U(1.2), U(4.05));
-    head.add(e);
-    eyes.push(e);
-  }
+  const eyes = eyePair(head, 2.6, 1.2, 4.05, DARK_EYES);
   // A curly tail.
   const tail = new Model();
   const tg = new Grid();
@@ -936,7 +896,7 @@ export function piggy(): { rig: Rig; body: Model; fore: Model } {
     [0, 3, 1],
   ] as const)
     tg.set(x, y, z, D);
-  put(tail, tg, [0, 0, 0], [0, 0, 0], 4);
+  put(tail, tg, [0, 0, 0], 4);
   tail.position.set(0, U(11), U(-8.2));
   body.add(tail);
   // The coin, edge on, above the slot.
@@ -956,7 +916,6 @@ export function piggy(): { rig: Rig; body: Model; fore: Model } {
       neck: [0, U(-3), 0],
       neckR: U(4.8),
       top: [0, U(5), 0],
-      tilt: false,
       span: U(16),
       fx: (t) => {
         coin.position.y = U(18 + Math.sin(t * 2.4) * 1.4);
@@ -969,16 +928,15 @@ export function piggy(): { rig: Rig; body: Model; fore: Model } {
 }
 
 /** The Singularity orb: a tiny black hole with a glowing ring, floating off the ground. */
-export function orb(): { rig: Rig; body: Model; fore: Model } {
+export function orb(): Built {
   const body = new Model();
-  const fore = new Model();
   const cg = new Grid();
   cg.ell(0, 0, 0, 6.5, 6.5, 6.5, (c) => (hash(c.x, c.y, c.z, 2) < 0.1 ? "#2a1f40" : "#14101f"), 2);
   // A thin violet halo on the lit side.
   cg.each((x, y, z) => {
     if (x + y * 0.6 + z > 8.5) cg.set(x, y, z, "#2b2050");
   });
-  put(body, cg, [0, 0, 0], [0, 0, 0], 1);
+  put(body, cg, [0, 0, 0], 1);
   const ring = new Model();
   const rg = new Grid();
   const ringTone = (r: number, y: number, col: string, th: number, soft = 0) => {
@@ -1009,13 +967,9 @@ export function orb(): { rig: Rig; body: Model; fore: Model } {
     rig: {
       head,
       eyes: [],
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-7), 0],
       neckR: U(7),
       top: [0, U(9), 0],
-      tilt: false,
       float: 0.3,
       span: U(16),
       fx: (t) => {
@@ -1024,6 +978,5 @@ export function orb(): { rig: Rig; body: Model; fore: Model } {
       },
     },
     body,
-    fore,
   };
 }

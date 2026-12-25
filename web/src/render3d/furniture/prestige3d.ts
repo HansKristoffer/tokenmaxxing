@@ -315,7 +315,7 @@ const monument = (): Model => {
     const a = (i / 36) * Math.PI * 2;
     const s = coin.box(
       [0.1, 0.1, 0.02],
-      glow(RAINBOW[Math.floor(i / 6) % 6]!),
+      rainbowGlow[Math.floor(i / 6) % 6]!,
       [Math.cos(a) * 0.73, Math.sin(a) * 0.73 - 0.05, 0.075],
       0.003,
     );
@@ -370,20 +370,11 @@ const monument = (): Model => {
   return m;
 };
 
-const BUILDERS = [obelisk, orrery, blackHole, holoTown, monument] as const;
-
-/** The 3D model of the prestige trophy for a rank (1 is the first): a fresh one each call. */
-export function prestigeTrophy3d(rank: number): Model {
-  const build = BUILDERS[rank - 1];
-  if (!build) throw new Error(`no prestige trophy for rank ${rank}`);
-  return build();
-}
-
-/** The trophies as furniture assets, shaped like `NORSE_ASSETS`, for the registry to take up later. */
-export const PRESTIGE_TROPHY_ASSETS: readonly Omit<Asset, "price">[] = [
-  { id: "prestige-trophy-1", name: "Ascendant obelisk", w: 1, d: 1, build: obelisk },
-  { id: "prestige-trophy-2", name: "Miniature orrery", w: 2, d: 1, build: orrery },
-  { id: "prestige-trophy-3", name: "Contained black hole", w: 1, d: 1, build: blackHole },
-  { id: "prestige-trophy-4", name: "Holographic town", w: 2, d: 1, build: holoTown },
-  { id: "prestige-trophy-5", name: "Prismatic token monument", w: 2, d: 1, build: monument },
+/** The trophies as furniture assets, shaped like `NORSE_ASSETS`. */
+export const PRESTIGE_TROPHY_ASSETS: readonly Asset[] = [
+  { id: "prestige-trophy-1", w: 1, d: 1, build: obelisk },
+  { id: "prestige-trophy-2", w: 2, d: 1, build: orrery },
+  { id: "prestige-trophy-3", w: 1, d: 1, build: blackHole },
+  { id: "prestige-trophy-4", w: 2, d: 1, build: holoTown },
+  { id: "prestige-trophy-5", w: 2, d: 1, build: monument },
 ];

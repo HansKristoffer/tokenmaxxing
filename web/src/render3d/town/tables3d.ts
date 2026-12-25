@@ -176,10 +176,8 @@ export const arenaDesk = (): ArenaDesk => {
   return m;
 };
 
-const tableAsset = (game: TableGame, name: string): Asset => ({
+const tableAsset = (game: TableGame): Asset => ({
   id: `table:${game}`,
-  name,
-  price: 0,
   w: 2,
   d: 2,
   build: gameTable(game),
@@ -187,10 +185,10 @@ const tableAsset = (game: TableGame, name: string): Asset => ({
 });
 
 export const TABLE_ASSETS: readonly Asset[] = [
-  tableAsset("dice", "Dice table"),
-  tableAsset("hype", "Hype table"),
-  tableAsset("sprint", "Sprint table"),
-  tableAsset("spr", "Rock-paper-scissors table"),
-  tableAsset("tokenmaxxing", "Tokenmaxxing table"),
-  { id: "arena-desk", name: "Arena desk", price: 0, w: 1, d: 1, build: arenaDesk },
+  tableAsset("dice"),
+  tableAsset("hype"),
+  tableAsset("sprint"),
+  tableAsset("spr"),
+  tableAsset("tokenmaxxing"),
+  { id: "arena-desk", w: 1, d: 1, build: arenaDesk },
 ];

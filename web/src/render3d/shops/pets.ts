@@ -453,7 +453,6 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
   /** Places `model` on its footprint and files its `reg`istered items under the tiles they stand on. */
   const put = (
     id: string,
-    name: string,
     x: number,
     z: number,
     w: number,
@@ -463,7 +462,7 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
   ) => {
     const regs: [string, number, number, THREE.Object3D | undefined][] = [];
     const model = make((i, lx, lz, shows) => regs.push([i, lx, lz, shows]));
-    const p = room.place({ id, name, price: 0, w, d, build: () => model }, x, z, turn, model);
+    const p = room.place({ id, w, d, build: () => model }, x, z, turn, model);
     model.updateMatrix();
     room.group.updateMatrixWorld(true);
 
@@ -492,11 +491,11 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
 
   // The back wall: cats, dragons, gear.
   yield* pets(entries("pet.2"));
-  put("pets:cats", "Cat condo", 0, 0, 6, 1, (reg) => catCondo(entries("pet.2"), reg));
+  put("pets:cats", 0, 0, 6, 1, (reg) => catCondo(entries("pet.2"), reg));
   yield* pets(entries("pet.4"));
-  put("pets:dragons", "Dragon terrariums", 6, 0, 7, 1, (reg) => terrariums(entries("pet.4"), reg));
+  put("pets:dragons", 6, 0, 7, 1, (reg) => terrariums(entries("pet.4"), reg));
   yield;
-  put("pets:gear", "Pet gear rack", 13, 0, 5, 1, (reg) =>
+  put("pets:gear", 13, 0, 5, 1, (reg) =>
     wearRack(
       SHOP_PETWEAR.map((w) => ENTRY.get(w.id)!),
       reg,
@@ -506,7 +505,7 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
   yield;
   const dogs = entries("pet.3");
   yield* pets(dogs.slice(0, 7));
-  put("pets:dogs-a", "Dog pen", 2, 2, 5, 3, (reg) =>
+  put("pets:dogs-a", 2, 2, 5, 3, (reg) =>
     petPen({
       w: 5,
       d: 3,
@@ -520,7 +519,7 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
     }),
   );
   yield* pets(dogs.slice(7));
-  put("pets:dogs-b", "Dog pen", 7, 2, 5, 3, (reg) =>
+  put("pets:dogs-b", 7, 2, 5, 3, (reg) =>
     petPen({
       w: 5,
       d: 3,
@@ -534,7 +533,7 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
     }),
   );
   yield* pets(entries("pet.1"));
-  put("pets:ducks", "Duck pen", 13, 2, 5, 3, (reg) =>
+  put("pets:ducks", 13, 2, 5, 3, (reg) =>
     petPen({
       w: 5,
       d: 3,
@@ -550,7 +549,7 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
     }),
   );
   yield* pets(entries("pet.5"));
-  put("pets:pandas", "Panda pen", 13, 5, 5, 3, (reg) =>
+  put("pets:pandas", 13, 5, 5, 3, (reg) =>
     petPen({
       w: 5,
       d: 3,
@@ -566,15 +565,15 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
     }),
   );
   yield;
-  put("pets:fish", "Goldfish tank", 0, 2, 4, 1, () => fishTank(), 1);
+  put("pets:fish", 0, 2, 4, 1, () => fishTank(), 1);
   yield;
   // The counter, the crown and the orb.
-  put("pets:counter", "Counter", 7, 8, 5, 1, () => counter());
-  put("pets:crown", "Crown pedestal", 6, 8, 1, 1, (reg) => {
+  put("pets:counter", 7, 8, 5, 1, () => counter());
+  put("pets:crown", 6, 8, 1, 1, (reg) => {
     reg("crown.lv50", 0, 0);
     return crownDome();
   });
-  put("pets:orb", "Orb pedestal", 12, 8, 1, 1, (reg) => {
+  put("pets:orb", 12, 8, 1, 1, (reg) => {
     reg("pet.6", 0, 0);
     const e = ENTRY.get("pet.6")!;
     return dome(
@@ -593,12 +592,12 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
   });
   yield;
   // Toys, treats and food on the west wall; bowls and beds on the floor.
-  put("pets:toys", "Toy shelf", 0, 7, 3, 1, () => toyShelf(), 1);
+  put("pets:toys", 0, 7, 3, 1, () => toyShelf(), 1);
   for (const [x, kind] of [
     [2, "kibble"],
     [3, "water"],
   ] as const)
-    put(`pets:bowls-${x}`, "Bowls", x, 7, 1, 1, () => {
+    put(`pets:bowls-${x}`, x, 7, 1, 1, () => {
       const m = new Model();
       m.box([0.8, 0.03, 0.8], "#3c4454", [0, 0, 0], 0.01);
       const a = bowl(kind);

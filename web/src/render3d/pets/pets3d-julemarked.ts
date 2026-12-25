@@ -1,5 +1,5 @@
 /**
- * The Julemarked case's pets (core/src/case-julemarked.ts, pet.800 to pet.805) as voxel sculptures on the same
+ * The Julemarked case's pets (core/src/case-julemarked.ts, from `JULEMARKED_BASE`) as voxel sculptures on the same
  * `petvox` grid as the other cases': Rødkælk (a puffed-up robin with a holly berry in its beak), Marcipangris (a glossy
  * marzipan pig with a red bow), Nissekat (a grey tabby in a tiny nisse cap and a bell collar), Julesvaneand (the plain
  * duck in a nissehue that wobbles when it waddles), Julebuk (the big straw Yule goat, bound with red ribbon, horns
@@ -24,9 +24,11 @@ import {
   Grid,
   hash,
   joint,
+  leg,
   put,
   SIDES,
   speckle,
+  stride,
   U,
 } from "./petvox.ts";
 
@@ -81,30 +83,6 @@ function pool(parent: THREE.Object3D, size: number, color: string, alpha: number
   parent.add(g);
   return g;
 }
-
-/** A leg that hangs from its hip joint (cells), `len` long and `w` wide, with a foot of its own colour. */
-function leg(
-  parent: THREE.Object3D,
-  at: [number, number, number],
-  len: number,
-  w: number,
-  coat: (c: Cell) => string,
-  foot: string,
-  seed = 5,
-): Model {
-  const j = joint(parent, at);
-  const g = new Grid();
-  const lo = -Math.floor(w / 2);
-  const hi = lo + w - 1;
-  g.box(lo, hi, -len + 2, -1, lo, hi, (c) => coat({ ...c, t: (c.y + len) / len }));
-  g.box(lo, hi, -len, -len + 1, lo, hi + 1, foot);
-  put(j, g, [0, 0, 0], seed);
-  return j;
-}
-
-const stride = (legs: { j: Model; phase: number }[], t: number, moving: boolean, amp = 0.7) => {
-  for (const l of legs) l.j.rotation.x = moving ? Math.sin(t * 13 + l.phase) * amp : 0;
-};
 
 /** A holly sprig: two dark leaves with stepped points and a cluster of glowing berries; `at` is the berries' centre. */
 function holly(parent: THREE.Object3D, at: [number, number, number], seed: number, k = 1): Model {
@@ -179,7 +157,6 @@ function nisseCap(
 /** A robin puffed to twice its size: a brown back dusted with snow, a big orange-red breast that breathes, a holly berry. */
 export function roedkaelk(): Built {
   const body = new Model();
-  const fore = new Model();
   const BROWN = "#8b6b4a";
   const BREAST = "#e0642e";
   const bg = new Grid();
@@ -247,17 +224,13 @@ export function roedkaelk(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2.5), U(0.5)],
       neckR: U(3.2),
       top: [0, U(3.4), 0],
-      tilt: false,
       span: U(2),
-      fx: (t, moving) => {
+      fx: (t, moving, rest) => {
         // Hops on both feet, tilts its head to look at things, pecks now and then, and fluffs its breast.
-        const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.8))) ** 2;
+        const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.8))) ** 2 * (1 - rest);
         body.position.y = U(h * (moving ? 3 : 1.6));
         body.rotation.x = -h * 0.12;
         const peck = moving ? 0 : Math.max(0, Math.sin(t * 1.4 + 1)) ** 8 * 0.55;
@@ -292,7 +265,6 @@ export function roedkaelk(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -301,7 +273,6 @@ export function roedkaelk(): Built {
 /** A glossy marzipan pig: sheen on its back, sprinkles, pink cheeks, floppy ears, a curl of a tail that wiggles, a bow. */
 export function marcipangris(): Built {
   const body = new Model();
-  const fore = new Model();
   const MARZ = "#e9c3a6";
   const MARZ_D = "#d2a487";
   const BELLY = "#f2d6bd";
@@ -340,7 +311,16 @@ export function marcipangris(): Built {
   for (const [zi, z] of [3.8, -3.8].entries()) {
     for (const [si, s] of SIDES.entries()) {
       legs.push({
-        j: leg(body, [s * 3.1, 3.6, z], 3.6, 3, (c) => (c.t > 0.5 ? MARZ : MARZ_D), "#a97a5e", 5 + zi),
+        j: leg(
+          body,
+          [s * 3.1, 3.6, z],
+          3.6,
+          3,
+          (c) => (c.t > 0.5 ? MARZ : MARZ_D),
+          "#a97a5e",
+          "foot",
+          5 + zi,
+        ),
         phase: (zi + si) * Math.PI,
       });
     }
@@ -392,13 +372,9 @@ export function marcipangris(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2.5), U(0.5)],
       neckR: U(3.2),
       top: [0, U(3.8), 0],
-      tilt: false,
       span: U(11),
       fx: (t, moving) => {
         stride(legs, t, moving, 0.6);
@@ -416,9 +392,9 @@ export function marcipangris(): Built {
         });
         bow.rotation.z = Math.sin(t * 2 + 1) * 0.06;
         // A wink every 5.3 seconds, shut for 0.4 of one: the right eye shuts, the left stays open.
-        // Set from the clock, not from the last frame's scale, so the eye opens again after the wink.
+        // On top of the blink and the sleep, which set the scale afresh each frame.
         const wink = t % 5.3 > 3.4 && t % 5.3 < 3.8 ? 1 : 0;
-        eyeMeshes[1]!.scale.y = 1 - 0.9 * wink;
+        eyeMeshes[1]!.scale.y *= 1 - 0.9 * wink;
         for (const s of spark) {
           const f = Math.max(0, Math.sin(t * 2.4 + s.p * 9)) ** 4;
           s.o.position.set(
@@ -432,7 +408,6 @@ export function marcipangris(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -441,7 +416,6 @@ export function marcipangris(): Built {
 /** The nisse's cat: a grey tabby with darker stripes, a bell collar that jingles, a cap that flops and a tail that flicks. */
 export function nissekat(): Built {
   const body = new Model();
-  const fore = new Model();
   const GREY = "#8f949c";
   const STRIPE = "#5f646e";
   const LIGHT = "#cfd2d6";
@@ -459,7 +433,7 @@ export function nissekat(): Built {
   for (const [zi, z] of [4.4, -4.4].entries()) {
     for (const [si, s] of SIDES.entries()) {
       legs.push({
-        j: leg(body, [s * 2.4, 4, z], 4, 2, (c) => (c.t > 0.5 ? GREY : LIGHT), LIGHT, 5 + zi),
+        j: leg(body, [s * 2.4, 4, z], 4, 2, (c) => (c.t > 0.5 ? GREY : LIGHT), LIGHT, "foot", 5 + zi),
         phase: (zi + si) * Math.PI,
       });
     }
@@ -577,16 +551,12 @@ export function nissekat(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2.5), U(-0.5)],
       neckR: U(3),
       top: [0, U(3.2), 0],
-      tilt: false,
       span: U(14),
       fx: (t, moving) => {
-        stride(legs, t, moving, 0.7);
+        stride(legs, t, moving);
         const flick = Math.max(0, Math.sin(t * 1.7)) ** 6;
         const wag = Math.sin(t * (moving ? 8 : 1.5));
         t1.rotation.z = wag * 0.1 + flick * 0.3;
@@ -618,7 +588,6 @@ export function nissekat(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -634,8 +603,8 @@ export function julesvaneand(): Built {
   pin.rotation.y = 0.6;
   const jingle = motes(cap, 4, GOLD, 0.011, 61);
   const prev = built.rig.fx;
-  built.rig.fx = (t, moving) => {
-    prev?.(t, moving);
+  built.rig.fx = (t, moving, rest) => {
+    prev?.(t, moving, rest);
     // At a stroll the hat sits and sways; at a waddle it flops from side to side a beat behind the body.
     const w = moving ? Math.sin(t * 9) : Math.sin(t * 1.3) * 0.2;
     cap.rotation.z = w * (moving ? 0.28 : 0.1);
@@ -656,7 +625,6 @@ export function julesvaneand(): Built {
 /** The straw Yule goat, bigger than the rest (it is the epic): bound with red ribbon, horns that glint, a faint glow. */
 export function julebuk(): Built {
   const body = new Model();
-  const fore = new Model();
   // Everything hangs off one inner model so the whole goat can be the biggest of the case (the others are 14 cells tall, it is 28) without touching the posing of `body`.
   const big = new Model();
   body.add(big);
@@ -715,6 +683,7 @@ export function julebuk(): Built {
         2,
         (c) => (hash(c.x, c.y, c.z, 6) < 0.3 ? STRAW_D : STRAW),
         "#5a3d1c",
+        "foot",
         5 + zi,
       );
       // The tied hoof: a red band with a gold edge just above the foot.
@@ -813,13 +782,9 @@ export function julebuk(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2.5), U(-1)],
       neckR: U(3),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(16),
       fx: (t, moving) => {
         stride(legs, t, moving, 0.55);
@@ -857,7 +822,6 @@ export function julebuk(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -866,7 +830,6 @@ export function julebuk(): Built {
 /** A tiny nisse: grey wool, a long slumped red cap, a white beard over the whole face and a lantern that lights the ground. */
 export function lygtenisse(): Built {
   const body = new Model();
-  const fore = new Model();
   const WOOL = "#8a8f98";
   const WOOL_D = "#6c717b";
   const BEARD = "#f4f0e6";
@@ -881,7 +844,16 @@ export function lygtenisse(): Built {
   const legs: { j: Model; phase: number }[] = [];
   for (const [si, s] of SIDES.entries()) {
     legs.push({
-      j: leg(body, [s * 1.7, 4.2, 0], 4, 2, (c) => (c.t > 0.5 ? WOOL_D : "#a06a3c"), "#a06a3c", 5 + si),
+      j: leg(
+        body,
+        [s * 1.7, 4.2, 0],
+        4,
+        2,
+        (c) => (c.t > 0.5 ? WOOL_D : "#a06a3c"),
+        "#a06a3c",
+        "foot",
+        5 + si,
+      ),
       phase: si * Math.PI,
     });
   }
@@ -895,8 +867,8 @@ export function lygtenisse(): Built {
   armR.rotation.z = -0.35;
   const armL = joint(body, [-3.4, 10, 0.4]);
   put(armL, ag, [0, 0, 0], 8);
-  // The lantern: a bigger one than before. A dark frame with a stepped roof and a handle ring round a glowing gold
-  // core, a brighter candle inside; the flame and the halo round it are separate cubes that flicker.
+  // The lantern: a dark frame with a stepped roof and a handle ring round a glowing gold core; the halo round it is
+  // separate cubes that flicker.
   const lamp = joint(body, [4.8, 6.6, 2.4]);
   const lg = new Grid();
   const FRAME = "#3a2a1c";
@@ -908,14 +880,11 @@ export function lygtenisse(): Built {
   lg.box(2, 2, -2, 2, -1, 1, "*#ffb43c");
   lg.box(-1, 1, -2, 2, -2, -2, "*#ffb43c");
   lg.box(-1, 1, -2, 2, 2, 2, "*#ffb43c");
-  lg.box(0, 0, -1, 1, 0, 0, "*#fff6d0");
   lg.box(-2, 2, 3, 3, -2, 2, FRAME);
   lg.box(-1, 1, 4, 4, -1, 1, FRAME);
   lg.set(0, 5, 0, "#c9a14a");
   lg.box(0, 0, 6, 6, -1, 1, "#c9a14a");
   put(lamp, lg, [0, -4, 0], 12);
-  const flame = bit(lamp, "#fff0b0", 0.026, 0.9, true);
-  flame.position.set(0, U(-4), 0);
   const halo = bit(lamp, "#ffb43c", 0.2, 0.2, true);
   halo.position.set(0, U(-4), 0);
   const halo2 = bit(lamp, "#ffd070", 0.11, 0.3, true);
@@ -941,13 +910,9 @@ export function lygtenisse(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-3), U(0)],
       neckR: U(3),
       top: [0, U(3.6), 0],
-      tilt: false,
       span: U(3),
       fx: (t, moving) => {
         mv += ((moving ? 1 : 0) - mv) * 0.12;
@@ -967,7 +932,6 @@ export function lygtenisse(): Built {
           Math.sin(t * 17) * 0.18 +
           Math.sin(t * 29 + 1) * 0.12 +
           (hash(Math.floor(t * 14), 1, 2, 9) - 0.5) * 0.25;
-        flame.scale.set(0.02 * (2 - fl), 0.034 * fl, 0.02 * (2 - fl));
         halo.scale.setScalar(0.2 * (0.85 + 0.2 * fl));
         halo2.scale.setScalar(0.11 * fl);
         // The pool of light follows the lantern's swing and breathes with the flame.
@@ -994,7 +958,6 @@ export function lygtenisse(): Built {
       },
     },
     body,
-    fore,
   };
 }
 

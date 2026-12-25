@@ -2,7 +2,7 @@ import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 
 /**
  * Where the company house's picture sits on its map, and what its hallways are made of. The house's 3D room is the
- * floor plan (`HQ_ROWS`) as a `Room` whose tile (0, 0) is map tile (1, 2). The hallways of office doors grow above it
+ * floor plan (`MAPS.hq`) as a `Room` whose tile (0, 0) is map tile (1, 2). The hallways of office doors grow above it
  * at negative y (`hqMap`), so every tile keeps its coordinates and the map's origin moves. Pure, so a test can hold
  * the geometry to the map: what is walkable here is what the server lets you walk on.
  */

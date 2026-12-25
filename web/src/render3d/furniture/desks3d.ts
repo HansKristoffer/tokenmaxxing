@@ -6,23 +6,9 @@
  */
 import { C } from "../../art/palette.ts";
 import { codeScreen, glow, Model, seeded, ticks, type V3 } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { deskFrame, light, DESK_TOP as TOP } from "./furniture.ts";
 
-const TOP = 0.62;
 const BEZEL = "#2b2433";
-
-/** The desk itself, as the shop's: a top, a side panel, a drawer unit. */
-function base(m: Model): void {
-  const w = 1.7;
-  const d = 0.7;
-  m.box([w, 0.05, d], C.woodLight, [0, TOP, 0], 0.015);
-  m.box([0.05, TOP, d - 0.08], C.wood, [-w / 2 + 0.06, 0, 0]);
-  m.box([0.4, TOP - 0.02, d - 0.08], C.wood, [w / 2 - 0.24, 0, 0]);
-  for (let i = 0; i < 3; i++) {
-    m.box([0.36, 0.17, 0.02], C.woodLight, [w / 2 - 0.24, 0.04 + i * 0.19, d / 2 - 0.045]);
-    m.box([0.08, 0.015, 0.02], C.metal, [w / 2 - 0.24, 0.13 + i * 0.19, d / 2 - 0.035]);
-  }
-}
 
 /** A screen on a short stand, turned `turn` about y; returns the group so a tier can tip it. */
 function screen(
@@ -152,7 +138,7 @@ export function deskTier(tier: number): Model {
   const isKnownTier = Number.isInteger(tier) && tier >= 0 && tier < BUILDERS.length;
   const i = isKnownTier ? tier : 0;
   const m = new Model();
-  base(m);
+  deskFrame(m);
   BUILDERS[i]!(m);
   return m;
 }

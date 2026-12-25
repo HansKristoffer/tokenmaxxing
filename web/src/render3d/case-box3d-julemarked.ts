@@ -8,7 +8,7 @@
  * boxes and stepped boxes only.
  */
 import * as THREE from "three";
-import { JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED, paperHeart } from "./furniture/jul3d.ts";
+import { haze, JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED, paperHeart, smooth } from "./furniture/jul3d.ts";
 import { glow, Model, type Tick, ticks, tint, tintInto } from "./kit/kit.ts";
 
 const W = 0.9;
@@ -23,20 +23,6 @@ const GOLD_L = "#ffe28a";
 const GOLD_D = "#b88a1f";
 const INK = "#2a2220";
 
-const smooth = (x: number) => {
-  const u = Math.min(1, Math.max(0, x));
-  return u * u * (3 - 2 * u);
-};
-
-/** A translucent glow (light, a ring, a beam). */
-const haze = (color: string, opacity: number) =>
-  new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
 const noShadow = <T extends THREE.Mesh>(m: T): T => {
   m.castShadow = m.receiveShadow = false;
   return m;
@@ -244,10 +230,9 @@ export function buildJulemarkedBox(open: boolean): Model {
       f.box([0.07, 0.014, 0.014], mat, [0, -0.007, 0], 0.001);
       f.box([0.014, 0.07, 0.014], mat, [0, -0.035, 0], 0.001);
       for (const k of [-1, 1]) {
-        const d = f.box([0.014, 0.07, 0.014], mat, [0, 0, 0], 0.001);
-        d.geometry = d.geometry.clone();
-        d.geometry.translate(0, -0.035, 0);
-        d.rotation.z = (k * Math.PI) / 4;
+        const diagonal = f.part();
+        diagonal.rotation.z = (k * Math.PI) / 4;
+        diagonal.box([0.014, 0.07, 0.014], mat, [0, -0.035, 0], 0.001);
       }
       m.add(f);
       return f;

@@ -1,5 +1,5 @@
 /**
- * The town outside, drawn from the same tile map as the 2D game (`data/town.ts`, a snapshot of
+ * The town outside, drawn from the same tile map as the 2D game (`townMap` of
  * `core/src/maps.ts`): every tile character becomes ground or a prop, every `H` block a building (the
  * Tavern at `I`, a company house at each `D`). Its doors are `TownDoor`s, for their signs and live boards.
  * World units are tiles: tile (tx, ty) covers x from `tx - x0 + MARGIN`, z from `ty - y0 + MARGIN`.
@@ -7,7 +7,7 @@
 
 import { trunkAt } from "@tokenmaxxing/core/fps/solids.ts";
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { frontOf, PLAZA, plotAt, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
+import { frontOf, type GameMap, PLAZA, plotAt, TOWN_SPAWN, townMap } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
 import {
@@ -30,13 +30,12 @@ import {
   WOODPILE,
 } from "@tokenmaxxing/core/town-tiles.ts";
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
-import { houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
+import { type CompanyInfo, houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { C } from "../../art/palette.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
 import { clockPin } from "../../game/sky.ts";
-import { type Company, type TownMap, townMap } from "../data/town.ts";
 import type { WaterView } from "../engine/post.ts";
 import {
   canvasTexture,
@@ -134,7 +133,7 @@ export interface Town3d {
   /** World size, margin included. */
   size: [number, number];
   /** The tiles drawn. */
-  map: TownMap;
+  map: GameMap;
   doors: TownDoor[];
   /** A company's door by plot. */
   doorOf: (plot: number) => TownDoor | undefined;
@@ -186,7 +185,7 @@ const WILD: Species[] = ["pine", "round", "pine", "pine", "round", "pine", "roun
 const WILD_FROM = 3;
 
 /** Out of reach of any garden: no house, lane or paving within `WILD_FROM` tiles. */
-function isWild(map: TownMap, tx: number, ty: number): boolean {
+function isWild(map: GameMap, tx: number, ty: number): boolean {
   for (let dy = -WILD_FROM; dy <= WILD_FROM; dy++)
     for (let dx = -WILD_FROM; dx <= WILD_FROM; dx++)
       if (",:HĦD".includes(map.at(tx + dx, ty + dy))) return false;
@@ -208,7 +207,7 @@ function aarhusMinutes(): number {
 }
 
 /** Medium's ground: the map painted once on one canvas, on a slab of soil whose layers show on the edge. */
-function paintedSlab(map: TownMap, width: number, depth: number) {
+function paintedSlab(map: GameMap, width: number, depth: number) {
   const px = Math.max(8, Math.min(32, Math.floor(textureCap() / Math.max(width, depth))));
   const soil = soilTexture();
   const edge = (along: number) => {
@@ -232,7 +231,7 @@ function paintedSlab(map: TownMap, width: number, depth: number) {
 }
 
 /** Builds the town for these companies. */
-export function buildTown3d(companies: readonly Company[]): Town3d {
+export function buildTown3d(companies: readonly CompanyInfo[]): Town3d {
   const map = townMap(companies.map((c) => c.plot));
 
   // The shops stand where the game's town has them: the map has each 5x4 front (`Ħ`) with its door tile.

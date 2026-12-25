@@ -2,7 +2,7 @@
  * What the shops need from the 3D renderer's world, as a small interface the renderer implements and hands to
  * `installShops` (`index.ts`): showing a look on the local player's avatar without saving it, and entering the
  * Office placement mode for a bought piece.
- * Everything that costs or saves goes to the server through the `GameBackend`, never through here.
+ * Everything that costs or saves goes to the server through the `ShopBackend`, never through here.
  */
 import type { Look2D } from "../people/gear3d.ts";
 

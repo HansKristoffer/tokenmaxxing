@@ -11,7 +11,7 @@ import { SHOPS } from "./shoprooms.ts";
 
 /**
  * The memorial: a low wall with the stele and a candle tray, on the paving in the square's west half (tiles, w x h).
- * Inside the square, never on a company's block (`maps.ts` `frontier`), off the paving's edge where the sprint
+ * Inside the square, never on a company's block, off the paving's edge where the sprint
  * race runs, and clear of the launch stand, the cart, the statue and the fountain.
  */
 export const MEMORIAL = { x: 2, y: 12, w: 3, h: 2 } as const;
