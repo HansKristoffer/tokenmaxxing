@@ -10,10 +10,13 @@ import {
   SPOTS,
   WHEEL,
 } from "@tokenmaxxing/core/roulette.ts";
+import type { StepResult } from "@tokenmaxxing/core/world.ts";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { errorText } from "../errors.ts";
 import { sitRoulette } from "../game/input.ts";
 import { world } from "../game/world.ts";
 import { conn, refreshWallet } from "../net.ts";
+import { graphics } from "../settings/graphics.ts";
 import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
 import { Modal, useTicker } from "./ui.tsx";
@@ -54,7 +57,6 @@ const stakesBySpot = (bets: readonly Bet[]) => {
 };
 const betsOf = (totals: Map<BetOn, number>): Bet[] => [...totals].map(([on, stake]) => ({ on, stake }));
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const NAMES: Record<string, string> = {
   d1: "1st 12",
   d2: "2nd 12",
@@ -116,7 +118,7 @@ function Wheel({ table }: { table: Table | null }) {
   const landOn = (pocket: number, animated: boolean) => {
     const i = WHEEL.indexOf(pocket as (typeof WHEEL)[number]);
     if (i < 0) return;
-    if (reduced() || !animated) {
+    if (graphics.effective().reduceMotion || !animated) {
       setAnimate(false);
       // Turn back by the angle from where the wheel stands to pocket `i`, within one turn.
       setWheel((w) => {
@@ -296,7 +298,17 @@ function RouletteDock() {
   const open = !!table && phase === "betting" && left > 0;
   const balance = (wallet?.balance ?? 0) + sum(mine?.bets ?? []);
 
-  /** Sends the whole bet set; one at a time (the server refuses overlapping ones), the latest set wins. */
+  /** Asks the table, shows why when it refuses or can't be reached, and says whether it was taken. */
+  const ask = async (call: Promise<StepResult>): Promise<boolean> => {
+    const r = await call.catch((e) => ({ notice: errorText(e) }));
+    const notice = r && "notice" in r ? r.notice : null;
+    setProblem(notice);
+    return notice === null;
+  };
+  /**
+   * Sends the whole bet set; one at a time (the server refuses overlapping ones), the latest set wins. When that
+   * one is refused, the board goes back to the bets the table holds.
+   */
   const push = async (next: Bet[]) => {
     const f = flight.current;
     f.bets = next;
@@ -305,16 +317,14 @@ function RouletteDock() {
       return;
     }
     f.busy = true;
-    try {
-      do {
-        f.dirty = false;
-        const r = await conn.rouletteBet(f.bets);
-        setProblem(r && "notice" in r ? r.notice : null);
-      } while (f.dirty);
-      void refreshWallet();
-    } finally {
-      f.busy = false;
-    }
+    let taken: boolean;
+    do {
+      f.dirty = false;
+      taken = await ask(conn.rouletteBet(f.bets));
+    } while (f.dirty);
+    f.busy = false;
+    if (!taken) setPlaced(hud.get().roulette?.players.find((p) => p.userId === me)?.bets ?? []);
+    void refreshWallet().catch(() => {});
   };
   const set = (next: Bet[]) => {
     setPlaced(next);
@@ -331,10 +341,6 @@ function RouletteDock() {
     if (!open) return;
     const i = placed.findLastIndex((x) => x.on === on);
     if (i >= 0) set(placed.filter((_, j) => j !== i));
-  };
-  const ready = async () => {
-    const r = await conn.rouletteReady(!mine?.ready);
-    setProblem(r && "notice" in r ? r.notice : null);
   };
 
   const last = table?.last ?? null;
@@ -374,7 +380,7 @@ function RouletteDock() {
         <span className={open ? "pk-status mine" : "pk-status"} role="status">
           {status}
         </span>
-        <button type="button" onClick={() => void conn.rouletteLeave()}>
+        <button type="button" onClick={() => void ask(conn.rouletteLeave())}>
           Leave table
         </button>
       </header>
@@ -435,7 +441,7 @@ function RouletteDock() {
           className="primary rl-spin"
           aria-pressed={!!mine?.ready}
           disabled={!open || bets.length === 0}
-          onClick={() => void ready()}
+          onClick={() => void ask(conn.rouletteReady(!mine?.ready))}
         >
           {mine?.ready ? "Ready ✓" : "Spin now"}
         </button>
