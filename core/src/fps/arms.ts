@@ -3,7 +3,7 @@
  * and in the shooter's own client, so a shot's kick, its spread and the round it leaves are known at once and agree.
  * Whether it hit anybody is the server's alone to say.
  */
-import { KEY, ticksOf } from "./body.ts";
+import { KEY, TICK_RATE, ticksOf } from "./body.ts";
 import { GUNS, type Gun, type GunId, type Loadout, type Slot } from "./guns.ts";
 
 export interface Arms {
@@ -127,7 +127,7 @@ export function handleArms(
     out.startedReload = true;
   }
 
-  a.bloom = Math.max(0, a.bloom - gun.bloomHeal / 60);
+  a.bloom = Math.max(0, a.bloom - gun.bloomHeal / TICK_RATE);
   if (a.rest > BURST_ENDS) a.burst = 0;
 
   const pulled = trigger && (gun.auto || !a.triggerHeld);
