@@ -53,6 +53,7 @@ const CHEQUER = (() => {
       },
       false,
     );
+    tex.wrapT = THREE.RepeatWrapping;
     tex.userData.shared = true;
     return tex;
   };
@@ -247,15 +248,14 @@ export class GamesLayer {
         if (span) {
           const [x, z0] = this.toWorld(span.x - 0.5, span.y0 - 0.5);
           const [, z1] = this.toWorld(span.x - 0.5, span.y1 - 0.5);
-          const tex = CHEQUER();
-          const mat = new THREE.MeshBasicMaterial({ map: tex });
+          const mat = new THREE.MeshBasicMaterial({ map: CHEQUER() });
           const len = Math.abs(z1 - z0);
           const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, len), mat);
           line.rotation.x = -Math.PI / 2;
           line.position.set(x + 0.125, 0.08, (z0 + z1) / 2);
-          tex.wrapT = THREE.RepeatWrapping;
-          // Square on the ground: the strip is 4 squares wide.
-          tex.repeat.set(1, len / 2);
+          // Square on the ground: the strip is 4 squares wide. Set on the strip, as every race shares the texture.
+          const { uv } = line.geometry.attributes;
+          for (let i = 0; i < uv!.count; i++) uv!.setY(i, (uv!.getY(i) * len) / 2);
           line.name = "start-line";
           line.userData.nopick = true;
           s.group.add(line);

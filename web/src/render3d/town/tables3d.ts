@@ -1,6 +1,7 @@
 /**
  * The game tables in town (`web/src/art/tables.ts`), in 3D: a square table per game with something of its game on
- * top, and a watcher-count billboard that floats over it when anyone is watching. Plus the arena desk, a laptop whose screen glows brighter the harder its player burns tokens.
+ * top, and a watcher-count billboard that floats over it when anyone is watching. Plus the arena desk, a laptop
+ * whose screen glows brighter the harder its player burns tokens.
  */
 import { C } from "../../art/palette.ts";
 import { canvasTexture, centred, glow, Model, type V3 } from "../kit/kit.ts";
