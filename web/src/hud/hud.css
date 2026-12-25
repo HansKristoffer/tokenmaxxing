@@ -3412,7 +3412,8 @@ html[data-tier]:not([data-tier="low"]) .modal-head {
 }
 
 /* These have a look of their own in every tier: the generic button rules below pass them by. */
-html[data-tier]:not([data-tier="low"]) button:where(:not(.hero, .plaque, .rl-spot, .rl-chip, .prestige-btn)) {
+html[data-tier]:not([data-tier="low"])
+  button:where(:not(.link, .hero, .plaque, .rl-spot, .rl-chip, .prestige-btn, .prestige-callout *)) {
   border: 2px solid var(--edge);
   border-radius: 3px;
   background: #3b3249;
@@ -3420,7 +3421,9 @@ html[data-tier]:not([data-tier="low"]) button:where(:not(.hero, .plaque, .rl-spo
 }
 
 html[data-tier]:not([data-tier="low"])
-  button:where(:not(:disabled, .hero, .plaque, .rl-spot, .rl-chip, .prestige-btn)):hover {
+  button:where(
+    :not(:disabled, .link, .hero, .plaque, .rl-spot, .rl-chip, .prestige-btn, .prestige-callout *)
+  ):hover {
   background: #4a405c;
 }
 
@@ -3441,7 +3444,6 @@ html[data-tier]:not([data-tier="low"]) button:is(.primary, .chip.update):where(:
   background: var(--accent-lit);
 }
 
-html[data-tier]:not([data-tier="low"]) button.link,
 html[data-tier]:not([data-tier="low"]) button.backdrop,
 html[data-tier]:not([data-tier="low"]) .pills button,
 html[data-tier]:not([data-tier="low"]) .merch-grid button {
