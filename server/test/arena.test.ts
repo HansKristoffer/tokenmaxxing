@@ -231,7 +231,7 @@ describe("the shooter", () => {
     // One thing at a time.
     expect(await a.conn.breakout()).toBe(false);
     expect(await a.conn.royale()).toBe(false);
-    // The raid has not launched on a test server: its first boss waits behind the gate, untouched.
+    // Nobody has hit the raid on a test server: its first boss is untouched.
     await eventually(() =>
       expect(told.at(-1)).toMatchObject({
         phase: "soon",

@@ -1,4 +1,3 @@
-import { countdown } from "@tokenmaxxing/core/format.ts";
 import type { RungBoss } from "@tokenmaxxing/core/raid.ts";
 import { pad2 } from "@tokenmaxxing/core/range.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
@@ -15,8 +14,7 @@ export const hpLeft = (r: Pick<Raid, "hp" | "damage">): number => Math.max(0, r.
 export const hpShare = (r: Pick<Raid, "hp" | "damage">): number => (r.hp > 0 ? hpLeft(r) / r.hp : 0);
 
 /** `hpShare` for the terminals that follow the fight: null while there is none. */
-export const fightShare = (r: Raid | null): number | null =>
-  r && !r.prelaunch && !r.closed && r.hp > 0 ? hpShare(r) : null;
+export const fightShare = (r: Raid | null): number | null => (r && !r.closed && r.hp > 0 ? hpShare(r) : null);
 
 type HpTone = "ok" | "low" | "dire";
 
@@ -39,9 +37,9 @@ export const SPUTTER = 0.08;
 /** A raider's missiles a second: a closed week fires none; a quiet laptop only sputters. */
 export const raiderRate = (burn: number, closed: boolean): number => (closed ? 0 : fireRate(burn) || SPUTTER);
 
-/** Nobody fires: the gate isn't open yet, the week is over, or the whole ladder has fallen. */
-export const resting = (r: Pick<Raid, "prelaunch" | "closed"> & { cleared?: boolean }): boolean =>
-  r.prelaunch || r.closed || r.cleared === true;
+/** Nobody fires: the week is over, or the whole ladder has fallen. */
+export const resting = (r: Pick<Raid, "closed"> & { cleared?: boolean }): boolean =>
+  r.closed || r.cleared === true;
 
 /** Where a raider's body sits: the height of the chair's seat, in the war desks' rows. */
 export const RAID_SEAT_Y = 0.33;
@@ -68,8 +66,6 @@ export function owedShots(owed: number, rate: number, dtMs: number): { owed: num
 
 /** What a hit on the raid boss between two polls looks like. */
 interface RaidEvents {
-  /** The gate's boards burst off (the first raid launched). */
-  launch: boolean;
   /** The boss that fell since `before`, if one did. */
   kill: RungBoss | null;
   /** Damage that landed, and how much of it was the viewer's. */
@@ -79,14 +75,13 @@ interface RaidEvents {
 
 /** What `after` did since `before`. `damage` starts again on each rung: the week's total is what landed. */
 export function raidEvents(before: Raid | null, after: Raid): RaidEvents {
-  const none: RaidEvents = { launch: false, kill: null, hit: 0, mine: 0 };
-  if (before?.prelaunch && !after.prelaunch) return { ...none, launch: true };
+  const none: RaidEvents = { kill: null, hit: 0, mine: 0 };
   if (!before || before.week !== after.week) return none;
   const newKills = after.kills.slice(before.kills.length);
   const kill = newKills.at(-1)?.boss ?? null;
   const hit = Math.max(0, after.totalDamage - before.totalDamage);
   const mine = hit > 0 ? Math.max(0, (after.me?.damage ?? 0) - (before.me?.damage ?? 0)) : 0;
-  return { launch: false, kill, hit, mine };
+  return { kill, hit, mine };
 }
 
 /** How many minions to draw for a raider with `agents` running: the first agent is them. */
@@ -117,14 +112,8 @@ export function peopleShown<T extends { id: number; burn: number }>(raiders: rea
   return [...raiders].sort((a, b) => b.burn - a.burn || a.id - b.id).slice(0, cap);
 }
 
-/** The gate in town: open, boarded up before the first raid, or shut (a portcullis) till the week opens. */
-export type GateState = "open" | "boarded" | "shut";
-
-export function gateState(r: Pick<Raid, "prelaunch" | "closed"> | null): GateState {
-  if (!r) return "open";
-  if (r.prelaunch) return "boarded";
-  return r.closed ? "shut" : "open";
-}
+/** The gate in town: open, or shut (a portcullis) till the week opens. */
+export const gateState = (r: Pick<Raid, "closed"> | null): "open" | "shut" => (r?.closed ? "shut" : "open");
 
 /** "08:00": when a closed week's next ladder opens. */
 export const opensAt = (r: Pick<Raid, "rules">): string => `${pad2(r.rules.opensHour)}:00`;
@@ -132,10 +121,6 @@ export const opensAt = (r: Pick<Raid, "rules">): string => `${pad2(r.rules.opens
 /** The words over the gate, or null when there is no raid yet. A shut week reads as shut even when cleared. */
 export function gateText(r: Raid | null): string | null {
   if (!r) return null;
-  if (r.prelaunch)
-    return Date.now() < r.launchAt
-      ? `⚠️ Something is coming… ${countdown(r.launchAt)}`
-      : "⚔️ The gate is opening…";
   if (r.closed) return `⚔️ Raid Dungeon · shut · opens ${opensAt(r)}`;
   if (r.cleared) return `⚔️ Raid Dungeon · cleared · back Monday ${opensAt(r)}`;
   const pct = r.hp > 0 ? Math.ceil((hpLeft(r) / r.hp) * 100) : 0;

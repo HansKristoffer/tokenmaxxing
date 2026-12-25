@@ -176,13 +176,6 @@ export interface RaidShots {
 /** What one player's day does to the boss: every token, no cap. */
 export const dayDamage = (d: { tokens: number; prs: number }): number => d.tokens + d.prs * PR_HIT;
 
-/**
- * The first raid's week for a town that gets the raid at `now`: next Monday, whatever day it is, so
- * the first ladder opens at its 08:00. Earlier weeks only set its HP, so nobody is paid for bosses
- * that were never there.
- */
-export const launchWeek = (now: number): string => addDays(mondayOf(dayKey(now)), 7);
-
 /** When world day `day` starts, in ms. The world's clock is one or two hours ahead of UTC. */
 export function dayStart(day: string): number {
   const midnight = new Date(`${day}T00:00:00Z`).getTime();
@@ -311,8 +304,8 @@ function ladder(
 
 const totalDamage = (days: readonly RaidDay[]): number => sumBy(days, dayDamage);
 
-/** The first raid's rung 1 HP so far: from the damage the week before `start` (`hpFor`). */
-export const firstHp = (days: readonly RaidDay[], start: string): number => {
+/** The first raid's rung 1 HP: from the damage the week before `start` (`hpFor`). */
+const firstHp = (days: readonly RaidDay[], start: string): number => {
   const before = addDays(start, -7);
   return hpFor(totalDamage(days.filter((d) => mondayOf(d.day) === before)));
 };

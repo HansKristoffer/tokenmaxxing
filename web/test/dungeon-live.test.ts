@@ -23,8 +23,6 @@ beforeAll(async () => {
 
 const raid = (o: Record<string, unknown> = {}) =>
   ({
-    prelaunch: false,
-    launchAt: 0,
     week: "2026-10-19",
     closed: false,
     boss: bossAt(2),
@@ -134,7 +132,7 @@ test("a kill makes the boss fall and the next rung arrive, with a plaque for the
 const missilesOf = (l: InstanceType<typeof live.DungeonLive>) =>
   (l as unknown as { flying: { by: string }[] }).flying;
 
-test("when the week is over nobody fires, and before the first raid the room is dark", () => {
+test("when the week is over nobody fires", () => {
   store.hud.set({ raid: raid() });
   raidState.setRaiders(crowd(5));
   const open = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
@@ -156,18 +154,6 @@ test("when the week is over nobody fires, and before the first raid the room is 
   run(l, 2);
   expect(missilesOf(l)).toHaveLength(0);
   l.dispose();
-  store.hud.set({ raid: raid({ prelaunch: true, closed: true, launchAt: Date.now() + 36e5 }) });
-  const lair = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
-  run(lair, 1);
-  const dark = lair.group.children.find(
-    (c) =>
-      (c as import("three").Mesh).isMesh &&
-      (c as import("three").Mesh).geometry.type === "PlaneGeometry" &&
-      c.visible,
-  );
-  expect(dark).toBeDefined();
-  expect(lair.boss.silhouette).toBe(true);
-  lair.dispose();
   raidState.setRaiders(null);
 });
 
@@ -263,7 +249,7 @@ const killed = (rung: number) => ({
   paid: true,
 });
 
-test("the boss on the dais is the raid's, also when no launch or kill says it changed", () => {
+test("the boss on the dais is the raid's, also when no kill says it changed", () => {
   raidState.setRaiders(null);
   // The room is built before the first answer about the raid.
   store.hud.set({ raid: null });
@@ -272,31 +258,15 @@ test("the boss on the dais is the raid's, also when no launch or kill says it ch
   store.hud.set({ raid: raid({ boss: bossAt(3) }) });
   l.update(0.2);
   expect(l.boss.bossId).toBe(bossAt(3).id);
+  // The same raid polled again leaves the sculpture alone.
+  const sculpture = l.boss.root.children[0]!.children[0];
+  store.hud.set({ raid: raid({ boss: bossAt(3) }) });
+  l.update(0.25);
+  expect(l.boss.root.children[0]!.children[0]).toBe(sculpture);
   // A new week starts while somebody stands there.
   store.hud.set({ raid: raid({ week: "2026-10-26", boss: bossAt(1) }) });
   l.update(0.3);
   expect(l.boss.bossId).toBe(bossAt(1).id);
-  l.dispose();
-});
-
-test("a first raid that arrives after the room was built is still a silhouette", () => {
-  raidState.setRaiders(null);
-  store.hud.set({ raid: null });
-  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
-  l.update(0.1);
-  const undisguised = l.boss.root.children[0]!.children[0];
-  store.hud.set({ raid: raid({ boss: bossAt(1), prelaunch: true, launchAt: Date.now() + 60_000 }) });
-  l.update(0.2);
-  expect(l.boss.silhouette).toBe(true);
-  const disguised = l.boss.root.children[0]!.children[0];
-  expect(disguised).not.toBe(undisguised);
-  // The same raid polled again leaves the sculpture alone; its launch drops the disguise.
-  store.hud.set({ raid: raid({ boss: bossAt(1), prelaunch: true, launchAt: Date.now() + 60_000 }) });
-  l.update(0.3);
-  expect(l.boss.root.children[0]!.children[0]).toBe(disguised);
-  store.hud.set({ raid: raid({ boss: bossAt(1) }) });
-  l.update(0.4);
-  expect(l.boss.silhouette).toBe(false);
   l.dispose();
 });
 

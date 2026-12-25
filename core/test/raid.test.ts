@@ -7,7 +7,6 @@ import {
   dayStart,
   HP_SHARE,
   hpFor,
-  launchWeek,
   MIN_HP,
   opensAt,
   ownSeatAt,
@@ -292,11 +291,7 @@ test("until 08:00 Monday it's last week, as it ended, and its kills still pay", 
   expect(raidCoins(open, 1)).toBe(RAID_COINS);
 });
 
-test("the raid launches on the next Monday at 08:00, whatever day it is", () => {
-  // Tuesday, Sunday night and Monday morning before the gate: all wait for the Monday after.
-  expect(launchWeek(noon(day(1)))).toBe(day(7));
-  expect(launchWeek(dayStart(day(7)) - 1)).toBe(day(7));
-  expect(launchWeek(opensAt(day(7)) - 60_000)).toBe(day(14));
+test("the first raid opens on its Monday at 08:00", () => {
   const days = [hit(1, day(0), 30e9), hit(1, day(7), 9e9)];
   // Before 08:00 that Monday there's no raid, so nothing pays; the week before only sets its HP.
   expect(raidWeeks(days, opensAt(day(7)) - 60_000, day(7))).toEqual([]);

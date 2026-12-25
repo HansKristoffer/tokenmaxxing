@@ -266,7 +266,6 @@ export const TOAST_ORDER = [
   "market",
   "quest",
   "prestige",
-  "raid-open",
   "raid-fell",
   "loot",
   "festive",

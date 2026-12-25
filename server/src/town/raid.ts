@@ -1,10 +1,8 @@
 import type { BossTally } from "@tokenmaxxing/core/fps/breakout.ts";
 import {
   bossAt,
-  firstHp,
   HP_GROWTH,
   HP_SHARE,
-  launchWeek,
   MIN_HP,
   OPENS_AT_HOUR,
   opensAt,
@@ -52,14 +50,6 @@ interface RaidKill {
 
 /** The raid panel, and the boss in the square. */
 export interface Raid {
-  /**
-   * The raid hasn't launched yet: the first ladder opens at `launchAt`. Until then `week` is the
-   * first raid's, `closed` is true, `boss` is rung 1 and `hp` its HP so far (it grows with this
-   * week's damage until the launch); there are no kills, top or companies, and `last` is null.
-   */
-  prelaunch: boolean;
-  /** When the first ladder opens (or opened): the first raid's Monday, 08:00 world time. */
-  launchAt: number;
   /** The Monday of the week shown. */
   week: string;
   /** When it ends: the next Monday, 08:00, when the next ladder opens. */
@@ -129,9 +119,9 @@ const RULES: Raid["rules"] = {
 };
 
 /**
- * The first raid's Monday. Stored the first time the town asks (on wake, or the first raid query):
- * the Monday after `now` (`launchWeek`), so it launches at that 08:00 and stays put across restarts.
- * `RAID_START_WEEK` (a Monday, checked at boot by `loadConfig`) overrides it, for dev and testing.
+ * The first raid's Monday. Stored the first time the town asks (on wake, or the first raid query): the week
+ * that is on at `now` (`raidWeekAt`), and it stays put across restarts. `RAID_START_WEEK` (a Monday, checked at
+ * boot by `loadConfig`) overrides it, for dev and testing.
  */
 export async function raidStart(sql: Sql, now: number, env = process.env.RAID_START_WEEK): Promise<string> {
   if (env) return env;
@@ -141,7 +131,7 @@ export async function raidStart(sql: Sql, now: number, env = process.env.RAID_ST
   if (kept) return kept.value;
   await sql.execute(
     "INSERT INTO raid_meta (key, value) VALUES ('start', ?) ON CONFLICT DO NOTHING",
-    launchWeek(now),
+    raidWeekAt(now),
   );
   return (await stored())!.value;
 }
@@ -177,7 +167,7 @@ async function raidDays(sql: Sql, start: string): Promise<RaidDay[]> {
   return [...days.values()];
 }
 
-/** Every raid so far: none before the launch, so nothing pays before it. */
+/** Every raid so far: none before the first one opens, so nothing pays before it. */
 export async function raidHistory(sql: Sql, now: number): Promise<RaidWeek[]> {
   const start = await raidStart(sql, now);
   const shots = await all<RaidShots>(
@@ -226,7 +216,6 @@ export async function keepShots(sql: Sql, tally: BossTally, day: string): Promis
 /** The raid shown at `now` (`raidWeekAt`: last week until Monday 08:00) as `userId` sees it. */
 export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: number): Promise<Raid> {
   const start = await raidStart(sql, now);
-  if (now < opensAt(start)) return prelaunch(sql, start);
   const week = raidWeekAt(now);
   const at = weeks.findIndex((w) => w.week === week);
   const w = at >= 0 ? weeks[at]! : null;
@@ -251,16 +240,15 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
   const mine = raiders.findIndex((r) => r.userId === userId);
   const last = at > 0 ? weeks[at - 1]! : null;
   return {
-    prelaunch: false,
-    launchAt: opensAt(start),
     week,
-    endsAt: opensAt(addDays(week, 7)),
+    // A start that is still to come (`RAID_START_WEEK`) is shut until it opens, however many weeks off.
+    endsAt: opensAt(start > week ? start : addDays(week, 7)),
     // Showing last week while the world is already in the next one: Monday before 08:00.
-    closed: dayKey(now) >= addDays(week, 7),
+    closed: start > week || dayKey(now) >= addDays(week, 7),
     level: w?.level ?? 1,
     cleared: w?.cleared ?? false,
     boss: w?.current.boss ?? bossAt(1),
-    hp: w?.current.hp ?? 0,
+    hp: w?.current.hp ?? MIN_HP,
     damage: w?.current.damage ?? 0,
     kills: (w?.kills ?? []).map((k) => ({
       rung: k.rung,
@@ -288,32 +276,6 @@ export async function raid(sql: Sql, userId: number, weeks: RaidWeek[], now: num
       defeated: last.kills.length > 0,
       raiders: last.raiders.filter((r) => r.damage >= RAIDER_AT).length,
     },
-    rules: RULES,
-  };
-}
-
-/** The raid before it launches: rung 1 waiting behind the gate, with its HP so far. */
-async function prelaunch(sql: Sql, start: string): Promise<Raid> {
-  const launchAt = opensAt(start);
-  const hp = firstHp(await raidDays(sql, start), start);
-  return {
-    prelaunch: true,
-    launchAt,
-    week: start,
-    endsAt: opensAt(addDays(start, 7)),
-    closed: true,
-    level: 1,
-    cleared: false,
-    boss: bossAt(1),
-    hp,
-    damage: 0,
-    kills: [],
-    totalDamage: 0,
-    shots: 0,
-    top: [],
-    companies: [],
-    me: { damage: 0, rank: null, weekCoins: 0, coins: 0 },
-    last: null,
     rules: RULES,
   };
 }

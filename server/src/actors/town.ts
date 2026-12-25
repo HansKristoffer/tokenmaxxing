@@ -403,7 +403,7 @@ export const town = actor({
     c.vars.callers.delete(conn.id);
   },
   // The sweeper's alarm. Set once: it outlives restarts, and wakes the town when it's asleep.
-  // And the raid's launch, the first time: next Monday 08:00 (`raidStart`).
+  // And the week of the first raid, the first time (`raidStart`).
   onWake: async (c) => {
     if (!(await c.cron.get("sweep")))
       await c.cron.every({ name: "sweep", interval: SWEEP_MS, action: "sweep" });
@@ -1912,7 +1912,6 @@ export const town = actor({
 
     /**
      * From `arena`: the raid's boss up now, for a breakout to bring out, and how much of it the town has already hit.
-     * Before the raid has launched that is the first one, untouched.
      */
     fpsRaid: async (c): Promise<RaidStanding> => {
       requireInternal(callerOf(c));
@@ -1932,7 +1931,7 @@ export const town = actor({
       requireInternal(callerOf(c));
       const now = Date.now();
       // As in `kept`: before `serial`, never under it.
-      const { prelaunch, closed, cleared, boss } = await raid(c.db, 0, await raidsOf(c, now), now);
+      const { closed, cleared, boss } = await raid(c.db, 0, await raidsOf(c, now), now);
       const off = await c.vars.serial(() =>
         c.db.transaction(async (tx) => {
           await payBreakout(tx, felled, day, now);
@@ -1940,7 +1939,7 @@ export const town = actor({
         }),
       );
       c.vars.raids.clear();
-      if (off === 0 || prelaunch || closed || cleared) return null;
+      if (off === 0 || closed || cleared) return null;
       const after = await raid(c.db, 0, await raidsOf(c, now), now);
       const isStanding = !after.cleared && after.boss.rung === boss.rung;
       return { off, left: isStanding ? Math.max(0, after.hp - after.damage) : 0 };
@@ -2139,7 +2138,7 @@ async function told(
 
 /**
  * Every raid so far, worked out at most every few seconds however many people are watching. A new
- * week's gate opening (the launch too) throws the old one away, so 08:00 never shows a ladder without it.
+ * week's gate opening throws the old one away, so 08:00 never shows a ladder without it.
  * Each time, the loot its kills dropped is handed out (`grantLoot`, once per drop), before anyone sees the kill.
  */
 function raidsOf(

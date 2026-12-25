@@ -26,8 +26,6 @@ import {
 
 const raid = (o: Partial<Raid> = {}): Raid =>
   ({
-    prelaunch: false,
-    launchAt: Date.UTC(2026, 9, 19, 6),
     week: "2026-10-19",
     closed: false,
     boss: bossAt(1),
@@ -66,10 +64,9 @@ test("a pet fires a quarter as fast as its raider, and sputters when its raider 
   expect(petRate(1e6, 0)).toBe(0);
 });
 
-test("nobody fires before the gate opens, after the week ends, or once the whole ladder has fallen", () => {
+test("nobody fires after the week ends or once the whole ladder has fallen", () => {
   expect(resting(raid())).toBe(false);
   expect(resting(raid({ closed: true }))).toBe(true);
-  expect(resting(raid({ prelaunch: true }))).toBe(true);
   expect(resting(raid({ cleared: true }))).toBe(true);
   expect(weekOverText(raid({ cleared: true, kills: [{}] as Raid["kills"] }))).toBe(
     "🏁 Ladder cleared · 1 fell · opens 08:00 Mon",
@@ -90,31 +87,24 @@ test("slow rates still fire now and then: the owed fraction is carried", () => {
   expect(owedShots(0.3, 0, 1000)).toEqual({ owed: 0.3, shots: 0 });
 });
 
-test("a poll's hits, a kill and the launch are told from the two raids either side of it", () => {
+test("a poll's hits and a kill are told from the two raids either side of it", () => {
   const before = raid();
   expect(
     raidEvents(before, raid({ totalDamage: 8e8, me: { damage: 4e7, rank: 3, weekCoins: 0, coins: 0 } })),
-  ).toEqual({ launch: false, kill: null, hit: 3e8, mine: 3e7 });
+  ).toEqual({ kill: null, hit: 3e8, mine: 3e7 });
   // A kill: the boss that fell, and the damage since.
   const fell = { rung: 1, boss: bossAt(1), day: "2026-10-20", coins: 10, raiders: 3, paid: true };
   const killed = raid({ boss: bossAt(2), kills: [fell], totalDamage: 2.5e9, damage: 5e8 });
   expect(raidEvents(before, killed)).toMatchObject({ kill: bossAt(1), hit: 2e9 });
   // Nothing new, nothing shown.
-  expect(raidEvents(before, before)).toEqual({ launch: false, kill: null, hit: 0, mine: 0 });
-  // A new week replays nothing; the launch does.
+  expect(raidEvents(before, before)).toEqual({ kill: null, hit: 0, mine: 0 });
+  // A new week replays nothing.
   expect(raidEvents(before, raid({ week: "2026-10-26", totalDamage: 9e9 }))).toEqual({
-    launch: false,
     kill: null,
     hit: 0,
     mine: 0,
   });
-  expect(raidEvents(raid({ prelaunch: true }), raid())).toEqual({
-    launch: true,
-    kill: null,
-    hit: 0,
-    mine: 0,
-  });
-  expect(raidEvents(null, raid())).toEqual({ launch: false, kill: null, hit: 0, mine: 0 });
+  expect(raidEvents(null, raid())).toEqual({ kill: null, hit: 0, mine: 0 });
   // A viewer who isn't in the raid has no hits of their own.
   expect(raidEvents(raid({ me: null }), raid({ me: null, totalDamage: 6e8 })).mine).toBe(0);
 });
@@ -143,11 +133,10 @@ test("a crowded room draws its busiest raiders as people, the rest keep their la
   expect(CAPS.lean.missiles).toBeLessThan(CAPS.full.missiles);
 });
 
-test("the gate: boarded before the first raid, shut between weeks, otherwise open", () => {
+test("the gate: shut between weeks, otherwise open", () => {
   expect(gateState(null)).toBe("open");
   expect(gateState(raid())).toBe("open");
   expect(gateState(raid({ closed: true }))).toBe("shut");
-  expect(gateState(raid({ prelaunch: true, closed: true }))).toBe("boarded");
 });
 
 test("the words over the gate are the 2D game's", () => {
@@ -155,9 +144,6 @@ test("the words over the gate are the 2D game's", () => {
   const open = gateText(raid({ hp: 2e9, damage: 5e8 }));
   expect(open).toBe("⚔️ Raid Dungeon · ⏳ The Rate Limit · rung 1 · 75%");
   expect(gateText(raid({ closed: true }))).toBe("⚔️ Raid Dungeon · shut · opens 08:00");
-  const launchAt = Date.now() + 3_600_000;
-  expect(gateText(raid({ prelaunch: true, launchAt }))).toStartWith("⚠️ Something is coming… ");
-  expect(gateText(raid({ prelaunch: true, launchAt: Date.now() - 1000 }))).toBe("⚔️ The gate is opening…");
 });
 
 test("a closed week says how many fell and when it opens", () => {
@@ -184,6 +170,6 @@ test("an HP bar is green above half, amber above a fifth and red below, and empt
 test("the terminals show the boss's HP only while there is a fight", () => {
   const fight = raid({ hp: 100, damage: 25 });
   expect(fightShare(fight)).toBe(0.75);
-  for (const none of [null, { ...fight, prelaunch: true }, { ...fight, closed: true }, { ...fight, hp: 0 }])
+  for (const none of [null, { ...fight, closed: true }, { ...fight, hp: 0 }])
     expect(fightShare(none)).toBeNull();
 });
