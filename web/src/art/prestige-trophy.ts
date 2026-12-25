@@ -464,10 +464,10 @@ function monument(p: Pen, frame: number): void {
   for (let a = 3.4; a < 4.6; a += 0.04)
     p.px(Math.round(cx + Math.cos(a) * 11), Math.round(cy + Math.sin(a) * 11), R.pearlLight);
 
-  // The groove: rainbow hues sliding round it, 60 steps, eight frames to a full turn.
+  // The groove: rainbow hues sliding round it. The piece has a frame for each hue, so the loop has no seam.
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * Math.PI * 2;
-    const hue = RAINBOW[(Math.floor(i / 3) + frame) % 6]!;
+    const hue = RAINBOW[(Math.floor(i / 3) + frame) % RAINBOW.length]!;
     p.px(Math.round(cx + Math.cos(a) * 9.5), Math.round(cy + Math.sin(a) * 9.5), hue);
   }
   blob(p, cx, cy, 8, 8, R.night);
@@ -550,7 +550,7 @@ export const PRESTIGE_TROPHIES: readonly FancyPiece[] = [
   piece(2, 32, (p, f) => orrery(p, f), { frames: 8, frameMs: 260 }),
   piece(3, 32, (p, f) => blackHole(p, f), { frames: 8, frameMs: 120 }),
   piece(4, 32, (p, f) => holoTown(p, f), { frames: 4, frameMs: 400 }),
-  piece(5, 48, (p, f) => monument(p, f), { frames: 8, frameMs: 200 }),
+  piece(5, 48, (p, f) => monument(p, f), { frames: RAINBOW.length, frameMs: 200 }),
 ];
 
 /** The trophy of a prestige rank (1 is the first), if it exists. */

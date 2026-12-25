@@ -119,12 +119,14 @@ function drawClosed(p: Pen): void {
     p.rect(x, 8, 1, 6, R.steel);
   }
 
-  // Frost on the lid's top edge and rim, and icicles over the chest's mouth.
+  // Frost on the lid's top edge and rim, and icicles over the chest's mouth, clear of the clasp.
   for (const x of [3, 4, 5, 8, 9, 12, 13, 14, 17, 18, 21]) p.px(x, 8, R.frost);
   for (const x of [5, 6, 10, 15, 16, 20]) p.px(x, 9, "rgba(207, 232, 242, 0.8)");
-  for (const x of [7, 8, 13, 14, 21]) p.px(x, 13, R.frost);
-  for (const x of [8, 14]) p.px(x, 14, R.frost);
-  p.px(8, 15, R.ice);
+  for (const x of [7, 21]) {
+    p.px(x, 13, R.frost);
+    p.px(x, 14, R.frost);
+  }
+  p.px(7, 15, R.ice);
 
   // The shield-boss clasp over the seam: a steel disc, a dome, a bone spike.
   p.disc(12, 14, 4, C.ink);

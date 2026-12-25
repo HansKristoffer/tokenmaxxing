@@ -37,7 +37,16 @@ const HEART = [
   ".rwr.",
   "..r..",
 ];
-const HEART_PAL = { r: J.red, w: J.cream };
+
+// The same heart, 4x4, to fit inside a chest panel's border; its weave is light red, as white is lost on the cream.
+// prettier-ignore
+const PANEL_HEART = [
+  "r..r",
+  "rlrr",
+  "rrlr",
+  ".rr.",
+];
+const PANEL_HEART_PAL = { r: J.red, l: J.redLight };
 
 /** The chest body: planks, cream panels with woven hearts, the green ribbon. `y0` is the top of its ink outline. */
 function body(p: Pen, y0: number): void {
@@ -53,12 +62,8 @@ function body(p: Pen, y0: number): void {
     p.rect(x + 1, y0 + 4, 4, 4, J.cream);
     p.rect(x + 1, y0 + 7, 4, 1, J.creamDark);
   }
-  p.grid(HEART, HEART_PAL, 3, y0 + 4);
-  p.grid(HEART, HEART_PAL, 15, y0 + 4);
-
-  // Clip the hearts back into their panels: a 5x4 heart on a 4x4 panel would spill, so redraw the edge.
-  p.rect(2, y0 + 4, 1, 4, J.wood);
-  p.rect(20, y0 + 4, 1, 4, J.wood);
+  p.grid(PANEL_HEART, PANEL_HEART_PAL, 4, y0 + 4);
+  p.grid(PANEL_HEART, PANEL_HEART_PAL, 16, y0 + 4);
 
   // The green ribbon straight down the middle.
   p.rect(10, y0 + 1, 4, 9, J.green);

@@ -39,12 +39,15 @@ function duck(p: Pen, x: number, y: number, pirate = false): void {
   p.rect(x + 3, y, 3, 3, C.ink);
   p.rect(x + 1, y + 3, 3, 1, K.yellow);
   p.rect(x + 1, y + 2, 2, 1, K.yellow);
-  p.rect(x + 4, y + 1, 1, 1, K.yellow);
+  p.rect(x + 3, y + 1, 2, 2, K.yellow);
   p.px(x + 3, y + 3, shade(K.yellow, -0.2));
   p.px(x + 6, y + 2, K.orange);
 
-  // The eye, and the pirate's hat above it when there is one.
-  if (pirate) p.rect(x + 3, y, 2, 1, C.ink);
+  // The eye, and the pirate's hat above it when there is one: a brim wider than the head, and a crown.
+  if (pirate) {
+    p.rect(x + 2, y, 5, 1, C.ink);
+    p.rect(x + 3, y - 1, 3, 1, C.ink);
+  }
   p.px(x + 4, y + 1, C.ink);
 }
 
