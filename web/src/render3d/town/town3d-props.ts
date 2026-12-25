@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { assetById, light } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "../kit/kit.ts";
+import { canvasTexture, glow, Model, painted, ticks, tint, toon, wrapText } from "../kit/kit.ts";
 import { type Panel, panel } from "../kit/panel.ts";
 
 export interface BoardRow {
@@ -177,13 +177,13 @@ export function starCounter(): StarCounter {
 
 export interface Chalkboard extends Model {
   /** Writes today's special on the board. */
-  write: (lines: readonly string[]) => void;
+  write: (special: string) => void;
 }
 
 /** The sandwich board outside the Tavern (tile K): today's special in chalk. */
 export function chalkboard(): Chalkboard {
   const m = new Model() as Chalkboard;
-  const paint = (lines: readonly string[]) => (g: CanvasRenderingContext2D, w: number, h: number) => {
+  const paint = (special: string) => (g: CanvasRenderingContext2D, w: number, h: number) => {
     g.fillStyle = "#26302c";
     g.fillRect(0, 0, w, h);
     g.fillStyle = "rgba(255,255,255,0.05)";
@@ -191,27 +191,26 @@ export function chalkboard(): Chalkboard {
     g.fillStyle = "#f4efe4";
     g.textAlign = "center";
     g.textBaseline = "middle";
-    g.font = "900 22px system-ui, sans-serif";
-    g.fillText("TODAY'S SPECIAL", w / 2, 22, w - 2 * LETTER_ROOM);
+    const room = w - 2 * LETTER_ROOM;
+    g.font = "900 18px system-ui, sans-serif";
+    g.fillText("TODAY'S SPECIAL", w / 2, 22, room);
     g.fillRect(14, 38, w - 28, 2);
     g.font = "700 18px system-ui, sans-serif";
     g.fillStyle = "#ffe28a";
-    lines.slice(0, 4).forEach((l, i) => {
-      g.fillText(l, w / 2, 62 + i * 24, w - 2 * LETTER_ROOM);
-    });
+    for (const [i, line] of wrapText(g, special, room).slice(0, 6).entries())
+      g.fillText(line, w / 2, 58 + i * 25, room);
     g.fillStyle = "#f4efe4";
     g.fillRect(14, h - 20, w - 28, 2);
   };
-  const lines = ["Stack Overflow Stew", "2 tokens"];
   const lean = 0.28;
   for (const s of [-1, 1]) {
     const side = m.part([0, 0, s * 0.3]);
     side.rotation.x = -s * lean;
     side.box([0.9, 1.1, 0.06], C.wood, [0, 0, 0], 0.02);
     if (s > 0) {
-      const p = panel(0.76, 0.86, paint(lines), { frame: C.woodDark, lift: 0.1, px: 128, smooth: true });
+      const p = panel(0.76, 0.86, paint(""), { frame: C.woodDark, lift: 0.1, px: 256, smooth: true });
       side.add(p);
-      m.write = (l) => p.redraw(paint(l));
+      m.write = (special) => p.redraw(paint(special));
     }
   }
   m.cyl(0.015, 0.1, "#f4efe4", [0.3, 0.01, 0.33], 0.015, 6).rotation.z = Math.PI / 2;

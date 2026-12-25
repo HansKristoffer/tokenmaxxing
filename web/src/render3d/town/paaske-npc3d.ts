@@ -6,7 +6,7 @@ import { liveModel, type Model } from "../kit/kit.ts";
  * Gudrun the egg farmer in the 3D town (`NPC_MODELS.paaske`, registered in `festive-npc3d.ts`): a grey-bunned
  * farmer in a straw hat, a red scarf and blue overalls over a cream shirt, with a basket of painted eggs on her
  * hip and a painted egg in her raised hand. She is built from the kit, not an `Avatar`: the people's idle freezing
- * merges what is under a `nobatch` group into nothing. Her name is a label from `Paaske3d.signs`. She breathes,
+ * merges what is under a `nobatch` group into nothing. Her name is a label from `FestiveNpc3d.signs`. She breathes,
  * nods and turns her head, about 1.6 units tall, facing +z.
  */
 const SKIN = "#f1c9a5";

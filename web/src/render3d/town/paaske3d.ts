@@ -10,23 +10,20 @@ import {
   EGG_COLOURS,
   type Egg,
   eggKey,
-  FARMER_TILE,
   type Flower,
   FROKOST,
   flowerSpots,
   noise,
-  PAASKE_FARMER,
   STALL,
   shown,
 } from "@tokenmaxxing/core/paaske.ts";
 import * as THREE from "three";
-import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 import { eggsLeft, followerNow, paaskeLayout, paaskeNow, paaskeTick } from "../../game/paaske.ts";
 import { skyNow } from "../../game/sky.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
-import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
 import { type BuntingStyle, buntingMeshes } from "./bunting3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
@@ -357,22 +354,6 @@ export class Paaske3d extends Seasonal<Built> {
       built.follower.position.set(x, step.hop * HOP.chick, z);
       built.follower.rotation.y = step.right ? Math.PI / 2 : -Math.PI / 2;
     }
-  }
-
-  /** Gudrun's name over her head, a button that talks to her; only while she is there. */
-  signs(): Sign[] {
-    if (!this.built) return [];
-    const [x, z] = this.toWorld(FARMER_TILE.x, FARMER_TILE.y);
-    return [
-      {
-        key: "paaske-gudrun",
-        at: [x, 1.95, z],
-        kind: "label",
-        text: `🥚 ${PAASKE_FARMER.name}`,
-        cls: "gold",
-        onClick: talkToFestiveNpc,
-      },
-    ];
   }
 
   /** The day's eggs still in the grass: rebuilt when the world day turns, hidden as they are found. */

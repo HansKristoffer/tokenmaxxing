@@ -12,8 +12,10 @@ import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
 import {
   CART,
+  clockMinutes,
   deliveredAt,
   PAPER,
+  POLSE,
   paperboyAt,
   paperRound,
   paperSpot,
@@ -35,7 +37,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { C } from "../../art/palette.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
-import { clockPin } from "../../game/sky.ts";
+import { townNow } from "../../game/sky.ts";
 import { type Company, type TownMap, townMap } from "../data/town.ts";
 import type { WaterView } from "../engine/post.ts";
 import {
@@ -145,8 +147,6 @@ export interface Town3d {
   boards: { leaderboard: Board; chalkboard: Chalkboard; stars: StarCounter };
   /** The houses by plot, so a caller can wave at a window or restyle one. */
   houses: Map<number, Model>;
-  /** Street life, worked out from the clock (minutes since midnight in Aarhus). */
-  setClock: (minutes: () => number) => void;
   /** The crowns of the broadleaf trees (world x, height, z): where autumn's leaves fall from. */
   canopies: readonly (readonly [number, number, number])[];
   /** The windmills' wind (the game's weather); calm until it is set. */
@@ -193,20 +193,6 @@ function isWild(map: TownMap, tx: number, ty: number): boolean {
   return true;
 }
 
-/** Aarhus's wall clock, in minutes since midnight (`?clock=HH:MM` moves it). */
-function aarhusMinutes(): number {
-  if (clockPin !== null) return clockPin;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Copenhagen",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0) % 24;
-  return part("hour") * 60 + part("minute") + part("second") / 60;
-}
-
 /** Medium's ground: the map painted once on one canvas, on a slab of soil whose layers show on the edge. */
 function paintedSlab(map: TownMap, width: number, depth: number) {
   const px = Math.max(8, Math.min(32, Math.floor(textureCap() / Math.max(width, depth))));
@@ -231,8 +217,11 @@ function paintedSlab(map: TownMap, width: number, depth: number) {
   return { mesh, shade: groundShade(groundMap, px) };
 }
 
-/** Builds the town for these companies. */
-export function buildTown3d(companies: readonly Company[]): Town3d {
+/** Builds the town for these companies. Its street life runs on `minutes`, since midnight in Copenhagen. */
+export function buildTown3d(
+  companies: readonly Company[],
+  minutes: () => number = () => clockMinutes(townNow()),
+): Town3d {
   const map = townMap(companies.map((c) => c.plot));
 
   // The shops stand where the game's town has them: the map has each 5x4 front (`Ħ`) with its door tile.
@@ -782,22 +771,21 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
   const bike = paperBike();
   bike.visible = false;
   g.add(bike);
-  let clock = aarhusMinutes;
   const round = paperRound(map, [...map.find("D"), ...map.find("I")]);
   let lastOpen: boolean | null = null;
   ticks.push((t) => {
-    const minutes = clock();
-    const open = minutes >= 11 * 60 && minutes < 14 * 60;
+    const minute = minutes();
+    const open = minute >= POLSE.opens && minute < POLSE.closes;
     if (open !== lastOpen) {
       lastOpen = open;
       cart.setOpen(open);
     }
     // The snail: 07:00 to 17:00 along its row.
-    const p = Math.min(1, Math.max(0, (minutes - SNAIL.leaves) / (SNAIL.arrives - SNAIL.leaves)));
+    const p = Math.min(1, Math.max(0, (minute - SNAIL.leaves) / (SNAIL.arrives - SNAIL.leaves)));
     snail.position.set(wx(SNAIL.from + (SNAIL.to - SNAIL.from) * p) + 0.5, 0, wz(SNAIL.y) + 0.5);
     snail.inch(t);
     // The paperboy, turned the way he rides.
-    const boy = minutes >= PAPER.at ? paperboyAt(round, minutes) : null;
+    const boy = minute >= PAPER.at ? paperboyAt(round, minute) : null;
     bike.visible = !!boy;
     if (boy) {
       const [bx, bz] = toWorld(boy.x, boy.y);
@@ -808,7 +796,7 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     }
     for (const paper of papers) {
       const at = deliveredAt(round, paper.userData.door as [number, number]);
-      paper.visible = at !== null && minutes >= at;
+      paper.visible = at !== null && minute >= at;
     }
   });
 
@@ -868,9 +856,6 @@ export function buildTown3d(companies: readonly Company[]): Town3d {
     spots,
     boards,
     houses,
-    setClock: (f) => {
-      clock = f;
-    },
     canopies,
     life: island && {
       meadows: [...flowers, ...beds].map(([x, z]) => [x, z] as const),

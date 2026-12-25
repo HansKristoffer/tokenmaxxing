@@ -1,6 +1,6 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
-import { EXTRA_STONES, GERDA, HAUNTS } from "@tokenmaxxing/core/spooky.ts";
+import { EXTRA_STONES, HAUNTS } from "@tokenmaxxing/core/spooky.ts";
 import type * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { frameAt, layerAt } from "./support.ts";
@@ -33,14 +33,12 @@ test("the 3D spooky night is built only while the theme is on, and taken down af
   town.update(frameAt(0));
   expect(town.group.visible).toBe(false);
   expect(town.group.children).toHaveLength(0);
-  expect(town.signs()).toEqual([]);
 
   setSystemTime(NIGHT);
   town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
   expect(town.group.children).toHaveLength(1);
   expect(count(town.group)).toBeGreaterThan(30);
-  expect(town.signs().map((s) => s.text)).toEqual([GERDA.name]);
 
   setSystemTime(JUNE);
   town.update(frameAt(1));

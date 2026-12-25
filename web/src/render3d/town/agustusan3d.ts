@@ -1,5 +1,4 @@
 import {
-  AGUSTUSAN_NPC,
   anniversary,
   BUNTING_ROWS,
   GAPURA,
@@ -432,29 +431,19 @@ export class Agustusan3d extends Seasonal<Built> {
     b.flagsUp = up;
   }
 
-  /** Pak Budi's name and the lomba's, over their tiles (the 2D town labels them the same). */
+  /** The lomba's names over their tiles, while they can be played (the 2D town labels them the same). */
   signs(): Sign[] {
     const a = agustusanNow();
-    if (!a || !this.built) return [];
+    if (!a?.stand.play || !this.built) return [];
     const at = (s: Spot, y: number): [number, number, number] => {
       const [x, z] = this.toWorld(s.x, s.y);
       return [x, y, z];
     };
-    const out: Sign[] = [
-      {
-        key: "agustusan-npc",
-        at: at(AGUSTUSAN_NPC, 1.7),
-        kind: "label",
-        text: AGUSTUSAN_NPC.name,
-        cls: "gold",
-      },
+    return [
+      { key: "agustusan-panjat", at: at(PANJAT, 5.0), kind: "label", text: "🧗 Panjat pinang" },
+      { key: "agustusan-kerupuk", at: at(KERUPUK, 2.6), kind: "label", text: "🍘 Makan kerupuk" },
+      { key: "agustusan-karung", at: at(SACK.start, 2.7), kind: "label", text: "🏁 Balap karung" },
+      { key: "agustusan-finish", at: at(SACK.finish, 2.7), kind: "label", text: "🏁 Finish" },
     ];
-    if (a.stand.play)
-      out.push(
-        { key: "agustusan-panjat", at: at(PANJAT, 5.0), kind: "label", text: "🧗 Panjat pinang" },
-        { key: "agustusan-kerupuk", at: at(KERUPUK, 2.6), kind: "label", text: "🍘 Makan kerupuk" },
-        { key: "agustusan-karung", at: at(SACK.start, 2.7), kind: "label", text: "🏁 Balap karung" },
-      );
-    return out;
   }
 }

@@ -1,9 +1,10 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
 import { nextMilestone } from "@tokenmaxxing/core/stars.ts";
 import { STATUE_TILE } from "@tokenmaxxing/core/statue.ts";
+import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { seasonLookNow } from "../../game/seasons.ts";
-import { darknessNow, lightsNow, weatherNow, windPush } from "../../game/sky.ts";
+import { darknessNow, lightsNow, perMinute, weatherNow, windPush } from "../../game/sky.ts";
 import { starCount } from "../../game/stars.ts";
 import { drawPos, world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
@@ -46,9 +47,8 @@ const COAST = 7;
  * the game's clock, and the windmill turns with its weather.
  */
 export function buildTownView(id: string, ctx: RoomCtx): RoomView {
-  const built = withTicks(() => buildTown3d([...ctx.companies]));
+  const built = withTicks(() => buildTown3d([...ctx.companies], ctx.minutes));
   const town: Town3d = built.value;
-  town.setClock(ctx.minutes);
   town.setWeather(weatherNow);
   const [width, depth] = town.size;
   const events = new TownEvents((tx, ty) => town.toWorld(tx, ty));
@@ -121,6 +121,14 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       starCount(count),
       count === null ? "Press E to star it" : `Next: ${nextMilestone(count).toLocaleString("en-US")}`,
     );
+  };
+  // The chalkboard has the day's special: the one the Tavern pours, so on the real clock.
+  const specialNow = perMinute((ms) => specialOn(new Date(ms)), Date.now);
+  let special: string | null = null;
+  const showSpecial = () => {
+    if (specialNow() === special) return;
+    special = specialNow();
+    town.boards.chalkboard.write(special);
   };
 
   const fireworks = new Fireworks3d((tx, ty) => town.toWorld(tx, ty));
@@ -208,6 +216,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
 
       showBoard();
       showStars();
+      showSpecial();
 
       fireworks.update();
       markers.update(f.me, f.t);
@@ -242,6 +251,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
       ...(gateLive?.signs() ?? []),
       ...games.signs(),
       ...graveyard.signs(),
+      ...statue.signs(),
     ],
     night: (on) => setPropsNight(on),
     dispose() {

@@ -7,19 +7,16 @@ import {
   CANDY_SPOTS,
   CAULDRON,
   EXTRA_STONES,
-  GERDA,
-  GERDA_TILE,
   ghostAt,
   HAUNTS,
 } from "@tokenmaxxing/core/spooky.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { festiveNow } from "../../game/festive.ts";
-import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
 import { Model } from "../kit/kit.ts";
-import type { LiveFrame, Sign } from "../rooms/rooms.ts";
+import type { LiveFrame } from "../rooms/rooms.ts";
 import {
   type BatRig,
   batModel,
@@ -117,13 +114,6 @@ export class HalloweenTown3d extends Seasonal<Built> {
     built.cauldron.flames.forEach((m, i) => {
       m.scale.set(1, 0.8 + Math.abs(Math.sin(t * 7 + i * 2)) * 0.5, 1);
     });
-  }
-
-  /** Gerda's name over her, a button for E (`NPC_MODELS` draws her; this is the label). */
-  signs(): Sign[] {
-    if (!this.built) return [];
-    const [x, z] = this.toWorld(GERDA_TILE.x, GERDA_TILE.y);
-    return [{ key: "gerda", at: [x, 1.95, z], kind: "label", text: GERDA.name, onClick: talkToFestiveNpc }];
   }
 
   protected build(): Built {

@@ -1,5 +1,5 @@
 import { COSTUME_BASE } from "@tokenmaxxing/core/costumes.ts";
-import { type FestiveNpc, festiveNpcOf } from "@tokenmaxxing/core/festive.ts";
+import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import {
   midnightOf,
   NYTAR_CHAIR,
@@ -12,8 +12,6 @@ import {
 import { worldWall } from "@tokenmaxxing/core/range.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { festiveNow } from "../../game/festive.ts";
-import { talkToFestiveNpc } from "../../game/festive-npc.ts";
 import {
   CONFETTI_COLOURS,
   CONFETTI_MAX,
@@ -272,7 +270,6 @@ interface Built {
   bunches: THREE.Object3D[];
   confetti: THREE.InstancedMesh;
   clockAt: [number, number];
-  npcAt: [number, number];
 }
 
 const BASE_BULB = BULB_COLOURS.map((c) => new THREE.Color(c));
@@ -370,7 +367,6 @@ export class Nytar3d extends Seasonal<Built> {
       bunches,
       confetti: flakes,
       clockAt,
-      npcAt,
     };
   }
 
@@ -420,15 +416,14 @@ export class Nytar3d extends Seasonal<Built> {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  /** The clock's sign, and the watchman's name (a button: it talks). */
+  /** The clock's sign. */
   signs(): Sign[] {
     const built = this.built;
-    const npc = festiveNpcOf(festiveNow());
     if (!built) return [];
 
     const sky = skyNow();
     const hopped = hoppedInto(built.year) ? " · ✓ hoppet" : "";
-    const out: Sign[] = [
+    return [
       {
         key: "nytar-clock",
         at: [built.clockAt[0], 5.4 * CLOCK_SCALE, built.clockAt[1]],
@@ -437,16 +432,6 @@ export class Nytar3d extends Seasonal<Built> {
         text: nytarCaption(sky) + hopped,
       },
     ];
-    if (npc) {
-      out.push({
-        key: "nytar-npc",
-        at: [built.npcAt[0], 2.3, built.npcAt[1]],
-        kind: "label",
-        text: npc.name,
-        onClick: talkToFestiveNpc,
-      });
-    }
-    return out;
   }
 }
 

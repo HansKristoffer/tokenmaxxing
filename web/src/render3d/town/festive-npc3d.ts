@@ -2,7 +2,8 @@ import { FESTIVE, type FestiveId, type FestiveNpc, festiveNpcOf } from "@tokenma
 import type { Facing } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { festiveNow } from "../../game/festive.ts";
-import type { LiveFrame } from "../rooms/rooms.ts";
+import { talkToFestiveNpc } from "../../game/festive-npc.ts";
+import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import { pakBudiModel } from "./agustusan-npc3d.ts";
 import { knudModel } from "./christmas3d.ts";
 import { gerdaModel } from "./halloween3d-models.ts";
@@ -29,6 +30,9 @@ export const NPC_MODELS: Partial<Record<FestiveId, NpcModel>> = {
   befrielsen: () => new THREE.Group(),
   agustusan: pakBudiModel,
 };
+
+/** How high over the floor its name stands: Nattevagt Niels wears a top hat. */
+const nameHeight = (id: FestiveId): number => (id === "nytar" ? 2.3 : 1.95);
 
 const TURN: Record<Facing, number> = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
 
@@ -70,6 +74,22 @@ export class FestiveNpc3d extends Seasonal<{ id: FestiveId; npc: FestiveNpc; roo
     });
     this.group.add(root);
     return { id, npc, root };
+  }
+
+  /** Its name over its head, a button for E, as in 2D. */
+  signs(): Sign[] {
+    if (!this.built) return [];
+    const { id, npc } = this.built;
+    const [x, z] = this.toWorld(npc.x, npc.y);
+    return [
+      {
+        key: "festive-npc",
+        at: [x, nameHeight(id), z],
+        kind: "label",
+        text: npc.name,
+        onClick: talkToFestiveNpc,
+      },
+    ];
   }
 
   protected show({ root }: { root: THREE.Object3D }, { t }: LiveFrame): void {

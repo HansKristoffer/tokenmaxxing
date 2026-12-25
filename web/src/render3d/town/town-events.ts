@@ -22,7 +22,7 @@ import { currentLaunches, handOut, RAINBOW_SIGN } from "../../game/launch.ts";
 import { openCart } from "../../game/merchant.ts";
 import { outageNow } from "../../game/picnic.ts";
 import { lane, live as raceLive } from "../../game/race.ts";
-import { lightsNow, skyNow } from "../../game/sky.ts";
+import { lightsNow, townNow } from "../../game/sky.ts";
 import { animalMotion, catPetted, townAnimals } from "../../game/town-life.ts";
 import { self, serverNow, world } from "../../game/world.ts";
 import {
@@ -624,7 +624,7 @@ export class TownEvents {
     const st = this.street;
     if (f.now - st.at >= STREET_EVERY_MS) {
       st.at = f.now;
-      const at = skyNow();
+      const at = townNow();
       const minute = clockMinutes(at);
       st.open = polseOpen(at);
       const snail = snailAt(at);
