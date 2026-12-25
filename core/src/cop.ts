@@ -19,6 +19,8 @@ export const BURN_WINDOW_MS = 3_600_000;
 export const SPEED_LIMIT = 200_000_000;
 /** A burn older than this (no sync since) is stale: they've stopped, or closed the app. */
 export const BURN_FRESH_MS = 10 * 60_000;
+/** How long he chases a speeder, and how long the web shows the siren after a pull-over line. */
+export const COP_CHASE_MS = 60_000;
 /** The siren. Tickets start with it, and the web turns the siren on for them. */
 export const SIREN = "🚨";
 

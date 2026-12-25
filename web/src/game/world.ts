@@ -249,9 +249,9 @@ export function applyInfo(info: PlayerInfo): void {
 }
 
 /** Starts (or with 0 stops) my own dance on screen at once; the server's `info` confirms it, or puts it back. */
-export function showMyDance(index: number, since = Date.now()): void {
+export function showMyDance(index: number): void {
   const me = world.avatars.get(world.selfId);
-  if (me && (me.info.dance ?? 0) !== index) me.info = { ...me.info, dance: index, danceSince: since };
+  if (me && (me.info.dance ?? 0) !== index) me.info = { ...me.info, dance: index, danceSince: Date.now() };
   if (hud.get().dancing !== index) hud.set({ dancing: index });
 }
 

@@ -6,6 +6,7 @@ import {
   BURN_FRESH_MS,
   type Burn,
   COP,
+  COP_CHASE_MS,
   chargeOf,
   pullOverLine,
   speeder,
@@ -85,7 +86,13 @@ import {
   withPieces,
 } from "@tokenmaxxing/core/office.ts";
 import { isPetAct, PET_COOLDOWN_MS, type PetAct } from "@tokenmaxxing/core/pets.ts";
-import { type Outage, onBlanket, PICNIC_SEATS, sameOutage } from "@tokenmaxxing/core/picnic.ts";
+import {
+  type Outage,
+  onBlanket,
+  PICNIC_NOTICE,
+  PICNIC_SEATS,
+  sameOutage,
+} from "@tokenmaxxing/core/picnic.ts";
 import {
   type Action,
   act,
@@ -338,8 +345,6 @@ const WATCH_EVERY = 50; // ticks
 /** At the watch party, a bot in the crowd says something this often, and hops for joy about once in this many steps. */
 const CHEER_EVERY_MS: [number, number] = [10_000, 25_000];
 const HOP_ONE_IN = 25;
-const PICNIC_BADGE =
-  "🧺 I was there. The outage picnic is on your card now, and 🌱 Touched grass is in your bag for your office.";
 /** At most this many drops on one room's floor (an office holds `OFFICE_PIECES`). */
 const DROPS_PER_ROOM = 30;
 const REST_CHECK_EVERY = 10; // ticks
@@ -982,7 +987,7 @@ export const world = actor({
         void main(c.client())
           .town.picnicked(userId, outage.since)
           .then((fresh) => {
-            if (fresh) c.conn.send("notice", { text: PICNIC_BADGE } satisfies Notice);
+            if (fresh) c.conn.send("notice", { text: PICNIC_NOTICE } satisfies Notice);
           })
           .catch((err) => console.warn(`[picnic] ${userId}: ${String(err)}`));
       return correction(p);
@@ -2959,7 +2964,6 @@ function talkBots(c: Sender & { vars: Vars }, now: number): void {
 
 /** How fast he runs after a speeder, how long before he gives up, and how long he stands writing. */
 const COP_STEP_MS = 180;
-const COP_CHASE_MS = 60_000;
 const COP_WRITE_MS = 8_000;
 
 /** What the cop knows, in memory: a restart forgets it, and `town` still stops a second ticket in a day. */
