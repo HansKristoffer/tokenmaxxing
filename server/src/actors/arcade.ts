@@ -50,18 +50,9 @@ interface Invite {
   counter: number | null;
 }
 
-interface Table {
-  id: number;
-  game: GameId;
-  host: number;
-  stake: number;
-  seats: number;
-  split: Split;
-  open: boolean;
-  options: Options;
+interface Table extends Omit<TableView, "seated" | "invited"> {
   seated: number[];
   invited: Invite[];
-  createdAt: number;
 }
 
 interface Live {

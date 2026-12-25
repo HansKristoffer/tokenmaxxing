@@ -3,6 +3,7 @@
  * fighters go by while you walk the town. It keeps the line to the `arena` actor, steps you ahead of its word
  * (`predict.ts`) and fills in what the renderer, the sounds and the HUD draw from (`live.ts`, `store.ts`).
  */
+import { RESPAWN_MS } from "@tokenmaxxing/core/fps/arena.ts";
 import { straysOf } from "@tokenmaxxing/core/fps/arms.ts";
 import { eyeOf, ticksOf } from "@tokenmaxxing/core/fps/body.ts";
 import type { Breakout } from "@tokenmaxxing/core/fps/breakout.ts";
@@ -109,7 +110,6 @@ const newHands = (): Hands => ({
   drawn: 1,
   reload: null,
   aim: 0,
-  firedAt: -1e9,
   shots: 0,
   speed: 0,
   onGround: true,
@@ -521,7 +521,7 @@ function onKill(k: KillNews): void {
     // Everyone still at it, and you were the last to go of the rest.
     place: isRoyale() && royale ? royale.alive : null,
     watching: k.killer,
-    backAt: performance.now() + 3000,
+    backAt: performance.now() + RESPAWN_MS,
     killedBy: k,
   });
   sounds.died();
@@ -577,7 +577,6 @@ export function fpsFrame(now: number): boolean {
       sounds.shot(shot.gun, muzzleOf(shot), false);
       if (shot.id === live.through) {
         hands.shots++;
-        hands.firedAt = now;
       }
     }
   }
@@ -654,7 +653,6 @@ function play(now: number, dt: number): void {
     if (done.shot) {
       mustSend = true;
       hands.shots++;
-      hands.firedAt = now;
       fired(from, aim, straysOf(done.shot, cmd.seq), done.shot.gun);
     }
   }

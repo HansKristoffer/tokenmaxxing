@@ -10,6 +10,7 @@ import {
 } from "@tokenmaxxing/core/regulars.ts";
 import { UserError } from "rivetkit";
 import { addColumns, all, one, type Sql, scalar } from "../actors/shared.ts";
+import type { ActivityDay } from "../actors/town.ts";
 import { AGENT_BUCKET_MS } from "../stats.ts";
 
 /**
@@ -43,21 +44,8 @@ export async function migrateCard(sql: Sql): Promise<void> {
   });
 }
 
-/** One reported day, as `player` sends it (the habit fields are optional: an older player omits them). */
-export interface ActivityIn {
-  day: string;
-  prompts: number;
-  prs: number;
-  agentBuckets: number;
-  activeBuckets: number;
-  peakAgents: number;
-  sessions?: number;
-  subBuckets?: number;
-  hours?: string;
-  sources?: string;
-  /** Tokens by world hour, for green hours (`town/grid.ts`). */
-  hourTokens?: string;
-}
+/** One reported day, as `player` sends it. */
+export type ActivityIn = Omit<ActivityDay, "capped">;
 
 const ACTIVITY_COLS =
   "user_id, day, prompts, prs, agent_buckets, active_buckets, peak_agents, sessions, sub_buckets, hours, sources, hour_tokens";

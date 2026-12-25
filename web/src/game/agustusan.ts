@@ -82,8 +82,10 @@ export function agustusanNow(): AgustusanNow | null {
   };
 }
 
-/** The year's medals, as `agustusan:2026:panjat` flags. */
-// The anniversary counts years of independence, which began in 1945; the key uses the calendar year.
+/**
+ * The year's medals, as `agustusan:2026:panjat` flags. The anniversary counts years of independence, which began in
+ * 1945; the key uses the calendar year.
+ */
 const medalKey = (l: Lomba): string => `agustusan:${anniversary(skyNow()) + 1945}:${l}`;
 const LOMBAS: Lomba[] = ["panjat", "kerupuk", "karung"];
 export const medalsWon = (): Lomba[] => LOMBAS.filter((l) => storage.getItem(medalKey(l)) === "1");
@@ -116,7 +118,7 @@ export function climberHeight(now: number): number {
   return Math.max(0, pole.h - Math.max(0, Math.floor((now - pole.at) / PANJAT_SLIDE_MS)));
 }
 
-let bites = { n: 0, at: 0, won: 0 };
+let bites = { n: 0, at: 0 };
 /** The kerupuk's bite count now, 0 when it has swung away. */
 export const kerupukBites = (now: number): number => (now - bites.at > KERUPUK_GAP_MS ? 0 : bites.n);
 
@@ -144,9 +146,9 @@ function biteKerupuk(now: number): string {
   if (!a?.stand.play)
     return "🍘 Makan kerupuk: a cracker on a string, hands behind your back. It starts on the 15th.";
   const n = kerupukBites(now) + 1;
-  bites = { n, at: now, won: 0 };
+  bites = { n, at: now };
   if (n >= KERUPUK_BITES) {
-    bites = { n: 0, at: 0, won: now };
+    bites = { n: 0, at: 0 };
     return award("kerupuk", "🍘 Crunch! The last crumb is gone before the string stops swinging.");
   }
   return `🍘 Nyam! Bite ${n} of ${KERUPUK_BITES}. Quick, it swings: bite again before it gets away.`;
@@ -365,18 +367,6 @@ function drawLomba(f: Frame, a: AgustusanNow, now: number): void {
       },
     });
 }
-
-// A handle for the QA scripts: set the pole, ask what the build-up is.
-if (storage.getItem("tokenmaxxing.qa"))
-  Object.assign(window, {
-    __agustusan: {
-      setClimb: (h: number) => {
-        pole = { h, at: performance.now() + 1e9, won: 0 };
-      },
-      now: agustusanNow,
-      medals: medalsWon,
-    },
-  });
 
 export const agustusan: TownEvent = {
   draw: drawAgustusan,

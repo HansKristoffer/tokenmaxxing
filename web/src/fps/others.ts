@@ -3,7 +3,6 @@
  * moment ago, which is the latest that is known for sure. How long ago that moment is follows the line: as little as
  * keeps anybody on the move from standing still for want of word.
  */
-import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { Seen, SeenShot, Tick } from "@tokenmaxxing/core/fps/wire.ts";
 import { approach } from "../render3d/people/motion.ts";
 
@@ -23,20 +22,7 @@ const JUMPED = 2.2;
 /** How slowly ducking and speed ease to what the server says (`approach`). */
 const EASE_MS = 39;
 
-export interface Ghost {
-  id: number;
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-  pitch: number;
-  duck: number;
-  gun: GunId;
-  aiming: boolean;
-  onGround: boolean;
-  sprinting: boolean;
-  reloading: boolean;
-  shielded: boolean;
+export interface Ghost extends Omit<Seen, "age"> {
   /** Tiles a second over the ground, for the legs, and which way relative to where they look. */
   speed: number;
   heading: number;

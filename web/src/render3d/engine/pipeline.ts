@@ -431,7 +431,7 @@ export class Pipeline {
   /** Who the camera follows (the player and their pet): the classic style draws them apart (`drawApart`). */
   followed: readonly THREE.Object3D[] = NOBODY;
   /** Per-frame facts for the console and the perf harness. */
-  readonly last = { passes: 0, shadowUpdated: false, staticBakes: 0 };
+  readonly last = { shadowUpdated: false, staticBakes: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -1080,7 +1080,6 @@ export class Pipeline {
       slip: isEye(camera) ? NO_SLIP : this.steady.back,
     });
     if (!isEye(camera)) this.steady.release(camera);
-    this.last.passes = 1 + post.passes;
   }
 
   /** Frees the render targets, the composite passes and the renderer itself. */
@@ -1319,11 +1318,9 @@ export class Pipeline {
     r.setRenderTarget(this.color!);
     r.render(scene, camera);
     for (const x of bodies) x.layers.mask = 1;
-    this.last.passes = 2;
     if (apart.length) {
       this.steady.release(camera);
       this.drawApart(scene, camera, apart);
-      this.last.passes = 3;
     }
 
     if (creased) {
@@ -1347,7 +1344,6 @@ export class Pipeline {
       scene.background = background;
       for (const o of hidden) o.visible = true;
       r.setClearColor(0x000000, 0);
-      this.last.passes = 3;
     }
 
     this.steady.release(camera);
@@ -1371,7 +1367,6 @@ export class Pipeline {
     r.setRenderTarget(null);
     r.clear();
     r.render(this.quadEye, this.quadCamera);
-    this.last.passes = 2;
   }
 
   /**

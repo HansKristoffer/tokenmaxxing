@@ -36,7 +36,6 @@ export const CASE_BOX_FRAMES: Record<CaseBoxKind, number> = { closed: 1, open: 2
 const P = {
   plum: "#3d1a52",
   plumDark: "#2a1139",
-  plumLight: "#5a2a6e",
   wine: "#6e2260",
   crimson: "#a82840",
   crimsonLight: "#d8402f",

@@ -101,11 +101,9 @@ export interface Extras {
   body: Grid;
   head: Grid;
   s: QSpec;
-  /** Body ellipsoid: centre y, half height, centre z, half length. */
+  /** Body ellipsoid: centre y, half height. */
   cy: number;
   ry: number;
-  cz: number;
-  rz: number;
   skull: { cy: number; top: number };
   snoutFront: number;
   headGroup: Model;
@@ -280,8 +278,6 @@ export function buildQuad(
     s,
     cy,
     ry,
-    cz: czC,
-    rz,
     skull: { cy: scy, top: skullTop },
     snoutFront,
     headGroup: new Model(),
