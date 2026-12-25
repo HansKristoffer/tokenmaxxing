@@ -21,7 +21,7 @@ import type { Model } from "../kit/kit.ts";
 import { Avatar, type Gear, type Look } from "./avatar.ts";
 import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
 import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
-import { GEAR, type HatModel } from "./gearModels.ts";
+import { GEAR, type HatModel, type Tick } from "./gearModels.ts";
 // Every file that adds models to `GEAR` (`addGear`), so a look finds them all.
 import "./gear3dAura.ts";
 import "./gear3dCamo.ts";
@@ -205,11 +205,11 @@ export function wornBy(look: Look2D): Worn {
   return worn;
 }
 
-type Tick = (t: number, walking: boolean) => void;
-
 /** The gear for one look. It is built once the avatar's body exists; `update` then runs what the builders ticked. */
 class Dress implements Gear {
   private readonly ticks: Tick[] = [];
+  /** How long they have walked, in seconds. */
+  private walked = 0;
   constructor(
     private readonly look2d: Look2D,
     private readonly outfit: [string, string],
@@ -292,8 +292,8 @@ class Dress implements Gear {
       around.scale.setScalar(k);
       wornAura(around, (fn) => {
         // Posed once now, so an icon (which never ticks) shows the effect spread round them.
-        fn(2, false);
-        tick((t, walking) => fn(t, walking));
+        fn(2, false, 0);
+        tick(fn);
       });
     }
 
@@ -352,9 +352,10 @@ class Dress implements Gear {
     return this.ticks.length > 0;
   }
 
-  update(a: Avatar, _dt: number, t: number): void {
+  update(a: Avatar, dt: number, t: number): void {
     const walking = a.pose === "walk";
-    for (const fn of this.ticks) fn(t, walking);
+    if (walking) this.walked += dt;
+    for (const fn of this.ticks) fn(t, walking, this.walked);
   }
 }
 

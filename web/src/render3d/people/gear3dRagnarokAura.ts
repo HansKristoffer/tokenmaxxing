@@ -61,8 +61,8 @@ addGear({
       p: rnd(),
       r: 0.38 + rnd() * 0.12,
     }));
-    tick((t, walking) => {
-      arc.rotation.y = t * (walking ? 0.9 : 0.55);
+    tick((t, _walking, walked) => {
+      arc.rotation.y = t * 0.55 + walked * 0.35;
       tilt.position.y = 0.12 + Math.sin(t * 1.3) * 0.02;
       glints.forEach((g, i) => {
         const k = (t * 0.28 + i / glints.length) % 1;
@@ -130,15 +130,14 @@ addGear({
       p: rnd(),
       r: 0.5 + rnd() * 0.14,
     }));
-    tick((t, walking) => {
-      const speed = walking ? 1.8 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.8;
       for (const s of sheets) {
         // Spread behind (+π) and round to both sides; the second layer sits further out and a little offset.
         const a = Math.PI + ((s.i / 12) * 2 - 1) * 1.75 + (s.layer ? 0.12 : 0);
-        const r = 0.5 + s.layer * 0.12 + Math.sin(t * 0.8 * speed + s.i * 0.9) * 0.03;
+        const r = 0.5 + s.layer * 0.12 + Math.sin(run * 0.8 + s.i * 0.9) * 0.03;
         const wave =
-          Math.sin(t * 1.3 * speed + s.i * 0.7 + s.layer * 2) * 0.5 +
-          Math.sin(t * 2.3 * speed + s.i * 1.9) * 0.2;
+          Math.sin(run * 1.3 + s.i * 0.7 + s.layer * 2) * 0.5 + Math.sin(run * 2.3 + s.i * 1.9) * 0.2;
         // Each curtain is tallest at its middle and shortest at its edges.
         const h = 0.55 + 0.32 * wave + (1 - Math.abs((s.i / 12) * 2 - 1)) * 0.18;
         s.o.position.set(Math.sin(a) * r, -0.42 + Math.max(0, wave) * 0.06, Math.cos(a) * r);
@@ -146,7 +145,7 @@ addGear({
         s.o.scale.set(0.115, h, 0.014);
       }
       for (const sp of specks) {
-        const k = (t * 0.18 * speed + sp.p) % 1;
+        const k = (run * 0.18 + sp.p) % 1;
         const a = Math.PI + sp.a;
         sp.o.position.set(Math.sin(a) * sp.r, -0.35 + k * 0.95, Math.cos(a) * sp.r);
         sp.o.scale.setScalar(Math.sin(k * Math.PI) * 0.03 + 0.001);
@@ -334,10 +333,10 @@ addGear({
       a: rnd() * Math.PI * 2,
       s: 0.8 + rnd() * 0.6,
     }));
-    tick((t, walking) => {
-      const w = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.5;
       for (const g of glyphs) {
-        const k = (t * 0.085 * w + g.p) % 1;
+        const k = (run * 0.085 + g.p) % 1;
         // Up from the feet to over the head along a helix that tightens and loosens, fading in and out at the ends.
         const a = k * Math.PI * 5.4 + g.p * 6;
         const r = g.r + Math.sin(k * 9 + g.p * 12) * 0.04;
@@ -347,8 +346,8 @@ addGear({
         g.o.scale.setScalar(Math.max(0.001, sz));
       }
       for (const s of streaks) {
-        const k = (t * 0.11 * s.s * w + s.p) % 1;
-        const a = s.a + t * 1.7 * s.s * w;
+        const k = (run * 0.11 * s.s + s.p) % 1;
+        const a = s.a + run * 1.7 * s.s;
         s.o.position.set(Math.sin(a) * s.r, -0.45 + k * 1.0, Math.cos(a) * s.r);
         s.o.rotation.y = a;
         s.o.scale.set(0.04 + Math.sin(k * Math.PI) * 0.1, 0.01, 0.01);
@@ -380,10 +379,10 @@ addGear({
       i,
     }));
     const TOP = 0.52;
-    tick((t, walking) => {
-      const w = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.5;
       for (const s of snow) {
-        const k = (t * 0.1 * w + s.p) % 1;
+        const k = (run * 0.1 + s.p) % 1;
         // From the head down: a tight spiral that opens out and settles to the left.
         const open = smooth(0.05, 0.5, k);
         const a = k * 11 + s.q;
@@ -397,7 +396,7 @@ addGear({
         s.o.rotation.set(t + s.q, t * 0.7, 0);
       }
       for (const e of embers) {
-        const k = (t * 0.1 * w + e.p) % 1;
+        const k = (run * 0.1 + e.p) % 1;
         // From the feet up: they rise on the right and wind in to the head.
         const close = smooth(0.55, 0.95, k);
         const a = k * 11 + e.q;

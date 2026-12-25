@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { glow, type Model, seeded, tint } from "../kit/kit.ts";
 import { dome, lit, ring, see, shaped, sign } from "./gear3dHead.ts";
-import { addGear } from "./gearModels.ts";
+import { addGear, type Tick } from "./gearModels.ts";
 import { isVox, pixelPatch, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const CHEST_COLS = 19;
@@ -31,7 +31,7 @@ export interface BodyCtx {
   dark: string;
   pants: string;
   /** Registers something that moves. */
-  tick(fn: (t: number, walking: boolean) => void): void;
+  tick(fn: Tick): void;
 }
 
 type Paint2D = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -946,7 +946,7 @@ addGear({
   },
 });
 
-export type BackBuilder = (b: VoxModel, tick: (fn: (t: number, walking: boolean) => void) => void) => void;
+export type BackBuilder = (b: VoxModel, tick: (fn: Tick) => void) => void;
 
 /**
  * Origin: the top of the torso's back face (the nape), in a frame one metre = one metre, `y` up, `z` toward the

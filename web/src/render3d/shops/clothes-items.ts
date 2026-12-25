@@ -215,7 +215,7 @@ function backPreview(index: number): Model {
   const frame = turn.part([0, 0.1, 0]);
   frame.scale.set(1.05, 1.2, 0.9);
   frame.box([0.3, 0.26, 0.2], MANNEQUIN.skin, [0, 0.22, 0], 0.03);
-  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false)));
+  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false, 0)));
   return m;
 }
 

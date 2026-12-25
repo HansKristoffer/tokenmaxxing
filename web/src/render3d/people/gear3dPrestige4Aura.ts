@@ -195,10 +195,9 @@ addGear({
       return o;
     });
 
-    tick((t, walking) => {
-      const pace = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
       for (const o of orbits) {
-        const a = t * 0.5 * pace + (o.i * Math.PI * 2) / 3;
+        const a = (t + walked * 0.5) * 0.5 + (o.i * Math.PI * 2) / 3;
         o.g.position.set(
           Math.sin(a) * orbitRadius,
           Math.sin(t * 0.8 + o.i * 2.1) * 0.22 + (o.i - 1) * 0.04,

@@ -208,8 +208,8 @@ const BACKS: GearTable = {
       m.b(-0.8, 0.2, -0.8, 1.6, 0.5, 1.6, PLANET_L);
       m.b(-1.6, -0.2, -1.6, 3.2, 0.22, 3.2, CYAN);
     });
-    tick((t, walking) => {
-      spin.rotation.y = t * (walking ? 2.0 : 0.7);
+    tick((t, walking, walked) => {
+      spin.rotation.y = t * 0.7 + walked * 1.3;
       ctr.position.y = -1.0 * U + Math.sin(t * 1.3) * 0.004;
       flames.forEach((f, i) => {
         const k = walking ? 1.3 : 0.7;

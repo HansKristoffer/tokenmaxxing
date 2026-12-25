@@ -53,11 +53,11 @@ addGear({
       };
     });
     const cubes = isVox(m) ? 0.85 : 1;
-    tick((t, walking) => {
-      const pace = walking ? 1.4 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.4;
       for (let i = 0; i < bubbles.length; i++) {
         const b = bubbles[i]!;
-        const k = (t * 0.1 * b.s * pace + b.p) % 1;
+        const k = (run * 0.1 * b.s + b.p) % 1;
         // Up from the feet (-0.5) to just over the head (0.58), drifting round and in and out as it climbs.
         const a = b.a + t * 0.45 + k * 2.5;
         const r = b.r + Math.sin(k * 7 + b.w) * 0.035;

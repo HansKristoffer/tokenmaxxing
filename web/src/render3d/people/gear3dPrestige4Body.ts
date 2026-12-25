@@ -140,8 +140,8 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     gv.b(-0.35, -0.35, 0.6, 0.7, 0.7, 0.2, lit(GLOW));
     // And a glint that crosses the coat, drawn like a pen stroke.
     const glint = v.b(-3, 6.8, 2.1, 0.7, 0.7, 0.2, lit("#ffffff"));
-    c.tick((t, walking) => {
-      gear.rotation.z = -t * (walking ? 1.4 : 0.5);
+    c.tick((t, _walking, walked) => {
+      gear.rotation.z = -(t * 0.5 + walked * 0.9);
       // One pass across the coat every few seconds; the glint swells to the middle of its run and fades at each end.
       const k = (t * 0.3) % 1;
       glint.position.set((-3 + k * 6) * U, (6.8 - k * 4.5) * U, 2.3 * U);

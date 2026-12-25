@@ -76,10 +76,10 @@ addGear({
       return o;
     });
     const cubes = vox ? 0.85 : 1;
-    tick((t, walking) => {
-      const pace = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.5;
       for (const b of motes) {
-        const k = (t * 0.12 * b.s * pace + b.p) % 1;
+        const k = (run * 0.12 * b.s + b.p) % 1;
         // From the feet (-0.5) to well over the head (0.65), swirling slowly round as it goes.
         const a = b.a + t * 0.5 + k * 3;
         const r = b.r + Math.sin(k * 6 + b.a) * 0.03;
@@ -90,7 +90,7 @@ addGear({
       }
 
       for (const f of feathers) {
-        const k = (t * 0.07 * f.s * pace + f.p) % 1;
+        const k = (run * 0.07 * f.s + f.p) % 1;
         const a = f.a + t * 0.25 + k * 1.5;
         f.g.position.set(Math.sin(a) * f.r, -0.45 + k * 1.05, Math.cos(a) * f.r);
         f.g.rotation.set(0, a, Math.sin(t * 1.3 + f.a) * 0.25 - 0.3);

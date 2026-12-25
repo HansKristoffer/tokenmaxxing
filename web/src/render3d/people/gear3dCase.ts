@@ -577,21 +577,21 @@ const BACKS: GearTable = {
         v: 0.55 + rnd() * 0.35,
       };
     });
-    const fall = (t: number, walking: boolean) => {
+    const fall = (t: number, walked: number) => {
       cloud.position.y = top * U + Math.sin(t * 1.6) * 0.01;
       const f = Math.sin(t * 3.1) > 0.86;
       for (const m of bolt) m.visible = f;
 
       for (const d of drops) {
-        const k = (t * d.v * (walking ? 0.9 : 0.7) + d.p) % 1;
+        const k = ((t * 0.7 + walked * 0.2) * d.v + d.p) % 1;
         d.m.position.set(d.x * U, (top - 3 - k * 10) * U, d.z * U);
         // `see(..., true)` builds a MeshBasicMaterial, so the cast to read its opacity is safe.
         (d.mat as THREE.MeshBasicMaterial).opacity = Math.min(1, (1 - k) * 2.6, k * 14);
         d.m.scale.y = 0.6 + (1 - k) * 0.6;
       }
     };
-    fall(0.4, false);
-    tick(fall);
+    fall(0.4, 0);
+    tick((t, _walking, walked) => fall(t, walked));
   },
 };
 addGear(BACKS);

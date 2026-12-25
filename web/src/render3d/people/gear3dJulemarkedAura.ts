@@ -205,8 +205,8 @@ const julestjerne: AuraBuilder = (m, tick) => {
   const floor = mesh(m, pad(1.5, 5, "#ffb83c", 0.16), vertex("#ffffff", true, true));
   floor.position.y = FLOOR;
 
-  tick((t, walking) => {
-    const sp = walking ? 1.4 : 1;
+  tick((t, _walking, walked) => {
+    const run = t + walked * 0.4;
     crown.position.y = 0.8 + Math.sin(t * 1.4) * 0.025;
     crown.rotation.y = Math.sin(t * 0.6) * 0.9;
     crownStar.rotation.z = Math.sin(t * 0.9) * 0.12;
@@ -214,7 +214,7 @@ const julestjerne: AuraBuilder = (m, tick) => {
     crownHalo.rotation.z = crownStar.rotation.z;
     rays.rotation.set(t * 0.5, t * 0.35, t * 0.7);
     for (const tier of tiers) {
-      tier.g.rotation.y = t * tier.sp * sp;
+      tier.g.rotation.y = run * tier.sp;
       tier.g.position.y = tier.y + Math.sin(t * 0.9 + tier.ti * 2) * 0.03;
       for (const s of tier.stars) {
         const bob = Math.sin(t * 1.3 + s.i * 1.7 + tier.ti);
@@ -387,14 +387,14 @@ const adventskrans: AuraBuilder = (m, tick) => {
   wreathGlow.position.y = -0.03;
   const floor = mesh(m, pad(1.9, 6, "#ff8a2a", 0.2), vertex("#ffffff", true, true));
   floor.position.y = FLOOR;
-  tick((t, walking) => {
+  tick((t, _walking, walked) => {
     const cyc = t % 16;
     const lit = ADVENT.map((on) => {
       const up = smooth(on, on + 0.6, cyc);
       const flare = Math.exp(-((cyc - on - 0.5) ** 2) * 6) * 0.7 * (cyc > on ? 1 : 0);
       return Math.max(0, up * (1 - smooth(13, 14.6, cyc)) + flare);
     });
-    ring.rotation.y = t * (walking ? 0.5 : 0.28);
+    ring.rotation.y = t * 0.28 + walked * 0.22;
     tilt.position.y = -0.1 + Math.sin(t * 1.2) * 0.02;
     tilt.rotation.z = Math.sin(t * 0.5) * 0.05;
     candles.forEach(({ flame, halo, halo2 }, i) => {
@@ -536,10 +536,10 @@ const snefnug: AuraBuilder = (m, tick) => {
       Math.cos(a) * r,
     ]);
   }
-  tick((t, walking) => {
+  tick((t, _walking, walked) => {
     for (const f of flakes) {
       const k = (t * f.s + f.p) % 1;
-      const a = f.a + t * f.w * (walking ? 1.3 : 1) + k * 2.6;
+      const a = f.a + (t + walked * 0.3) * f.w + k * 2.6;
       const r = f.r + Math.sin(k * Math.PI) * 0.05 + Math.sin(t * 1.3 + f.a) * 0.02;
       f.o.position.set(Math.cos(a) * r, 0.85 - k * 1.3 + Math.sin(t * 2 + f.a) * 0.02, Math.sin(a) * r);
       const fade = Math.sin(k * Math.PI) ** 0.5;
@@ -608,8 +608,8 @@ const nordlys: AuraBuilder = (m, tick) => {
   }));
   const floor = mesh(m, pad(1.7, 5, "#58ffc0", 0.14), vertex("#ffffff", true, true));
   floor.position.y = FLOOR;
-  const place = (rb: (typeof ribbons)[number], k: number, t: number, walking: boolean) => {
-    const base = t * rb.sp * (walking ? 1.6 : 1) + rb.off;
+  const place = (rb: (typeof ribbons)[number], k: number, t: number, walked: number) => {
+    const base = (t + walked * 0.6) * rb.sp + rb.off;
     const a = base + (k - 0.5) * rb.sweep;
     const ri = rb.ri;
     const r = rb.r + Math.sin(t * 0.9 + k * 7 + ri) * 0.035 + Math.sin(t * 0.5 + k * 3) * 0.02;
@@ -617,10 +617,10 @@ const nordlys: AuraBuilder = (m, tick) => {
     const y = rb.y + wave * 0.09 + Math.sin(t * 0.7 + k * 11 + ri * 3) * 0.04;
     return { a, r, y };
   };
-  tick((t, walking) => {
+  tick((t, _walking, walked) => {
     for (const rb of ribbons) {
       for (const c of rb.cols) {
-        const { a, r, y } = place(rb, c.k, t, walking);
+        const { a, r, y } = place(rb, c.k, t, walked);
         const fade = Math.sin(c.k * Math.PI) ** 0.6;
         const surge = 0.65 + 0.35 * Math.sin(t * 1.7 + c.k * 9 + rb.ri);
         c.o.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
@@ -632,7 +632,7 @@ const nordlys: AuraBuilder = (m, tick) => {
       const rb = ribbons[s.ri]!;
       const k = (t * s.s + s.p) % 1;
       const col = (s.k * 0.7 + 0.15 + Math.floor(t * s.s + s.p) * 0.137) % 1;
-      const { a, r, y } = place(rb, col, t, walking);
+      const { a, r, y } = place(rb, col, t, walked);
       s.o.position.set(Math.sin(a) * r, y + k * rb.h * 0.7, Math.cos(a) * r);
       const q = Math.sin(k * Math.PI) + 0.01;
       s.o.scale.set(0.024 * q, 0.07 * q, 0.024 * q);

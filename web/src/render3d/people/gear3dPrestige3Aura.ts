@@ -123,20 +123,20 @@ addGear({
     });
     const cubes = vox ? 0.85 : 1;
 
-    tick((t, walking) => {
-      const pace = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.5;
       // The disc wobbles on its tilt as if it were turning slowly through the dark.
       disc.rotation.set(0.2 + Math.sin(t * 0.5) * 0.08, t * 0.12, Math.cos(t * 0.4) * 0.07);
       haze.rotation.y = t * 0.2;
       for (const s of spots) {
-        const a = s.a + t * s.s * pace;
+        const a = s.a + run * s.s;
         s.head.position.set(Math.cos(a) * s.r, 0, Math.sin(a) * s.r);
         s.trail.forEach((o, j) => {
           const b = a - (j + 1) * 0.16;
           o.position.set(Math.cos(b) * s.r, 0, Math.sin(b) * s.r);
         });
       }
-      gyro.rotation.y = t * 0.3 * pace;
+      gyro.rotation.y = run * 0.3;
       for (const [i, h] of halos.entries()) {
         h.holder.rotation.y = t * (i ? -0.5 : 0.4);
         const a = h.a + t * (i ? 1.3 : 1.7);
@@ -144,7 +144,7 @@ addGear({
       }
       poolEdge.scale.setScalar(1 + Math.sin(t * 1.4) * 0.03);
       for (const mt of motes) {
-        const k = (t * 0.09 * mt.s * pace + mt.p) % 1;
+        const k = (run * 0.09 * mt.s + mt.p) % 1;
         // In from beyond the rings to the middle, the turn quickening as it falls.
         const r = 0.72 * (1 - k) ** 1.2 + 0.05;
         const a = mt.a + t * 0.3 + k * k * 9;

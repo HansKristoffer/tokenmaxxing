@@ -62,10 +62,10 @@ addGear({
       return { o: cube(m, [0.014, 0.1, 0.014], basic(color, 0.9)), a, i };
     });
     const glint = cube(m, [0.06, 0.06, 0.06], basic("#ffffff", 0.9));
-    tick((t, walking) => {
-      const pace = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.5;
       for (const sp of specks) {
-        const k = (t * 0.14 * sp.s * pace + sp.p) % 1;
+        const k = (run * 0.14 * sp.s + sp.p) % 1;
         const y = FEET + k * (TOP - FEET);
         // Up the column in a helix, one colour to a strand, then out and away over the head.
         const open = smooth(0.62, 1, k);

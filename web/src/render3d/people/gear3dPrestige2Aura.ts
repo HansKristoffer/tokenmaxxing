@@ -121,14 +121,14 @@ addGear({
 
     const place = (a: number, at: THREE.Object3D) =>
       at.position.set(Math.cos(a) * orbitRadius, 0, Math.sin(a) * orbitRadius);
-    tick((t, walking) => {
-      const w = walking ? 1.5 : 1;
-      spin.rotation.y = -t * 0.35 * w;
-      wheel.rotation.y = t * 0.6 * w;
+    tick((t, _walking, walked) => {
+      const run = t + walked * 0.5;
+      spin.rotation.y = -run * 0.35;
+      wheel.rotation.y = run * 0.6;
       sigil.position.y = Math.sin(t * 0.9) * 0.012;
       // The orbit holds still in its plane; only the tokens go round it (one lap in about ten seconds).
       for (const k of tokens) {
-        const a = t * 0.62 * w + k.p * Math.PI * 2;
+        const a = run * 0.62 + k.p * Math.PI * 2;
         place(a, k.g);
         // Far-side tokens (z < 0 in the orbit's frame) are smaller; the near ones swell a little.
         const near = (Math.sin(a) + 1) / 2;
