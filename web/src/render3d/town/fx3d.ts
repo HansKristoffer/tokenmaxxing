@@ -233,6 +233,13 @@ class Particles {
   private readonly q = new THREE.Quaternion();
   private readonly instanceScale = new THREE.Vector3(1, 1, 1);
   private readonly bolt = new THREE.Group();
+  /** A bolt's segments: one box, stretched to each one's length, and one material. */
+  private readonly boltBox = new THREE.BoxGeometry(0.07, 1, 0.07);
+  private readonly boltMat = new THREE.MeshBasicMaterial({
+    color: "#f4f7ff",
+    transparent: true,
+    depthWrite: false,
+  });
   private boltUntil = 0;
   private flashAt = -9;
   private nextBolt = 0;
@@ -288,7 +295,6 @@ class Particles {
     this.bolt.clear();
     const x = centre.x + (Math.random() - 0.5) * 16;
     const z = centre.z + (Math.random() - 0.5) * 12;
-    const mat = new THREE.MeshBasicMaterial({ color: "#f4f7ff", transparent: true, depthWrite: false });
     let px = x;
     let py = 15;
     let pz = z;
@@ -296,8 +302,8 @@ class Particles {
       const ny = Math.max(0, py - 1 - Math.random() * 1.2);
       const nx = px + (Math.random() - 0.5) * 1.2;
       const nz = pz + (Math.random() - 0.5) * 1.2;
-      const len = Math.hypot(nx - px, ny - py, nz - pz);
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.07, len, 0.07), mat);
+      const seg = new THREE.Mesh(this.boltBox, this.boltMat);
+      seg.scale.y = Math.hypot(nx - px, ny - py, nz - pz);
       seg.position.set((px + nx) / 2, (py + ny) / 2, (pz + nz) / 2);
       seg.quaternion.setFromUnitVectors(
         new THREE.Vector3(0, 1, 0),
@@ -582,18 +588,18 @@ export class Fx {
     const w = this.weather;
     const k = Math.min(1, dt * 1.5);
     const shown = this.shown;
-    if (shown.kind !== w.kind) {
+    const fade = Math.min(1, dt * 3);
+    if (shown.kind === w.kind) shown.intensity = lerp(shown.intensity, w.intensity, fade);
+    else {
       // Cross over: fade the old intensity out first, then switch.
-      shown.intensity = lerp(shown.intensity, 0, Math.min(1, dt * 3));
+      shown.intensity = lerp(shown.intensity, 0, fade);
       if (shown.intensity < 0.05 || w.kind === "clear" || w.kind === "cloudy" || w.kind === "fog") {
         shown.kind = w.kind;
       }
     }
-    shown.intensity = lerp(shown.intensity, w.intensity, k);
     shown.cloud = lerp(shown.cloud, w.cloud, k);
     shown.windMs = lerp(shown.windMs, w.windMs, k);
     shown.windDir = w.windDir;
-    if (shown.kind === w.kind) shown.intensity = lerp(shown.intensity, w.intensity, k);
 
     this.fog = lerp(this.fog, fogOf(w), k);
     const fog = this.fog;
