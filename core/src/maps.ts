@@ -269,7 +269,6 @@ export const LEGEND: Record<string, TileKind> = {
   ω: { name: "gong", text: "Strike it when you ship to prod. Everyone will know." },
   λ: { name: "chandelier", walk: true, text: "Crystal chandelier. Series A money." },
   Γ: { name: "duck statue", text: "A golden rubber duck. It has heard every bug explained to it." },
-  w: { name: "open offices", text: "Offices that are open for visitors." },
   // The company house's directory (`MAPS.hq`): E lists the building's offices, and walks you to a door.
   ς: { name: "office directory", text: "The office directory." },
   // The company's common room upstairs (`MAPS.common`): its own pieces, so nothing clashes.
