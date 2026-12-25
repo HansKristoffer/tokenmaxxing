@@ -398,6 +398,9 @@ they are not in the arena at all.
 - **Rate limits are in memory** (`server/src/rate-limit.ts`); each refusal is a `UserError` with a `code` the client
   can read.
 - **Docs name constants, never their values.** Values move; the constant's header says what it is now.
+- **A one-time pass over stored data says so where it is, and is deleted once it has run.** One in `town` or `world`
+  can go after the deploy that ran it. One in `player` can go only when its completion marker is in every player's own
+  database: a sweep that wakes the players skips the ones it can't reach.
 - `ponytail:` in a comment marks a deliberate limit with the condition that would lift it.
 
 ## Where to make a common change
