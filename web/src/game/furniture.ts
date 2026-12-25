@@ -11,7 +11,7 @@ import { conn, refreshMe, refreshWallet, town } from "../net.ts";
 import { hud } from "../store.ts";
 import { viewHooks } from "./camera.ts";
 import { ghostFits, UndoStack } from "./furniture-logic.ts";
-import { send } from "./input.ts";
+import { travel } from "./input.ts";
 import type { Tile } from "./renderer.ts";
 import { pickTile } from "./stage.ts";
 import { roomName, self, world } from "./world.ts";
@@ -135,8 +135,8 @@ export function startPlace(item: string, company = false): boolean {
     }
   } else if (ownerOfOffice(world.room) !== world.selfId) {
     ghost.pending = item;
-    hud.set({ panel: null, dialog: "Taking you to your Office to put it down." });
-    send(conn.visit(world.selfId));
+    hud.set({ dialog: "Taking you to your Office to put it down." });
+    travel(conn.visit(world.selfId));
     return true;
   }
   const [dx, dy] = DIRS[me.facing];

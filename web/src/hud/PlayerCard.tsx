@@ -19,7 +19,7 @@ import type { Profile } from "@tokenmaxxing/server/registry";
 import { sortBy } from "hanzio";
 import { useState } from "react";
 import { copFrame } from "../art/cop.ts";
-import { send } from "../game/input.ts";
+import { travel } from "../game/input.ts";
 import { world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
 import { hud } from "../store.ts";
@@ -111,11 +111,7 @@ export function PlayerCard({ userId, focus }: { userId: number; focus?: "capy" |
   const milestoneLine = next ? `Lv${next.level} milestone: ${milestoneText(next)}` : "";
   const hoverText = [rewardText, milestoneLine].filter(Boolean).join("\n") || undefined;
 
-  const visit = () => {
-    hud.set({ panel: null });
-    world.portalPending = true;
-    send(conn.visit(userId));
-  };
+  const visit = () => travel(conn.visit(userId));
   return (
     <Modal
       title={

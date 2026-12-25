@@ -311,6 +311,13 @@ export function send(result: Promise<StepResult>): void {
     });
 }
 
+/** Takes me to another room without walking: the panel closes, and the view fades out until the answer (`send`). */
+export function travel(result: Promise<StepResult>): void {
+  hud.set({ panel: null });
+  world.portalPending = true;
+  send(result);
+}
+
 /** Whether tile (x, y) is where my pet stands, or where I stand (the pet menu opens on either). */
 const isMyPetAt = (x: number, y: number): boolean => {
   const tile = myPetTile();

@@ -3,7 +3,7 @@ import { BOSSES, bossAt, rewardFor } from "@tokenmaxxing/core/raid.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import { useEffect, useRef, useState } from "react";
 import { bossSilhouette } from "../art/bosses.ts";
-import { send } from "../game/input.ts";
+import { travel } from "../game/input.ts";
 import { hpLeft, opensAt } from "../game/raidfx.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
@@ -235,6 +235,8 @@ export function RaidPanel() {
   const tabs: (readonly [Tab, string])[] = [["ladder", "Ladder"]];
   if (raid.loot && signedIn) tabs.push(["loot", "Loot"]);
   if (raid.top.length > 0) tabs.push(["ranks", "Ranks"]);
+  // A new week can take the open tab away (nobody on Ranks yet).
+  const shown = tabs.some(([t]) => t === tab) ? tab : "ladder";
   return (
     <Modal title={`${raid.boss.emoji} ${raid.boss.name} · Rung ${raid.boss.rung}`}>
       <div className="raid">
@@ -278,21 +280,13 @@ export function RaidPanel() {
           </p>
         )}
         {world.room !== "dungeon" && (
-          <button
-            type="button"
-            className="primary raid-go"
-            onClick={() => {
-              hud.set({ panel: null });
-              world.portalPending = true;
-              send(conn.enterDungeon());
-            }}
-          >
+          <button type="button" className="primary raid-go" onClick={() => travel(conn.enterDungeon())}>
             ⚔️ Go to the dungeon
           </button>
         )}
 
-        {tabs.length > 1 && <Pills value={tab} options={tabs} onChange={setTab} />}
-        {tab === "ladder" && (
+        {tabs.length > 1 && <Pills value={shown} options={tabs} onChange={setTab} />}
+        {shown === "ladder" && (
           <>
             <Ladder raid={raid} />
             {(raid.last || (me && me.coins > 0)) && (
@@ -303,8 +297,8 @@ export function RaidPanel() {
             )}
           </>
         )}
-        {tab === "loot" && <LootSection raid={raid} />}
-        {tab === "ranks" && (
+        {shown === "loot" && <LootSection raid={raid} />}
+        {shown === "ranks" && (
           <>
             <h3>Raiders</h3>
             <div className="miniboard">
