@@ -7,7 +7,7 @@
  */
 import * as THREE from "three";
 import { ravenProfile } from "./furniture/norse3d.ts";
-import { glow, Model, tint, toon } from "./kit/kit.ts";
+import { glow, Model, tint, tintInto, toon } from "./kit/kit.ts";
 
 const OAK = "#6b4a2e";
 const OAK_DARK = "#3f2a1a";
@@ -218,8 +218,8 @@ export function buildNorseBox(open: boolean, register: Register): Model {
     );
     motion.push((t) => {
       const g = 0.5 + 0.5 * Math.sin(t * 2.6);
-      iceMat.color.set(tint(ICE, -0.1 + 0.18 * g));
-      emberMat.color.set(tint(EMBER, -0.1 + 0.2 * (1 - g)));
+      tintInto(iceMat.color, ICE, -0.1 + 0.18 * g);
+      tintInto(emberMat.color, EMBER, -0.1 + 0.2 * (1 - g));
       iceBeam.opacity = 0.22 + 0.07 * g;
       emberBeam.opacity = 0.22 + 0.07 * (1 - g);
       puffs.forEach(({ mesh, mat }, i) => {
@@ -244,13 +244,17 @@ export function buildNorseBox(open: boolean, register: Register): Model {
       });
     });
   }
-  register(m, (t) => {
+  const animate = (t: number) => {
     tag.rotation.z = 0.12 * Math.sin(t * 1.7);
     sparkles.forEach((s, i) => {
       s.scale.setScalar(Math.max(0.01, Math.sin(t * 2.3 + i * 2.1)) ** 2 * 1.4);
     });
     for (const fn of motion) fn(t);
-  });
+  };
+  register(m, animate);
+
+  // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
+  animate(0);
   return m;
 }
 

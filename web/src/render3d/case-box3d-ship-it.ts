@@ -138,7 +138,7 @@ export function buildShipItBox(open: boolean, register: Register): Model {
   const drops = Array.from({ length: 14 }, (_, i) =>
     m.box([0.04, 0.04, 0.04], glow(SPRAY[i % SPRAY.length]!), [0, BODY_H, 0], 0.008),
   );
-  register(m, (t) => {
+  const animate = (t: number) => {
     beamOf.opacity = 0.23 + 0.06 * Math.sin(t * 2.6);
     for (const [i, d] of drops.entries()) {
       const k = (t * 0.55 + i * 0.618) % 1;
@@ -152,7 +152,11 @@ export function buildShipItBox(open: boolean, register: Register): Model {
       d.rotation.set(t * 2 + i, t * 3 + i, 0);
       d.scale.setScalar(Math.max(0.01, Math.sin(k * Math.PI)));
     }
-  });
+  };
+  register(m, animate);
+
+  // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
+  animate(0);
   return m;
 }
 

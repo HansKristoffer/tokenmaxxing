@@ -19,7 +19,7 @@ import { C } from "../art/palette.ts";
 import { buildJulemarkedBox, buildJulemarkedKey } from "./case-box3d-julemarked.ts";
 import { buildNorseBox, buildNorseKey } from "./case-box3d-norse.ts";
 import { buildShipItBox, buildShipItKey } from "./case-box3d-ship-it.ts";
-import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "./kit/kit.ts";
+import { canvasTexture, glow, Model, painted, ticks, tintInto, toon } from "./kit/kit.ts";
 
 /** The case whose art is drawn when none is asked for (`CaseDef.id` in core/src/cases.ts). */
 const DEFAULT_CASE_ID = "night-market";
@@ -143,7 +143,7 @@ function nightMarketBox(open: boolean): Model {
   }
   const animate: Animator = (t) => {
     const g = 0.5 + 0.5 * Math.sin(t * 2.6);
-    lit.color.set(tint("#ffcf5c", -0.08 + 0.2 * g));
+    tintInto(lit.color, "#ffcf5c", -0.08 + 0.2 * g);
     tag.rotation.z = 0.14 * Math.sin(t * 1.7);
     for (const fn of pulse) fn(t);
   };
@@ -430,7 +430,7 @@ function nusantaraBox(open: boolean): Model {
   }
   const animate: Animator = (t) => {
     const g = 0.5 + 0.5 * Math.sin(t * 2.4);
-    sun.color.set(tint("#fff0b8", -0.04 + 0.1 * g));
+    tintInto(sun.color, "#fff0b8", -0.04 + 0.1 * g);
     sail.rotation.z = 0.05 * Math.sin(t * 1.6);
     for (const fn of pulse) fn(t);
   };

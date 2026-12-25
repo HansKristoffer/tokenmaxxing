@@ -448,12 +448,17 @@ const tintWhite = new THREE.Color("#ffffff");
 const tintBlack = new THREE.Color("#000000");
 const tintCache = new Map<string, string>();
 
+/** `tint` straight into a colour: for an `f` that is new every frame, which would only fill `tint`'s cache. */
+export function tintInto(out: THREE.Color, hex: string, f: number): void {
+  out.set(hex).lerp(f > 0 ? tintWhite : tintBlack, Math.abs(f));
+}
+
 /** Moves `#rrggbb` towards white (`f` > 0) or black (`f` < 0). */
 export function tint(hex: string, f: number): string {
   const key = `${hex}|${f}`;
   const hit = tintCache.get(key);
   if (hit !== undefined) return hit;
-  tintA.set(hex).lerp(f > 0 ? tintWhite : tintBlack, Math.abs(f));
+  tintInto(tintA, hex, f);
   const out = `#${tintA.getHexString()}`;
   if (tintCache.size >= 4096) tintCache.clear();
   tintCache.set(key, out);
