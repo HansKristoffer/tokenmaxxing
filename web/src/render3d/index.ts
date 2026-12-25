@@ -1,6 +1,6 @@
 import { GameMap } from "@tokenmaxxing/core/maps.ts";
 import type { Rot } from "@tokenmaxxing/core/office.ts";
-import { worldWall } from "@tokenmaxxing/core/range.ts";
+import { clockMinutes } from "@tokenmaxxing/core/street.ts";
 import { houseTier, mapOf, ownerOfOffice } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { live } from "../fps/live.ts";
@@ -13,7 +13,7 @@ import { chipHits, signHits } from "../game/labels.ts";
 import { hover, hoverStrength } from "../game/near.ts";
 import type { Renderer, Tile } from "../game/renderer.ts";
 import { seasonLookNow } from "../game/seasons.ts";
-import { skyNow } from "../game/sky.ts";
+import { townNow } from "../game/sky.ts";
 import { loadTrophies } from "../game/trophies.ts";
 import { world } from "../game/world.ts";
 import type { GraphicsSettings } from "../settings/graphics.ts";
@@ -59,12 +59,6 @@ import { liftSnow } from "./town/snow3d.ts";
  */
 export function create3D(): Renderer | null {
   return new Renderer3D();
-}
-
-/** The world's clock in minutes since midnight in Copenhagen, for the street's schedules. */
-function minutesNow(): number {
-  const w = worldWall(skyNow());
-  return w.hour * 60 + w.minute + w.second / 60;
 }
 
 /** Every texture a scene's materials use, once each, for uploading ahead of its first frame. */
@@ -292,7 +286,7 @@ class Renderer3D implements Renderer {
     return {
       map,
       companies: [...world.companies.values()],
-      minutes: () => this.probeMinutes ?? minutesNow(),
+      minutes: () => this.probeMinutes ?? clockMinutes(townNow()),
     };
   }
 

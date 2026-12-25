@@ -9,7 +9,7 @@ import {
   townSnow,
   type Weather,
 } from "@tokenmaxxing/core/sky.ts";
-import { parseClock } from "@tokenmaxxing/core/street.ts";
+import { clockMinutes, parseClock } from "@tokenmaxxing/core/street.ts";
 import { cached, hash } from "../art/pixels.ts";
 import { hud } from "../store.ts";
 import { festiveNow } from "./festive.ts";
@@ -40,11 +40,15 @@ export const skyNow = (): number => (skyAt === null ? Date.now() : skyAt + (Date
  */
 export const clockPin: number | null = parseClock(query.get("clock") ?? "");
 
-/** `f` of the world's time, worked out again only when the minute turns: for what changes on the minute. */
-export function perMinute<T>(f: (ms: number) => T): () => T {
+const clockOffset = clockPin === null ? 0 : (clockPin - clockMinutes(skyNow())) * 60_000;
+/** The world's time for what runs on the time of day: `skyNow`, moved to `?clock=` if there is one. */
+export const townNow = (): number => skyNow() + clockOffset;
+
+/** `f` of the time on `clock`, worked out again only when the minute turns: for what changes on the minute. */
+export function perMinute<T>(f: (ms: number) => T, clock: () => number = skyNow): () => T {
   let seen: { minute: number; value: T } | null = null;
   return () => {
-    const at = skyNow();
+    const at = clock();
     const minute = Math.floor(at / 60_000);
     if (seen?.minute !== minute) seen = { minute, value: f(at) };
     return seen.value;
