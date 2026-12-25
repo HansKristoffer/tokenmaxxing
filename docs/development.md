@@ -14,7 +14,7 @@ bun run dev                            # http://localhost:8787: the site, the ga
 bun run site:dev                       # the marketing site alone, with hot reload
 bun run dev:seed                       # a few people, two companies, and a link that signs you in
 bun run desktop:dev                    # the desktop app against localhost:8787
-bun run check                          # typecheck, lint (Biome, bun fmt --check) and tests: what CI runs
+bun run check                          # typecheck, lint (Biome, bun fmt --check) and tests; CI also builds the image and the Rust app
 bun run format                         # Biome's fixes, then bun fmt
 (cd app/desktop/src-tauri && cargo test)   # the Rust side, including the protocol contract test
 ```

@@ -88,8 +88,8 @@ Aarhus's real clock, sun, weather and seasons, and keeps the Danish holidays.
 
 ## Privacy
 
-Only **token counts, model names, timestamps and opaque ids** leave your computer. Your prompts, code
-and messages never do. Everything you sync is public in the world: anyone can see your totals, cost,
+Only **token counts, model names, timestamps, opaque ids and what Cursor charged** leave your computer.
+Your prompts, code and messages never do. Everything you sync is public in the world: anyone can see your totals, cost,
 models and daily activity.
 
 Exactly what is read and sent: [docs/privacy.md](docs/privacy.md). How every number is counted:

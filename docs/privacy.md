@@ -1,7 +1,9 @@
 # Privacy: what leaves your computer
 
-Only **token counts, model names, timestamps and opaque session/message ids** leave your computer, and, while
-the app runs, [whose turn it is](#whose-turn-it-is). Message content never does. The app reads local logs,
+Only **token counts, model names, timestamps and opaque session/message ids** leave your computer, with what
+Cursor charged for each request, when you sent a prompt (never its text) and, while the app runs,
+[whose turn it is](#whose-turn-it-is). Message content never does. A [linked computer](../README.md#a-second-computer)
+also sends its name and platform when you link it. The app reads local logs,
 OpenCode's and Antigravity's local databases, Cursor dashboard usage and, with your API key, Capy's usage API:
 
 | Source | Where |
@@ -19,7 +21,8 @@ OpenCode's and Antigravity's local databases, Cursor dashboard usage and, with y
 
 Cursor must be installed and signed in. Its session credential is read locally and sent only to
 `cursor.com`; it is never uploaded to Tokenmaxxing or saved in sync state. Every 15 minutes, the helper
-fetches paginated input, output, cache-write and cache-read counts from the dashboard, using the
+fetches paginated input, output, cache-write and cache-read counts, and what Cursor charged for each
+request, from the dashboard, using the
 [authentication approach from cursorbar](https://github.com/c-johannesen/cursorbar). The first sync requests
 all history available from Cursor, sending pages of up to 1000 events as they arrive; later syncs
 re-read seven days to catch delayed usage. The personal dashboard misses usage a team plan bills to
@@ -56,8 +59,8 @@ totals, cost, parallelism, models and daily activity, and the leaderboard ranks 
 to your card (a bio is one line and can be reported), when you work, and your time in the Tavern.
 
 **Company websites.** When a company's owner sets its website, the server asks
-[Firecrawl](https://firecrawl.dev) to read that site's colours and logo, sends those to Claude to pick the
-house's colours, and keeps a copy of the logo. Only the company's public website is involved; nobody's usage
+[Firecrawl](https://firecrawl.dev) to read that site's colours and logo, sends the company's name, its website and
+the site's colours and style to Claude to pick the house's colours, and keeps a copy of the logo. Only the company's public website is involved; nobody's usage
 data is sent anywhere for this.
 
 **Weather.** The server asks [Open-Meteo](https://open-meteo.com) for Aarhus's weather (temperature, visibility, wind,
@@ -79,6 +82,13 @@ candidates that is official, public and machine-readable. lmarena.ai itself is b
 Analysis needs an API key, OpenRouter's rankings measure tokens spent rather than quality, and SWE-bench ranks
 agent systems. If a read fails, the last leader stays up, and the admin page can pin another model over it.
 Nothing about you is sent.
+
+**Requests in the Tavern.** Anyone can read a request you post there. The server can also forward a new one, with your
+player id, name, the text and the time, to a webhook its owner has set, so an agent can start on it.
+
+**Linked computers.** `tokenmaxxing link` sends the computer's hostname (or the name you give with `--name`) and its
+platform. The server keeps them, with when it was linked and last seen, until you remove the computer. Only you see
+the list.
 
 ## Whose turn it is
 

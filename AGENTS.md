@@ -7,7 +7,8 @@ in 2D canvas and 3D (`web/`), the rules both share (`core/`) and a Tauri desktop
 
 ## Checks
 
-`bun run check` is what CI runs: typecheck, lint and tests. The tests start their own servers.
+`bun run check` is typecheck, lint and tests; the tests start their own servers. CI runs those, and also builds the
+server image and lints and tests the Rust app.
 
 ## Looking at the game
 

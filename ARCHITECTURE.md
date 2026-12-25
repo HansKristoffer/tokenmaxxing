@@ -27,7 +27,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
   protocol.
 - `server/src/`: `compiled.ts`, `start.ts`, `main.ts` and `game.ts` (serving), `proxy.ts` (the gateway), `headers.ts` (CSP), `config.ts`,
   `watchdog.ts` and `health.ts`, `validate.ts` (what clients may send), `pricing.ts`, `brand.ts` (websites to house
-  colours), `feeds.ts` and one module per external feed. `actors/` holds the five actors, `kept.ts` and `shared.ts`
+  colours), `feeds.ts` and one module per external feed. `actors/` holds the six actors, `kept.ts` and `shared.ts`
   (auth, SQL helpers, `serial`, `Memo`); `town/` holds what the `town` actor does, as plain functions over SQL.
 - `web/src/`: the game. `game/` (loop, input, the client's world state, the 2D renderer `render.ts`), `art/`
   (every 2D sprite, drawn in code), `render3d/` (the Three.js renderer), `hud/` (React panels), `games/` (each
@@ -55,7 +55,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 - **Only the client gateway is exposed.** `proxy.ts` forwards `/api/rivet/gateway/*` and `/metadata` (HTTP and
   WebSocket) and nothing of the engine's admin API, so nobody outside lists actors, learns an id or forks one. The
   gateway would let a browser create any actor with any key and input, so `gatewayAllowed` lets through only
-  existing actors and `getOrCreate(["main"])` of `town`, `world` and `arcade`, without input. The actors check
+  existing actors and `getOrCreate(["main"])` of `town`, `world`, `arcade` and `arena`, without input. The actors check
   too: `player` and `match` refuse to be created without `INTERNAL_KEY` (`fromInside`), and the singletons refuse
   any key but `main` (`requireMain`). Otherwise anyone could create `player[<the next id>]` and own the next account.
 - Per client IP the proxy limits gateway requests and new WebSockets (`GATEWAY_REQUESTS_PER_MIN`,
@@ -101,6 +101,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 | `town` | `main` | Everything cold, joined in SQL: accounts, companies, daily rollups, the bag (`items`), the `ledger`, trades, the market, quests' frozen picks, awards, offices, the admin log |
 | `world` | `main` | Everything live: who is where, rooms, rest spots, drops on floors, chat, the tick, the weather and other feeds, the jukebox, the poker table |
 | `arcade` | `main` | Mini-game tables, invites, side bets, and settling the pot |
+| `arena` | `main` | The shooter: who fights, the rounds, and the scoreboard's numbers |
 | `match` | match id | One game being played: its rules, clock and each player's view |
 
 **What RivetKit 3 deprecates, the actors do themselves:**
@@ -497,7 +498,8 @@ Deliberate, and marked `ponytail:` where they live:
 
 ## Tests
 
-`bun run check` is typecheck, lint and every test (what CI runs). Actor tests start a real server per test process,
+`bun run check` is typecheck, lint and every test; CI also builds and starts the server image and lints and tests the
+Rust app. Actor tests start a real server per test process,
 with its own engine, ports and data directory (`server/test/rivet.ts`), so they exercise the production code paths;
 pure rules are tested in `core/test/` and `web/test/`, and town functions against in-memory SQLite
 (`server/test/memory-sql.ts`). `server/test/repo-rules.test.ts` holds the repository's own rules.
