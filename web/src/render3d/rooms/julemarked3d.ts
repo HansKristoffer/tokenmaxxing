@@ -11,6 +11,7 @@ import {
 import * as THREE from "three";
 import { canvasTexture, Model, seeded, type V3 } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
+import { WIRE } from "../kit/wire.ts";
 import {
   BRICK,
   BRICK_D,
@@ -25,7 +26,6 @@ import {
   RED_D,
   SNOW,
   SNOW_SHADE,
-  WIRE,
   WOOD,
   WOOD_D,
   WOOD_L,

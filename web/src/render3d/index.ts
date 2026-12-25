@@ -41,7 +41,7 @@ import {
   roomsNextTo,
 } from "./rooms/rooms.ts";
 import { dropWarmedShops, SHOP_INSET, type ShopDisplay, type ShopId } from "./shops/catalog.ts";
-import { type InstalledShops, installShops, type ShopWorld } from "./shops/index.ts";
+import { installShops, type ShopPanel, type ShopWorld } from "./shops/index.ts";
 import "./rooms/room-loaders.ts";
 import "./town/room-town.ts";
 import { burstCap } from "../game/world-logic.ts";
@@ -155,7 +155,7 @@ export class Renderer3D implements Renderer {
   private w = 1;
   private h = 1;
   private detail: 0 | 1 | null = null;
-  private shops: InstalledShops | null = null;
+  private shops: ShopPanel | null = null;
   private readonly placer = new Placer();
   private ghostShown: GhostShown | null = null;
   private last = 0;
@@ -386,8 +386,9 @@ export class Renderer3D implements Renderer {
     view.tick(now / 1000, 10, this.rig.towardCamera());
     this.selfAt = null;
     if (roomChanged) {
-      this.shops?.panel.close();
-      this.shops?.panel.tip(null);
+      this.shops?.close();
+      this.shops?.tip(null);
+      this.placer.cancel();
 
       const calm = this.settings?.reduceMotion ?? false;
       this.overlay.snapFade(calm ? 0 : 1);
@@ -897,11 +898,7 @@ export class Renderer3D implements Renderer {
       if (!this.shops) return;
       const near = this.stage?.view.shop && !ghost.mode ? this.shelfAt(e.clientX, e.clientY) : null;
       const it = near?.display.item;
-      this.shops.panel.tip(
-        it ? `${it.name}${it.price ? ` · 🪙 ${it.price}` : ""}` : null,
-        e.clientX,
-        e.clientY,
-      );
+      this.shops.tip(it ? `${it.name}${it.price ? ` · 🪙 ${it.price}` : ""}` : null, e.clientX, e.clientY);
     };
     this.canvas.addEventListener("click", click, true);
     this.canvas.addEventListener("pointermove", move);
@@ -916,7 +913,7 @@ export class Renderer3D implements Renderer {
   /** The Office placement mode for `itemId` (`game/furniture.ts`); it takes you to your Office first if you are elsewhere. */
   private startPlacement(itemId: string, company = false): boolean {
     if (!this.stage) return false;
-    this.shops?.panel.close();
+    this.shops?.close();
     return startPlace(itemId, company);
   }
 

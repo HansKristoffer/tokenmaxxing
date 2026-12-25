@@ -1,15 +1,18 @@
 /**
- * The shared buy panel of the shops: a card with a big rotating 3D preview of the item, its name, rarity,
+ * The shops' shared buy panel: a card with a big rotating 3D preview of the item, its name, rarity,
  * price or lock, a Buy button that pays from the player's or the company's coins, and then the item's own actions
- * (`shopActions.ts`). Also the confirm toast. Folds down to its header like the other menus.
+ * (`shopActions.ts`). Also the confirm toast.
  */
+import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
+import { disposeObject } from "../engine/dispose.ts";
 import { Pipeline } from "../engine/pipeline.ts";
+import { type Tick, withTicks } from "../kit/kit.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
-import { SHOP_SPECS } from "./catalog.ts";
 import type { ShopBackend } from "./gameBackend.ts";
 import { failOf, type Outcome } from "./purchase.ts";
-import { actionsOf, type ItemInfo, infoOf, type PanelHooks, RARITY_COLOUR } from "./shopActions.ts";
+import { actionsOf, type ItemInfo, infoOf, type PanelHooks } from "./shopActions.ts";
 
 const CSS = `
 .shop-card{position:fixed;right:76px;bottom:12px;width:300px;display:flex;flex-direction:column;gap:8px;z-index:6}
@@ -37,10 +40,8 @@ const CSS = `
 export interface ShopPanel {
   open(shop: ShopId, item: ShopItem): void;
   close(): void;
-  readonly isOpen: boolean;
   /** Takes the card and the toast off the page. */
   dispose(): void;
-  toast(text: string): void;
   tip(text: string | null, x?: number, y?: number): void;
 }
 
@@ -96,12 +97,15 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
   let centreY = 0.5;
   let current: { shop: ShopId; item: ShopItem } | null = null;
   let raf = 0;
+  /** What moves the model on show, dropped with it. */
+  let previewTicks: Tick[] = [];
 
   const frame = () => {
     raf = 0;
-    if (el.hidden || el.classList.contains("cx-collapsed") || !pipe) return;
+    if (el.hidden || !pipe) return;
     const t = performance.now() / 1000;
     spin.rotation.y = t * 0.7;
+    for (const tick of previewTicks) tick(t);
 
     const { style, pixelSize, night } = hooks.renderStyle();
     pipe.style = style;
@@ -134,11 +138,19 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
   const kick = () => {
     if (!raf) raf = requestAnimationFrame(frame);
   };
-  new MutationObserver(kick).observe(el, { attributes: true, attributeFilter: ["class", "hidden"] });
+
+  const clearPreview = () => {
+    previewTicks = [];
+    for (const c of [...spin.children]) {
+      spin.remove(c);
+      disposeObject(c);
+    }
+  };
 
   const setPreview = (item: ShopItem) => {
-    for (const c of [...spin.children]) spin.remove(c);
-    const model = item.preview();
+    clearPreview();
+    const { value: model, ticks } = withTicks(item.preview);
+    previewTicks = ticks;
     // Stand it on the spin axis so it turns in place.
     const pivot = new THREE.Group();
     pivot.add(model);
@@ -162,12 +174,12 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     const { shop, item } = current;
     const info: ItemInfo = infoOf(shop, item, backend);
 
-    $(".t").textContent = SHOP_SPECS[shop].name;
+    $(".t").textContent = SHOPS[shop].name;
     $(".n").textContent = item.name;
     const rar = $<HTMLElement>(".r");
     rar.hidden = !info.rarity;
     rar.textContent = info.rarity ?? "";
-    rar.style.background = RARITY_COLOUR[info.rarity ?? ""] ?? "#c9ced6";
+    if (info.rarity) rar.style.background = RARITY_COLOR[info.rarity];
     $(".shop-meta").textContent = [info.group, info.blurb].filter(Boolean).join(" · ");
 
     const state = $(".shop-state");
@@ -175,47 +187,58 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     actions.replaceChildren();
     state.className = "shop-state";
 
+    const buyButton = (label: string, disabled: boolean) => {
+      const buy = document.createElement("button");
+      buy.type = "button";
+      buy.className = "primary";
+      buy.textContent = pending ? "Buying…" : label;
+      buy.disabled = disabled;
+      buy.onclick = () => void run(() => backend.buy(item), `Bought ${item.name}`);
+      return buy;
+    };
+
     const g = info.gate;
     const level = backend.level();
     const purse = info.pays === "company" ? backend.companyCoins() : backend.coins();
 
-    if (g.kind === "level") {
-      state.classList.add("bad");
-      state.textContent = `🔒 Locked: reach level ${g.level} (you are ${level})`;
-    } else if (g.kind === "boss") {
-      state.classList.add("bad");
-      state.textContent = `🔒 Boss drop: ${g.boss} (raid loot, never sold)`;
-    } else if (g.kind === "needs") {
-      state.classList.add("bad");
-      state.textContent = `🔒 Needs the ${g.what} first`;
-    } else if (info.have && !info.again) {
+    if (info.have && !info.again) {
       state.classList.add("good");
       let owned = "✓ Owned";
       if (g.kind === "earned") owned = `✓ Earned at level ${g.level}`;
       else if (g.kind === "free") owned = "✓ Free";
       else if (info.inUse) owned = "✓ Using it now";
       state.textContent = owned;
+    } else if (g.kind === "level") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Locked: reach level ${g.level} (you are ${level})`;
+    } else if (g.kind === "boss") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Boss drop: ${g.boss} (raid loot, never sold)`;
+    } else if (g.kind === "feat") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Never sold, only earned: ${g.how}`;
+    } else if (g.kind === "elsewhere") {
+      state.textContent = `Try it on here · 🪙 ${g.price} at ${g.seller}`;
+    } else if (g.kind === "needs") {
+      state.classList.add("bad");
+      state.textContent = `🔒 Needs the ${g.what} first`;
+    } else if (g.kind === "price" && g.price === 0) {
+      state.textContent = "Free for the company's own people, one each";
+      actions.append(buyButton("Take one · free", pending));
     } else if (g.kind === "price") {
       const whose = info.pays === "company" ? "company wallet" : "coins";
       const short = purse === null ? 0 : g.price - purse;
       const shortNote = short > 0 ? ` · ${short} short` : "";
+      const early = g.freeAt === undefined ? "" : ` · free at level ${g.freeAt}`;
       const held = info.count > 0 ? `✓ ${info.count} to put down · ` : "";
       state.innerHTML =
         purse === null
           ? `${held}<b>🪙 ${g.price}</b> · join a company to buy this`
-          : `${held}<b>🪙 ${g.price}</b> from your ${whose}${shortNote}`;
-
-      const buy = document.createElement("button");
-      buy.type = "button";
-      buy.className = "primary";
-      buy.textContent = pending ? "Buying…" : `Buy · 🪙 ${g.price}`;
-      buy.disabled = pending || purse === null || short > 0;
-      buy.onclick = () =>
-        void run(() => backend.buy(shop, item, g.price), `Bought ${item.name} for 🪙 ${g.price}`);
-      actions.append(buy);
+          : `${held}<b>🪙 ${g.price}</b> from your ${whose}${shortNote}${early}`;
+      actions.append(buyButton(`Buy · 🪙 ${g.price}`, pending || purse === null || short > 0));
     }
 
-    if (info.have) {
+    if (info.have || g.kind === "elsewhere") {
       for (const a of actionsOf(shop, item, hooks, backend)) {
         const b = document.createElement("button");
         b.type = "button";
@@ -250,25 +273,24 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
       setPreview(item);
       render();
       el.hidden = false;
-      el.classList.remove("cx-collapsed");
       kick();
     },
     close() {
       el.hidden = true;
       current = null;
+      clearPreview();
       hooks.previewLook(null);
-    },
-    get isOpen() {
-      return !el.hidden;
     },
     dispose() {
       unsub();
       cancelAnimationFrame(raf);
       hooks.previewLook(null);
       for (const n of [styleEl, toastEl, tipEl, el]) n.remove();
-      pipe?.renderer.dispose();
+      clearPreview();
+      // Give the GPU context back now, as the world's renderer does: browsers allow only a handful at once.
+      pipe?.dispose();
+      pipe?.renderer.forceContextLoss();
     },
-    toast,
     tip(text, x = 0, y = 0) {
       tipEl.hidden = text === null;
       if (text !== null) {

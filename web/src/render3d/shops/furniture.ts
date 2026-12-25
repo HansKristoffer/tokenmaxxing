@@ -3,18 +3,13 @@
  * Staged room-sets (a lounge corner, a home office, a kitchenette, a bedroom nook, a games corner), a row
  * of desk setups, a poster wall, a wall of wallpaper samples and a board of floor samples, and a shelf bank
  * of small things, each piece with a price placard. Freja the shopkeeper minds the counter.
- *
- * `SHOP_FURNITURE` follows the shop contract (`ShopSpec`, the shape every store implements). `displays[].at` are
- * world-grid tiles: the room's own tile plus `INSET` (the two wall rows on top and one column on the left, as for
- * every hand-built room), and so are `counter` (the tile a customer stands on to talk to the shopkeeper) and `door`.
  */
-import { SUPPLIES_DESK } from "@tokenmaxxing/core/shoprooms.ts";
+import { SHOP_INSET, SUPPLIES_DESK } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
 import { FLOORS, WALLPAPERS } from "../furniture/decor3d.ts";
-import { type Asset, assetById, light } from "../furniture/furniture.ts";
+import { type Asset, assetById, fixture, light } from "../furniture/furniture.ts";
 import { DESK_TIER_ASSETS, furnitureAsset } from "../furniture/furniture3d.ts";
-import { glow, Model, painted, ticks } from "../kit/kit.ts";
-import type { Avatar } from "../people/avatar.ts";
+import { glow, Model, painted, stepped, ticks } from "../kit/kit.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { type Placed, Room, type Turn } from "../rooms/room.ts";
 import {
@@ -39,45 +34,7 @@ import {
   wallTag,
   windowOf,
 } from "./furniture-parts.ts";
-
-export interface ShopItem {
-  id: string;
-  name: string;
-  price: number;
-  level?: number;
-  group?: string;
-  /** A small 3D model of the item (for shelves/rails/pens and for the buy panel). */
-  preview: () => Model;
-}
-
-export interface ShopSpec {
-  id: "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market" | "guns";
-  name: string;
-  sign: string;
-  items: ShopItem[];
-  /** The storefront for the town: about 5x4 tiles, a door on its south face. Built facing +z. */
-  exterior: () => Model;
-  footprint: { w: number; d: number };
-  /** The walkable interior. */
-  buildInterior: () => {
-    room: Room;
-    /** World-grid tiles where a click means 'browse this item'. */
-    displays: {
-      item: ShopItem;
-      at: [number, number];
-      /** Where the item stands in the room's own frame, when the shop places it (otherwise its tile). */
-      world?: [number, number, number];
-    }[];
-    shopkeeper: Avatar;
-    counter: [number, number];
-    door: [number, number];
-  };
-  /** The same interior built in slices (a yield between pieces), for shops heavy enough to hitch a frame. */
-  slices?: () => Generator<void, ReturnType<ShopSpec["buildInterior"]>, void>;
-}
-
-/** How far the room sits in the world grid: two wall rows on top, one column on the left. */
-export const INSET: [number, number] = [1, 2];
+import type { ShopInterior, ShopItem, ShopSpec } from "./types.ts";
 
 const lookById = <T extends { id: string }>(list: readonly T[], id: string): T =>
   list.find((entry) => entry.id === id)!;
@@ -144,26 +101,16 @@ const WALL_H = 2.6;
 /** Rugs lie flat: they take the id Room treats as walk-over-able. */
 const RUGS = new Set(["rug", "rug-persian", "wool-rug"]);
 
-/** A shop-only asset: no price and no catalogue entry, just a footprint and a model. */
-const shopAsset = (id: string, w: number, d: number, build: () => Model): Asset => ({
-  id,
-  w,
-  d,
-  build,
-});
-
-function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
+function buildInterior(): ShopInterior {
   const room = new Room(W, D, { floor: "#d6b27a", wall: "#efe3cc", stripe: "#e0d0b2" });
-  const displays: { item: ShopItem; at: [number, number]; world?: [number, number, number] }[] = [];
-  /** The model each display shows, where it has one: the pointer finds the middle of it, not its tile. */
-  const shown: (THREE.Object3D | undefined)[] = [];
+  /** What is on show, with its model: the pointer finds the middle of that, not its tile. */
+  const shown: { item: ShopItem; at: [number, number]; model: THREE.Object3D }[] = [];
   const seen = new Set<string>();
   const used = new Set<number>();
   const tile = (x: number, z: number) => z * W + x;
-  const show = (row: FurnRow, x: number, z: number, model?: THREE.Object3D) => {
+  const show = (row: FurnRow, x: number, z: number, model: THREE.Object3D) => {
     seen.add(row.id);
-    displays.push({ item: itemOf.get(row.id)!, at: [x + INSET[0], z + INSET[1]] });
-    shown.push(model);
+    shown.push({ item: itemOf.get(row.id)!, at: [x, z], model });
   };
 
   // Floor pieces, by asset id and top-left tile.
@@ -280,15 +227,13 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   ];
   const slots = bankIds.map((id) => {
     const row = rowByAsset(id);
-    return { id, model: furnitureAsset(id)!.build(), row };
+    return { model: furnitureAsset(id)!.build(), row };
   });
   const bank = shelfBank(4, slots);
   room.place(
-    shopAsset("shop:bank", 4, 1, () => bank.model),
+    fixture("shop:bank", 4, 1, () => bank.model),
     BANK_X,
     BANK_Z,
-    0,
-    bank.model,
   );
   slots.forEach((slot, index) => {
     show(slot.row, BANK_X + bank.cols[index]!, BANK_Z, slot.model);
@@ -298,29 +243,18 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   const CTR_X = 22;
   const CTR_Z = 14;
   room.place(
-    shopAsset("shop:counter", 6, 1, () => counter(6)),
+    fixture("shop:counter", 6, 1, () => counter(6)),
     CTR_X,
     CTR_Z,
-    0,
   );
 
-  const rolls = wallpaperRolls();
-  room.place(
-    shopAsset("shop:rolls", 1, 1, () => rolls),
-    20,
-    13,
-    0,
-    rolls,
-  );
+  room.place(fixture("shop:rolls", 1, 1, wallpaperRolls), 20, 13);
 
   // The company-supplies catalogue desk by the door: E on it opens the Company tab (`SUPPLIES_DESK` in core).
-  const supplies = suppliesDesk();
   room.place(
-    shopAsset("shop:supplies", 2, 1, () => supplies),
-    SUPPLIES_DESK[0] - INSET[0],
-    SUPPLIES_DESK[1] - INSET[1],
-    0,
-    supplies,
+    fixture("shop:supplies", 2, 1, suppliesDesk),
+    SUPPLIES_DESK[0] - SHOP_INSET[0],
+    SUPPLIES_DESK[1] - SHOP_INSET[1],
   );
 
   const keeper = makeShopkeeper();
@@ -328,13 +262,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   keeper.root.rotation.y = 0.35;
   room.group.add(keeper.root);
 
-  // Her idle runs with the world's clock when nobody calls `update` on her.
-  let lastTick = performance.now() / 1000;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - lastTick));
-    lastTick = t;
-    keeper.update(dt, t);
-  });
+  // Her idle runs with the world's clock.
+  ticks.push(stepped((dt, t) => keeper.update(dt, t)));
 
   // The way out.
   const DOOR_X = 10;
@@ -503,30 +432,16 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   }
 
   room.group.updateMatrixWorld(true);
-  const box = new THREE.Box3();
-  displays.forEach((display, index) => {
-    const model = shown[index];
-    if (!model || box.setFromObject(model).isEmpty()) return;
-
-    const center = box.getCenter(new THREE.Vector3());
-    display.world = [center.x, center.y, center.z];
+  const displays = shown.map(({ item, at, model }) => {
+    const { x, y, z } = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+    return { item, at, world: [x, y, z] as [number, number, number] };
   });
 
-  return {
-    room,
-    displays,
-    shopkeeper: keeper,
-    counter: [CTR_X + 3 + INSET[0], CTR_Z + 1 + INSET[1]],
-    door: [DOOR_X + INSET[0], D - 1 + INSET[1]],
-  };
+  return { room, displays, door: [DOOR_X, D - 1] };
 }
 
 export const SHOP_FURNITURE: ShopSpec = {
   id: "furniture",
-  name: "Møbelhuset",
-  sign: "MØBELHUSET",
-  items: ITEMS,
   exterior: furnitureStorefront,
-  footprint: { w: 5, d: 4 },
   buildInterior,
 };

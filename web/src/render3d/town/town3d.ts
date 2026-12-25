@@ -11,6 +11,7 @@ import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
 import { frontOf, type GameMap, plotAt, townMap } from "@tokenmaxxing/core/maps.ts";
 
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
 import {
   CART,
@@ -742,7 +743,7 @@ export function buildTown3d(companies: readonly CompanyInfo[]): Town3d {
     doors.push({
       id: `shop:${slot.id}`,
       kind: "shop",
-      label: SHOP_SPECS[slot.id].name,
+      label: SHOPS[slot.id].name,
       shop: slot.id,
       tile: [dx, dy],
       at: toWorld(dx, dy),

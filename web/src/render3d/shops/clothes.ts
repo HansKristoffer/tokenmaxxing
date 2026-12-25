@@ -2,63 +2,28 @@
  * THREAD & TOKEN, the Clothes shop: a walk-in boutique with every outfit, hat, face piece, held item, back
  * item and company-merch piece from the 2D catalogues physically on display.
  *
- * - Outfits (29) on wooden mannequins on rarity-ringed podiums, three rows deep; the locked ones (level
- *   rewards, boss drops) stand under glass with a padlock.
- * - Back items (7) on mannequins turned away so the cape or wings face you.
- * - Hats (45) on display heads on the north wall, face pieces (29) on the west wall, held items (10) below them.
- * - A merch table, a fitting-room curtain, and a mirror with a try-on spot: `tryOn` (clothes-items.ts) puts an
- *   item on a player's look.
+ * - Outfits on wooden mannequins on rarity-ringed podiums, in rows; the locked ones (level rewards, boss drops)
+ *   stand under glass with a padlock.
+ * - Back items on mannequins turned away so the cape or wings face you.
+ * - Hats on display heads on the north wall, face pieces on the west wall, held items below them.
+ * - A merch table, a fitting-room curtain, and a mirror with a try-on spot.
  * - Bree, the stylist, behind the till.
  *
  * Tiles are the room's own (x east, z south, from the north-west corner); the integrator adds the inset.
  */
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
+import { hud } from "../../store.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
-import { canvasTexture, glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
+import { canvasTexture, glass, glow, Model, painted, stepped, ticks, tint } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
 import { avatarFor, type Look2D } from "../people/gear3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { clothesExterior } from "./clothes-exterior.ts";
-import { buildClothesItems, isLocked, mannequin, metaOf, type ShopItem } from "./clothes-items.ts";
+import { buildClothesItems, isLocked, mannequin, merchItems, metaOf } from "./clothes-items.ts";
 import { CREAM, GOLD, lockFor, PINK, PLUM, priceTag, signBoard } from "./clothes-parts.ts";
-
-export type { ShopItem } from "./clothes-items.ts";
-
-export interface ShopSpec {
-  id: "furniture" | "clothes" | "barber" | "pets";
-  name: string;
-  sign: string;
-  items: ShopItem[];
-  exterior: () => Model;
-  footprint: { w: number; d: number };
-  buildInterior: () => {
-    room: Room;
-    displays: { item: ShopItem; at: [number, number] }[];
-    shopkeeper: Avatar;
-    counter: [number, number];
-    door: [number, number];
-  };
-}
-
-/** What the interior adds beyond the contract. */
-interface ClothesInterior {
-  room: Room;
-  displays: {
-    item: ShopItem;
-    at: [number, number];
-    /** Room-local position of the item itself, for picking by ray. */
-    world: [number, number, number];
-  }[];
-  shopkeeper: Avatar;
-  counter: [number, number];
-  door: [number, number];
-  /** The fitting-room mirror: stand on `spot` (a tile) to see yourself; `mirror` is the glass's centre. */
-  fitting: { spot: [number, number]; mirror: [number, number, number]; curtain: [number, number] };
-  /** Per-frame work the shop does by itself (the keeper's idle). Also run from `kit.ticks`. */
-  update: (dt: number, t: number) => void;
-}
+import type { ShopInterior, ShopItem, ShopSpec } from "./types.ts";
 
 const W = 22;
 const D = 15;
@@ -101,7 +66,6 @@ interface Placement {
 interface ShelfOpts {
   w: number;
   tiers: number[];
-  per: number;
   maxH: number;
   cap: number;
   tagH: number;
@@ -109,7 +73,7 @@ interface ShelfOpts {
 
 /**
  * A pegboard wall with shelves, `w` tiles long and one deep (its back on `z = -0.5`). Items stand on the
- * boards in rows of `per`, a price tag on each board's lip and a padlock on what can't be bought.
+ * boards in even rows, however many there are, a price tag on each board's lip and a padlock on what can't be bought.
  */
 function shelfWall(
   items: ShopItem[],
@@ -141,17 +105,18 @@ function shelfWall(
   dots.repeat.set(shelf.w * 3, 8);
   m.plane(shelf.w, 2.45, painted(dots), [0, 1.25, back + 0.036]);
 
-  const gap = shelf.w / shelf.per;
+  const per = Math.ceil(items.length / shelf.tiers.length);
+  const gap = shelf.w / per;
   shelf.tiers.forEach((y, tierIndex) => {
     m.box([shelf.w, 0.05, 0.38], wood, [0, y - 0.05, back + 0.2], 0.01);
     m.box([shelf.w, 0.03, 0.02], GOLD, [0, y - 0.04, back + 0.4], 0.004);
     // A bracket every third slot along the board.
-    for (let post = 0; post <= shelf.per; post += 3) {
+    for (let post = 0; post <= per; post += 3) {
       m.box([0.04, 0.12, 0.3], woodDark, [-shelf.w / 2 + post * gap, y - 0.17, back + 0.2], 0.008);
     }
 
-    for (let slot = 0; slot < shelf.per; slot++) {
-      const item = items[tierIndex * shelf.per + slot];
+    for (let slot = 0; slot < per; slot++) {
+      const item = items[tierIndex * per + slot];
       if (!item) continue;
 
       const x = -shelf.w / 2 + (slot + 0.5) * gap;
@@ -281,7 +246,7 @@ function merchTable(items: ShopItem[], spots: { item: ShopItem; holder: THREE.Ob
   items.forEach((item, index) => {
     const x = -2.5 + (index + 0.5) * gap;
     m.cyl(0.38, 0.1, "#fbf4ea", [x, 0.76, -0.1], 0.38, 16);
-    m.cyl(0.39, 0.02, RARITY_COLOR.common, [x, 0.85, -0.1], 0.39, 16);
+    m.cyl(0.39, 0.02, RARITY_COLOR[metaOf.get(item.id)!.rarity], [x, 0.85, -0.1], 0.39, 16);
 
     const holder = fitted(item.preview(), 0.7, 0.65, 2.4);
     holder.position.set(x, 0.87, -0.1);
@@ -429,11 +394,12 @@ function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => 
   };
 }
 
-function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
+function buildClothesInterior(
+  items: ReturnType<typeof buildClothesItems> & { merch: ShopItem[] },
+): ShopInterior {
   const room = new Room(W, D, { floor: FLOOR, wall: WALL, stripe: STRIPE });
   const placements: Placement[] = [];
-  const put = (piece: Asset, x: number, z: number, turn: Turn = 0, model?: Model) =>
-    room.place(piece, x, z, turn, model);
+  const put = (piece: Asset, x: number, z: number, turn: Turn = 0) => room.place(piece, x, z, turn);
 
   // Runners under the aisles between the mannequin rows.
   for (const z of [5, 7, 9]) {
@@ -458,7 +424,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
   const hats = shelfWall(items.hats, {
     w: 13,
     tiers: [0.42, 1.2, 1.98],
-    per: 15,
     maxH: 0.62,
     cap: 0.72,
     tagH: 0.2,
@@ -467,13 +432,10 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
     asset("hat-wall", 13, 1, () => hats.model),
     1,
     0,
-    0,
-    hats.model,
   );
   const faces = shelfWall(items.faces, {
     w: 7,
     tiers: [0.42, 1.2, 1.98],
-    per: 10,
     maxH: 0.58,
     cap: 0.66,
     tagH: 0.2,
@@ -483,15 +445,13 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
     0,
     1,
     1,
-    faces.model,
   );
-  const held = shelfWall(items.held, { w: 7, tiers: [0.6, 1.5], per: 5, maxH: 0.7, cap: 1, tagH: 0.26 });
+  const held = shelfWall(items.held, { w: 7, tiers: [0.6, 1.5], maxH: 0.7, cap: 1, tagH: 0.26 });
   put(
     asset("held-wall", 7, 1, () => held.model),
     0,
     8,
     1,
-    held.model,
   );
 
   // The hat wall starts at tile x 1 and is 13 tiles wide, so its middle is at 7.5.
@@ -520,8 +480,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
       asset(`pod:${item.id}`, 1, 1, () => pod),
       x,
       z,
-      0,
-      pod,
     );
     placements.push({ item, holder: figure.root, tile: [x, z] });
   });
@@ -543,8 +501,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
       asset(`pod:${item.id}`, 1, 1, () => pod),
       x,
       10,
-      0,
-      pod,
     );
     placements.push({ item, holder: figure.root, tile: [x, 10] });
   });
@@ -556,8 +512,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
     asset("merch-table", 5, 2, () => merchModel),
     16,
     10,
-    0,
-    merchModel,
   );
   for (const [index, spot] of merchSpots.entries()) {
     const x = 16 + Math.floor((index + 0.5) * (5 / merchSpots.length));
@@ -569,7 +523,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
     asset("counter", 6, 1, () => counterModel(6)),
     8,
     12,
-    0,
   );
   const keeper = makeShopkeeper();
   keeper.avatar.root.position.set(14.6, 0.02, 12.6);
@@ -578,14 +531,7 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
   counterSign.position.set(12.2, 1.02, 12.25);
 
   // The fitting room, the mirror and the try-on spot.
-  const stall = fittingRoom();
-  put(
-    asset("fitting-room", 4, 3, () => stall),
-    18,
-    0,
-    0,
-    stall,
-  );
+  put(asset("fitting-room", 4, 3, fittingRoom), 18, 0);
   const mirror = mirrorModel(2.2, 1.7);
   mirror.position.set(16.5, 0.55, 0.06);
   room.group.add(mirror);
@@ -639,44 +585,17 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
     };
   });
 
-  // The keeper's idle runs with the world's ticks, and only while she is in the room.
-  let lastTick = performance.now() / 1000;
-  const tick = (t: number) => {
-    if (!keeper.avatar.root.parent) return;
+  // The keeper's idle runs with the world's ticks.
+  ticks.push(stepped(keeper.update));
 
-    // Caps a long frame's step at 0.1 s.
-    keeper.update(Math.min(0.1, t - lastTick), t);
-    lastTick = t;
-  };
-  ticks.push(tick);
-
-  return {
-    room,
-    displays,
-    shopkeeper: keeper.avatar,
-    counter: [11, 12],
-    door: [5, D - 1],
-    fitting: { spot: [16, 1], mirror: [16.5, 1.4, 0.1], curtain: [20, 3] },
-    update: keeper.update,
-  };
+  return { room, displays, door: [5, D - 1] };
 }
 
 const catalogue = buildClothesItems();
-const clothesItems: ShopItem[] = [
-  ...catalogue.outfits,
-  ...catalogue.hats,
-  ...catalogue.faces,
-  ...catalogue.held,
-  ...catalogue.backs,
-  ...catalogue.merch,
-];
 
 export const SHOP_CLOTHES: ShopSpec = {
   id: "clothes",
-  name: "Thread & Token",
-  sign: "THREAD & TOKEN",
-  items: clothesItems,
   exterior: clothesExterior,
-  footprint: { w: 5, d: 4 },
-  buildInterior: () => buildClothesInterior(catalogue),
+  // The merch is the town's real companies', as they are when you walk in.
+  buildInterior: () => buildClothesInterior({ ...catalogue, merch: merchItems(hud.get().companies) }),
 };

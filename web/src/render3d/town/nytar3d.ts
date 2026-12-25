@@ -25,7 +25,7 @@ import {
 import { skyNow } from "../../game/sky.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, glass, glow, Model } from "../kit/kit.ts";
+import { canvasTexture, glass, glow, Model, stepped } from "../kit/kit.ts";
 import { avatarFor } from "../people/gear3d.ts";
 import type { LiveFrame, Sign } from "../rooms/rooms.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
@@ -455,12 +455,7 @@ export function nytarNpcModel(_npc: FestiveNpc): THREE.Object3D {
   const avatar = avatarFor({ style: 0, skin: 1, hair: 4, outfit: 5, hat: COSTUME_BASE + 56 });
   const root = new THREE.Group();
   root.add(avatar.root);
-  let last = 0;
-  root.userData.tick = (t: number) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    avatar.update(dt, t);
-    last = t;
-  };
+  root.userData.tick = stepped((dt, t) => avatar.update(dt, t));
 
   // A gold scarf round the neck.
   const scarf = new Model();

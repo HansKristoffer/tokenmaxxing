@@ -13,15 +13,16 @@ import { CASE_BOARD_AT, SHOP_INSET } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
 import { HAIRS, SKINS } from "../../art/palette.ts";
 import { buildCaseBox } from "../case-box3d.ts";
-import { type Asset, light } from "../furniture/furniture.ts";
+import { type Asset, fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
-import { geometryDetail, glow, Model, ticks, tint } from "../kit/kit.ts";
+import { geometryDetail, glow, Model, stepped, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
+import { along, wire } from "../kit/wire.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { nightGlow } from "../town/props.ts";
-import type { ShopItem, ShopSpec } from "./furniture.ts";
+import type { ShopInterior, ShopSpec } from "./types.ts";
 
 const TIMBER = "#4a3226";
 const TIMBER_D = "#2f2019";
@@ -57,24 +58,6 @@ function lantern(m: Model, at: [number, number, number], r = 0.1, color = RED, r
   m.cyl(0.006, 0.07, RED, [x, y - r * 2.5 - 0.08, z], 0.006, 4);
 }
 
-/** A thin wire between two points. */
-function wire(m: Model, a: [number, number, number], b: [number, number, number], color = "#5a3a2c"): void {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  const len = Math.hypot(dx, dy, dz);
-  const s = m.box(
-    [0.014, 0.014, len],
-    color,
-    [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
-    0.002,
-  );
-  s.rotation.order = "YXZ";
-  s.rotation.y = Math.atan2(dx, dz);
-  s.rotation.x = -Math.atan2(dy, Math.hypot(dx, dz));
-  s.castShadow = false;
-}
-
 /** A string of `n` lanterns hung between two points, sagging by `sag` in the middle; `room`: they light one. */
 function lanternString(
   m: Model,
@@ -85,15 +68,12 @@ function lanternString(
   r = 0.1,
   room = false,
 ): void {
-  const at = (u: number): [number, number, number] => [
-    a[0] + (b[0] - a[0]) * u,
-    a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u),
-    a[2] + (b[2] - a[2]) * u,
-  ];
   const segs = n * 2;
-  for (let i = 0; i < segs; i++) wire(m, at(i / segs), at((i + 1) / segs));
+  for (let i = 0; i < segs; i++) {
+    wire(m, along(a, b, i / segs, sag), along(a, b, (i + 1) / segs, sag), "#5a3a2c", 0.014);
+  }
   for (let i = 0; i < n; i++) {
-    const p = at((i + 0.5) / n);
+    const p = along(a, b, (i + 0.5) / n, sag);
     lantern(m, p, r, i % 4 === 3 ? "#f08a3c" : RED, room);
   }
 }
@@ -420,14 +400,6 @@ function exterior(): Model {
   return m;
 }
 
-const asset = (id: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
-  id,
-  w,
-  d,
-  build,
-  ...extra,
-});
-
 /** A timber noticeboard at the entrance, matching the hall's paper plaques. */
 function caseBoard(): Model {
   const m = new Model();
@@ -700,15 +672,15 @@ function makeCook(skin: string, hair: string, tall: boolean): Avatar {
   return a;
 }
 
-function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
+function buildInterior(): ShopInterior {
   const room = new Room(W, D, { floor: "#33261f", wall: "#43302b", stripe: "#35241f" });
   const put = (a: Asset, x: number, z: number, turn: Turn = 0) => room.place(a, x, z, turn);
 
   // The back wall: one lit shelf per case on sale, locked ones for the rest, with a post between each.
   for (let i = 0; i < CASE_SHELVES; i++) {
-    put(asset(`natmarked:post-${i}`, 1, 1, post), i * 3, 0);
+    put(fixture(`natmarked:post-${i}`, 1, 1, post), i * 3, 0);
     put(
-      asset(`natmarked:shelf-${i}`, 2, 1, () => shelf(i)),
+      fixture(`natmarked:shelf-${i}`, 2, 1, () => shelf(i)),
       i * 3 + 1,
       0,
     );
@@ -723,25 +695,25 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
   // The noodle bar (west) and tea stall (east), each with a cook behind it and stools in front.
   put(
-    asset("natmarked:noodles", 2, 3, () => noodleBar()),
+    fixture("natmarked:noodles", 2, 3, () => noodleBar()),
     0,
     2,
     1,
   );
   put(
-    asset("natmarked:tea", 2, 3, () => teaStall()),
+    fixture("natmarked:tea", 2, 3, () => teaStall()),
     15,
     2,
     3,
   );
-  const stoolAsset = (id: string) => asset(id, 1, 1, stool, { seat: { at: [0, 0.4, 0], turn: 0 } });
+  const stoolAsset = (id: string) => fixture(id, 1, 1, stool, { seat: { at: [0, 0.4, 0], turn: 0 } });
   for (const z of [2, 3]) {
     put(stoolAsset(`natmarked:stool-w${z}`), 3, z, 3);
     put(stoolAsset(`natmarked:stool-e${z}`), 14, z, 1);
   }
   // Two tea tables with a stool each side.
   for (const x of [5, 14]) {
-    put(asset(`natmarked:table-${x}`, 1, 1, teaTable), x, 5);
+    put(fixture(`natmarked:table-${x}`, 1, 1, teaTable), x, 5);
     put(stoolAsset(`natmarked:stool-t${x}a`), x - 1, 5, 1);
     put(stoolAsset(`natmarked:stool-t${x}b`), x + 1, 5, 3);
   }
@@ -752,16 +724,16 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
     [0, 10],
     [17, 10],
   ] as const)
-    put(asset(`natmarked:post-${x}-${z}`, 1, 1, post), x, z);
+    put(fixture(`natmarked:post-${x}-${z}`, 1, 1, post), x, z);
   put(
-    asset("natmarked:case-board", 2, 1, caseBoard),
+    fixture("natmarked:case-board", 2, 1, caseBoard),
     CASE_BOARD_AT[0] - SHOP_INSET[0],
     CASE_BOARD_AT[1] - SHOP_INSET[1],
   );
-  put(asset("rug", 1, 3, runner), 8, 9);
+  put(fixture("rug", 1, 3, runner), 8, 9);
 
   // The counter, with the case on its stand; Mei behind it.
-  put(asset("natmarked:counter", 6, 1, counter), 6, 8);
+  put(fixture("natmarked:counter", 6, 1, counter), 6, 8);
   const keeper = makeKeeper();
   keeper.root.position.set(8.5, 0.02, 7.4);
   room.group.add(keeper.root);
@@ -791,25 +763,18 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   lanternString(strings, [0.1, 2.4, 9.4], [17.9, 2.4, 9.4], 14, 0.3, 0.1, true);
   room.group.add(strings);
 
-  let last = 0;
-  ticks.push((t) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    last = t;
-    keeper.update(dt, t);
-    for (const c of cooks) c.a.update(dt, t);
-  });
+  ticks.push(
+    stepped((dt, t) => {
+      keeper.update(dt, t);
+      for (const c of cooks) c.a.update(dt, t);
+    }),
+  );
 
-  return { room, displays: [], shopkeeper: keeper, counter: [8, 8], door: [8, 11] };
+  return { room, displays: [], door: [8, 11] };
 }
-
-const NO_ITEMS: ShopItem[] = [];
 
 export const SHOP_NATMARKED: ShopSpec = {
   id: "natmarked",
-  name: "Natmarked",
-  sign: "NATMARKED",
-  items: NO_ITEMS,
   exterior,
-  footprint: { w: 5, d: 4 },
   buildInterior,
 };

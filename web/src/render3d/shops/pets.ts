@@ -1,15 +1,15 @@
 /**
- * The pet store: a walk-in shop where every pet of the 2D shop (five species, all of their looks), the seven
- * pieces of pet gear, the Lv30 Singularity orb and the Lv50 crown stand on display, alive. Catalog from
- * `shops/data/pets.ts`; the pets are the real `petFrom2D` models.
+ * The pet store: a walk-in shop where every pet of the 2D shop in all of its looks, the pet gear, the Singularity
+ * orb and the crown stand on display, alive. Catalog from `shops/data/pets.ts`; the pets are the real `petFrom2D`
+ * models.
  */
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { disposeObject } from "../engine/dispose.ts";
-import { light } from "../furniture/furniture.ts";
+import { fixture, light } from "../furniture/furniture.ts";
 import { clad } from "../kit/cladding.ts";
-import { geometryDetail, glass, Model, ticks, tint } from "../kit/kit.ts";
+import { geometryDetail, glass, Model, stepped, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import { Avatar, personLook } from "../people/avatar.ts";
 import { PETS_ASSETS, petFrom2D } from "../pets/pets3d.ts";
@@ -32,34 +32,8 @@ import {
   toyShelf,
   wearRack,
 } from "./pets-fixtures.ts";
-import { animate, bowl, crownProp, cushion, live, sparkles } from "./pets-parts.ts";
-
-/** The item and shop shapes the pet store builds. `furniture.ts` declares the shared ones. */
-interface ShopItem {
-  id: string;
-  name: string;
-  price: number;
-  level?: number;
-  group?: string;
-  /** A small 3D model of the item (for shelves/rails/pens and for the buy panel). */
-  preview: () => Model;
-}
-interface ShopSpec {
-  id: "furniture" | "clothes" | "barber" | "pets";
-  name: string;
-  sign: string;
-  items: ShopItem[];
-  exterior: () => Model;
-  footprint: { w: number; d: number };
-  buildInterior: () => {
-    room: Room;
-    displays: { item: ShopItem; at: [number, number] }[];
-    shopkeeper: Avatar;
-    counter: [number, number];
-    door: [number, number];
-  };
-  slices?: () => Generator<void, Interior, void>;
-}
+import { animate, bowl, crownProp, cushion, sparkles } from "./pets-parts.ts";
+import type { ShopInterior, ShopItem, ShopSpec } from "./types.ts";
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const VARIANT_NAME: Record<string, string> = {
@@ -84,7 +58,7 @@ function petPreview(
   p.wear = opts.wear ?? 0;
   p.pose = opts.pose ?? "stand";
   m.add(p.root);
-  animate(p, 3, opts.pose ?? "lively", true);
+  animate(p, 3, opts.pose ?? "lively");
   return m;
 }
 
@@ -95,7 +69,7 @@ function crownPreview(): Model {
   const cr = crownProp(1.15);
   cr.position.y = 0.12;
   m.add(cr);
-  live(cr, (t) => (cr.rotation.y = t * 0.6), true);
+  ticks.push((t) => (cr.rotation.y = t * 0.6));
   return m;
 }
 
@@ -214,15 +188,14 @@ function makeKeeper(): Avatar {
   cat.root.rotation.y = -0.3;
   b.add(cat.root);
   animate(cat, 5, "sit");
-  let last = 0;
-  live(avatar.root, (t) => {
-    const dt = Math.min(0.1, Math.max(0, t - last));
-    last = t;
-    const waving = t % 14 < 2.4;
-    avatar.pose = waving ? "wave" : "stand";
-    avatar.talking = (t % 6) / 6 < 0.8 && t % 6 > 0.3;
-    avatar.update(dt, t);
-  });
+  ticks.push(
+    stepped((dt, t) => {
+      const waving = t % 14 < 2.4;
+      avatar.pose = waving ? "wave" : "stand";
+      avatar.talking = (t % 6) / 6 < 0.8 && t % 6 > 0.3;
+      avatar.update(dt, t);
+    }),
+  );
   return avatar;
 }
 
@@ -378,7 +351,7 @@ function petsExterior(): Model {
     },
     { frame: C.woodDark, px: 70, smooth: true, lit: true, lift: h - 0.22 },
   );
-  // In front of the eave, which hung over the top half of it.
+  // In front of the eave, so it is not covered.
   sign.position.z = 0.36;
   m.add(sign);
   // A bone-shaped sign on a bracket.
@@ -425,13 +398,11 @@ function petsExterior(): Model {
 const W = 18;
 const D = 12;
 
-type Interior = ReturnType<ShopSpec["buildInterior"]>;
-
 /**
  * The shop is built in slices (a yield between the big pieces), so the renderer can build it a bit per frame as
  * the player nears the door.
  */
-function* interiorSlices(): Generator<void, Interior, void> {
+function* interiorSlices(): Generator<void, ShopInterior, void> {
   const room = new Room(W, D, { floor: "#d6a873", wall: "#f7e5cd", stripe: "#eed3b6" });
   let complete = false;
   try {
@@ -446,9 +417,8 @@ function* interiorSlices(): Generator<void, Interior, void> {
   }
 }
 
-function* fillInterior(room: Room): Generator<void, Interior, void> {
-  const displays: { item: ShopItem; at: [number, number]; world?: [number, number, number] }[] = [];
-  const box = new THREE.Box3();
+function* fillInterior(room: Room): Generator<void, ShopInterior, void> {
+  const displays: ShopInterior["displays"] = [];
   /** Places `model` on its footprint and files its `reg`istered items under the tiles they stand on. */
   const put = (
     id: string,
@@ -461,7 +431,12 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
   ) => {
     const regs: [string, number, number, THREE.Object3D | undefined][] = [];
     const model = make((i, lx, lz, shows) => regs.push([i, lx, lz, shows]));
-    const p = room.place({ id, w, d, build: () => model }, x, z, turn, model);
+    const p = room.place(
+      fixture(id, w, d, () => model),
+      x,
+      z,
+      turn,
+    );
     model.updateMatrix();
     room.group.updateMatrixWorld(true);
 
@@ -469,12 +444,9 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
       const v = new THREE.Vector3(lx, 0, lz).applyMatrix4(model.matrix);
       const at: [number, number] = [Math.floor(v.x), Math.floor(v.z)];
 
-      // The pointer finds the middle of the pet (or a pedestal's one thing: the whole of it), not its tile.
-      const on = shows ?? (regs.length === 1 ? model : undefined);
-      const c = on && !box.setFromObject(on).isEmpty() ? box.getCenter(new THREE.Vector3()) : null;
-      const world = c && { world: [c.x, c.y, c.z] as [number, number, number] };
-
-      displays.push({ item: item(i), at, ...world });
+      // The pointer finds the middle of the pet (or of the whole fixture, a pedestal with its one thing), not its tile.
+      const { x, y, z } = new THREE.Box3().setFromObject(shows ?? model).getCenter(new THREE.Vector3());
+      displays.push({ item: item(i), at, world: [x, y, z] });
     }
     return p;
   };
@@ -664,10 +636,10 @@ function* fillInterior(room: Room): Generator<void, Interior, void> {
   keeper.root.position.set(9.5, 0.02, 7.1);
   room.group.add(keeper.root);
 
-  return { room, displays, shopkeeper: keeper, counter: [9, 8], door: [15, 11] };
+  return { room, displays, door: [15, 11] };
 }
 
-function buildInterior(): Interior {
+function buildInterior(): ShopInterior {
   const slices = interiorSlices();
   for (;;) {
     const step = slices.next();
@@ -677,11 +649,7 @@ function buildInterior(): Interior {
 
 export const SHOP_PETS: ShopSpec = {
   id: "pets",
-  name: "Pet shop",
-  sign: "PET SHOP",
-  items: ITEMS,
   exterior: petsExterior,
-  footprint: { w: 5, d: 4 },
   buildInterior,
   slices: interiorSlices,
 };

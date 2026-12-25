@@ -28,6 +28,15 @@ export interface Asset {
   bed?: V3;
 }
 
+/** A piece only a room of ours places: nobody buys it, and it is in no catalogue. */
+export const fixture = (
+  id: string,
+  w: number,
+  d: number,
+  build: () => Model,
+  extra: Partial<Asset> = {},
+): Asset => ({ id, w, d, build, ...extra });
+
 /** A lamp's light: off by day, `intensity` at night. */
 export function light(m: Model, at: V3, color: string, intensity: number, distance = 4): void {
   const l = new THREE.PointLight(color, 0, distance, 1.6);

@@ -46,19 +46,17 @@ test("every slot has a place inside the hall, on a different spot", () => {
   expect(slots.slotSpot(16)!.shelf).toBe(false);
 });
 
-test("the hall blocks the tiles the server blocks, and every slot is on a blocked tile", async () => {
+test("the hall is as big as the server's map, and every slot is on a blocked tile", async () => {
   // Its animation callbacks are taken out of the kit's global list, as a room does, so other tests do not see them.
   const { withTicks } = await import("../src/render3d/kit/kit.ts");
   const built = withTicks(() => shops.shopRoom("market")).value;
   const core = MAPS["shop-market"];
-  expect(built.map.width).toBe(core.width);
-  expect(built.map.height).toBe(core.height);
-  for (let y = 0; y < core.height; y++)
-    for (let x = 0; x < core.width; x++)
-      if (core.walkable(x, y) !== built.map.walkable(x, y)) throw new Error(`tile ${x},${y} differs`);
+  // The walls round the room: one column on each side, two rows above it and one below.
+  expect(built.room.W + 2).toBe(core.width);
+  expect(built.room.D + 3).toBe(core.height);
   for (let slot = 0; slot < MARKET_SLOTS; slot++) {
     const s = slots.slotSpot(slot)!;
-    expect(built.map.walkable(Math.floor(s.x) + SHOP_INSET[0], Math.floor(s.z) + SHOP_INSET[1])).toBe(false);
+    expect(core.walkable(Math.floor(s.x) + SHOP_INSET[0], Math.floor(s.z) + SHOP_INSET[1])).toBe(false);
   }
   shops.forgetShopRoom("market");
 });

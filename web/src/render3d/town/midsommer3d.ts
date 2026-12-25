@@ -10,7 +10,7 @@ import { bonfireNow } from "../../game/sankthans.ts";
 import { lightsNow } from "../../game/sky.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, geometryDetail, Model, painted } from "../kit/kit.ts";
+import { canvasTexture, geometryDetail, Model, painted, stepped } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
@@ -304,12 +304,9 @@ export function baltalerModel(_npc: FestiveNpc): THREE.Object3D {
   stump.box([0.26, 0.012, 0.34], WHITE, [0.7, 0.48, 0.1], 0.004).rotation.y = 0.4;
   root.add(stump);
   mergeStill(stump);
-  let last = 0;
-  root.userData.tick = (t: number) => {
+  root.userData.tick = stepped((dt, t) => {
     av.talking = Math.floor(t / 4) % 3 === 0;
-    const dt = Math.min(0.1, Math.max(0, t - last));
     av.update(dt, t);
-    last = t;
-  };
+  });
   return root;
 }

@@ -16,7 +16,7 @@ import { specialOn } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
 import { bandPlaying } from "../../game/tavern-performance.ts";
-import { type Asset, assetById } from "../furniture/furniture.ts";
+import { type Asset, assetById, fixture as wide } from "../furniture/furniture.ts";
 import { fireCard } from "../kit/fire.ts";
 import {
   canvasTexture,
@@ -30,6 +30,7 @@ import {
   ticks,
   tint,
   type V3,
+  wrapText,
 } from "../kit/kit.ts";
 import { type Panel, panel } from "../kit/panel.ts";
 import { Avatar, type Look, personLook } from "../people/avatar.ts";
@@ -1027,19 +1028,7 @@ function specialDraw(special: string): (g: CanvasRenderingContext2D, w: number, 
     g.fillStyle = C.flowerYellow;
     g.fillRect(w * 0.12, h * 0.17, w * 0.76, Math.max(2, h * 0.012));
     g.font = `bold ${Math.round(h * 0.078)}px ${FONT}`;
-    // Wrap it by words.
-    const lines: string[] = [];
-    let line = "";
-    for (const word of special.split(" ")) {
-      const next = line ? `${line} ${word}` : word;
-      if (g.measureText(next).width > w * 0.84 && line) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = next;
-      }
-    }
-    lines.push(line);
+    const lines = wrapText(g, special, w * 0.84);
     for (const [i, l] of lines.slice(0, 6).entries()) {
       text(g, l, w / 2, h * 0.24 + i * h * 0.095, h * 0.078, i ? CHALK_DIM : CHALK, "center");
     }
@@ -1447,14 +1436,6 @@ function makeBarkeep(): Barkeep {
     },
   };
 }
-
-const wide = (id: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
-  id,
-  w,
-  d,
-  build,
-  ...extra,
-});
 
 const CUSHION: V3 = [0, 0.43, 0.05];
 

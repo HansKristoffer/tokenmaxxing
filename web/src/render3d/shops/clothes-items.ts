@@ -1,14 +1,16 @@
 /**
  * The Clothes shop's catalogue as shop items: every outfit, hat, face piece, held item, back item and the
  * company merch, each with a small 3D `preview()` built from the same builders the avatars wear
- * (`gear3dHead.ts`, `gear3dBody.ts`, `merch3d.ts`). Plus the fitting-room hook `tryOn`.
+ * (`gear3dHead.ts`, `gear3dBody.ts`, `merch3d.ts`).
  */
 
 import { onSale } from "@tokenmaxxing/core/costumes.ts";
+import { editionById } from "@tokenmaxxing/core/editions.ts";
 import { RARITIES, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
-import { FREE_OUTFITS, ITEMS, itemById, MERCH, shopOf } from "@tokenmaxxing/core/shop.ts";
-import { type Model, ticks } from "../kit/kit.ts";
-import { Avatar, type Look } from "../people/avatar.ts";
+import { FREE_OUTFITS, ITEMS, itemById, MERCH, merchId, shopOf } from "@tokenmaxxing/core/shop.ts";
+import type { MerchCompany } from "../../art/merch.ts";
+import { letBake, type Model, whileInScene } from "../kit/kit.ts";
+import { Avatar } from "../people/avatar.ts";
 import {
   backModel,
   FREE_OUTFIT_NAMES,
@@ -16,12 +18,13 @@ import {
   hatModel,
   heldModel,
   type Look2D,
-  type LookOptions,
   lookFrom2D,
+  VOXEL_FIT,
   voxelHatLift,
 } from "../people/gear3d.ts";
 import { merchProp } from "../people/merch3d.ts";
 import { band, VoxModel } from "../people/voxgear.ts";
+import type { ShopItem } from "./types.ts";
 
 type ClothesSlot = "outfit" | "hat" | "glasses" | "held" | "back";
 const SLOTS: ReadonlySet<string> = new Set<ClothesSlot>(["outfit", "hat", "glasses", "held", "back"]);
@@ -40,12 +43,13 @@ interface ClothesRow {
   boss?: string;
 }
 
-/** The rails: every wearable but the free tees, the ones earned elsewhere and what a case, a stall or another shop sells. */
+/** The rails: every wearable but the free tees, the ones earned elsewhere and what a case, a stall, the traveling merchant or another shop sells. */
 export const CLOTHES: readonly ClothesRow[] = ITEMS.filter(
   (item) =>
     SLOTS.has(item.slot) &&
     !item.case &&
     !item.stall &&
+    !editionById(item.id) &&
     shopOf(item) === "clothes" &&
     !item.earned &&
     !(item.slot === "outfit" && item.index < FREE_OUTFITS),
@@ -60,19 +64,8 @@ export const CLOTHES: readonly ClothesRow[] = ITEMS.filter(
   ...(item.loot && { boss: item.loot.boss }),
 }));
 
-export interface ShopItem {
-  id: string;
-  name: string;
-  price: number;
-  level?: number;
-  group?: string;
-  /** A small 3D model of the item (for shelves/rails/pens and for the buy panel) */
-  preview: () => Model;
-}
-
-/** What the shop knows about an item beyond the contract: rarity colour, locks, which slot. */
+/** What the shop knows about an item beyond the contract: rarity colour, locks, how it is worn. */
 export interface ClothesMeta {
-  slot: ClothesRow["slot"] | "merch";
   /** The value of `look[slot]` when worn (a merch piece's bit). */
   index: number;
   rarity: Rarity;
@@ -80,8 +73,6 @@ export interface ClothesMeta {
   level?: number;
   /** Raid loot: never sold, a boss drops it. */
   boss?: string;
-  /** Free from the start (the eight plain tees). */
-  free?: boolean;
 }
 
 export const metaOf = new Map<string, ClothesMeta>();
@@ -91,29 +82,6 @@ export const isLocked = (id: string): boolean => {
   const meta = metaOf.get(id);
   return !!meta && (meta.level !== undefined || meta.boss !== undefined);
 };
-
-/** Keeps `fn` running while `obj` is in a scene; stops once it has left (or never arrived). */
-function alive(obj: Model, fn: (t: number) => void): void {
-  let seen = false;
-  let waited = 0;
-  const tick = (t: number) => {
-    let top: Model["parent"] = obj;
-    while (top?.parent) top = top.parent;
-    const inScene = !!top && (top as { isScene?: boolean }).isScene === true;
-    if (inScene) {
-      seen = true;
-      fn(t);
-      return;
-    }
-
-    // Gives up on an object that never reaches the scene: 900 ticks of waiting, then it is dropped.
-    if (seen || ++waited > 900) {
-      const at = ticks.indexOf(tick);
-      if (at >= 0) ticks.splice(at, 1);
-    }
-  };
-  ticks.push(tick);
-}
 
 const MANNEQUIN = { skin: "#d9c4a0", hair: "#b79a6c" };
 const HEAD_Y = 0.37;
@@ -129,7 +97,7 @@ function bust(m: Model): Model {
 /** The hair colour and the ticker the avatar builders expect, for a display head. */
 const previewContext = (m: Model) => ({
   hair: MANNEQUIN.hair,
-  tick: (fn: (t: number) => void) => alive(m, fn),
+  tick: (fn: (t: number) => void) => whileInScene(m, (_dt, t) => fn(t)),
 });
 
 /** The three hats the avatar draws itself, redrawn for a display head. */
@@ -175,11 +143,11 @@ export function hatPreview(index: number): Model {
   const m = new VoxModel();
   const head = bust(m);
   // Match the worn voxel hat's position relative to the top of the head. The mannequin head is larger than an
-  // avatar head and the builder frame here is unscaled. The constants are the voxel head fit in `headFit`
-  // (gear3d.ts): 0.1575 plus 0.025, the top at 0.36 and a scale of 0.63.
+  // avatar head and the builder frame here is unscaled, so the gap comes from the voxel head's own fit.
+  const { y, lift: clear, top, scale } = VOXEL_FIT;
   const lift = voxelHatLift(index);
   const santaRoom = index === SANTA_HAT ? 0.025 : 0;
-  const previewLift = lift ? Math.max(0, 0.239 + (0.1825 + lift - 0.36) / 0.63) + santaRoom : 0;
+  const previewLift = lift ? Math.max(0, 0.239 + (y + clear + lift - top) / scale) + santaRoom : 0;
   const hat = head.part([0, previewLift, 0]);
   hat.name = "hat-preview-gear";
   (OWN_HATS[index] ?? hatModel(index)?.build)?.(hat, previewContext(m));
@@ -198,7 +166,7 @@ function heldPreview(index: number): Model {
   m.cyl(0.14, 0.04, "#3a3040", [0, 0, 0], 0.14, 12);
   const h = m.part([0, 0.1, 0]);
   h.scale.setScalar(2.6);
-  heldModel(index)?.(h, (fn) => alive(m, fn));
+  heldModel(index)?.(h, (fn) => whileInScene(m, (_dt, t) => fn(t)));
   return m;
 }
 
@@ -211,19 +179,19 @@ function backPreview(index: number): Model {
   const frame = turn.part([0, 0.1, 0]);
   frame.scale.set(1.05, 1.2, 0.9);
   frame.box([0.3, 0.26, 0.2], MANNEQUIN.skin, [0, 0.22, 0], 0.03);
-  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false, 0)));
+  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => whileInScene(m, (_dt, t) => fn(t, false, 0)));
   return m;
 }
 
 /** A mannequin: a voxel person in the shop's wood colours, dressed by `lookFrom2D`, in a neutral stance. */
-export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
-  const fullLook = lookFrom2D(look, opts);
+export function mannequin(look: Look2D): Avatar {
+  const fullLook = lookFrom2D(look);
   fullLook.skin = MANNEQUIN.skin;
   fullLook.hair = MANNEQUIN.hair;
 
   const avatar = new Avatar(fullLook);
   if (avatar.look.gear?.animated) {
-    alive(avatar.root, (t) => avatar.look.gear?.update?.(avatar, 0, t));
+    whileInScene(avatar.root, (_dt, t) => avatar.look.gear?.update?.(avatar, 0, t));
     return avatar;
   }
 
@@ -232,13 +200,7 @@ export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
   delete avatar.root.userData.bake;
   delete avatar.root.userData.actor;
   delete avatar.root.userData.sample;
-  avatar.root.traverse((node) => {
-    delete node.userData.rigid;
-    const mesh = node as { isMesh?: boolean; material?: { userData?: { dynamic?: boolean } } | unknown[] };
-    if (mesh.isMesh && mesh.material && !Array.isArray(mesh.material) && mesh.material.userData?.dynamic) {
-      delete mesh.material.userData.dynamic;
-    }
-  });
+  letBake(avatar.root);
   return avatar;
 }
 
@@ -247,13 +209,6 @@ const BASE: Look2D = { style: 0, skin: 0, hair: 1, outfit: 1 };
 function outfitPreview(index: number): Model {
   return mannequin({ ...BASE, outfit: index }).root;
 }
-
-export const MERCH_COMPANIES = [
-  { id: 1, name: "Token Co", brand: { roof: "#3a6fb8", plaque: "#f5d14a" } },
-  { id: 2, name: "Ruby Labs", brand: { roof: "#c4544b", plaque: "#fbf7ef" } },
-  { id: 3, name: "Fern AI", brand: { roof: "#3f8c50", plaque: "#f4efe4" } },
-  { id: 4, name: "Nordlys", brand: { roof: "#5b3fbf", plaque: "#3ddc84" } },
-] as const;
 
 const GROUP: Record<string, string> = {
   outfit: "Outfits",
@@ -281,7 +236,6 @@ function previewOf(r: ClothesRow): () => Model {
 
 function fromRow(row: ClothesRow): ShopItem {
   metaOf.set(row.id, {
-    slot: row.slot,
     index: row.index,
     rarity: row.rarity,
     level: row.level,
@@ -310,17 +264,18 @@ const slotRows = (slot: ClothesRow["slot"]) =>
 function freeOutfits(): ShopItem[] {
   return FREE_OUTFIT_NAMES.map((name, index) => {
     const id = `outfit.${index}`;
-    metaOf.set(id, { slot: "outfit", index, rarity: "common", free: true });
+    metaOf.set(id, { index, rarity: "common" });
     return { id, name, price: 0, group: "Outfits", preview: () => outfitPreview(index) };
   });
 }
 
-function merchItems(): ShopItem[] {
+/** One of each merch piece, the town's `companies` taking them in turn; none in a town without companies. */
+export function merchItems(companies: readonly MerchCompany[]): ShopItem[] {
+  if (!companies.length) return [];
   return MERCH.map((piece, index) => {
-    // The companies take the pieces in turn: piece `index` is sold by company `index` mod the company count.
-    const company = MERCH_COMPANIES[index % MERCH_COMPANIES.length]!;
-    const id = `merch.${company.id}.${piece.kind}`;
-    metaOf.set(id, { slot: "merch", index: piece.bit, rarity: "common" });
+    const company = companies[index % companies.length]!;
+    const id = merchId(company.id, piece.kind);
+    metaOf.set(id, { index: piece.bit, rarity: rarityOf(itemById(id)!) });
     return {
       id,
       name: `${company.name} ${piece.name.toLowerCase()}`,
@@ -338,7 +293,6 @@ export function buildClothesItems(): {
   faces: ShopItem[];
   held: ShopItem[];
   backs: ShopItem[];
-  merch: ShopItem[];
 } {
   metaOf.clear();
   const outfits = [...freeOutfits(), ...slotRows("outfit").map(fromRow)];
@@ -348,38 +302,5 @@ export function buildClothesItems(): {
     faces: slotRows("glasses").sort(bySale).map(fromRow),
     held: slotRows("held").sort(bySale).map(fromRow),
     backs: slotRows("back").sort(bySale).map(fromRow),
-    merch: merchItems(),
   };
-}
-
-const SLOT_OF = /^(outfit|hat|glasses|held|back)\.(\d+)$/;
-const MERCH_OF = /^merch\.(\d+)\.([a-z]+)$/;
-
-/** The 2D look with `item` put on: the fitting-room mirror's data. Pure; the input is untouched. */
-export function tryOnLook2D(item: Pick<ShopItem, "id">, look: Look2D): Look2D {
-  const slot = SLOT_OF.exec(item.id);
-  if (slot) return { ...look, [slot[1]!]: Number(slot[2]) } as Look2D;
-  const merch = MERCH_OF.exec(item.id);
-  const piece = merch && MERCH.find((p) => p.kind === merch[2]);
-  if (merch && piece) {
-    const sameCompany = look.merch === Number(merch[1]);
-    const wornBits = sameCompany ? (look.merchWorn ?? 0) : 0;
-
-    // A hoodie goes over a tee: wearing one clears the other. The tee is bit 1 and the hoodie bit 2
-    // (`MERCH_PIECES`).
-    let merchWorn = wornBits | piece.bit;
-    if (piece.kind === "hoodie") merchWorn = (wornBits & ~1) | 2;
-    else if (piece.kind === "tee") merchWorn = (wornBits & ~2) | 1;
-
-    return { ...look, merch: Number(merch[1]), merchWorn };
-  }
-  return { ...look };
-}
-
-/**
- * Fitting-room hook: puts `item` on a player's saved 2D look and returns the avatar `Look` for it
- * (`lookFrom2D`), ready for `new Avatar(look)` or swapping onto the mirror's reflection.
- */
-export function tryOn(item: Pick<ShopItem, "id">, look: Look2D, opts?: LookOptions): Look {
-  return lookFrom2D(tryOnLook2D(item, look), opts);
 }
