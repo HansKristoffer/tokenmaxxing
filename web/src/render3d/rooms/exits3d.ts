@@ -116,13 +116,9 @@ function lintelLamp(model: Model, at: [number, number, number], poolZ: number): 
 interface DoorwayOpts {
   /** The door opens on daylight (a way outside); else on a lamp-lit hall. */
   outside?: boolean;
-  /** Draw the wall tile itself (tile-drawn rooms); a `Room` has a thin wall of its own. */
-  block?: boolean;
   wall?: string;
   /** The leaf's wood, a shade lighter than the wall's trim so it stands out. */
   leaf?: string;
-  /** The plate beside the door; null for none. */
-  plate?: string | null;
 }
 
 /**
@@ -134,10 +130,6 @@ export function exitDoorway(opts: DoorwayOpts = {}): Model {
   const wall = opts.wall ?? C.wall;
   const trim = C.woodDark;
   const leafWood = opts.leaf ?? C.woodLight;
-  if (opts.block) {
-    model.box([1, 2.6, 1], wall, [0, 0, 0], 0);
-    model.box([1.02, 0.1, 1.02], C.wallTop, [0, 2.6, 0], 0.01);
-  }
 
   // The recess: dark returns round the opening, open at the back, and the light beyond as a plane facing the room
   // (daylight, or a hall with a lamp). An exit in the wall the camera cuts away is seen from behind: through the
@@ -169,9 +161,12 @@ export function exitDoorway(opts: DoorwayOpts = {}): Model {
   lintelLamp(model, [0, 2.32, 0.5], 1.0);
   model.box([0.84, 0.025, 0.56], C.rugLight, [0, 0, 1.0], 0.006);
   model.box([0.72, 0.03, 0.44], C.rug, [0, 0, 1.0], 0.006);
-  if (opts.plate !== null) exitPlate(model, opts.plate ?? "EXIT", "out", [0.78, 1.82, 0.515]);
+  exitPlate(model, "EXIT", "out", [0.78, 1.82, 0.515]);
   return model;
 }
+
+/** Treads in every flight. */
+const TREADS = 6;
 
 interface StairsOpts {
   /**
@@ -179,19 +174,12 @@ interface StairsOpts {
    * the wall.
    */
   dir: "up" | "down";
-  /** Treads in the flight (up: 4 to 8; down: how many show past the wall). */
-  steps?: number;
-  /** Draw the wall tile behind the opening (tile-drawn rooms). */
-  block?: boolean;
-  wall?: string;
   /** The stringers, rails, posts and frame: the room's trim. */
   wood?: string;
   /** The treads: a lighter wood than the trim. */
   tread?: string;
   /** The plate on the lintel; null for none. */
   plate?: string | null;
-  /** The lamp over the opening and its pool on the floor. */
-  lamp?: boolean;
   /**
    * Up only. `front` (default): the flight climbs straight to the wall. `side`: it runs along the wall, rising
    * toward +x, with solid stepped stringers and the risers facing -x, for walls the camera looks over.
@@ -203,17 +191,16 @@ interface StairsOpts {
  * The flight of `buildStairs` running along the wall (up, `layout: "side"`): the foot at x -0.5, the landing at
  * +0.5.
  */
-function sideFlight(model: Model, spec: { wood: string; tread: string; wall: string; plate: string }): void {
+function sideFlight(model: Model, spec: { wood: string; tread: string; plate: string }): void {
   const { wood, tread } = spec;
-  const treads = 6;
-  const run = 0.9 / treads;
+  const run = 0.9 / TREADS;
   const rise = 0.15;
   const depth = 0.64; // how far into the room the flight reaches
   const centreZ = -0.5 + depth / 2;
   const riser = tint(tread, -0.18);
   const xAt = (i: number) => -0.5 + run * (i + 0.5);
 
-  for (let i = 0; i < treads; i++) {
+  for (let i = 0; i < TREADS; i++) {
     const h = rise * (i + 1);
     // The riser is a hair narrower than the stringers either side of it, and than the step itself. Flush with
     // them, its side faces and ends would lie on exactly their planes, and the two fought over every pixel
@@ -248,7 +235,7 @@ function sideFlight(model: Model, spec: { wood: string; tread: string; wall: str
   // It is its own part (`userData.doorway`). A room whose wall it is in hangs it on that wall
   // (`Room.attachToWall`), so it is lowered with the wall instead of standing over the steps when the camera
   // looks over it.
-  const top = rise * treads;
+  const top = rise * TREADS;
   const doorX = 0.3;
   const doorway = model.part();
   doorway.userData.doorway = true;
@@ -277,18 +264,13 @@ function sideFlight(model: Model, spec: { wood: string; tread: string; wall: str
 export function buildStairs(opts: StairsOpts): Model {
   const model = new Model();
   const dir = opts.dir;
-  const wall = opts.wall ?? C.wall;
   const wood = opts.wood ?? C.woodDark;
   const tread = opts.tread ?? C.woodLight;
   const riser = tint(tread, -0.28);
   const lit = tint(tread, 0.1);
   const dark = tint(wood, -0.3);
-  if (opts.block) {
-    model.box([1, 2.6, 1], wall, [0, 0, -1], 0);
-    model.box([1.02, 0.1, 1.02], C.wallTop, [0, 2.6, -1], 0.01);
-  }
   if (dir === "up" && opts.layout === "side") {
-    sideFlight(model, { wood, tread, wall, plate: opts.plate ?? "UP" });
+    sideFlight(model, { wood, tread, plate: opts.plate ?? "UP" });
     return model;
   }
 
@@ -302,18 +284,17 @@ export function buildStairs(opts: StairsOpts): Model {
     // And the same plate on the wall's far face, for a camera looking over the wall.
     exitPlate(model.part([0, 2.12, -0.5], Math.PI), text, dir, [0, 0, 0.13]);
   }
-  if (opts.lamp !== false) lintelLamp(model, [0, 2.3, -0.42], dir === "up" ? 0.3 : 0.2);
+  lintelLamp(model, [0, 2.3, -0.42], dir === "up" ? 0.3 : 0.2);
 
   if (dir === "up") {
-    const treads = Math.max(4, Math.min(8, opts.steps ?? 6));
-    const run = 0.86 / treads;
+    const run = 0.86 / TREADS;
     // Shallow enough that the camera looking over the wall still sees every tread top.
-    const rise = 0.7 / treads;
+    const rise = 0.7 / TREADS;
     const zAt = (i: number) => 0.5 - run * (i + 0.5);
 
     // The landing above is lit: the hall beyond the opening.
     model.plane(0.84, 1.2, glow("#ffe3a8"), [0, 1.3, -0.47]);
-    for (let i = 0; i < treads; i++) {
+    for (let i = 0; i < TREADS; i++) {
       const h = rise * (i + 1);
       const z = zAt(i);
       model.box([0.8, h, run], riser, [0, 0, z], 0.006);
@@ -322,9 +303,9 @@ export function buildStairs(opts: StairsOpts): Model {
     }
 
     // Rail: a post at the foot, a post at the top, the rail between, spindles under it.
-    const topH = rise * treads;
+    const topH = rise * TREADS;
     const foot = { z: 0.44, y: rise + 0.62 };
-    const top = { z: zAt(treads - 1), y: topH + 0.62 };
+    const top = { z: zAt(TREADS - 1), y: topH + 0.62 };
     const slope = Math.atan2(top.y - foot.y, foot.z - top.z);
     const railAt = (z: number) => foot.y + ((foot.z - z) / (foot.z - top.z)) * (top.y - foot.y);
     for (const s of [-1, 1]) {
@@ -336,7 +317,7 @@ export function buildStairs(opts: StairsOpts): Model {
       const rail = model.box([0.055, 0.055, len], tint(wood, 0.1), [x, 0, 0], 0.01);
       rail.rotation.x = slope;
       rail.position.set(x, (foot.y + top.y) / 2 - 0.03, (foot.z + top.z) / 2);
-      for (let i = 1; i < treads - 1; i += 2) {
+      for (let i = 1; i < TREADS - 1; i += 2) {
         const h = rise * (i + 1);
         model.cyl(0.014, railAt(zAt(i)) - h - 0.02, dark, [x, h, zAt(i)], 0.014, 5);
       }
@@ -347,10 +328,9 @@ export function buildStairs(opts: StairsOpts): Model {
 
     // Seen from over the wall: the stairwell's rim, the treads on the well's floor fading into the dark, and a
     // solid rail down each side on four posts. (Nothing hangs past the wall: there is no floor to hold it.)
-    const treads = Math.max(4, Math.min(8, opts.steps ?? 6));
-    const run = 0.8 / treads;
-    for (let i = 0; i < treads; i++) {
-      const fade = 0.1 - i * (0.3 / treads);
+    const run = 0.8 / TREADS;
+    for (let i = 0; i < TREADS; i++) {
+      const fade = 0.1 - i * (0.3 / TREADS);
       const z = 0.4 - run * (i + 0.5);
       model.box([0.76, 0.06, run - 0.02], tint(i % 2 ? lit : tread, fade), [0, 0.02, z], 0.004);
 

@@ -701,7 +701,7 @@ function makeCook(skin: string, hair: string, tall: boolean): Avatar {
 }
 
 function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
-  const room = new Room(W, D, { floor: "#33261f", wall: "#43302b", stripe: "#35241f", bare: true });
+  const room = new Room(W, D, { floor: "#33261f", wall: "#43302b", stripe: "#35241f" });
   const put = (a: Asset, x: number, z: number, turn: Turn = 0) => room.place(a, x, z, turn);
 
   // The back wall: one lit shelf per case on sale, locked ones for the rest, with a post between each.

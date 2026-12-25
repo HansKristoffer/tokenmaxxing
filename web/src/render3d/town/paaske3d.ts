@@ -303,7 +303,6 @@ interface Built {
   group: THREE.Group;
   waves: { from: number; model: Model }[];
   total: number;
-  buntingLong: THREE.Object3D;
   buntingShort: THREE.Object3D;
   eggs: { day: string; root: THREE.Group; items: Map<string, THREE.Object3D> } | null;
   walkers: Walker[];
@@ -462,7 +461,6 @@ export class Paaske3d extends Seasonal<Built> {
       group,
       waves,
       total: flowers.length,
-      buntingLong,
       buntingShort,
       eggs: null,
       walkers,

@@ -147,14 +147,7 @@ export function speckle(
 }
 
 /** A low wooden fence round a `w`×`d` pen, centred on the origin. */
-export function fence(
-  m: Model,
-  w: number,
-  d: number,
-  color: string,
-  h = 0.5,
-  gap?: { x: number; w: number },
-): void {
+export function fence(m: Model, w: number, d: number, color: string, h = 0.5): void {
   const post = tint(color, -0.15);
   const run = (x0: number, z0: number, x1: number, z1: number) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
@@ -171,12 +164,7 @@ export function fence(
   run(x0, z0, x1, z0);
   run(x0, z0, x0, z1);
   run(x1, z0, x1, z1);
-  if (gap) {
-    run(x0, z1, gap.x - gap.w / 2, z1);
-    run(gap.x + gap.w / 2, z1, x1, z1);
-  } else {
-    run(x0, z1, x1, z1);
-  }
+  run(x0, z1, x1, z1);
 }
 
 /** A sign on a post: a lit board with a title and a line under it. */

@@ -435,10 +435,10 @@ export interface TagOptions {
   name: string;
   level: number;
   /** Their prestige badge (`prestige-run.ts`); a chip over the name when rank is 1 or more. */
-  prestige?: { rank: number; runLevel: number };
+  prestige: { rank: number; runLevel: number };
   /** Colours the tag: the rarest thing they wear (`wornBy(look).rarity`). */
-  rarity?: Rarity;
-  online?: boolean;
+  rarity: Rarity;
+  online: boolean;
   /** Their company, as a coloured tag. */
   company?: { name: string; color: string };
   badges?: readonly BadgeChip[];
@@ -473,12 +473,12 @@ export function nameTag(o: TagOptions): HTMLDivElement {
   const el = document.createElement("div");
   el.className = "gear-tag";
   const name = document.createElement("div");
-  name.className = `name${o.online === false ? " off" : ""}`;
-  if (o.rarity) name.style.setProperty("--rar", RARITY_COLOR[o.rarity]);
-  const gem = o.rarity && o.rarity !== "common" ? '<span class="gem"></span>' : "";
+  name.className = `name${o.online ? "" : " off"}`;
+  name.style.setProperty("--rar", RARITY_COLOR[o.rarity]);
+  const gem = o.rarity !== "common" ? '<span class="gem"></span>' : "";
   name.innerHTML = `${gem}${escapeHtml(o.name)} <span class="lv">· Lv${o.level}${o.level >= LEGENDARY_LEVEL ? " ✦" : ""}</span>`;
   el.append(name);
-  if (o.prestige && o.prestige.rank > 0) {
+  if (o.prestige.rank > 0) {
     const pr = document.createElement("div");
     pr.className = "chips";
     pr.innerHTML = prestigeLabelHtml(o.prestige.rank, o.prestige.runLevel);

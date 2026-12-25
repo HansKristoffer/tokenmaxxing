@@ -153,7 +153,7 @@ const shopAsset = (id: string, w: number, d: number, build: () => Model): Asset 
 });
 
 function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
-  const room = new Room(W, D, { floor: "#d6b27a", wall: "#efe3cc", stripe: "#e0d0b2", bare: true });
+  const room = new Room(W, D, { floor: "#d6b27a", wall: "#efe3cc", stripe: "#e0d0b2" });
   const displays: { item: ShopItem; at: [number, number]; world?: [number, number, number] }[] = [];
   /** The model each display shows, where it has one: the pointer finds the middle of it, not its tile. */
   const shown: (THREE.Object3D | undefined)[] = [];

@@ -7,7 +7,9 @@
 
 import { trunkAt } from "@tokenmaxxing/core/fps/solids.ts";
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { frontOf, type GameMap, PLAZA, plotAt, TOWN_SPAWN, townMap } from "@tokenmaxxing/core/maps.ts";
+
+import { frontOf, type GameMap, plotAt, townMap } from "@tokenmaxxing/core/maps.ts";
+
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
 import {
@@ -121,11 +123,8 @@ interface TownDoor {
 }
 
 interface TownSpots {
-  /** Paths walked back and forth or round (world x, z). */
-  routes: { points: [number, number][]; loop: boolean }[];
   /** Benches' seats: where, how high, which way they face. */
   seats: { at: [number, number]; y: number; turn: number }[];
-  start: [number, number];
 }
 
 export interface Town3d {
@@ -135,8 +134,6 @@ export interface Town3d {
   /** The tiles drawn. */
   map: GameMap;
   doors: TownDoor[];
-  /** A company's door by plot. */
-  doorOf: (plot: number) => TownDoor | undefined;
   /** Tile -> world (middle of the tile) and back. */
   toWorld: (tx: number, ty: number) => [number, number];
   toTile: (x: number, z: number) => [number, number];
@@ -843,28 +840,14 @@ export function buildTown3d(companies: readonly CompanyInfo[]): Town3d {
     g.add(pondside(island, jetties, season.dormant), shoreline.still, shoreline.afloat);
   }
 
-  // Where people walk: round the square.
-  const ring: [number, number][] = [
-    toWorld(PLAZA.left, PLAZA.top),
-    toWorld(PLAZA.right, PLAZA.top),
-    toWorld(PLAZA.right, PLAZA.bottom),
-    toWorld(PLAZA.left, PLAZA.bottom),
-  ];
-  const spots: TownSpots = {
-    routes: [{ points: ring, loop: true }],
-    seats,
-    start: toWorld(...TOWN_SPAWN),
-  };
-
   return {
     group: g,
     size: [width, depth],
     map,
     doors,
-    doorOf: (plot) => doors.find((d) => d.plot === plot),
     toWorld,
     toTile,
-    spots,
+    spots: { seats },
     boards,
     houses,
     setClock: (f) => {

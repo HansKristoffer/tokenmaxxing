@@ -377,7 +377,7 @@ export function pixelPatch(
     depth: number;
     draw: (g: CanvasRenderingContext2D, w: number, h: number) => void;
     scale?: number;
-    fill?: number;
+    fill: number;
     lit?: boolean;
     at: V3;
   },
@@ -396,7 +396,7 @@ export function pixelPatch(
   const colour = new THREE.Color();
   const parts: THREE.BufferGeometry[] = [];
   // A block is one cube, coloured by its commonest opaque colour. Alpha under 110 of 255 is background, and a block
-  // needs `fill` of its pixels opaque (34% by default) before it is solid at all. Colours are counted in 8-step
+  // needs `fill` of its pixels opaque before it is solid at all. Colours are counted in 8-step
   // buckets, so near-equal shades vote together.
   const cellAt = (i: number, j: number): string | null => {
     const count = new Map<string, number>();
@@ -410,7 +410,7 @@ export function pixelPatch(
         count.set(key, (count.get(key) ?? 0) + 1);
       }
     }
-    if (solid < k * k * (o.fill ?? 0.34)) return null;
+    if (solid < k * k * o.fill) return null;
     let best = "";
     let most = 0;
     for (const [key, v] of count) {

@@ -104,7 +104,7 @@ interface ShelfOpts {
   per: number;
   maxH: number;
   cap: number;
-  tagH?: number;
+  tagH: number;
 }
 
 /**
@@ -142,7 +142,6 @@ function shelfWall(
   m.plane(shelf.w, 2.45, painted(dots), [0, 1.25, back + 0.036]);
 
   const gap = shelf.w / shelf.per;
-  const tagH = shelf.tagH ?? 0.22;
   shelf.tiers.forEach((y, tierIndex) => {
     m.box([shelf.w, 0.05, 0.38], wood, [0, y - 0.05, back + 0.2], 0.01);
     m.box([shelf.w, 0.03, 0.02], GOLD, [0, y - 0.04, back + 0.4], 0.004);
@@ -162,7 +161,7 @@ function shelfWall(
       m.add(holder);
       m.cyl(gap * 0.3, 0.012, rarity, [x, y - 0.025, back + 0.22], gap * 0.3, 16);
 
-      const tag = priceTag(item, gap - 0.06, tagH);
+      const tag = priceTag(item, gap - 0.06, shelf.tagH);
       tag.position.set(x, y - 0.08, back + 0.44);
       tag.rotation.x = -0.2;
       m.add(tag);
@@ -431,7 +430,7 @@ function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => 
 }
 
 function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
-  const room = new Room(W, D, { floor: FLOOR, wall: WALL, stripe: STRIPE, bare: true });
+  const room = new Room(W, D, { floor: FLOOR, wall: WALL, stripe: STRIPE });
   const placements: Placement[] = [];
   const put = (piece: Asset, x: number, z: number, turn: Turn = 0, model?: Model) =>
     room.place(piece, x, z, turn, model);

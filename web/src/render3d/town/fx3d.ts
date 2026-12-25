@@ -44,9 +44,9 @@ interface FxOptions {
   /** The sun's light at a time (the game's, over Copenhagen). */
   light: (ms: number) => Light;
   /** How bright the street lamps burn, 0..1 (dimmed while power is expensive: `game/grid.ts`). */
-  lampDim?: () => number;
+  lampDim: () => number;
   /** The festive theme in play (the game's `festiveNow`): tints the sky and light, brings Halloween's ground mist. */
-  festive?: () => Festive | null;
+  festive: () => Festive | null;
 }
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
@@ -592,7 +592,7 @@ export class Fx {
 
     this.fog = lerp(this.fog, fogOf(w), k);
     const fog = this.fog;
-    this.festive = this.opts.festive?.() ?? null;
+    this.festive = this.opts.festive();
     // Halloween's mist rides on the night; the weather's fog (`fog`) still alone greys the sky.
     const mist = festiveFog(this.festive) * (0.3 + 0.7 * this.lit.dark);
     this.mist = lerp(this.mist, mist, k);
@@ -622,7 +622,7 @@ export class Fx {
       this.nightOn = false;
       this.host.applyNight(false);
     }
-    this.dim = lerp(this.dim, this.opts.lampDim?.() ?? 1, Math.min(1, dt * 0.8));
+    this.dim = lerp(this.dim, this.opts.lampDim(), Math.min(1, dt * 0.8));
     this.applyPointLights(glow, t);
 
     // The dome.

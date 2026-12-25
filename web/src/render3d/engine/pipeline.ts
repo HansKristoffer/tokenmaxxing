@@ -20,6 +20,7 @@ import { sweep, thawAll, view, watchAll } from "../perf/freeze.ts";
 import { isUnder } from "../perf/graph.ts";
 import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
+import { blobMesh } from "./blob.ts";
 import { bindSun, dropBlank, FLAT } from "./flatlit.ts";
 import { type FirstPersonShot, HANDS_LAYER, isEye, type Lens } from "./lens.ts";
 import { LightField, unbindField } from "./lightfield.ts";
@@ -249,31 +250,6 @@ interface BlobSet {
   actors: THREE.Object3D[];
   epoch: number;
   at: number;
-}
-
-/** A flat disc with a soft edge, lying on the floor. */
-function blobMesh(): THREE.InstancedMesh {
-  const c = document.createElement("canvas");
-  c.width = c.height = 32;
-  const g = c.getContext("2d");
-  if (!g) throw new Error("the browser gave no 2D context for the blob shadow");
-  const grad = g.createRadialGradient(16, 16, 2, 16, 16, 16);
-  grad.addColorStop(0, "rgba(0,0,0,0.55)");
-  grad.addColorStop(0.6, "rgba(0,0,0,0.28)");
-  grad.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 32, 32);
-  const map = new THREE.CanvasTexture(c);
-  const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false });
-  const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const mesh = new THREE.InstancedMesh(geo, mat, BLOBS);
-  mesh.frustumCulled = false;
-  mesh.castShadow = mesh.receiveShadow = false;
-  mesh.userData.noBake = true;
-  mesh.userData.live = true;
-  mesh.renderOrder = 1;
-  mesh.count = 0;
-  return mesh;
 }
 
 /** The live half of a split shadow. Three never draws its map: `shadowsFor` asks for it, once a frame or two. */
@@ -587,7 +563,7 @@ export class Pipeline {
       return;
     }
     if (!b) {
-      b = { mesh: blobMesh(), actors: [], epoch: -1, at: 0 };
+      b = { mesh: blobMesh(BLOBS), actors: [], epoch: -1, at: 0 };
       scene.add(b.mesh);
       this.blobSets.set(scene, b);
     }

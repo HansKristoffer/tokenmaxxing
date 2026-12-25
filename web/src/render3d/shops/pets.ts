@@ -77,12 +77,11 @@ const looks = (v: string) => VARIANT_NAME[v] ?? cap(v);
 function petPreview(
   species: string,
   variant: string,
-  opts: { wear?: number; crown?: boolean; pose?: "stand" | "sit" } = {},
+  opts: { wear?: number; pose?: "stand" | "sit" } = {},
 ): Model {
   const m = new Model();
   const p = petFrom2D(species, variant);
   p.wear = opts.wear ?? 0;
-  p.crown = !!opts.crown;
   p.pose = opts.pose ?? "stand";
   m.add(p.root);
   animate(p, 3, opts.pose ?? "lively", true);
@@ -433,7 +432,7 @@ type Interior = ReturnType<ShopSpec["buildInterior"]>;
  * the player nears the door.
  */
 function* interiorSlices(): Generator<void, Interior, void> {
-  const room = new Room(W, D, { floor: "#d6a873", wall: "#f7e5cd", stripe: "#eed3b6", bare: true });
+  const room = new Room(W, D, { floor: "#d6a873", wall: "#f7e5cd", stripe: "#eed3b6" });
   let complete = false;
   try {
     const built = yield* fillInterior(room);

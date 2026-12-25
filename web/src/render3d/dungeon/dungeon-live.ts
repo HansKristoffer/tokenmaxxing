@@ -2,7 +2,6 @@ import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, countdown } from "@tokenmaxxing/core/format.ts";
 import { type LootNews, lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { canSit } from "@tokenmaxxing/core/raid.ts";
 import type { Raiders } from "@tokenmaxxing/core/world.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import * as THREE from "three";
@@ -32,7 +31,7 @@ import {
   resting,
   weekOverText,
 } from "../../game/raidfx.ts";
-import { mySeat, raidPet, seated, sit, standUp } from "../../game/raidseat.ts";
+import { mySeat, raidPet, seated, sit, sitsAt, standUp } from "../../game/raidseat.ts";
 import { world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
@@ -103,17 +102,15 @@ interface Seated {
   skin: string;
   bots: { owed: number; at: THREE.Vector3; lit: number }[];
   /** The monitors they chose, standing on their war desk in place of the laptop (none for the laptop). */
-  setup: { tier: number; model: Model } | null;
+  setup: { tier: number; model: Model; ticks: ((t: number) => void)[] } | null;
 }
 
 interface Flight {
   news: LootNews;
   rarity: Rarity;
-  colour: THREE.Color;
   start: number;
   dx: number;
   root: THREE.Group;
-  model: Model | null;
   beam: THREE.Mesh;
   ring: THREE.Mesh;
   to: THREE.Vector3 | null;
@@ -137,12 +134,16 @@ export class DungeonLive {
   private readonly flying: Missile[] = [];
   private readonly burst: Spark[] = [];
   private readonly seated = new Map<number, Seated>();
+  /** Who gets to be drawn as a person (`layout`). */
+  private shown: ReadonlySet<number> = new Set();
+  /** Somebody seated is still without their body or a minion (`build`). */
+  private building = false;
   private crowd: ReturnType<typeof raidersNow> = null;
   private raid: Raid | null;
   private last = 0;
   private t = 0;
-  /** The fallen boss, and the next one coming up after it. */
-  private pending: { at: number; boss: Raid["boss"]; hp: number } | null = null;
+  /** When (clock seconds) the boss that fell makes way for the raid's current one. */
+  private nextBossAt: number | null = null;
   private bannerUntil = 0;
   private bannerText: string | null = null;
   private lootQueue: Flight[] = [];
@@ -265,12 +266,19 @@ export class DungeonLive {
     }
     if (ev.kill && !boss.fallen) {
       boss.kill();
-      this.pending = { at: this.t + FALL_S, boss: next.boss, hp: next.hp };
+      this.nextBossAt = this.t + FALL_S;
       this.burstAt(this.bossAt.x, BOSS_Y + BOSS_MID, this.bossAt.z, "#ffd35c", 40, 1.4);
     }
     if (ev.hit > 0) {
       boss.flinch(`-${compact(ev.hit)}`);
       if (ev.mine > 0) this.later.push({ at: this.t + 0.25, text: `-${compact(ev.mine)} you`, gold: true });
+    }
+    // Nothing happened, yet it is another boss: a new week, or the raid came in after the room was built.
+    const changed =
+      bossIndexOf(next.boss.id) !== bossIndexOf(boss.bossId) || boss.silhouette !== next.prelaunch;
+    if (changed && this.nextBossAt === null) {
+      boss.silhouette = next.prelaunch;
+      boss.spawn(next.boss.id, next.boss.rung, next.hp);
     }
     this.lair.visible = next.prelaunch;
   }
@@ -316,12 +324,13 @@ export class DungeonLive {
     const r = this.raid;
     if (!r) return;
     const boss = this.boss;
-    if (this.pending) {
-      if (this.t < this.pending.at) return;
-      boss.spawn(this.pending.boss.id, this.pending.boss.rung, this.pending.hp);
-      this.bannerText = `⚔️ Rung ${this.pending.boss.rung}: ${this.pending.boss.emoji} ${this.pending.boss.name}`;
+    if (this.nextBossAt !== null) {
+      if (this.t < this.nextBossAt) return;
+      // The raid's boss as it is now: another may have fallen since.
+      boss.spawn(r.boss.id, r.boss.rung, r.hp);
+      this.bannerText = `⚔️ Rung ${r.boss.rung}: ${r.boss.emoji} ${r.boss.name}`;
       this.bannerUntil = this.t + BANNER_S;
-      this.pending = null;
+      this.nextBossAt = null;
     }
     if (boss.fallen) return;
     const banner = r.prelaunch
@@ -353,11 +362,15 @@ export class DungeonLive {
       if (!seat) continue;
       ids.add(p.id);
       const known = this.seated.get(p.id);
+      const look = lookFrom2D(p.look as never, { level: 1 });
       if (known) {
+        // New clothes: `build` dresses them again.
+        if (JSON.stringify(known.raider.look) !== JSON.stringify(p.look)) this.removeAvatar(known);
         known.raider = p;
         known.seat = seat;
+        known.shirt = look.outfit[0];
+        known.skin = look.skin;
       } else {
-        const look = lookFrom2D(p.look as never, { level: 1 });
         this.seated.set(p.id, {
           raider: p,
           seat,
@@ -408,6 +421,7 @@ export class DungeonLive {
         this.caps.people,
       ).map((p) => p.id),
     );
+    this.shown = shown;
     let bots = 0;
     all.forEach((s, i) => {
       s.idx = i;
@@ -420,9 +434,9 @@ export class DungeonLive {
       if (tier === 0 || s.setup?.tier !== tier) {
         this.removeSetup(s);
         if (tier > 0) {
-          const model = fleetDesk(tier, 3 + s.raider.id, false);
-          this.group.add(model);
-          s.setup = { tier, model };
+          const made = withTicks(() => fleetDesk(tier, 3 + s.raider.id, false));
+          this.group.add(made.value);
+          s.setup = { tier, model: made.value, ticks: made.ticks };
         }
       }
       s.setup?.model.position.set(dx, 0.03, dz);
@@ -448,6 +462,7 @@ export class DungeonLive {
     this.lids.instanceMatrix.needsUpdate = this.screens.instanceMatrix.needsUpdate = true;
     if (this.screens.instanceColor) this.screens.instanceColor.needsUpdate = true;
     this.signKey = "";
+    this.building = true;
   }
 
   private paintScreen(i: number, bright: boolean): void {
@@ -455,19 +470,14 @@ export class DungeonLive {
     if (this.screens.instanceColor) this.screens.instanceColor.needsUpdate = true;
   }
 
-  /** Builds up to a couple of people and minions a frame, so a crowd arriving doesn't stall one. */
+  /** Builds one person a frame, so a crowd arriving doesn't stall one. */
   private build(): void {
+    if (!this.building) return;
     let budget = MAX_NEW_PER_FRAME;
-    const shown = new Set(
-      peopleShown(
-        [...this.seated.values()].map((s) => ({ id: s.raider.id, burn: s.raider.burn })),
-        this.caps.people,
-      ).map((p) => p.id),
-    );
     let bots = [...this.seated.values()].reduce((a, s) => a + s.bots.length, 0);
     for (const s of this.seated.values()) {
       if (budget <= 0) return;
-      if (!shown.has(s.raider.id)) continue;
+      if (!this.shown.has(s.raider.id)) continue;
       const x = s.seat[0] - this.map.x0 + 0.5;
       const z = s.seat[1] - this.map.y0 + 0.5;
       if (!s.avatar) {
@@ -490,8 +500,11 @@ export class DungeonLive {
           lit: 0,
         });
         bots++;
+        // The "+4" sign counts the ones that aren't drawn.
+        this.signKey = "";
       }
     }
+    this.building = budget <= 0;
   }
 
   // MARK: Shots
@@ -676,11 +689,9 @@ export class DungeonLive {
       this.lootQueue.push({
         news: n,
         rarity,
-        colour,
         start: this.t + LOOT_DELAY_S + i * LOOT_STAGGER_S,
         dx: sideways,
         root,
-        model,
         beam,
         ring,
         to: null,
@@ -807,15 +818,19 @@ export class DungeonLive {
     this.shoot(dt, closed);
     this.flyShots();
     this.flyLoot();
-    // People and minions: the far half of a big crowd moves every other frame.
     // Yours isn't drawn while you sit in it: your own body is at the desk then (`Entities`).
-    const occupied = (s: Seated) =>
-      [...world.avatars.values()].some(
-        (a) => a.state === "sit" && (a.info.id === s.raider.id || (a.x === s.seat[0] && a.y === s.seat[1])),
-      );
+    const sitting = new Set<number>();
+    const takenTiles = new Set<number>();
+    for (const a of world.avatars.values()) {
+      if (a.state !== "sit") continue;
+      sitting.add(a.info.id);
+      takenTiles.add(this.map.index(a.x, a.y));
+    }
+    const occupied = (s: Seated) => sitting.has(s.raider.id) || takenTiles.has(this.map.index(...s.seat));
     // A crowd under 30 is the lean caps: it steps each person every other frame, at double the step.
     const smallCrowd = this.caps.people < 30;
     for (const s of this.seated.values()) {
+      for (const f of s.setup?.ticks ?? []) f(t);
       const gone = occupied(s);
       if (s.avatar) s.avatar.root.visible = !gone;
       if (gone || (smallCrowd && (this.frame + s.idx) % 2)) continue;
@@ -956,9 +971,7 @@ export class DungeonLive {
   private prompt(): "" | "sit" | "stand" {
     if (seated()) return "stand";
     const seat = mySeat();
-    const me = world.avatars.get(world.selfId);
-    if (!seat || !me || !canSit(world.room, seat, me.state)) return "";
-    return Math.abs(me.x - seat[0]) + Math.abs(me.y - seat[1]) === 1 ? "sit" : "";
+    return seat && sitsAt(seat[0], seat[1]) ? "sit" : "";
   }
 
   dispose(): void {

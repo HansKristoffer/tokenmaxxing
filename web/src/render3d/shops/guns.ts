@@ -300,7 +300,7 @@ const asset = (id: string, w: number, d: number, build: () => Model): Asset => (
 });
 
 function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
-  const room = new Room(W, D, { floor: "#8f8a80", wall: "#6f7658", stripe: "#5d6449", bare: true });
+  const room = new Room(W, D, { floor: "#8f8a80", wall: "#6f7658", stripe: "#5d6449" });
   const { rows } = SHOPS.guns;
   const rack = SHOP_DISPLAY_CHAR.guns;
 

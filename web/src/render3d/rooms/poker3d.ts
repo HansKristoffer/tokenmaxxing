@@ -12,6 +12,7 @@ import { DIRS } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { canvasTexture, liveModel, Model, tint, type V3 } from "../kit/kit.ts";
+import { tavernChair } from "./tavern3d.ts";
 
 const FELT = "#256b43";
 const FELT_Y = 0.8;
@@ -179,10 +180,9 @@ export function pokerTable3d(): PokerModel {
   // A stadium: a box between two discs.
   const radius = hd - 0.03;
   const halfSpan = hw - radius;
-  const stadium = (discRadius: number, y: number, h: number, paint: string, shrink = 0) => {
-    const reach = discRadius - shrink;
-    table.box([halfSpan * 2, h, reach * 2], paint, [0, y, 0], 0.02);
-    for (const s of [-1, 1]) table.cyl(reach, h, paint, [s * halfSpan, y, 0], reach, 28);
+  const stadium = (discRadius: number, y: number, h: number, paint: string) => {
+    table.box([halfSpan * 2, h, discRadius * 2], paint, [0, y, 0], 0.02);
+    for (const s of [-1, 1]) table.cyl(discRadius, h, paint, [s * halfSpan, y, 0], discRadius, 28);
   };
   stadium(radius - 0.03, 0.46, 0.14, C.woodDark);
   stadium(radius, 0.6, 0.15, C.woodLight);
@@ -257,15 +257,9 @@ export function pokerTable3d(): PokerModel {
   return table;
 }
 
-/** A chair at the poker table: a wooden chair facing +z, with a red cushion. */
+/** A chair at the poker table: the Tavern's, with a red cushion. */
 export function pokerChair(): Model {
-  const model = new Model();
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) model.cyl(0.025, 0.4, C.woodDark, [sx * 0.17, 0, sz * 0.17], 0.025, 8);
-  }
-  model.box([0.42, 0.06, 0.42], C.woodLight, [0, 0.4, 0], 0.02);
-  for (const sx of [-1, 1]) model.box([0.04, 0.5, 0.04], C.woodDark, [sx * 0.17, 0.44, -0.18], 0.012);
-  for (const y of [0.62, 0.76]) model.box([0.372, 0.07, 0.03], C.wood, [0, y, -0.18], 0.01);
+  const model = tavernChair();
   model.box([0.38, 0.05, 0.38], C.rug, [0, 0.455, 0.01], 0.02);
   return model;
 }

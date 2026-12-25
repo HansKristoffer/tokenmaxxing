@@ -456,7 +456,7 @@ function slash(o: THREE.Object3D, t: number, way: 1 | -1, grip: Grip): void {
   o.rotation.z += (grip.hooked ? 0.31 : 0.55) * swing;
 }
 
-/** What comes out of the end of it: a star of three hot blades and a ball. */
+/** What comes out of the end of it: a star of hot blades and a ball. */
 function muzzleFlash(): THREE.Group {
   const g = new THREE.Group();
   const hot = new THREE.MeshBasicMaterial({
