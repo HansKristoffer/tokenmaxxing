@@ -10,11 +10,11 @@ import { isBot, pick } from "../bots.ts";
 import { BOT_LEVEL } from "../format.ts";
 import type { Arena, Outcome, Player } from "./arena.ts";
 import { gunIn } from "./arms.ts";
-import { eyeOf, KEY, TICK, TICK_RATE, tallOf } from "./body.ts";
+import { eyeOf, KEY, RADIUS, TICK, TICK_RATE, tallOf } from "./body.ts";
 import { type BotGun, CAST } from "./cast.ts";
 import type { Command } from "./fighter.ts";
 import { GUNS } from "./guns.ts";
-import { Nav } from "./nav.ts";
+import { Paths, type Spot } from "./paths.ts";
 import { canSee } from "./rays.ts";
 import { circleAt, isOutside } from "./royale.ts";
 import type { Solid } from "./solids.ts";
@@ -25,6 +25,9 @@ export const BOTS_A_SIDE = 3;
 export const BOTS_A_SIDE_ROYALE = 5;
 /** They come and go one at a time, this far apart, ms. */
 const CHANGE_MS = 500;
+
+/** The room it gives itself, a little more than its body: nobody scrapes along a wall. */
+export const ROOM = RADIUS + 0.03;
 
 /** How often one looks about and thinks again, ms. In between it does what it was at. */
 const THINK_MS = 90;
@@ -91,8 +94,6 @@ const skillOf = (k: number): Skill => ({
   tapMs: lerp(560, 280, k),
 });
 
-type Spot = [x: number, z: number];
-
 /** Somewhere to be, within `near` of (x, z), and what for. Roaming, anywhere will do (`somewhere`). */
 interface Wish {
   why: "safe" | "hunt" | "kit" | "noise" | "roam";
@@ -155,6 +156,8 @@ interface Bot {
   mind: Mind | null;
 }
 
+const spotAt = ([x, z]: readonly [number, number]): Spot => ({ x, z });
+
 /** From `a` to `b` the short way round. */
 const turnFrom = (a: number, b: number): number => {
   const d = (b - a) % (Math.PI * 2);
@@ -179,7 +182,7 @@ export const botId = (i: number): number => -1000 - i;
 
 export class Bots {
   private readonly bots = new Map<number, Bot>();
-  private nav: Nav | null = null;
+  private paths: Paths | null = null;
   /** The town's trees. A bullet meets only their trunks, but nobody sees through the rest, so neither do they. */
   private trees: readonly Solid[] = [];
   private changeAt = 0;
@@ -189,15 +192,15 @@ export class Bots {
   /** A tick of `arena`, with the bots in it. */
   tick(arena: Arena, now: number): Outcome {
     this.fill(arena, now);
-    if (this.nav?.solids !== arena.solids) {
-      this.nav = new Nav(arena.solids);
+    if (this.paths?.solids !== arena.solids) {
+      this.paths = Paths.of(arena.solids, ROOM);
       this.trees = arena.solids.list.filter((s) => s.r !== undefined && s.stuff === "wood" && s.y1 > 1.5);
       // Their ways went through the town as it was.
       for (const b of this.bots.values()) if (b.mind) Object.assign(b.mind, { goal: null, way: [] });
     }
     for (const [id, b] of this.bots) {
       const p = arena.players.get(id);
-      if (p) this.play(arena, this.nav, p, b, now);
+      if (p) this.play(arena, this.paths, p, b, now);
       else this.bots.delete(id);
     }
     const out = arena.tick(now);
@@ -305,7 +308,7 @@ export class Bots {
   // MARK: Where it goes
 
   /** On its way to wherever it wants to be: the way it has will do, unless that is somewhere else by now. */
-  private plan(arena: Arena, nav: Nav, p: Player, b: Bot, m: Mind, now: number): void {
+  private plan(arena: Arena, paths: Paths, p: Player, b: Bot, m: Mind, now: number): void {
     const wish = this.wish(arena, p, b, m, now);
     if (!wish) {
       m.goal = null;
@@ -317,12 +320,11 @@ export class Bots {
     const isOnIt =
       goal?.why === why &&
       m.way.length > 0 &&
-      (why === "roam" ? now < goal.till : Math.hypot(goal.spot[0] - x, goal.spot[1] - z) <= near + 2.5);
+      (why === "roam" ? now < goal.till : Math.hypot(goal.spot.x - x, goal.spot.z - z) <= near + 2.5);
     if (isOnIt) return;
     const spot = why === "roam" ? this.somewhere(arena, p) : this.spotNear(arena, x, z, near);
     m.goal = { spot, why, till: now + ROAM_MS };
-    const { body } = p.fighter;
-    m.way = nav.way([body.x, body.z], spot) ?? [];
+    m.way = paths.way(p.fighter.body, spot) ?? [];
   }
 
   /** Where it wants to be, the most pressing first; null: right here. */
@@ -356,9 +358,8 @@ export class Bots {
   private spotNear(arena: Arena, x: number, z: number, r: number): Spot {
     const far = ([sx, sz]: readonly [number, number]) => Math.hypot(sx - x, sz - z);
     const inside = arena.spots.filter((s) => far(s) <= r);
-    if (inside.length > 0) return [...pick(inside, this.random)];
-    const nearest = arena.spots.reduce((a, s) => (far(s) < far(a) ? s : a), arena.spots[0] ?? [x, z]);
-    return [...nearest];
+    if (inside.length > 0) return spotAt(pick(inside, this.random));
+    return spotAt(arena.spots.reduce((a, s) => (far(s) < far(a) ? s : a), arena.spots[0] ?? [x, z]));
   }
 
   /** Where to look for a fight: mostly about where an enemy is, people before bots, or it would be a long wait. */
@@ -371,15 +372,15 @@ export class Bots {
     if (near.length > 0 && this.random() < (ring ? 0.12 : 0.75)) {
       const { x, z } = pick(near, this.random).fighter.body;
       const spot = this.spotNear(arena, x, z, 9);
-      if (!ring || !isOutside({ x: spot[0], z: spot[1] }, ring.to)) return spot;
+      if (!ring || !isOutside(spot, ring.to)) return spot;
     }
     if (ring) return this.spotNear(arena, ring.to.x, ring.to.z, ring.to.r * 0.8);
-    return arena.spots.length > 0 ? [...pick(arena.spots, this.random)] : [0, 0];
+    return arena.spots.length > 0 ? spotAt(pick(arena.spots, this.random)) : { x: 0, z: 0 };
   }
 
   // MARK: What it presses
 
-  private play(arena: Arena, nav: Nav, p: Player, b: Bot, now: number): void {
+  private play(arena: Arena, paths: Paths, p: Player, b: Bot, now: number): void {
     const passed = now - b.at;
     b.at = now;
     b.due = Math.min(MOST_DUE, b.due + (passed * TICK_RATE) / 1000);
@@ -389,8 +390,8 @@ export class Bots {
     if (m && now >= m.thinkAt) {
       m.thinkAt = now + THINK_MS;
       this.look(arena, p, m, now);
-      this.plan(arena, nav, p, b, m, now);
-      this.shortcut(nav, p, m);
+      this.plan(arena, paths, p, b, m, now);
+      this.shortcut(paths, p, m);
       this.unstick(p, m, now);
     }
     if (m?.foe?.inSight) follow(m.foe, arena.players.get(m.foe.id), passed);
@@ -436,10 +437,9 @@ export class Bots {
   }
 
   /** Cuts the corners of its way that needn't be walked round. */
-  private shortcut(nav: Nav, p: Player, m: Mind): void {
-    const { x, z } = p.fighter.body;
+  private shortcut(paths: Paths, p: Player, m: Mind): void {
     for (let far = Math.min(8, m.way.length - 1); far > 0; far--)
-      if (nav.isStraight([x, z], m.way[far]!)) {
+      if (paths.isStraight(p.fighter.body, m.way[far]!)) {
         m.way.splice(0, far);
         return;
       }
@@ -462,7 +462,7 @@ export class Bots {
     const { body, arms } = p.fighter;
     const { foe, noise } = m;
     const { skill } = b;
-    while (m.way[0] && Math.hypot(m.way[0][0] - body.x, m.way[0][1] - body.z) < 0.3) m.way.shift();
+    while (m.way[0] && Math.hypot(m.way[0].x - body.x, m.way[0].z - body.z) < 0.3) m.way.shift();
     const next = m.way[0];
 
     // Where to look: at them, where they went, where that came from, or where it is going.
@@ -478,7 +478,7 @@ export class Bots {
       pitch = Math.atan2(foe.y + foe.up - (body.y + eyeOf(body.duck)), Math.max(0.3, far));
       this.waver(m, foe, skill, now);
     } else if (noise && now - noise.at < LISTEN_MS) yaw = towards(body, noise.x, noise.z);
-    else if (next) yaw = towards(body, ...next);
+    else if (next) yaw = towards(body, next.x, next.z);
     const [offYaw, offPitch] = isAtThem ? m.off : [0, 0];
     const most = skill.turn * TICK;
     // It pulls down against the climb, as well as it can.
@@ -491,7 +491,7 @@ export class Bots {
 
     let keys = now < m.jumpTill ? KEY.jump : 0;
     if (next) {
-      keys |= keysFor(turnFrom(m.yaw, towards(body, ...next)));
+      keys |= keysFor(turnFrom(m.yaw, towards(body, next.x, next.z)));
       const isInAHurry = m.goal?.why === "safe" || (!isAtThem && m.way.length > 4);
       if (isInAHurry) keys |= KEY.sprint;
     } else if (foe?.inSight) keys |= this.dance(m, RANGE[b.gun], far, now);

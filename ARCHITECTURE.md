@@ -362,7 +362,7 @@ they are not in the arena at all.
   (`render3d/fps/foes3d.ts`): its size there and its shape in `breakout.ts` go together.
 - **Bots make up the numbers** (`core/src/fps/bots.ts`): a bot is a player in the arena whose commands are thought up on
   the server instead of sent by a client, so every rule above holds for it, and nothing on the wire is new. It knows
-  what it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`nav.ts`). They fill each side up to
+  what it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`paths.ts`). They fill each side up to
   `BOTS_A_SIDE` and make the sides even, and leave one by one, unseen, as people come; when the last person goes, so do
   they. A breakout is for people: they sit it out. How good they are is `skillOf`, who they are is `cast.ts`: negative
   ids, below the town characters'. Nothing between a person and a bot reaches the scoreboard. `FPS_BOTS=off` turns them
