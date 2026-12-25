@@ -1,5 +1,5 @@
 /**
- * Hooks the 3D renderer's world up to the real shops: `installShops(world)` mounts the buy panel on a `GameBackend`
+ * Hooks the 3D renderer's world up to the real shops: `installShops(world)` mounts the buy panel on a `ShopBackend`
  * wired to the live connection and HUD store. The renderer calls `open(shop, item)` when a shelf is picked and
  * `dispose()` when it goes.
  */

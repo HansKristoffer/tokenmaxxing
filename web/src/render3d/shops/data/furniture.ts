@@ -2,7 +2,7 @@
  * Everything Møbelhuset sells, from core: the basics (`FURNITURE`), the company pieces (`COMPANY_FURNITURE` without
  * the posters), the home pieces (`SHOP_HOME_PIECES`), the posters, the desks and the wallpapers and floors.
  * Ids are the 2D purchase names: `furn.<ch>`, `decor.<kind>.<id>`, `desk.<id>`. `asset` names the 3D model (an
- * `Asset` id in furniture.ts / furniture3d.ts / posters3d.ts, a look id in decor3d.ts, or a `DESK_TIERS` index).
+ * `Asset` id in furniture.ts / furniture3d.ts / posters3d.ts, a look id in decor3d.ts, or a `DESKS` index).
  */
 import { DECORS, type Decor } from "@tokenmaxxing/core/decor.ts";
 import { DESKS } from "@tokenmaxxing/core/desks.ts";

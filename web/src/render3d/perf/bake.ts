@@ -38,7 +38,7 @@ export const LIVE = "live";
  * is batched on its own, in its own space, and the batch rides along.
  */
 const RIGID = "rigid";
-/** Set on a room's root: `bakeScene` batches it. */
+/** Set on a room's root: `syncBaked` batches it. */
 const BAKE = "bake";
 
 /** The side of a batch cell in tiles. */

@@ -166,7 +166,7 @@ void main() {
 }`;
 
 const WAVE_TURN = 17;
-/** The water, as the composite sees it: `lookThrough` turns a pixel lower than its surface into water. */
+/** The water, as the composite sees it: `water()` turns a pixel lower than its surface into water. */
 const WATER = /* glsl */ `
 uniform sampler2D tNoise;
 uniform sampler2D tWaves;
