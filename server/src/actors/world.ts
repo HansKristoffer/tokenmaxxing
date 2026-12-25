@@ -1574,7 +1574,7 @@ export const world = actor({
           notice: owner?.id === p.id ? "You don't have an office yet." : "They don't have an office yet.",
         };
       touch(c, p, Date.now());
-      const arrived = enter(c, p, `office:${owner.id}`);
+      const arrived = enter(c, p, roomEntry(`office:${owner.id}`));
       countVisit(c, p);
       return arrived;
     },
@@ -1643,7 +1643,7 @@ export const world = actor({
       const p = free(c);
       if (!p) return null;
       touch(c, p, Date.now());
-      return enter(c, p, "dungeon");
+      return enter(c, p, roomEntry("dungeon"));
     },
 
     /**
@@ -1657,11 +1657,9 @@ export const world = actor({
       const to = room === "town" ? townSpawn() : roomEntry(room);
       if (!canReturn(c.vars.state, p, to)) return { notice: "You can't get in there." };
       touch(c, p, Date.now());
-      Object.assign(p, to, { state: "idle" });
-      syncPlayerRoom(c.vars, p);
-      c.vars.dirty.add(p.id);
+      const arrived = enter(c, p, to);
       countVisit(c, p);
-      return correction(p);
+      return arrived;
     },
 
     /** After a game: back to where you were before it. */
@@ -3155,15 +3153,18 @@ function questEvent(
 /** Into the net cafe from wherever `p` is, for its tables. */
 function toNetCafe(c: Parameters<typeof countVisit>[0], p: WorldPlayer): void {
   if (p.room === "basement") return;
-  enter(c, p, "basement");
+  enter(c, p, roomEntry("basement"));
   countVisit(c, p);
 }
 
-/** In through `room`'s entry, on their feet. */
-function enter(c: { vars: Vars }, p: WorldPlayer, room: RoomId): StepResult {
-  Object.assign(p, roomEntry(room), { state: "idle" });
+/** Straight to `to` (a room's entry, say), on their feet: a dance ends, and the rod is put away. */
+function enter(c: Sender & { vars: Vars }, p: WorldPlayer, to: Place): StepResult {
+  const stopped = [stopDance(p), stopFishing(p)].some(Boolean);
+  c.vars.fishing.delete(p.id);
+  Object.assign(p, to, { state: "idle" });
   syncPlayerRoom(c.vars, p);
   c.vars.dirty.add(p.id);
+  if (stopped) sendInfo(c, p, info(p, true));
   return correction(p);
 }
 
