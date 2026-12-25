@@ -57,7 +57,12 @@ export function merchColours(c: MerchCompany): MerchColours {
   };
 }
 
-export type MerchCompany = { id: number; name: string; brand: Brand | null; merch?: MerchDesign | null };
+export interface MerchCompany {
+  id: number;
+  name: string;
+  brand: Pick<Brand, "roof" | "plaque"> | null;
+  merch?: MerchDesign | null;
+}
 
 /**
  * A company the world doesn't have (it closed, or its list hasn't come yet): the pair its id picks, with
@@ -93,12 +98,9 @@ export function setMerchCompanies(list: readonly MerchCompany[]): void {
 /** Goes up whenever the companies change: for caches of anything wearing merch. */
 export const merchVersion = (): number => version;
 
+/** A company's merch colours, or the pair of one the world doesn't have (the 3D avatars dress from these too). */
 export const coloursOf = (companyId: number): MerchColours =>
   COMPANIES.get(companyId)?.colours ?? goneColours(companyId);
-
-/** A company's merch colours, if the world has that company (the 3D avatars dress from these too). */
-export const knownColours = (companyId: number): MerchColours | undefined =>
-  COMPANIES.get(companyId)?.colours;
 
 /** A key for caches: what the merch of `companyId` looks like right now. */
 export const merchKey = (companyId: number): string =>

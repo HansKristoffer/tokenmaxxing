@@ -14,10 +14,10 @@ import { RARITIES, RARITY_COLOR, type Rarity, rarityOf, TIER_COLOR } from "@toke
 import { ITEMS, type Item } from "@tokenmaxxing/core/shop.ts";
 import * as THREE from "three";
 import { LOOT_OUTFITS } from "../../art/loot.ts";
-import { goneCompany, knownColours, merchColours } from "../../art/merch.ts";
+import { coloursOf } from "../../art/merch.ts";
 import { HAIRS, OUTFITS, PANTS, SKINS } from "../../art/palette.ts";
 import { wardrobePalette } from "../../art/wardrobe.ts";
-import { type Model, tint } from "../kit/kit.ts";
+import type { Model } from "../kit/kit.ts";
 import { Avatar, type Gear, type Look } from "./avatar.ts";
 import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
 import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
@@ -166,17 +166,8 @@ export function outfitColours(i: number): { outfit: [string, string]; pants: str
 
 /** Company merch as the world has it (the colours, initials and print 2D wears), else a pair picked by the id. */
 export function merchFor(companyId: number): MerchLook {
-  const known = knownColours(companyId);
-  if (known)
-    return {
-      main: known.main,
-      shade: known.shade,
-      accent: known.accent,
-      initials: known.initials,
-      design: known.design?.rows ?? null,
-    };
-  const { main, accent, initials } = merchColours(goneCompany(companyId));
-  return { main, shade: tint(main, -0.25), accent, initials };
+  const { main, shade, accent, initials, design } = coloursOf(companyId);
+  return { main, shade, accent, initials, design: design?.rows ?? null };
 }
 
 /** What a 2D look is wearing, by name, for galleries and tooltips. */

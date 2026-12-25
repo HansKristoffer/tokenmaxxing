@@ -1,62 +1,20 @@
 /**
  * Company merch: a tee, a hoodie, a cap and a mug in a company's colours (its brand's roof and plaque, or a
- * pair picked by its id) with its initials, or the 8x6 print its people drew. Ports web/src/art/merch.ts:
- * `merchColours` is the same palette logic, `merchPrintTexture` the print and `merchProp` is the piece on its own
- * (the bag, the shop, the floor).
+ * pair picked by its id: `merchColours` in web/src/art/merch.ts) with its initials, or the print its people drew.
+ * `merchPrintTexture` is the print and `merchProp` the piece on its own (the bag, the shop, the floor).
  */
 import * as THREE from "three";
+import { type MerchCompany, merchColours } from "../../art/merch.ts";
 import { C } from "../../art/palette.ts";
-import { initialsOf, Pen } from "../../art/pixels.ts";
-import { canvasTexture, Model, tint } from "../kit/kit.ts";
-
-/** The company bits merch needs (`CompanyInfo` in core/src/world.ts). */
-export interface MerchCompany {
-  id: number;
-  name: string;
-  brand: { roof: string; plaque: string } | null;
-  merch?: { main: string; accent: string; rows: string[] } | null;
-}
-
-interface MerchColours {
-  main: string;
-  shade: string;
-  accent: string;
-  glow: string;
-  initials: string;
-  /** `.` bare, `a` accent, `w` white, `k` dark; 8 wide, 6 tall. */
-  design: string[] | null;
-}
-
-/** Companies without a brand get one of these, by id: [main, accent]. */
-const PAIRS: [string, string][] = [
-  ["#3a6fb8", "#f5d14a"],
-  ["#c4544b", "#fbf7ef"],
-  ["#3f8c50", "#f4efe4"],
-  ["#5b3fbf", "#3ddc84"],
-  ["#2c3142", "#f08a3c"],
-  ["#e0a15a", "#2b2433"],
-  ["#cf6690", "#fbf7ef"],
-  ["#1f2a24", "#3ddc84"],
-];
-
-function merchColours(c: MerchCompany): MerchColours {
-  const initials = initialsOf(c.name);
-  if (c.merch) {
-    const { main, accent, rows } = c.merch;
-    return { main, shade: tint(main, -0.25), accent, glow: tint(main, 0.6), initials, design: rows };
-  }
-  const [main, accent] = c.brand ? [c.brand.roof, c.brand.plaque] : PAIRS[c.id % PAIRS.length]!;
-  // A plaque the colour of the roof would leave the logo invisible.
-  const logo = accent.toLowerCase() === main.toLowerCase() ? C.white : accent;
-  return { main, shade: tint(main, -0.25), accent: logo, glow: tint(main, 0.6), initials, design: null };
-}
+import { Pen } from "../../art/pixels.ts";
+import { canvasTexture, Model } from "../kit/kit.ts";
 
 /** The print: the drawing where there is one, else the initials in the accent. Transparent around it. */
 function merchPrintTexture(c: MerchCompany): THREE.CanvasTexture {
   const m = merchColours(c);
   return canvasTexture(8, 6, (g) => {
     const p = new Pen(g);
-    if (m.design) p.grid(m.design, { a: m.accent, w: C.white, k: C.ink });
+    if (m.design) p.grid(m.design.rows, { a: m.accent, w: C.white, k: C.ink });
     else p.text(m.initials, Math.round(4 - (m.initials.length * 4 - 1) / 2), 0, m.accent);
   });
 }
