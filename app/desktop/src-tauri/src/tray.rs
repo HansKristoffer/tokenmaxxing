@@ -391,7 +391,6 @@ mod tests {
                 players: 4,
                 tokens: 412_000_000.0,
                 ends_at: 1_000_000.0,
-                until: 1_180_000.0,
             }),
             github: None,
             capy: None,
