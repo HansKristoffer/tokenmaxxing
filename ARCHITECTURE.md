@@ -22,16 +22,16 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 
 - `core/`: the rules client and server share, all pure: the maps (`maps.ts`), the world's rules and wire types
   (`world.ts`), the catalogue (`shop.ts` and the catalogs it gathers), coins and quests, the raid, games
-  (`games/`), holidays and festive themes, sky and seasons, and the sync engine (`sync/`, which runs the
-  `llm-usage-extraction` package plus GitHub PRs from `sources/github.ts`). `protocol.ts` is the app ↔ helper
-  protocol.
+  (`games/`), the shooter (`fps/`), holidays and festive themes, sky and seasons, and the sync engine (`sync/`,
+  which runs the `llm-usage-extraction` package plus GitHub PRs from `sources/github.ts` and Capy's usage from
+  `sources/capy.ts`). `protocol.ts` is the app ↔ helper protocol.
 - `server/src/`: `compiled.ts`, `start.ts`, `main.ts` and `game.ts` (serving), `proxy.ts` (the gateway), `headers.ts` (CSP), `config.ts`,
   `watchdog.ts` and `health.ts`, `validate.ts` (what clients may send), `pricing.ts`, `brand.ts` (websites to house
   colours), `feeds.ts` and one module per external feed. `actors/` holds the six actors, `kept.ts` and `shared.ts`
   (auth, SQL helpers, `serial`, `Memo`); `town/` holds what the `town` actor does, as plain functions over SQL.
 - `web/src/`: the game. `game/` (loop, input, the client's world state, the 2D renderer `render.ts`), `art/`
   (every 2D sprite, drawn in code), `render3d/` (the Three.js renderer), `hud/` (React panels), `games/` (each
-  mini-game's panel), `settings/` (graphics tiers), `net.ts` (connections), `store.ts` (the HUD's store).
+  mini-game's panel), `fps/` (the shooter), `admin/` (the `/admin` page), `settings/` (graphics tiers), `net.ts` (connections), `store.ts` (the HUD's store).
 - `app/helper/`: the sync helper (the app's sidecar) and the CLI for linked computers. `app/desktop/`: the Tauri app.
   `app/android/`: the Android companion (a WebView of `/play`).
 - `site/`: the marketing site (Astro, static). `scripts/qa/`, `scripts/perf/`: drive and measure the real game.
@@ -68,8 +68,6 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
   waits ~40 ms on a delayed ACK. It, `RIVETKIT_STORAGE_PATH` and `RIVET_LOG_LEVEL` are read by RivetKit's native
   side, which ignores `process.env` changes made at runtime: they must be real environment (the Dockerfile,
   `bun run dev`, the test and QA spawners set them).
-- `main.ts` refuses a volume that still holds a RivetKit 2 store nobody moved: RivetKit 3 would start an empty town
-  beside it.
 - `/health` asks `town` (the healthcheck means the actors run). `watchdog.ts` probes an actor on a timer and exits
   after repeated failures over a window, because a dead engine leaves this process up and Railway would never
   restart it. `/metrics` is RivetKit's Prometheus output for a bearer `ADMIN_TOKEN`, a 404 for anyone else.
@@ -239,8 +237,8 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   (`perf/atlas.ts`).
 - **Freezing** (`perf/freeze.ts`): a person or pet standing, sitting or asleep is merged in that pose; past the
   tier's crowd size, distant walkers are drawn frozen too.
-- **Shadows** on High and Ultra bake static casters once into a big map and draw moving ones into a small one each
-  frame; Medium draws a disc under each person instead.
+- **Shadows** on High and Ultra bake static casters once into a big map and draw moving ones into a small one every
+  `shadowEvery` frames; Medium draws a disc under each person instead.
 - **The full look** (High and Ultra; `setLook` in `engine/shade.ts`) is a patch on every toon material's prototype, so
   an asset never asks for it. Medium keeps three's own toon bands. What it adds:
   - **The light script** (`engine/lightscript.ts`): outdoors the sun, sky, ground and exposure come from a mood per hour

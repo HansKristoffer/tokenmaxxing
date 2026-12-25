@@ -33,10 +33,8 @@ the team, which is where Grok Bot rows show for those accounts, so
 `owningUser` is you, so teammates' usage is never counted. A row both reads return has the same
 message id and counts once. No public
 Cursor profile is required. Requests without a token breakdown are skipped. API failures retry on the
-next sync without advancing the checkpoint or falling back to text estimates. Existing estimates are
-replaced on world days with dashboard events; earlier days remain as previously synced.
-Grok Bot models on that dashboard are stored as Grok Bot, not Cursor. An older checkpoint re-reads
-history once so rows that used to be skipped are included.
+next sync without advancing the checkpoint or falling back to text estimates.
+Grok Bot models on that dashboard are stored as Grok Bot, not Cursor.
 
 Capy's key is read locally and sent only to `api.capy.ai`; it is never uploaded to Tokenmaxxing or saved in
 sync state (only a hash of it names its checkpoint). At most every `CAPY_EVERY_MS` (`core/src/sync/collect.ts`)
@@ -77,10 +75,8 @@ star counter on the square. Nothing about players is sent.
 
 **The statue of the #1 model.** Four times a day the server reads the top of
 [LMArena's published leaderboard](https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset) (its
-Hugging Face dataset, CC BY 4.0, no key) and puts the Text Arena's #1 on the plinth. It is the only one of the
-candidates that is official, public and machine-readable. lmarena.ai itself is behind Cloudflare, Artificial
-Analysis needs an API key, OpenRouter's rankings measure tokens spent rather than quality, and SWE-bench ranks
-agent systems. If a read fails, the last leader stays up, and the admin page can pin another model over it.
+Hugging Face dataset, CC BY 4.0, no key) and puts the Text Arena's #1 on the plinth. If a read
+fails, the last leader stays up, and the admin page can pin another model over it.
 Nothing about you is sent.
 
 **Requests in the Tavern.** Anyone can read a request you post there. The server can also forward a new one, with your
