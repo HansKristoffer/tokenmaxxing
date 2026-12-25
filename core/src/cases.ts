@@ -62,11 +62,6 @@ export const ALL_CASE_ITEMS: readonly Item[] = [
   ...SKIN_ITEMS,
 ];
 
-/**
- * The building where every case is sold (registered in `shoprooms.ts`).
- */
-export const CASE_SHOP_ID = "natmarked";
-
 /** Where a case is sold: Natmarked's shelves, the seasonal Julemarked's Nissens bod, or the crate in Arsenalet. */
 export type CaseShopId = "natmarked" | "julemarked" | "guns";
 

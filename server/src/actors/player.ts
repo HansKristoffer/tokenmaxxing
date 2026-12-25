@@ -45,6 +45,7 @@ import {
   callerOf,
   fromInside,
   INTERNAL_KEY,
+  limit,
   main,
   makeToken,
   requireInternal,
@@ -272,7 +273,7 @@ export const player = actor({
       ingests: new RateLimiter(INGESTS_PER_MIN, 60_000),
       agentReports: new RateLimiter(AGENT_REPORTS_PER_MIN, 60_000),
       phoneCodes: new RateLimiter(5, 60_000),
-      /** Guesses at a short phone code: 10 a minute against 40 bits and at most 5 live codes. */
+      /** Guesses at a short phone code: few a minute, against 40 bits and at most `MAX_LOGIN_CODES` live codes. */
       phoneRedeems: new RateLimiter(10, 60_000),
       battleUpdate: coalesceBattleUpdates(),
       /** Trophies keep to their own lock: working them out must never hold up a sync. */
@@ -335,12 +336,11 @@ export const player = actor({
     /** An explicitly requested phone sign-in, authorized by the app or an existing game session. */
     mintPhoneLoginCode: (c): { code: string; expiresAt: number } => {
       requireUser(callerOf(c));
-      if (!c.vars.phoneCodes.take("pair", Date.now()))
-        throw new UserError("Too many pairing codes. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.phoneCodes, "pair", "Too many pairing codes. Try again in a minute.");
       return loginCode(c.vars.state, true);
     },
 
-    /** Single use. Returns a 30-day browser session token. */
+    /** Single use. Returns a browser session token (`SESSION_MS`). */
     redeemLoginCode: (c, code: string): string => {
       const now = Date.now();
       // A desktop code is a token. Anything else may be a phone code, which has its own rate limit.
@@ -486,8 +486,7 @@ export const player = actor({
     agentsNow: (c, raw: unknown): Promise<void> => {
       const computer = requireComputer(callerOf(c));
       const now = Date.now();
-      if (!c.vars.agentReports.take(String(computer), now))
-        throw new UserError("Too many reports. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.agentReports, computer, "Too many reports. Try again in a minute.", now);
       const report = parseReport(raw, now);
       if (!report) throw new UserError("That isn't a report.", { code: "invalid_body" });
       return main(c.client()).world.agentsNow(c.vars.state.userId, computer, report);
@@ -498,8 +497,7 @@ export const player = actor({
       if (!Array.isArray(events) || events.length > MAX_EVENTS_PER_REQUEST)
         throw new UserError("Too many events.", { code: "invalid_body" });
       const now = Date.now();
-      if (!c.vars.ingests.take("sync", now))
-        throw new UserError("Syncing too often. Try again in a minute.", { code: "rate_limited" });
+      limit(c.vars.ingests, "sync", "Syncing too often. Try again in a minute.", now);
 
       // Malformed events are dropped here and counted as `skipped` in the response.
       const valid: TokenEvent[] = [];

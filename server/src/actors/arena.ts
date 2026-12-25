@@ -48,6 +48,7 @@ import {
   type Caller,
   type ConnParams,
   callerFrom,
+  limit,
   Memo,
   main,
   requireInternal,
@@ -241,8 +242,7 @@ export const arena = actor({
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const p = v.arena?.players.get(userId);
       if (!p || !v.arena) return null;
-      if (!v.changes.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(v.changes, userId, "Slow down a little.");
       const guns = loadoutOf(v.owned.get(userId) ?? new Set(), wishOf(rawWish));
       // Before the first shot of a life it is still the same life: change at once.
       const isFresh = Date.now() < p.shieldTill;
@@ -257,8 +257,7 @@ export const arena = actor({
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const p = v.arena?.players.get(userId);
       if (!p || !v.arena) return null;
-      if (!v.changes.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(v.changes, userId, "Slow down a little.");
       const skins = skinsOf(v.ownedSkins.get(userId) ?? new Set(), rawSkins);
       v.arena.introduce({ ...p.info, skins });
       return skins;
@@ -270,8 +269,7 @@ export const arena = actor({
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const p = v.arena?.players.get(userId);
       if (!p) throw new UserError("You are not in the fight.", { code: "gone" });
-      if (!v.changes.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(v.changes, userId, "Slow down a little.");
       const hatch = hatchOf(townMap(v.town.houses.map((h) => h.plot)));
       // Lying in the grass waiting to get up, you may as well shop.
       if (p.alive && !isAtHatch(p.fighter.body, hatch))
@@ -308,12 +306,6 @@ export const arena = actor({
       return v.arena ? welcome(v, v.arena) : null;
     },
 
-    unwatch: (c): void => {
-      const connId = c.conn.id;
-      const tab = c.vars.tabs.get(connId);
-      if (tab && tab.mode !== "play") c.vars.tabs.delete(connId);
-    },
-
     /**
      * Calls a Battle Royale: whoever is in the shooter when its time is up is in it. Only from inside, so whoever calls
      * one is there. False when there is one already.
@@ -323,8 +315,7 @@ export const arena = actor({
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const p = v.arena?.players.get(userId);
       if (!p || !v.arena) throw new UserError("Come and play first.", { code: "gone" });
-      if (!v.changes.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(v.changes, userId, "Slow down a little.");
       return v.arena.callRoyale(userId, Date.now());
     },
 
@@ -337,8 +328,7 @@ export const arena = actor({
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const fight = v.arena;
       if (!fight?.players.has(userId)) throw new UserError("Come and play first.", { code: "gone" });
-      if (!v.changes.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(v.changes, userId, "Slow down a little.");
       if (fight.breakout || fight.royale) return false;
       const wait = fight.breakoutRest(Date.now());
       if (wait > 0)

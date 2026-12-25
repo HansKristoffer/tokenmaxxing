@@ -111,8 +111,8 @@ const INVITES_PER_MIN = 10;
 const stuckAfter = (game: GameId) => (GAMES[game]?.holdPlayers === false ? 25 * HOUR_MS : 30 * 60_000);
 /**
  * A held game whose match hasn't moved on in this long has stopped (an engine hiccup can leave its
- * match dead), and is called off the same way. Nobody moving, the rules still move it on within a
- * minute: a pick is 15 s, a turn 30 s, a Hype Cycle round at most 47 s plus 6 s between rounds.
+ * match dead), and is called off the same way. Nobody moving, the rules still move it on well
+ * within this.
  */
 const QUIET_MS = 3 * 60_000;
 const stopped = (live: Live, now: number) =>
@@ -597,7 +597,7 @@ async function startMatch(c: ArcadeCtx, table: Table): Promise<void> {
   // Where the players stand in `world` does not decide the match, so a failed gather does not stop it.
   await main(client)
     .world.gather(table.id, table.game, table.seated, game.holdPlayers !== false)
-    .catch(() => {});
+    .catch((err) => console.warn(`[arcade] ${table.id} gather: ${String(err)}`));
 }
 
 /**

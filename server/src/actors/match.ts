@@ -24,6 +24,7 @@ import {
   callerOf,
   fromInside,
   internal,
+  limit,
   main,
   requireInternal,
   requireUser,
@@ -53,7 +54,7 @@ interface MatchState extends MatchInput {
   forfeited: number[];
   /** `arcade` has settled it (retried until it has). */
   reported?: boolean;
-  /** The match's own chat, newest last (missing on matches from before it had one). */
+  /** The match's own chat, newest last (missing on matches started before `onCreate` set it: the fallbacks can go a deploy later). */
   chat?: MatchChatLine[];
 }
 
@@ -89,6 +90,7 @@ export const match = actor({
       seen: Object.fromEntries(input.players.map((p) => [p.userId, now])),
       bets: {},
       forfeited: [],
+      chat: [],
     };
     await Kept.create(c.db, first);
   },
@@ -171,8 +173,7 @@ export const match = actor({
       const userId = requireUser(callerOf(c));
       const text = parseChatText(rawText);
       if (!text) return;
-      if (!c.vars.chat.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(c.vars.chat, userId, "Slow down a little.");
 
       // A player's name is on the match; anyone else watching is named by `town`.
       const name =
@@ -409,7 +410,10 @@ async function apply(c: MatchCtx, next: unknown, before: unknown): Promise<void>
   await reportStatus(c, s);
 
   // `arcade` calls off a held game that stops moving on.
-  if (def.holdPlayers !== false) await arcade.moved(c.vars.state.id).catch(() => {});
+  if (def.holdPlayers !== false)
+    await arcade
+      .moved(c.vars.state.id)
+      .catch((err) => console.warn(`[match] ${c.vars.state.id} moved: ${String(err)}`));
   const out = def.outcome(next);
   if (out) await finish(c, out);
 }
