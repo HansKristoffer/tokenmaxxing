@@ -110,7 +110,11 @@ test("the theme's NPC calls out in 3D to anyone near, and only to them", () => {
   const layer = new FestiveNpc3d(layerAt((x, y) => [x, y]));
   standAt(npc.x + 1, npc.y);
   layer.update(frameAt(0));
-  const calls = () => layer.signs().map((s) => s.text);
+  const calls = () =>
+    layer
+      .signs()
+      .filter((s) => s.key === "festive-npc-call")
+      .map((s) => s.text);
   expect(npc.lines).toContain(calls()[0]!);
   standAt(npc.x + 9, npc.y);
   expect(calls()).toEqual([]);
