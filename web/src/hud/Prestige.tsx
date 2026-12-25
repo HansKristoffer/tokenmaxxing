@@ -1,5 +1,5 @@
-import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { RUN_LEVEL_COINS, RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
+import { NO_PRESTIGE, type PrestigeBadge, runCoinsPaid } from "@tokenmaxxing/core/prestige-run.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { prestigeState, takePrestige } from "../net.ts";
@@ -119,13 +119,13 @@ export function PrestigePanel() {
         </ul>
         <h3>Coins</h3>
         <p className="small">
-          🪙 10 a level, and{" "}
+          🪙 {RUN_LEVEL_COINS} a level, and{" "}
           <strong>
             {coinSchedule()
               .map((c) => `${c.coins} at ${c.level}`)
               .join(" · ")}
           </strong>
-          : 2,200 a run.
+          : {runCoinsPaid(RUN_LEVELS).toLocaleString()} a run.
         </p>
         <div className="prestige-keep">
           <section>
@@ -168,9 +168,12 @@ const useMine = (): { badge: PrestigeBadge; level: number } => {
 
 /** Run level, coin and unlock toasts as my run climbs. */
 export function usePrestigeNews(): void {
+  const signedIn = useHud((s) => s.me !== null);
   const { rank, runLevel } = useMine().badge;
   const prev = useRef<PrestigeBadge | null>(null);
   useEffect(() => {
+    // Without me yet, the badge is only the empty one.
+    if (!signedIn) return;
     const before = prev.current;
     prev.current = { rank, runLevel };
     // The first badge after load is where I started, not news.
@@ -187,7 +190,7 @@ export function usePrestigeNews(): void {
         "prestige",
         toasts.map((t) => t.text),
       );
-  }, [rank, runLevel]);
+  }, [signedIn, rank, runLevel]);
 }
 
 /** The one-time callout at the cap: prestige is open. */
