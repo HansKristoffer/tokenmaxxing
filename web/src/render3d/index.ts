@@ -27,7 +27,6 @@ import { SEE } from "./engine/seethrough.ts";
 import { Eyes3D, offsetOf } from "./fps/eyes3d.ts";
 import { Drops } from "./furniture/drops.ts";
 import { Placer } from "./furniture/placer.ts";
-import { setGeometryDetail } from "./kit/kit.ts";
 import { Entities } from "./people/entities.ts";
 import { keyDirection } from "./people/motion.ts";
 import { applyGraphics } from "./perf/tiers.ts";
@@ -113,7 +112,7 @@ const REVEAL_MAX_MS = 1500;
  * camera following you. The state is the 2D game's (`world`): this only draws it, and turns clicks into the
  * same tiles the 2D game's input already knows what to do with.
  */
-class Renderer3D implements Renderer {
+export class Renderer3D implements Renderer {
   readonly kind = "3d";
   private readonly canvas = document.createElement("canvas");
   private readonly pipe: Pipeline;
@@ -427,6 +426,7 @@ class Renderer3D implements Renderer {
   }
 
   /** Builds the town for `key` in place of the one kept. */
+    if (this.warming?.stage === this.town?.stage) this.warming = null;
   private newTown(key: string): RoomStage {
     const stage = new RoomStage(buildRoom("town", { ...this.ctx(), map: mapOf("town") }), this.hooks);
     this.forgetTown();
@@ -489,6 +489,7 @@ class Renderer3D implements Renderer {
   }
 
   /**
+    if (this.warming?.stage === this.ahead?.stage) this.warming = null;
    * In a quiet moment after arriving, builds the room one door away that is worth it (the town, the Tavern) and
    * starts its shaders compiling in parallel with the page, so taking the door doesn't build and compile on the
    * frame it opens. One step a frame, once per room.
@@ -842,7 +843,6 @@ class Renderer3D implements Renderer {
     if (detail !== this.detail) {
       const changed = this.detail !== null;
       this.detail = detail;
-      setGeometryDetail(detail);
       if (changed) {
         this.forgetTown();
         this.key = "";
@@ -850,6 +850,9 @@ class Renderer3D implements Renderer {
     }
     this.stage?.applySettings(s);
     this.town?.stage.applySettings(s);
+        this.dropAhead();
+        dropWarmedShops();
+        this.warmed = "";
   }
 
   // MARK: Shops

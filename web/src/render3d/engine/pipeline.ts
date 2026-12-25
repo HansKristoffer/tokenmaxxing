@@ -345,13 +345,21 @@ interface ActorCache {
 }
 
 /** Walking the scene is not free, so the actors are collected again only after something was added, and at most every 20 frames. */
-function refreshActors(cache: ActorCache, scene: THREE.Scene, frameNo: number): void {
-  if (cache.epoch === sceneEpoch() || frameNo - cache.at <= 20) return;
+function refreshActors(cache: ActorCache, scene: THREE.Scene, drawn: number): void {
+  if (cache.epoch === sceneEpoch() || drawn - cache.at <= 20) return;
   cache.epoch = sceneEpoch();
-  cache.at = frameNo;
+  cache.at = drawn;
   cache.actors.length = 0;
   scene.traverseVisible((o) => {
     if (o.userData.actor) cache.actors.push(o);
+  });
+}
+
+/** Every material in the scene compiles again: something its programs bake in has changed. */
+function recompile(scene: THREE.Scene): void {
+  scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true;
   });
 }
 
@@ -423,7 +431,10 @@ export class Pipeline {
   private readonly lights = new WeakMap<THREE.Scene, SceneLights>();
   private mode: BakeMode | null = null;
   private lastScene: THREE.Scene | null = null;
+  /** Frames since this scene came on. */
   private frameNo = 0;
+  /** Frames drawn in all, whatever the scene: what is kept for a scene between visits is stamped with this. */
+  private drawn = 0;
   private sized = "";
   private shadowsWere: boolean | null = null;
   private readonly steady = new Steady();
@@ -649,7 +660,7 @@ export class Pipeline {
       this.blobSets.set(scene, b);
     }
     b.mesh.visible = true;
-    refreshActors(b, scene, this.frameNo);
+    refreshActors(b, scene, this.drawn);
 
     let n = 0;
     const m = b.mesh;
@@ -692,10 +703,7 @@ export class Pipeline {
       // Programs bake in whether shadows are on: they recompile once when it flips.
       this.shadowsWere = on;
       r.shadowMap.enabled = size > 0;
-      scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-        for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true;
-      });
+      recompile(scene);
     }
     if (sun) {
       sun.castShadow = size > 0;
@@ -854,8 +862,8 @@ export class Pipeline {
       plan.fixed = true;
       this.last.staticBakes++;
     }
-    if (plan.fixed || this.frameNo >= st.nextLive || !dyn.shadow.map) {
-      st.nextLive = this.frameNo + Math.max(1, every);
+    if (plan.fixed || this.drawn >= st.nextLive || !dyn.shadow.map) {
+      st.nextLive = this.drawn + Math.max(1, every);
       plan.live = true;
     }
     this.plan = plan.fixed || plan.live ? plan : null;
@@ -1143,6 +1151,9 @@ export class Pipeline {
   }
 
   render(scene: THREE.Scene, camera: Lens, w: number, h: number, detailView?: number): void {
+    // A preview draws between the world's frames: what the world's camera sees stays what the world animates by.
+    const isPreview = !scene.userData.room;
+    const { sees, pxPerUnit } = view;
     // World matrices once per frame: the shadow passes run before the renderer's own update would, and need them fresh.
     camera.layers.enable(STATIC_LAYER);
     this.look(scene, camera, w, h);
@@ -1153,6 +1164,7 @@ export class Pipeline {
       this.draw(scene, camera, w, h, detailView ? h / detailView : view.pxPerUnit);
     } finally {
       scene.matrixWorldAutoUpdate = auto;
+      if (isPreview) Object.assign(view, { sees, pxPerUnit });
     }
   }
 
@@ -1171,7 +1183,7 @@ export class Pipeline {
       c = { epoch: -1, at: -99, actors: [] };
       this.crowds.set(scene, c);
     }
-    refreshActors(c, scene, this.frameNo);
+    refreshActors(c, scene, this.drawn);
 
     const budget = this.voxelOptions().crowd;
     if (c.actors.length <= budget) {
@@ -1227,6 +1239,7 @@ export class Pipeline {
     } else view.pxPerUnit = w / ((camera.right - camera.left) / camera.zoom);
     view.sees = this.seesFn;
     this.rankActors(scene);
+    if (!scene.userData.room) return;
     // Frozen copies of people who left every scene are freed now and then.
     watchAll();
     if (++view.frame % 300 === 0) sweep();
@@ -1255,16 +1268,12 @@ export class Pipeline {
 
   private draw(scene: THREE.Scene, camera: Lens, w: number, h: number, detailPx: number): void {
     const r = this.renderer;
+    this.drawn++;
     this.frameNo++;
     if (scene !== this.lastScene) this.frameNo = 0;
     this.lastScene = scene;
     setSmoothBands(this.style === "voxel");
-    if (setLook(this.style === "voxel")) {
-      scene.traverse((o) => {
-        const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-        for (const x of Array.isArray(m) ? m : m ? [m] : []) x.needsUpdate = true;
-      });
-    }
+    if (setLook(this.style === "voxel")) recompile(scene);
     const mode: BakeMode = this.style === "voxel" ? "block" : "smooth";
     if (mode !== this.mode) {
       this.mode = mode;
