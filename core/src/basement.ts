@@ -32,8 +32,7 @@ export function pokerTable(map: GameMap = MAPS.basement): TableSpot | null {
 }
 
 /**
- * The chairs round the table, clockwise from the top left: seat `i` of the engine (`poker.ts`) is `[i]`. Read
- * off the map, so the server, the 2D room and the 3D one agree on where everyone sits.
+ * The chairs round the table, clockwise from the top left: seat `i` of the engine (`poker.ts`) is `[i]`.
  */
 export function pokerChairs(map: GameMap = MAPS.basement): ChairSpot[] {
   const table = pokerTable(map);

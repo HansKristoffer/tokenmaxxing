@@ -284,7 +284,7 @@ export const TROPHIES: readonly TrophyDef[] = [
     how: "Tokens on all seven days, Monday to Sunday",
     earned: (f) => perfectWeek(f.days),
   },
-  // The crazy ones: the shelf holds 42 (`SHELF_SLOTS`), six to a shelf of seven.
+  // The crazy ones: the shelf holds `SHELF_SLOTS`.
   {
     id: "streak30",
     name: "Habit Formed",

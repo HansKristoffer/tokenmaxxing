@@ -1,6 +1,6 @@
 /**
- * The four shops as the world sees them: one registry over the shops' own specs (`furniture.ts`, `clothes.ts`,
- * `barber.ts`, `pets.ts`), with every interior normalised to the same shape. Display tiles come out room-local
+ * The shops as the world sees them: one registry over the shops' own specs, with every interior normalised
+ * to the same shape. Display tiles come out room-local
  * (the furniture shop writes them in world-grid tiles, with the `[1, 2]` inset; the others in the room's own),
  * and the room's blocked tiles become a `GameMap` (`W` is wall, `H` a prop, `c` a seat, `x` the door) so the
  * world's walking, seats and portals all work in them.

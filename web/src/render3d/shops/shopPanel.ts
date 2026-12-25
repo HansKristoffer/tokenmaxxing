@@ -1,5 +1,5 @@
 /**
- * The shared buy panel of the four shops: a card with a big rotating 3D preview of the item, its name, rarity,
+ * The shared buy panel of the shops: a card with a big rotating 3D preview of the item, its name, rarity,
  * price or lock, a Buy button that pays from the player's or the company's coins, and then the item's own actions
  * (`shopActions.ts`). Also the confirm toast. Folds down to its header like the other menus.
  */

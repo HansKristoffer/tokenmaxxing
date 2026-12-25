@@ -1,7 +1,7 @@
 /**
  * The launch stand: when a new model ships, a stand pops up at the square's left edge. Walk past
  * its front and the presenter hands you a pamphlet with the news. It runs on days' editions: news that
- * breaks before 16:00 is today's, after it is tomorrow's, and an edition's stand packs up at 18:00 on
+ * breaks before `SOFT_CUT` is today's, after it is tomorrow's, and an edition's stand packs up at `STAND_CLOSES` on
  * its day (Copenhagen). The cutoffs are the clock's, so every client agrees without the server keeping any.
  * What's launched comes from OpenRouter's public model list (`OPENROUTER_MODELS`, free, no key): `world`
  * reads it every few minutes (server/src/launch.ts) and tells everyone; when it was listed is when
@@ -235,9 +235,9 @@ function nextClock(at: number, minutes: number): number {
 }
 
 /**
- * When the stand for a launch at `at` packs up: 18:00 on its edition's day. News before 16:00 is today's
- * (up to 18:00 today); news from 16:00 on is tomorrow's, so it stays until 18:00 tomorrow, even when it
- * broke at 17:00 with today's stand still up for another hour.
+ * When the stand for a launch at `at` packs up: `STAND_CLOSES` on its edition's day. News before `SOFT_CUT`
+ * is today's; news from then on is tomorrow's, so it stays until tomorrow's closing, even when it broke with
+ * today's stand still up.
  */
 export function standCloses(at: number): number {
   const first = nextClock(at, STAND_CLOSES);
@@ -247,7 +247,7 @@ export function standCloses(at: number): number {
 }
 
 /**
- * Every launch whose stand is up at `now`, newest first. Between 16:00 and 18:00 that can be two editions:
+ * Every launch whose stand is up at `now`, newest first. From `SOFT_CUT` to `STAND_CLOSES` that can be two editions:
  * today's news with its last hour left, and tomorrow's, which has just begun.
  */
 export function activeLaunches(now: number, list: readonly Launch[]): Launch[] {

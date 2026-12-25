@@ -1,5 +1,5 @@
 /**
- * What an item in any of the four shops means to the player: how it is gated (level, boss drop, price),
+ * What an item in any of the shops means to the player: how it is gated (level, boss drop, price),
  * whether they have it, and what they can do with it (place it, apply it, try it on, wear it, adopt it).
  * The buy panel (`shopPanel.ts`) shows this; `PanelHooks` is what it needs of the world.
  */

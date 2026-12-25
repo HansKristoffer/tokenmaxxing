@@ -25,12 +25,6 @@ export type Source = (typeof SOURCES)[number];
 /**
  * Cursor dashboard models that belong to Grok Bot, not the Cursor IDE.
  * Matched rows are stored as `grok_bot` with the dashboard's own token counts.
- *
- * The Grok Bot macOS app's `weekly-usage.cache` is plan percent only
- * (`percentUsed`, reset time, plan label). It is not a token ledger and is never
- * read. llm-usage-extraction reads these rows from the Cursor dashboard, including
- * the user's own usage billed to a Cursor team they belong to. Grok Bot stays at 0
- * until those rows exist.
  */
 export function isGrokBotModel(model: string): boolean {
   return model === "grok-bot" || model.startsWith("grok-bot-");

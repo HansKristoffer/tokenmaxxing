@@ -1,6 +1,6 @@
 /**
  * The windmill by the Tavern: its sails turn as fast as the wind over Aarhus blows (the `Weather` the server
- * fetches every 15 minutes, `server/src/weather.ts`), and its cap winds them round to face where the wind comes
+ * fetches, `server/src/weather.ts`), and its cap winds them round to face where the wind comes
  * from. The server keeps nothing for it: each client eases its own mill towards what the weather says, so a
  * change of wind spins the sails up or down and turns the cap, rather than jumping.
  */

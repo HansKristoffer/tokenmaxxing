@@ -16,10 +16,7 @@ import { type HomePiece, homePiece } from "./home.ts";
 import type { Rarity } from "./rarity.ts";
 import type { Item } from "./shop.ts";
 
-/**
- * Look indices from here up, in a case slot, are case items. The merchant's editions sit below (100) and the
- * holiday costumes (200).
- */
+/** Look indices from here up, in a case slot, are case items (every range is listed at `itemAt` in `shop.ts`). */
 export const CASE_BASE = 300;
 
 export type CaseSlot = "outfit" | "glasses" | "hat" | "held" | "back" | "pet" | "aura";
@@ -101,9 +98,9 @@ export const CASE_ITEMS = caseItems(CASE_BASE, [
   // Epic
   ["back", 2, "Neon rain", "epic", "A cloud of neon drizzle follows you down the street."],
   ["pet", 4, "Kitsune", "epic", "Nine tails, each lit by its own paper lantern."],
-  // Legendary
   ["outfit", 5, "Festival parade", "epic", "The whole parade, on one person, with the lanterns lit."],
   ["pet", 5, "Tengu", "epic", "A mountain spirit that rides your shoulder and judges the noodles."],
+  // Legendary
   ["aura", 0, "Lantern Sky", "legendary", "Paper lanterns drift round you in a slow, glowing ring."],
   ["aura", 1, "Sakura Storm", "legendary", "Pink petals swirl up around you, then settle."],
   ["aura", 2, "Firefly Swarm", "legendary", "A summer night's worth of fireflies, blinking along with you."],

@@ -48,7 +48,6 @@ export interface Dance {
   aura?: string;
 }
 
-// A heavy day earns ~30 coins: a common dance is a few days, a legendary one a couple of months.
 // A catalog reads best one to a line.
 // prettier-ignore
 export const DANCES: readonly Dance[] = [

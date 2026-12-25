@@ -20,22 +20,17 @@ export const HOUR_MS = 3_600_000;
 const QUARTER_MS = 15 * 60_000;
 
 /**
- * At or under this many grams of CO₂ per kWh, an hour is green. Picked from DK1's 5-minute `CO2Emis`
- * readings over Sep–Oct 2026 (1,440 hourly means): the median hour is 97 g, the windiest tenth under
- * 46 g, the calmest tenth over 173 g. At 75 g about a third of hours are green (35%) and a typical day has
- * 7 of them, in runs that follow the wind; about one day in six has none. A fixed number, not one relative
- * to the day, because green hours pay: an hour has to be green or not as it starts, for the banner and
- * the coins to agree, and a day's own spread isn't known until it's over.
+ * At or under this many grams of CO₂ per kWh, an hour is green: about a third of DK1's hours over
+ * Sep–Oct 2026. A fixed number, not one relative to the day, because green hours pay: an hour has to be green or not
+ * as it starts, for the banner and the coins to agree, and a day's own spread isn't known until it's over.
  */
 export const GREEN_CO2 = 75;
 
 /**
  * Power is expensive in a quarter hour priced at the day's 75th percentile or above (its dearest
  * quarter), and at least this many kroner per kWh. Relative to the day, since unlike CO₂ the whole day's
- * day-ahead prices are known the afternoon before, and they swing a lot from season to season (Sep–Oct
- * 2026: the 5th percentile 0.02 kr, the median 1.13 kr, the 95th 1.87 kr). The floor keeps a cheap, windy
- * day from dimming anything: with it about 23% of quarters are expensive, almost all of them in the
- * morning (06–09) and evening (17–22) peaks, when the lamps are lit.
+ * day-ahead prices are known the afternoon before, and they swing a lot from season to season. The floor keeps
+ * a cheap, windy day from dimming anything.
  */
 export const EXPENSIVE_DKK = 1;
 
@@ -218,8 +213,7 @@ export function presetGrid(name: string, at: number): Grid | null {
 
 /**
  * What a day's green-hour tokens pay on top: a quarter of what they'd pay as a day of their own
- * (`coinsForTokens`), so 100M green tokens pay 2, 600M pay 6, 1.5B pay 9. Not part of the streak, nor
- * matched into the company wallet (like quests).
+ * on the old curve (`legacyTokenCoins`). Not part of the streak, nor matched into the company wallet (like quests).
  */
 export const greenCoins = (tokens: number): number => Math.floor(legacyTokenCoins(tokens) / 4);
 

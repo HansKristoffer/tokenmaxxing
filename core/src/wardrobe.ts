@@ -16,7 +16,6 @@ interface Entry extends Wearable {
   index: number;
 }
 
-// Prices: a heavy day earns ~30 coins, so a common is a few days, an epic a month.
 // A catalog reads best one to a line.
 // prettier-ignore
 const ENTRIES: readonly Entry[] = [

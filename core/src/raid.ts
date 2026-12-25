@@ -149,8 +149,8 @@ export const hpFor = (lastWeekDamage: number): number =>
 export const rungHp = (base: number, rung: number): number => Math.round(base * HP_GROWTH ** (rung - 1));
 
 /**
- * What each raider gets when the boss on `rung` falls on a level `level` ladder: 40, 100, 200, 300, 400,
- * and 10% more each level. `week` is the raid week it falls in: before `RAID_REWARDS_FROM` the old payout.
+ * What each raider gets when the boss on `rung` falls on a level `level` ladder: its `RAID_REWARDS`,
+ * times `REWARD_GROWTH` a level. `week` is the raid week it falls in: before `RAID_REWARDS_FROM` the old payout.
  * Without one, today's.
  */
 export function rewardFor(rung: number, level = 1, week?: string): number {

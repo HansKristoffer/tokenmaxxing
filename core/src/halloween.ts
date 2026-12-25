@@ -1,6 +1,6 @@
 /**
  * Halloween in town: for the week up to 31 October and the day after, a jack-o'-lantern sits on every
- * doorstep (the Tavern's, each shop's and each company's) and a few in a patch on the lawn by the pond. They
+ * doorstep (the Tavern's, each shop's and each company's) and a few in a patch among the graveyard's stones. They
  * light up after dark with the street lamps. All from the clock (`holidays.ts`) and the map, so the server
  * keeps nothing. They are scenery on the grass beside the paths: nothing blocks on them. The costume hat is in
  * `costumes.ts`.
