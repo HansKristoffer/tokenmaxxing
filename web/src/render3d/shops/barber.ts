@@ -8,6 +8,7 @@
  * The catalogue is `data/barber.ts`. `restyle(look, change)` is the hook the buy panel uses to apply a
  * purchase to a saved 2D `Look`.
  */
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { LOOK_OPTIONS, type Look } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { C, HAIRS, SKINS } from "../../art/palette.ts";
@@ -60,8 +61,9 @@ import {
 import {
   type BarberRow,
   FACE_ROWS,
-  FACIAL_HAIR_IDS,
+  FACIAL_HAIR_ROWS,
   HAIR_ROWS,
+  PLAIN_FACE_ROWS,
   SKIN_ROWS,
   STYLE_ROWS,
 } from "./data/barber.ts";
@@ -101,9 +103,7 @@ const group = (row: BarberRow): string => {
   if (row.slot === "style") return "Hairstyles";
   if (row.slot === "hair") return "Hair colour";
   if (row.slot === "skin") return "Skin tone";
-
-  const isFacialHair = (FACIAL_HAIR_IDS as readonly string[]).includes(row.id);
-  return isFacialHair ? "Facial hair" : "Face";
+  return FACIAL_HAIR_ROWS.includes(row) ? "Facial hair" : "Face";
 };
 
 const previewOf = (row: BarberRow): (() => Model) => {
@@ -571,12 +571,9 @@ function faceRack(): Model {
   m.add(unit);
 
   const wall = m.part([0, 0, -0.5]);
-  header(m, "FACES", "glasses, masks & goggles, new for every day", 3.0, 0.04, -0.5 + depth + 0.03);
+  header(m, "FACES", `try them on here, buy at ${SHOPS.clothes.name}`, 3.0, 0.04, -0.5 + depth + 0.03);
 
-  const plainFaces = FACE_ROWS.filter(
-    (faceRow) => !(FACIAL_HAIR_IDS as readonly string[]).includes(faceRow.id),
-  );
-  plainFaces.forEach((row, index) => {
+  PLAIN_FACE_ROWS.forEach((row, index) => {
     const tier = Math.floor(index / 6);
     const column = index % 6;
     const x = -2.5 + column;
@@ -615,9 +612,7 @@ function beardBar(): Model {
     -0.5 + depth + 0.03,
     "#3a2a1c",
   );
-  const [moustache, beard] = FACE_ROWS.filter((faceRow) =>
-    (FACIAL_HAIR_IDS as readonly string[]).includes(faceRow.id),
-  ) as [BarberRow, BarberRow];
+  const [moustache, beard] = FACIAL_HAIR_ROWS as [BarberRow, BarberRow];
 
   // The shaving kit between the moustaches: a mug with its brush, a bar of soap, an open razor.
   const shelfY = tiers[0]!;
@@ -732,6 +727,17 @@ function counter(): Model {
   return m;
 }
 
+/** The face things chalked up on the menu. */
+const MENU_FACES = [
+  "glasses.6",
+  "glasses.14",
+  "glasses.1",
+  "glasses.2",
+  "glasses.3",
+  "glasses.18",
+  "glasses.19",
+];
+
 function priceBoard(): Model {
   const m = new Model();
   const plate = panel(
@@ -755,15 +761,12 @@ function priceBoard(): Model {
         ["Hairstyle", "free"],
         ["Hair colour", "free"],
         ["Skin tone", "free"],
-        ["Hygge moustache", "100"],
-        ["Viking beard", "380"],
-        ["Nerd specs", "60"],
-        ["Shades", "100"],
-        ["Heart glasses", "150"],
-        ["Bot mask", "950"],
-        ["Laser eyes", "1800"],
-      ] as const;
-      menu.forEach(([label, price], index) => {
+        ...MENU_FACES.map((id) => {
+          const row = FACE_ROWS.find((face) => face.id === id)!;
+          return [row.name, String(row.price)];
+        }),
+      ];
+      menu.forEach(([label = "", price = ""], index) => {
         ctx.textAlign = "left";
         ctx.fillText(label, 12, 56 + index * 17);
         ctx.textAlign = "right";
@@ -812,14 +815,8 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
   };
   for (const [index, row] of STYLE_ROWS.entries()) show(row, [1 + index, 1]);
   for (const [index, row] of HAIR_ROWS.entries()) show(row, [6 + Math.round((index * 3) / 5), 1]);
-  const plainFaces = FACE_ROWS.filter((row) => !(FACIAL_HAIR_IDS as readonly string[]).includes(row.id));
-  for (const [index, row] of plainFaces.entries()) show(row, [10 + (index % 6), 1]);
-  for (const [index, id] of FACIAL_HAIR_IDS.entries()) {
-    show(
-      FACE_ROWS.find((row) => row.id === id)!,
-      [16 + index, 1],
-    );
-  }
+  for (const [index, row] of PLAIN_FACE_ROWS.entries()) show(row, [10 + (index % 6), 1]);
+  for (const [index, row] of FACIAL_HAIR_ROWS.entries()) show(row, [16 + index, 1]);
   for (const [index, row] of SKIN_ROWS.entries()) show(row, [18 + (index % 2), 1]);
 
   // West wall: three mirror stations, a chair each, the shampoo sinks and the towel warmer.

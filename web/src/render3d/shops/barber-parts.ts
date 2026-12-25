@@ -388,7 +388,7 @@ function scissors(m: Model, at: [number, number, number], rot = 0): void {
   bladeB.rotation.y = -0.14;
 
   for (const z of [-0.025, 0.025]) {
-    m.ball(0.02, "#e25d5d", [at[0] - 0.1, at[1] + 0.01, at[2] + z], [1, 0.4, 1], 8);
+    pair.ball(0.02, "#e25d5d", [-0.1, 0.01, z], [1, 0.4, 1], 8);
   }
 }
 
