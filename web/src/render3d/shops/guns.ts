@@ -415,7 +415,6 @@ const NO_ITEMS: ShopItem[] = [];
 
 export const SHOP_GUNS: ShopSpec = {
   id: "guns",
-  name: "Arsenalet",
   sign: "ARSENALET",
   items: NO_ITEMS,
   exterior,

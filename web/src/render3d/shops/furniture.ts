@@ -52,7 +52,6 @@ export interface ShopItem {
 
 export interface ShopSpec {
   id: "furniture" | "clothes" | "barber" | "pets" | "natmarked" | "market" | "guns";
-  name: string;
   sign: string;
   items: ShopItem[];
   /** The storefront for the town: about 5x4 tiles, a door on its south face. Built facing +z. */
@@ -525,7 +524,6 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
 export const SHOP_FURNITURE: ShopSpec = {
   id: "furniture",
-  name: "Møbelhuset",
   sign: "MØBELHUSET",
   items: ITEMS,
   exterior: furnitureStorefront,

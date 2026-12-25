@@ -7,7 +7,7 @@
  */
 
 import { GameMap } from "@tokenmaxxing/core/maps.ts";
-import { SHOP_ROOM } from "@tokenmaxxing/core/shoprooms.ts";
+import { SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
 import { disposeObject } from "../engine/dispose.ts";
 import { type Model, type Tick, ticks, withTicks } from "../kit/kit.ts";
@@ -210,7 +210,7 @@ export function shopRoom(id: ShopId): ShopRoom {
     shopkeeper: built.shopkeeper,
     counter: local(built.counter),
     door,
-    map: new GameMap(SHOP_ROOM[id], spec.name, rows),
+    map: new GameMap(SHOP_ROOM[id], SHOPS[id].name, rows),
     extra: built,
   };
   cache.set(id, shop);

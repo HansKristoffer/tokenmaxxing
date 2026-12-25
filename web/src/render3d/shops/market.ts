@@ -580,7 +580,6 @@ const NO_ITEMS: ShopItem[] = [];
 
 export const SHOP_MARKET: ShopSpec = {
   id: "market",
-  name: "Torvehallen",
   sign: "TORVEHALLEN",
   items: NO_ITEMS,
   exterior,

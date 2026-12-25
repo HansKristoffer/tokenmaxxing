@@ -807,7 +807,6 @@ const NO_ITEMS: ShopItem[] = [];
 
 export const SHOP_NATMARKED: ShopSpec = {
   id: "natmarked",
-  name: "Natmarked",
   sign: "NATMARKED",
   items: NO_ITEMS,
   exterior,

@@ -3,10 +3,10 @@
  * price or lock, a Buy button that pays from the player's or the company's coins, and then the item's own actions
  * (`shopActions.ts`). Also the confirm toast. Folds down to its header like the other menus.
  */
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import * as THREE from "three";
 import { Pipeline } from "../engine/pipeline.ts";
 import type { ShopId, ShopItem } from "./catalog.ts";
-import { SHOP_SPECS } from "./catalog.ts";
 import type { ShopBackend } from "./gameBackend.ts";
 import { failOf, type Outcome } from "./purchase.ts";
 import { actionsOf, type ItemInfo, infoOf, type PanelHooks, RARITY_COLOUR } from "./shopActions.ts";
@@ -163,7 +163,7 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
     const { shop, item } = current;
     const info: ItemInfo = infoOf(shop, item, backend);
 
-    $(".t").textContent = SHOP_SPECS[shop].name;
+    $(".t").textContent = SHOPS[shop].name;
     $(".n").textContent = item.name;
     const rar = $<HTMLElement>(".r");
     rar.hidden = !info.rarity;

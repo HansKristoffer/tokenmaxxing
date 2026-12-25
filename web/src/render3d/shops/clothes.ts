@@ -28,7 +28,6 @@ export type { ShopItem } from "./clothes-items.ts";
 
 export interface ShopSpec {
   id: "furniture" | "clothes" | "barber" | "pets";
-  name: string;
   sign: string;
   items: ShopItem[];
   exterior: () => Model;
@@ -676,7 +675,6 @@ const clothesItems: ShopItem[] = [
 
 export const SHOP_CLOTHES: ShopSpec = {
   id: "clothes",
-  name: "Thread & Token",
   sign: "THREAD & TOKEN",
   items: clothesItems,
   exterior: clothesExterior,

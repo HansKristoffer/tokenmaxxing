@@ -78,7 +78,6 @@ export interface ShopItem {
 
 export interface ShopSpec {
   id: "furniture" | "clothes" | "barber" | "pets";
-  name: string;
   sign: string;
   items: ShopItem[];
   /**
@@ -965,7 +964,6 @@ function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
 
 export const SHOP_BARBER: ShopSpec = {
   id: "barber",
-  name: "The Barber",
   sign: "BARBER & SALON",
   items: BARBER_ITEMS,
   exterior,

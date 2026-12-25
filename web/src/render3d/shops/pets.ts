@@ -46,7 +46,6 @@ interface ShopItem {
 }
 interface ShopSpec {
   id: "furniture" | "clothes" | "barber" | "pets";
-  name: string;
   sign: string;
   items: ShopItem[];
   exterior: () => Model;
@@ -682,7 +681,6 @@ function buildInterior(): Interior {
 
 export const SHOP_PETS: ShopSpec = {
   id: "pets",
-  name: "Pet shop",
   sign: "PET SHOP",
   items: ITEMS,
   exterior: petsExterior,
