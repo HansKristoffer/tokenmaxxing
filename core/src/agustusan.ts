@@ -15,7 +15,7 @@ export interface Spot {
   y: number;
 }
 
-/** Pak RT's tile: the east side of the square, clear of the paths, the fountain and the merchant's and pølse carts (x 16 and up), facing west. */
+/** Pak RT's tile: the east side of the square, clear of the paths, the fountain and the merchant's and pølse carts (x 16 and up). */
 export const NPC_TILE: Spot = { x: 12, y: 11 };
 
 /** The gapura's two posts, on the square's south edge; the gate spans the four tiles between and including them. */
@@ -89,10 +89,8 @@ export const BUNTING_ROWS: readonly (readonly [Spot, Spot])[] = [
   ],
 ];
 
-/** What stands at `days` from 17 August (-7 .. 0). */
+/** What stands at `days` from 17 August (-7 .. 0). The flags along the streets are there from the first day. */
 export interface Standing {
-  /** Flags and umbul-umbul along the streets: from the first day. */
-  flags: boolean;
   /** The gapura and the bunting: from the 12th. */
   gapura: boolean;
   /** The lomba's props: from the 14th. */
@@ -104,7 +102,6 @@ export interface Standing {
 }
 
 export const standing = (days: number): Standing => ({
-  flags: true,
   gapura: days >= -5,
   lomba: days >= -3,
   play: days >= -2,
@@ -171,7 +168,6 @@ export const KERUPUK_BITES = 6;
 export const KERUPUK_GAP_MS = 1400;
 
 /** Balap karung: from the start flag to the finish, along the lane, within this long to win a medal. */
-export const SACK_TILES = SACK.laneX1 - SACK.laneX0 + 2;
 export const SACK_PAR_MS = 4200;
 
 /** The three medals a player can win in a year. */
@@ -184,7 +180,6 @@ export const LOMBA_NAMES: Record<Lomba, string> = {
 
 /** Pak RT, the neighbourhood head. Each line is one press of E. */
 export const AGUSTUSAN_NPC: FestiveNpc = {
-  id: "agustusan",
   name: "Pak Budi (RT 05)",
   ...NPC_TILE,
   facing: "down",

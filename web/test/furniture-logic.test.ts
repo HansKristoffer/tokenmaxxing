@@ -27,7 +27,6 @@ const drop = (id: number, x: number, y: number, ch = bonsai.ch): Drop => ({
   x,
   y,
   by: 1,
-  at: 0,
 });
 const fits = (
   drops: Drop[],

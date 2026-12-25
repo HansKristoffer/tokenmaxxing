@@ -141,13 +141,12 @@ const MOON_NAMES = [
 ];
 
 /** Where the moon is in its cycle: `age` 0..1 (0 new, .5 full), the lit share and a name. */
-export function moonPhase(ms: number): { age: number; lit: number; waxing: boolean; name: string } {
+export function moonPhase(ms: number): { age: number; lit: number; name: string } {
   const days = (ms - NEW_MOON) / DAY_MS;
   const age = (((days / SYNODIC) % 1) + 1) % 1;
   return {
     age,
     lit: (1 - Math.cos(2 * Math.PI * age)) / 2,
-    waxing: age < 0.5,
     name: MOON_NAMES[Math.round(age * 8) % 8]!,
   };
 }
@@ -397,10 +396,7 @@ export function sneezeAt(id: number, ms: number, pollen: number): number | null 
   return into >= 0 && into < SNEEZE_MS ? into : null;
 }
 
-/**
- * Winter on the Copenhagen calendar (1 is January). In these months the town is snowy by default:
- * delete this and `townSnow` (and its one call in `web/src/game/sky.ts`) to switch it off.
- */
+/** Winter on the Copenhagen calendar (1 is January). In these months the town is snowy by default. */
 export const WINTER_MONTHS: readonly number[] = [12, 1, 2];
 
 export const isWinter = (ms: number): boolean => WINTER_MONTHS.includes(worldWall(ms).m);

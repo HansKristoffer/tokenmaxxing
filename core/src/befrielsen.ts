@@ -1,7 +1,7 @@
 /**
  * Befrielsen, 4 and 5 May (`festive.ts`, `holidays.ts`): the evening Denmark was freed in 1945. A quiet, warm
  * holiday: a candle in every window after dusk (the blackout curtains came down on the 4th), Dannebrog flags, and a
- * small memorial on the lawn west of the square where anyone may light a candle. One old man there remembers.
+ * small memorial in the square's west half where anyone may light a candle. One old man there remembers.
  *
  * Pure: the places and the words. The picture is `web/src/art/befrielsen.ts` (2D) and
  * `web/src/render3d/town/befrielsen3d.ts` (3D); the 2D game's part is `web/src/game/befrielsen.ts`.
@@ -34,7 +34,7 @@ export const MAX_MINE = 4;
 
 /** Candles the town has lit on the tray at a build-up (`intensity`, 0..1): 3 at the start, 10 on the evening. */
 export const townCandles = (intensity: number): number =>
-  Math.min(CANDLE_SLOTS - MAX_MINE, Math.round(3 + 7 * Math.min(1, Math.max(0, intensity))));
+  Math.min(CANDLE_SLOTS - MAX_MINE, Math.round(3 + 7 * intensity));
 
 export const inMemorial = (x: number, y: number): boolean =>
   x >= MEMORIAL.x && x < MEMORIAL.x + MEMORIAL.w && y >= MEMORIAL.y && y < MEMORIAL.y + MEMORIAL.h;
@@ -58,7 +58,7 @@ export const CANDLE_LINES: readonly string[] = [
 export const CANDLES_FULL =
   "🕯️ Your candles burn with the town's. The stone says 1940-1945, and under it, small: Lys i vinduet. Light in the window.";
 
-/** The years on the stone. The memorial is only built while the theme is on, so few players see it. */
+/** The years on the stone. */
 export const MEMORIAL_PLAQUE = "1940-1945";
 
 const HENNING_LINES: string[] = [
@@ -76,7 +76,6 @@ const HENNING_LINES: string[] = [
 
 /** The storyteller: an old resistance man, at the memorial. `FESTIVE.befrielsen.npc`. */
 export const HENNING: FestiveNpc = {
-  id: "henning",
   name: "Henning",
   x: NPC_TILE.x,
   y: NPC_TILE.y,

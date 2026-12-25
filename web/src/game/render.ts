@@ -347,7 +347,7 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
   for (const b of buildings(map)) {
     const company = b.plot === null ? null : companyOnPlot(b.plot);
     if (b.plot !== null && !company) continue; // the town catches up with a company closing
-    const tier = company ? houseTier(company.topTokens30d ?? company.tokens30d, company.members) : 0;
+    const tier = company ? houseTier(company.topTokens30d, company.members) : 0;
     // A cellar hatch (tier 0) is already open, and a door round the corner is out of sight; the rest swing.
     const swings = b.front === "down" && (!company || tier > 0);
     const swing = swings ? doorSwing(...b.door, now, spots) : 0;
@@ -639,7 +639,7 @@ function drawAvatar(
   };
   // Coffee: a small tremor off the clock in whole pixels (`tremor.ts`), the same at any frame rate. The
   // Tavern's special (15 minutes) is a buzz like one and a half cups, or a warm glow behind you.
-  const until = a.info.specialUntil ?? 0;
+  const until = a.info.specialUntil;
   const special = hasSpecial(until, Date.now()) ? specialBuff(until) : null;
   const cups = Math.max(cupsLeft(a.info.coffeeUntil, Date.now()), special === "jitter" ? 1.5 : 0);
   if (cups > 0) {
@@ -683,7 +683,7 @@ function drawAvatar(
     // A dance's 2D take: the sprite turned, moved, flipped and stretched (`dance.ts`), its aura behind it.
     const moves = dance ? dance2D(dance.move, now / 1000, a.facing) : null;
     if (dance?.aura) {
-      const k = auraOf(a.info.danceSince ?? 0, Date.now());
+      const k = auraOf(a.info.danceSince, Date.now());
       drawGlow(
         g,
         px + 8,

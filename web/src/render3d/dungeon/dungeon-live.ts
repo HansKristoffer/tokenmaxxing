@@ -421,7 +421,7 @@ export class DungeonLive {
       const dx = sx - this.map.x0 + 0.5;
       const dz = sy - 1 - this.map.y0 + 0.5;
       // Their chosen monitors stand on the desk where the laptop would (the laptop itself is shrunk away).
-      const tier = Math.max(0, Math.min(s.raider.desk ?? 0, DESKS.length - 1));
+      const tier = Math.max(0, Math.min(s.raider.desk, DESKS.length - 1));
       if (tier === 0 || s.setup?.tier !== tier) {
         this.removeSetup(s);
         if (tier > 0) {

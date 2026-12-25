@@ -18,7 +18,6 @@ import { addDays } from "../src/range.ts";
 
 const ZERO = baselineOf([]);
 const BUSY: Baseline = {
-  days: 30,
   peakAgents: 4,
   activeBuckets: 30,
   prs: 2,
@@ -27,7 +26,6 @@ const BUSY: Baseline = {
   models: 3,
 };
 const WHALE: Baseline = {
-  days: 30,
   peakAgents: 40,
   activeBuckets: 280,
   prs: 20,
@@ -123,8 +121,7 @@ test("the baseline is the median over active days", () => {
   // Idle days don't pull it down.
   expect(baselineOf([day(1), day(5), day(3), EMPTY_DAY, EMPTY_DAY, EMPTY_DAY]).peakAgents).toBe(3);
   // Too few active days: nothing, so the floors apply.
-  expect(baselineOf([day(9), day(9)])).toMatchObject({ days: 2, peakAgents: 0, activeBuckets: 0 });
-  expect(baselineOf([]).days).toBe(0);
+  expect(baselineOf([day(9), day(9)])).toMatchObject({ peakAgents: 0, activeBuckets: 0 });
   // Models: the most on one day.
   expect(
     baselineOf([

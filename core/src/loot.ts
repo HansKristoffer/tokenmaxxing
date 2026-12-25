@@ -1,5 +1,5 @@
 /**
- * The raid's loot: each boss has its own table of drops, from a 40% common to a 2% legendary. Every
+ * The raid's loot: each boss has its own table of drops, at the odds of their rarity (`RARITIES`). Every
  * raider a kill pays (`Kill.raiders`) rolls each item in that boss's table on its own, so one kill can
  * give one person several. A roll is a hash of the week, the rung, the raider and the item, so it's the
  * same every time it's worked out: nobody can reroll, a restart changes nothing, and anyone can check
@@ -160,7 +160,7 @@ export const lootById = (id: unknown): Loot | undefined => LOOT.find((l) => l.id
 /** A boss's table (`Boss.id`), commonest first. */
 export const lootOf = (boss: string): Loot[] => LOOT.filter((l) => l.boss === boss);
 
-/** The odds multiplier on lap `level` of the ladder: ×1.05 a lap, at most ×10. */
+/** The odds multiplier on lap `level` of the ladder: `LAP_BONUS` a lap, at most `LAP_CAP`. */
 export const lapBonus = (level: number): number => Math.min(LAP_CAP, LAP_BONUS ** Math.max(0, level - 1));
 
 /**
@@ -188,8 +188,6 @@ export interface LootDrop {
   rung: number;
   /** The ladder's level that week (`RungBoss.level`), for the boss's name and its odds. */
   level: number;
-  /** The world day the boss fell. */
-  day: string;
   userId: number;
   item: string;
   /** Its odds when it dropped, rung and boost included. */
@@ -220,7 +218,7 @@ export function killDrops(
     for (const l of table) {
       const odds = lootOdds(l.rarity, boss.level, boost, week);
       if (lootRoll(week, kill.rung, userId, l.id) < odds) {
-        out.push({ week, rung: kill.rung, level: kill.level, day: kill.day, userId, item: l.id, odds });
+        out.push({ week, rung: kill.rung, level: kill.level, userId, item: l.id, odds });
       }
     }
   }
@@ -243,6 +241,5 @@ export interface LootNews {
   userId: number;
   name: string;
   item: string;
-  rung: number;
   odds: number;
 }

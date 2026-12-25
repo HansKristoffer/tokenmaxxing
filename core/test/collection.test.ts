@@ -13,7 +13,6 @@ import { MILESTONES } from "../src/milestones.ts";
 import { TROPHIES } from "../src/trophies.ts";
 
 const state: CollectionState = {
-  userId: 1,
   badges: [
     { id: "shipper", tier: 3, value: 300, at: 5 },
     { id: "streak", tier: 1, value: 8, at: null },
@@ -44,7 +43,7 @@ test("every badge, trophy and milestone is in the catalogue once, in a group, wi
 test("pins resolve to what's owned: in order, once each, no more than PIN_MAX", () => {
   const views = resolvePins(state, [{ id: "trophy:3am" }, { id: "badge:shipper" }]);
   expect(views.map((v) => v.id)).toEqual(["trophy:3am", "badge:shipper"]);
-  expect(views[1]).toMatchObject({ kind: "badge", tier: 3, frame: "gold", rarity: "epic", at: 5 });
+  expect(views[1]).toMatchObject({ kind: "badge", frame: "gold", rarity: "epic", at: 5 });
   expect(views[1]!.name).toBe("Shipper: 250 PRs");
   expect(views[0]).toMatchObject({ kind: "trophy", name: "3 AM PR", at: Date.parse("2026-07-01T12:00:00Z") });
   const many = resolvePins(state, [

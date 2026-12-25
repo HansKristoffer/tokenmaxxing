@@ -332,7 +332,6 @@ export async function habitsOf(
     activeDays: days,
     activeHours: habits.activeHours,
     parallelism: habits.parallelism ?? 0,
-    peakAgents: habits.peakAgents,
     subShare: habits.subShare,
     turnsPerPrompt: habits.turnsPerPrompt,
   });

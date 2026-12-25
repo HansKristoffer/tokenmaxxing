@@ -28,10 +28,6 @@ export interface PrestigeTaken {
 export const runStart = (rank: number): number =>
   levelAt(MAX_LEVEL) + (rank - 1) * RUN_LEVELS * TOKENS_PER_LEVEL;
 
-export interface PrestigeState {
-  prestiges: readonly PrestigeTaken[];
-}
-
 export interface RunProgress {
   /** 0..RUN_LEVELS. */
   level: number;
@@ -69,12 +65,6 @@ export const atCap = (lifetime: number, prestiges: readonly PrestigeTaken[]): bo
 /** True when the player can choose the next prestige now: at the cap and a track exists for it. */
 export const canPrestige = (lifetime: number, prestiges: readonly PrestigeTaken[]): boolean =>
   atCap(lifetime, prestiges) && prestiges.length < PRESTIGE_TRACKS.length;
-
-/** The state after choosing the next prestige at `lifetime`. Throws if not eligible. */
-export const takePrestige = (state: PrestigeState, lifetime: number): PrestigeState => {
-  if (!canPrestige(lifetime, state.prestiges)) throw new Error("prestige not available");
-  return { prestiges: [...state.prestiges, { startedAt: runStart(state.prestiges.length + 1) }] };
-};
 
 /** Everything track `rank` unlocks by run level `runLevel` (the tag at once on entering, level 0). */
 export const rewardsUnlocked = (rank: number, runLevel: number): RunReward[] => {
@@ -131,37 +121,14 @@ export interface PrestigeView {
   /** Prestiges taken; 0 on the first journey. */
   rank: number;
   runLevel: number;
-  progress: RunProgress;
-  title: string;
-  tag: string;
-  /** Ids of every wearable of completed or unlocked tracks. */
-  ownedItemIds: string[];
   /** The track the next prestige leads into, if one is defined. */
   nextTrack?: PrestigeTrack;
   canPrestige: boolean;
-  /** At run level 50 of the last defined track: waiting for new tracks. */
-  complete: boolean;
 }
 
-export const playerPrestigeView = (lifetime: number, prestiges: readonly PrestigeTaken[]): PrestigeView => {
-  const rank = prestiges.length;
-  const last = prestiges[rank - 1];
-  const progress = last ? runProgress(lifetime, last.startedAt) : { level: 0, into: 0, toNext: 0 };
-  const owned: string[] = [];
-  for (let r = 1; r <= rank; r++) {
-    const level = r < rank ? RUN_LEVELS : progress.level;
-    for (const w of rewardsUnlocked(r, level)) if ("itemId" in w) owned.push(w.itemId);
-  }
-  const track = PRESTIGE_TRACKS[rank - 1];
-  return {
-    rank,
-    runLevel: progress.level,
-    progress,
-    title: track?.name ?? "",
-    tag: prestigeTag(rank),
-    ownedItemIds: owned,
-    nextTrack: PRESTIGE_TRACKS[rank],
-    canPrestige: canPrestige(lifetime, prestiges),
-    complete: rank >= PRESTIGE_TRACKS.length && progress.level >= RUN_LEVELS,
-  };
-};
+export const playerPrestigeView = (lifetime: number, prestiges: readonly PrestigeTaken[]): PrestigeView => ({
+  rank: prestiges.length,
+  runLevel: currentRunLevel(lifetime, prestiges),
+  nextTrack: PRESTIGE_TRACKS[prestiges.length],
+  canPrestige: canPrestige(lifetime, prestiges),
+});

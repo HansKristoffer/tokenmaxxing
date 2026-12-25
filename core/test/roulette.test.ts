@@ -72,10 +72,8 @@ describe("roulette", () => {
       ],
       17,
     );
-    expect(s.color).toBe("black");
-    expect(s.results.map((r) => r.payout)).toEqual([360, 0, 10]);
-    expect(s.staked).toBe(35);
-    expect(s.payout).toBe(370);
+    // 360 back on the 17, nothing on red, 10 on black.
+    expect(s).toEqual({ staked: 35, payout: 370 });
   });
 
   test("checkBets merges, bounds and refuses", () => {

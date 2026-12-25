@@ -41,6 +41,7 @@ const company = (
   members,
   todayTokens: tokens30d / 30,
   tokens30d,
+  topTokens30d: tokens30d,
   website: null,
   brand: b,
   deskFleet,

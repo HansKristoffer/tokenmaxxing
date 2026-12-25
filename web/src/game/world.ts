@@ -132,7 +132,7 @@ export function loadSnapshot(s: Snapshot): void {
   world.asleep = s.asleep;
   world.portalPending = false;
   world.houses = s.houses;
-  world.officeLights = new Set(s.officeLights ?? []);
+  world.officeLights = new Set(s.officeLights);
   world.games = new Map(s.games.map((g) => [g.id, g]));
   gamesChanged();
   // The first time in your own office, how to furnish it.
@@ -231,14 +231,13 @@ export function applyInfo(info: PlayerInfo): void {
   if (world.owner?.id === info.id) world.owner.desk = info.desk;
   const a = world.avatars.get(info.id);
   if (a) a.info = info;
-  if (info.id === world.selfId && hud.get().dancing !== (info.dance ?? 0))
-    hud.set({ dancing: info.dance ?? 0 });
+  if (info.id === world.selfId && hud.get().dancing !== info.dance) hud.set({ dancing: info.dance });
 }
 
 /** Starts (or with 0 stops) my own dance on screen at once; the server's `info` confirms it, or puts it back. */
 export function showMyDance(index: number, since = Date.now()): void {
   const me = world.avatars.get(world.selfId);
-  if (me && (me.info.dance ?? 0) !== index) me.info = { ...me.info, dance: index, danceSince: since };
+  if (me && me.info.dance !== index) me.info = { ...me.info, dance: index, danceSince: since };
   if (hud.get().dancing !== index) hud.set({ dancing: index });
 }
 

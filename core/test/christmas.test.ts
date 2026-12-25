@@ -120,7 +120,7 @@ test("a wreath on every door, a nisse on the grass beside each path", () => {
   const doors = wreathSpots(map);
   // The Tavern, three companies and the shops.
   expect(doors).toHaveLength(1 + plots.length + SHOP_IDS.length);
-  expect(doors.filter((d) => d.inn)).toHaveLength(1);
+  expect(doors.filter((d) => d.kind === "inn")).toHaveLength(1);
   expect(doors.filter((d) => d.kind === "company")).toHaveLength(plots.length);
   const nisser = nisseSpots(map);
   expect(nisser.length).toBeGreaterThanOrEqual(doors.length - 1);

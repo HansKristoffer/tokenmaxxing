@@ -22,7 +22,6 @@ describe("Sprint Race", () => {
       typed: 10,
       wpm: 4,
       raw: 4,
-      done: 2,
     });
     // A wrong word doesn't count, nor its space; raw still does.
     const s = score(list, "the quack br", 0, 60_000);

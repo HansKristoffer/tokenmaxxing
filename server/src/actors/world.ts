@@ -399,7 +399,6 @@ const view = (p: WorldPlayer, online: boolean): PlayerView => ({
   look: p.look,
   level: p.level,
   companyId: p.companyId,
-  todayTokens: p.todayTokens,
   ...(p.prestige && p.prestige.rank > 0 ? { prestige: p.prestige } : {}),
   liveAgents: p.liveAgents,
   online: online || isBot(p.id),
@@ -530,7 +529,7 @@ async function makeVars(d: TxSql) {
     /** Visits already sent to `town` today (`countVisit`), so a door in and out costs one write. */
     visited: { day: "", keys: new Set<string>() },
     /** The sky: one fetch for everyone (`weather.ts`), kept when a fetch fails. */
-    weather: initialWeather() as Weather,
+    weather: initialWeather(),
     weatherAt: 0,
     pollenAt: 0,
     /** The power grid: one read for everyone (`grid.ts`), kept when a read fails. */
@@ -2051,7 +2050,7 @@ export const world = actor({
         piece &&
         !furnitureFits(
           p.room,
-          { id, item, room: p.room, x: onto.x, y: onto.y, by, at: 0 },
+          { id, item, room: p.room, x: onto.x, y: onto.y, by },
           piece,
           onto.x,
           onto.y,
@@ -2083,7 +2082,6 @@ export const world = actor({
         room: p.room,
         ...spot,
         by,
-        at: Date.now(),
         ...(co !== undefined && { co }),
         ...(rot && { rot }),
       };
@@ -2636,7 +2634,7 @@ async function announce(
   );
   const id = must(row, () => new Error("announce: the insert returned no row")).id;
   await c.db.execute("DELETE FROM chat WHERE room = ? AND id <= ?", room, id - CHAT_KEEP);
-  const line: ChatLine = { id, room, userId, name, text, at };
+  const line: ChatLine = { id, room, userId, name, text };
   // A room whose chat is in memory gets the line there too (one that is not reads it from SQLite when asked).
   const kept = c.vars.chatLines.peek(room);
   if (kept)
@@ -3565,7 +3563,7 @@ function chatOf(c: { vars: Pick<Vars, "chatLines">; db: Sql }, room: RoomId): Pr
   return c.vars.chatLines.get(room, () =>
     all<ChatLine>(
       c.db,
-      "SELECT id, room, user_id AS userId, name, text, at FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
+      "SELECT id, room, user_id AS userId, name, text FROM chat WHERE room = ? ORDER BY id DESC LIMIT ?",
       room,
       CHAT_HISTORY,
     ).then((rows) => rows.reverse()),
@@ -3605,7 +3603,7 @@ function sendToScreens(c: Sender, event: "game" | "gameOver", payload: unknown):
  * `p`'s `info`, to their own tabs and whoever can see them: in their room, the room they were just in
  * (`from`), or the one last told they're there (`announced`; `flush` moves them over next). The game
  * reads it only for someone it shows (`applyInfo`) and for itself. Sent to every connection, each sync
- * of each player (tokens today, agents) went to every tab, and a burst of joins cost joins × tabs.
+ * of each player (their agents) went to every tab, and a burst of joins cost joins × tabs.
  * Visitors to their office also need the info so empty desks keep up with the owner's setup.
  */
 /** `p` changed: kept with the next save, and everyone who sees them told. */
@@ -3958,7 +3956,6 @@ function rouletteBeat(c: Ctx, now: number): void {
       .then(({ pocket, results }) => {
         r.last = {
           id: r.nextId++,
-          round,
           pocket,
           color: colorOf(pocket),
           results: results as RouletteOutcome[],

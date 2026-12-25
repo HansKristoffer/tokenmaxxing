@@ -221,7 +221,6 @@ export async function collectionOf(
     userId,
   );
   return {
-    userId,
     badges: badgeStates(facts).map((b) => ({
       id: b.id,
       tier: b.tier,

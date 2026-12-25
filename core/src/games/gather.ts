@@ -24,7 +24,7 @@ export interface Spot {
 /** Tiles players can't walk onto while the game is there: the table, or the desks. */
 export function propTiles(spot: Spot): [number, number][] {
   if (spot.kind === "table") return [[spot.x + 1, spot.y + 1]];
-  return Array.from({ length: spot.w }, (_, i) => [spot.x + i, spot.y] as [number, number]);
+  return Array.from({ length: spot.w }, (_, i) => [spot.x + i, spot.y]);
 }
 
 export const spotSize = (kind: Spot["kind"], players: number) =>

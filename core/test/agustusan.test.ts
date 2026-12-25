@@ -27,13 +27,13 @@ const cph = (iso: string) => copenhagenToMs(iso)!;
 
 describe("agustusan: the build-up", () => {
   test("the gate, the lomba and the tumpeng come out on their days", () => {
-    expect(standing(-7)).toEqual({ flags: true, gapura: false, lomba: false, play: false, tumpeng: false });
+    expect(standing(-7)).toEqual({ gapura: false, lomba: false, play: false, tumpeng: false });
     expect(standing(-5).gapura).toBe(true);
     expect(standing(-4).lomba).toBe(false);
     expect(standing(-3)).toMatchObject({ lomba: true, play: false, tumpeng: false });
     expect(standing(-2).play).toBe(true);
     expect(standing(-1).tumpeng).toBe(true);
-    expect(standing(0)).toEqual({ flags: true, gapura: true, lomba: true, play: true, tumpeng: true });
+    expect(standing(0)).toEqual({ gapura: true, lomba: true, play: true, tumpeng: true });
   });
 
   test("more flags go up as the day nears, never fewer than the square's", () => {

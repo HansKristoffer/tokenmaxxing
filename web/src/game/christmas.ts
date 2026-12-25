@@ -230,7 +230,7 @@ export function drawChristmas(f: Frame): void {
   }
   // Wreaths over the doors, candles on the sills at each side.
   for (const w of wreaths) {
-    const s = wreathSprite(w.inn);
+    const s = wreathSprite(w.kind === "inn");
     const ox = w.x * TILE + TILE / 2 - Math.floor(s.width / 2);
     const oy = w.y * TILE + 1;
     if (!inView(f, ox - 20, oy, s.width + 40, s.height + 20, TILE)) continue;

@@ -6,8 +6,7 @@
  *
  * Everything is worked out from the clock and the map, so the server keeps nothing: the eggs are a hash of the
  * tile and the day, and what a player has found is theirs, in their browser (`web/src/game/paaske.ts`). All of it
- * is scenery on grass or cobbles; the few things that block (the stall, the tree, the table, Gudrun) are the
- * client's own (`blocksPaaske`).
+ * is scenery on grass or cobbles, and only Gudrun blocks (`isPaaskeSolid`).
  */
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import { noise } from "./games/random.ts";
@@ -48,7 +47,6 @@ const RESERVED: readonly (readonly [number, number])[] = [
 export const isPaaskeSolid = (x: number, y: number): boolean => x === FARMER_TILE.x && y === FARMER_TILE.y;
 
 export const PAASKE_FARMER: FestiveNpc = {
-  id: "paaske",
   name: "Farmer Gudrun",
   x: FARMER_TILE.x,
   y: FARMER_TILE.y,
@@ -164,8 +162,7 @@ export function flowerSpots(map: GameMap): Flower[] {
 
 /** How many of `total` things are out at this intensity (0..1): a few from the first day, all by the peak. */
 export function shown(total: number, intensity: number): number {
-  const clamped = Math.min(1, Math.max(0, intensity));
-  return Math.min(total, Math.max(1, Math.ceil(total * clamped)));
+  return Math.min(total, Math.max(1, Math.ceil(total * intensity)));
 }
 
 export interface Bunting {

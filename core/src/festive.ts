@@ -173,13 +173,9 @@ export function parseFestivePin(text: string, nowMs: number): FestivePin {
     return ms === null ? null : { id: name, ms };
   }
   // MM-DD with an optional THH:MM. A date without a time means noon, as the pin's doc says.
-  const m = /^(\d\d)-(\d\d)(?:[tT](\d\d):(\d\d))?$/.exec(when);
+  const m = /^(\d\d)-(\d\d)(?:t(\d\d):(\d\d))?$/.exec(when);
   if (!m) return null;
-
-  const [mo, d, h = 12, mi = 0] = [m[1], m[2], m[3], m[4]].map((x) =>
-    x === undefined ? undefined : Number(x),
-  );
-  if (mo === undefined || d === undefined) return null;
+  const [mo, d, h, mi] = [m[1], m[2], m[3] ?? 12, m[4] ?? 0].map(Number) as [number, number, number, number];
 
   // A real date that year (02-30 and, off a leap year, 02-29 are not), and a real time.
   const check = new Date(Date.UTC(year, mo - 1, d));
@@ -213,8 +209,6 @@ export const festiveFog = (f: Festive | null): number => (f ? (FESTIVE[f.id].fog
  * window's end are generic.
  */
 export interface FestiveNpc {
-  /** Its own name in code. Its sprite and model go under the theme's `FestiveId`, not this. */
-  id: string;
   name: string;
   /** The tile it stands on, in the town, and the way it faces. */
   x: number;

@@ -751,7 +751,6 @@ const tableView = (s: ArcadeState, t: Table): TableView => ({
   options: t.options,
   seated: t.seated.map((userId) => ({ userId, name: nameOf(s, userId) })),
   invited: t.invited.map((i) => ({ ...i, name: nameOf(s, i.userId) })),
-  createdAt: t.createdAt,
 });
 
 const matchInfo = (s: ArcadeState, m: Live): MatchInfo => ({

@@ -195,7 +195,6 @@ export const STIR_LINES = [
 
 /** The Halloween NPC (`FESTIVE.halloween.npc`): the keeper of the model graveyard, in her good cloak. */
 export const GERDA: FestiveNpc = {
-  id: "gerda",
   name: "Gerda, gravekeeper",
   x: GERDA_TILE.x,
   y: GERDA_TILE.y,

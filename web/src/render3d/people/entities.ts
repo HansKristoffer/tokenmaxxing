@@ -551,7 +551,7 @@ export class Entities {
     r.yaw = turnToward(r.yaw, yawTarget, dt, 70);
 
     // Coffee and the Tavern's special: a buzz, or a warm glow.
-    const special = hasSpecial(info.specialUntil ?? 0, unow) ? specialBuff(info.specialUntil ?? 0) : null;
+    const special = hasSpecial(info.specialUntil, unow) ? specialBuff(info.specialUntil) : null;
     // A buzz off the clock (`tremor.ts`), the same at any frame rate: feet planted, the body vibrating over
     // them. The Tavern special's jitter counts as 1.5 cups.
     const cups = this.calm ? 0 : Math.max(cupsLeft(info.coffeeUntil, unow), special === "jitter" ? 1.5 : 0);
@@ -589,7 +589,7 @@ export class Entities {
     // An aura dance farms its aura: it grows over the first half-minute (`auraOf`).
     if (dance?.aura) {
       r.aura ??= new Aura(r.root);
-      r.aura.update(dance.aura, auraOf(info.danceSince ?? 0, unow), t, this.calm);
+      r.aura.update(dance.aura, auraOf(info.danceSince, unow), t, this.calm);
     } else if (r.aura) {
       r.aura.dispose();
       r.aura = null;

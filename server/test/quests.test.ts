@@ -204,9 +204,7 @@ describe("the weekly quest", () => {
 
   test("the board shows the week and what today paid", async () => {
     const board = await questBoard(sql, 1, noon(AFTER));
-    expect(board.day).toBe(AFTER);
     expect(board.daily).toHaveLength(3);
-    expect(board.weekly.week).toBe(D0);
     expect(board.weekly.coins).toBe(15);
     expect(board.paid).toBe(0);
   });

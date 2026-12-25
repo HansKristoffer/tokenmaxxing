@@ -10,13 +10,13 @@
  *
  * `?theme=nytar&day=12-31T23:59&sky=2026-12-31T23:59` pins the evening; `?fireworks` adds a show.
  */
+import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import {
   hopsIntoYear,
   isNytarProp,
   midnightOf,
   NYTAR_CHAIR,
   NYTAR_CLOCK,
-  NYTAR_LAMPS,
   NYTAR_TABLE,
   nytarCaption,
   nytarShow,
@@ -239,11 +239,11 @@ interface Bulb {
 
 /** The strings of lights: each from lamp to lamp at a height (world pixels, the lamps' heads are 11 above their tile), with a sag. */
 const STRING_DEFS = [
-  { y: NYTAR_LAMPS.top * TILE - 11, sag: 13 },
-  { y: NYTAR_LAMPS.bottom * TILE - 11, sag: 10 },
+  { y: PLAZA.top * TILE - 11, sag: 13 },
+  { y: PLAZA.bottom * TILE - 11, sag: 10 },
 ] as const;
-const STRING_X0 = NYTAR_LAMPS.left * TILE + TILE / 2;
-const STRING_X1 = NYTAR_LAMPS.right * TILE + TILE / 2;
+const STRING_X0 = PLAZA.left * TILE + TILE / 2;
+const STRING_X1 = PLAZA.right * TILE + TILE / 2;
 const sagAt = (def: (typeof STRING_DEFS)[number], t: number): number => def.y + 4 * def.sag * t * (1 - t);
 
 /** The bulbs along each string, evenly spaced. */

@@ -394,7 +394,7 @@ const planFor = (n: number): Plan => {
 /** The ground company site `n` stands on. */
 export const siteLot = (n: number): Lot => planFor(n + 1).companies[n]!;
 /** The site whose door is on (x, y), among those the town has grown to. */
-export function siteAtDoor(x: number, y: number): number | null {
+export function plotAt(x: number, y: number): number | null {
   const n = planFor(0).companies.findIndex((l) => l.door[0] === x && l.door[1] === y);
   return n < 0 ? null : n;
 }

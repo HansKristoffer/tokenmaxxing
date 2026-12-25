@@ -62,6 +62,7 @@ const crowd = (n: number) => ({
     look: { ...look, hair: i % 8, outfit: i % 12 },
     agents: 1 + (i % 6),
     burn: 1e5 * (1 + (i % 7)),
+    desk: 0,
   })),
   more: 0,
 });

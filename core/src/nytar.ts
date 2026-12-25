@@ -60,15 +60,11 @@ export const NYTAR_BLOCKS: readonly Spot[] = [NYTAR_NPC_TILE, NYTAR_CLOCK, ...NY
 export const isNytarProp = (x: number, y: number, festive: Festive | null): boolean =>
   NYTAR_BLOCKS.some((b) => b.x === x && b.y === y) && festive?.id === "nytar";
 
-/** The lamps the party lights are strung between (the square's four corner lamps), as tiles. */
-export const NYTAR_LAMPS = { left: 1, right: 19, top: 7, bottom: 15 } as const;
-
 /** A hop lands in the new year if it starts within this many ms of the stroke of midnight. */
 export const HOP_WINDOW_MS = 3_000;
 
 /** The night watchman, `FESTIVE.nytar.npc`. */
 export const NYTAR_NPC: FestiveNpc = {
-  id: "nytar-watch",
   name: "Nattevagt Niels",
   x: NYTAR_NPC_TILE.x,
   y: NYTAR_NPC_TILE.y,
@@ -116,7 +112,7 @@ export function nytarCaption(ms: number): string {
 
 const SHOW_MS = 150_000;
 const SHOW_TAIL_MS = 4_000;
-/** The evening's small shows: every half hour from 19:00 to 23:30 on 31 December, two and a half minutes each. */
+/** What the small shows' rockets burst in. */
 export const NYTAR_COLOURS: readonly string[] = [
   "#f4c95d",
   "#ffb347",

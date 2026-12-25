@@ -148,7 +148,6 @@ export interface TrendLine {
 export interface TrendPlayer extends TrendLine {
   userId: number;
   look: Look;
-  company: string | null;
 }
 
 export interface TrendCompany extends TrendLine {
@@ -561,7 +560,6 @@ export async function trend(sql: Sql, userId: number, now: number): Promise<Tren
       userId: p.userId,
       name: p.name,
       look: p.look,
-      company: p.company,
       tokens: p.tokens,
       daily: daily.get(p.userId) ?? none,
     })),

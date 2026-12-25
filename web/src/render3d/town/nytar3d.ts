@@ -1,10 +1,10 @@
 import { COSTUME_BASE } from "@tokenmaxxing/core/costumes.ts";
 import { type FestiveNpc, festiveNpcOf } from "@tokenmaxxing/core/festive.ts";
+import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import {
   midnightOf,
   NYTAR_CHAIR,
   NYTAR_CLOCK,
-  NYTAR_LAMPS,
   NYTAR_NPC_TILE,
   NYTAR_TABLE,
   nytarCaption,
@@ -218,8 +218,8 @@ function lights(toWorld: ToWorld): { group: THREE.Group; bulbs: THREE.MeshBasicM
   const bulbGeoms: THREE.BufferGeometry[][] = BULB_COLOURS.map(() => []);
   const cord: THREE.BufferGeometry[] = [];
   const strings: [[number, number], [number, number], number][] = [
-    [[NYTAR_LAMPS.left, NYTAR_LAMPS.top], [NYTAR_LAMPS.right, NYTAR_LAMPS.top], 0.6],
-    [[NYTAR_LAMPS.left, NYTAR_LAMPS.bottom], [NYTAR_LAMPS.right, NYTAR_LAMPS.bottom], 0.5],
+    [[PLAZA.left, PLAZA.top], [PLAZA.right, PLAZA.top], 0.6],
+    [[PLAZA.left, PLAZA.bottom], [PLAZA.right, PLAZA.bottom], 0.5],
   ];
   const n = 26;
   for (const [a, b, sag] of strings) {

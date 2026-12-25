@@ -122,10 +122,10 @@ describe("drops", () => {
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (7, 'pet.1', 0)");
     await grantRewards(sql, 7, 10, 0);
     const id = await takeOut(sql, 7, "pet.1", 0);
-    await placed(sql, { id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7, at: 0 });
+    await placed(sql, { id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7 });
     const seed = await town.config.actions!.seed(callFrom({ kind: "internal" }, sql) as never);
     // What it had before sleeping isn't kept: a ghost of a drop whose call failed goes.
-    setDrops("inn", [{ id: id + 100, item: "pet.2", room: "inn", x: 1, y: 1, by: 7, at: 0 }]);
+    setDrops("inn", [{ id: id + 100, item: "pet.2", room: "inn", x: 1, y: 1, by: 7 }]);
     // The world's own database: the graveyard it keeps (`graveyard.ts`).
     const own = memorySql().sql;
     await migrateGraveyard(own);
@@ -138,7 +138,7 @@ describe("drops", () => {
       client: () => wakingTown(seed),
     } as never);
     expect([mapOf("office:7").at(5, 3), mapOf("office:7").at(5, 4)]).toEqual(["d", "c"]);
-    expect(DROPS.get("inn")).toEqual([{ id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7, at: 0 }]);
+    expect(DROPS.get("inn")).toEqual([{ id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7 }]);
     for (const room of ["inn", "office:7"] as const) setDrops(room, []);
   });
 
@@ -157,7 +157,6 @@ describe("drops", () => {
         x: 3 + i,
         y: 3,
         by: 7,
-        at: at[i]!,
       };
       await placed(sql, d);
       drops.push(d);

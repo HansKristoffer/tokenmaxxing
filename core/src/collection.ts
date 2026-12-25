@@ -23,8 +23,6 @@ export interface CatalogEntry {
   group: Group;
   name: string;
   how: string;
-  /** The badge's tiers, lowest first. */
-  tiers?: { at: number; label: string }[];
   pinnable: boolean;
 }
 
@@ -48,7 +46,6 @@ export const CATALOG: readonly CatalogEntry[] = [
     group: b.group,
     name: b.name,
     how: b.how,
-    tiers: b.tiers,
     pinnable: true,
   })),
   ...TROPHIES.map((t): CatalogEntry => ({
@@ -73,7 +70,6 @@ const entryOf = (id: string): CatalogEntry | undefined => CATALOG.find((e) => e.
 
 /** What the server knows of someone: compact, the client has the words. */
 export interface CollectionState {
-  userId: number;
   /** Every badge's standing, earned or not. `at` is when its current tier was awarded (null: before awards were kept). */
   badges: { id: string; tier: number; value: number; at: number | null }[];
   trophies: Trophy[];
@@ -81,10 +77,9 @@ export interface CollectionState {
   titles: number[];
 }
 
-/** A pin as the card stores it. `tier` only to show what it was when pinned. */
+/** A pin as the card stores it. */
 export interface Pin {
   id: string;
-  tier?: number;
 }
 
 /** A pin as the card shows it. */
@@ -93,7 +88,6 @@ export interface PinView {
   kind: CatalogEntry["kind"];
   name: string;
   emoji: string | null;
-  tier: number;
   frame: Frame | null;
   rarity: Rarity;
   at: number | null;
@@ -114,7 +108,6 @@ function viewOf(state: CollectionState, id: string): PinView | null {
       kind: "badge",
       name: `${def.name}: ${def.tiers[b.tier - 1]!.label}`,
       emoji: def.emoji,
-      tier: b.tier,
       frame,
       rarity: FRAME_RARITY[frame],
       at: b.at,
@@ -128,7 +121,6 @@ function viewOf(state: CollectionState, id: string): PinView | null {
     kind: "trophy",
     name: e.name,
     emoji: null,
-    tier: 1,
     frame: null,
     rarity: "epic",
     at: Date.parse(`${t.day}T12:00:00Z`),

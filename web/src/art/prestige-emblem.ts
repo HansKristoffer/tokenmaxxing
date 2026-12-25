@@ -2,7 +2,7 @@ import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import { bake, cached, type Palette } from "./pixels.ts";
 
 /**
- * The prestige tags' crests (`core/src/prestige.ts`, `PrestigeTrack.emblem`): one 16x16 sprite a rank, each its own
+ * The prestige tags' crests (`PRESTIGE_TRACKS` in `core/src/prestige.ts`): one 16x16 sprite a rank, each its own
  * shape in the track's colours. `emblemSprite` bakes the crest at a whole-number scale; `emblemFrames` adds a
  * four-frame glint (a bright diagonal sweeping over the lit pixels) for the top track's shimmer. The Roman numeral is
  * not painted in: the tag writes it as text next to the crest.

@@ -123,9 +123,7 @@ export interface DoorSpot {
   /** The door's tile. */
   x: number;
   y: number;
-  /** The Tavern's wreath is the bigger one. */
-  inn: boolean;
-  /** Which kind of door: the 3D buildings sit differently to their door tile. */
+  /** The Tavern's wreath is the bigger one, and the 3D buildings sit differently to their door tile. */
   kind: "inn" | "company" | "shop";
   /** Which way it faces: the wreath hangs on the outside of it. */
   front: Front;
@@ -211,7 +209,6 @@ export function giftLine(day: number): string {
  * and what can be done now (they are the manual for the theme's few interactions).
  */
 export const CHRISTMAS_NPC: FestiveNpc = {
-  id: "knud",
   name: "Nisse Knud",
   x: NISSE_TILE.x,
   y: NISSE_TILE.y,
