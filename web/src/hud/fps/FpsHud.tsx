@@ -5,11 +5,12 @@ import { type KillNews, TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { skinAt, skinName } from "@tokenmaxxing/core/skins.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { errorText } from "../../errors.ts";
 import { enter, FEED_MS, leave, shutChat } from "../../fps/session.ts";
 import { type FeedLine, useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { conn } from "../../net.ts";
-import { useHud } from "../../store.ts";
+import { hud, useHud } from "../../store.ts";
 import { FpsMeter } from "../Graphics.tsx";
 import { useTicker } from "../ui.tsx";
 import { AgentsHud } from "./AgentsHud.tsx";
@@ -381,14 +382,14 @@ const SAID_MS = 9000;
 function Say() {
   const chat = useHud((s) => s.chat);
   const isOpen = useFps((s) => s.chatting);
-  const last = useRef(chat.at(-1)?.id);
-  const heard = useRef(new Map<number | string, number>());
+  const recent = chat.slice(-5);
+  // When each was heard. Only what is said from now on counts: what was said before you came in is old news.
+  const [heard, setHeard] = useState(() => new Map(recent.map((l) => [l.id, 0])));
   useTicker(1000);
   const now = Date.now();
-  // Only what is said from now on: what was said before you came in is old news.
-  for (const l of chat.slice(-5))
-    if (!heard.current.has(l.id)) heard.current.set(l.id, l.id === last.current ? 0 : now);
-  const lines = chat.slice(-5).filter((l) => isOpen || now - (heard.current.get(l.id) ?? 0) < SAID_MS);
+  if (recent.some((l) => !heard.has(l.id)))
+    setHeard(new Map(recent.map((l) => [l.id, heard.get(l.id) ?? now])));
+  const lines = recent.filter((l) => isOpen || now - (heard.get(l.id) ?? now) < SAID_MS);
   return (
     <div className="fps-say">
       <ol>
@@ -412,7 +413,7 @@ function Typing() {
       onSubmit={(e) => {
         e.preventDefault();
         const t = text.trim();
-        if (t) void conn.say(t).catch(() => {});
+        if (t) void conn.say(t).catch((err) => hud.set({ dialog: errorText(err) }));
         shut();
       }}
     >
