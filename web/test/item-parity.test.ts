@@ -92,7 +92,7 @@ test("every Julemarked hat, pair of glasses, outfit, held thing and back item ha
   }
 });
 
-test("a piece's footprint, name and price are the same in the catalog, the sprite and the model", () => {
+test("a piece's footprint is the same in the catalog, the sprite and the model, and the model's name and price are the catalog's", () => {
   for (const p of ALL) {
     const asset = assetOfChar(p.ch)!;
     const s = sprite2D(p);
@@ -101,12 +101,6 @@ test("a piece's footprint, name and price are the same in the catalog, the sprit
     // Depth: the sprite's rows (the Persian rug and the ping-pong table reach back over the row behind).
     expect(asset.d, `${p.name}: 3D depth`).toBe(s.h);
     expect(asset.name, `${p.name}: 3D name`).toBe(p.name);
-    const art = artOf(p);
-    const f = art ? fancyPiece(art) : undefined;
-    if (f) {
-      expect(f.name, `${p.name}: 2D name`).toBe(p.name);
-      expect(f.price, `${p.name}: 2D price`).toBe(p.price);
-    }
     if (!FREE_IN_3D.has(p.ch)) expect(asset.price, `${p.name}: 3D price`).toBe(p.price);
   }
 });

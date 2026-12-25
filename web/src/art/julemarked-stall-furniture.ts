@@ -3,28 +3,12 @@
  * like the other pieces for a personal office (`furniture-home.ts` adds them to `HOME_FURNITURE`): the same
  * three-quarter view and ink outlines, in the market's wool-and-paper reds.
  */
-import type { FancyPiece } from "./furniture-fancy.ts";
+import { type FancyPiece, piece } from "./furniture-base.ts";
+import { J as JUL } from "./furniture-julemarked.ts";
 import { C } from "./palette.ts";
 import { box, type Pen } from "./pixels.ts";
 
-const J = {
-  red: "#b8302c",
-  redDark: "#8c2220",
-  redLight: "#d0504a",
-  cream: "#f4ecd8",
-  creamDark: "#d8cbaa",
-  green: "#2f5d3a",
-  greenDark: "#234a2d",
-  greenLight: "#4a7c55",
-  gold: "#f2c14e",
-  goldDark: "#c8932a",
-  glow: "#fff0a8",
-  wood: "#a06a3c",
-  woodDark: "#7a4e2a",
-  woodLight: "#c08a56",
-  stone: "#c9c2b4",
-  stoneDark: "#a8a090",
-} as const;
+const J = { ...JUL, glow: "#fff0a8", stone: "#c9c2b4", stoneDark: "#a8a090" } as const;
 
 // A five-pointed paper star, 15 wide; "Y" is the lit centre ridge.
 // prettier-ignore
@@ -196,34 +180,11 @@ function gaver(p: Pen): void {
   p.rect(10, 7, 3, 1, J.green);
 }
 
-const piece = (
-  id: string,
-  name: string,
-  height: number,
-  price: number,
-  draw: FancyPiece["draw"],
-  extra: Partial<Pick<FancyPiece, "frames" | "frameMs" | "placement">> = {},
-): FancyPiece => ({
-  id,
-  name,
-  w: 1,
-  h: 1,
-  height,
-  price,
-  rarity: "common",
-  frames: 1,
-  frameMs: 500,
-  tint: null,
-  placement: "floor",
-  draw,
-  ...extra,
-});
-
 /** The five Julepynt pieces (ids and footprints as in `JULEPYNT_PIECES`). */
 export const JULEPYNT_FURNITURE: readonly FancyPiece[] = [
-  piece("jst-star", "Adventsstjerne", 16, 120, star, { frames: 2, frameMs: 650, placement: "wall" }),
-  piece("jst-kalender", "Julekalender", 16, 180, kalender, { placement: "wall" }),
-  piece("jst-nissedoer", "Nissedør", 16, 140, nissedoer, { placement: "wall" }),
-  piece("jst-bordtree", "Bordjuletræ", 24, 240, bordtree, { frames: 2, frameMs: 600 }),
-  piece("jst-gaver", "Gavestabel", 16, 160, gaver),
+  piece("jst-star", 1, 16, star, { frames: 2, frameMs: 650, placement: "wall" }),
+  piece("jst-kalender", 1, 16, kalender, { placement: "wall" }),
+  piece("jst-nissedoer", 1, 16, nissedoer, { placement: "wall" }),
+  piece("jst-bordtree", 1, 24, bordtree, { frames: 2, frameMs: 600 }),
+  piece("jst-gaver", 1, 16, gaver),
 ];

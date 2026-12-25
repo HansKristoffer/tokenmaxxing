@@ -6,7 +6,7 @@
  * the furniture registry is what makes them placeable.
  */
 import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
-import type { FancyPiece } from "./furniture-fancy.ts";
+import { type FancyPiece, piece } from "./furniture-base.ts";
 import { C } from "./palette.ts";
 import { blob, box, oval, type Pen, shadow } from "./pixels.ts";
 
@@ -522,35 +522,16 @@ function monument(p: Pen, frame: number): void {
   p.px(29, 8 + frame, R.pink);
 }
 
-const piece = (
-  rank: number,
-  height: number,
-  draw: FancyPiece["draw"],
-  extra: Pick<FancyPiece, "frames" | "frameMs">,
-): FancyPiece => {
-  const track = PRESTIGE_TRACKS[rank - 1]!;
-  return {
-    id: `prestige-trophy-${rank}`,
-    name: track.trophy.name,
-    w: track.trophy.w,
-    h: 1,
-    height,
-    price: 0,
-    rarity: "legendary",
-    tint: null,
-    placement: "floor",
-    draw,
-    ...extra,
-  };
-};
+const trophy = (rank: number, height: number, draw: FancyPiece["draw"], frames: number, frameMs: number) =>
+  piece(`prestige-trophy-${rank}`, PRESTIGE_TRACKS[rank - 1]!.trophy.w, height, draw, { frames, frameMs });
 
 /** The five trophies, in rank order (Ascendant first). */
 export const PRESTIGE_TROPHIES: readonly FancyPiece[] = [
-  piece(1, 40, (p, f) => obelisk(p, f), { frames: 4, frameMs: 350 }),
-  piece(2, 32, (p, f) => orrery(p, f), { frames: 8, frameMs: 260 }),
-  piece(3, 32, (p, f) => blackHole(p, f), { frames: 8, frameMs: 120 }),
-  piece(4, 32, (p, f) => holoTown(p, f), { frames: 4, frameMs: 400 }),
-  piece(5, 48, (p, f) => monument(p, f), { frames: RAINBOW.length, frameMs: 200 }),
+  trophy(1, 40, obelisk, 4, 350),
+  trophy(2, 32, orrery, 8, 260),
+  trophy(3, 32, blackHole, 8, 120),
+  trophy(4, 32, holoTown, 4, 400),
+  trophy(5, 48, monument, RAINBOW.length, 200),
 ];
 
 /** The trophy of a prestige rank (1 is the first), if it exists. */
