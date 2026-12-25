@@ -127,8 +127,13 @@ button {
   padding: 4px 10px;
 }
 
-button:hover {
+button:where(:not(:disabled)):hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 input,
@@ -3458,7 +3463,7 @@ html[data-tier]:not([data-tier="low"]) button {
     2px 2px 0 rgba(0, 0, 0, 0.35);
 }
 
-html[data-tier]:not([data-tier="low"]) button:hover {
+html[data-tier]:not([data-tier="low"]) button:where(:not(:disabled)):hover {
   background: #4a405c;
 }
 
@@ -3475,7 +3480,7 @@ html[data-tier]:not([data-tier="low"]) button.primary {
   border-color: #6b4f0e;
 }
 
-html[data-tier]:not([data-tier="low"]) button.primary:hover {
+html[data-tier]:not([data-tier="low"]) button.primary:where(:not(:disabled)):hover {
   background: #f2c653;
 }
 
