@@ -2,7 +2,7 @@ import { THEME_STEPS, type Theme, themeOf } from "@tokenmaxxing/core/themes.ts";
 import type { RoomId } from "@tokenmaxxing/core/world.ts";
 import { festiveNow } from "./festive.ts";
 import { audio, musicOut, playSteps, wakeOnInput } from "./jukebox.ts";
-import { tavernNow } from "./tavern-clock.ts";
+import { townNow } from "./sky.ts";
 
 /**
  * The background music: each kind of room has a looping 8-bit theme (`core/src/themes.ts`), played with
@@ -25,7 +25,7 @@ function halt(): void {
 }
 
 function sync(): void {
-  const theme = room && !ducked ? themeOf(room, festiveNow()?.id, tavernNow()) : null;
+  const theme = room && !ducked ? themeOf(room, festiveNow()?.id, townNow()) : null;
   // Moving between two rooms with the same theme (a house to another house) keeps it playing.
   if ((theme?.id ?? null) === current) return;
   halt();

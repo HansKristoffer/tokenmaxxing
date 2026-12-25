@@ -38,7 +38,7 @@ import {
   TREE_PX,
   treeSprite,
 } from "../art/paaske.ts";
-import { storage } from "../storage.ts";
+import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
@@ -77,14 +77,6 @@ const eggsKey = (day: string) => `paaske-eggs:${day}`;
 const yearNow = perMinute((at) => worldWall(at).y);
 const chickKey = (year: number) => `paaske-chick:${year}`;
 
-function read(day: string): Set<string> {
-  try {
-    return new Set(JSON.parse(storage.getItem(eggsKey(day)) ?? "[]") as string[]);
-  } catch {
-    return new Set();
-  }
-}
-
 interface Hunt {
   found: number;
   total: number;
@@ -102,7 +94,7 @@ export function onHunt(fn: () => void): () => void {
 /** The eggs found today, from the browser's storage (cached by day). */
 let foundCache: { day: string; set: Set<string> } | null = null;
 function found(day: string): Set<string> {
-  if (foundCache?.day !== day) foundCache = { day, set: read(day) };
+  if (foundCache?.day !== day) foundCache = { day, set: new Set(readList(eggsKey(day))) };
   return foundCache.set;
 }
 
