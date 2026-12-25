@@ -180,8 +180,6 @@ class Renderer3D implements Renderer {
   /** The room the follow view was last in: walking into another starts it behind you again. */
   private chased = "";
   private solids: { of: unknown; obstructed: Obstructed } | null = null;
-  /** The follow view was on a car last frame. */
-  private onCar = false;
   private readonly head = new THREE.Vector3();
   /** The camera that drew the last frame: what clicks and labels go through. */
   private lens: Lens = this.rig.camera;
@@ -699,10 +697,8 @@ class Renderer3D implements Renderer {
       return;
     }
     const driven = world.room === "town" ? this.drivenTarget(view) : null;
-    // A car seen from above keeps the town view, whatever the view on foot.
-    if (this.onCar && !myCar()) townView.leftCar();
-    this.onCar = driven !== null;
-    // Furniture is placed from above: it is easier to aim.
+    // A car seen from above keeps the town view, whatever the view on foot. Furniture is placed from above too: it is
+    // easier to aim.
     if ((driven || (townView.follow && !myCar())) && !ghost.mode) {
       this.chaseFrame(stage, now, dt, calm, driven);
       this.stats.cpuMs += (performance.now() - started - this.stats.cpuMs) * 0.05;

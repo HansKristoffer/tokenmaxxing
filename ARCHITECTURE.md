@@ -215,7 +215,8 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   only taken when both tiles beside it are open. Your own steps are predicted and corrected by the server. The server's echo of your position is a
   round trip late, so the tiles you walked off recently (`game/trail.ts`) are your own steps coming back, not the
   server moving you. Turning (`game/turn.ts`) walks only once a key has been held `TURN_DELAY_MS`, so a tap turns.
-- **Two ways to see it.** From above, or from behind yourself (V, _How you play_ in the settings): `ChaseCamera`
+- **Two ways to see it.** From above, as it starts, or from behind yourself (V, _How you play_ in the settings); only the
+  player switches, and a car, which has its own camera, leaves the choice alone. From behind it is `ChaseCamera`
   (`render3d/engine/chase.ts`), shared with the cars. From behind you walk freely (`game/stroll.ts`): your own figure has a
   place between the tiles and slides along what is shut, and the client sends the steps its tiles make, so the server and
   everybody else stay on tiles. A test runs it at every angle against the server's step budget. The mouse turns the camera

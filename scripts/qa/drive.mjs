@@ -411,6 +411,10 @@ async function road() {
   await driver.waitForFunction(() => window.__drive.hud.get().mode === "none", null, { timeout: 5000 });
   check(true, "both get out");
   await driver.waitForTimeout(1500);
+  check(
+    (await driver.evaluate(() => window.__tm.hud.get().followView)) === false,
+    "who never chose a view walks on as before the car",
+  );
   await shot(driver, "13-out");
   await shot(rider, "14-out-rider");
 

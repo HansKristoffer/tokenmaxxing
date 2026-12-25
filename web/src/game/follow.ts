@@ -31,19 +31,14 @@ export const isDriving = (): boolean => driver.driving?.() ?? false;
 
 const VIEW_KEY = "tokenmaxxing.view";
 
-/** The follow view (behind and above you) instead of the town view, as last chosen. Only the 3D tiers have it. */
+/**
+ * The follow view (behind and above you) instead of the town view. Only the player switches it: a car has its own
+ * camera, and out of it one walks as before. Only the 3D tiers have it.
+ */
 export const townView = {
   follow: storage.getItem(VIEW_KEY) === "follow",
-  /** Behind me since a car, though no view was ever chosen: the hint then says how to get back above. */
-  stayed: false,
   swap(): void {
     this.set(!this.follow);
-  },
-  /** Out of a car: whoever never chose a view stays behind themselves; a choice is kept. */
-  leftCar(): void {
-    if (storage.getItem(VIEW_KEY)) return;
-    this.follow = this.stayed = true;
-    hud.set({ followView: true });
   },
   set(follow: boolean): void {
     this.follow = follow;

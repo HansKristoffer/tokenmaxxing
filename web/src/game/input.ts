@@ -978,24 +978,17 @@ function updatePrompt(me: Avatar | undefined, now: number): void {
 
 const VIEW_HINT_KEY = "tokenmaxxing.viewHint";
 const VIEW_HINT_MS = 9_000;
-let viewHint: { text: string; follow: boolean; until: number } | null = null;
+/** Until when V is being told of. */
+let viewHintEnd = 0;
 
-/**
- * V, said once: the first time in town where there is a view from behind, and the first time a car leaves somebody
- * behind themselves who never chose it.
- */
+/** V, said once: the first time in town where there is a view from behind. Taken up, it has been said. */
 function viewLine(now: number): string | null {
-  if (!viewHooks.swap || world.room !== "town" || isDriving()) return null;
-  if (townView.stayed) {
-    townView.stayed = false;
-    viewHint = { text: "See the town from above", follow: true, until: now + VIEW_HINT_MS };
-  } else if (!viewHint && !townView.follow && !storage.getItem(VIEW_HINT_KEY)) {
+  if (!viewHooks.swap || world.room !== "town" || isDriving() || townView.follow) return null;
+  if (!storage.getItem(VIEW_HINT_KEY)) {
     storage.setItem(VIEW_HINT_KEY, "1");
-    viewHint = { text: "Walk the town from behind yourself", follow: false, until: now + VIEW_HINT_MS };
+    viewHintEnd = now + VIEW_HINT_MS;
   }
-  // Taken up, it has been said.
-  const isOpen = viewHint && now < viewHint.until && viewHint.follow === townView.follow;
-  return isOpen ? viewHint!.text : null;
+  return now < viewHintEnd ? "Walk the town from behind yourself" : null;
 }
 
 /** Facing one of my own pieces: the keys that take it back or move it, shown at the bottom. */
