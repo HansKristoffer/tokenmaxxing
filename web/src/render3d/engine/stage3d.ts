@@ -161,15 +161,9 @@ export class RoomStage {
     sun.target.position.copy(target);
   }
 
-  /** Shadows on or off, and how sharp (the graphics settings'). */
+  /** Shadows on or off (the shaders are compiled for one or the other; the pipeline sizes the map), and the weather. */
   applySettings(s: GraphicsSettings): void {
-    const on = s.shadowMap > 0;
-    this.sun.castShadow = on;
-    if (on && this.sun.shadow.mapSize.x !== s.shadowMap) {
-      this.sun.shadow.mapSize.set(s.shadowMap, s.shadowMap);
-      this.sun.shadow.map?.dispose();
-      this.sun.shadow.map = null;
-    }
+    this.sun.castShadow = s.shadowMap > 0;
     if (this.fx) {
       this.fx.density = s.weather;
       this.fx.calm = s.reduceMotion;

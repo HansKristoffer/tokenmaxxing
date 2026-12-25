@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { addPatch } from "../kit/patches.ts";
-import { occluderSphere, occlusionBlocked } from "./occlusion-ray.ts";
+import { occluderSphere, occlusionBlocked, versionOf } from "./occlusion-ray.ts";
 
 /**
  * A cutaway through foreground scenery when it hides most of the player's upper body.
@@ -192,9 +192,7 @@ export class PlayerOcclusion {
         const mesh = meshes[i]!;
         const geometry = mesh.geometry;
         const attribute = geometry.getAttribute("position");
-        const version =
-          (attribute as THREE.BufferAttribute).version ??
-          (attribute as THREE.InterleavedBufferAttribute).data.version;
+        const version = versionOf(attribute);
         const indexVersion = geometry.index?.version ?? 0;
 
         // Any change to the piece's mesh, geometry, matrix or draw range makes the cutaway probe again.

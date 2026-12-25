@@ -30,7 +30,7 @@ const scratchHits: THREE.Intersection[] = [];
 /** Triangles per chunk of a big mesh (three indices each): a ray tests only the chunks whose boxes it crosses. */
 const CHUNK = 64 * 3;
 
-const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): number =>
+export const versionOf = (a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): number =>
   (a as THREE.BufferAttribute).version ?? (a as THREE.InterleavedBufferAttribute).data.version;
 
 /**
