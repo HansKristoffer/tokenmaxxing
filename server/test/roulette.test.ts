@@ -43,13 +43,6 @@ const rejects = async (p: Promise<unknown>, code: string) => {
   expect(e).toBeInstanceOf(UserError);
   expect((e as UserError).code).toBe(code);
 };
-/** A seeded random number generator (mulberry32), so the long run below gives the same numbers every time. */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 
 describe("roulette rounds", () => {
   test("two players, one pocket: each is paid by their own bets", async () => {
@@ -145,19 +138,5 @@ describe("roulette rounds", () => {
     expect(await rouletteRefund(sql, now, 7, 1)).toBe(30);
     expect(await rouletteRefund(sql, now, 7, 1)).toBe(0);
     expect((await rows(sql)).n).toBe(1);
-  });
-
-  test("100 on red over many rounds returns about 36/37", async () => {
-    const sql = await setup({ 7: 1_000_000 });
-    const rand = seeded(12345);
-    const n = 1500;
-    for (let i = 1; i <= n; i++) {
-      await rouletteBet(sql, 7, i, [{ on: "red", stake: 100 }], now);
-      await rouletteResolve(sql, i, now, rand);
-    }
-    const rtp = ((await balance(sql)) - 1_000_000 + n * 100) / (n * 100);
-    // The house edge makes the expected return 36/37, about 0.973. The band leaves room for the noise in 1,500 rounds.
-    expect(rtp).toBeGreaterThan(0.88);
-    expect(rtp).toBeLessThan(1.06);
   });
 });

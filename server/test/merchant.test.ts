@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { lineup } from "@tokenmaxxing/core/merchant.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
-import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { bag, settleTrade, type Trade, takeOut, wallet } from "../src/town/coins.ts";
+import { bag, setBalance, settleTrade, type Trade, takeOut, wallet } from "../src/town/coins.ts";
 import { buyEdition, cart, copiesOf } from "../src/town/merchant.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the cart is in. */
@@ -31,8 +30,7 @@ beforeEach(async () => {
   sql = (await townDb()).sql;
   for (const id of [1, 2]) {
     await addUser(sql, id, { createdAt: Date.UTC(2026, 0, 1) });
-    // 10B tokens a day for 400 days: plenty of coins.
-    for (let d = 0; d < 400; d++) await addUsage(sql, id, addDays("2026-01-02", d), 1e10);
+    await setBalance(sql, id, 1_000_000, WED);
   }
 });
 
