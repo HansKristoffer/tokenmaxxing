@@ -6,7 +6,7 @@
  */
 import { C } from "../../art/palette.ts";
 import { glass, glow, Model, ticks, tint } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { disc, light } from "./furniture.ts";
 
 const RED = "#d8402f";
 const LACQUER = "#23202b";
@@ -19,12 +19,6 @@ const TEAK_DARK = "#7c4a28";
 const TEAK_LIGHT = "#c98a55";
 const CREAM = "#efe6d2";
 const TEAL = "#2f7f9a";
-
-/** A flat elliptic disc lying on the floor. */
-function disc(m: Model, rx: number, rz: number, y: number, h: number, color: string): void {
-  const d = m.cyl(rx, h, color, [0, y, 0], rx, 32);
-  d.scale.z = rz / rx;
-}
 
 /** A lit paper lantern hanging from `top`, with a gold cap, ribs and a tassel; it flickers a little. */
 function lantern(m: Model, x: number, top: number, color: string, size = 1, phase = 0): void {

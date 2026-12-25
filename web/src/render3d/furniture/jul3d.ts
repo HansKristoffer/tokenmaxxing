@@ -35,7 +35,8 @@ const STRING = "#d8c9a6";
 // MARK: Helpers
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const smooth = (x: number) => {
+/** Smoothstep: `x` clamped to 0 to 1, eased at both ends. */
+export const smooth = (x: number) => {
   const u = clamp01(x);
   return u * u * (3 - 2 * u);
 };
@@ -58,7 +59,7 @@ function gl(color: string): THREE.MeshBasicMaterial {
 }
 
 /** A see-through glow (a pool of light, a puff of steam). */
-function haze(color: string, opacity: number): THREE.MeshBasicMaterial {
+export function haze(color: string, opacity: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
     transparent: true,
@@ -512,12 +513,12 @@ const adventStand = (): Model => {
     s.rotation.y = -a;
   }
   // Red berries, gold baubles and pinecones among the fir.
-  const sparkle = twinkleSet(3, "#d9a63a", "#fff3b8");
+  const sparkle = twinkleSet(1, "#d9a63a", "#fff3b8");
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
     const x = Math.cos(a) * (R + 0.06);
     const z = Math.sin(a) * (R + 0.06);
-    if (i % 3 === 0) m.box([0.05, 0.05, 0.05], sparkle.mats[i % 3]!, [x, 0.2, z], 0.002);
+    if (i % 3 === 0) m.box([0.05, 0.05, 0.05], sparkle.mats[0]!, [x, 0.2, z], 0.002);
     else if (i % 3 === 1) {
       m.box([0.04, 0.04, 0.04], JUL_RED, [x, 0.2, z], 0.002);
       m.box([0.04, 0.04, 0.04], JUL_RED, [x * 1.07 + 0.03, 0.18, z * 1.07], 0.002);

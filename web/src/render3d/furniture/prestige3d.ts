@@ -370,15 +370,6 @@ const monument = (): Model => {
   return m;
 };
 
-const BUILDERS = [obelisk, orrery, blackHole, holoTown, monument] as const;
-
-/** The 3D model of the prestige trophy for a rank (1 is the first): a fresh one each call. */
-export function prestigeTrophy3d(rank: number): Model {
-  const build = BUILDERS[rank - 1];
-  if (!build) throw new Error(`no prestige trophy for rank ${rank}`);
-  return build();
-}
-
 /** The trophies as furniture assets, shaped like `NORSE_ASSETS`. */
 export const PRESTIGE_TROPHY_ASSETS: readonly {
   id: string;

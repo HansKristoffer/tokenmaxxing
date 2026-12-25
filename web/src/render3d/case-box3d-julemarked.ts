@@ -8,7 +8,7 @@
  * boxes and stepped boxes only.
  */
 import * as THREE from "three";
-import { JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED, paperHeart } from "./furniture/jul3d.ts";
+import { haze, JUL_CREAM, JUL_GOLD, JUL_GREEN, JUL_RED, paperHeart, smooth } from "./furniture/jul3d.ts";
 import { glow, Model, tint } from "./kit/kit.ts";
 
 const W = 0.9;
@@ -26,20 +26,6 @@ const INK = "#2a2220";
 type Animator = (t: number) => void;
 type Register = (m: Model, fn: Animator) => void;
 
-const smooth = (x: number) => {
-  const u = Math.min(1, Math.max(0, x));
-  return u * u * (3 - 2 * u);
-};
-
-/** A translucent glow (light, a ring, a beam). */
-const haze = (color: string, opacity: number) =>
-  new THREE.MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
 const noShadow = <T extends THREE.Mesh>(m: T): T => {
   m.castShadow = m.receiveShadow = false;
   return m;
