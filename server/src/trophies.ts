@@ -2,7 +2,7 @@ import { HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { type Trophy, trophiesFor } from "@tokenmaxxing/core/trophies.ts";
 import { chunkArray } from "hanzio";
-import type { Sql, TxSql } from "./actors/shared.ts";
+import { all, type Sql, type TxSql } from "./actors/shared.ts";
 
 /** Ids per step of the one-time backfill: each is a short range scan, so syncs go on in between. */
 const BACKFILL_IDS = 2_000;
@@ -63,9 +63,7 @@ export async function clearTrophies(sql: Sql): Promise<void> {
 async function settleBatch(sql: TxSql): Promise<boolean> {
   return sql.transaction(
     async (tx) => {
-      const rows = (await tx.execute("SELECT hour FROM trophy_dirty LIMIT ?", HOURS_PER_TX)) as {
-        hour: number;
-      }[];
+      const rows = await all<{ hour: number }>(tx, "SELECT hour FROM trophy_dirty LIMIT ?", HOURS_PER_TX);
       for (const { hour } of rows) {
         // By `timestamp`, on its index: only that hour's events are read.
         const from = hour * HOUR_MS;
@@ -153,13 +151,11 @@ export async function trophiesOf(sql: TxSql, now: number): Promise<Trophy[]> {
   // Settle every marked hour first, so the reads below include the events that just changed.
   while (await settleBatch(sql));
 
-  const hours = (await sql.execute("SELECT hour, tokens, prompts, sources FROM trophy_hours")) as {
-    hour: number;
-    tokens: number;
-    prompts: number;
-    sources: string | null;
-  }[];
-  const prs = (await sql.execute("SELECT at, hash FROM trophy_prs")) as { at: number; hash: string }[];
+  const hours = await all<{ hour: number; tokens: number; prompts: number; sources: string | null }>(
+    sql,
+    "SELECT hour, tokens, prompts, sources FROM trophy_hours",
+  );
+  const prs = await all<{ at: number; hash: string }>(sql, "SELECT at, hash FROM trophy_prs");
 
   return trophiesFor({
     hours: hours.map((r) => ({

@@ -66,7 +66,7 @@ function engines(): Engine[] {
  * process: it would be left running (and holding its port and data dir) after an exit. Only engines
  * that are direct children of this process, or that listen on `port`, are touched.
  */
-export function engineChildren(port?: number): number[] {
+function engineChildren(port?: number): number[] {
   const all = engines();
   const pids = all.filter((e) => e.parent === process.pid).map((e) => e.pid);
   // An engine left by a server that was SIGKILLed is no child of ours, but a restart reuses it:
