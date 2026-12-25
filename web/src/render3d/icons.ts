@@ -221,7 +221,7 @@ class IconRenderer {
     r.setPixelRatio(1);
     r.setClearColor(0x000000, 0);
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.type = THREE.PCFShadowMap;
     const { scene, sun, fill, hemi } = this;
     sun.castShadow = true;
     sun.shadow.mapSize.set(512, 512);
@@ -383,6 +383,8 @@ class IconRenderer {
     this.ground.geometry.dispose();
     (this.ground.material as THREE.Material).dispose();
     this.renderer.dispose();
+    // Give the GPU context back now: browsers allow only a handful at once.
+    this.renderer.forceContextLoss();
   }
 }
 
@@ -401,16 +403,22 @@ export function iconsAvailable(): boolean {
   if (renderer !== undefined) return renderer !== null;
   try {
     const canvas = document.createElement("canvas");
-    renderer = new IconRenderer(canvas);
+    const made = new IconRenderer(canvas);
+    renderer = made;
     canvas.addEventListener("webglcontextlost", (e) => {
+      // One we let go of ourselves (`disposeIcons`): the event arrives later, when the next may be at work.
+      if (renderer !== made) return;
       e.preventDefault();
-      if (renderer) renderer.lost = true;
+      made.lost = true;
       queue.pause();
     });
     canvas.addEventListener("webglcontextrestored", () => {
-      if (renderer) renderer.lost = false;
+      if (renderer !== made) return;
+      made.lost = false;
       queue.resume();
     });
+    // The one before may have gone while its context was lost.
+    queue.resume();
   } catch {
     renderer = null;
   }
@@ -538,7 +546,7 @@ export class IconStage {
 
   /** Dresses the stage: a new look rebuilds it. */
   set(look: Look2D, pet: { pet: number; variant: number; name: string; wear: number } | null): void {
-    this.clear();
+    this.dispose();
     if (!renderer) return;
     const root = new THREE.Group();
     // The stage poses the model itself (`pose`): what the kit would animate it with is dropped.
@@ -593,15 +601,11 @@ export class IconStage {
     });
   }
 
-  private clear(): void {
+  dispose(): void {
     this.avatar?.dispose();
     this.pet?.dispose();
     if (this.root) disposeObject(this.root);
     this.root = this.avatar = this.pet = null;
-  }
-
-  dispose(): void {
-    this.clear();
   }
 }
 

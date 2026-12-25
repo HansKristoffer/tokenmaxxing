@@ -51,6 +51,8 @@ function plainKey(m: PlainMat): string {
 
 function foldedPlain(m: PlainMat): THREE.Material {
   const c = m.clone() as PlainMat;
+  // The clone is this batch's own, though the kit's material it came from is everyone's.
+  c.userData.shared = false;
   c.vertexColors = true;
   c.color.set(0xffffff);
   c.onBeforeCompile = m.onBeforeCompile;

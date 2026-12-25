@@ -25,8 +25,8 @@ import type { DetailRange } from "./details.ts";
  * functions at a few times and comparing world matrices, and stays live; so does whatever the builders flag
  * with `userData.live = true` (night swaps, walls that lower, anything a caller keeps a handle to).
  *
- * Two variants are kept per layer: the smooth meshes, and the blocky ones the Voxel style swaps in (see
- * `blocky.ts`), built on first use. `syncBaked` flips between them, so there is no per-frame traversal.
+ * Two variants are kept per layer, built on first use: the smooth meshes of the classic style, and the Voxel style's,
+ * whose surfaces are its own and where people and pets are blocks (see `blocky.ts`). `syncBaked` flips between them, so there is no per-frame traversal.
  */
 
 export type BakeMode = "smooth" | "block";
@@ -596,7 +596,8 @@ export class BakedLayer {
           let g = m.geometry;
           if (g.userData.shared || (geoRefs.get(g) ?? 0) > 1) {
             g = g.clone();
-            delete g.userData.shared;
+            // A clone's `userData` is the original's own object, and the kit's copy stays shared.
+            g.userData = { ...g.userData, shared: false };
             m.geometry = g;
           }
           remapUv(g, r, smoothAtlas);
