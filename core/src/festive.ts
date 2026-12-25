@@ -213,7 +213,7 @@ export const festiveFog = (f: Festive | null): number => (f ? (FESTIVE[f.id].fog
  * window's end are generic.
  */
 export interface FestiveNpc {
-  /** Stable key for its sprite (`web/src/art/festive-npc.ts`) and model (`web/src/render3d/town/festive-npc3d.ts`). */
+  /** Its own name in code. Its sprite and model go under the theme's `FestiveId`, not this. */
   id: string;
   name: string;
   /** The tile it stands on, in the town, and the way it faces. */
