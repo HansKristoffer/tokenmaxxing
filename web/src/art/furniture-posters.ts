@@ -136,8 +136,7 @@ function deployLeague(p: Pen): void {
   p.rect(2, 12, 5, 1, K.orange);
   p.rect(2, 13, 3, 1, K.yellow);
   box(p, 6, 9, 9, 5, K.orange);
-  p.rect(9, 7, 5, 3, C.ink);
-  p.rect(10, 8, 3, 1, "#bfe6ff");
+  box(p, 9, 7, 5, 3, "#bfe6ff");
   p.rect(7, 10, 7, 1, "#ffc27a");
   p.disc(8, 14, 1, C.ink);
   p.disc(13, 14, 1, C.ink);

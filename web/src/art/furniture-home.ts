@@ -334,16 +334,14 @@ function keyboardCase(p: Pen, f: number): void {
   p.rect(12, 25, 8, 1, shade(K.brass, -0.35));
 
   // The glass case over it: a pale box with a bright edge and a glint.
-  p.rect(3, 1, 26, 19, C.ink);
-  p.rect(4, 2, 24, 17, "#273445");
+  box(p, 3, 1, 26, 19, "#273445");
   p.rect(4, 2, 24, 1, K.glass);
   p.rect(4, 2, 1, 17, K.glass);
   p.rect(27, 2, 1, 17, K.glassDark);
 
   // The keyboard on an acrylic stand, tilted: dark case, rows of keycaps.
   p.rect(14, 15, 4, 3, K.glassDark);
-  p.rect(7, 7, 18, 9, C.ink);
-  p.rect(8, 8, 16, 7, "#3c4454");
+  box(p, 7, 7, 18, 9, "#3c4454");
   const caps = ["#f2f0ea", "#f2f0ea", "#f2f0ea", "#e8584f", "#f2f0ea", "#4f8fe0"];
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 7; i++) {
@@ -769,8 +767,7 @@ function nusBatikHanging(p: Pen): void {
 function nusSawahRug(p: Pen): void {
   // A woven rug: a teak border with cream stitches, and inside the rice terraces stepping down in green with a
   // thread of water at each lip, and one buffalo.
-  p.rect(0, 5, 32, 19, C.ink);
-  p.rect(1, 6, 30, 17, U.teakDark);
+  box(p, 0, 5, 32, 19, U.teakDark);
   p.rect(1, 6, 30, 1, U.teak);
   for (let x = 3; x < 30; x += 3) {
     p.px(x, 7, U.cream);
@@ -841,8 +838,7 @@ function nusAngkringanCart(p: Pen, frame: number): void {
   shadow(p, 1, 26, 30);
 
   // The red tarp over the top with a scalloped edge, a lamp under it.
-  p.rect(0, 0, 32, 5, C.ink);
-  p.rect(1, 1, 30, 3, U.hibiscus);
+  box(p, 0, 0, 32, 5, U.hibiscus);
   for (let x = 1; x < 31; x += 6) p.rect(x, 1, 3, 3, "#f06a4a");
   for (let x = 1; x < 31; x += 3) p.px(x, 5, U.hibiscus);
   p.rect(26, 5, 1, 2, C.ink);
@@ -850,8 +846,7 @@ function nusAngkringanCart(p: Pen, frame: number): void {
   p.rect(26, 7, 1, 2, frame ? U.saffronLight : U.saffron);
 
   // The glass cabinet: two shelves of fried snacks in neat rows.
-  p.rect(1, 6, 20, 14, C.ink);
-  p.rect(2, 7, 18, 12, "#bfe6f2");
+  box(p, 1, 6, 20, 14, "#bfe6f2");
   p.rect(2, 7, 2, 12, "#e4f5fd");
   p.rect(2, 12, 18, 1, U.teak);
   p.rect(2, 17, 18, 2, U.teak);
@@ -863,8 +858,7 @@ function nusAngkringanCart(p: Pen, frame: number): void {
   }
 
   // The kettle, steaming, on the counter at the right.
-  p.rect(22, 11, 8, 7, C.ink);
-  p.rect(23, 12, 6, 5, "#cfd6df");
+  box(p, 22, 11, 8, 7, "#cfd6df");
   p.rect(23, 12, 2, 5, "#ffffff");
   p.rect(29, 12, 2, 1, C.ink);
   p.rect(21, 13, 1, 1, C.ink);
@@ -901,8 +895,7 @@ function nusBonangRack(p: Pen): void {
   }
 
   // The rope bed: a red rail along the front with a gold stripe, a rope between the rails.
-  p.rect(2, 17, 28, 4, C.ink);
-  p.rect(3, 18, 26, 2, U.hibiscus);
+  box(p, 2, 17, 28, 4, U.hibiscus);
   p.rect(3, 18, 26, 1, U.saffron);
   p.rect(3, 9, 26, 1, U.teakDark);
 
@@ -920,12 +913,10 @@ function nusBonangRack(p: Pen): void {
   // Two mallets left lying across the middle, padded at the head.
   p.rect(10, 18, 9, 1, C.ink);
   p.rect(11, 18, 7, 1, U.teak);
-  p.rect(8, 17, 3, 3, C.ink);
-  p.rect(9, 18, 1, 1, U.cream);
+  box(p, 8, 17, 3, 3, U.cream);
   p.rect(14, 20, 9, 1, C.ink);
   p.rect(15, 20, 7, 1, U.teakLight);
-  p.rect(22, 19, 3, 3, C.ink);
-  p.rect(23, 20, 1, 1, U.cream);
+  box(p, 22, 19, 3, 3, U.cream);
 }
 
 function nusPinisi(p: Pen, frame: number): void {

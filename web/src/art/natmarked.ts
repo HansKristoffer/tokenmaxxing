@@ -1,6 +1,6 @@
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { C } from "./palette.ts";
-import { bake, cached, hash, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, hash, once, type Pen } from "./pixels.ts";
 
 /**
  * Natmarked's 2D art: the night-market hall's front for the town (5x4 tiles: tiled roof, a neon sign, a string
@@ -69,8 +69,7 @@ export const natmarkedFront = once(() =>
     p.rect(W - 3, 1, 3, 4, GOLD);
     p.rect(0, 13, W, 3, "#1a1823");
     // The neon sign across the roof's lower edge: pink text on a dark board, a cyan rule under it.
-    p.rect(16, 4, 48, 10, C.ink);
-    p.rect(17, 5, 46, 8, "#14101c");
+    box(p, 16, 4, 48, 10, "#14101c");
     p.text("NATMARKED", 22, 6, PINK);
     for (let x = 18; x < 62; x += 2) p.px(x, 12, CYAN);
     p.px(15, 8, "#ff2f8f");
@@ -128,8 +127,7 @@ export const natmarkedFront = once(() =>
     p.rect(W - 8, H - 12, 3, 2, "#f3efe2");
     steam(p, W - 12, H - 16);
     // The ÅBEN blade sign, left of the door: a small vertical neon.
-    p.rect(2, 22, 5, 24, C.ink);
-    p.rect(3, 23, 3, 22, "#14101c");
+    box(p, 2, 22, 5, 24, "#14101c");
     p.rect(3, 25, 3, 1, CYAN);
     p.rect(3, 27, 3, 1, CYAN);
     p.rect(3, 29, 3, 1, CYAN);
@@ -238,8 +236,7 @@ export const natFixture = cached(
     if (kind === "table")
       return bake(TILE, 16, (p) => {
         p.rect(3, 14, 10, 2, C.shadow);
-        p.rect(2, 4, 12, 6, C.ink);
-        p.rect(3, 5, 10, 4, LACQUER);
+        box(p, 2, 4, 12, 6, LACQUER);
         p.rect(3, 5, 10, 1, "#3a3342");
         p.rect(7, 10, 2, 4, TIMBER_D);
         p.rect(5, 13, 6, 1, TIMBER_D);
@@ -248,8 +245,7 @@ export const natFixture = cached(
       });
     return bake(TILE, 28, (p) => {
       p.rect(4, 26, 8, 2, C.shadow);
-      p.rect(6, 6, 4, 21, C.ink);
-      p.rect(7, 7, 2, 19, TIMBER_D);
+      box(p, 6, 6, 4, 21, TIMBER_D);
       p.rect(5, 24, 6, 3, TIMBER_L);
       p.rect(4, 5, 8, 2, TIMBER_L);
       p.rect(10, 7, 1, 4, TIMBER_L);

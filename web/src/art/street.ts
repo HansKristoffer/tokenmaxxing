@@ -1,7 +1,7 @@
 import { lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once, type Palette } from "./pixels.ts";
+import { bake, box, cached, once, type Palette } from "./pixels.ts";
 
 /**
  * Street life (`game/street.ts`): the pølsevogn, the build snail and its goal flag, the paperboy on
@@ -187,8 +187,7 @@ export const bikeSprite = cached(
 export const paperSprite = once(() =>
   bake(12, 8, (p) => {
     p.rect(1, 6, 11, 2, C.shadow);
-    p.rect(0, 1, 12, 6, C.ink);
-    p.rect(1, 2, 10, 4, C.white);
+    box(p, 0, 1, 12, 6, C.white);
     p.rect(1, 5, 10, 1, C.plazaDark);
     p.rect(2, 3, 3, 1, C.stoneDark);
     p.rect(7, 3, 3, 1, C.stoneDark);

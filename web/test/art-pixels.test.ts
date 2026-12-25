@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { drawJulemarkedBox } from "../src/art/case-julemarked-box.ts";
-import { drawRagnarokBox } from "../src/art/case-ragnarok-box.ts";
+import { JULEMARKED_BOX } from "../src/art/case-julemarked-box.ts";
+import { RAGNAROK_BOX } from "../src/art/case-ragnarok-box.ts";
 import { fancyPiece } from "../src/art/furniture-fancy.ts";
 import { C } from "../src/art/palette.ts";
 import { Pen } from "../src/art/pixels.ts";
@@ -19,12 +19,12 @@ function pixels(draw: (p: Pen) => void): Map<string, string> {
 }
 
 test("the Julemarked chest's two panels keep their whole border round the hearts", () => {
-  const at = pixels((p) => drawJulemarkedBox(p, "closed", 0));
+  const at = pixels((p) => JULEMARKED_BOX.closed(p, 0));
   for (const x of [3, 8, 15, 20]) for (let y = 17; y < 23; y++) expect(at.get(`${x},${y}`)).toBe(C.ink);
 });
 
 test("icicles hang under the Ragnarok chest's lid, clear of the clasp", () => {
-  const at = pixels((p) => drawRagnarokBox(p, "closed", 0));
+  const at = pixels((p) => RAGNAROK_BOX.closed(p, 0));
   for (const x of [7, 21]) expect(at.get(`${x},14`)).toBe(at.get(`${x},13`)!);
 });
 

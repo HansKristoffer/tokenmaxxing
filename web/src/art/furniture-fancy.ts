@@ -76,8 +76,7 @@ function arcadeCabinet(p: Pen, f: number, t: string): void {
   p.rect(5, 5, 6, 1, K.red);
 
   // Screen, a space invader marching.
-  p.rect(3, 8, 10, 9, C.ink);
-  p.rect(4, 9, 8, 7, K.night);
+  box(p, 3, 8, 10, 9, K.night);
   const ox = 5 + f;
   p.grid([".1..1.", "111111", "1.11.1", "1....1"], { "1": K.green }, ox - 1, 10);
   p.rect(4, 15, 8, 1, K.nightLight);
@@ -92,8 +91,7 @@ function arcadeCabinet(p: Pen, f: number, t: string): void {
   p.px(11, 18, K.blue);
 
   // Coin door.
-  p.rect(6, 22, 4, 5, C.ink);
-  p.rect(7, 23, 2, 3, C.metal);
+  box(p, 6, 22, 4, 5, C.metal);
   p.px(7, 23, f === 0 ? K.red : K.amber);
   p.rect(2, 28, 12, 1, dark);
 }
@@ -779,8 +777,7 @@ function gong(p: Pen, f: number): void {
     p.rect(x + 1, 3, 1, 24, C.roofRed);
     p.rect(x - 1, 26, 5, 2, C.ink);
   }
-  p.rect(0, 2, 32, 4, C.ink);
-  p.rect(1, 3, 30, 2, C.roofRed);
+  box(p, 0, 2, 32, 4, C.roofRed);
   p.rect(1, 3, 30, 1, shade(C.roofRed, 0.25));
   p.px(0, 1, C.ink);
   p.px(31, 1, C.ink);
@@ -810,8 +807,7 @@ function gong(p: Pen, f: number): void {
 
   // The mallet leaning on the right post.
   p.rect(29, 14, 1, 13, K.teakLight);
-  p.rect(28, 12, 3, 3, C.ink);
-  p.rect(29, 13, 1, 1, C.pillow);
+  box(p, 28, 12, 3, 3, C.pillow);
 }
 
 function duckStatue(p: Pen): void {
@@ -850,8 +846,7 @@ function vending(p: Pen, f: number, t: string): void {
   p.rect(2, 1, 12, 1, shade(t, 0.3));
 
   // Glass front with three rows of snacks.
-  p.rect(2, 3, 8, 18, C.ink);
-  p.rect(3, 4, 6, 16, "#d8eef8");
+  box(p, 2, 3, 8, 18, "#d8eef8");
   const snacks = [K.red, K.amber, K.green, K.purple, K.blue, K.orange];
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) p.rect(3 + c * 2, 5 + r * 5, 1, 3, snacks[(r * 3 + c) % snacks.length]!);
@@ -872,8 +867,7 @@ function waterCooler(p: Pen, f: number): void {
   shadow(p, 3, 24, 10);
 
   // The jug.
-  p.rect(4, 0, 8, 10, C.ink);
-  p.rect(5, 1, 6, 8, K.glass);
+  box(p, 4, 0, 8, 10, K.glass);
   p.rect(5, 1, 6, 2, C.waterLight);
   p.rect(5, 4, 6, 5, K.glassDark);
   p.px(6, f ? 6 : 7, C.foam);

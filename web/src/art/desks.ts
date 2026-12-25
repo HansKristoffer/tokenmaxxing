@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, type Palette, type Pen } from "./pixels.ts";
+import { bake, box, cached, type Palette, type Pen } from "./pixels.ts";
 
 /**
  * Desk setups (`core/src/desks.ts`): the desk at a seat, one sprite per tier above the laptop, each with
@@ -104,8 +104,7 @@ function rig(p: Pen, mode: ScreenMode): void {
   }
 
   // The tower at the right end, over the leg.
-  p.rect(11, 12, 5, 10, C.ink);
-  p.rect(12, 13, 3, 8, "#2b3140");
+  box(p, 11, 12, 5, 10, "#2b3140");
   p.rect(12, 13, 1, 8, "#3d465a");
   for (const [y, c] of [
     [14, a],
@@ -118,8 +117,7 @@ function rig(p: Pen, mode: ScreenMode): void {
 
 /** The laptop (`desk()` in objects.ts) in the same frame, for the Desk panel; the world draws its own. */
 function laptop(p: Pen, mode: ScreenMode): void {
-  p.rect(4, 4, 8, 7, C.ink);
-  p.rect(5, 5, 6, 5, mode === "off" ? "#2f3a4a" : C.screen);
+  box(p, 4, 4, 8, 7, mode === "off" ? "#2f3a4a" : C.screen);
   if (mode !== "off") {
     p.rect(5, 6, 3, 1, C.white);
     p.rect(5, 8, 5, 1, "#5fc6e8");

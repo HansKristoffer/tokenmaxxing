@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, once, type Pen } from "./pixels.ts";
 
 /**
  * The windmill by the Tavern (`core/src/windmill.ts`): a Danish gallery mill, a brick base, a wooden gallery, a
@@ -49,8 +49,7 @@ export const millTower = once(() =>
       p.px(x - 1, y, C.ink);
       p.px(x + w, y, C.ink);
     }
-    p.rect(14, 25, 4, 5, C.ink);
-    p.rect(15, 26, 2, 3, C.metalLight);
+    box(p, 14, 25, 4, 5, C.metalLight);
     // The gallery round it, on brackets, with its railing.
     p.rect(1, 41, 30, 3, C.wood);
     p.rect(1, 41, 30, 1, C.woodLight);

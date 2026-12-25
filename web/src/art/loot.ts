@@ -5,7 +5,7 @@ import { TILE } from "@tokenmaxxing/core/world.ts";
 import type { View } from "./characters.ts";
 import { C } from "./palette.ts";
 import type { Pet } from "./pet-base.ts";
-import { bake, once, type Palette, perObject } from "./pixels.ts";
+import { bake, box, once, type Palette, perObject } from "./pixels.ts";
 
 /**
  * The raid's loot (core/src/loot.ts), drawn like the shop's: hats, glasses and outfits are 16-wide grids
@@ -207,14 +207,11 @@ const GOLD_LIGHT = "#fff1a8";
 const hourglass = once(() =>
   bake(16, 24, (p) => {
     p.rect(2, 22, 12, 2, C.shadow);
-    p.rect(2, 18, 12, 5, C.ink);
-    p.rect(3, 19, 10, 3, "#3a3546");
+    box(p, 2, 18, 12, 5, "#3a3546");
     p.rect(3, 19, 10, 1, "#5a5468");
     // Top and bottom bars, and the posts.
-    p.rect(2, 0, 12, 3, C.ink);
-    p.rect(3, 1, 10, 1, GOLD);
-    p.rect(2, 15, 12, 3, C.ink);
-    p.rect(3, 16, 10, 1, GOLD);
+    box(p, 2, 0, 12, 3, GOLD);
+    box(p, 2, 15, 12, 3, GOLD);
     p.rect(3, 3, 1, 12, GOLD_DARK);
     p.rect(12, 3, 1, 12, GOLD_DARK);
     // The glass: wide, pinched, wide.
@@ -238,8 +235,7 @@ const hourglass = once(() =>
 const rebase = once(() =>
   bake(16, 22, (p) => {
     p.rect(2, 20, 12, 2, C.shadow);
-    p.rect(3, 16, 10, 5, C.ink);
-    p.rect(4, 17, 8, 3, "#3a3546");
+    box(p, 3, 16, 10, 5, "#3a3546");
     p.rect(4, 17, 8, 1, "#5a5468");
     p.rect(6, 12, 4, 4, C.ink);
     p.rect(7, 12, 2, 4, GOLD_DARK);
@@ -249,8 +245,7 @@ const rebase = once(() =>
     p.rect(13, 3, 3, 5, C.ink);
     p.rect(1, 4, 1, 3, GOLD_DARK);
     p.rect(14, 4, 1, 3, GOLD_DARK);
-    p.rect(2, 2, 12, 9, C.ink);
-    p.rect(3, 3, 10, 7, GOLD);
+    box(p, 2, 2, 12, 9, GOLD);
     p.rect(4, 10, 8, 2, C.ink);
     p.rect(5, 10, 6, 1, GOLD_DARK);
     p.rect(3, 3, 10, 1, GOLD_LIGHT);

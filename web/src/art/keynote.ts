@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached } from "./pixels.ts";
+import { bake, box, cached } from "./pixels.ts";
 
 /**
  * The keynote watch party (`game/keynote.ts`): a pull-down projector screen on the Tavern's west wall, seen
@@ -20,8 +20,7 @@ export const screenSide = cached(
   (accent: string, blink: boolean) =>
     bake(SCREEN_W, SCREEN_H, (p) => {
       // The roller's housing, bolted to the wall, and its end caps.
-      p.rect(1, 0, 14, 4, C.ink);
-      p.rect(2, 1, 12, 2, "#6b7180");
+      box(p, 1, 0, 14, 4, "#6b7180");
       p.rect(2, 1, 12, 1, "#8d93a3");
       // The cloth, lit by the projector.
       p.rect(2, 4, 12, 71, C.ink);

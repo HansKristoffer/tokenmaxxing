@@ -68,8 +68,7 @@ const RAVEN_COLOURS: Partial<Record<string, string>> = {
 
 function ravenBanner(p: Pen, frame: number): void {
   // The pole across the top, a gold knob at each end.
-  p.rect(2, 1, 28, 3, C.ink);
-  p.rect(3, 2, 26, 1, N.oakLight);
+  box(p, 2, 1, 28, 3, N.oakLight);
   p.rect(3, 3, 26, 1, N.oakDark);
   for (const x of [0, 29]) {
     const inset = x === 0 ? 0 : 1;
@@ -218,8 +217,7 @@ function meadStump(p: Pen): void {
   );
 
   // The horn lying across it: curved bone, a gold cap, spilled foam.
-  p.rect(4, 3, 7, 3, C.ink);
-  p.rect(5, 4, 5, 1, N.bone);
+  box(p, 4, 3, 7, 3, N.bone);
   p.rect(5, 3, 3, 1, N.boneDark);
   p.px(10, 3, N.goldLight);
   p.rect(11, 3, 2, 2, C.ink);

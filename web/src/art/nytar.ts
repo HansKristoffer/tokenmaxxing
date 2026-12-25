@@ -3,7 +3,7 @@ import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import type { NpcSprite } from "./festive-npc.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once } from "./pixels.ts";
+import { bake, box, cached, once } from "./pixels.ts";
 
 /**
  * Nytårsaften's 2D art (`game/nytar.ts` draws it): the Nytårsur, the buffet table with its kransekage tower and
@@ -32,21 +32,18 @@ export const clockSprite = cached(
     bake(CLOCK_PX.w, CLOCK_PX.h, (p) => {
       const { cx, cy, r } = CLOCK_PX;
       // The plinth, the shaft and the year plate.
-      p.rect(2, 52, 20, 6, C.ink);
-      p.rect(3, 53, 18, 4, STONE);
+      box(p, 2, 52, 20, 6, STONE);
       p.rect(3, 53, 18, 1, STONE_L);
       p.rect(3, 56, 18, 1, STONE_D);
       p.rect(4, 36, 16, 17, C.ink);
       p.rect(5, 36, 14, 17, STONE);
       p.rect(15, 36, 4, 17, STONE_D);
       for (const y of [41, 48]) p.rect(5, y, 14, 1, STONE_D);
-      p.rect(3, 40, 18, 8, C.ink);
-      p.rect(4, 41, 16, 6, NAVY);
+      box(p, 3, 40, 18, 8, NAVY);
       p.rect(4, 41, 16, 1, NAVY_L);
       p.text(String(year), 5, 42, GOLD);
       // The head: the clock room, with the face in a gold ring.
-      p.rect(2, 13, 20, 24, C.ink);
-      p.rect(3, 14, 18, 22, STONE);
+      box(p, 2, 13, 20, 24, STONE);
       p.rect(3, 14, 18, 1, STONE_L);
       p.rect(16, 14, 5, 22, STONE_D);
       p.rect(2, 34, 20, 3, C.ink);
@@ -93,8 +90,7 @@ const RINGS = [2, 4, 5, 6, 8, 9, 10, 12];
 export const tableSprite = once(() =>
   bake(TABLE_PX.w, TABLE_PX.h, (p) => {
     // The cloth.
-    p.rect(1, 20, 30, 14, C.ink);
-    p.rect(2, 21, 28, 12, NAVY);
+    box(p, 1, 20, 30, 14, NAVY);
     p.rect(2, 21, 28, 1, "#dfe6ff");
     p.rect(2, 22, 28, 1, NAVY_L);
     p.rect(2, 31, 28, 2, GOLD);
@@ -139,12 +135,10 @@ export const CHAIR_PX = { w: 14, h: 18 } as const;
 /** The chair to jump from: wood, a navy cushion, a gold streamer on the back. */
 export const chairSprite = once(() =>
   bake(CHAIR_PX.w, CHAIR_PX.h, (p) => {
-    p.rect(2, 1, 10, 9, C.ink);
-    p.rect(3, 2, 8, 7, C.wood);
+    box(p, 2, 1, 10, 9, C.wood);
     p.rect(3, 2, 8, 1, C.woodLight);
     for (const x of [4, 6, 8, 10]) p.rect(x - 1, 3, 1, 5, C.woodDark);
-    p.rect(1, 9, 12, 5, C.ink);
-    p.rect(2, 10, 10, 3, NAVY);
+    box(p, 1, 9, 12, 5, NAVY);
     p.rect(2, 10, 10, 1, NAVY_L);
     for (const x of [2, 10]) {
       p.rect(x, 13, 2, 5, C.ink);

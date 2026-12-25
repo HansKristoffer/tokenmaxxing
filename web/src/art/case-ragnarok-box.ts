@@ -1,7 +1,8 @@
-import type { CaseBoxKind } from "./case-box.ts";
+import type { CaseBoxArt } from "./case-box.ts";
+import { coin, cordLoop, tassel } from "./case-key.ts";
 import { RAVEN } from "./case-ragnarok-pets.ts";
 import { C } from "./palette.ts";
-import { bake, once, type Pen } from "./pixels.ts";
+import { bake, box, once, type Pen } from "./pixels.ts";
 
 /**
  * The Ragnarok Eve case and its key in 2D pixel art (`case-box.ts` picks these by case id): an oak sea chest with
@@ -145,8 +146,7 @@ function drawOpen(p: Pen, frame: number): void {
   p.rect(13, 26, 7, 1, "rgba(255, 154, 60, 0.45)");
 
   // The lid, stood up behind: its inside lit from below, ice on the left and ember on the right.
-  p.rect(1, 0, 22, 12, C.ink);
-  p.rect(2, 1, 20, 10, R.oakDark);
+  box(p, 1, 0, 22, 12, R.oakDark);
   p.rect(2, 2, 20, 2, R.oak);
   p.rect(2, 5, 20, 1, R.oak);
   p.rect(2, 7, 10, 2, "#4d6a82");
@@ -204,53 +204,22 @@ function drawOpen(p: Pen, frame: number): void {
 
 function drawKey(p: Pen): void {
   // The leather thong through the hole, up top.
-  p.rect(6, 0, 4, 1, C.ink);
-  p.rect(5, 1, 1, 3, C.ink);
-  p.rect(10, 1, 1, 3, C.ink);
+  cordLoop(p);
   p.rect(6, 1, 1, 3, R.thong);
   p.rect(9, 1, 1, 3, R.thong);
   p.px(6, 2, R.thongDark);
-  p.px(9, 3, R.thongDark);
 
-  // The coin: ink ring, silver face, a darker inner ring, a highlight and a shaded edge.
-  p.disc(8, 9, 7, C.ink);
-  p.disc(8, 9, 6, R.silver);
-  p.disc(8, 9, 5, R.silverDark);
-  p.disc(8, 9, 4, R.silver);
-  p.px(4, 6, "#ffffff");
-  p.px(5, 5, "#ffffff");
-  p.px(6, 4, "#ffffff");
-  p.px(3, 8, "#ffffff");
-  p.px(12, 13, R.silverDark);
-  p.px(11, 14, R.silverDark);
-
-  // The hole it hangs by.
-  p.rect(7, 5, 2, 2, C.ink);
+  coin(p, { face: R.silver, dark: R.silverDark, light: "#ffffff" });
   p.px(7, 5, R.iron);
   p.grid(RAVEN_STAMP, { d: R.iron }, 5, 7);
   p.px(9, 8, R.silverDark);
 
   // The thong's end below: a knot, a bone bead, two tails.
-  p.rect(7, 16, 2, 1, C.ink);
-  p.rect(6, 17, 4, 3, C.ink);
-  p.rect(7, 17, 2, 2, R.bone);
-  p.px(7, 17, "#ffffff");
-  p.rect(5, 19, 6, 5, C.ink);
-  p.rect(6, 20, 4, 4, R.thong);
-  p.rect(6, 19, 4, 1, R.thongDark);
-  p.px(7, 21, R.thongDark);
-  p.px(9, 22, R.thongDark);
-  p.px(8, 20, R.oakLight);
-  p.px(6, 23, R.thongDark);
-  p.px(9, 23, R.thongDark);
+  tassel(p, { bead: R.bone, glint: "#ffffff", cloth: R.thong, dark: R.thongDark, light: R.oakLight });
 }
 
-/** Draws Ragnarok Eve's `kind` into `p` (the same canvas sizes as the Night Market's). */
-export function drawRagnarokBox(p: Pen, kind: CaseBoxKind, frame: number): void {
-  if (kind === "closed") drawClosed(p);
-  else if (kind === "open") drawOpen(p, frame);
-  else drawKey(p);
-}
+/** Ragnarok Eve's art (the same canvas sizes as the Night Market's). */
+export const RAGNAROK_BOX: CaseBoxArt = { closed: drawClosed, open: drawOpen, key: drawKey };
 
 /** The raven that hops along the top of the Ragnarok Eve opening strip (`CaseOpening.tsx`). Cached: do not draw into it. */
 export const ravenPointer = once(() =>

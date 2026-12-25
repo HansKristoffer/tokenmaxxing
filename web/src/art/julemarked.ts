@@ -1,7 +1,7 @@
 import { JULE_GATE, type StallId } from "@tokenmaxxing/core/julemarked.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { C } from "./palette.ts";
-import { bake, cached, hash, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, hash, once, type Pen } from "./pixels.ts";
 
 /**
  * The Julemarked's 2D art (`core/src/julemarked.ts`): the festive gate in the town (7x3 tiles: two red-brick gate
@@ -277,8 +277,7 @@ const WARES: Record<StallId, (p: Pen) => void> = {
   },
   godter: (p) => {
     // A big pot of gløgg with steam, cups, and a plate of æbleskiver under powdered sugar.
-    p.rect(8, 24, 16, 11, C.ink);
-    p.rect(9, 25, 14, 9, C.metal);
+    box(p, 8, 24, 16, 11, C.metal);
     p.rect(9, 25, 14, 2, C.metalLight);
     p.rect(10, 27, 12, 3, "#7a2a35");
     steam(p, 14, 22);

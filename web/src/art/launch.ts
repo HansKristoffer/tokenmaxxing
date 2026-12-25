@@ -1,7 +1,7 @@
 import { lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import { C, shade } from "./palette.ts";
-import { bake, cached } from "./pixels.ts";
+import { bake, box, cached } from "./pixels.ts";
 
 /**
  * The launch stand (`game/launch.ts`): a striped awning in the provider's colour (or a rainbow, for several)
@@ -65,8 +65,7 @@ export const standSprite = cached(
         p.rect(x, 21, 1, 2, accent ?? stripe(band));
       }
       p.rect(2, 28, 28, 2, C.woodDark);
-      p.rect(7, 22, 18, 8, C.ink);
-      p.rect(8, 23, 16, 6, C.white);
+      box(p, 7, 22, 18, 8, C.white);
       // A star on it that blinks, with sparkles either side.
       const star = lit ? "#f5d14a" : C.plazaDark;
       p.rect(14, 24, 3, 4, star);

@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, once, type Palette } from "./pixels.ts";
+import { bake, box, cached, once, type Palette } from "./pixels.ts";
 
 /**
  * The Tavern's furniture (`inn`): the bar and its tap, a stool, the hearth and its flames, a barrel, the
@@ -34,8 +34,7 @@ export const bar = cached(
       p.rect(6, 0, 2, 1, BRASS_LIGHT);
       p.rect(6, 2, 2, 4, BRASS);
       p.rect(5, 6, 4, 1, BRASS_DARK);
-      p.rect(10, 1, 4, 5, C.ink);
-      p.rect(11, 2, 2, 3, "#f5d14a");
+      box(p, 10, 1, 4, 5, "#f5d14a");
       p.rect(11, 2, 2, 1, C.white);
     }),
 );
@@ -101,15 +100,13 @@ export const hearth = once(() =>
   bake(HEARTH_W, HEARTH_H, (p) => {
     p.rect(1, 22, 30, 2, C.shadow);
     // Chimney breast and mantel.
-    p.rect(2, 0, 28, 22, C.ink);
-    p.rect(3, 1, 26, 20, C.stone);
+    box(p, 2, 0, 28, 22, C.stone);
     p.rect(3, 1, 26, 2, C.stoneLight);
     for (let y = 4; y < 21; y += 4) p.rect(3, y, 26, 1, C.stoneDark);
     for (let y = 4; y < 21; y += 4) {
       for (let x = ((y / 4) % 2) * 4 + 5; x < 29; x += 8) p.rect(x, y + 1, 1, 3, C.stoneDark);
     }
-    p.rect(0, 5, 32, 3, C.ink);
-    p.rect(1, 6, 30, 1, C.woodLight);
+    box(p, 0, 5, 32, 3, C.woodLight);
     p.rect(1, 7, 30, 1, C.woodDark);
     // The opening and its logs.
     p.rect(FLAME_AT.x - 1, FLAME_AT.y - 1, FLAME_AT.w + 2, FLAME_AT.h + 2, C.ink);
@@ -174,8 +171,7 @@ export const sconce = cached(
 export const questBoard = once(() =>
   bake(32, 22, (p) => {
     p.rect(2, 20, 28, 2, C.shadow);
-    p.rect(0, 0, 32, 20, C.ink);
-    p.rect(1, 1, 30, 18, C.woodDark);
+    box(p, 0, 0, 32, 20, C.woodDark);
     p.rect(2, 2, 28, 16, "#c89460");
     for (let i = 0; i < 24; i++) p.px(3 + ((i * 7) % 26), 3 + ((i * 5) % 14), "#a8764a");
     // Notes: paper, a pin, and a few scribbled lines each.
@@ -202,15 +198,13 @@ export const hallWall = cached(
   (crest: boolean) =>
     bake(16, 22, (p) => {
       p.rect(0, 20, 16, 2, C.shadow);
-      p.rect(0, 0, 16, 20, C.ink);
-      p.rect(1, 1, 14, 18, BRASS);
+      box(p, 0, 0, 16, 20, BRASS);
       p.rect(1, 1, 14, 1, BRASS_LIGHT);
       p.rect(2, 2, 12, 16, "#3d2c3a");
       p.rect(2, 2, 12, 1, "#4d3a4a");
       if (crest) {
         // A shield with a star.
-        p.rect(4, 4, 8, 9, C.ink);
-        p.rect(5, 5, 6, 7, C.rug);
+        box(p, 4, 4, 8, 9, C.rug);
         p.rect(6, 12, 4, 1, C.rug);
         p.rect(7, 13, 2, 1, C.ink);
         p.rect(7, 7, 2, 3, BRASS_LIGHT);
@@ -244,8 +238,7 @@ export const plaque = once(() =>
     p.rect(6, 8, 4, 11, C.ink);
     p.rect(7, 8, 2, 10, C.woodDark);
     p.rect(7, 8, 1, 10, C.wood);
-    p.rect(1, 0, 14, 10, C.ink);
-    p.rect(2, 1, 12, 8, C.woodDark);
+    box(p, 1, 0, 14, 10, C.woodDark);
     p.grid(PLAQUE.rows, PLAQUE.pal, 2, 1);
   }),
 );
@@ -278,8 +271,7 @@ export const barTabSide = cached(
   (names: string[], crown: number) => `${names.join("|")}#${crown}`,
   (names: string[], crown: number) =>
     bake(16, 64, (p) => {
-      p.rect(0, 0, 16, 64, C.ink);
-      p.rect(1, 1, 14, 62, C.woodDark);
+      box(p, 0, 0, 16, 64, C.woodDark);
       p.rect(2, 2, 12, 60, "#2f3b3a");
       p.rect(2, 2, 12, 1, "#3d4b49");
       p.text("TAB", 3, 5, CHALK);
@@ -324,10 +316,8 @@ export const jukebox = once(() =>
     p.rect(2, 1, 12, 1, C.rugLight);
     p.rect(2, 18, 12, 1, C.rugDark);
     // The lit window with a record in it.
-    p.rect(3, 3, 10, 7, C.ink);
-    p.rect(4, 4, 8, 5, "#3a2a5a");
-    p.rect(6, 5, 4, 3, C.ink);
-    p.rect(7, 6, 2, 1, "#f8c43a");
+    box(p, 3, 3, 10, 7, "#3a2a5a");
+    box(p, 6, 5, 4, 3, "#f8c43a");
     p.px(4, 4, "#f2a0b8");
     p.px(11, 4, "#72bf52");
     p.px(4, 8, "#72bf52");
@@ -456,8 +446,7 @@ export const rouletteSpot = once(() =>
 /** The request pile: a corkboard in a wooden frame with a few notes pinned to it, one with a gold star. */
 export const requestPile = once(() =>
   bake(16, 16, (p) => {
-    p.rect(0, 1, 16, 14, C.ink);
-    p.rect(1, 2, 14, 12, C.woodDark);
+    box(p, 0, 1, 16, 14, C.woodDark);
     p.rect(2, 3, 12, 10, "#b98a52");
     p.rect(2, 3, 12, 1, "#d2a46a");
     // Notes, each held by a red pin.

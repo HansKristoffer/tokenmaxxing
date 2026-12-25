@@ -148,8 +148,6 @@ export const windowCandle = cached(
     bake(3, 7, (p) => {
       p.rect(1, 4, 2, 3, CREAM);
       p.px(0, 6, "#9a8a60");
-      p.px(1, 6, "#9a8a60");
-      p.px(2, 6, "#9a8a60");
       p.rect(1, 6, 2, 1, "#cfc6aa");
 
       if (lit) {

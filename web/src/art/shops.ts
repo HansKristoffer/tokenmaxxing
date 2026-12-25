@@ -4,7 +4,7 @@ import { gunFront } from "./arsenalet.ts";
 import { marketFront } from "./market.ts";
 import { natmarkedFront } from "./natmarked.ts";
 import { C } from "./palette.ts";
-import { bake, cached, hash, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, hash, once, type Pen } from "./pixels.ts";
 
 /**
  * The art of the shops without a file of their own (furniture, clothes, barber, pets): the storefront for the
@@ -210,8 +210,7 @@ export const shopDisplay = cached(
         list[Math.floor(hash(x, y, salt) * list.length)]!;
       if (shop === "furniture") {
         // A three-shelf unit: a lamp and a framed picture on top, a plant and books in the middle, cushions below.
-        p.rect(1, 1, 14, 17, C.ink);
-        p.rect(2, 2, 12, 15, C.woodDark);
+        box(p, 1, 1, 14, 17, C.woodDark);
         p.rect(2, 7, 12, 1, C.ink);
         p.rect(2, 12, 12, 1, C.ink);
         p.rect(2, 7, 12, 1, C.woodLight);
@@ -219,8 +218,7 @@ export const shopDisplay = cached(
         // Top: a lamp with a shade, and a picture in a gold frame.
         p.rect(4, 5, 1, 2, C.metal);
         p.rect(3, 3, 3, 2, C.lamp);
-        p.rect(8, 3, 5, 4, C.ink);
-        p.rect(9, 4, 3, 2, pick([C.leaf, C.fabric, C.flowerRed], 3));
+        box(p, 8, 3, 5, 4, pick([C.leaf, C.fabric, C.flowerRed], 3));
         p.px(10, 4, C.flowerYellow);
         // Middle: a potted plant and a row of books.
         p.rect(3, 10, 3, 2, C.rug);
@@ -278,16 +276,14 @@ export const shopDisplay = cached(
         p.rect(9, 14, 3, 1, C.ink);
       } else if (shop === "barber") {
         // A mirror with a head reflected in it, a tray of scissors and a comb, and a row of bottles.
-        p.rect(2, 0, 12, 13, C.ink);
-        p.rect(3, 1, 10, 11, C.woodLight);
+        box(p, 2, 0, 12, 13, C.woodLight);
         p.rect(4, 2, 8, 9, "#b5dff0");
         p.rect(4, 2, 8, 2, C.white);
         p.rect(5, 4, 1, 3, C.white);
         p.disc(8, 7, 2, "#f0c8a0");
         p.rect(6, 5, 5, 2, pick(SAMPLE_COLORS.barber, 15));
         p.rect(6, 10, 5, 1, C.fabric);
-        p.rect(1, 13, 14, 6, C.ink);
-        p.rect(2, 14, 12, 4, C.woodDark);
+        box(p, 1, 13, 14, 6, C.woodDark);
         p.rect(2, 14, 12, 1, C.woodLight);
         for (const [i, bx] of [3, 5, 7].entries()) {
           p.rect(bx, 11, 2, 3, [C.flowerRed, C.leaf, C.flowerYellow][i]!);
@@ -301,14 +297,12 @@ export const shopDisplay = cached(
         p.rect(3, 16, 8, 1, C.ink);
       } else {
         // A pen on straw: a cat, a dog or a rabbit, with a food bowl and a ball.
-        p.rect(1, 10, 14, 9, C.ink);
-        p.rect(2, 11, 12, 7, "#e6cc98");
+        box(p, 1, 10, 14, 9, "#e6cc98");
         const fur = pick(SAMPLE_COLORS.pets, 16);
         const kind = Math.floor(k * 3);
         if (kind === 0) {
           // Cat: pointed ears, whiskers.
-          p.rect(5, 7, 6, 6, C.ink);
-          p.rect(6, 8, 4, 4, fur);
+          box(p, 5, 7, 6, 6, fur);
           p.rect(5, 5, 2, 2, C.ink);
           p.rect(9, 5, 2, 2, C.ink);
           p.px(5, 6, fur);
@@ -318,8 +312,7 @@ export const shopDisplay = cached(
           p.px(8, 10, C.flowerRed);
         } else if (kind === 1) {
           // Dog: floppy ears, a nose.
-          p.rect(5, 6, 6, 7, C.ink);
-          p.rect(6, 7, 4, 5, fur);
+          box(p, 5, 6, 6, 7, fur);
           p.rect(4, 7, 2, 4, C.ink);
           p.rect(10, 7, 2, 4, C.ink);
           p.rect(5, 8, 1, 2, C.woodDark);
@@ -333,8 +326,7 @@ export const shopDisplay = cached(
           p.rect(9, 3, 2, 5, C.ink);
           p.px(5, 4, C.flowerWhite);
           p.px(10, 4, C.flowerWhite);
-          p.rect(5, 7, 6, 6, C.ink);
-          p.rect(6, 8, 4, 4, C.flowerWhite);
+          box(p, 5, 7, 6, 6, C.flowerWhite);
           p.px(7, 9, C.ink);
           p.px(9, 9, C.ink);
           p.px(8, 10, C.flowerRed);
@@ -354,8 +346,7 @@ export const shopDisplay = cached(
 export const fixture = once(() =>
   bake(TILE, 14, (p) => {
     p.rect(1, 12, 14, 2, C.shadow);
-    p.rect(1, 3, 14, 10, C.ink);
-    p.rect(2, 4, 12, 8, C.wood);
+    box(p, 1, 3, 14, 10, C.wood);
     p.rect(2, 4, 12, 1, C.woodLight);
     p.rect(2, 8, 12, 1, C.woodDark);
     p.rect(5, 4, 1, 8, C.woodDark);
@@ -377,11 +368,9 @@ export const coatStand = once(() =>
     p.rect(3, 5, 2, 2, C.ink);
     p.rect(11, 5, 2, 2, C.ink);
     // A coat on one hook, a scarf on the other.
-    p.rect(2, 6, 5, 11, C.ink);
-    p.rect(3, 7, 3, 9, "#5b3fbf");
+    box(p, 2, 6, 5, 11, "#5b3fbf");
     p.rect(3, 7, 1, 9, "#7852ad");
-    p.rect(11, 6, 3, 8, C.ink);
-    p.rect(12, 7, 1, 6, C.flowerRed);
+    box(p, 11, 6, 3, 8, C.flowerRed);
     p.rect(12, 7, 1, 1, C.flowerYellow);
     p.rect(12, 9, 1, 1, C.flowerYellow);
   }),
