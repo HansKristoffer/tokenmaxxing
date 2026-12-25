@@ -193,8 +193,8 @@ test("a company's new token count goes to the town's sign alone; a grander house
 async function awake(w: Awaited<ReturnType<typeof worldOf>>, client: object, check: () => void) {
   const stop = new AbortController();
   const never = Number.POSITIVE_INFINITY;
-  for (const feed of ["outage", "launches", "keynotes", "barrel", "weather", "pollen", "grid", "stars"])
-    (w.vars as unknown as Record<string, number>)[`${feed}At`] = never;
+  const feeds = ["outage", "launches", "keynotes", "barrel", "weather", "pollen", "grid", "stars"];
+  (w.vars as unknown as { due: object }).due = Object.fromEntries(feeds.map((feed) => [feed, never]));
   (w.vars.state as unknown as { statue: object }).statue = { nextAt: never };
   await world.config.onWake!({ ...w.ctx("town"), abortSignal: stop.signal, client: () => client } as never);
   try {
