@@ -205,18 +205,12 @@ const bigScreen = (): BigScreen => {
   const z = -0.4;
   model.box([5.9, 2.4, 0.14], C.metal, [0, 0.62, z], 0.04);
   model.box([5.9, 0.03, 0.15], C.metalLight, [0, 3.0, z], 0.01);
-  const screen = liveScreen<ScreenFeed>(
-    5.52,
-    2.0,
-    { matches: [] },
-    (g, w, h, feed, t) => paintScreen(g, w, h, feed, t),
-    {
-      px: 64,
-      frame: INK,
-      lift: 0.78,
-      fps: 3,
-    },
-  );
+  const screen = liveScreen<ScreenFeed>(5.52, 2.0, { matches: [] }, paintScreen, {
+    px: 64,
+    frame: INK,
+    lift: 0.78,
+    fps: 3,
+  });
   screen.position.set(0, 0, z + 0.04);
   model.add(screen);
   // A shelf of cables and the mounting bar under it; the standby LED.
@@ -233,7 +227,6 @@ const bigScreen = (): BigScreen => {
     wash.intensity = 1.6 * flick(t / 3, 7);
   });
   model.show = screen.set;
-  screen.set({ matches: [] });
   return model;
 };
 
@@ -338,7 +331,7 @@ function crown(): Model {
 const tournamentBoard = (): TournamentBoard => {
   const model = new Model() as TournamentBoard;
   const z = -0.4;
-  const slate = liveScreen<TournamentBoardView>(1.4, 0.95, {}, (g, w, h, v) => paintBoard(g, w, h, v), {
+  const slate = liveScreen<TournamentBoardView>(1.4, 0.95, {}, paintBoard, {
     px: 80,
     frame: C.woodDark,
     lift: 1.25,
@@ -379,7 +372,6 @@ const tournamentBoard = (): TournamentBoard => {
     plate.visible = crownModel.visible;
     if (view.champion) plate.set(view.champion);
   };
-  slate.set({});
   return model;
 };
 
@@ -446,7 +438,6 @@ const pcDesk = (): Model => {
     for (const mat of mats) mat.color.set(base).multiplyScalar(brightness);
   };
   paint(lanParty());
-  onLanParty((on) => paint(on));
   ticks.push((t) => paint(lanParty(), t / 4));
   roomLight(model, [0, 1.1, 0.5], PC_LIGHT[hue]!, 0.5, 2);
   return model;
@@ -532,7 +523,6 @@ const neon = (): Model => {
 const stairs = (down: boolean) => (): Model =>
   buildStairs({
     dir: down ? "down" : "up",
-    wall: "#2a2744",
     wood: C.woodDark,
     tread: "#be804e",
     plate: down ? null : undefined,
@@ -600,7 +590,7 @@ export interface BasementScene {
 
 /** The basement laid out like the 2D map (`core/src/maps.ts`), 20×12 tiles, every prop placed. */
 export function buildBasement(): BasementScene {
-  const room = new Room(20, 12, { floor: "#3b3454", wall: "#2a2744", stripe: "#35315a", bare: true });
+  const room = new Room(20, 12, { floor: "#3b3454", wall: "#2a2744", stripe: "#35315a" });
   const at = (id: string, x: number, z: number, turn: Turn = 0) =>
     room.place(
       BASEMENT_ASSETS.find((a) => a.id === id)!,
@@ -664,6 +654,5 @@ export function buildBasement(): BasementScene {
   const screen = screenP.model as BigScreen;
   const board = boardP.model as TournamentBoard;
   const terminals: [Terminal, Terminal] = [leaderboardP.model as Terminal, raidP.model as Terminal];
-  board.show({ rounds: null });
   return { room, screen, board, terminals, poker, roulette };
 }

@@ -207,8 +207,6 @@ export function buildHq(opts: HqOptions = {}): Hq {
     floor: "#c9a574",
     wall: "#efe4cf",
     stripe: "#e1d3b6",
-    north: [],
-    door: null,
     west: [3.5, 7.5],
     gap: opts.gap,
   });

@@ -53,9 +53,9 @@ export interface RoomCtx {
 }
 
 /**
- * One room, drawn. `buildRoom` makes one from a map id; a room agent registers a better one with
- * `registerRoom`. Everything it adds to `group` is freed by `dispose` (plus whatever the builder
- * created itself).
+ * One room, drawn. `buildRoom` makes one from a map id; each room's module
+ * registers its builder with `registerRoom`. Everything it adds to `group` is freed by `dispose` (plus
+ * whatever the builder created itself).
  */
 export interface RoomView {
   readonly id: string;
@@ -76,7 +76,7 @@ export interface RoomView {
   toWorld(tx: number, ty: number): [number, number];
   toTile(x: number, z: number): [number, number];
   /** How high a seat or bed on this tile is. */
-  seatY(tx: number, ty: number, kind: string): number;
+  seatY(tx: number, ty: number, kind: SeatKind): number;
   /** Which way a sitter on this tile faces (a yaw), as the seat piece is turned. Null where the room can't say. */
   seatYaw?(tx: number, ty: number): number | null;
   /** Once a frame: the clock `t` (s), `dt` (s) and the direction from the room to the camera. */

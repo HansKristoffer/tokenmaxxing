@@ -506,7 +506,7 @@ function runs(ch: string): { x: number; z: number; n: number }[] {
 }
 
 function buildInterior(): ReturnType<ShopSpec["buildInterior"]> & { slots: MarketSlots } {
-  const room = new Room(W, D, { floor: "#dfc99f", wall: PLASTER, stripe: "#ead2a2", bare: true });
+  const room = new Room(W, D, { floor: "#dfc99f", wall: PLASTER, stripe: "#ead2a2" });
   // Tiles for a floor: cream and sand, a square a tile.
   room.setDecor({ floor: { texture: checker("#f2e6c9", "#dfc99f", 2), span: 2, color: "#e8d6b0" } });
 

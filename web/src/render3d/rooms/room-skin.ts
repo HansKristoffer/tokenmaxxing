@@ -1,5 +1,7 @@
-import type { GameMap, SeatKind } from "@tokenmaxxing/core/maps.ts";
+import { BARKEEP } from "@tokenmaxxing/core/barkeep.ts";
+import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { PASSAGE_W } from "@tokenmaxxing/core/office.ts";
+import { SHOPKEEPERS } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOP_IDS, SHOP_ROOM, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
 import { companyOfRoom, type RoomId } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
@@ -67,8 +69,6 @@ interface SkinParts {
   end?: () => void;
   /** A shop's interior, for picking its shelves. */
   shop?: ShopRoom;
-  /** The basement's dim light. */
-  dim?: boolean;
   /** An open-air room (the Julemarked's courtyard): the sky, weather and the sun's day apply. */
   outdoors?: boolean;
   /** The skin's own handles into the room (the Tavern's boards, the basement's screens...), by room. */
@@ -78,9 +78,6 @@ interface SkinParts {
   /** Lets go of what the room listens to outside itself (the LAN party), when it is thrown away. */
   free?: () => void;
 }
-
-/** Bent, the barkeep: the Tavern draws him behind the bar himself. */
-const BARKEEP_BOT = -4;
 
 /**
  * Which way each seat of a room is turned (a yaw), by the middle of its tile in the view's units. The server only
@@ -125,13 +122,13 @@ export function viewOf(
     group,
     keepers: parts.keepers,
     shop: parts.shop,
-    lights: parts.lights ?? (parts.dim ? dimBasement : undefined),
+    lights: parts.lights,
     outdoors: parts.outdoors ?? false,
     bounds: { minX: 0, maxX: W, minZ: 0, maxZ: D, height: WALL_H },
     view,
     toWorld: (tx, ty) => [tx - map.x0 + 0.5, ty - map.y0 + 0.5],
     toTile: (x, z) => [Math.floor(x) + map.x0, Math.floor(z) + map.y0],
-    seatY: (_x, _y, kind) => SEAT_Y[kind as SeatKind] ?? 0.33,
+    seatY: (_x, _y, kind) => SEAT_Y[kind],
     seatYaw(tx, ty) {
       yaws ??= seatYaws(group, parts.extra);
       const x = tx - map.x0 + 0.5;
@@ -189,11 +186,12 @@ function buildSkinned(id: RoomId, ctx: RoomCtx): RoomView {
     return { ...inset(extra), extra };
   });
   const extra = built.value.extra;
-  const parts: SkinParts = { extra, keepers: new Set(), dim: mapId === "basement", free: built.free };
+  const parts: SkinParts = { extra, keepers: new Set(), free: built.free };
 
   if (mapId === "inn") {
     const tavern = extra as TavernRoom;
-    parts.keepers = new Set([BARKEEP_BOT]);
+    // The Tavern draws Bent behind the bar itself.
+    parts.keepers = new Set([BARKEEP.id]);
     parts.live = liveTavern(tavern);
     const events = new TavernEvents(tavern);
     parts.frame = (f) => events.update(f);
@@ -205,6 +203,7 @@ function buildSkinned(id: RoomId, ctx: RoomCtx): RoomView {
   if (mapId === "basement") {
     const basement = extra as BasementScene;
     parts.live = liveBasement(basement);
+    parts.lights = dimBasement;
     const poker = new PokerEvents(basement.poker);
     parts.frame = (f) => {
       poker.update(f);
@@ -233,7 +232,7 @@ function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
   const shop = shopOfRoom(id)!;
   forgetShopRoom(shop);
   const built = skinned(() => inset(shopRoom(shop)));
-  const botId = SHOPKEEPER_BOT[shop];
+  const keeper = SHOPKEEPERS.find((k) => k.home?.room === id)!;
   // Torvehallen's shelves and cases show what players have on display (`hud.market`), drawn by its live layer.
   const market = shop === "market" ? (shopRoom(shop).extra as { slots: MarketSlots }).slots : null;
   return viewOf(
@@ -244,7 +243,7 @@ function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
     {
       extra: shopRoom(shop),
       shop: shopRoom(shop),
-      keepers: new Set([botId]),
+      keepers: new Set([keeper.id]),
       frame: market ? (f) => market.update(f) : undefined,
       end: market ? () => market.dispose() : undefined,
       free: () => {
@@ -256,16 +255,6 @@ function buildShop(id: RoomId, ctx: RoomCtx): RoomView {
   );
 }
 
-/** The core bot behind each shop's counter. */
-const SHOPKEEPER_BOT: Record<(typeof SHOP_IDS)[number], number> = {
-  furniture: -5,
-  clothes: -6,
-  barber: -7,
-  pets: -8,
-  natmarked: -9,
-  market: -10,
-  guns: -11,
-};
 const SHOP_VIEW: Partial<Record<(typeof SHOP_IDS)[number], number>> = {
   furniture: 11,
   clothes: 8.5,
@@ -290,7 +279,7 @@ function buildHouse(id: RoomId, ctx: RoomCtx): RoomView {
   // The stairs up to the common room, in the south wall (`u`): on the floor tile in front of it.
   for (const [sx, sy] of ctx.map.find("u")) {
     const [rx, rz] = hq.tile(sx, sy);
-    const stairs = exitStairs("up", { wall: "#efe4cf", plate: "LOUNGE", layout: "side" });
+    const stairs = exitStairs("up", { plate: "LOUNGE", layout: "side" });
     stairs.position.set(rx + 0.5, 0, rz - 0.5);
     stairs.rotation.y = Math.PI;
     hq.room.group.add(stairs);
@@ -352,7 +341,7 @@ function plankSlab(x: number, z: number, w: number, d: number, plank: THREE.Mate
 /**
  * The hallways of office doors above the house's floor (`hqMap`: four rows per six offices, a wall of doors three
  * tiles apart over a corridor two tiles deep, joined to the floor by a two-wide passage through the north wall).
- * Drawn tile by tile in the room's own coordinates: wall blocks, the house's plank floor, and the dungeon slice's
+ * Drawn tile by tile in the room's own coordinates: wall blocks, the house's plank floor, and the dungeon's
  * office door on every `R`. Each door is flush with the wall under a header, with a mat in front and a lamp on the
  * wall between two doors. An opening in the floor's north wall has a lintel and a runner where the passage meets
  * each hallway. The walls between you and the camera go down to a skirting while you are up there (`facing`,

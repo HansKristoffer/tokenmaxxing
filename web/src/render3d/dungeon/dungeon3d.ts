@@ -672,7 +672,6 @@ function dungeonExit(): Model {
   const m = new Model();
   const stairs = buildStairs({
     dir: "up",
-    wall: STONE.wallTop,
     wood: STONE.wallTop,
     tread: tint(C.stone, 0.4),
     plate: "OUT",

@@ -436,7 +436,7 @@ type Interior = ReturnType<ShopSpec["buildInterior"]>;
  * the player nears the door.
  */
 function* interiorSlices(): Generator<void, Interior, void> {
-  const room = new Room(W, D, { floor: "#d6a873", wall: "#f7e5cd", stripe: "#eed3b6", bare: true });
+  const room = new Room(W, D, { floor: "#d6a873", wall: "#f7e5cd", stripe: "#eed3b6" });
   let complete = false;
   try {
     const built = yield* fillInterior(room);

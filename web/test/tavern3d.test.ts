@@ -37,6 +37,6 @@ test("the hearth's pool of light on the floor brightens at night", async () => {
   try {
     expect(opacity(true)).toBeGreaterThan(2 * opacity(false));
   } finally {
-    setTavernNight(null);
+    setTavernNight(false);
   }
 });

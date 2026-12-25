@@ -433,7 +433,7 @@ function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => 
 }
 
 function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
-  const room = new Room(W, D, { floor: FLOOR, wall: WALL, stripe: STRIPE, bare: true });
+  const room = new Room(W, D, { floor: FLOOR, wall: WALL, stripe: STRIPE });
   const placements: Placement[] = [];
   const put = (piece: Asset, x: number, z: number, turn: Turn = 0, model?: Model) =>
     room.place(piece, x, z, turn, model);

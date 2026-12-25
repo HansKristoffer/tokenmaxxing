@@ -795,7 +795,7 @@ function magazineTable(): Model {
 }
 
 function buildInterior(): ReturnType<ShopSpec["buildInterior"]> {
-  const room = new Room(W, D, { floor: "#3b4150", wall: "#c3e0d4", stripe: "#a6cdbd", bare: true });
+  const room = new Room(W, D, { floor: "#3b4150", wall: "#c3e0d4", stripe: "#a6cdbd" });
   room.setDecor({ floor: { texture: checker("#eee6d4", "#3b4150", 4), span: 4, color: "#9aa3ad" } });
   const displays: { item: ShopItem; at: [number, number]; world?: [number, number, number] }[] = [];
   spots.clear();
