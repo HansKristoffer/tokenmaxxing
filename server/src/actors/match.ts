@@ -117,6 +117,10 @@ export const match = actor({
   },
   onWake: (c) => {
     const signal = c.abortSignal;
+    // Nobody could be here while the server was down: everyone gets the whole of `AWAY_MS` to come back.
+    const { state } = c.vars;
+    if (defOf(state).holdPlayers !== false)
+      state.seen = Object.fromEntries(state.players.map((p) => [p.userId, Date.now()]));
     c.vars.loop = background(`match ${c.vars.state.id}`, async () => {
       while (!signal.aborted && !c.vars.state.reported) {
         const on = await turn(c, signal);

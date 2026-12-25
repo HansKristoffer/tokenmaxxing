@@ -1,4 +1,5 @@
 import { expect, jest, test } from "bun:test";
+import { spr } from "@tokenmaxxing/core/games/spr.ts";
 import { type TokenmaxxingState, tokenmaxxing } from "@tokenmaxxing/core/games/tokenmaxxing.ts";
 import type { Frame } from "@tokenmaxxing/core/games/wire.ts";
 import { KEPT_TABLE, Kept } from "../src/actors/kept.ts";
@@ -153,4 +154,29 @@ test("the match's chat keeps each line with the next id, and is saved with the m
   expect(chat).toHaveLength(50);
   expect(chat.at(-1)).toMatchObject({ id: 50, userId: 1, name: "p1", text: "line 50" });
   expect(b.writes()).toBe(50);
+});
+
+test("a held game that wakes after a long outage gives its players the full time to come back", async () => {
+  const b = await battle();
+  const outage = 10 * 60_000;
+  const state = b.state as unknown as Record<string, unknown>;
+  const now = Date.now();
+  state.game = "spr";
+  state.players = [1, 2].map((userId) => ({ userId, name: `p${userId}` }));
+  state.state = spr.setup([1, 2], 0, {}, now);
+  state.seen = { 1: now - outage, 2: now - outage };
+  b.vars.callers.delete("player");
+  jest.useFakeTimers();
+  match.config.onWake!(b.ctx as never);
+  try {
+    jest.advanceTimersToNextTimer();
+    for (let i = 0; jest.getTimerCount() === 0 && i < 1_000; i++) await Promise.resolve();
+    if (jest.getTimerCount() === 0) throw new Error("the tick didn't finish");
+    expect(b.state.forfeited).toEqual([]);
+    expect(b.state.outcome).toBeNull();
+  } finally {
+    b.controller.abort();
+    jest.useRealTimers();
+    await b.vars.loop;
+  }
 });
