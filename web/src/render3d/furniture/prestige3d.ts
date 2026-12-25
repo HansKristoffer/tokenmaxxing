@@ -315,7 +315,7 @@ const monument = (): Model => {
     const a = (i / 36) * Math.PI * 2;
     const s = coin.box(
       [0.1, 0.1, 0.02],
-      glow(RAINBOW[Math.floor(i / 6) % 6]!),
+      rainbowGlow[Math.floor(i / 6) % 6]!,
       [Math.cos(a) * 0.73, Math.sin(a) * 0.73 - 0.05, 0.075],
       0.003,
     );
@@ -379,7 +379,7 @@ export function prestigeTrophy3d(rank: number): Model {
   return build();
 }
 
-/** The trophies as furniture assets, shaped like `NORSE_ASSETS`, for the registry to take up later. */
+/** The trophies as furniture assets, shaped like `NORSE_ASSETS`. */
 export const PRESTIGE_TROPHY_ASSETS: readonly {
   id: string;
   name: string;
