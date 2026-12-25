@@ -139,7 +139,11 @@ let ambientCarry = 0;
 
 /** The year and whether the player has already hopped into it (a flag in `localStorage`). */
 const hopKey = (year: number) => `nytar:hop:${year}`;
-export const hoppedInto = (year: number): boolean => storage.getItem(hopKey(year)) === "1";
+let hop: { year: number; done: boolean } | null = null;
+export function hoppedInto(year: number): boolean {
+  if (hop?.year !== year) hop = { year, done: storage.getItem(hopKey(year)) === "1" };
+  return hop.done;
+}
 
 /**
  * Once a frame, from either renderer (`now` its animation clock in ms): moves the confetti, drops some from the sky
@@ -215,6 +219,7 @@ export function nytarTick(now: number): void {
     const year = midnightOf(wall).year;
     if (mine && !hoppedInto(year)) {
       storage.setItem(hopKey(year), "1");
+      hop = { year, done: true };
       hud.set({ dialog: `🎉 You jumped into ${year}! Godt nytår!` });
     }
   }

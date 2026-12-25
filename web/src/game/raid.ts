@@ -243,6 +243,7 @@ export function drawRaid(f: Frame): void {
     });
   }
 
+  const sitting = [...world.avatars.values()].filter((a) => a.state === "sit");
   for (const p of dungeon.raiders?.top ?? []) {
     const seat = SEATS[dungeon.seats.get(p.id) ?? -1];
     if (!seat) continue;
@@ -261,9 +262,7 @@ export function drawRaid(f: Frame): void {
       },
     });
     const typing = Math.floor(now / 180 + p.id) % 2 === 0 ? 1 : 0;
-    const occupied = [...world.avatars.values()].some(
-      (a) => a.state === "sit" && (a.info.id === p.id || (a.x === seat[0] && a.y === seat[1])),
-    );
+    const occupied = sitting.some((a) => a.info.id === p.id || (a.x === seat[0] && a.y === seat[1]));
     if (!occupied) {
       items.push({
         y: py + TILE - 0.5,

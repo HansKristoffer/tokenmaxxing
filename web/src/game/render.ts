@@ -116,6 +116,10 @@ import { type Avatar, drawPos, stepping, WARP_MS, world } from "./world.ts";
 
 let lastFrame = performance.now();
 
+/** The chat's height in CSS pixels. Reading it can make the browser lay the page out, so not every frame. */
+let dock = { at: Number.NEGATIVE_INFINITY, height: 0 };
+const DOCK_EVERY_MS = 250;
+
 /** Tiles within which other players' pet names show. */
 const NAME_RANGE = LABEL_FAR;
 /** How far (in canvas pixels, per device pixel) labels reach past what they're over: bubbles, emoji bursts. */
@@ -182,8 +186,9 @@ export function render(canvas: HTMLCanvasElement, now: number, dpr = window.devi
     Math.round(clampCam((focus.x + 0.5) * TILE, viewW, map.x0 * TILE, map.width * TILE) * scale) / scale;
   // The chat sits over the bottom left: let the map scroll up past its last row by the chat's height, so
   // a door in the bottom wall (the Tavern's stairs, the basement's way out) isn't under it.
-  const dock = document.querySelector<HTMLElement>(".chat-dock");
-  const chatPad = dock ? (dock.offsetHeight * dpr) / scale : 0;
+  if (now - dock.at >= DOCK_EVERY_MS)
+    dock = { at: now, height: document.querySelector<HTMLElement>(".chat-dock")?.offsetHeight ?? 0 };
+  const chatPad = (dock.height * dpr) / scale;
   const camY =
     Math.round(clampCam((focus.y + 0.5) * TILE, viewH, map.y0 * TILE, map.height * TILE + chatPad) * scale) /
     scale;
