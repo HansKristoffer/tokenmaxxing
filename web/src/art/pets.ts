@@ -7,7 +7,7 @@ import { drawPetwear, PET_HEADROOM } from "./wardrobe.ts";
 // imports, can load first without a cycle.
 export { PET_H, PET_W, PETS };
 
-/** The art of `pet` in look `variant` (0 is the original, and also what a variation without art yet shows). */
+/** The art of `pet` in look `variant` (0 is the original). */
 const artOf = (pet: number, variant: number, outfit: string): Pet | null =>
   outfitArt(outfit || null) ?? (variant > 0 ? variantArt(pet, variant) : null) ?? PETS[pet] ?? null;
 

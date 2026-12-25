@@ -352,27 +352,23 @@ function Pet(props: {
         <>
           {petLooks(look.pet) > 1 && (
             <Row label="Look" wearing={variantName(look.pet, look.petVariant)}>
-              {Array.from({ length: petLooks(look.pet) }, (_, v) => {
-                const soon = v > 0 && variantArt(look.pet, v) === null;
-                const label = `${variantName(look.pet, v)}${soon ? " (coming soon)" : ""}`;
-                return (
-                  <Choice
-                    key={PET_VARIANTS[look.pet]?.[v - 1] ?? "original"}
-                    on={look.petVariant === v}
-                    label={label}
-                    onClick={() => tryOn({ ...look, petVariant: v })}
-                  >
-                    <ItemIcon spec={{ kind: "pet", pet: look.pet, variant: v }} size={52} className="avatar">
-                      <Pixels
-                        sprite={petFrame(look.pet, false, false, v, null)}
-                        width={PET_W * 2}
-                        height={PET_H * 2}
-                        className="avatar"
-                      />
-                    </ItemIcon>
-                  </Choice>
-                );
-              })}
+              {Array.from({ length: petLooks(look.pet) }, (_, v) => (
+                <Choice
+                  key={PET_VARIANTS[look.pet]?.[v - 1] ?? "original"}
+                  on={look.petVariant === v}
+                  label={variantName(look.pet, v)}
+                  onClick={() => tryOn({ ...look, petVariant: v })}
+                >
+                  <ItemIcon spec={{ kind: "pet", pet: look.pet, variant: v }} size={52} className="avatar">
+                    <Pixels
+                      sprite={petFrame(look.pet, false, false, v, null)}
+                      width={PET_W * 2}
+                      height={PET_H * 2}
+                      className="avatar"
+                    />
+                  </ItemIcon>
+                </Choice>
+              ))}
             </Row>
           )}
           <Row label="Gear" wearing={worn(owned("petwear"), look)}>
@@ -579,12 +575,8 @@ function More({ slot }: { slot: Item["slot"] }) {
   ) : null;
 }
 
-/** A look's name: "Original", the art's name, or (while the art is missing) its id. */
-function variantName(pet: number, variant: number): string {
-  if (variant === 0) return "Original";
-  const id = PET_VARIANTS[pet]?.[variant - 1] ?? "";
-  return variantArt(pet, variant)?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
-}
+/** A pet look's name: its art's, or "Original". */
+const variantName = (pet: number, variant: number): string => variantArt(pet, variant)?.name ?? "Original";
 
 /** The slots the bag hints at, when it holds nothing of them. */
 const HINT_SLOTS = ["hat", "outfit", "pet", "furniture"] as const;
