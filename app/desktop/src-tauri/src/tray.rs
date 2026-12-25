@@ -257,6 +257,8 @@ fn source_lines(state: &State) -> Vec<String> {
                 "antigravity" => "Antigravity",
                 // Capy's usage API: its agents run in its cloud, so nothing is logged locally.
                 "capy" => "Capy",
+                "omniroute" => "OmniRoute",
+                "9router" => "9Router",
                 other => other,
             };
             format!("   {name} · {}", compact(s.tokens))
@@ -373,6 +375,10 @@ mod tests {
                         tokens: 12_000_000.0,
                     },
                     SourceTokens {
+                        source: "9router".into(),
+                        tokens: 5_000_000.0,
+                    },
+                    SourceTokens {
                         source: "github".into(),
                         tokens: 0.0,
                     },
@@ -401,6 +407,7 @@ mod tests {
                 "   Claude Code · 250.0M",
                 "   Codex · 56.0M",
                 "   Grok Bot · 12.0M",
+                "   9Router · 5.0M",
                 "   Pull requests · 3"
             ]
         );
