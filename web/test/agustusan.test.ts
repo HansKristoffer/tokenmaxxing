@@ -10,18 +10,11 @@ import {
 } from "@tokenmaxxing/core/agustusan.ts";
 import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { keptStorage } from "./support.ts";
 
 installHeadlessGlobals();
-// A real (map-backed) localStorage: the headless stub forgets, and the medals are kept in it.
-const kept = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => void kept.set(k, v),
-    removeItem: (k: string) => void kept.delete(k),
-  },
-});
+// The medals are kept in it.
+keptStorage();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
 Object.assign(globalThis.location, {
   origin: "http://localhost",
@@ -44,7 +37,6 @@ test("the props and Pak Budi block their tiles, nothing else on the square", () 
   for (const s of [GAPURA.left, GAPURA.right, PANJAT, KERUPUK, SACK.start, TUMPENG])
     expect(blocksAgustusan(s.x, s.y), `${s.x},${s.y}`).toBe(true);
   const n = FESTIVE.agustusan.npc!;
-  expect(festiveNpcAt(n.x, n.y)).toBe(true);
   expect(festiveNpcAt(n.x, n.y)).toBe(true);
   expect(blocksAgustusan(9, 5)).toBe(false);
   expect(blocksAgustusan(GAPURA.left.x + 1, GAPURA.left.y)).toBe(false);

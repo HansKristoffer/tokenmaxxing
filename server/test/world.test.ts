@@ -16,7 +16,7 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { eventually } from "./eventually.ts";
 import { admit, as, event, rich, signUp } from "./rivet.ts";
-import { connect, step, walk } from "./world-client.ts";
+import { asleep, connect, step, toTown, walk } from "./world-client.ts";
 
 describe("world", () => {
   test("a new player rests at the Inn and wakes up there", async () => {
@@ -88,13 +88,12 @@ describe("world", () => {
   test("reloading puts you back where you were, not in bed", async () => {
     const a = await signUp("back");
     const first = await connect(a.token);
-    const me = first.snap.players.find((p) => p.id === a.userId)!;
-    await walk(first.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
+    const watcher = await connect((await signUp("seer")).token);
+    await toTown(watcher);
+    await toTown(first);
     await walk(first.conn, ["left", "left"]);
-    await Bun.sleep(150);
     // Closing the tab sends them to bed at the Inn...
-    await first.conn.dispose();
-    await Bun.sleep(300);
+    await asleep(first, watcher, a.userId);
     // ...and opening it again gets them up where they left off.
     const again = await connect(a.token);
     const door = outsideDoor("inn");
@@ -102,6 +101,7 @@ describe("world", () => {
     const back = again.snap.players.find((p) => p.id === a.userId)!;
     expect([back.x, back.y, back.state]).toEqual([door.x - 2, door.y, "idle"]);
     await again.conn.dispose();
+    await watcher.conn.dispose();
   });
 
   test("steps into walls are refused; teleport-speed steps are corrected", async () => {
@@ -288,11 +288,9 @@ describe("world", () => {
 
   test("bots are up and about in town, and wander off", async () => {
     const a = await signUp("w");
-    const { conn, events, snap } = await connect(a.token);
-    const me = snap.players.find((p) => p.id === a.userId)!;
-    await walk(conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
-    await eventually(() => expect(events.snapshots.at(-1)?.room).toBe("town"));
-    const bot = events.snapshots.at(-1)!.players.find((p) => p.id === BOTS[0]!.id)!;
+    const c = await connect(a.token);
+    const { conn, events } = c;
+    const bot = (await toTown(c)).players.find((p) => p.id === BOTS[0]!.id)!;
     expect(bot).toMatchObject({ name: BOTS[0]!.name, online: true, dozing: false, state: "idle" });
     await eventually(
       () => expect(events.moves.some((m) => m.m.some(([id]) => id === bot.id))).toBe(true),
@@ -327,13 +325,7 @@ describe("world", () => {
     const outsider = await signUp("peek");
     const o = await connect(outsider.token);
     // Freelancers wake at the Inn: walk out into town, where the houses are.
-    const me = o.snap.players.find((p) => p.id === outsider.userId)!;
-    await walk(o.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
-    const town = await eventually(() => {
-      const snap = o.events.snapshots.at(-1)!;
-      expect(snap.room).toBe("town");
-      return snap;
-    });
+    const town = await toTown(o);
     // The member is offline, so asleep in their house.
     expect(town.houses[co.id]).toEqual([
       { id: member.userId, name: member.name, level: 0, look: expect.any(Object), state: "away" },
@@ -385,10 +377,7 @@ describe("world", () => {
     const v = await connect(viewer.token);
     const updates: number[][] = [];
     v.conn.on("officeLights", (ids: number[]) => updates.push(ids));
-    const me = v.snap.players.find((p) => p.id === viewer.userId)!;
-    await walk(v.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
-    await eventually(() => expect(v.events.snapshots.at(-1)?.room).toBe("town"));
-    expect(v.events.snapshots.at(-1)?.officeLights ?? []).not.toContain(company.id);
+    expect((await toTown(v)).officeLights ?? []).not.toContain(company.id);
     await as(worker.token)
       .player(worker.userId)
       .ingest([event({ timestamp: Date.now() - 60_000 })]);

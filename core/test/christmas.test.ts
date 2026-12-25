@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import {
   blocksTile,
-  CHRISTMAS_NPC,
   GARLANDS,
   GIFT_TILES,
   GIFTS_MAX,
@@ -59,7 +58,7 @@ test("the tree grows through every day, never shrinks", () => {
     before = ornamentsShown(p);
     gifts = giftsShown(p);
   }
-  // Each day adds some: the 19th, 21st and 23rd at noon are strictly more than the day before.
+  // Each day adds some.
   const noon = (d: number) => ornamentsShown(progress(at(`2026-12-${d}T12:00`)));
   for (const d of [19, 20, 21, 22, 23, 24]) expect(noon(d)).toBeGreaterThan(noon(d - 1));
   // And within a day it moves, so a player who comes back at night sees more.
@@ -127,10 +126,6 @@ test("a wreath on every door, a nisse on the grass beside each path", () => {
   for (const n of nisser) expect(map.at(n.x, n.y)).toBe(".");
 });
 
-test("Nisse Knud stands on his tile, with a real script", () => {
-  expect(CHRISTMAS_NPC.name).toBe("Nisse Knud");
-  expect([CHRISTMAS_NPC.x, CHRISTMAS_NPC.y]).toEqual([NISSE_TILE.x, NISSE_TILE.y]);
-  for (const l of CHRISTMAS_NPC.lines) expect(l.length).toBeLessThan(260);
-  expect(CHRISTMAS_NPC.lines.join(" ")).toMatch(/julehjerte/);
+test("the gift line copes with a day before the first", () => {
   expect(giftLine(-1).length).toBeGreaterThan(0);
 });

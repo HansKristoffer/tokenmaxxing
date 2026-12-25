@@ -3,22 +3,8 @@ import type { Look } from "@tokenmaxxing/core/world.ts";
 import type { Me, Wallet } from "@tokenmaxxing/server/registry";
 import type { ShopItem } from "../src/render3d/shops/catalog.ts";
 import { createGameBackend, type GameNet } from "../src/render3d/shops/gameBackend.ts";
+import { BARE_LOOK } from "./support.ts";
 
-const LOOK: Look = {
-  style: 0,
-  skin: 0,
-  hair: 0,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
 const wallet = (balance: number, owned: string[] = []): Wallet => ({
   balance,
   today: 0,
@@ -43,7 +29,7 @@ function setup(
   let me = {
     userId: 1,
     name: "me",
-    look: LOOK,
+    look: BARE_LOOK,
     company: opts.company === undefined ? null : { id: 7, wallet: opts.company?.wallet ?? 0, stored: [] },
     application: null,
   } as unknown as Me;

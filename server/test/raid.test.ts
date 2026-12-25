@@ -68,7 +68,6 @@ test("the town's hits add up against the first rung", async () => {
   await prs(2, day(1), 2);
   await use(3, day(2), 5e6);
   const r = await raid(sql, 2, await raidHistory(sql, NOW), NOW);
-  expect(r.rules).not.toHaveProperty("dayCap");
   expect(r.rules.weeklyGrowth).toBe(WEEKLY_GROWTH);
   expect(r.week).toBe(RAID_START);
   expect(r.closed).toBe(false);

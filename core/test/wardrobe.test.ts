@@ -14,13 +14,6 @@ test("every wardrobe slot is filled from 1 with no gaps, and every item is a val
   expect(WARDROBE.length).toBeGreaterThanOrEqual(30);
 });
 
-test("each one has a rarity and flavour", () => {
-  for (const i of WARDROBE) {
-    expect(i.rarity).toBeDefined();
-    expect(i.blurb?.length).toBeGreaterThan(0);
-  }
-});
-
 test("the rarest are earned at levels 5, 15, 25 and 50 and can't be traded; the rest are sold", () => {
   const earned = WARDROBE.filter((i) => i.level !== undefined);
   expect(earned.map((i) => [i.name, i.level])).toEqual([

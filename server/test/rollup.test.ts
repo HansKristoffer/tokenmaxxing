@@ -1,14 +1,8 @@
 import { expect, test } from "bun:test";
 import { migrateEvents, report, requeueEveryDay } from "../src/actors/player.ts";
-import type { Sql } from "../src/actors/shared.ts";
 import type { ActivityDay } from "../src/actors/town.ts";
-import { drainUsageReports } from "../src/usage-reports.ts";
 import { fakeClient } from "./fake-actor.ts";
-import { memorySql } from "./memory-sql.ts";
-
-/** Every pending day reported, in one go (`drainUsageReports` without a lock or an abort). */
-const flushUsageReports = (sql: Sql, report: (days: string[]) => Promise<void>) =>
-  drainUsageReports(sql, (fn) => fn(), new AbortController().signal, report);
+import { addEvent, flushUsageReports, memorySql } from "./memory-sql.ts";
 
 test("the rollup carries sessions, subagents, hours by world clock and tokens by source", async () => {
   const { db, sql } = memorySql();
@@ -86,12 +80,7 @@ test("card v2 re-queues every stored day once, through the same drain", async ()
   try {
     await migrateEvents(sql);
     for (const [i, day] of ["2026-09-29", "2026-09-30", "2026-09-30"].entries())
-      db.run(
-        `INSERT INTO events (source, session_id, message_id, timestamp, day, model, message_type,
-           input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-         VALUES ('claude_code', 's', ?, ?, ?, 'a', 'assistant', 1, 0, 0, 0)`,
-        [`m${i}`, i, day],
-      );
+      addEvent(db, { message: `m${i}`, at: i, day });
     // A database that already ran every earlier repair and drained its queue.
     await flushUsageReports(sql, async () => {});
     db.run("DELETE FROM usage_report_migrations WHERE version = 5");
@@ -125,11 +114,8 @@ test("card v2's re-queue picks up where an interrupted start left it", async () 
   const { db, sql } = memorySql();
   try {
     await migrateEvents(sql);
-    const insert = db.prepare(`INSERT INTO events (id, source, session_id, message_id, timestamp, day, model,
-      message_type, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-      VALUES (?, 'claude_code', 's', ?, ?, ?, 'a', 'assistant', 1, 0, 0, 0)`);
-    insert.run(10, "early", 1, "2026-09-01");
-    insert.run(5_000, "late", 2, "2026-09-02");
+    addEvent(db, { id: 10, message: "early", day: "2026-09-01" });
+    addEvent(db, { id: 5_000, message: "late", at: 2, day: "2026-09-02" });
     await flushUsageReports(sql, async () => {});
     db.run("DELETE FROM usage_report_migrations WHERE version = 5");
     // Stopped after the first batch: its days are queued (and maybe reported) already.

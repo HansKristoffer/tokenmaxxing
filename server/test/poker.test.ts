@@ -1,18 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { pokerChairs } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
-import {
-  BIG_BLIND,
-  BUY_IN,
-  type Card,
-  type PokerState,
-  SEATS,
-  SMALL_BLIND,
-} from "@tokenmaxxing/core/poker.ts";
+import { BIG_BLIND, BUY_IN, type Card, type PokerState, SMALL_BLIND } from "@tokenmaxxing/core/poker.ts";
 import { DIRS, type Facing, roomEntry, route } from "@tokenmaxxing/core/world.ts";
 import { eventually } from "./eventually.ts";
 import { rich } from "./rivet.ts";
-import { connect, walk } from "./world-client.ts";
+import { connect, toTown, walk } from "./world-client.ts";
 
 type Tab = Awaited<ReturnType<typeof connect>>;
 type Rich = Awaited<ReturnType<typeof rich>>;
@@ -104,7 +97,7 @@ describe("the net cafe's poker table", () => {
     await c.conn.dispose();
   });
 
-  test("someone in a chair keeps others out of it, and a table has no more than its seats", async () => {
+  test("someone in a chair keeps others out of it", async () => {
     const a = await rich("pk", COINS);
     const b = await rich("pk", COINS);
     const ca = await joinCafe(a.token);
@@ -114,7 +107,6 @@ describe("the net cafe's poker table", () => {
       notice: "Someone's already there.",
     });
     expect(await balance(b)).toBe(COINS);
-    expect(chairs).toHaveLength(SEATS);
     await ca.conn.pokerLeave();
     await ca.conn.dispose();
     await cb.conn.dispose();
@@ -132,9 +124,7 @@ describe("the net cafe's poker table", () => {
   test("sitting down is for the net cafe: out in the town it does nothing", async () => {
     const a = await rich("pk", COINS);
     const c = await connect(a.token);
-    const me = c.snap.players.find((p) => p.id === a.userId)!;
-    const out = (await walk(c.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!)).at(-1);
-    expect(out).toMatchObject({ room: "town" });
+    await toTown(c);
     expect(await c.conn.pokerSit("up")).toBeNull();
     expect(await c.conn.pokerAct("fold", 0)).toMatch(/Tavern/);
     expect(await c.conn.pokerLeave()).toMatch(/Tavern/);

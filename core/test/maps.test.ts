@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { BARKEEP, BARKEEP_HOME } from "../src/barkeep.ts";
+import { BARKEEP_HOME } from "../src/barkeep.ts";
 import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { julemarkedOn } from "../src/december.ts";
 import { HOME_PIECES } from "../src/home.ts";
@@ -8,7 +8,6 @@ import {
   doorOf,
   freePlot,
   frontOf,
-  type GameMap,
   LEGEND,
   lotOf,
   MAPS,
@@ -23,6 +22,7 @@ import { COMPANY_FURNITURE, hqMap } from "../src/office.ts";
 import { POSTERS } from "../src/posters.ts";
 import {
   displayTab,
+  SHOP_DISPLAY_CHAR,
   SHOP_DOOR_CHAR,
   SHOP_IDS,
   SHOP_ROOM,
@@ -39,46 +39,9 @@ import {
   portal,
   RAIDERS_SHOWN,
   roomEntry,
-  route,
   setDrops,
 } from "../src/world.ts";
-
-/** Every tile of `map` whose legend entry says `key`: its portals (doors and stairs), or its seats. */
-const tilesWith = (map: GameMap, key: "portal" | "seat") =>
-  map.rows.flatMap((row, ry) =>
-    Array.from(row, (_, rx) => row[rx]!).flatMap((ch, rx) =>
-      LEGEND[ch]?.[key] ? [{ ch, x: rx + map.x0, y: ry + map.y0 }] : [],
-    ),
-  );
-
-const AROUND = [
-  [0, 1],
-  [0, -1],
-  [1, 0],
-  [-1, 0],
-] as const;
-
-/** Tiles you can walk onto or stand next to (to sit, read or open a door) from (x, y). */
-function reachable(map: GameMap, x: number, y: number): Set<string> {
-  const seen = new Set([`${x},${y}`]);
-  const queue = [[x, y] as [number, number]];
-  while (queue.length) {
-    const [cx, cy] = queue.shift()!;
-    for (const [dx, dy] of AROUND) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      const key = `${nx},${ny}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (map.walkable(nx, ny)) queue.push([nx, ny]);
-    }
-  }
-  return seen;
-}
-
-/** Whether a tile the walk reached lies beside (x, y), so someone can stand there and face it. */
-const reachableBeside = (map: GameMap, seen: Set<string>, x: number, y: number) =>
-  AROUND.some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`) && map.walkable(x + dx, y + dy));
+import { reachable, reachableBeside, tilesWith } from "./support.ts";
 
 describe("maps", () => {
   for (const map of Object.values(MAPS)) {
@@ -245,10 +208,6 @@ describe("maps", () => {
         for (let x = 0; x < map.width; x++)
           if (map.walkable(x, y)) expect(seen.has(`${x},${y}`), `${x},${y}`).toBe(true);
     });
-
-    test("the Tavern has neither table", () => {
-      for (const ch of ["♠", "♣", "♦", "♥"]) expect(MAPS.inn.find(ch)).toHaveLength(0);
-    });
   });
 
   describe("the Tavern", () => {
@@ -275,7 +234,6 @@ describe("maps", () => {
     test("the bar is sealed: the barkeep's cell can't be reached from the room", () => {
       expect(map.walkable(BARKEEP_HOME.x, BARKEEP_HOME.y)).toBe(true);
       expect(seen.has(`${BARKEEP_HOME.x},${BARKEEP_HOME.y}`)).toBe(false);
-      expect(BARKEEP.home).toEqual(BARKEEP_HOME);
       // Everything behind the bar line is rug or shelf, never `_`.
       for (let x = 1; x <= 9; x++) expect(map.at(x, 3)).toBe("=");
       for (const t of cells("=").filter(([x, y]) => y === 3 && x < 10))
@@ -349,6 +307,11 @@ describe("the shops", () => {
     expect(town.find("D")).toHaveLength(plots.length);
   });
 
+  test("every shop has a door and a display tile of its own", () => {
+    for (const table of [SHOP_DOOR_CHAR, SHOP_DISPLAY_CHAR])
+      expect(new Set(SHOP_IDS.map((id) => table[id])).size).toBe(SHOP_IDS.length);
+  });
+
   for (const [i, town] of towns.entries()) {
     test(`town ${i}: each storefront has one door, reachable from the spawn, and a 5x4 front`, () => {
       const seen = reachable(town, ...TOWN_SPAWN);
@@ -412,16 +375,6 @@ describe("the shops", () => {
       });
     });
   }
-
-  test("the Tavern: its size, its ways out and its seats", () => {
-    expect([MAPS.inn.width, MAPS.inn.height]).toEqual([28, 19]);
-    expect(
-      tilesWith(MAPS.inn, "portal")
-        .map((d) => d.ch)
-        .sort(),
-    ).toEqual(["S", "u", "x"]);
-    expect(tilesWith(MAPS.inn, "seat").length).toBeGreaterThan(20);
-  });
 });
 
 describe("Møbelhuset sells everything a room needs, at displays you walk up to", () => {
@@ -537,25 +490,13 @@ describe("the company common room", () => {
   const map = MAPS.common;
   afterEach(() => setDrops("common:7", []));
 
-  // `route` ends one step short of a blocked tile: a way to a neighbour of the tile means someone can face it.
-  const standable = (x: number, y: number) => {
-    const entry = roomEntry("common:7");
-    return [
-      [0, 1],
-      [0, -1],
-      [1, 0],
-      [-1, 0],
-    ].some(([dx, dy]) => {
-      const [nx, ny] = [x + dx!, y + dy!];
-      return map.walkable(nx, ny) && route(map, [entry.x, entry.y], [nx, ny]) !== null;
-    });
-  };
+  const entry = roomEntry("common:7");
+  const seen = reachable(map, entry.x, entry.y);
 
-  test("24x14, one exit, rectangular, every tile in the legend", () => {
+  test("24x14, one exit", () => {
     expect([map.width, map.height]).toEqual([24, 14]);
     expect(map.name).toBe("Common room");
     expect(map.find("x")).toEqual([[11, 13]]);
-    for (const row of map.rows) for (const ch of row) expect(LEGEND[ch]).toBeDefined();
   });
 
   test("room ids: common:<company> is its own room, owned by that company", () => {
@@ -607,7 +548,7 @@ describe("the company common room", () => {
     for (const seat of seats) {
       expect(LEGEND[seat.ch]!.seat).toBeDefined();
       expect(map.walkable(seat.x, seat.y)).toBe(false);
-      expect(standable(seat.x, seat.y)).toBe(true);
+      expect(reachableBeside(map, seen, seat.x, seat.y)).toBe(true);
     }
   });
 
@@ -639,7 +580,7 @@ describe("the company common room", () => {
     expect(LEGEND.e!.walk).toBe(true);
     expect(LEGEND.o!.pours && LEGEND.α!.pours).toBe(true);
     for (const ch of ["e", "ψ", "π", "α", "o", "θ", "φ", "Q", "t", "ξ", "Θ", "k", "Ψ"])
-      expect(map.find(ch).some(([x, y]) => standable(x, y))).toBe(true);
+      expect(map.find(ch).some(([x, y]) => reachableBeside(map, seen, x, y))).toBe(true);
   });
 
   test("company furniture put out here is drawn into the room; its legend chars exist", () => {

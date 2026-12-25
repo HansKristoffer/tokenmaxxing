@@ -4,18 +4,11 @@ import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { CAULDRON, doorKey, GERDA_TILE, type Knock, STIR_LINES, treatAt } from "@tokenmaxxing/core/spooky.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { keptStorage } from "./support.ts";
 
 installHeadlessGlobals();
 Object.assign(globalThis.location, { origin: "http://localhost" });
-// A storage that keeps what it is given (the headless one forgets).
-const kept = new Map<string, string>();
-Object.assign(globalThis, {
-  localStorage: {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => void kept.set(k, v),
-    removeItem: (k: string) => void kept.delete(k),
-  },
-});
+const kept = keptStorage();
 
 // The server's side of a knock (`town/halloween.ts`, tested in the server's tests): a door opens once a day.
 // The test says which door it faces (`facing`), as the server works it out from where you stand.

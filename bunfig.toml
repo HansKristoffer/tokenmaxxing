@@ -1,5 +1,5 @@
 [test]
-# Every test's 60 s limit (bunfig can't set one), and teardown for the test server (server/test/rivet.ts):
+# The tests' time limit (bunfig can't set one; see the file for when it holds), and teardown for the test server (server/test/rivet.ts):
 # a preload's afterAll runs once after the whole run, or after each file with `--parallel` (`bun run test`),
 # where every file starts its own.
 preload = ["./server/test/cleanup.ts"]

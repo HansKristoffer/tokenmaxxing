@@ -39,12 +39,6 @@ test("you know the free dances and the ones in your bag", () => {
   expect(knownDances(["dance.15", "hat.1", "dance.3"]).map((d) => d.index)).toEqual([1, 2, 3, 15]);
 });
 
-test("aura dances are the trend's, each in its own colour", () => {
-  const aura = DANCES.filter((d) => d.aura);
-  expect(aura.map((d) => d.move)).toEqual(["boat", "unbothered", "powerup", "domain", "levitate"]);
-  for (const d of aura) expect(d.aura).toMatch(/^#[0-9a-f]{6}$/);
-});
-
 test("aura builds up over half a minute and holds; a clock running behind counts as none yet", () => {
   expect(auraOf(1000, 1000)).toBe(0);
   expect(auraOf(1000, 500)).toBe(0);

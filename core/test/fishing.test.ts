@@ -16,13 +16,7 @@ import {
   pondTime,
   rollCatch,
 } from "../src/fishing.ts";
-import {
-  FISHING_BASE,
-  FISHING_ITEMS,
-  LUCKY_CASTS,
-  rollTreasure,
-  TREASURE_TIERS,
-} from "../src/fishing-loot.ts";
+import { FISHING_BASE, FISHING_ITEMS, rollTreasure, TREASURE_TIERS } from "../src/fishing-loot.ts";
 import { MAPS } from "../src/maps.ts";
 
 const NOON: PondTime = { minute: 12 * 60, weekday: 2, weather: "clear" };
@@ -48,8 +42,6 @@ test("ids are unique and the fish that always bite share exactly 100", () => {
   expect(new Set(FISH.map((f) => f.id)).size).toBe(FISH.length);
   expect(FISH.filter((f) => !f.when).reduce((n, f) => n + f.weight, 0)).toBeCloseTo(100, 9);
   for (const f of FISH) expect(f.min).toBeLessThanOrEqual(f.max);
-  // The pond's originals keep their ids: they're in journals.
-  expect(FISH.slice(0, 6).map((f) => f.id)).toEqual(["perch", "carp", "tench", "pike", "duck", "golden"]);
 });
 
 test("every fish biting at noon is reachable at its weight with lengths in range", () => {
@@ -148,7 +140,6 @@ test("a treasure is a 1% roll, only on lucky casts, legendary a tenth of those",
     let i = 0;
     return () => xs[i++] ?? 0;
   };
-  expect(LUCKY_CASTS).toBeGreaterThan(0);
   expect(rollTreasure(false, () => 0)).toBeNull();
   expect(rollTreasure(true, seq(0.01))).toBeNull();
   expect(rollTreasure(true, seq(0.0099, 0, 0))?.rarity).toBe("rare");

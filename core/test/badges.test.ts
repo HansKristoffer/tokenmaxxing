@@ -58,7 +58,6 @@ test("badges show the highest tier met, and nothing below the first", () => {
 
 test("existing thresholds are unchanged: the long ladders only add tiers on top", () => {
   expect(thresholds("streak").slice(0, 3)).toEqual([7, 30, 100]);
-  // 3B replaces 1B as the first tier; the tiers a player already holds past it keep their number.
   expect(thresholds("bigday")).toEqual([3e9, 5e9, 10e9, 20e9, 50e9, 100e9]);
   expect(thresholds("podium").slice(0, 3)).toEqual([1, 10, 50]);
   expect(thresholds("octopus")).toEqual([5, 10, 20, 100, 300, 1000]);
@@ -139,7 +138,7 @@ test("progress: where they stand, the next tier and the bar", () => {
   expect(progressOf({ value: 9999, next: null, prev: 10 })).toBe(1);
 });
 
-test("the activity and raid ladders climb their tiers", () => {
+test("the activity, raid, Tavern and Helper ladders climb their tiers", () => {
   const tier = (id: string, f: Partial<BadgeFacts>) =>
     badgesFor({ ...none, ...f }).find((b) => b.id === id)?.tier ?? 0;
   expect([9, 10, 30, 100].map((shipDays) => tier("shipdays", { shipDays }))).toEqual([0, 1, 2, 3]);
@@ -151,6 +150,8 @@ test("the activity and raid ladders climb their tiers", () => {
   expect([9, 10, 50, 250].map((gamesPlayed) => tier("regular", { gamesPlayed }))).toEqual([0, 1, 2, 3]);
   expect([1, 2, 4].map((gameTypes) => tier("allgames", { gameTypes }))).toEqual([0, 1, 2]);
   expect(tier("hunter", { lootOwned: 5 })).toBe(2);
+  expect([6, 7, 100].map((tavernDays) => tier("tavern", { tavernDays }))).toEqual([0, 1, 3]);
+  expect([1, 10, 50].map((helped) => tier("helper", { helped }))).toEqual([1, 2, 3]);
 });
 
 test("cache wizard needs its token floor, then a share", () => {

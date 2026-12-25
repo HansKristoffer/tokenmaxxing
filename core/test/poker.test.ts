@@ -414,7 +414,7 @@ describe("raising", () => {
     expect(legal(t, 2)!.minTo).toBe(20);
     expect(() => raise(t, 2, 501)).toThrow("only have");
     play(t, 2, "call");
-    // The dealer is back to act against the 70.
+    // The dealer is back to act against the 14.
     expect(t.toAct).toBe(0);
     expect(legal(t, 0)).toMatchObject({ toCall: 6, canRaise: true });
   });
@@ -749,9 +749,7 @@ describe("the poker table in the net cafe", () => {
     }
   });
 
-  test("the Tavern no longer has the table", () => {
-    expect(MAPS.inn.find("♠")).toHaveLength(0);
-    expect(MAPS.inn.find("♣")).toHaveLength(0);
+  test("a map without the table has none", () => {
     expect(pokerTable(MAPS.inn)).toBeNull();
   });
 

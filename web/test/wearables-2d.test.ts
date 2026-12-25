@@ -13,7 +13,7 @@ import { editionFrame, GLASSES, HATS } from "../src/art/editions.ts";
 import { PET_H, PET_W, PETS } from "../src/art/pet-base.ts";
 import type { Palette, Pen } from "../src/art/pixels.ts";
 import { drawWardrobe, wardrobePalette } from "../src/art/wardrobe.ts";
-import { type RecordedCanvas, recordingDocument } from "./support.ts";
+import { BARE_LOOK, checkRows, type RecordedCanvas, recordingDocument } from "./support.ts";
 
 /**
  * Every wearable a case, the pond or a coin stall gives, checked as the game draws it: hats and glasses from the
@@ -29,32 +29,8 @@ const LAST = Math.max(...WEARABLES.map((i) => i.index));
 const SKIN = "#f0c8a0";
 type Layer = Parameters<typeof drawWardrobe>[4];
 
-const BARE: Look = {
-  style: 0,
-  skin: 1,
-  hair: 2,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  aura: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const BARE: Look = { ...BARE_LOOK, skin: 1, hair: 2, aura: 0 };
 const wearing = (item: Item): Look => ({ ...BARE, [item.slot]: item.index });
-
-/** Every letter of `rows` is a colour of `pal` (or `.`, nothing), and no row is wider than `width`. */
-const fits = (what: string, rows: readonly string[], pal: Palette, width = 16) => {
-  for (const [y, row] of rows.entries()) {
-    expect(row.length, `${what} row ${y} is ${row.length} wide`).toBeLessThanOrEqual(width);
-    for (const c of row)
-      if (c !== ".") expect(pal[c], `${what} row ${y}: "${c}" is not in the palette`).toBeDefined();
-  }
-};
 
 interface Grid {
   rows: readonly string[];
@@ -98,14 +74,14 @@ describe("hats and glasses", () => {
           if (!rows) continue;
           expect(rows.length, `${item.name} ${view}: rows`).toBeLessThanOrEqual(tallest);
           for (const row of rows) expect(row, `${item.name} ${view}: row width`).toHaveLength(16);
-          fits(`${item.name} ${view}`, rows, art!.pal);
+          checkRows(`${item.name} ${view}`, rows, art!.pal);
         }
         // The bag, the shop and the floor draw it through `editionFrame`.
         expect(editionFrame(item), `${item.name}: icon`).not.toBeNull();
         // The Julemarked's second walking frame, where one is drawn.
         for (const view of VIEWS)
           for (const g of worn(wearing(item), view, "walkB", "front"))
-            fits(`${item.name} walk ${view}`, g.rows, g.pal);
+            checkRows(`${item.name} walk ${view}`, g.rows, g.pal);
       }
   });
 
@@ -131,13 +107,13 @@ describe("outfits", () => {
         expect(marks!.rows.length, `${item.name} ${view}: rows`).toBeGreaterThanOrEqual(3);
         expect(marks!.rows.length, `${item.name} ${view}: rows`).toBeLessThanOrEqual(16 - 9);
         for (const row of marks!.rows) expect(row, `${item.name} ${view}: row width`).toHaveLength(16);
-        fits(`${item.name} ${view}`, marks!.rows, marks!.pal);
+        checkRows(`${item.name} ${view}`, marks!.rows, marks!.pal);
         // The second walking frame, the beard and the brows, where an outfit has them.
         for (const g of [
           ...worn(wearing(item), view, "walkB", "body"),
           ...worn(wearing(item), view, "stand", "front"),
         ])
-          fits(`${item.name} ${view} extras`, g.rows, g.pal);
+          checkRows(`${item.name} ${view} extras`, g.rows, g.pal);
       }
     }
   });
@@ -156,7 +132,7 @@ describe("held things", () => {
         const hands = (rows: readonly string[]) => rows.join("").split("h").length - 1;
         expect(hands(held!.rows), `${item.name} ${view}: hands`).toBe(1);
         // Padded to the frame as drawn: what is painted spans at most 9 columns.
-        fits(`${item.name} ${view}`, held!.rows, held!.pal, Number.POSITIVE_INFINITY);
+        checkRows(`${item.name} ${view}`, held!.rows, held!.pal, Number.POSITIVE_INFINITY);
         const cols = held!.rows.flatMap((r) => [...r].flatMap((c, x) => (c === "." ? [] : [x])));
         expect(Math.max(...cols) - Math.min(...cols) + 1, `${item.name} ${view}: width`).toBeLessThanOrEqual(
           9,
@@ -166,7 +142,7 @@ describe("held things", () => {
         expect(walk!.rows.length, `${item.name} walk: rows`).toBe(held!.rows.length);
         const handRow = (rows: readonly string[]) => rows.findIndex((r) => r.includes("h"));
         expect(handRow(walk!.rows), `${item.name} walk keeps the hand`).toBe(handRow(held!.rows));
-        fits(`${item.name} walk ${view}`, walk!.rows, walk!.pal, Number.POSITIVE_INFINITY);
+        checkRows(`${item.name} walk ${view}`, walk!.rows, walk!.pal, Number.POSITIVE_INFINITY);
       }
   });
 });
@@ -190,7 +166,7 @@ describe("back items", () => {
           expect(drawn.length, `${item.name} ${view} ${pose}: drawn`).toBeGreaterThan(0);
           for (const g of drawn) {
             expect(g.rows.length, `${item.name} ${view}: rows`).toBeLessThanOrEqual(16);
-            fits(`${item.name} ${view} ${pose}`, g.rows, g.pal);
+            checkRows(`${item.name} ${view} ${pose}`, g.rows, g.pal);
           }
         }
   });
@@ -205,7 +181,7 @@ describe("pets", () => {
       for (const rows of pet!.frames) {
         expect(rows, `${item.name}: rows`).toHaveLength(PET_H);
         for (const row of rows) expect(row, `${item.name}: row width`).toHaveLength(PET_W);
-        fits(item.name, rows, pet!.pal, PET_W);
+        checkRows(item.name, rows, pet!.pal, PET_W);
       }
       // The hop moves it: the frames differ.
       expect(pet!.frames[0], item.name).not.toEqual(pet!.frames[1]);

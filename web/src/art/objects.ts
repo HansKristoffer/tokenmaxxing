@@ -633,23 +633,6 @@ const touchedGrass = once(() =>
   }),
 );
 
-/** The open-offices board: a small wooden sign with a little house and a lit window. */
-const officeBoard = once(() =>
-  bake(16, 20, (p) => {
-    p.rect(2, 18, 12, 2, C.shadow);
-    p.rect(1, 0, 14, 17, C.ink);
-    p.rect(2, 1, 12, 15, C.woodDark);
-    p.rect(3, 2, 10, 13, "#c89460");
-    // A house: roof, walls, a door and a lit window.
-    p.rect(5, 5, 6, 1, C.rug);
-    p.rect(4, 6, 8, 1, C.rug);
-    p.rect(5, 7, 6, 6, "#f1e6d2");
-    p.rect(7, 10, 2, 3, C.woodDark);
-    p.rect(9, 8, 2, 2, "#f8c43a");
-    p.rect(3, 2, 10, 1, "#dcab76");
-  }),
-);
-
 /** The company house's office directory: a wooden board on two posts with a row of little doors. */
 const directoryBoard = once(() =>
   bake(16, 20, (p) => {
@@ -743,8 +726,6 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
   if (turn && sideways(turn.rot) && (turn.x !== x || turn.y !== y)) return null;
   const ch = map.at(x, y);
   switch (ch) {
-    case "w":
-      return at(officeBoard(), 2);
     case "ς":
       return at(directoryBoard(), 0);
     // The common room: windows and the wall of wins in the wall's face, the kitchen counter on the floor.

@@ -34,7 +34,7 @@ import { type Solid, Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import { readTick, type Tick, writeTick } from "../../src/fps/wire.ts";
 import { townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { seeded, who } from "./support.ts";
 
 const ground = { x0: 0, z0: 0, x1: 60, z1: 60 };
 const field = new Solids([], ground);
@@ -46,21 +46,7 @@ const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
 ]);
 const GATE = { x: 30, z: 20 };
 const guns = loadoutOf(new Set(), []);
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  skins: {},
-});
 const standing = (boss: string, share = 0): RaidStanding => ({ boss, name: boss, emoji: "⏳", share });
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-};
 const at = (id: number, x: number, z: number, more: Partial<FoeTarget> = {}): FoeTarget => ({
   id,
   x,
@@ -355,7 +341,11 @@ describe("a breakout", () => {
     const r = room(1);
     r.open();
     r.inside().hit(1, 7e6, 1, "m4", r.now());
-    const out = r.run(BREAKOUT_MS);
+    // Its last half minute, not all of BREAKOUT_MS: every tick costs.
+    const { startsAt, endsAt } = r.arena.breakout!;
+    expect(endsAt - startsAt).toBe(BREAKOUT_MS);
+    r.arena.breakout!.endsAt = r.now() + 30_000;
+    const out = r.run(30_000 + EMERGE_MS);
     expect(r.arena.breakout).toMatchObject({ phase: "over", won: false });
     expect(out.every((o) => o.felled === null)).toBe(true);
     expect(out.map((o) => o.fought).filter(Boolean)).toEqual([[{ id: 1, damage: 7e6 }]]);

@@ -3,7 +3,7 @@ import { BOTS, isBot } from "../../src/bots.ts";
 import { Arena, FULL_HP, type Outcome, PAUSE_MS, ROUND_KILLS } from "../../src/fps/arena.ts";
 import { isClear, RADIUS } from "../../src/fps/body.ts";
 import { BOTS_A_SIDE, BOTS_A_SIDE_ROYALE, Bots, botId, ROOM } from "../../src/fps/bots.ts";
-import { BREAKOUT_LOBBY_MS, BREAKOUT_MS, BREAKOUT_PAUSE_MS } from "../../src/fps/breakout.ts";
+import { BREAKOUT_LOBBY_MS, BREAKOUT_PAUSE_MS } from "../../src/fps/breakout.ts";
 import { gateOf } from "../../src/fps/breakout-sim.ts";
 import { CAST } from "../../src/fps/cast.ts";
 import { loadoutOf } from "../../src/fps/guns.ts";
@@ -13,15 +13,8 @@ import { type Solid, Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import type { Team } from "../../src/fps/wire.ts";
 import { townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { seeded, who } from "./support.ts";
 
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-};
 const plots = [0, 1, 2, 3, 4, 5];
 const map = townMap(plots);
 const town = townSolids(
@@ -29,13 +22,6 @@ const town = townSolids(
   plots.map((plot) => ({ plot, tier: plot })),
 );
 const spots = spawnSpots(map, town);
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  skins: {},
-});
 
 /** The real town with bots in it, on a clock that is wound by hand. People only stand there. */
 function fight(people: number, seed = 5) {
@@ -120,7 +106,9 @@ describe("making up the numbers", () => {
     run(BREAKOUT_LOBBY_MS + 100);
     expect(arena.breakout).toMatchObject({ phase: "on" });
     let seen = 0;
-    run(BREAKOUT_MS, () => (seen += theBots().length));
+    // Half a minute of it, not all of BREAKOUT_MS: every tick costs.
+    arena.breakout!.endsAt = now() + 30_000;
+    run(30_000, () => (seen += theBots().length));
     expect(seen).toBe(0);
     run(BREAKOUT_PAUSE_MS + 8000);
     expect(arena.breakout).toBeNull();

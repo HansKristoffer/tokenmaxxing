@@ -2,22 +2,13 @@ import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { EGGS_PER_DAY, FARMER_TILE, FROKOST } from "@tokenmaxxing/core/paaske.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { frameAt, layerAt } from "./support.ts";
+import { frameAt, keptStorage, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 // Some of the 3D modules reach the network client, which reads the page origin on import.
 Object.assign(globalThis.location, { origin: "http://localhost" });
 
-// The headless stand-in for localStorage forgets what it is given: keep it.
-const kept = new Map<string, string>();
-Object.defineProperty(globalThis, "localStorage", {
-  configurable: true,
-  value: {
-    getItem: (k: string) => kept.get(k) ?? null,
-    setItem: (k: string, v: string) => void kept.set(k, v),
-    removeItem: (k: string) => void kept.delete(k),
-  },
-});
+keptStorage();
 
 const paaske = await import("../src/game/paaske.ts");
 const { world } = await import("../src/game/world.ts");

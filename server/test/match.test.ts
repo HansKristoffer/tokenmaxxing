@@ -120,7 +120,7 @@ test("unchanged usage and ticks do not rewrite or broadcast a match", async () =
   expect(b.frames).toEqual([]);
   // A tick on fake timers, instead of waiting out its second: it's over once the loop waits for the next.
   jest.useFakeTimers();
-  match.config.onWake!(b.ctx as never);
+  match.config.onWake!(b.ctx);
   try {
     jest.advanceTimersToNextTimer();
     for (let i = 0; jest.getTimerCount() === 0 && i < 1_000; i++) await Promise.resolve();

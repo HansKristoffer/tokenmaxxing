@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type GameMap, LEGEND, MAPS } from "../src/maps.ts";
+import { type GameMap, MAPS } from "../src/maps.ts";
 import {
   DOORS_PER_HALLWAY,
   doorsFor,
@@ -10,6 +10,7 @@ import {
   PASSAGE_X,
 } from "../src/office.ts";
 import { route, townSpawn } from "../src/world.ts";
+import { AROUND, tilesWith } from "./support.ts";
 
 /** Every room but the town, in the sizes the game builds them: the fixed rooms, a house with three hallways, every Office size. */
 const rooms = (): GameMap[] => [
@@ -18,22 +19,6 @@ const rooms = (): GameMap[] => [
   officeMap(1),
   officeMap(2),
 ];
-
-/** Every tile of `map` whose legend entry says `key`: its portals (doors and stairs), or its seats. */
-const tilesWith = (map: GameMap, key: "portal" | "seat") =>
-  map.rows.flatMap((row, ry) =>
-    Array.from(row, (_, rx) => row[rx]!).flatMap((ch, rx) =>
-      LEGEND[ch]?.[key] ? [{ ch, x: rx + map.x0, y: ry + map.y0 }] : [],
-    ),
-  );
-
-/** The four tiles beside a tile, as `[dx, dy]`. */
-const AROUND = [
-  [0, 1],
-  [0, -1],
-  [1, 0],
-  [-1, 0],
-] as const;
 
 /** Where you arrive (`roomEntry`): just inside the exit `x`, which every room has. */
 const entry = (map: GameMap): [number, number] => {

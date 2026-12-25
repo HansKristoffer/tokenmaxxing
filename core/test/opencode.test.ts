@@ -1,21 +1,12 @@
 import { Database } from "bun:sqlite";
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { loadState } from "../src/sync/state.ts";
 import { sync } from "../src/sync/sync.ts";
-import type { Source, TokenEvent } from "../src/types.ts";
+import type { Source } from "../src/types.ts";
+import { collector, tempDirs } from "./support.ts";
 
-const dirs: string[] = [];
-const directory = () => {
-  const dir = mkdtempSync(join(tmpdir(), "opencode-test-"));
-  dirs.push(dir);
-  return dir;
-};
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+const directory = tempDirs("opencode-test-");
 
 const enabled = new Set<Source>(["opencode"]);
 const tokens = { input: 100, output: 20, reasoning: 5, cache: { read: 1000, write: 50 } };
@@ -40,17 +31,6 @@ function opencodeDb(dir: string, name = "opencode.db") {
         .run(id, session, type, seq++, 2000, updated, JSON.stringify(data)),
   };
 }
-
-const collector = () => {
-  const sent: TokenEvent[] = [];
-  return {
-    sent,
-    send: async (events: TokenEvent[]) => {
-      sent.push(...events);
-      return { inserted: events.length, duplicates: 0 };
-    },
-  };
-};
 
 describe("OpenCode", () => {
   test("reads finished messages from both tables, once, without their content", async () => {

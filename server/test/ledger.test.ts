@@ -27,7 +27,7 @@ import {
   wallet,
 } from "../src/town/coins.ts";
 import { migrate } from "../src/town/schema.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { addTrade, addUsage, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const NOW = Date.UTC(2026, 8, 29, 12);
@@ -380,8 +380,8 @@ describe("the admin page's balances", () => {
 describe("trades", () => {
   const specs = itemById("glasses.1")!; // Nerd specs, 60
   /** ada (124) offers bo (75), unless told otherwise. */
-  async function offer(t: Partial<Trade>): Promise<Trade> {
-    const out = {
+  const offer = (t: Partial<Trade>) =>
+    addTrade(sql, {
       fromId: 1,
       from: "ada",
       toId: 2,
@@ -390,17 +390,7 @@ describe("trades", () => {
       want: { coins: 0, items: [] },
       at: NOW,
       ...t,
-    };
-    await sql.execute(
-      "INSERT OR REPLACE INTO trades (from_id, to_id, give, want, at) VALUES (?, ?, ?, ?, ?)",
-      out.fromId,
-      out.toId,
-      JSON.stringify(out.give),
-      JSON.stringify(out.want),
-      out.at,
-    );
-    return out;
-  }
+    });
 
   test("coins both ways net the difference, and the ref sums to 0", async () => {
     await settleTrade(
