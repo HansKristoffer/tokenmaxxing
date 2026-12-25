@@ -170,7 +170,7 @@ export function questPay(d: QuestData): QuestPay {
 }
 
 /** The medians for the 30 days before `day` (not counting it). */
-export async function baselineFor(sql: Sql, userId: number, day: string) {
+async function baselineFor(sql: Sql, userId: number, day: string) {
   const from = addDays(day, -BASELINE_DAYS);
   const data = (await loadQuestData(sql, { [userId]: from }, day)).get(userId);
   return baselineOf([...(data?.facts.values() ?? [])]);

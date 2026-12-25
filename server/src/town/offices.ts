@@ -45,7 +45,7 @@ export interface OpenOffice {
 }
 
 /** Days a visit counts for in the open offices list. */
-export const VISIT_DAYS = 7;
+const VISIT_DAYS = 7;
 
 /** `visitorId` was in `ownerId`'s office today: once a day each, never the owner's own. */
 export async function recordVisit(sql: Sql, ownerId: number, visitorId: number, now: number): Promise<void> {

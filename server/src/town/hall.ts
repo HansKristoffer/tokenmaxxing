@@ -1,15 +1,12 @@
 import { BADGES, frameOf, grandFrame } from "@tokenmaxxing/core/badges.ts";
 import { MILESTONES } from "@tokenmaxxing/core/milestones.ts";
 import { opensAt, type RaidWeek, raidWeekAt } from "@tokenmaxxing/core/raid.ts";
-import type { Look } from "@tokenmaxxing/core/world.ts";
 import { all, type Sql, scalar } from "../actors/shared.ts";
 import { backfillDone } from "./awards.ts";
-import { lookOf, type UserRow } from "./users.ts";
 
 export interface HallPerson {
   userId: number;
   name: string;
-  look: Look;
 }
 
 /** The wall: the rarest honours, this week's firsts and winners. Everyone shows by name. */
@@ -54,8 +51,8 @@ function firstText(badge: string, tier: number): string | null {
   return def && t ? `First to earn ${def.name} ${frameOf(tier, def.tiers.length)}: ${t.label}` : null;
 }
 
-type UserLook = UserRow & { at?: number | null };
-const person = (u: UserLook): HallPerson => ({ userId: u.id, name: u.name, look: lookOf(u) });
+type Named = { id: number; name: string };
+const person = (u: Named): HallPerson => ({ userId: u.id, name: u.name });
 
 /** `weeks`: the raids (`raidHistory`), for who hit hardest. */
 export async function hallOfFame(sql: Sql, now: number, weeks: RaidWeek[]): Promise<HallOfFame> {
@@ -75,9 +72,9 @@ export async function hallOfFame(sql: Sql, now: number, weeks: RaidWeek[]): Prom
     .sort((a, b) => a.holders - b.holders || b.tier - a.tier || a.badge.localeCompare(b.badge))
     .slice(0, RAREST);
   for (const r of rarest) {
-    const who = await all<UserRow & { at: number; backfill: number }>(
+    const who = await all<Named & { at: number; backfill: number }>(
       sql,
-      `SELECT u.id, u.name, u.company_id AS companyId, u.look, a.at, a.backfill
+      `SELECT u.id, u.name, a.at, a.backfill
        FROM badge_awards a JOIN users u ON u.id = a.user_id
        WHERE a.badge = ? AND a.tier = ? ORDER BY a.backfill, a.at, u.id LIMIT ?`,
       r.badge,
@@ -92,9 +89,9 @@ export async function hallOfFame(sql: Sql, now: number, weeks: RaidWeek[]): Prom
   }
 
   // The first anywhere to a tier, this week and really earned: no one (backfill included) before them.
-  const firsts = await all<UserRow & { badge: string; tier: number; at: number }>(
+  const firsts = await all<Named & { badge: string; tier: number; at: number }>(
     sql,
-    `SELECT u.id, u.name, u.company_id AS companyId, u.look, a.badge, a.tier, a.at
+    `SELECT u.id, u.name, a.badge, a.tier, a.at
      FROM badge_awards a JOIN users u ON u.id = a.user_id
      WHERE a.backfill = 0 AND a.at >= ?
        AND NOT EXISTS (SELECT 1 FROM badge_awards b WHERE b.badge = a.badge AND b.tier = a.tier
@@ -110,16 +107,12 @@ export async function hallOfFame(sql: Sql, now: number, weeks: RaidWeek[]): Prom
 
   const top = weeks.find((w) => w.week === week)?.raiders[0];
   if (top) {
-    const [u] = await all<UserRow>(
-      sql,
-      "SELECT id, name, company_id AS companyId, look FROM users WHERE id = ?",
-      top.userId,
-    );
+    const [u] = await all<Named>(sql, "SELECT id, name FROM users WHERE id = ?", top.userId);
     if (u) hall.winners.push({ ...person(u), kind: "raid", value: top.damage });
   }
-  const games = await all<UserRow & { game: string; net: number }>(
+  const games = await all<Named & { game: string; net: number }>(
     sql,
-    `SELECT u.id, u.name, u.company_id AS companyId, u.look, m.game, SUM(m.won - m.stake) AS net
+    `SELECT u.id, u.name, m.game, SUM(m.won - m.stake) AS net
      FROM match_players m JOIN users u ON u.id = m.user_id
      WHERE m.day >= ? GROUP BY m.game, m.user_id`,
     week,

@@ -48,6 +48,7 @@ import {
   main,
   makeToken,
   requireInternal,
+  requireUser,
   type Sql,
   serial,
   sha256,
@@ -333,8 +334,7 @@ export const player = actor({
 
     /** An explicitly requested phone sign-in, authorized by the app or an existing game session. */
     mintPhoneLoginCode: (c): { code: string; expiresAt: number } => {
-      const caller = callerOf(c);
-      if (caller.kind !== "user" || caller.via === "linked") throw unauthorized();
+      requireUser(callerOf(c));
       if (!c.vars.phoneCodes.take("pair", Date.now()))
         throw new UserError("Too many pairing codes. Try again in a minute.", { code: "rate_limited" });
       return loginCode(c.vars.state, true);

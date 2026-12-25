@@ -1,9 +1,9 @@
+import { HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { type Trophy, trophiesFor } from "@tokenmaxxing/core/trophies.ts";
 import { chunkArray } from "hanzio";
 import type { Sql, TxSql } from "./actors/shared.ts";
 
-const HOUR_MS = 3_600_000;
 /** Ids per step of the one-time backfill: each is a short range scan, so syncs go on in between. */
 const BACKFILL_IDS = 2_000;
 /** Hours worked out again per transaction. */

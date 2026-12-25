@@ -16,6 +16,7 @@ import {
 } from "@tokenmaxxing/core/games/payouts.ts";
 import type { GameId, Options, Outcome } from "@tokenmaxxing/core/games/types.ts";
 import type { Lobby, MatchInfo, TableView } from "@tokenmaxxing/core/games/wire.ts";
+import { HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import type { Battle } from "@tokenmaxxing/core/protocol.ts";
 import { isRecord, isString, must, sortBy } from "hanzio";
 import { actor, UserError } from "rivetkit";
@@ -107,8 +108,7 @@ const BIG_POT = 500;
 /** Invites a host can send a minute (each one is a toast for someone). */
 const INVITES_PER_MIN = 10;
 /** A match still unfinished this long after it started is stuck: it's called off and refunded. */
-const HOUR = 3_600_000;
-const stuckAfter = (game: GameId) => (GAMES[game]?.holdPlayers === false ? 25 * HOUR : 30 * 60_000);
+const stuckAfter = (game: GameId) => (GAMES[game]?.holdPlayers === false ? 25 * HOUR_MS : 30 * 60_000);
 /**
  * A held game whose match hasn't moved on in this long has stopped (an engine hiccup can leave its
  * match dead), and is called off the same way. Nobody moving, the rules still move it on within a

@@ -194,8 +194,8 @@ export const match = actor({
     },
 
     /**
-     * After a player syncs (usage games): pulls their tokens in the window. Returns their standing, whose
-     * `until` says how long the app keeps syncing fast.
+     * After a player syncs (usage games): pulls their tokens in the window. Returns their standing; the
+     * app reads its own through `standing`.
      */
     usage: async (c, userId: number): Promise<Battle | null> => {
       requireInternal(callerOf(c));
@@ -440,8 +440,7 @@ async function report(c: MatchCtx): Promise<void> {
   const { outcome } = c.vars.state;
   if (!outcome || c.vars.state.reported) return;
   try {
-    const s = plain(c.vars.state);
-    await main(c.client()).arcade.finished(s.id, outcome);
+    await main(c.client()).arcade.finished(c.vars.state.id, outcome);
     c.vars.state.reported = true;
   } catch (err) {
     console.warn(`[match ${c.vars.state.id}] reporting the outcome: ${String(err)}`);

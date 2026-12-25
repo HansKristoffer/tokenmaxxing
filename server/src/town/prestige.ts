@@ -30,7 +30,7 @@ export async function migratePrestige(sql: Sql): Promise<void> {
 }
 
 /** `userId`'s prestiges, first to latest. */
-export async function prestigesOf(sql: Sql, userId: number): Promise<PrestigeTaken[]> {
+async function prestigesOf(sql: Sql, userId: number): Promise<PrestigeTaken[]> {
   const rows = await all<{ rank: number }>(
     sql,
     "SELECT rank FROM prestiges WHERE user_id = ? ORDER BY rank",

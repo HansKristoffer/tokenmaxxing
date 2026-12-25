@@ -14,6 +14,7 @@ import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
 import type { BossTally, RaidDent, RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import { HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
@@ -320,9 +321,8 @@ const BIO_EDITS_PER_HOUR = 5;
 const BIO_REPORTS_PER_HOUR = 5;
 const REGULARS_TTL = 60_000;
 const MIN = 60_000;
-const HOUR = 3_600_000;
 /** Drops nobody took go back to their droppers after this; the sweeper looks every `SWEEP_MS`. */
-const DROP_TTL = HOUR;
+const DROP_TTL = HOUR_MS;
 const SWEEP_MS = 10 * 60_000;
 
 /** Many rows in few statements (a first sync can report years of days). */
@@ -359,13 +359,13 @@ export const town = actor({
     serial: serial(),
     /** The newest roulette round whose betting has closed: later bets for it are refused. */
     rouletteClosed: 0,
-    signups: new RateLimiter(SIGNUPS_PER_HOUR, HOUR),
-    signupsPerIp: new RateLimiter(SIGNUPS_PER_IP_PER_HOUR, HOUR),
-    brandings: new RateLimiter(BRANDINGS_PER_HOUR, HOUR),
-    applications: new RateLimiter(APPLICATIONS_PER_HOUR, HOUR),
-    trades: new RateLimiter(TRADES_PER_HOUR, HOUR),
-    listings: new RateLimiter(LISTINGS_PER_HOUR, HOUR),
-    marketBuys: new RateLimiter(MARKET_BUYS_PER_HOUR, HOUR),
+    signups: new RateLimiter(SIGNUPS_PER_HOUR, HOUR_MS),
+    signupsPerIp: new RateLimiter(SIGNUPS_PER_IP_PER_HOUR, HOUR_MS),
+    brandings: new RateLimiter(BRANDINGS_PER_HOUR, HOUR_MS),
+    applications: new RateLimiter(APPLICATIONS_PER_HOUR, HOUR_MS),
+    trades: new RateLimiter(TRADES_PER_HOUR, HOUR_MS),
+    listings: new RateLimiter(LISTINGS_PER_HOUR, HOUR_MS),
+    marketBuys: new RateLimiter(MARKET_BUYS_PER_HOUR, HOUR_MS),
     offices: new RateLimiter(ROOM_CHANGES_PER_MIN, MIN),
     desks: new RateLimiter(ROOM_CHANGES_PER_MIN, MIN),
     drops: new RateLimiter(ROOM_CHANGES_PER_MIN, MIN),
@@ -373,9 +373,9 @@ export const town = actor({
     strictShops: new Set<number>(),
     /** The open offices, read by everyone for a few seconds. */
     openOffices: new Memo<null, OpenOfficeRow[]>({ ttlMs: OPEN_OFFICES_TTL }),
-    renames: new RateLimiter(RENAMES_PER_HOUR, HOUR),
-    bioEdits: new RateLimiter(BIO_EDITS_PER_HOUR, HOUR),
-    bioReports: new RateLimiter(BIO_REPORTS_PER_HOUR, HOUR),
+    renames: new RateLimiter(RENAMES_PER_HOUR, HOUR_MS),
+    bioEdits: new RateLimiter(BIO_EDITS_PER_HOUR, HOUR_MS),
+    bioReports: new RateLimiter(BIO_REPORTS_PER_HOUR, HOUR_MS),
     /** The weekly plaques, a minute at most (the Monday boundary is the decay: no cron). */
     regulars: new Memo<null, Pick<Regulars, "top" | "last">>({ ttlMs: REGULARS_TTL }),
     /** `podiums` for a world day, for wallets and cards; a late sync or a wiped account drops it. */
@@ -1008,17 +1008,17 @@ export const town = actor({
     /** Opens a bracket (a game, 4 or 8 players) with me signed up. */
     tournamentOpen: (c, game: unknown, size: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      return c.vars.serial(async () =>
-        tellTown(c, (await tourney.open(c.db, userId, game, size, Date.now())).lines),
-      );
+      return c.vars.serial(async () => {
+        await tellTown(c, (await tourney.open(c.db, userId, game, size, Date.now())).lines);
+      });
     },
 
     /** Signs me up for the open bracket, or out of it. */
     tournamentJoin: (c, join: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      return c.vars.serial(async () =>
-        tellTown(c, (await tourney.signup(c.db, userId, join !== false, Date.now())).lines),
-      );
+      return c.vars.serial(async () => {
+        await tellTown(c, (await tourney.signup(c.db, userId, join !== false, Date.now())).lines);
+      });
     },
 
     /** From `arcade`: a match ended. Counts if it was a waiting match of the running bracket. */

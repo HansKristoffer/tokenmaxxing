@@ -16,7 +16,7 @@ export async function migrateTrophyAwards(sql: Sql): Promise<void> {
 }
 
 /** Writes the trophies `userId` has that aren't recorded yet, and returns their ids. */
-export async function recordTrophies(
+async function recordTrophies(
   sql: Sql,
   userId: number,
   trophies: readonly Trophy[],
@@ -59,9 +59,9 @@ export async function trophyAwardCoins(sql: Sql, userIds: Ids): Promise<Map<numb
  */
 const MARKER = "trophy_backfill_2";
 /** Players one sweep reads trophies for in the one-time backfill (each wakes a player's actor). */
-export const TROPHY_CHUNK = 10;
+const TROPHY_CHUNK = 10;
 /** Players one sweep looks at after it, from those who synced. */
-export const TROPHY_BATCH = 10;
+const TROPHY_BATCH = 10;
 
 /**
  * One step of the sweep: first the backfill, a chunk of players in id order (the marker holds the last id

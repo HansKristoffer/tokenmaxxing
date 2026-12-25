@@ -33,7 +33,7 @@ export interface Award {
 }
 
 /** The town hears of a milestone from here. */
-export const ANNOUNCE_LEVEL = 30;
+const ANNOUNCE_LEVEL = 30;
 /** A sweep tells the town of at most this many awards for one person. */
 const ANNOUNCE_MAX = 3;
 
@@ -108,9 +108,9 @@ const MARKER = "badge_backfill";
  * silent recording, kept apart so the Hall of Fame (`backfillDone`) isn't empty while it runs. Records
  * are only ever added, so running it again is safe; bump the key to run it for tiers added later.
  */
-export const RECHECK = "badge_recheck_2";
+const RECHECK = "badge_recheck_2";
 /** Players one sweep backfills. */
-export const BACKFILL_CHUNK = 100;
+const BACKFILL_CHUNK = 100;
 
 /** Whether every player's earned tiers are recorded (the Hall of Fame shows nothing before). */
 export const backfillDone = async (sql: Sql, marker = MARKER): Promise<boolean> =>
@@ -156,9 +156,9 @@ export async function backfillStep(
 // MARK: The sweep
 
 /** The most people one sweep looks at (the sweep runs every 10 minutes). */
-export const AWARD_BATCH = 10;
+const AWARD_BATCH = 10;
 /** Nobody is looked at more often than this. */
-export const AWARD_EVERY = 5 * 60_000;
+const AWARD_EVERY = 5 * 60_000;
 
 /**
  * The town sweep's award step. Before the backfill is done it runs a chunk of it (and leaves the

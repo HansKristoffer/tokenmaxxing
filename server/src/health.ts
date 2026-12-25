@@ -1,3 +1,5 @@
+import { getErrorMessage } from "hanzio";
+
 /**
  * `probe`, one at a time, given `timeoutMs` to answer: null when it did, otherwise what went wrong.
  * A probe that hasn't returned is shared: after its timeout every call fails at once without sending
@@ -17,7 +19,7 @@ export function coalescedProbe(
         .then(probe)
         .then(
           () => null,
-          (err) => `error after ${ms()} ms: ${err instanceof Error ? err.message : String(err)}`,
+          (err) => `error after ${ms()} ms: ${getErrorMessage(err)}`,
         )
         .then((failure) => {
           clearTimeout(timer);
