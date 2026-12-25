@@ -1456,14 +1456,16 @@ export const world = actor({
         p.companyId !== null && (p.room === `hq:${p.companyId}` || p.room === `common:${p.companyId}`);
       if (!office && !building)
         return { notice: "Put things away in your own office or your company's building.", count: 0 };
-      const mine = dropsIn(p.room).filter(
+      // They may walk out while the pieces are written down: this room is still the one being cleared.
+      const { room } = p;
+      const mine = dropsIn(room).filter(
         (d) => pieceOfDrop(d) && (office ? d.co === undefined : d.co === p.companyId),
       );
       let count = 0;
       let failed = 0;
       for (const d of mine) {
         // Someone else may have taken or moved it while the last one was written down.
-        if (!dropsIn(p.room).some((o) => o.id === d.id)) continue;
+        if (!dropsIn(room).some((o) => o.id === d.id)) continue;
         lift(c, d);
         const took = await main(c.client())
           .town.pickUp(d.id, userId, d.room)
@@ -1515,19 +1517,21 @@ export const world = actor({
         return { notice: "It doesn't fit there." };
       const { rot: _, ...rest } = d;
       const moved: Drop = { ...rest, x: x as number, y: y as number, ...(turned && { rot: turned }) };
-      setDrops(p.room, [...dropsIn(p.room).filter((o) => o.id !== d.id), moved]);
+      const { room } = d;
+      setDrops(room, [...dropsIn(room).filter((o) => o.id !== d.id), moved]);
       const wrote = await main(c.client())
         .town.moved(moved)
         .catch((err) => {
           console.warn(`[move] ${d.id}: ${String(err)}`);
           return false;
         });
+      // Taken or moved again meanwhile: that has told the room already.
+      const isThere = dropsIn(room).includes(moved);
       if (!wrote) {
-        setDrops(p.room, [...dropsIn(p.room).filter((o) => o.id !== d.id), d]);
-        sendToRoom(c, p.room, "drop", d);
+        if (isThere) lay(c, d);
         return { notice: "That didn't work. Try again." };
       }
-      sendToRoom(c, p.room, "drop", moved);
+      if (isThere) sendToRoom(c, room, "drop", moved);
       const still = moved.x === d.x && moved.y === d.y;
       const turnedOnly = turned !== was && (still || sideways(turned) !== sideways(was));
       return { notice: `${turnedOnly ? "Turned" : "Moved"} the ${dropName(moved)}.`, drop: moved };
