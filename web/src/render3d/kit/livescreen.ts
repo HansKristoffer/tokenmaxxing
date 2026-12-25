@@ -4,7 +4,7 @@
  * screen, wall terminals and tournament board are all built on it; any other screen can be too.
  * Painters here are the 3D twins of `web/src/game/basement.ts` (feed, bracket, terminals).
  */
-import { FEED_ROWS } from "../../game/basement.ts";
+import { cut, FEED_ROWS } from "../../game/basement.ts";
 import { ticks } from "./kit.ts";
 import { type Panel, panel } from "./panel.ts";
 
@@ -76,12 +76,6 @@ export interface ScreenFeed {
 }
 
 const FONT = "'Trebuchet MS', 'Segoe UI', Arial, sans-serif";
-
-/** `text`, cut with an ellipsis until it fits `maxW` in the current font. */
-export function cut(g: CanvasRenderingContext2D, text: string, maxW: number): string {
-  while (text.length > 2 && g.measureText(text).width > maxW) text = `${text.slice(0, -2)}…`;
-  return text;
-}
 
 const ink = () => (lan ? "#ff7be0" : "#7be0ff");
 const rowFill = () => (lan ? "rgba(120, 30, 110, 0.45)" : "rgba(40, 90, 140, 0.4)");
@@ -249,11 +243,8 @@ function idleDot(g: CanvasRenderingContext2D, w: number, h: number, t: number): 
 }
 
 export interface LiveScreen<S> extends Panel {
-  state: S;
   /** Replace the state and repaint. */
   set: (state: S) => void;
-  /** Repaint with the current state. */
-  repaint: () => void;
 }
 
 /**
@@ -271,14 +262,14 @@ export function liveScreen<S>(
   const { fps = 0, lit = true, smooth = true } = opts;
   const p = panel(w, h, () => {}, { px: 48, ...opts, lit, smooth }) as LiveScreen<S>;
   let time = 0;
-  p.state = state;
-  p.repaint = () => p.redraw((g, cw, ch) => paint(g, cw, ch, p.state, time));
+  let shown = state;
+  const repaint = () => p.redraw((g, cw, ch) => paint(g, cw, ch, shown, time));
   p.set = (s) => {
-    p.state = s;
-    p.repaint();
+    shown = s;
+    repaint();
   };
-  p.repaint();
-  p.userData.onDispose = onLanParty(() => p.repaint());
+  repaint();
+  p.userData.onDispose = onLanParty(repaint);
   if (fps > 0) {
     let last = -1;
     ticks.push((t) => {
@@ -286,7 +277,7 @@ export function liveScreen<S>(
       const f = Math.floor(t * fps);
       if (f === last) return;
       last = f;
-      p.repaint();
+      repaint();
     });
   }
   return p;

@@ -51,13 +51,13 @@ test("the Julemarked case furniture is all boxes, animates, and keeps its footpr
 
 test("the Julemarked chest (closed and open) and key are boxes, animate, and the key rests on y = 0", async () => {
   const { buildJulemarkedBox, buildJulemarkedKey } = await import("../src/render3d/case-box3d-julemarked.ts");
+  const { withTicks } = await import("../src/render3d/kit/kit.ts");
   for (const [name, build] of [
-    ["closed", (r: never) => buildJulemarkedBox(false, r)],
-    ["open", (r: never) => buildJulemarkedBox(true, r)],
-    ["key", (r: never) => buildJulemarkedKey(r)],
+    ["closed", () => buildJulemarkedBox(false)],
+    ["open", () => buildJulemarkedBox(true)],
+    ["key", buildJulemarkedKey],
   ] as const) {
-    const fns: ((t: number) => void)[] = [];
-    const m = build(((_: unknown, f: (t: number) => void) => fns.push(f)) as never);
+    const { value: m, ticks: fns } = withTicks(build);
     expect(stats(m).smooth, name).toEqual([]);
     expect(fns.length, name).toBe(1);
     for (const t of [0, 0.3, 1.1, 2.9, 4.4]) fns[0]!(t);
