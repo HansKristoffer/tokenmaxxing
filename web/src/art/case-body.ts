@@ -1,6 +1,6 @@
 import { CASE_BASE } from "@tokenmaxxing/core/case.ts";
 import { NUSANTARA_BASE } from "@tokenmaxxing/core/case-nusantara.ts";
-import { frontView, nudge } from "./prestige-types.ts";
+import { frameAt, frontView, nudge } from "./prestige-types.ts";
 import type { Back, BackView, Held, Outfit } from "./wardrobe.ts";
 
 /**
@@ -16,7 +16,6 @@ const nus = (n: number) => NUSANTARA_BASE + n;
 // MARK: Outfits
 
 // Marks sit over the body from row 9; a fourth row lands on the trousers' row (a hem, an apron).
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CASE_OUTFITS: Record<number, Outfit> = {
   // Noodle apron: a white bib over a charcoal tee, a red bowl on the chest and a bow at the back.
@@ -175,7 +174,6 @@ export const CASE_OUTFITS: Record<number, Outfit> = {
 // MARK: In the hand
 
 // `h` is the hand: the item is placed so that it lands on the character's hand (and, past it, within 16 columns).
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CASE_HELD: Record<number, Held> = {
   // Ramen bowl: steam, noodles and an egg over a red-rimmed bowl.
@@ -222,39 +220,16 @@ export const CASE_HELD: Record<number, Held> = {
 
 // MARK: On the back
 
-/** `rows` moved down `dy` rows (or up, if negative), keeping the frame 16 tall. */
-const shiftRows = (rows: string[], dy: number): string[] => {
-  const out = dy >= 0 ? [...Array<string>(dy).fill(""), ...rows] : rows.slice(-dy);
-  return out.slice(0, 16);
-};
-
-/**
- * A small picture dropped into an empty 16×16 frame at column `x`, row `y`. Rows are full frames, top row
- * first; `.` is nothing.
- */
-const frame = (art: string[], x: number, y: number): string[] => {
-  const out = Array<string>(16).fill("");
-  art.forEach((r, i) => {
-    out[y + i] = ".".repeat(x) + r;
-  });
-  return out;
-};
 // A chunky quad-drone: four lit rotors round a dark body with a pink eye, a pink and cyan underlight. Five wide.
 const DRONE_ART = ["cc.cc", "ckkkc", "kkLkk", "ckkkc", "cc.cc", ".pnp."];
 const DRONE_ART_B = ["Cc.cC", "CkkkC", "kkLkk", "CkkkC", "Cc.cC", ".npn."];
-const DRONE = frame(DRONE_ART, 11, 3);
-const DRONE_SIDE = frame(DRONE_ART, 0, 3);
-const DRONE_B = frame(DRONE_ART_B, 11, 4);
-const DRONE_SIDE_B = frame(DRONE_ART_B, 0, 4);
-const LANTERN_BACK: string[] = [
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
+const atShoulder = (art: string[]) => art.map((r) => ".".repeat(11) + r);
+const DRONE = frameAt(atShoulder(DRONE_ART), 3);
+const DRONE_SIDE = frameAt(DRONE_ART, 3);
+const DRONE_B = frameAt(atShoulder(DRONE_ART_B), 4);
+const DRONE_SIDE_B = frameAt(DRONE_ART_B, 4);
+// prettier-ignore
+const LANTERN_BACK = frameAt([
   ".......kk.......",
   "....kkkkkkkk....",
   "....oLllllLo....",
@@ -263,16 +238,9 @@ const LANTERN_BACK: string[] = [
   "....oLllllLo....",
   "....kkkkkkkk....",
   ".......yy.......",
-];
-const LANTERN_SIDE: string[] = [
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
-  "",
+], 8);
+// prettier-ignore
+const LANTERN_SIDE = frameAt([
   "..kk............",
   ".kkkkk..........",
   ".oLlLo..........",
@@ -281,7 +249,7 @@ const LANTERN_SIDE: string[] = [
   ".oLlLo..........",
   ".kkkkk..........",
   "..yy............",
-];
+], 8);
 // The walking side frame: the lantern is one column further right.
 const LANTERN_SIDE_WALK = nudge(LANTERN_SIDE);
 
@@ -423,7 +391,6 @@ const WAYANG_SIDE: string[] = [
   "BbBbBbB.........",
 ];
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CASE_BACKS: Record<number, Back> = {
   // Neon drone: hovers over the shoulder, rotors blurring, bobbing a row when they walk.
@@ -439,7 +406,7 @@ export const CASE_BACKS: Record<number, Back> = {
       side: { behind: LANTERN_SIDE },
       up: frontView(LANTERN_BACK),
     },
-    walk: { side: { behind: LANTERN_SIDE_WALK }, up: frontView(shiftRows(LANTERN_BACK, -1)) },
+    walk: { side: { behind: LANTERN_SIDE_WALK }, up: frontView(LANTERN_BACK.slice(1)) },
     pal: { k: "#2b2433", o: "#8a2a1c", L: "#c4261f", l: "#ff6a3c", y: "#ffd35c", s: "#a8743a" },
   },
   // Neon rain: a violet storm cloud over the head, neon pink and cyan streaks falling beside it and dimming out.
@@ -456,9 +423,9 @@ export const CASE_BACKS: Record<number, Back> = {
       up: frontView(BAKUL_UP),
     },
     walk: {
-      down: { behind: shiftRows(BAKUL_DOWN, -1), front: BAKUL_STRAPS },
-      side: { behind: shiftRows(BAKUL_SIDE, -1) },
-      up: frontView(shiftRows(BAKUL_UP, -1)),
+      down: { behind: BAKUL_DOWN.slice(1), front: BAKUL_STRAPS },
+      side: { behind: BAKUL_SIDE.slice(1) },
+      up: frontView(BAKUL_UP.slice(1)),
     },
     pal: {
       R: "#8a5a2b", r: "#c9944a", w: "#e2b86a", m: "#7a2d7e", M: "#4c1a52", u: "#d6343a", U: "#ff7a6a",
@@ -473,9 +440,9 @@ export const CASE_BACKS: Record<number, Back> = {
       up: frontView(WAYANG_UP),
     },
     walk: {
-      down: { behind: shiftRows(WAYANG_UP, -1) },
-      side: { behind: shiftRows(WAYANG_SIDE, -1) },
-      up: frontView(shiftRows(WAYANG_UP, -1)),
+      down: { behind: WAYANG_UP.slice(1) },
+      side: { behind: WAYANG_SIDE.slice(1) },
+      up: frontView(WAYANG_UP.slice(1)),
     },
     pal: { d: "#3a2416", g: "#f2b632", G: "#ffd36a", k: "#8a5a2b", b: "#d9b36a", B: "#a8793a" },
   },

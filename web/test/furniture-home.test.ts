@@ -16,8 +16,6 @@ test("every personal-office piece has its art, and every art is a piece", () => 
     const art = fancyPiece(p.art)!;
     expect(art).toBeDefined();
     expect(art.w).toBe(p.w ?? 1);
-    expect(art.name).toBe(p.name);
-    expect(art.price).toBe(p.price);
     // Wall pieces fit the office's single row of wall face; rugs lie flat.
     if (p.wall) {
       expect(art.placement).toBe("wall");
@@ -42,9 +40,6 @@ test("every case piece has its art, and every case art is a piece", () => {
     const f = fancyPiece(p.art)!;
     expect(f, `art for ${p.name}`).toBeDefined();
     expect(f.w, `${p.name}: width`).toBe(p.w ?? 1);
-    expect(f.name, `${p.name}: name`).toBe(p.name);
-    expect(f.price, `${p.name}: price`).toBe(p.price);
-    expect(f.rarity, `${p.name}: rarity`).toBe(p.rarity);
     expect(f.placement === "flat").toBe(p.flat === true);
     expect(f.placement === "wall").toBe(p.wall === true);
     if (p.wall) expect(f.height).toBe(TILE);

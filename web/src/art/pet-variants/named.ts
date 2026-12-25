@@ -1,5 +1,5 @@
 import { DOG_SHAPES } from "./dog-shapes.ts";
-import { line, type Patch, type PetVariant, swap, up } from "./types.ts";
+import { liftedSwap, line, type Patch, type PetVariant, swap } from "./types.ts";
 
 /**
  * Costumes for named pets (`PET_NAMED` in core/src/pets.ts): a look of a pet with a few pixels dressed.
@@ -39,7 +39,7 @@ const pennyBody: Patch[] = [
 /**
  * Nemo, the author's pug, in his Chewbacca costume: a shaggy dark brown fur coat over the back that wraps up
  * round the head like a hood, a near-black bandolier panel with a pale grey grid across the top of the back,
- * and the pug's fawn legs, belly, cheeks and black muzzle showing. Frame 0's rows; the hop frame is one row higher.
+ * and the pug's fawn legs, belly, cheeks and black muzzle showing. The standing frame's rows.
  */
 const nemoStanding: Patch[] = [
   // The hood: fur over the top of the head and down the back of it, round the ears.
@@ -81,12 +81,11 @@ export const NAMED: PetVariant[] = [
     { S: "#5e3a26", s: "#432718", c: "#f0adbd", k: "#d98aa0" },
     pennyBody,
   ),
-  swap(
+  liftedSwap(
     nemo,
     "nemo-wookiee",
     "Nemo",
     { J: "#5a3822", j: "#3b2314", T: "#1f1e27", G: "#9a9eb0" },
     nemoStanding,
-    up(nemoStanding),
   ),
 ];

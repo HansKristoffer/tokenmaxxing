@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { CX, CY, FRAMES, frameAt, frontView, mirrored, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -11,10 +11,6 @@ import type { Back, Outfit } from "./wardrobe.ts";
  */
 
 const o = C.ink;
-const TAU = Math.PI * 2;
-
-/** The right half of a symmetric sprite, mirrored out of its left half (8 columns each). */
-const sym = (half: string[]): string[] => half.map((r) => r + [...r].reverse().join(""));
 
 // Architect's diadem: a slim ivory band across the brow with gold measuring ticks along it, and over the middle a
 // drafting compass standing on its point: a gold hinge on top, two legs spread down into the band, a glow stone at
@@ -35,13 +31,6 @@ const HAT: Art = {
     "....oyoiyyiooyo.",
     "....oiYiIiiIYio.",
   ],
-  up: [
-    ".......oo.......",
-    "......ogGo......",
-    "..o...oyYo...o..",
-    "..oyooiyyioooyo.",
-    "..oiYiIiiIiYIio.",
-  ],
   pal: { o, i: "#f5e6b8", I: "#cdb98a", y: "#d4a017", Y: "#9c710e", g: "#fff3b0", G: "#ffe38a" },
 };
 
@@ -61,7 +50,7 @@ const OUTFIT: Outfit = {
 // Lattice wings: gold struts with ivory cross-bracing and dimension ticks, spread out behind the shoulders like an
 // engineer's drawing of wings. The tips lift on the walking frame.
 // prettier-ignore
-const WING_UP = frameAt(sym([
+const WING = mirrored([
   "Yy......",
   "yIyy....",
   "yiIiyy..",
@@ -72,24 +61,11 @@ const WING_UP = frameAt(sym([
   "..yIiIyy",
   "...yyyy.",
   "....yy..",
-]), 3);
-const WING_UP_B = frameAt(
-  sym([
-    "Yy......",
-    "yIyy....",
-    "yiIiyy..",
-    "y.iIiIyy",
-    "yIiIiIiy",
-    "y.IiIiIy",
-    ".yIiIiIy",
-    "..yIiIyy",
-    "...yyyy.",
-    "....yy..",
-  ]),
-  2,
-);
+]);
+const WING_UP = frameAt(WING, 3);
+const WING_UP_B = frameAt(WING, 2);
 // prettier-ignore
-const WING_DOWN = frameAt(sym([
+const WING_DOWN = frameAt(mirrored([
   "Yy......",
   "yIy.....",
   "yiIy....",
@@ -121,9 +97,6 @@ const BACK: Back = {
   pal: { o, y: "#d4a017", Y: "#9c710e", i: "#f5e6b8", I: "#e9d596" },
 };
 
-const CX = 14;
-const CY = 14;
-const FRAMES = 8;
 const RX = 9.5;
 const RY = 4.5;
 const GOLD = "#d4a017";

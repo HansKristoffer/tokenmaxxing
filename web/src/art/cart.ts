@@ -1,8 +1,8 @@
 import type { Item } from "@tokenmaxxing/core/shop.ts";
-import type { Facing, Look } from "@tokenmaxxing/core/world.ts";
+import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame, itemFrame } from "./characters.ts";
 import { C } from "./palette.ts";
-import { bake, cached, gradient, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, gradient, once, type Pen } from "./pixels.ts";
 
 /**
  * The traveling merchant's cart (`core/src/merchant.ts`): a wooden wagon under a striped awning,
@@ -92,8 +92,7 @@ export const cartSprite = cached(
       p.rect(4, 28, 40, 1, C.woodDark);
       for (const x of [4, 43]) p.rect(x, 28, 1, 11, C.woodDark);
       // The board on the front: "LTD" in gold.
-      p.rect(17, 29, 15, 8, C.ink);
-      p.rect(18, 30, 13, 6, C.woodDark);
+      box(p, 17, 29, 15, 8, C.woodDark);
       p.text("LTD", 19, 30, C.flowerYellow);
       wheel(p, 11, 40);
       wheel(p, 37, 40);
@@ -127,21 +126,7 @@ export function glow(g: CanvasRenderingContext2D, cx: number, cy: number, r: num
 }
 
 /** Who the merchant is under the hat. */
-const MERCHANT_LOOK: Look = {
-  style: 0,
-  skin: 2,
-  hair: 4,
-  outfit: 4,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const MERCHANT_LOOK = lookWith({ style: 0, skin: 2, hair: 4, outfit: 4 });
 
 /** The merchant's own hat: wide, plum, with a gold band and a feather. Not for sale. */
 const HAT = {
@@ -170,8 +155,7 @@ export const signpost = once(() =>
   bake(16, 24, (p) => {
     p.rect(3, 22, 10, 2, C.shadow);
     p.rect(7, 8, 2, 15, C.woodDark);
-    p.rect(1, 2, 14, 8, C.ink);
-    p.rect(2, 3, 12, 6, C.wood);
+    box(p, 1, 2, 14, 8, C.wood);
     p.rect(2, 3, 12, 1, C.woodLight);
     // A tiny cart on it.
     p.rect(5, 5, 6, 2, C.roofRed);

@@ -1,28 +1,12 @@
 import { COSTUME_BASE } from "@tokenmaxxing/core/costumes.ts";
-import type { Facing, Look } from "@tokenmaxxing/core/world.ts";
+import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
+import { RED, WHITE } from "./agustusan.ts";
 import { characterFrame } from "./characters.ts";
 import { C } from "./palette.ts";
 import { bake, cached } from "./pixels.ts";
 
 /** Who Pak Budi is under the peci: a white kemeja (shirt), grey hair, a black songkok (`hat.270`). */
-const PAK_BUDI_LOOK: Look = {
-  style: 0,
-  skin: 2,
-  hair: 4,
-  outfit: 7,
-  glasses: 0,
-  hat: COSTUME_BASE + 70,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
-
-const RED = "#d8283a";
-const WHITE = "#fbf7ef";
+const PAK_BUDI_LOOK = lookWith({ style: 0, skin: 2, hair: 4, outfit: 7, hat: COSTUME_BASE + 70 });
 
 /**
  * Pak Budi, the RT: the character frame with a red-and-white sash across his chest (the panitia's selempang) and a

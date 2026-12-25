@@ -17,7 +17,7 @@ import { type Listing, MARKET_SLOTS, slotTile } from "@tokenmaxxing/core/market.
 import { RARITY_COLOR, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
 import { type Item, itemById } from "@tokenmaxxing/core/shop.ts";
 import { SHOP_INSET } from "@tokenmaxxing/core/shoprooms.ts";
-import type { Look } from "@tokenmaxxing/core/world.ts";
+import { lookWith } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { withItem } from "../../hud/lookOps.ts";
 import { hud } from "../../store.ts";
@@ -72,21 +72,7 @@ const COIN = "#f5c542";
 const COIN_EDGE = "#b98a10";
 
 /** The icon an item gets on a card: the HUD's own pictures, of the item alone (not on the player). */
-const BARE_LOOK: Look = {
-  style: 0,
-  skin: 0,
-  hair: 0,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const BARE_LOOK = lookWith({ style: 0, skin: 0, hair: 0, outfit: 0 });
 
 /** The 3D picture of a thing on display, or null for the few with none (a dance is its emoji). */
 export function iconOf(item: Item): IconSpec | null {

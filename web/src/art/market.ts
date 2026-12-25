@@ -1,6 +1,6 @@
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, once, type Pen } from "./pixels.ts";
 
 /**
  * Torvehallen's 2D art: the market hall's front for the town (5x4 tiles: a glass roof on steel ribs, a gable
@@ -58,17 +58,15 @@ export const marketFront = once(() =>
     }
     p.rect(1, 13, W - 2, 1, STEEL_D);
     // The gable over the door, with the name in white on a deep green board.
-    p.rect(14, 0, 52, 15, C.ink);
-    p.rect(15, 1, 50, 13, STEEL);
+    box(p, 14, 0, 52, 15, STEEL);
     p.rect(15, 1, 50, 1, STEEL_L);
-    p.rect(17, 3, 46, 9, C.ink);
-    p.rect(18, 4, 44, 7, GREEN_D);
+    box(p, 17, 3, 46, 9, GREEN_D);
     p.text("TORVEHALLEN", 19, 5, CREAM);
     p.px(16, 7, GOLD);
     p.px(63, 7, GOLD);
     // The awning along the wall: green and cream stripes with a scalloped edge.
     for (let x = 2; x < W - 2; x += 4) {
-      const stripe = (x / 4) % 2 === 0 ? GREEN : CREAM;
+      const stripe = Math.floor(x / 4) % 2 === 0 ? GREEN : CREAM;
       p.rect(x, 21, 4, 4, stripe);
       p.rect(x + 1, 25, 2, 1, stripe);
     }
@@ -232,18 +230,15 @@ export const marketFixture = cached(
     if (pillar)
       return bake(TILE, 20, (p) => {
         p.rect(3, 18, 10, 2, C.shadow);
-        p.rect(4, 0, 8, 18, C.ink);
-        p.rect(5, 1, 6, 16, STEEL);
+        box(p, 4, 0, 8, 18, STEEL);
         p.rect(5, 1, 2, 16, STEEL_L);
         p.rect(10, 1, 1, 16, STEEL_D);
-        p.rect(3, 15, 10, 3, C.ink);
-        p.rect(4, 16, 8, 1, STEEL_L);
+        box(p, 3, 15, 10, 3, STEEL_L);
         p.rect(7, 4, 2, 2, GOLD);
       });
     return bake(TILE, 14, (p) => {
       p.rect(1, 12, 14, 2, C.shadow);
-      p.rect(1, 3, 14, 10, C.ink);
-      p.rect(2, 4, 12, 8, C.wood);
+      box(p, 1, 3, 14, 10, C.wood);
       p.rect(2, 8, 12, 1, C.woodDark);
       p.rect(5, 4, 1, 8, C.woodDark);
       p.rect(10, 4, 1, 8, C.woodDark);

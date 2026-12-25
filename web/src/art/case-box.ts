@@ -16,13 +16,16 @@
  * baseline, so swapping them in place makes the lid pop open.
  */
 
-import { drawJulemarkedBox } from "./case-julemarked-box.ts";
-import { drawRagnarokBox } from "./case-ragnarok-box.ts";
-import { drawShipItBox } from "./case-ship-it-box.ts";
+import { JULEMARKED_BOX } from "./case-julemarked-box.ts";
+import { coin, cordLoop, tassel } from "./case-key.ts";
+import { RAGNAROK_BOX } from "./case-ragnarok-box.ts";
+import { SHIP_IT_BOX } from "./case-ship-it-box.ts";
 import { C } from "./palette.ts";
-import { bake, cached, type Pen } from "./pixels.ts";
+import { bake, box, cached, type Pen } from "./pixels.ts";
 
 export type CaseBoxKind = "closed" | "open" | "key";
+/** How a case draws each kind, at a frame. */
+export type CaseBoxArt = Record<CaseBoxKind, (p: Pen, frame: number) => void>;
 
 export const CASE_BOX_SIZE: Record<CaseBoxKind, { w: number; h: number }> = {
   closed: { w: 24, h: 28 },
@@ -79,11 +82,7 @@ function body(p: Pen, y0: number, lit: boolean): void {
   p.rect(2, y0 + 1, 20, 3, P.crimson);
   p.rect(2, y0 + 4, 20, 2, P.wine);
   p.rect(2, y0 + 1, 20, 1, P.plumDark); // the shadow under the lid
-  p.rect(2, y0 + 2, 20, 1, P.crimson);
   p.rect(2, y0 + 9, 20, 1, P.plumDark);
-
-  // Lacquer highlight.
-  p.rect(3, y0 + 3, 2, 1, P.crimsonLight);
 
   // Gold straps and their rivets.
   for (const x of [3, 19]) {
@@ -112,8 +111,7 @@ function drawClosed(p: Pen): void {
   body(p, 14, false);
 
   // The lid: a domed crimson top over the body, a gold band along its edge.
-  p.rect(0, 8, 24, 7, C.ink);
-  p.rect(1, 9, 22, 5, P.wine);
+  box(p, 0, 8, 24, 7, P.wine);
   p.rect(1, 9, 22, 2, P.crimson);
   p.rect(1, 9, 22, 1, P.crimsonLight);
   p.rect(1, 13, 22, 1, P.goldDark);
@@ -136,10 +134,8 @@ function drawOpen(p: Pen, frame: number): void {
   p.rect(5, 26, 14, 1, "rgba(255, 211, 106, 0.45)");
 
   // The lid, standing up behind: its inside lit from below.
-  p.rect(1, 0, 22, 12, C.ink);
-  p.rect(2, 1, 20, 10, P.wine);
+  box(p, 1, 0, 22, 12, P.wine);
   p.rect(2, 1, 20, 2, P.crimson);
-  p.rect(2, 3, 20, 3, P.wine);
   p.rect(2, 6, 20, 2, "#a85a4a");
   p.rect(2, 8, 20, 2, "#e08a4a");
   p.rect(2, 10, 20, 1, P.goldLight);
@@ -181,44 +177,18 @@ function drawOpen(p: Pen, frame: number): void {
 
 function drawKey(p: Pen): void {
   // The cord loop through the hole, up top.
-  p.rect(6, 0, 4, 1, C.ink);
-  p.rect(5, 1, 1, 3, C.ink);
-  p.rect(10, 1, 1, 3, C.ink);
+  cordLoop(p);
   p.rect(6, 1, 1, 3, P.red);
   p.rect(9, 1, 1, 3, P.red);
 
-  // The coin: ink ring, gold face, a darker inner ring, a highlight and a shaded edge.
-  p.disc(8, 9, 7, C.ink);
-  p.disc(8, 9, 6, P.gold);
-  p.disc(8, 9, 5, P.goldDark);
-  p.disc(8, 9, 4, P.gold);
-  p.px(4, 6, P.goldLight);
-  p.px(5, 5, P.goldLight);
-  p.px(6, 4, P.goldLight);
-  p.px(3, 8, P.goldLight);
-  p.px(12, 13, P.goldDark);
-  p.px(11, 14, P.goldDark);
-
-  // The square hole.
-  p.rect(7, 5, 2, 2, C.ink);
+  coin(p, { face: P.gold, dark: P.goldDark, light: P.goldLight });
   p.px(7, 5, P.plumDark);
 
   // The lantern stamp below it.
   p.grid(STAMP, { d: P.goldDark, L: P.red }, 6, 8);
 
   // The tassel: a gold bead on the cord, a red skirt.
-  p.rect(7, 16, 2, 1, C.ink);
-  p.rect(6, 17, 4, 3, C.ink);
-  p.rect(7, 17, 2, 2, P.gold);
-  p.px(7, 17, P.goldLight);
-  p.rect(5, 19, 6, 5, C.ink);
-  p.rect(6, 20, 4, 4, P.red);
-  p.rect(6, 19, 4, 1, P.redDark);
-  p.px(7, 21, P.redDark);
-  p.px(9, 22, P.redDark);
-  p.px(8, 20, "#f06a4a");
-  p.px(6, 23, P.redDark);
-  p.px(9, 23, P.redDark);
+  tassel(p, { bead: P.gold, glint: P.goldLight, cloth: P.red, dark: P.redDark, light: "#f06a4a" });
 }
 
 // MARK: Nusantara
@@ -271,7 +241,6 @@ function chestBody(p: Pen, y0: number, lit: boolean): void {
   p.rect(3, y0 + 5, 18, 1, T.teakDark);
   p.rect(3, y0 + 8, 18, 1, T.teakDark);
   p.rect(3, y0 + 9, 18, 1, T.teakDark);
-  for (const x of [8, 15]) p.px(x, y0 + 3, T.teakDark);
   rattanPost(p, 3, y0 + 1, 9);
   rattanPost(p, 19, y0 + 1, 9);
 
@@ -298,7 +267,6 @@ function chestBody(p: Pen, y0: number, lit: boolean): void {
   p.rect(10, y0 + 5, 1, 2, T.white);
   p.rect(9, y0 + 8, 6, 1, T.sea);
   p.rect(10, y0 + 8, 4, 1, T.seaDark);
-  p.px(9, y0 + 8, T.sea);
   if (lit) p.px(16, y0 + 2, T.saffronLight);
 }
 
@@ -307,9 +275,7 @@ function drawNusClosed(p: Pen): void {
   chestBody(p, 14, false);
 
   // The lid: a domed teak top with a kawung band across it, rattan-wrapped corners and a brass clasp.
-  p.rect(1, 8, 22, 7, C.ink);
-  p.rect(2, 9, 20, 5, T.teak);
-  p.rect(3, 8, 18, 1, C.ink);
+  box(p, 1, 8, 22, 7, T.teak);
   p.rect(3, 9, 18, 1, T.teakLight);
   p.rect(2, 13, 20, 1, T.teakDark);
   kawungBand(p, 2, 10, 20);
@@ -328,8 +294,7 @@ function drawNusOpen(p: Pen, frame: number): void {
   p.rect(5, 26, 14, 1, "rgba(255, 246, 216, 0.55)");
 
   // The lid standing open behind, its lining flooded with daylight: cream-white at the hinge, gold at the top.
-  p.rect(1, 0, 22, 12, C.ink);
-  p.rect(2, 1, 20, 10, T.teak);
+  box(p, 1, 0, 22, 12, T.teak);
   p.rect(2, 1, 20, 2, T.teakDark);
   p.rect(3, 3, 18, 8, T.saffron);
   p.rect(3, 6, 18, 5, T.saffronLight);
@@ -386,7 +351,6 @@ function drawNusKey(p: Pen): void {
     p.px(x + (right ? 2 : 1), 7, T.cream);
     p.px(x + (right ? 1 : 2), 9, T.cream);
     p.px(x + (right ? 2 : 1), 11, T.cream);
-    p.px(x + (right ? 1 : 2), 12, T.soga);
   }
   p.px(5, 3, C.ink);
   p.px(4, 4, C.ink);
@@ -394,8 +358,7 @@ function drawNusKey(p: Pen): void {
   p.px(11, 4, C.ink);
   p.px(5, 4, blue);
   p.px(10, 4, blue);
-  p.rect(5, 0, 6, 4, C.ink);
-  p.rect(6, 1, 4, 2, blue);
+  box(p, 5, 0, 6, 4, blue);
   p.rect(7, 1, 2, 2, T.cream);
   p.px(7, 2, T.soga);
 
@@ -405,13 +368,10 @@ function drawNusKey(p: Pen): void {
   p.disc(8, 7, 1, C.ink);
   p.px(6, 6, T.saffronLight);
   p.px(7, 5, T.saffronLight);
-  p.px(10, 9, T.brassDark);
-  p.rect(7, 9, 4, 15, C.ink);
-  p.rect(8, 10, 2, 13, T.brass);
+  box(p, 7, 9, 4, 15, T.brass);
   p.rect(8, 10, 1, 13, T.saffronLight);
   p.rect(9, 12, 1, 11, T.brassDark);
-  p.rect(4, 11, 10, 3, C.ink);
-  p.rect(5, 12, 8, 1, T.brass);
+  box(p, 4, 11, 10, 3, T.brass);
   p.rect(5, 12, 2, 1, T.saffronLight);
   const arm = [
     [6, 20],
@@ -442,30 +402,17 @@ function drawNusKey(p: Pen): void {
       }
     }
   }
-  p.rect(10, 21, 4, 3, C.ink);
-  p.rect(11, 22, 2, 1, T.brassDark);
+  box(p, 10, 21, 4, 3, T.brassDark);
 }
 
-type CaseDraw = (p: Pen, kind: CaseBoxKind, frame: number) => void;
-
-function drawNightMarket(p: Pen, kind: CaseBoxKind, frame: number): void {
-  if (kind === "closed") drawClosed(p);
-  else if (kind === "open") drawOpen(p, frame);
-  else drawKey(p);
-}
-
-function drawNusantara(p: Pen, kind: CaseBoxKind, frame: number): void {
-  if (kind === "closed") drawNusClosed(p);
-  else if (kind === "open") drawNusOpen(p, frame);
-  else drawNusKey(p);
-}
+const NIGHT_MARKET: CaseBoxArt = { closed: drawClosed, open: drawOpen, key: drawKey };
 
 /** The cases whose art is not the Night Market's, by case id (`core/src/cases.ts`); every other id draws the Night Market's. */
-const OTHER_CASES: Record<string, CaseDraw> = {
-  nusantara: drawNusantara,
-  "ragnarok-eve": drawRagnarokBox,
-  julemarked: drawJulemarkedBox,
-  "ship-it": drawShipItBox,
+const OTHER_CASES: Record<string, CaseBoxArt> = {
+  nusantara: { closed: drawNusClosed, open: drawNusOpen, key: drawNusKey },
+  "ragnarok-eve": RAGNAROK_BOX,
+  julemarked: JULEMARKED_BOX,
+  "ship-it": SHIP_IT_BOX,
 };
 
 /**
@@ -485,7 +432,7 @@ const boxSprite = cached(
   (kind: CaseBoxKind, f: number, other: string) => `${other}${kind}${f}`,
   (kind: CaseBoxKind, f: number, other: string) => {
     const { w, h } = CASE_BOX_SIZE[kind];
-    const draw = OTHER_CASES[other] ?? drawNightMarket;
-    return bake(w, h, (p) => draw(p, kind, f));
+    const art = OTHER_CASES[other] ?? NIGHT_MARKET;
+    return bake(w, h, (p) => art[kind](p, f));
   },
 );

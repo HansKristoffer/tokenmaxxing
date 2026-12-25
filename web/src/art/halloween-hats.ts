@@ -8,7 +8,6 @@ import { C } from "./palette.ts";
  */
 const o = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const HALLOWEEN_HATS: Record<string, Art> = {
   // Witch hat: a purple cone with an orange band and a gold buckle, on a wide brim.

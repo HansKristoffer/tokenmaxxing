@@ -11,7 +11,6 @@ interface BossArt {
   pal: Palette;
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const ART: Record<string, BossArt> = {
   // An hourglass with a grudge.

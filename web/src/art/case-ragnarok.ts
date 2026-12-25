@@ -3,7 +3,7 @@ import { C } from "./palette.ts";
 
 /**
  * The Ragnarok Eve case's hats and glasses (`core/src/case-ragnarok.ts`, indices 500 up), drawn like the Night
- * Market's (`case.ts`, which merges these in): hats over the head from row 0, glasses over the eyes from row 5.
+ * Market's (`case.ts`; `editions.ts` merges both in): hats over the head from row 0, glasses over the eyes from row 5.
  * A grid per view; a missing side or back view is the front one. Keyed by item id.
  */
 
@@ -134,14 +134,6 @@ export const RAGNAROK_HATS: Record<string, Art> = {
       "...owwoossoo....",
       "...ooSSSSSSSo...",
       "....oSSSSSSSo...",
-    ],
-    up: [
-      "ow............wo",
-      "oww..oooooo..wwo",
-      ".owwoossSSoowwo.",
-      "..owoSsSSSsowo..",
-      "...ooSSSSSSoo...",
-      "....oSSSSSSo....",
     ],
     pal: { o, w: "#f0e8d2", s: "#aab3c3", S: "#7a8394" },
   },

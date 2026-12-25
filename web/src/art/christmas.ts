@@ -1,7 +1,7 @@
 import { ORNAMENTS, type Ornament } from "@tokenmaxxing/core/christmas.ts";
 import type { Facing } from "@tokenmaxxing/core/world.ts";
 import { C } from "./palette.ts";
-import { bake, cached, type Pen } from "./pixels.ts";
+import { bake, box, cached, type Pen } from "./pixels.ts";
 
 /**
  * Christmas's 2D sprites (`game/christmas.ts`, theme in `core/src/christmas.ts`): the tree with its ornaments, gifts,
@@ -18,7 +18,7 @@ const GREEN_DARK = "#1f4a29";
 export const GOLD = "#e8c44a";
 export const SILVER = "#c9d3dc";
 export const SNOW = "#f4f8ff";
-export const SNOW_SHADE = "#dbe6f3";
+const SNOW_SHADE = "#dbe6f3";
 export const BULBS = ["#ff5a5a", "#f5d14a", "#5fd38a", "#6fb4ff"];
 const GREY = "#5c6370";
 const GREY_DARK = "#444b57";
@@ -79,8 +79,7 @@ function foliage(p: Pen): void {
 
 function tub(p: Pen): void {
   p.rect(14, 38, 4, 4, "#6b4a2a");
-  p.rect(9, 41, 14, 7, C.ink);
-  p.rect(10, 42, 12, 5, RED);
+  box(p, 9, 41, 14, 7, RED);
   p.rect(10, 42, 12, 1, RED_DARK);
   p.rect(10, 44, 12, 1, CREAM);
   p.rect(10, 41, 12, 1, SNOW);
@@ -171,10 +170,9 @@ const GIFT_COLOURS: readonly [string, string][] = [
 export const giftSprite = cached(
   (i: number) => String(i % GIFT_COLOURS.length),
   (i: number) => {
-    const [box, ribbon] = GIFT_COLOURS[i % GIFT_COLOURS.length]!;
+    const [paper, ribbon] = GIFT_COLOURS[i % GIFT_COLOURS.length]!;
     return bake(8, 7, (p) => {
-      p.rect(0, 2, 8, 5, C.ink);
-      p.rect(1, 3, 6, 3, box);
+      box(p, 0, 2, 8, 5, paper);
       p.rect(3, 3, 2, 3, ribbon);
       p.rect(1, 4, 6, 1, ribbon);
       p.rect(2, 1, 4, 2, C.ink);
@@ -245,13 +243,12 @@ export const nisseSprite = cached(
       p.rect(3, 12, 2, 2, C.ink);
       p.rect(7, 12, 2, 2, C.ink);
       // The bowl in front.
-      p.rect(8, 10, 4, 4, C.ink);
-      p.rect(9, 11, 2, 2, CREAM);
+      box(p, 8, 10, 4, 4, CREAM);
       p.px(10, 11, RED);
     }),
 );
 
-/** A door wreath, 9×9 (the Tavern's 13×13): pine, three berries and a red bow. */
+/** A door wreath (`big` is the Tavern's): pine, three berries and a red bow. */
 export const wreathSprite = cached(
   (big: boolean) => String(big),
   (big: boolean) => {
@@ -282,7 +279,7 @@ export const wreathSprite = cached(
   },
 );
 
-/** A candle in the window: 3×6, a cream stick and a yellow flame (lit or not). */
+/** A candle in the window: a cream stick and a yellow flame (lit or not). */
 export const candleSprite = cached(
   (lit: boolean) => String(lit),
   (lit: boolean) =>
@@ -349,8 +346,7 @@ function knudFront(p: Pen, breath: 0 | 1, back: boolean): void {
   p.rect(10, 17, 1, 2, "#4a3f56");
 
   // The coat: broad, dark grey, a belt and a gold buckle.
-  p.rect(2, 8, 12, 10, C.ink);
-  p.rect(3, 9, 10, 8, GREY);
+  box(p, 2, 8, 12, 10, GREY);
   p.rect(10, 9, 3, 8, GREY_DARK);
   p.rect(3, 14, 10, 1, "#2b2433");
   p.rect(7, 14, 2, 1, GOLD);
@@ -370,22 +366,19 @@ function knudFront(p: Pen, breath: 0 | 1, back: boolean): void {
     p.px(11, 14 - breath, RED);
     p.rect(8, 15 - breath, 2, 2, "#2b2433");
     // The beard: white, to the chest, a point at the bottom; the nose over it.
-    p.rect(3, 6, 10, 8, C.ink);
-    p.rect(4, 7, 8, 6, CREAM);
+    box(p, 3, 6, 10, 8, CREAM);
     p.rect(5, 13, 6, 1, C.ink);
     p.rect(6, 13, 4, 1, CREAM);
     p.rect(4, 11, 8, 1, "#d6cfbd");
     p.rect(5, 12, 6, 1, "#d6cfbd");
     p.rect(7, 7, 2, 2, SKIN);
   } else {
-    p.rect(3, 6, 10, 8, C.ink);
-    p.rect(4, 7, 8, 6, CREAM);
+    box(p, 3, 6, 10, 8, CREAM);
     p.rect(4, 11, 8, 1, "#d6cfbd");
   }
 
   // The cap: a cone, down over the eyes, its tip drooping to the side with a pompom.
-  p.rect(3, 4, 10, 4, C.ink);
-  p.rect(4, 5, 8, 2, RED);
+  box(p, 3, 4, 10, 4, RED);
   p.rect(4, 6, 8, 1, RED_DARK);
   p.rect(5, 1, 6, 4, C.ink);
   p.rect(6, 2, 4, 3, RED);
@@ -398,8 +391,7 @@ function knudFront(p: Pen, breath: 0 | 1, back: boolean): void {
 function knudSide(p: Pen, breath: 0 | 1): void {
   p.rect(4, 17, 4, 3, C.ink);
   p.rect(9, 17, 3, 3, C.ink);
-  p.rect(3, 8, 9, 10, C.ink);
-  p.rect(4, 9, 7, 8, GREY);
+  box(p, 3, 8, 9, 10, GREY);
   p.rect(4, 15, 7, 1, "#2b2433");
   p.rect(4, 9, 2, 7, GREY_DARK);
 
@@ -408,12 +400,10 @@ function knudSide(p: Pen, breath: 0 | 1): void {
   p.rect(11, 12 - breath, 3, 3, CREAM);
   p.px(12, 12 - breath, RED);
   p.rect(8, 13 - breath, 3, 2, "#2b2433");
-  p.rect(5, 6, 8, 9, C.ink);
-  p.rect(6, 7, 6, 7, CREAM);
+  box(p, 5, 6, 8, 9, CREAM);
   p.rect(6, 12, 6, 1, "#dcd6c8");
   p.rect(11, 8, 2, 2, SKIN);
-  p.rect(4, 4, 8, 4, C.ink);
-  p.rect(5, 5, 6, 2, RED);
+  box(p, 4, 4, 8, 4, RED);
   p.rect(5, 6, 6, 1, RED_DARK);
   p.rect(3, 1, 7, 4, C.ink);
   p.rect(4, 2, 5, 3, RED);

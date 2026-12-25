@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, once } from "./pixels.ts";
+import { bake, box, cached, once } from "./pixels.ts";
 
 /**
  * Agustusan's scenery in pixels (`game/agustusan.ts` draws it; `core/src/agustusan.ts` says where): the merah putih
@@ -8,7 +8,7 @@ import { bake, cached, once } from "./pixels.ts";
  */
 
 export const RED = "#d8283a";
-export const RED_D = "#a81d2c";
+const RED_D = "#a81d2c";
 export const WHITE = "#fbf7ef";
 const WHITE_D = "#ddd5c6";
 const BAMBOO = "#c9a95a";
@@ -69,11 +69,8 @@ export const buntingSprite = cached(
         p.rect(x - 1, y, 4, 1, c);
         p.rect(x, y + 1, 2, 1, c);
         p.px(x, y + 2, c);
-        // A white flag gets a shaded top edge and a bright centre.
-        if (c === WHITE) {
-          p.rect(x - 1, y, 4, 1, WHITE_D);
-          p.rect(x, y + 1, 2, 1, WHITE);
-        }
+        // A white flag gets a shaded top edge.
+        if (c === WHITE) p.rect(x - 1, y, 4, 1, WHITE_D);
       }
     }),
 );
@@ -108,8 +105,7 @@ export const gapuraSprite = once(() =>
     post(0);
     post(54);
     // The beam: a red board with a white edge on top of the posts, DIRGAHAYU RI over a white strip.
-    p.rect(9, 14, 46, 14, C.ink);
-    p.rect(10, 15, 44, 12, RED);
+    box(p, 9, 14, 46, 14, RED);
     p.rect(10, 15, 44, 1, "#ee5666");
     p.text("DIRGAHAYU", 14, 17, WHITE);
     p.px(12, 20, GOLD);
@@ -179,7 +175,7 @@ export const poleSprite = once(() =>
   }),
 );
 
-/** The climber, 8 wide, 9 tall: arms and legs round the pole, a red and white headband. */
+/** The climber: arms and legs round the pole, a red and white headband. */
 export const climberSprite = cached(
   (frame: 0 | 1) => String(frame),
   (frame: 0 | 1) =>

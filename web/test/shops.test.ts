@@ -10,7 +10,7 @@ import {
   type ShopId,
 } from "@tokenmaxxing/core/shoprooms.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
-import { recordingDocument } from "./support.ts";
+import { type RecordedCanvas, recordingDocument } from "./support.ts";
 
 /** Every canvas the art bakes, with its size and the rects painted on it. */
 const canvases = recordingDocument();
@@ -66,6 +66,29 @@ test("the storefronts are five tiles wide and four deep, with a door tile in the
     expect(objectAt(town, dx - 1, dy - 3)).toBeNull();
     expect(objectAt(town, dx, dy)).toBeNull();
   }
+});
+
+test("the awnings are striped in both their colours", async () => {
+  const { storefront } = await import("../src/art/shops.ts");
+  for (const id of ["furniture", "clothes", "barber", "pets", "market"] as const) {
+    const { paints } = storefront(id) as unknown as RecordedCanvas;
+    const stripes = paints.filter((r) => r.endsWith(",21,4,4")).map((r) => r.split("@")[0]);
+    expect(new Set(stripes).size, id).toBe(2);
+    expect(stripes[0], id).not.toBe(stripes[1]);
+  }
+});
+
+test("only Natmarked's displays are its glowing cabinets", async () => {
+  const { natShelf } = await import("../src/art/natmarked.ts");
+  for (const id of ["furniture", "clothes", "barber"] as const) {
+    const [x, y] = SHOPS[id].displays[0]!;
+    expect(objectAt(MAPS[SHOP_ROOM[id]], x, y)!.canvas, id).not.toBe(natShelf(x));
+  }
+});
+
+test("the windmill's tower draws on whole pixels inside its sprite", async () => {
+  const { millTower } = await import("../src/art/windmill.ts");
+  expect((millTower() as unknown as RecordedCanvas).bad).toEqual([]);
 });
 
 test("each shop's counter and displays draw, and the shopkeeper's spot is open floor", () => {

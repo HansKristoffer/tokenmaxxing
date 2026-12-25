@@ -3,7 +3,7 @@ import { C } from "./palette.ts";
 
 /**
  * The Julemarked case's hats and glasses (`core/src/case-julemarked.ts`, indices 800 up), drawn like the Ragnarok
- * Eve's (`case-ragnarok.ts`, which `case.ts` merges in beside these): hats over the head from row 0, glasses over
+ * Eve's (`case-ragnarok.ts`, which `editions.ts` merges in beside these): hats over the head from row 0, glasses over
  * the eyes from row 5. A grid per view; a missing side or back view is the front one. Keyed by item id.
  *
  * Rarity shows in the work: the commons carry one signature detail, the uncommons more silhouette, the epic a
@@ -73,7 +73,6 @@ const LUCIA = [
   "...oooooooooooo.",
 ];
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const JULEMARKED_HATS: Record<string, Art> = {
   // Nissehue (common): a tall red cone that slumps over and hangs down the cheek, a cream fold, a gold bell on the tip.

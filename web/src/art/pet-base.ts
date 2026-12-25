@@ -11,6 +11,7 @@ import { FISHING_PETS } from "./fishing-loot-pets.ts";
 import { STALL_PETS } from "./julemarked-stall-pets.ts";
 import { LOOT_PETS } from "./loot.ts";
 import { C } from "./palette.ts";
+import { hopping } from "./pet-frames.ts";
 import type { Palette } from "./pixels.ts";
 
 /**
@@ -21,98 +22,58 @@ import type { Palette } from "./pixels.ts";
 export interface Pet {
   frames: [string[], string[]];
   pal: Palette;
+  /** The column its head starts at, for a pet whose tail or wing reaches as high as its head (`petTop`). */
+  headFrom?: number;
 }
 
 export const PETS: (Pet | null)[] = [
   null,
   // Duck.
   {
-    frames: [
-      [
-        "............",
-        "......ooo...",
-        ".....oyyyo..",
-        ".....oyeyoo.",
-        ".....oyyynno",
-        ".oo..oyyyoo.",
-        "oyyooyyyyyo.",
-        ".oyyyyyyyo..",
-        "..ooooooo...",
-        "...n...n....",
-      ],
-      [
-        "......ooo...",
-        ".....oyyyo..",
-        ".....oyeyoo.",
-        ".....oyyynno",
-        ".oo..oyyyoo.",
-        "oyyooyyyyyo.",
-        ".oyyyyyyyo..",
-        "..ooooooo...",
-        "..n.....n...",
-        "............",
-      ],
-    ],
+    frames: hopping([
+      "............",
+      "......ooo...",
+      ".....oyyyo..",
+      ".....oyeyoo.",
+      ".....oyyynno",
+      ".oo..oyyyoo.",
+      "oyyooyyyyyo.",
+      ".oyyyyyyyo..",
+      "..ooooooo...",
+      "...n...n....",
+    ], "..n.....n..."),
     pal: { o: C.ink, y: "#f5d14a", e: C.ink, n: "#f08a3c" },
   },
   // Cat.
   {
-    frames: [
-      [
-        "............",
-        ".......o..o.",
-        "o.....obooba",
-        "bo....obbbbo",
-        ".bo...oebebo",
-        "..o..obbnbbo",
-        "..oooobbbbo.",
-        ".obbbbbbbo..",
-        ".obobbbobo..",
-        ".o.o..o.o...",
-      ],
-      [
-        ".......o..o.",
-        "o.....obooba",
-        "bo....obbbbo",
-        ".bo...oebebo",
-        "..o..obbnbbo",
-        "..oooobbbbo.",
-        ".obbbbbbbo..",
-        ".obobbbobo..",
-        "o.o....o.o..",
-        "............",
-      ],
-    ],
+    frames: hopping([
+      "............",
+      ".......o..o.",
+      "o.....obooba",
+      "bo....obbbbo",
+      ".bo...oebebo",
+      "..o..obbnbbo",
+      "..oooobbbbo.",
+      ".obbbbbbbo..",
+      ".obobbbobo..",
+      ".o.o..o.o...",
+    ], "o.o....o.o.."),
     pal: { o: C.ink, b: "#f0a04b", a: "#f0a04b", e: C.ink, n: "#e0584f" },
   },
   // Dog.
   {
-    frames: [
-      [
-        "............",
-        "......oooo..",
-        "o....oEbbbo.",
-        "bo...oEbebbo",
-        ".o...oEbbbbn",
-        ".o..oobbbbo.",
-        "..oobbbbtoo.",
-        ".obbbbbbbo..",
-        ".obobbbobo..",
-        ".o.o..o.o...",
-      ],
-      [
-        "......oooo..",
-        "o....oEbbbo.",
-        "bo...oEbebbo",
-        ".o...oEbbbbn",
-        ".o..oobbbbo.",
-        "..oobbbbtoo.",
-        ".obbbbbbbo..",
-        ".obobbbobo..",
-        "o.o....o.o..",
-        "............",
-      ],
-    ],
+    frames: hopping([
+      "............",
+      "......oooo..",
+      "o....oEbbbo.",
+      "bo...oEbebbo",
+      ".o...oEbbbbn",
+      ".o..oobbbbo.",
+      "..oobbbbtoo.",
+      ".obbbbbbbo..",
+      ".obobbbobo..",
+      ".o.o..o.o...",
+    ], "o.o....o.o.."),
     pal: { o: C.ink, b: "#c9925a", E: "#7a4f2c", e: C.ink, n: C.ink, t: "#e0584f" },
   },
   // Dragon.
@@ -143,66 +104,39 @@ export const PETS: (Pet | null)[] = [
         "..oo..oo....",
       ],
     ],
+    headFrom: 8,
     pal: { o: C.ink, g: "#4fb36a", w: "#8fd6a0", y: "#f5d98a", e: C.ink, n: "#ff8a3c" },
   },
   // Panda.
   {
-    frames: [
-      [
-        "............",
-        "......kk.kk.",
-        ".....owwwwwo",
-        ".....owwkkwo",
-        ".....owwwwwn",
-        ".....owwwwo.",
-        "..ookkkwwoo.",
-        ".owwkkwwwo..",
-        ".okkwwwkko..",
-        ".k.k..k.k...",
-      ],
-      [
-        "......kk.kk.",
-        ".....owwwwwo",
-        ".....owwkkwo",
-        ".....owwwwwn",
-        ".....owwwwo.",
-        "..ookkkwwoo.",
-        ".owwkkwwwo..",
-        ".okkwwwkko..",
-        "k.k....k.k..",
-        "............",
-      ],
-    ],
+    frames: hopping([
+      "............",
+      "......kk.kk.",
+      ".....owwwwwo",
+      ".....owwkkwo",
+      ".....owwwwwn",
+      ".....owwwwo.",
+      "..ookkkwwoo.",
+      ".owwkkwwwo..",
+      ".okkwwwkko..",
+      ".k.k..k.k...",
+    ], "k.k....k.k.."),
     pal: { o: C.ink, w: "#f4f1ea", k: "#3a3540", n: C.ink },
   },
   // Singularity orb (level 30): a tiny black hole with a glowing ring, floating off the ground.
   {
-    frames: [
-      [
-        "............",
-        "....oooo....",
-        "...oppppo...",
-        "..opkkkkpo..",
-        "wwwkkkkkkwww",
-        "..wpkkkkpw..",
-        "...oppppo...",
-        "....oooo....",
-        "............",
-        "............",
-      ],
-      [
-        "....oooo....",
-        "...oppppo...",
-        "..opkkkkpo..",
-        "wwwkkkkkkwww",
-        "..wpkkkkpw..",
-        "...oppppo...",
-        "....oooo....",
-        "............",
-        "............",
-        "............",
-      ],
-    ],
+    frames: hopping([
+      "............",
+      "....oooo....",
+      "...oppppo...",
+      "..opkkkkpo..",
+      "wwwkkkkkkwww",
+      "..wpkkkkpw..",
+      "...oppppo...",
+      "....oooo....",
+      "............",
+      "............",
+    ]),
     pal: { o: C.ink, p: "#9b6fd6", k: "#14101f", w: "#ffd27a" },
   },
   // Raid loot (art/loot.ts).
@@ -225,7 +159,7 @@ placePets(RAGNAROK_BASE, RAGNAROK_PETS);
 placePets(FISHING_BASE, FISHING_PETS);
 
 placePets(JULEMARKED_BASE, JULEMARKED_PETS);
-// The Julemarked coin stalls' two (900 up).
+// The Julemarked coin stalls' (900 up).
 placePets(STALL_BASE, STALL_PETS);
 
 export const PET_W = 12;

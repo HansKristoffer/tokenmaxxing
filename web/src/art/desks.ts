@@ -1,5 +1,5 @@
 import { C } from "./palette.ts";
-import { bake, cached, type Palette, type Pen } from "./pixels.ts";
+import { bake, box, cached, type Palette, type Pen } from "./pixels.ts";
 
 /**
  * Desk setups (`core/src/desks.ts`): the desk at a seat, one sprite per tier above the laptop, each with
@@ -57,11 +57,10 @@ const ULTRA = [
 
 const PAL_OFF: Palette = { o: C.ink, S: "#2f3a4a", a: "#2f3a4a", b: "#2f3a4a", g: "#2f3a4a", p: "#2f3a4a" };
 
-const palette = (tier: string, mode: ScreenMode): Palette => {
+const palette = (neon: boolean, mode: ScreenMode): Palette => {
   if (mode === "off") return { ...PAL_OFF, x: "#2f3a4a", m: C.metal };
 
   // The battlestation's screens are dark with neon text; the rest are the laptop's cyan.
-  const neon = tier === "battlestation";
   const lineEnd = neon ? "#5ff2ff" : C.white;
 
   // The end of a line: there, or not, every other beat.
@@ -105,8 +104,7 @@ function rig(p: Pen, mode: ScreenMode): void {
   }
 
   // The tower at the right end, over the leg.
-  p.rect(11, 12, 5, 10, C.ink);
-  p.rect(12, 13, 3, 8, "#2b3140");
+  box(p, 11, 12, 5, 10, "#2b3140");
   p.rect(12, 13, 1, 8, "#3d465a");
   for (const [y, c] of [
     [14, a],
@@ -119,8 +117,7 @@ function rig(p: Pen, mode: ScreenMode): void {
 
 /** The laptop (`desk()` in objects.ts) in the same frame, for the Desk panel; the world draws its own. */
 function laptop(p: Pen, mode: ScreenMode): void {
-  p.rect(4, 4, 8, 7, C.ink);
-  p.rect(5, 5, 6, 5, mode === "off" ? "#2f3a4a" : C.screen);
+  box(p, 4, 4, 8, 7, mode === "off" ? "#2f3a4a" : C.screen);
   if (mode !== "off") {
     p.rect(5, 6, 3, 1, C.white);
     p.rect(5, 8, 5, 1, "#5fc6e8");
@@ -134,15 +131,12 @@ export const deskFrame = cached(
   (tier: number, mode: ScreenMode) => `${tier}${mode}`,
   (tier: number, mode: ScreenMode) =>
     bake(16, 22, (p) => {
-      const id = ["laptop", "dual", "triple", "ultrawide", "battlestation"][tier] ?? "dual";
       base(p);
       if (tier === 0) return laptop(p, mode);
-      const pal = palette(id, mode);
-      let grid = ULTRA;
-      if (tier === 1) grid = DUAL;
-      else if (tier === 2 || tier === 4) grid = TRIPLE;
-      p.grid(grid, pal, 0, TOP);
-      keyboard(p, id === "battlestation" && mode !== "off" ? "#b58cf0" : C.metalLight);
-      if (id === "battlestation") rig(p, mode);
+      // The battlestation.
+      const neon = tier === 4;
+      p.grid([DUAL, TRIPLE, ULTRA, TRIPLE][tier - 1]!, palette(neon, mode), 0, TOP);
+      keyboard(p, neon && mode !== "off" ? "#b58cf0" : C.metalLight);
+      if (neon) rig(p, mode);
     }),
 );

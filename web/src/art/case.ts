@@ -10,7 +10,6 @@ import { C } from "./palette.ts";
 
 const o = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CASE_HATS: Record<string, Art> = {
   // Straw kasa: a wide woven cone, ribbed, with a chin cord.

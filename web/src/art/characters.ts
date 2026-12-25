@@ -1,6 +1,6 @@
 import { LOOT_FIRST } from "@tokenmaxxing/core/loot.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
-import type { Facing, Look, PlayerState } from "@tokenmaxxing/core/world.ts";
+import { type Facing, type Look, lookWith, type PlayerState } from "@tokenmaxxing/core/world.ts";
 import { caseAuraIcon } from "./case-aura.ts";
 import { type Art, drawEditions, editionFrame } from "./editions.ts";
 import { FACE_ART, HAT_ART } from "./headwear.ts";
@@ -306,7 +306,6 @@ const GLASSES_COLORS: Palette[] = [
 ];
 
 /** Hats over the top of the head, from row 0. `o` outline. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const HATS: Record<View, string[]>[] = [
   { down: [], side: [], up: [] },
@@ -449,21 +448,7 @@ export const characterFrame = cached(
 );
 
 /** The base colours for a hat or glasses lying on the floor, where there is no wearer: hair 1 is its hair colour. */
-const ON_THE_FLOOR = lookPalette({
-  style: 0,
-  skin: 0,
-  hair: 1,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-});
+const ON_THE_FLOOR = lookPalette(lookWith({ style: 0, skin: 0, hair: 1, outfit: 0 }));
 
 /**
  * A hat, glasses or outfit on its own, as it lies on the floor and sits in the bag: as tall as the

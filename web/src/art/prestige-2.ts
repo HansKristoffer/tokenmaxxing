@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { CX, CY, FRAMES, frameAt, frontView, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -135,11 +135,6 @@ const BACK: Back = {
     m: "#e8f2ff", M: "#ffffff", s: "#e8c58a", S: "#fff0c8",
   },
 };
-
-const CX = 14;
-const CY = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
 
 const CYAN = "#22d3ee";
 const GLOW = "#8cf0ff";

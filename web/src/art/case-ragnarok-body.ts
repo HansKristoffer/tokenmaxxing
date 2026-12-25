@@ -12,7 +12,6 @@ const at = (n: number) => RAGNAROK_BASE + n;
 // MARK: Outfits
 
 // Marks sit over the body from row 9; a fourth row lands on the trousers' row (a hem, an apron).
-// Pixel art reads as a grid.
 // prettier-ignore
 export const RAGNAROK_OUTFITS: Record<number, Outfit> = {
   // Wool tunic: brown-grey, a lace-up neck, a dark belt with a brass buckle and a hem over the trousers.
@@ -195,7 +194,6 @@ const SHIP_SIDE = frameAt(
 const SHIP_SIDE_B = nudge(SHIP_SIDE);
 const SHIP_DOWN = frameAt([".d..........d...", "..d........d...."], 9);
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const RAGNAROK_BACKS: Record<number, Back> = {
   // Fur mantle: grey shaggy fur hanging off both shoulders, pinned at the throat with a gold brooch.

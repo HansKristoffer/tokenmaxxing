@@ -1,5 +1,5 @@
 /**
- * Julepynt's five pieces in 3D (`JULEPYNT_PIECES` in core/src/julemarked-shop.ts), the same ones
+ * Julepynt's five pieces in 3D (`JULEPYNT_PIECES` in core/src/home.ts), the same ones
  * `julemarked-stall-furniture.ts` draws in 2D: an advent star lamp, an advent calendar, a nisse door, a tabletop
  * tree and a stack of presents. Everything is a box or a stepped stack of boxes (no spheres, cylinders or discs), so
  * smooth and voxel styles read the same. Built like `jul3d.ts`: bottom centre at the origin, front along +z. The

@@ -54,6 +54,7 @@ interface Invite {
 interface Table extends Omit<TableView, "seated" | "invited"> {
   seated: number[];
   invited: Invite[];
+  createdAt: number;
 }
 
 interface Live {

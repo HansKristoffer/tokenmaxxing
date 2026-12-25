@@ -7,7 +7,6 @@ import { C } from "./palette.ts";
  */
 const o = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 /** The veteran's flat cap: grey tweed, a short brim to the front. */
 export const FLAT_CAP: Art = {
@@ -17,7 +16,6 @@ export const FLAT_CAP: Art = {
   pal: { o, c: "#7b7f88", t: "#9a9ea6", C: "#5d616a", B: "#3f4249" },
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 /** The window candle: a lit candle on a china saucer. */
 export const CANDLE_HAT: Art = {

@@ -15,7 +15,6 @@ import type { Back, Held } from "./wardrobe.ts";
 const o = C.ink;
 const at = (n: number) => FISHING_BASE + n;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const FISHING_HATS: Record<string, Art> = {
   // Lucky lure hat: an olive bucket hat with a soft sloping brim and a dark band, flies and lures hooked all round
@@ -126,7 +125,6 @@ const BOX_SIDE = frameAt(
   8,
 );
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const FISHING_BACKS: Record<number, Back> = {
   // Tackle box pack: a green-teal metal box worn on the back, straps over the shoulders, a handle, latches, and lures swinging off it.

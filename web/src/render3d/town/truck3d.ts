@@ -1,5 +1,6 @@
 import { JULEBRYG, TRUCK, truckAt } from "@tokenmaxxing/core/jdag.ts";
 import * as THREE from "three";
+import { BULBS, CREAM, GREEN, RED, RED_DARK } from "../../art/christmas.ts";
 import { TRUCK_SIGN } from "../../game/jdag.ts";
 import { skyNow } from "../../game/sky.ts";
 import { mergeStill } from "../engine/merge3d.ts";
@@ -7,13 +8,8 @@ import { canvasTexture, glow, Model } from "../kit/kit.ts";
 import type { Sign } from "../rooms/rooms.ts";
 import type { LayerCtx } from "./seasonal3d.ts";
 
-const RED = "#b3262e";
-const RED_DARK = "#8c1d24";
-const CREAM = "#fbf7ef";
-const GREEN = "#2f6b3a";
 const INK = "#2b2433";
 const GLASS = "#a8d8f0";
-const BULBS = ["#ff5a5a", "#f5d14a", "#5fd38a", "#6fb4ff"];
 
 /** Its name down a side, cream on red. */
 function nameplate(): THREE.MeshBasicMaterial {

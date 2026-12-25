@@ -1,7 +1,7 @@
-import type { Look } from "@tokenmaxxing/core/world.ts";
+import { lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once, type Palette } from "./pixels.ts";
+import { bake, box, cached, once, type Palette } from "./pixels.ts";
 
 /**
  * Street life (`game/street.ts`): the pølsevogn, the build snail and its goal flag, the paperboy on
@@ -16,37 +16,9 @@ const BUN_DARK = "#b9813f";
 const MUSTARD = "#f5d14a";
 
 /** Who's behind the counter: white coat, a paper hat. */
-const VENDOR: Look = {
-  style: 0,
-  skin: 1,
-  hair: 0,
-  outfit: 7,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const VENDOR = lookWith({ style: 0, skin: 1, hair: 0, outfit: 7 });
 /** The paperboy: yellow jacket, beanie. */
-const PAPERBOY: Look = {
-  style: 1,
-  skin: 0,
-  hair: 2,
-  outfit: 3,
-  glasses: 0,
-  hat: 1,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const PAPERBOY = lookWith({ style: 1, skin: 0, hair: 2, outfit: 3, hat: 1 });
 
 export const CART_W = 32;
 export const CART_H = 36;
@@ -214,8 +186,7 @@ export const bikeSprite = cached(
 export const paperSprite = once(() =>
   bake(12, 8, (p) => {
     p.rect(1, 6, 11, 2, C.shadow);
-    p.rect(0, 1, 12, 6, C.ink);
-    p.rect(1, 2, 10, 4, C.white);
+    box(p, 0, 1, 12, 6, C.white);
     p.rect(1, 5, 10, 1, C.plazaDark);
     p.rect(2, 3, 3, 1, C.stoneDark);
     p.rect(7, 3, 3, 1, C.stoneDark);

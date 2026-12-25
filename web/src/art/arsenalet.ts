@@ -1,7 +1,8 @@
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { CAMO } from "./arsenalet-wear.ts";
 import { caseBoxSprite } from "./case-box.ts";
 import { C } from "./palette.ts";
-import { bake, cached, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, once, type Pen } from "./pixels.ts";
 
 /**
  * Arsenalet's 2D art: the gun shop's front for the town (5x4 tiles: olive planks under a tin roof, a big rifle for a
@@ -43,7 +44,6 @@ function sandbags(p: Pen, x: number, y: number, n: number): void {
 /** The shop from the street, from its top-left tile. The door tile is in the middle of the bottom row. */
 export const gunFront = once(() =>
   bake(W, H, (p) => {
-    p.rect(1, H - 2, W - 2, 2, C.shadow);
     p.rect(0, 14, W, H - 14, C.ink);
     p.rect(1, 15, W - 2, H - 16, PLANK);
     for (let y = 19; y < H - 4; y += 5) p.rect(1, y, W - 2, 1, PLANK_D);
@@ -64,8 +64,7 @@ export const gunFront = once(() =>
     const name = "ARSENALET";
     p.text(name, Math.round((W - (name.length * 4 - 1)) / 2), 20, AMBER);
     // Left: a barred window with a rifle in it. Right: the hatch, open, lit, with a counter to lean on.
-    p.rect(5, 31, 24, 16, C.ink);
-    p.rect(6, 32, 22, 14, "#ffdf9a");
+    box(p, 5, 31, 24, 16, "#ffdf9a");
     rifle(p, 7, 36, STEEL, C.wood);
     for (let x = 10; x < 28; x += 5) p.rect(x, 32, 1, 14, TIN_D);
     p.rect(W - 30, 29, 26, 3, C.ink);
@@ -113,8 +112,7 @@ export const gunRack = cached(
       }
       p.rect(0, 13, TILE, 6, "#6b4f33");
       p.rect(0, 13, TILE, 1, C.woodLight);
-      p.rect(5, 15, 6, 3, C.ink);
-      p.rect(6, 16, 4, 1, AMBER);
+      box(p, 5, 15, 6, 3, AMBER);
     }),
 );
 
@@ -126,17 +124,10 @@ export const camoStand = cached(
       p.rect(2, 20, 12, 2, C.shadow);
       p.rect(7, 14, 2, 6, C.metal);
       p.rect(4, 19, 8, 2, C.ink);
-      const sets = [
-        ["#5d7a3c", "#2f4422", "#8a9c56"],
-        ["#cdb27e", "#8f744a", "#e4d2a6"],
-        ["#eef2f4", "#a9b6c0", "#cdd6dc"],
-        ["#2b303a", "#12141a", "#444b59"],
-        ["#24292f", "#2ea043", "#da3633"],
-      ] as const;
-      const [main, a, b] = sets[((right ? 3 : 0) + Math.floor(y / 2)) % sets.length]!;
+      const { main, blotches } = CAMO[((right ? 3 : 0) + Math.floor(y / 2)) % Object.keys(CAMO).length]!;
+      const [a, b] = blotches;
       p.disc(8, 3, 2, C.woodLight);
-      p.rect(2, 6, 12, 10, C.ink);
-      p.rect(3, 7, 10, 8, main);
+      box(p, 2, 6, 12, 10, main);
       for (const [x, j, w] of [
         [4, 8, 2],
         [9, 9, 3],
@@ -172,8 +163,7 @@ export const paintCase = cached(
 export const ammoCrate = once(() =>
   bake(TILE, 16, (p) => {
     p.rect(1, 14, 14, 2, C.shadow);
-    p.rect(1, 3, 14, 12, C.ink);
-    p.rect(2, 4, 12, 10, PLANK);
+    box(p, 1, 3, 14, 12, PLANK);
     p.rect(2, 4, 12, 1, "#7c8a5c");
     p.rect(2, 8, 12, 1, PLANK_D);
     p.rect(4, 4, 1, 10, PLANK_D);

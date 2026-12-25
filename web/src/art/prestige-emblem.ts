@@ -1,18 +1,19 @@
 import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import { bake, cached, type Palette } from "./pixels.ts";
+import { mirrored } from "./prestige-types.ts";
 
 /**
- * The prestige tags' crests (`PRESTIGE_TRACKS` in `core/src/prestige.ts`): one 16x16 sprite a rank, each its own
- * shape in the track's colours. `emblemSprite` bakes the crest at a whole-number scale; `emblemFrames` adds a
- * four-frame glint (a bright diagonal sweeping over the lit pixels) for the top track's shimmer. The Roman numeral is
- * not painted in: the tag writes it as text next to the crest.
+ * The prestige tags' crests (`core/src/prestige.ts`): one 16x16 sprite a rank, each its own shape in the track's
+ * colours. `emblemSprite` bakes the crest; `emblemFrames` adds a four-frame glint (a bright diagonal sweeping over the
+ * lit pixels) for the top track's shimmer. The Roman numeral is not painted in: the tag writes it as text next to the
+ * crest.
  *
  * Keys: `o` outline, `m` main, `a` accent, `g` glow, `w` white highlight, `d` deep shade.
  */
 
 export const EMBLEM_SIZE = 16;
 
-// Pixel art reads as a grid. The symmetric crests are drawn as their left half and mirrored.
+// The symmetric crests are drawn as their left half and mirrored.
 const HALVES: Record<number, string[]> = {
   // Ascendant: a silver-spined arrowhead of light rising between two runic wings.
   1: [
@@ -124,10 +125,8 @@ const EXTRA: Record<number, Palette> = {
   5: { o: "#6a4a9c", m: "#9fe8ff", a: "#ff7ad9", g: "#ffe38a", w: "#fbf8ff", p: "#c9a8ff", d: "#9fe8ff" },
 };
 
-const mirror = (half: readonly string[]) => half.map((r) => r + [...r].reverse().join(""));
-
 /** The 16 rows of rank's crest (empty for an unknown rank). */
-export const emblemRows = (rank: number): string[] => FULL[rank] ?? mirror(HALVES[rank] ?? []);
+export const emblemRows = (rank: number): string[] => FULL[rank] ?? mirrored(HALVES[rank] ?? []);
 
 /** The colours of one crest: the track's own, then the shades its art needs. */
 export const emblemPalette = (rank: number): Palette => {
@@ -144,35 +143,30 @@ const lit = (x: number, y: number, frame: number): boolean => {
   return d >= 0 && d < 2;
 };
 
-const bakeEmblem = (rank: number, scale: number, frame: number): HTMLCanvasElement => {
-  const rows = emblemRows(rank);
-  const pal = emblemPalette(rank);
-  const s = bake(EMBLEM_SIZE, EMBLEM_SIZE, (p) => {
-    p.grid(rows, pal);
-    if (frame < 0) return;
+/** Rank's crest, with the glint of `frame` on it unless that is negative. */
+const baked = cached(
+  (rank: number, frame: number) => `${rank}:${frame}`,
+  (rank: number, frame: number) => {
+    const rows = emblemRows(rank);
+    const pal = emblemPalette(rank);
+    return bake(EMBLEM_SIZE, EMBLEM_SIZE, (p) => {
+      p.grid(rows, pal);
+      if (frame < 0) return;
 
-    for (const [y, row] of rows.entries()) {
-      for (let x = 0; x < row.length; x++) {
-        // Outline and see-through pixels keep their colour; only the body catches the glint.
-        const isBody = row[x] !== "." && row[x] !== "o";
-        if (isBody && lit(x, y, frame)) p.px(x, y, "#ffffff");
+      for (const [y, row] of rows.entries()) {
+        for (let x = 0; x < row.length; x++) {
+          // Outline and see-through pixels keep their colour; only the body catches the glint.
+          const isBody = row[x] !== "." && row[x] !== "o";
+          if (isBody && lit(x, y, frame)) p.px(x, y, "#ffffff");
+        }
       }
-    }
-  });
-  if (scale === 1) return s;
-  const out = document.createElement("canvas");
-  out.width = out.height = EMBLEM_SIZE * scale;
-  const g = out.getContext("2d")!;
-  g.imageSmoothingEnabled = false;
-  g.drawImage(s, 0, 0, out.width, out.height);
-  return out;
-};
+    });
+  },
+);
 
-const baked = cached((rank: number, scale: number, frame: number) => `${rank}:${scale}:${frame}`, bakeEmblem);
-
-/** Rank's crest as a canvas, `EMBLEM_SIZE * scale` square. */
-export const emblemSprite = (rank: number, scale = 1): HTMLCanvasElement => baked(rank, scale, -1);
+/** Rank's crest as a canvas, `EMBLEM_SIZE` square. */
+export const emblemSprite = (rank: number): HTMLCanvasElement => baked(rank, -1);
 
 /** The glint frames, in order; play them at about 8 fps with a pause on the plain crest. */
-export const emblemFrames = (rank: number, scale = 1): HTMLCanvasElement[] =>
-  Array.from({ length: FRAMES }, (_, f) => baked(rank, scale, f));
+export const emblemFrames = (rank: number): HTMLCanvasElement[] =>
+  Array.from({ length: FRAMES }, (_, f) => baked(rank, f));

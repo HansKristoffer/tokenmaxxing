@@ -8,7 +8,7 @@ import type { Pet } from "./pet-base.ts";
 
 /** A 6×6 raven facing right, black with a violet sheen; `b` the beak, `w` the eye. */
 // prettier-ignore
-const RAVEN = [
+export const RAVEN = [
   "...vk.",
   "..kkwb",
   ".vkkk.",
@@ -32,7 +32,6 @@ function ravens(leftUp: boolean): string[] {
   return rows.map((r) => r.join(""));
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const RAGNAROK_PETS: Pet[] = [
   // Huginn and Muninn: two ravens, thought and memory, hopping in turn.
@@ -46,6 +45,7 @@ export const RAGNAROK_PETS: Pet[] = [
       ["..oooo......", ".orrrro..o.o", "orRrrRro.oro", "orrRrrrooorr", "orrrRrrorcce", ".orrrrrorccn", "..orrrrrrcpo", "...oorrrrcpo", ".....oorroo.", "......o..o.."],
       [".oooo.......", "orrrro...o.o", "orRrrRro.oro", "orrrRrrooorr", ".orrrrrrorce", "..orrRrrorcn", "...orrrrrcpo", "....oorrrcpo", ".....oorroo.", "......o..o.."],
     ],
+    headFrom: 9,
     pal: { o: C.ink, r: "#c0592a", R: "#8a3a1c", c: "#f1d8b0", e: C.ink, n: C.ink, p: "#e8dcb4" },
   },
   // Tanngrisnir: a cream goat with big curved horns, a grin of teeth and a stubby tail.

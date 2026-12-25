@@ -15,7 +15,7 @@ const o = C.ink;
 /** Each pattern's ground, its shade, the trousers and the blotches on them. */
 export const CAMO: Record<
   number,
-  { main: string; dark: string; pants: string; blotches: readonly string[] }
+  { main: string; dark: string; pants: string; blotches: readonly [string, string, string] }
 > = {
   0: { main: "#5d7a3c", dark: "#465e2c", pants: "#4f6a35", blotches: ["#2f4422", "#7d6a42", "#8a9c56"] },
   1: { main: "#cdb27e", dark: "#ae9361", pants: "#bfa26c", blotches: ["#8f744a", "#e4d2a6", "#a98757"] },

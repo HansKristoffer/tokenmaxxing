@@ -12,6 +12,7 @@ import { STALL_BACKS, STALL_HELD, STALL_OUTFITS } from "./julemarked-stall-wear.
 import { C } from "./palette.ts";
 import { bake, type Palette, type Pen } from "./pixels.ts";
 import { PRESTIGE_BACKS, PRESTIGE_OUTFITS } from "./prestige.ts";
+import { frameAt } from "./prestige-types.ts";
 
 /**
  * Art for the wardrobe (core/src/wardrobe.ts): outfits from 13 on, things held in the hand, things
@@ -278,6 +279,30 @@ export interface Back {
   pal: Palette;
 }
 
+// The pixel wings' feathers, from the front and from the side: a row higher on the walking frame.
+// prettier-ignore
+const WINGS_DOWN = [
+  "o..............o",
+  "wo............ow",
+  "wwo..........oww",
+  "wWwo........owWw",
+  "wWWwo......owWWw",
+  "oWWwo......owWWo",
+  ".oWwo......owWo.",
+  "..oo........oo..",
+];
+// prettier-ignore
+const WINGS_SIDE = [
+  "o...............",
+  "wo..............",
+  "wwo.............",
+  "wWwo............",
+  "wWWwo...........",
+  "oWWwo...........",
+  ".oWwo...........",
+  "..oo............",
+];
+
 // Rows are full 16×16 frames, top row first; `.` is nothing.
 // prettier-ignore
 const BACKS: (Back | null)[] = [
@@ -458,30 +483,10 @@ const BACKS: (Back | null)[] = [
   {
     views: {
       down: {
-        behind: [
-          "", "", "", "",
-          "o..............o",
-          "wo............ow",
-          "wwo..........oww",
-          "wWwo........owWw",
-          "wWWwo......owWWw",
-          "oWWwo......owWWo",
-          ".oWwo......owWo.",
-          "..oo........oo..",
-        ],
+        behind: frameAt(WINGS_DOWN, 4),
       },
       side: {
-        behind: [
-          "", "", "", "",
-          "o...............",
-          "wo..............",
-          "wwo.............",
-          "wWwo............",
-          "wWWwo...........",
-          "oWWwo...........",
-          ".oWwo...........",
-          "..oo............",
-        ],
+        behind: frameAt(WINGS_SIDE, 4),
       },
       up: {
         front: [
@@ -499,30 +504,10 @@ const BACKS: (Back | null)[] = [
     },
     walk: {
       down: {
-        behind: [
-          "", "", "",
-          "o..............o",
-          "wo............ow",
-          "wwo..........oww",
-          "wWwo........owWw",
-          "wWWwo......owWWw",
-          "oWWwo......owWWo",
-          ".oWwo......owWo.",
-          "..oo........oo..",
-        ],
+        behind: frameAt(WINGS_DOWN, 3),
       },
       side: {
-        behind: [
-          "", "", "",
-          "o...............",
-          "wo..............",
-          "wwo.............",
-          "wWwo............",
-          "wWWwo...........",
-          "oWWwo...........",
-          ".oWwo...........",
-          "..oo............",
-        ],
+        behind: frameAt(WINGS_SIDE, 3),
       },
     },
     pal: { o: "#6f86a8", w: "#ffffff", W: "#cfe0f4" },
@@ -794,12 +779,23 @@ export const petHatRows = (wear: number): number => {
   return w?.at === "top" ? w.rows.length : 0;
 };
 
-/** Pet gear `wear` on pet `pet`, in a frame `PET_HEADROOM` taller than the pet (facing right). */
-export function drawPetwear(p: Pen, pet: number, wear: number, hop: boolean): void {
+/**
+ * Pet gear `wear` on pet `pet`, in a frame `PET_HEADROOM` taller than the pet (facing right). `shift` moves gear on
+ * the head, for a look whose head isn't where the original's is.
+ */
+export function drawPetwear(
+  p: Pen,
+  pet: number,
+  wear: number,
+  hop: boolean,
+  shift: readonly [number, number] = [0, 0],
+): void {
   const w = PETWEAR[wear];
   const a = PET_ANCHORS[pet];
   if (!w || !a) return;
-  const [cx, y] = a[w.at];
+  const [dx, dy] = w.at === "top" ? shift : [0, 0];
+  const cx = a[w.at][0] + dx;
+  const y = a[w.at][1] + dy;
   const top = w.at === "top" ? y - w.rows.length + 1 : y;
   p.grid(w.rows, w.pal, cx - Math.floor(w.rows[0]!.length / 2), PET_HEADROOM + top + (hop ? a.hop : 0));
 }

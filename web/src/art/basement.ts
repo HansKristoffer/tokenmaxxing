@@ -24,7 +24,6 @@ export const bigScreen = once(() =>
     p.rect(x - 1, y - 1, w + 2, h + 2, C.ink);
     p.rect(x, y, w, h, "#0e1420");
     p.rect(x, y, w, 1, "#1d2a44");
-    // Standby LED and the mounting bar.
     p.px(SCREEN_W - 5, 37, "#3ddc84");
     p.rect(8, 40, SCREEN_W - 16, 2, C.ink);
     p.rect(9, 40, SCREEN_W - 18, 1, C.metal);

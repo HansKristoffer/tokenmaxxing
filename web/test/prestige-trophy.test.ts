@@ -7,12 +7,11 @@ import { countMeshes, recorder } from "./support.ts";
 
 installHeadlessGlobals();
 
-test("each rank has a trophy with its catalogue name and width, found by rank", () => {
+test("each rank has a trophy with its catalogue width, found by rank", () => {
   expect(PRESTIGE_TROPHIES.length).toBe(PRESTIGE_TRACKS.length);
   for (const t of PRESTIGE_TRACKS) {
     const art = prestigeTrophy(t.rank)!;
     expect(art, t.name).toBeDefined();
-    expect(art.name).toBe(t.trophy.name);
     expect(art.w).toBe(t.trophy.w);
     expect(art.height).toBeGreaterThanOrEqual(16);
   }
@@ -26,7 +25,7 @@ test("every frame of every trophy paints inside its canvas, on whole pixels", ()
     for (let f = 0; f < art.frames; f++) {
       const r = recorder(art.w * 16, art.height);
       art.draw(r.pen, f, "#ffffff");
-      expect(r.bad, `${art.name} frame ${f}`).toEqual([]);
+      expect(r.bad, `${art.id} frame ${f}`).toEqual([]);
       expect(r.painted()).toBeGreaterThan(100);
       expect(r.colors.size).toBeGreaterThan(5);
     }
