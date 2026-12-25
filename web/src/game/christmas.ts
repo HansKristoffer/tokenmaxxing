@@ -11,6 +11,7 @@ import {
   eveOn,
   GARLANDS,
   GIFT_TILES,
+  GIFTS_MAX,
   garlandLit,
   giftLine,
   giftsShown,
@@ -140,7 +141,7 @@ export function christmasInteract(x: number, y: number): boolean {
       dialog:
         n === 0
           ? "The place under the tree is bare. Give it a day or two."
-          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${8 - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
+          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${GIFTS_MAX - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
     });
     return true;
   }
