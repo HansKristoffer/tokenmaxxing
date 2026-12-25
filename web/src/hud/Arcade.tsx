@@ -287,7 +287,7 @@ function YourTable({ table }: { table: TableView }) {
   const { error, run } = useRun();
   const [name, setName] = useState("");
   const host = table.host === me;
-  const min = GAMES[table.game]!.players.min;
+  const min = GAMES[table.game].players.min;
   const free = table.seats - table.seated.length - table.invited.length;
   return (
     <section className="your-table">
@@ -370,10 +370,10 @@ export function NewTable({
   const lobby = useHud((s) => s.lobby);
   const me = useHud((s) => s.me?.userId);
   const [game, setGame] = useState<GameId>(preferred ?? "spr");
-  const def = GAMES[game]!;
+  const def = GAMES[game];
   // An invite starts at the fewest seats the game allows; an open table at the most.
   const seatsFor = (id: GameId) => {
-    const { players } = GAMES[id]!;
+    const { players } = GAMES[id];
     return invite !== undefined ? players.min : players.max;
   };
   const [seats, setSeats] = useState(() => seatsFor(game));

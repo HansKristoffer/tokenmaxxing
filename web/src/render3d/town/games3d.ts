@@ -324,7 +324,7 @@ export class GamesLayer {
         key: `open:${t.id}`,
         at: [x, 2.75, z],
         kind: "label",
-        text: `🎮 ${GAMES[t.game]!.name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`,
+        text: `🎮 ${GAMES[t.game].name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`,
         cls: "cyan",
         dy: -30,
         onClick: openArcade,

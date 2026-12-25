@@ -328,7 +328,7 @@ export const arcade = actor({
       c.vars.serial(async () => {
         const userId = requireUser(callerOf(c));
         const table = hostedTable(c.vars.state, userId, tableId);
-        const min = GAMES[table.game]!.players.min;
+        const min = GAMES[table.game].players.min;
         if (table.seated.length < min)
           throw new UserError(`${gameName(table)} needs at least ${min} players.`, { code: "too_few" });
         await startMatch(c, table);
@@ -470,7 +470,7 @@ const usageMatch = (s: ArcadeState, userId: number) =>
   Object.values(s.matches).find((m) => !m.outcome && m.players.includes(userId) && GAMES[m.game]?.usage);
 
 const nameOf = (s: ArcadeState, userId: number) => s.names[userId] ?? "Someone";
-const gameName = (t: { game: GameId }) => GAMES[t.game]!.name;
+const gameName = (t: { game: GameId }) => GAMES[t.game].name;
 
 /** The players who placed first. A void or unfinished match has none. */
 const winnersOf = (outcome: Outcome | null): number[] =>
@@ -559,7 +559,7 @@ async function startIfFull(c: ArcadeCtx, table: Table): Promise<void> {
 
 async function startMatch(c: ArcadeCtx, table: Table): Promise<void> {
   const client = c.client();
-  const game = GAMES[table.game]!;
+  const game = GAMES[table.game];
   const players = table.seated.map((userId) => ({ userId, name: nameOf(c.vars.state, userId) }));
   const split = effectiveSplit(table.split, players.length);
 
