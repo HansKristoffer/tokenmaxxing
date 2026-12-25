@@ -311,8 +311,8 @@ export function gerdaModel(_npc: FestiveNpc): THREE.Object3D {
   for (const s of [-1, 1]) {
     body.ball(0.04, "#d8d4e8", [s * 0.14, 1.25, 0.06], [0.7, 1.7, 0.7], 6);
     body.box([0.03, 0.04, 0.02], BLACK, [s * 0.055, 1.28, 0.19], 0.005);
-    body.box([0.07, 0.014, 0.02], "#b87a6a", [0, 1.18, 0.195], 0.004);
   }
+  body.box([0.07, 0.014, 0.02], "#b87a6a", [0, 1.18, 0.195], 0.004);
   body.ball(0.035, "#e8c39e", [0, 1.24, 0.2], [1, 1.2, 1], 6);
 
   // Her free hand, and the crook she holds, a staff taller than she is.

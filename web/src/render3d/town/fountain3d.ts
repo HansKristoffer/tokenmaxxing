@@ -211,7 +211,8 @@ export function turnedFountain(): Model {
   const fall = flatMaterial({ vertexShader: FALL_VERTEX, fragmentShader: FALL_FRAGMENT });
   own.push(fall);
   const threads: THREE.BufferGeometry[] = [];
-  const paths: THREE.QuadraticBezierCurve3[] = [];
+  /** Where each jet lands. */
+  const ends: THREE.Vector3[] = [];
   for (const [r0, y0, r1, y1, n, lift] of [
     [0.36, 2.17, 0.6, 1.5, 6, 0.2],
     [0.82, 1.55, 1.12, 0.46, 10, 0.24],
@@ -219,8 +220,9 @@ export function turnedFountain(): Model {
     for (let i = 0; i < n; i++) {
       const a = ((i + 0.5) / n) * Math.PI * 2;
       const point = (r: number, y: number) => new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
-      const jet = new THREE.QuadraticBezierCurve3(point(r0, y0), point(r1 - 0.06, y0 + lift), point(r1, y1));
-      paths.push(jet);
+      const end = point(r1, y1);
+      const jet = new THREE.QuadraticBezierCurve3(point(r0, y0), point(r1 - 0.06, y0 + lift), end);
+      ends.push(end);
       threads.push(new THREE.TubeGeometry(jet, 12, 0.026, 5));
     }
   }
@@ -232,17 +234,15 @@ export function turnedFountain(): Model {
   const drops = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(0.022),
     glow("#e9fbff"),
-    paths.length * 3,
+    ends.length * 3,
   );
   drops.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.2, 0), 1.9);
   drops.userData.noLamp = true;
   m.add(drops);
   const at = new THREE.Matrix4();
-  const end = new THREE.Vector3();
   ticks.push((t) => {
     for (let i = 0; i < drops.count; i++) {
-      const path = paths[Math.floor(i / 3)]!;
-      path.getPoint(1, end);
+      const end = ends[Math.floor(i / 3)]!;
       const f = (t * 1.7 + i * 0.37) % 1;
       const a = i * 2.4 + Math.floor(t * 1.7 + i * 0.37) * 1.7;
       const s = 1 - f * 0.7;
