@@ -561,7 +561,7 @@ function interact(): void {
   if (kind.tosses) {
     send(
       conn.toss(me.facing).then((r) => {
-        if (r && "notice" in r && tossLanded(r.notice)) viewHooks.toss?.(x, y);
+        if (r && "notice" in r && (r.tossed || tossLanded(r.notice))) viewHooks.toss?.(x, y);
         return r;
       }),
     );

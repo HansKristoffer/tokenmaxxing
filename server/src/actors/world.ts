@@ -982,7 +982,10 @@ export const world = actor({
       return correction(p);
     },
 
-    /** E while facing the fountain in the town square or the tip jar on the Tavern's bar: a coin in (1 coin out of the wallet, `town.toss`). */
+    /**
+     * E while facing the fountain in the town square or the tip jar on the Tavern's bar: a coin in (1 coin out of the
+     * wallet, `town.toss`). `tossed` says it went in, for the client to show it.
+     */
     toss: async (c, facing: unknown): Promise<StepResult> => {
       const p = free(c);
       if (p?.room !== "town" && p?.room !== "inn") return null;
@@ -990,17 +993,21 @@ export const world = actor({
       const ahead = tileAhead(p, facing);
       if (mapOf(p.room).kind(ahead.x, ahead.y).tosses !== true) return null;
       const now = Date.now();
-      if (now - (c.vars.tosses.get(p.id) ?? 0) < TOSS_MS) return { notice: "⛲ One coin at a time." };
+      const jar = p.room === "inn";
+      const at = jar ? "🪙" : "⛲";
+      if (now - (c.vars.tosses.get(p.id) ?? 0) < TOSS_MS) return { notice: `${at} One coin at a time.` };
       c.vars.tosses.set(p.id, now);
       try {
         await main(c.client()).town.toss(p.id);
       } catch (err) {
         if ((err as { code?: string }).code === "too_poor")
-          return { notice: "⛲ Not a coin to spare right now." };
+          return { notice: `${at} Not a coin to spare right now.` };
         console.warn(`[toss] ${p.id}: ${String(err)}`);
         return { notice: "That didn't work. Try again." };
       }
-      return { notice: "⛲ Plink. You toss a coin in and wish for a green CI." };
+      return jar
+        ? { notice: "🪙 Clink. A coin in the tip jar. The barkeep nods.", tossed: true }
+        : { notice: "⛲ Plink. You toss a coin in and wish for a green CI.", tossed: true };
     },
 
     /**

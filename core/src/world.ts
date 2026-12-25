@@ -627,9 +627,11 @@ export function readMoves(wire: string): Moves {
   return asleep === undefined ? { room, join, m, leave } : { room, join, m, leave, asleep };
 }
 
-/** What `step` answers when it didn't simply move you. */
+/** What `step` answers when it didn't simply move you. `tossed`: a coin went in (`toss`). */
 export type StepResult =
-  null | { notice: string } | { x: number; y: number; facing: Facing; state: PlayerState; room: RoomId };
+  | null
+  | { notice: string; tossed?: boolean }
+  | { x: number; y: number; facing: Facing; state: PlayerState; room: RoomId };
 
 // MARK: Houses
 
