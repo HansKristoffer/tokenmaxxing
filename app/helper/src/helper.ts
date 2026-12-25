@@ -278,6 +278,7 @@ export class Helper {
     if (!this.token || !this.syncState) return Promise.resolve(false);
     // Narrowed here: TypeScript drops the check inside the async closure.
     const syncState = this.syncState;
+    const token = this.token;
     this.syncing ??= (async () => {
       try {
         const r = await sync(syncState, {
@@ -287,14 +288,14 @@ export class Helper {
           githubAccounts: this.opts.githubAccounts,
           capyFetch: this.opts.capyFetch,
         });
-        this.syncState = r.state;
+        // The token may be rejected meanwhile: `signOut` cleared the offsets for the next account, so leave them.
+        if (this.token === token) this.syncState = r.state;
         this.state.github = r.state.github?.problem ?? null;
         this.state.capy = await capyOnThisComputer();
         return true;
       } catch (err) {
-        // Offsets up to the last acked batch are already saved; the next run picks up there. Not after a
-        // rejected token: `signOut` cleared them for the next account.
-        if (this.token) this.syncState = await loadState(this.opts.statePath);
+        // Offsets up to the last acked batch are already saved; the next run picks up there.
+        if (this.token === token) this.syncState = await loadState(this.opts.statePath);
         this.log(`sync failed: ${String(err)}`);
         return false;
       } finally {
