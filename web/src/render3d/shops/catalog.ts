@@ -36,6 +36,7 @@ export const SHOP_SPECS: Record<ShopId, ShopSpec> = {
   market: SHOP_MARKET,
   guns: SHOP_GUNS,
 };
+
 export interface ShopDisplay {
   item: ShopItem;
   /** The room's own tile. */
