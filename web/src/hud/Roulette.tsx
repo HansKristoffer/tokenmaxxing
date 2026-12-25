@@ -12,6 +12,7 @@ import {
 } from "@tokenmaxxing/core/roulette.ts";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { sitRoulette } from "../game/input.ts";
+import { PLAYER_COLORS } from "../game/roulette.ts";
 import { world } from "../game/world.ts";
 import { conn, refreshWallet } from "../net.ts";
 import { hud, useHud } from "../store.ts";
@@ -35,16 +36,6 @@ const OUTSIDE: { on: BetOn; label: string }[] = [
   { on: "high", label: "19-36" },
 ];
 
-const PLAYER_COLORS = [
-  "#e9b73d",
-  "#4aa3ff",
-  "#c46bff",
-  "#ff8a4a",
-  "#4ade80",
-  "#f472b6",
-  "#22d3ee",
-  "#a3e635",
-];
 const sum = (bets: readonly Bet[]) => bets.reduce((a, b) => a + b.stake, 0);
 /** The stake on each spot, summed over the bets that name it. */
 const stakesBySpot = (bets: readonly Bet[]) => {

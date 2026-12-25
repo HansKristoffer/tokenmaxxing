@@ -8,6 +8,7 @@
 import { type Bet, colorOf, type RouletteState, SPIN_MS, WHEEL } from "@tokenmaxxing/core/roulette.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
+import { PLAYER_COLORS } from "../../game/roulette.ts";
 import { canvasTexture, liveModel, Model, painted, tint } from "../kit/kit.ts";
 
 const FELT = "#1f6b3f";
@@ -81,18 +82,6 @@ export interface RouletteModel extends Model {
   /** Drives the wheel, ball, result disc, history board, chips and glow from the server's state. */
   show(state: (RouletteState & { at: number }) | null, nowMs: number, dtSec: number): void;
 }
-
-/** One colour per seat: the same as the HUD's. */
-const SEAT_COLORS = [
-  "#3b82f6",
-  "#a855f7",
-  "#22c55e",
-  "#f97316",
-  "#facc15",
-  "#ec4899",
-  "#14b8a6",
-  "#ef4444",
-] as const;
 
 /** The layout sheet on the felt: its width in world units and the middle of it along x. */
 const SHEET_W = 1.3;
@@ -270,17 +259,17 @@ export function rouletteTable3d(): RouletteModel {
 
   const tmp = new THREE.Object3D();
   const col = new THREE.Color();
-  let chipKey = "";
+  /** The state whose chips lie on the felt: every event from the server is a new object. */
+  let chipsOf: RouletteState | null | undefined;
   const putChips = (state: RouletteState | null) => {
+    if (state === chipsOf) return;
+    chipsOf = state;
     const players = state?.players ?? [];
-    const key = JSON.stringify(players.map((p) => [p.userId, p.bets]));
-    if (key === chipKey) return;
-    chipKey = key;
 
     let chipIndex = 0;
     for (const player of players) {
       const seat = state?.seats.find((s) => s.userId === player.userId)?.spot ?? 0;
-      col.set(SEAT_COLORS[seat % SEAT_COLORS.length]!);
+      col.set(PLAYER_COLORS[seat % PLAYER_COLORS.length]!);
       for (const bet of player.bets as Bet[]) {
         const at = betSpot(bet.on);
         if (!at) continue;
