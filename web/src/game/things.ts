@@ -106,8 +106,10 @@ function doUse(thing: Thing, way: number): void {
   tell(thing.id, { way, at: serverNow() }, world.selfId, false);
   const { says, keys } = thing.use!;
   const text = voices.get(thing.id)?.()?.says(way) ?? says[way] ?? says[0]!;
-  // At an instrument the line stands over its keys: a dialog would take the next E to close it.
-  if (!isPlaying) hud.set(keys ? { thingLine: { text, at: Date.now() } } : { dialog: text });
+  // At an instrument the line stands over its keys: a dialog would take the next E to close it. The keys come with it,
+  // or they would clear it as they come up (`updatePrompt`) for whoever clicked it from afar.
+  if (!isPlaying)
+    hud.set(keys ? { thingKeys: thing.id, thingLine: { text, at: Date.now() } } : { dialog: text });
   // biome-ignore lint/correctness/useHookAtTopLevel: an action of the server's, not a React hook
   conn
     .useThing(thing.id, way)
