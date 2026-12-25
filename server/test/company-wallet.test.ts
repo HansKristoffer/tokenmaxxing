@@ -3,7 +3,17 @@ import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { itemById, merchId, merchPrice } from "@tokenmaxxing/core/shop.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { buyMerch, floors, giveBack, pickUp, placed, unclaimed, wallet } from "../src/town/coins.ts";
+import {
+  buyMerch,
+  floors,
+  giveBack,
+  giveItem,
+  pickUp,
+  placed,
+  takeOut,
+  unclaimed,
+  wallet,
+} from "../src/town/coins.ts";
 import {
   buyPiece,
   type CompanyRow,
@@ -120,6 +130,13 @@ describe("company furniture", () => {
     expect(line).toEqual({ userId: 1, amount: -240, ref: "furn.Σ" });
     // Never in anyone's bag, and the owner's coins aren't touched.
     expect((await sql.execute("SELECT 1 FROM items WHERE owner_id IS NOT NULL")).length).toBe(0);
+  });
+
+  test("buying it doesn't use up the buyer's own five drops", async () => {
+    await fund(1, 5000);
+    for (let i = 0; i < 6; i++) await buyPiece(sql, await row(1), 1, sofa, NOW);
+    const duck = await giveItem(sql, 1, "pet.1", NOW);
+    expect(await takeOut(sql, 1, "pet.1", NOW)).toBe(duck);
   });
 
   test("on the floor it stays: members put it back in the storeroom, outsiders can't take it", async () => {

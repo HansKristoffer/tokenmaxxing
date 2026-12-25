@@ -817,7 +817,7 @@ const DROPS_PER_PERSON = 5;
  * Takes one `item` out of `userId`'s bag for the floor (`owner_id` NULL, with who and when). Only items
  * that can be traded or kept go out: a reward can't, though an earned piece (Touched grass) can, since
  * `world` lands it only in their own office. Past `DROPS_PER_PERSON` a person's drops are refused.
- * What sits in their own office is furniture and is not counted.
+ * What sits in their own office is furniture and is not counted, nor is their company's furniture.
  * Returns the row's id. Run it serialized, like `buy`.
  * ponytail: with five out elsewhere, furnishing waits too (the room isn't known yet). Count after
  * `placeDrop` answers if anyone minds.
@@ -827,7 +827,8 @@ export async function takeOut(sql: Sql, userId: number, item: unknown, now: numb
     throw new UserError("That one stays with you.", { code: "not_tradeable" });
   const n = await scalar(
     sql,
-    "SELECT COUNT(*) AS n FROM items WHERE dropped_by = ? AND owner_id IS NULL AND room IS NOT 'office:' || ?",
+    `SELECT COUNT(*) AS n FROM items
+     WHERE dropped_by = ? AND owner_id IS NULL AND company_id IS NULL AND room IS NOT 'office:' || ?`,
     userId,
     userId,
   );
