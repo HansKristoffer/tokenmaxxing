@@ -1,8 +1,8 @@
 /**
  * The Julemarked's coin stalls in 3D (`core/src/julemarked-shop.ts`): Den varme bod's earmuffs and two outfits,
- * Julegodter's five things to hold. Added to `GEAR` by item id
- * (outfits under `STALL_BASE + n`; outfit colours are in `outfitColours` (gear3d.ts)). Everything is built from sharp boxes
- * (and stepped boxes), as the Voxel style wants: no spheres, tori or cylinders.
+ * Julegodter's five things to hold. Added to `GEAR` by item id (outfits under `STALL_BASE + n`; their colours are in
+ * `outfitColours`, gear3d.ts). Everything is built from sharp boxes (and stepped boxes), as the Voxel style wants: no
+ * spheres, tori or cylinders.
  */
 import { STALL_BASE } from "@tokenmaxxing/core/julemarked-shop.ts";
 import type * as THREE from "three";

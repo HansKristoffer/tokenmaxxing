@@ -17,8 +17,8 @@ const LEAD = "#3a3340";
 
 /**
  * A slim ivory band with gold edges and ruler ticks all along its front, a gold drafting compass standing on the brow
- * (a glowing hinge, two legs, a steel needle and a pencil lead), a small gold finial
- * either side and a spire behind, and a thin gold ring of ticks turning above the band like a dimension circle.
+ * (a glowing hinge, two legs, a steel needle and a pencil lead), a small gold finial either side and a spire behind, and
+ * a thin gold ring of ticks turning above the band like a dimension circle.
  */
 function diadem(m: Model, c: Ctx): void {
   // The hair stands higher than the round head these are drawn for.

@@ -20,7 +20,6 @@ import {
   lookFrom2D,
   voxelHatLift,
 } from "../people/gear3d.ts";
-
 import { merchProp } from "../people/merch3d.ts";
 import { band, VoxModel } from "../people/voxgear.ts";
 

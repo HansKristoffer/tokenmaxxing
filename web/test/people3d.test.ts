@@ -90,8 +90,8 @@ test("one wearer leaving frees nothing the others still wear", () => {
   const watch = (name: string, thing: THREE.EventDispatcher<{ dispose: object }>) =>
     thing.addEventListener("dispose", () => freed.push(name));
   watch("glasses", voxelGlasses());
-  // A cap (the head's shapes), a hoodie-like body and two auras, one of them all shapes of its own.
-  const looks: Worn[] = [{ hat: 5 }, { hat: 34 }, { aura: 501 }, { aura: 502 }, { aura: 702 }];
+  // Two hats (one with shapes the head's file caches itself) and three auras with shapes of their own.
+  const looks: Worn[] = [{ hat: 5 }, { hat: 27 }, { aura: 501 }, { aura: 502 }, { aura: 702 }];
   for (const worn of looks) {
     const [stays, leaves] = [wearing(worn), wearing(worn)];
     const kept = new Set(meshesOf(stays.root).map((m) => m.geometry));
