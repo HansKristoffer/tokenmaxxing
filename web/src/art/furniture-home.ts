@@ -688,7 +688,7 @@ function nightClawMachine(p: Pen, frame: number): void {
 
 function nightTorii(p: Pen, frame: number): void {
   // A pool of lantern light on the ground between the pillars.
-  oval(p, 24, 41, 18, 3, "rgba(255, 211, 106, 0.25)");
+  oval(p, 24, 40, 18, 3, "rgba(255, 211, 106, 0.25)");
   shadow(p, 4, 42, 40);
 
   // The two pillars, each on a black stone base with a gold ring, shaded left to right.
