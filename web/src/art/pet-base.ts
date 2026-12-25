@@ -26,63 +26,55 @@ export interface Pet {
   headFrom?: number;
 }
 
+// prettier-ignore
 export const PETS: (Pet | null)[] = [
   null,
   // Duck.
   {
-    frames: hopping(
-      [
-        "............",
-        "......ooo...",
-        ".....oyyyo..",
-        ".....oyeyoo.",
-        ".....oyyynno",
-        ".oo..oyyyoo.",
-        "oyyooyyyyyo.",
-        ".oyyyyyyyo..",
-        "..ooooooo...",
-        "...n...n....",
-      ],
-      "..n.....n...",
-    ),
+    frames: hopping([
+      "............",
+      "......ooo...",
+      ".....oyyyo..",
+      ".....oyeyoo.",
+      ".....oyyynno",
+      ".oo..oyyyoo.",
+      "oyyooyyyyyo.",
+      ".oyyyyyyyo..",
+      "..ooooooo...",
+      "...n...n....",
+    ], "..n.....n..."),
     pal: { o: C.ink, y: "#f5d14a", e: C.ink, n: "#f08a3c" },
   },
   // Cat.
   {
-    frames: hopping(
-      [
-        "............",
-        ".......o..o.",
-        "o.....obooba",
-        "bo....obbbbo",
-        ".bo...oebebo",
-        "..o..obbnbbo",
-        "..oooobbbbo.",
-        ".obbbbbbbo..",
-        ".obobbbobo..",
-        ".o.o..o.o...",
-      ],
-      "o.o....o.o..",
-    ),
+    frames: hopping([
+      "............",
+      ".......o..o.",
+      "o.....obooba",
+      "bo....obbbbo",
+      ".bo...oebebo",
+      "..o..obbnbbo",
+      "..oooobbbbo.",
+      ".obbbbbbbo..",
+      ".obobbbobo..",
+      ".o.o..o.o...",
+    ], "o.o....o.o.."),
     pal: { o: C.ink, b: "#f0a04b", a: "#f0a04b", e: C.ink, n: "#e0584f" },
   },
   // Dog.
   {
-    frames: hopping(
-      [
-        "............",
-        "......oooo..",
-        "o....oEbbbo.",
-        "bo...oEbebbo",
-        ".o...oEbbbbn",
-        ".o..oobbbbo.",
-        "..oobbbbtoo.",
-        ".obbbbbbbo..",
-        ".obobbbobo..",
-        ".o.o..o.o...",
-      ],
-      "o.o....o.o..",
-    ),
+    frames: hopping([
+      "............",
+      "......oooo..",
+      "o....oEbbbo.",
+      "bo...oEbebbo",
+      ".o...oEbbbbn",
+      ".o..oobbbbo.",
+      "..oobbbbtoo.",
+      ".obbbbbbbo..",
+      ".obobbbobo..",
+      ".o.o..o.o...",
+    ], "o.o....o.o.."),
     pal: { o: C.ink, b: "#c9925a", E: "#7a4f2c", e: C.ink, n: C.ink, t: "#e0584f" },
   },
   // Dragon.
@@ -118,21 +110,18 @@ export const PETS: (Pet | null)[] = [
   },
   // Panda.
   {
-    frames: hopping(
-      [
-        "............",
-        "......kk.kk.",
-        ".....owwwwwo",
-        ".....owwkkwo",
-        ".....owwwwwn",
-        ".....owwwwo.",
-        "..ookkkwwoo.",
-        ".owwkkwwwo..",
-        ".okkwwwkko..",
-        ".k.k..k.k...",
-      ],
-      "k.k....k.k..",
-    ),
+    frames: hopping([
+      "............",
+      "......kk.kk.",
+      ".....owwwwwo",
+      ".....owwkkwo",
+      ".....owwwwwn",
+      ".....owwwwo.",
+      "..ookkkwwoo.",
+      ".owwkkwwwo..",
+      ".okkwwwkko..",
+      ".k.k..k.k...",
+    ], "k.k....k.k.."),
     pal: { o: C.ink, w: "#f4f1ea", k: "#3a3540", n: C.ink },
   },
   // Singularity orb (level 30): a tiny black hole with a glowing ring, floating off the ground.

@@ -7,7 +7,7 @@
 import { CASE_BASE } from "@tokenmaxxing/core/case.ts";
 import type * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
-import { type BodyCtx, grid, hood, marks, px, roll, sleeveStripes, tails } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, hood, marks, px, roll, sleeveStripes, tails } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -43,13 +43,6 @@ function lantern(
   v.b(-w * 0.35, top - 0.5 - h, -w * 0.35, w * 0.7, 0.4, w * 0.7, INK);
   v.b(-0.1, top - 1.7 - h, -0.1, 0.2, 1.3, 0.2, GOLD);
   return pivot;
-}
-
-/** Hangs `l` swinging; walking swings it harder. */
-function swing(c: { tick: BodyCtx["tick"] }, l: VoxModel, phase = 0, axis: "x" | "z" = "z"): void {
-  c.tick((t, walking) => {
-    l.rotation[axis] = Math.sin(t * (walking ? 7 : 2) + phase) * (walking ? 0.2 : 0.07);
-  });
 }
 
 /** A wide cuff at each wrist: a coloured sleeve end with a trim band across it. */
@@ -158,10 +151,9 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     roll(c, "#39421f", 1.3, 0.35, 0);
     const v = grid(c);
     for (const s of [-1, 1]) v.b(s > 0 ? 1.0 : -3.2, 1.4, 2.0, 2.2, 1.6, 0.45, "#4d5a2a");
+    armBand(c, "#39421f", -6.4, 1.2);
     c.arms.forEach((arm, i) => {
-      const a = new Vx(vpart(arm));
-      a.b(-1.22, -6.4, -1.22, 2.44, 1.2, 2.44, "#39421f");
-      a.b(i ? 0.95 : -1.3, -3.7, -0.5, 0.35, 2.4, 1, "#f08a3c");
+      new Vx(vpart(arm)).b(i ? 0.95 : -1.3, -3.7, -0.5, 0.35, 2.4, 1, "#f08a3c");
     });
   },
   // Techwear coat: long and black with a funnel hood, neon cyan zip and buckles, a reflective stripe on the back.
@@ -248,7 +240,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     roll(c, GOLD, 1, 0.35);
     roll(c, GOLD, 1, 0.35, 0);
     sleeveStripes(c, "#2a6a78");
-    for (const arm of c.arms) new Vx(vpart(arm)).b(-1.22, -6.4, -1.22, 2.44, 1, 2.44, GOLD);
+    armBand(c, GOLD, -6.4, 1);
   },
   // Festival parade: a red happi with a gold sash and a fan crest, and a carrying pole with lanterns that swing and glow.
   5: (c) => {
@@ -333,7 +325,6 @@ addGear(outfitsFrom(CASE_BASE, OUTFITS));
 
 const HELD: GearTable = {
   // Ramen bowl: blue bowl, red rim, broth and noodles with an egg, a fish cake, nori and spring onion; steam, chopsticks.
-  // Ramen bowl
   "held.300": (h, tick) => {
     h.cyl(0.04, 0.07, "#3a6fb8", [0, 0, 0.07], 0.07, 14);
     h.cyl(0.0705, 0.014, RED, [0, 0.056, 0.07], 0.0705, 14);
@@ -364,7 +355,6 @@ const HELD: GearTable = {
   },
   // Paper umbrella: an open oil-paper wagasa, a shallow cone of red and cream panels with bamboo ribs between them,
   // on a long bamboo pole, tilted out from the hand and slowly turning.
-  // Paper umbrella
   "held.301": (h, tick) => {
     const u = vpart(h, [0, 0, 0.05]);
     u.rotation.z = -0.75;
@@ -418,7 +408,6 @@ const HELD: GearTable = {
     });
   },
   // Boombox: a silver handle, two speakers that thump, a cassette window and a neon equaliser.
-  // Boombox
   "held.302": (h, tick) => {
     const b = h.part([0, 0, 0.07]);
     for (const s of [-1, 1]) b.box([0.012, 0.035, 0.012], "#aab3bf", [s * 0.055, -0.035, 0], 0.003);
@@ -448,7 +437,6 @@ const HELD: GearTable = {
     });
   },
   // Skateboard: stood on its tail, pink deck to the front with a neon stripe, trucks and yellow wheels.
-  // Skateboard
   "held.303": (h) => {
     const s = h.part([0, 0, 0.06]);
     s.rotation.z = 0.16;
@@ -467,7 +455,6 @@ addGear(HELD);
 
 const BACKS: GearTable = {
   // Neon drone: a chunky quad-drone over the right shoulder: four lit rotor rings, a pink eye, a pink and cyan underlight.
-  // Neon drone
   "back.300": (b, tick) => {
     const drone = vpart(b, [11 * U, 4 * U, -1.5 * U]);
     const v = new Vx(drone);
@@ -522,7 +509,6 @@ const BACKS: GearTable = {
     });
   },
   // Paper lantern pack: a bamboo frame and a big lantern hanging out behind on a bracket, swaying as they walk.
-  // Paper lantern pack
   "back.301": (b, tick) => {
     const v = new Vx(b);
     for (const x of [-2.6, 2.1]) v.b(x, -8.4, -0.7, 0.5, 8.8, 0.7, "#a8743a");
@@ -535,11 +521,13 @@ const BACKS: GearTable = {
       v.b(x, -0.6, 3.9, 0.8, 0.6, 0.55, RED);
     }
     const l = lantern(b, [0, -1.4, -4.3], 4.8, "#ff6a3c", "#8a1f18");
-    swing({ tick }, l, 0, "x");
+    // Walking swings it harder.
+    tick((t, walking) => {
+      l.rotation.x = Math.sin(t * (walking ? 7 : 2)) * (walking ? 0.2 : 0.07);
+    });
   },
   // Neon rain: a small storm cloud hovering over the head, flashing, with bright pink and cyan streaks falling in a
   // column round the head that fade out before the shoulders.
-  // Neon rain
   "back.302": (b, tick) => {
     const top = 14.5;
     const cloud = vpart(b, [0, top * U, 0]);
@@ -574,21 +562,21 @@ const BACKS: GearTable = {
         v: 0.55 + rnd() * 0.35,
       };
     });
-    const fall = (t: number, walking: boolean) => {
+    const fall = (t: number, walked: number) => {
       cloud.position.y = top * U + Math.sin(t * 1.6) * 0.01;
       const f = Math.sin(t * 3.1) > 0.86;
       for (const m of bolt) m.visible = f;
 
       for (const d of drops) {
-        const k = (t * d.v * (walking ? 0.9 : 0.7) + d.p) % 1;
+        const k = ((t * 0.7 + walked * 0.2) * d.v + d.p) % 1;
         d.m.position.set(d.x * U, (top - 3 - k * 10) * U, d.z * U);
         // `see(..., true)` builds a MeshBasicMaterial, so the cast to read its opacity is safe.
         (d.mat as THREE.MeshBasicMaterial).opacity = Math.min(1, (1 - k) * 2.6, k * 14);
         d.m.scale.y = 0.6 + (1 - k) * 0.6;
       }
     };
-    fall(0.4, false);
-    tick(fall);
+    fall(0.4, 0);
+    tick((t, _walking, walked) => fall(t, walked));
   },
 };
 addGear(BACKS);

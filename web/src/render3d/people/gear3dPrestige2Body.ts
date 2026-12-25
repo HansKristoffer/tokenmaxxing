@@ -5,9 +5,9 @@
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import { type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
-import { lit, ring, see } from "./gear3dHead.ts";
+import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { U, Vx, vpart } from "./voxgear.ts";
+import { ring, U, Vx, vpart } from "./voxgear.ts";
 
 /** Prestige II's look index. */
 const COSMIC = PRESTIGE_BASE + 1;
@@ -132,7 +132,6 @@ const BACKS: GearTable = {
   // Orbital backpack: a midnight rig on the back with a ringed planet set into its face, two thrusters that flicker
   // cyan, and a slow cyan orbit round the shoulders carrying a pale moon, a sand moon and a small ringed planet. The
   // orbit speeds up when they walk, and the thrusters flare.
-  // Orbital backpack
   "back.701": (b, tick) => {
     const v = new Vx(b);
     // Straps over the shoulders and down the chest.
@@ -206,8 +205,8 @@ const BACKS: GearTable = {
       m.b(-0.8, 0.2, -0.8, 1.6, 0.5, 1.6, PLANET_L);
       m.b(-1.6, -0.2, -1.6, 3.2, 0.22, 3.2, CYAN);
     });
-    tick((t, walking) => {
-      spin.rotation.y = t * (walking ? 2.0 : 0.7);
+    tick((t, walking, walked) => {
+      spin.rotation.y = t * 0.7 + walked * 1.3;
       ctr.position.y = -1.0 * U + Math.sin(t * 1.3) * 0.004;
       flames.forEach((f, i) => {
         const k = walking ? 1.3 : 0.7;

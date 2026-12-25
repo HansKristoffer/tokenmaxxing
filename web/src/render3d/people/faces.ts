@@ -41,20 +41,19 @@ function drawVoxelFace(g: CanvasRenderingContext2D, face: Face): void {
     draw(3, 1);
     draw(9, -1);
   };
-  const open = (h = 2) =>
+  const open = () =>
     both((x) => {
-      rect(E, x, 8 - h, 2, h);
-      dot(PIXEL.shine, x + 1, 8 - h);
+      rect(E, x, 6, 2, 2);
+      dot(PIXEL.shine, x + 1, 6);
     });
   const brows = (y = 4, slant = 0) =>
     both((x, side) => {
       rect(PIXEL.brow, x - (side > 0 ? 1 : 0), y, 3, 1);
       if (slant) dot(PIXEL.brow, side > 0 ? x + 1 : x, y + slant);
     });
-  const smile = (wide = false) => {
-    const [l, r] = wide ? [4, 9] : [5, 8];
-    dot(PIXEL.mouth, l, 10, r, 10);
-    rect(PIXEL.mouth, l + 1, 11, r - l - 1, 1);
+  const smile = () => {
+    dot(PIXEL.mouth, 5, 10, 8, 10);
+    rect(PIXEL.mouth, 6, 11, 2, 1);
   };
   const grin = () => {
     rect(PIXEL.teeth, 5, 10, 4, 1);
@@ -157,6 +156,8 @@ function pixelTexture(draw: (g: CanvasRenderingContext2D) => void): THREE.Canvas
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  // Each picture is kept for the page: whoever leaves must not free it for the rest.
+  t.userData.shared = true;
   return t;
 }
 
@@ -179,7 +180,6 @@ export function faceTexture(face: Face): THREE.CanvasTexture {
   let t = faces.get(face);
   if (!t) {
     t = pixelTexture((g) => drawVoxelFace(g, face));
-    t.userData.shared = true;
     faces.set(face, t);
   }
   return t;

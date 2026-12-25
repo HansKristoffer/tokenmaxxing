@@ -9,7 +9,7 @@
 
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
-import { drift as planDrift, speck } from "@tokenmaxxing/core/town-plan.ts";
+import { drift as planDrift } from "@tokenmaxxing/core/town-plan.ts";
 import * as THREE from "three";
 import { seasonGrass, seasonLookNow } from "../../game/seasons.ts";
 import type { TownMap } from "../data/town.ts";

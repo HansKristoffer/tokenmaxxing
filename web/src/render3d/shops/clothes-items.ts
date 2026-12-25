@@ -20,9 +20,8 @@ import {
   lookFrom2D,
   voxelHatLift,
 } from "../people/gear3d.ts";
-import { band } from "../people/gear3dHead.ts";
 import { merchProp } from "../people/merch3d.ts";
-import { VoxModel } from "../people/voxgear.ts";
+import { band, VoxModel } from "../people/voxgear.ts";
 
 type ClothesSlot = "outfit" | "hat" | "glasses" | "held" | "back";
 const SLOTS: ReadonlySet<string> = new Set<ClothesSlot>(["outfit", "hat", "glasses", "held", "back"]);
@@ -127,12 +126,9 @@ function bust(m: Model): Model {
   return m.part([0, HEAD_Y, 0]);
 }
 
-/** The colours and the ticker the avatar builders expect, for a display head or a mannequin. */
+/** The hair colour and the ticker the avatar builders expect, for a display head. */
 const previewContext = (m: Model) => ({
-  skin: MANNEQUIN.skin,
   hair: MANNEQUIN.hair,
-  outfit: ["#8aa0c8", "#6b82ad"] as [string, string],
-  pants: "#3d4a6b",
   tick: (fn: (t: number) => void) => alive(m, fn),
 });
 
@@ -215,7 +211,7 @@ function backPreview(index: number): Model {
   const frame = turn.part([0, 0.1, 0]);
   frame.scale.set(1.05, 1.2, 0.9);
   frame.box([0.3, 0.26, 0.2], MANNEQUIN.skin, [0, 0.22, 0], 0.03);
-  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false)));
+  backModel(index)?.(frame.part([0, 0.37, -0.1]), (fn) => alive(m, (t) => fn(t, false, 0)));
   return m;
 }
 
@@ -248,8 +244,8 @@ export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
 
 const BASE: Look2D = { style: 0, skin: 0, hair: 1, outfit: 1 };
 
-function outfitPreview(index: number, back?: number): Model {
-  return mannequin({ ...BASE, outfit: index, ...(back ? { back } : {}) }).root;
+function outfitPreview(index: number): Model {
+  return mannequin({ ...BASE, outfit: index }).root;
 }
 
 export const MERCH_COMPANIES = [

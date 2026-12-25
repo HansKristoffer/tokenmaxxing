@@ -1,14 +1,10 @@
 /**
- * The pond treasures' hat in 3D (`core/src/fishing-loot.ts`: one hat, one rod, one tackle box, two pets, one aura, all
- * only fishing turns up), added to `GEAR` by item id; the body (`gear3dFishingBody.ts`: the rod and the tackle box) and
- * aura (`gear3dFishingAura.ts`) halves add theirs. Same
- * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
- * head draws every ball as a cube.
+ * The pond treasures' hat in 3D (`core/src/fishing-loot.ts`), which only fishing turns up.
  */
 import type { Model } from "../kit/kit.ts";
 import type { Ctx } from "./gear3dHead.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox, roundAt } from "./voxgear.ts";
+import { roundAt } from "./voxgear.ts";
 
 const OLIVE = "#7d8248";
 const OLIVE_LIGHT = "#9aa05e";
@@ -58,22 +54,20 @@ function lure(p: Model, kind: number, a: string, b: string, c: string): void {
  * swing a little.
  */
 function lureHat(m: Model, c: Ctx): void {
-  const vox = isVox(m);
   // The crown, tapering to the top, and the brim sloping out and down from it.
   m.cyl(0.29, 0.28, OLIVE, [0, 0, 0], 0.255, 22);
   m.cyl(0.43, 0.05, KHAKI, [0, -0.01, 0], 0.3, 26);
   m.cyl(0.43, 0.012, KHAKI_DARK, [0, -0.012, 0], 0.43, 26);
-  // A flat top, stitched round the rim.
+  // A flat top.
   m.cyl(0.255, 0.014, OLIVE_LIGHT, [0, 0.272, 0], 0.245, 22);
-  if (!vox) m.cyl(0.26, 0.006, OLIVE_DARK, [0, 0.266, 0], 0.26, 22);
   // The band, and a pair of eyelets on each side.
   m.cyl(0.292, 0.08, CORD, [0, 0.09, 0], 0.284, 22);
   for (const s of [-1, 1])
     for (const z of [0.03, 0.08]) m.ball(0.013, OLIVE_DARK, [s * 0.27, 0.2, z], [0.5, 1, 1], 6);
 
   const lures = LURES.map(([a, kind, c1, c2, c3]) => {
-    const [x, z] = roundAt(m, a, 0.295);
-    const p = m.part([x, 0.18, z], vox ? 0 : a);
+    const [x, z] = roundAt(a, 0.295);
+    const p = m.part([x, 0.18, z]);
     p.scale.setScalar(1.5);
     lure(p, kind, c1, c2, c3);
     return p;

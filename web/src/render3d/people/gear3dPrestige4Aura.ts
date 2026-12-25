@@ -1,12 +1,10 @@
 /**
- * Prestige track 4's legendary aura in 3D (`core/src/prestige.ts`, slot "aura"): Orbiting wireframe. Like the cases'
- * (`gear3dAura.ts`) the builder gets a frame at the middle of the body, scaled to the avatar's height (one unit is one
- * metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by `gear3dPrestige4.ts`.
+ * Prestige track 4's aura in 3D (`core/src/prestige.ts`): Orbiting wireframe. The 2D art is in `art/prestige-4.ts`.
  */
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { CUBE, OCTA, type Solid, TETRA } from "../../art/prestige-4.ts";
 import { addGear } from "./gearModels.ts";
-import { flatMaterials } from "./voxgear.ts";
+import { cached, cube, flatMaterials, mergeParts } from "./voxgear.ts";
 
 const basic = flatMaterials();
 
@@ -14,108 +12,12 @@ const GOLD_LIGHT = "#f0c94a";
 const IVORY = "#f5e6b8";
 const GLOW = "#ffe38a";
 
-type V3 = [number, number, number];
-type Edge = [number, number];
-interface Solid {
-  v: V3[];
-  e: Edge[];
-}
-
-const SOLIDS: Solid[] = [
-  // A cube.
-  {
-    v: [
-      [-1, -1, -1],
-      [1, -1, -1],
-      [1, 1, -1],
-      [-1, 1, -1],
-      [-1, -1, 1],
-      [1, -1, 1],
-      [1, 1, 1],
-      [-1, 1, 1],
-    ],
-    e: [
-      [0, 1],
-      [1, 2],
-      [2, 3],
-      [3, 0],
-      [4, 5],
-      [5, 6],
-      [6, 7],
-      [7, 4],
-      [0, 4],
-      [1, 5],
-      [2, 6],
-      [3, 7],
-    ],
-  },
-  // An octahedron.
-  {
-    v: [
-      [1.3, 0, 0],
-      [-1.3, 0, 0],
-      [0, 1.3, 0],
-      [0, -1.3, 0],
-      [0, 0, 1.3],
-      [0, 0, -1.3],
-    ],
-    e: [
-      [0, 2],
-      [0, 3],
-      [0, 4],
-      [0, 5],
-      [1, 2],
-      [1, 3],
-      [1, 4],
-      [1, 5],
-      [2, 4],
-      [4, 3],
-      [3, 5],
-      [5, 2],
-    ],
-  },
-  // A tetrahedron.
-  {
-    v: [
-      [1.2, 1.2, 1.2],
-      [1.2, -1.2, -1.2],
-      [-1.2, 1.2, -1.2],
-      [-1.2, -1.2, 1.2],
-    ],
-    e: [
-      [0, 1],
-      [0, 2],
-      [0, 3],
-      [1, 2],
-      [2, 3],
-      [3, 1],
-    ],
-  },
-];
-
-const geometries = new Map<string, THREE.BufferGeometry>();
-/** A geometry built once and kept: every wearer shares it, and it is never disposed with a model. */
-function kept(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  let g = geometries.get(key);
-  if (!g) {
-    g = make();
-    g.userData.shared = true;
-    geometries.set(key, g);
-  }
-  return g;
-}
-
-const merged = (parts: THREE.BufferGeometry[]) => {
-  // Every part is a non-indexed box, so their attributes match and the merge cannot come back null.
-  const g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
-  for (const p of parts) p.dispose();
-  return g;
-};
+const SOLIDS = [CUBE, OCTA, TETRA];
 
 /** A solid drawn as thin gold bars along its edges, `r` metres to the unit and `t` thick. */
 function bars(s: Solid, r: number, t: number): THREE.BufferGeometry {
   const up = new THREE.Vector3(0, 1, 0);
-  return merged(
+  return mergeParts(
     s.e.map(([a, b]) => {
       const p = new THREE.Vector3(...s.v[a]!).multiplyScalar(r);
       const q = new THREE.Vector3(...s.v[b]!).multiplyScalar(r);
@@ -129,7 +31,7 @@ function bars(s: Solid, r: number, t: number): THREE.BufferGeometry {
 
 /** A small cube at each corner of a solid. */
 const corners = (s: Solid, r: number, t: number): THREE.BufferGeometry =>
-  merged(s.v.map(([x, y, z]) => new THREE.BoxGeometry(t, t, t).translate(x * r, y * r, z * r)));
+  mergeParts(s.v.map(([x, y, z]) => new THREE.BoxGeometry(t, t, t).translate(x * r, y * r, z * r)));
 
 /** The drafted circle: a ring of dashes with a longer tick every quarter, flat. */
 function circle(r: number): THREE.BufferGeometry {
@@ -141,7 +43,7 @@ function circle(r: number): THREE.BufferGeometry {
     g.rotateY(a);
     parts.push(g.translate(Math.sin(a) * r, 0, Math.cos(a) * r));
   }
-  return merged(parts);
+  return mergeParts(parts);
 }
 
 // Orbiting wireframe: a cube, an octahedron and a tetrahedron of gold bars circle the wearer at different heights, each
@@ -155,49 +57,35 @@ addGear({
       const r = radii[i]!;
       const g = new THREE.Group();
       const frame = new THREE.Mesh(
-        kept(`frame${i}`, () => bars(s, r, 0.008)),
+        cached(`p4.frame${i}`, () => bars(s, r, 0.008)),
         basic(GOLD_LIGHT),
       );
       const joints = new THREE.Mesh(
-        kept(`joint${i}`, () => corners(s, r, 0.018)),
+        cached(`p4.joint${i}`, () => corners(s, r, 0.018)),
         basic(GLOW),
       );
-      // A white cube the size of a pen tip, moved along the solid's edges in the tick.
-      const pen = new THREE.Mesh(
-        kept("pen", () => new THREE.BoxGeometry(1, 1, 1)),
-        basic("#ffffff"),
-      );
-      pen.scale.setScalar(0.022);
-      for (const o of [frame, joints, pen]) {
+      for (const o of [frame, joints]) {
         o.userData.noBlock = true;
         g.add(o);
       }
+      // A white cube the size of a pen tip, moved along the solid's edges in the tick.
+      const pen = cube(g, [0.022, 0.022, 0.022], basic("#ffffff"));
       m.add(g);
       return { g, s, r, pen, i };
     });
     const dash = new THREE.Mesh(
-      kept("circle", () => circle(orbitRadius)),
+      cached("p4.circle", () => circle(orbitRadius)),
       basic(GLOW, 0.55),
     );
     dash.userData.noBlock = true;
     dash.position.y = 0.02;
     m.add(dash);
     // The pen ticks along a few ivory marks too.
-    const marks = Array.from({ length: 4 }, () => {
-      const o = new THREE.Mesh(
-        kept("pen", () => new THREE.BoxGeometry(1, 1, 1)),
-        basic(IVORY),
-      );
-      o.userData.noBlock = true;
-      o.scale.setScalar(0.014);
-      m.add(o);
-      return o;
-    });
+    const marks = Array.from({ length: 4 }, () => cube(m, [0.014, 0.014, 0.014], basic(IVORY)));
 
-    tick((t, walking) => {
-      const pace = walking ? 1.5 : 1;
+    tick((t, _walking, walked) => {
       for (const o of orbits) {
-        const a = t * 0.5 * pace + (o.i * Math.PI * 2) / 3;
+        const a = (t + walked * 0.5) * 0.5 + (o.i * Math.PI * 2) / 3;
         o.g.position.set(
           Math.sin(a) * orbitRadius,
           Math.sin(t * 0.8 + o.i * 2.1) * 0.22 + (o.i - 1) * 0.04,

@@ -5,7 +5,7 @@
  * The mood is daylight: teak, batik indigo and cream, saffron, hibiscus red and leaf green, nothing that glows.
  */
 import { NUSANTARA_BASE } from "@tokenmaxxing/core/case-nusantara.ts";
-import { type BodyCtx, grid, marks, px, roll, sleeveStripes } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, roll, sleeveStripes } from "./gear3dBody.ts";
 import { see, sign } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { pixelPatch, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -76,19 +76,14 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     roll(c, "#4d2f1a", 0.9, 0.3);
     const v = grid(c);
     v.b(-0.6, 6, 2.3, 1.2, 1.7, 0.3, "#4d2f1a");
-    for (const arm of c.arms) new Vx(vpart(arm)).b(-1.22, -3.1, -1.22, 2.44, 0.7, 2.44, "#4d2f1a");
+    armBand(c, "#4d2f1a", -3.1, 0.7);
   },
   // Deckhand stripes: a navy and cream striped tee, the cuffs rolled, a rope belt with a knot and two ends.
   1: (c) => {
-    marks(
-      c,
-      (g, w) => {
-        for (let y = 2; y < 42; y += 8) px(g, CREAM, 0, y, w, 4);
-      },
-      (g, w) => {
-        for (let y = 2; y < 42; y += 8) px(g, CREAM, 0, y, w, 4);
-      },
-    );
+    const stripes = (g: CanvasRenderingContext2D, w: number) => {
+      for (let y = 2; y < 42; y += 8) px(g, CREAM, 0, y, w, 4);
+    };
+    marks(c, stripes, stripes);
     roll(c, CREAM, 0.8, 0.3);
     c.arms.forEach((arm) => {
       const v = new Vx(vpart(arm));
@@ -259,12 +254,10 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     for (const arm of c.arms) new Vx(vpart(arm)).b(-1.25, -3.2, -1.25, 2.5, 0.9, 2.5, "#b8c84a");
   },
 };
-// The looks start at NUSANTARA_BASE (core/src/case-nusantara.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(NUSANTARA_BASE, OUTFITS));
 
 const HELD: GearTable = {
   // Es teh: sweet iced tea in a knotted plastic bag, a red and white straw standing in it, ice cubes inside. Hung from the knot.
-  // Es teh
   "held.400": (h, tick) => {
     const bag = h.part([0, 0.01, 0.07]);
     bag.box([0.026, 0.026, 0.026], "#e4a042", [0, -0.012, 0], 0.006);
@@ -288,7 +281,6 @@ const HELD: GearTable = {
     });
   },
   // Angklung: a bamboo frame on a bar with three tuned tubes of falling length, shaken in short bursts.
-  // Angklung
   "held.401": (h, tick) => {
     const a = h.part([0, -0.02, 0.075]);
     const frame = a.part([0, 0, 0]);
@@ -318,7 +310,6 @@ const HELD: GearTable = {
     });
   },
   // Layang-layang: a red and yellow diamond kite flying a little above the hand, string to the wrist, stepped tail.
-  // Layang-layang
   "held.402": (h, tick) => {
     // A loop of string on the wrist and the line up to the kite.
     h.box([0.05, 0.012, 0.05], "#f4efe4", [0, 0.0, 0.02], 0.003);
@@ -385,7 +376,7 @@ const HELD: GearTable = {
       g.lineTo(w, cy);
       g.stroke();
     };
-    sign(body, 0.24, 0.34, sheet, [0, 0, 0], 120);
+    sign(body, 0.24, 0.34, sheet, [0, 0, 0]);
     // The tail: bows of red and yellow paper down a long string, swaying with the wind.
     const tail = kite.part([0, -0.2, -0.005]);
     const bows = [0, 1, 2, 3, 4, 5].map((i) => {
@@ -406,7 +397,6 @@ const HELD: GearTable = {
     });
   },
   // Takraw ball: a woven rattan ball, tan with darker strands in a hex weave; it bounces a hair.
-  // Takraw ball
   "held.403": (h, tick) => {
     const ball = h.part([0, 0.07, 0.075]);
     // A round ball of woven rattan: three crossed slabs make the chamfered round of a voxel ball, and three thin darker
@@ -441,8 +431,8 @@ function picture(
   height: number,
   draw: (g: CanvasRenderingContext2D, cw: number, ch: number) => void,
   at: [number, number, number],
-  cell = 0.015,
-  depth = 0.014,
+  cell: number,
+  depth: number,
   scale = 4,
 ) {
   return pixelPatch(b, {
@@ -459,7 +449,6 @@ function picture(
 
 const BACKS: GearTable = {
   // Fruit bakul: a rattan basket cone on the back with rambutan, mangosteen and salak piled on top, on a batik sling.
-  // Fruit bakul
   "back.400": (b, tick) => {
     const root = vpart(b, [0, 0, 0]);
     const v = new Vx(root);
@@ -505,7 +494,6 @@ const BACKS: GearTable = {
     });
   },
   // Wayang bundle: a bamboo case on the back with leather puppets standing up out of it: a gunungan and a long-nosed clown.
-  // Wayang bundle
   "back.401": (b, tick) => {
     const root = vpart(b, [0, 0, 0]);
     const v = new Vx(root);
@@ -592,7 +580,6 @@ const BACKS: GearTable = {
     });
   },
   // Dadak merak: a great fan of peacock-eye feathers rising behind, a red medallion at the hub, swaying slowly. Fabric and feather.
-  // Dadak merak
   "back.402": (b, tick) => {
     const pivot = vpart(b, [0, -1.5 * U, -3.2 * U]);
     const fanWidth = 1.12;

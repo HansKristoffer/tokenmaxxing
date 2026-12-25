@@ -424,5 +424,3 @@ export class Fighters3D {
     return !!me && Math.hypot(me.x - g.x, me.y - g.z) > NAME_FAR;
   }
 }
-
-const root = (r: Rig): THREE.Object3D => r.root;

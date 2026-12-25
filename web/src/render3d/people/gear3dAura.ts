@@ -1,24 +1,25 @@
 /**
- * The Night Market case's four legendary auras in 3D (`core/src/case.ts`, slot "aura"): effects that move around
- * the wearer rather than sit on them. Each builder gets a frame at the middle of the body, scaled to the avatar's
- * height (one unit is one metre of a 0.95 m person), and registers a tick that moves its cubes. Loaded by
- * `gear3d.ts`. The 2D art is in `art/case-aura.ts`.
+ * The Night Market case's four legendary auras in 3D (`core/src/case.ts`): effects that move around the wearer rather than
+ * sit on them. The 2D art is in `art/case-aura.ts`.
  */
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { lit, see } from "./gear3dHead.ts";
-import { addGear } from "./gearModels.ts";
+import { addGear, type Tick } from "./gearModels.ts";
 import { cube } from "./voxgear.ts";
 
-type Tick = (t: number, walking: boolean) => void;
+/**
+ * Draws an aura in `m`, a frame at the middle of the body scaled to the avatar's height (one unit is one metre of a
+ * 0.95 m person), and registers a tick that moves its parts.
+ */
 export type AuraBuilder = (m: THREE.Object3D, tick: (fn: Tick) => void) => void;
 
 /** A glowing cube with a soft see-through one round it. */
-function glowing(parent: THREE.Object3D, size: number, core: string, halo: string, haloOpacity = 0.3) {
+function glowing(parent: THREE.Object3D, size: number, core: string, halo: string) {
   const g = new THREE.Group();
   parent.add(g);
   cube(g, [size, size, size], lit(core));
-  cube(g, [size * 2.4, size * 2.4, size * 2.4], see(halo, haloOpacity, true));
+  cube(g, [size * 2.4, size * 2.4, size * 2.4], see(halo, 0.32, true));
   return g;
 }
 const BASE = -0.5; // feet, from the middle of the body
@@ -37,9 +38,9 @@ addGear({
       cube(g, [0.17, 0.2, 0.17], see("#ffb347", 0.2, true));
       return g;
     });
-    tick((t, walking) => {
+    tick((t, _walking, walked) => {
       lanterns.forEach((g, i) => {
-        const a = t * (walking ? 0.6 : 0.42) + (i / lanterns.length) * Math.PI * 2;
+        const a = t * 0.42 + walked * 0.18 + (i / lanterns.length) * Math.PI * 2;
         const r = 0.43 + Math.sin(t * 0.7 + i * 2) * 0.03;
         g.position.set(
           Math.cos(a) * r,
@@ -91,7 +92,7 @@ addGear({
   "aura.302": (m, tick) => {
     const rnd = seeded(31);
     const flies = Array.from({ length: 15 }, (_, i) => ({
-      g: glowing(m, 0.04, i % 3 ? "#d8ff5a" : "#ffe45e", i % 3 ? "#9be24a" : "#ffd84a", 0.32),
+      g: glowing(m, 0.04, i % 3 ? "#d8ff5a" : "#ffe45e", i % 3 ? "#9be24a" : "#ffd84a"),
       ax: 0.28 + rnd() * 0.2,
       ay: 0.3 + rnd() * 0.25,
       fx: 0.25 + rnd() * 0.35,
@@ -141,9 +142,9 @@ addGear({
       cube(g, [0.04, 0.05, 0.05], see("#9fe9ff", 0.16, true));
       return { g, tail };
     });
-    tick((t, walking) => {
+    tick((t, _walking, walked) => {
       koi.forEach(({ g, tail }, i) => {
-        const a = t * (walking ? 1.1 : 0.8) - i * 0.34;
+        const a = t * 0.8 + walked * 0.3 - i * 0.34;
         const r = 0.42;
         g.position.set(Math.cos(a) * r, Math.sin(a * 2 + t * 0.6) * 0.16 + 0.05, Math.sin(a) * r);
         g.rotation.y = -a - Math.PI / 2;
@@ -185,9 +186,9 @@ addGear({
       dx: (rnd() - 0.5) * 0.12,
       v: 0.7 + rnd() * 0.5,
     }));
-    tick((t, walking) => {
+    tick((t, _walking, walked) => {
       clouds.forEach((g, i) => {
-        const a = t * (walking ? 0.55 : 0.34) + (i / clouds.length) * Math.PI * 2;
+        const a = t * 0.34 + walked * 0.21 + (i / clouds.length) * Math.PI * 2;
         const r = 0.45 + Math.sin(t * 0.6 + i * 1.7) * 0.03;
         g.position.set(
           Math.cos(a) * r,
@@ -241,10 +242,10 @@ addGear({
       disc(0.017, 0.06, lit("#fff0b8"), 0.012);
       return g;
     });
-    tick((t, walking) => {
+    tick((t, _walking, walked) => {
       ripples.forEach(({ o, mat }, i) => {
         // Each ring is born at the feet and spreads, fading.
-        const k = (t * (walking ? 0.5 : 0.36) + i / ripples.length) % 1;
+        const k = (t * 0.36 + walked * 0.14 + i / ripples.length) % 1;
         o.position.y = BASE + 0.03;
         o.scale.setScalar(0.18 + k * 0.75);
         mat.opacity = 0.75 * (1 - k) ** 1.2;
@@ -338,9 +339,9 @@ addGear({
       g.scale.setScalar(i === 3 ? 1.3 : 1.45);
       return g;
     });
-    tick((t, walking) => {
+    tick((t, _walking, walked) => {
       pieces.forEach((g, i) => {
-        const a = t * (walking ? 0.55 : 0.4) + (i / pieces.length) * Math.PI * 2;
+        const a = t * 0.4 + walked * 0.15 + (i / pieces.length) * Math.PI * 2;
         const r = 0.47;
         g.position.set(
           Math.cos(a) * r,
@@ -391,10 +392,10 @@ addGear({
       p: rnd(),
       s: 0.7 + rnd() * 0.5,
     }));
-    tick((t, walking) => {
+    tick((t, walking, walked) => {
       for (const s of stalks) {
         // Out of phase, so a wave runs round the ring.
-        const w = Math.sin(t * (walking ? 3.2 : 1.7) + s.p);
+        const w = Math.sin(t * 1.7 + walked * 1.5 + s.p);
         s.g.rotation.z = w * (walking ? 0.18 : 0.1);
         s.head.rotation.z = -0.5 + w * 0.2;
       }
@@ -412,6 +413,3 @@ addGear({
     });
   },
 });
-
-// The Julemarked case's auras (look indices 800 and up) are registered here, not by an import of their own: that file
-// does not import this one back, so there is no cycle.

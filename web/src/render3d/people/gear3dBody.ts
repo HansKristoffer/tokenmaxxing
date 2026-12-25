@@ -10,9 +10,9 @@
  */
 import * as THREE from "three";
 import { glow, type Model, seeded, tint } from "../kit/kit.ts";
-import { dome, lit, ring, see, shaped, sign } from "./gear3dHead.ts";
-import { addGear } from "./gearModels.ts";
-import { isVox, pixelPatch, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { lit, see, sign } from "./gear3dHead.ts";
+import { addGear, type Tick } from "./gearModels.ts";
+import { dome, pixelPatch, ring, shaped, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const CHEST_COLS = 19;
 const CHEST_ROWS = 14;
@@ -29,9 +29,8 @@ export interface BodyCtx {
   /** The outfit's colours and trousers. */
   main: string;
   dark: string;
-  pants: string;
   /** Registers something that moves. */
-  tick(fn: (t: number, walking: boolean) => void): void;
+  tick(fn: Tick): void;
 }
 
 type Paint2D = (g: CanvasRenderingContext2D, w: number, h: number) => void;
@@ -100,10 +99,10 @@ export function tails(c: BodyCtx, color: string, len = 3.2, trim?: string): void
 }
 
 /** Lapels of a jacket: stepped blocks narrowing from each shoulder to the waist. */
-function lapels(c: BodyCtx, color: string, shirt: string, base = 3.5): void {
+function lapels(c: BodyCtx, color: string, shirt: string): void {
   const v = grid(c);
-  v.b(-1.5, base + 0.5, FRONT / U, 3, 8 - base - 0.5, 0.3, shirt);
-  v.b(-0.5, base - 1, FRONT / U, 1, 1.6, 0.3, shirt);
+  v.b(-1.5, 4, FRONT / U, 3, 4, 0.3, shirt);
+  v.b(-0.5, 2.5, FRONT / U, 1, 1.6, 0.3, shirt);
   const rows: [number, number][] = [
     [7, 2.5],
     [6, 2],
@@ -111,7 +110,6 @@ function lapels(c: BodyCtx, color: string, shirt: string, base = 3.5): void {
     [4, 1],
   ];
   for (const [y, x] of rows) {
-    if (y < base) continue;
     v.b(-x - 0.5, y, 2, 1, 1, 0.5, color);
     v.b(x - 0.5, y, 2, 1, 1, 0.5, color);
   }
@@ -119,11 +117,11 @@ function lapels(c: BodyCtx, color: string, shirt: string, base = 3.5): void {
   v.b(2.5, 7, 2, 1, 1, 0.5, color);
 }
 
-/** Arm overlays: a long sleeve of colour over each arm, `len` cubes down from the shoulder. */
-function sleevesOver(c: BodyCtx, color: string, len = 6, only?: 0 | 1): void {
+/** Arm overlays: a long sleeve of colour over each arm, or over `only` one. */
+function sleevesOver(c: BodyCtx, color: string, only?: 0 | 1): void {
   c.arms.forEach((arm, i) => {
     if (only !== undefined && only !== i) return;
-    new Vx(vpart(arm)).b(-1.12, -len, -1.12, 2.24, len, 2.24, color);
+    new Vx(vpart(arm)).b(-1.12, -6, -1.12, 2.24, 6, 2.24, color);
   });
 }
 
@@ -181,7 +179,6 @@ interface CapeLook {
   colour: (step: number, col: number) => string;
   /** Where the top edge hangs from: cubes above the belt, and how far behind the torso's back. */
   y: number;
-  thick?: number;
 }
 
 /**
@@ -189,7 +186,7 @@ interface CapeLook {
  * lower steps swing out later than the upper ones and the cape ripples.
  */
 function steppedCape(parent: VoxModel, o: CapeLook, tick: BodyCtx["tick"], z: number): VoxModel {
-  const thick = o.thick ?? 0.7;
+  const thick = 0.7;
   const top = vpart(parent, [0, o.y * U, z * U]);
   let at: VoxModel = top;
   const steps: VoxModel[] = [];
@@ -220,6 +217,16 @@ function steppedCape(parent: VoxModel, o: CapeLook, tick: BodyCtx["tick"], z: nu
     });
   });
   return top;
+}
+
+/** Ripples the rows of a cape, each a child of the one above: the top one swings widest, and each lags the last. */
+export function rippleRows(rows: readonly THREE.Object3D[], t: number, walking: boolean): void {
+  rows.forEach((row, i) => {
+    const stride = Math.abs(Math.sin(t * 11)) * 0.09 * (i ? 0.7 : 1.3);
+    row.rotation.x = walking
+      ? 0.1 + stride + Math.sin(t * 11 - i * 0.8) * 0.05 * i
+      : 0.03 + (Math.sin(t * 1.6 - i * 0.6) + 1) * 0.016 * (i + 1);
+  });
 }
 
 export type OutfitBuilder = (c: BodyCtx) => void;
@@ -408,7 +415,7 @@ addGear({
   },
   // Founder vest: grey fleece over a blue shirt, a tiny logo.
   "outfit.17": (c) => {
-    sleevesOver(c, "#7fb0e6", 6);
+    sleevesOver(c, "#7fb0e6");
     marks(
       c,
       (g, w, h) => {
@@ -444,7 +451,7 @@ addGear({
   },
   // Tuxedo: a white shirt and a bow tie.
   "outfit.19": (c) => {
-    lapels(c, "#3a3a44", "#f4f4f0", 3.5);
+    lapels(c, "#3a3a44", "#f4f4f0");
     const v = grid(c);
     for (const y of [4.3, 5.8, 3]) v.b(-0.25, y, 2.3, 0.5, 0.5, 0.35, "#14121a");
     v.b(-1.8, 6.6, 2.4, 1.3, 1, 0.5, "#e0584f");
@@ -661,7 +668,7 @@ addGear({
         px(g, "#14161f", 27, 0, 3, h);
       },
     );
-    sleevesOver(c, "#e0584f", 6, 1);
+    sleevesOver(c, "#e0584f", 1);
     const v = grid(c);
     v.b(0, 7, 2, 3.9, 1, 0.4, "#e0584f");
     v.b(-3.9, 7, 2, 3.9, 1, 0.4, "#14161f");
@@ -679,7 +686,6 @@ addGear({
         steps: 6,
         h: 1.5,
         y: 7.6,
-        thick: 0.7,
         colour: (i, col) => (rnd() > 0.88 ? "#ffd35c" : tint(grad[i]!, col === 1 ? 0 : -0.12)),
       },
       c.tick,
@@ -714,38 +720,38 @@ export interface MerchLook {
   shade: string;
   accent: string;
   initials: string;
-  /** What its people drew: rows of 4×3-to-wide pixel strings with `a` accent, `w` white, `k` ink; absent: the initials. */
+  /** What its people drew: rows of the 8x6 print, with `a` accent, `w` white, `k` ink; absent: the initials. */
   design?: string[] | null;
 }
 
 /** The colours a drawn logo uses: `a` the company accent, `w` white, `k` ink. */
 const merchPalette = (m: MerchLook): Record<string, string> => ({ a: m.accent, w: "#fbf7ef", k: "#2b2433" });
 
+/** Paints a drawn logo from (`x`, `y`), a cell of it `cw` by `ch` pixels. */
+function drawPrint(
+  g: CanvasRenderingContext2D,
+  m: MerchLook,
+  design: readonly string[],
+  x: number,
+  y: number,
+  cw: number,
+  ch: number,
+): void {
+  const pal = merchPalette(m);
+  for (const [j, row] of design.entries())
+    for (const [i, cell] of [...row].entries())
+      if (pal[cell])
+        px(g, pal[cell], Math.round(x + i * cw), Math.round(y + j * ch), Math.ceil(cw), Math.ceil(ch));
+}
+
 /** A tee or hoodie in the company's colours with its logo on the chest. */
 export function merchTop(c: BodyCtx, m: MerchLook, hoodie: boolean): void {
   marks(
     c,
     (g, _w, _h) => {
-      const logo = (cx: number, cy: number, scale: number) => {
-        if (m.design?.length) {
-          const rows = m.design;
-          const pal = merchPalette(m);
-          rows.forEach((row, y) => {
-            [...row].forEach((ch, x) => {
-              if (pal[ch])
-                px(
-                  g,
-                  pal[ch]!,
-                  Math.round(cx - (row.length * scale) / 2 + x * scale),
-                  Math.round(cy + y * scale),
-                  scale,
-                  scale,
-                );
-            });
-          });
-        } else text(g, m.initials, cx, cy + 4, hoodie ? 12 : 16, m.accent);
-      };
-      logo(29, hoodie ? 9 : 12, 3);
+      const y = hoodie ? 9 : 12;
+      if (m.design?.length) drawPrint(g, m, m.design, 29 - (m.design[0]!.length * 3) / 2, y, 3, 3);
+      else text(g, m.initials, 29, y + 4, hoodie ? 12 : 16, m.accent);
       if (hoodie) {
         px(g, m.shade, 12, 28, 34, 3);
         px(g, m.shade, 12, 28, 3, 14);
@@ -762,8 +768,7 @@ export function merchTop(c: BodyCtx, m: MerchLook, hoodie: boolean): void {
 
 export function merchCap(h: Model, m: MerchLook): void {
   dome(h, m.main, 0.275, 0.03, 0.42);
-  const visor = h.box([0.34, 0.025, 0.2], m.shade, [0, 0.11, 0.24], 0.01);
-  visor.rotation.x = -0.12;
+  h.box([0.34, 0.025, 0.2], m.shade, [0, 0.11, 0.24], 0.01);
   h.ball(0.025, m.shade, [0, 0.3, 0]);
   sign(
     h,
@@ -772,17 +777,8 @@ export function merchCap(h: Model, m: MerchLook): void {
     (g, w, height) => {
       // A drawn logo fills the badge one pixel to a cell; without one, the badge shows the initials.
       if (m.design?.length) {
-        const pal = merchPalette(m);
-        const [cw, ch] = [w / m.design[0]!.length, height / m.design.length];
-        g.fillStyle = m.main;
-        g.fillRect(0, 0, w, height);
-        m.design.forEach((row, y) => {
-          [...row].forEach((c, x) => {
-            if (!pal[c]) return;
-            g.fillStyle = pal[c]!;
-            g.fillRect(Math.round(x * cw), Math.round(y * ch), Math.ceil(cw), Math.ceil(ch));
-          });
-        });
+        px(g, m.main, 0, 0, w, height);
+        drawPrint(g, m, m.design, 0, 0, w / m.design[0]!.length, height / m.design.length);
         return;
       }
       g.fillStyle = m.accent;
@@ -794,7 +790,6 @@ export function merchCap(h: Model, m: MerchLook): void {
       g.fillText(m.initials.slice(0, 2), w / 2, height / 2 + 1);
     },
     [0, 0.19, 0.262],
-    80,
   );
 }
 
@@ -904,7 +899,6 @@ addGear({
         g.fill();
       },
       [0, 0.055, 0.0925],
-      80,
     );
   },
   // Magnifying glass
@@ -913,12 +907,7 @@ addGear({
     g.rotation.x = -0.35;
     g.cyl(0.011, 0.1, "#7a4f2c", [0, -0.04, 0.0], 0.011, 6);
     ring(g, "#5a3a1e", 0.055, 0.01, [0, 0.12, 0], false);
-    if (isVox(h)) squarePane(g, 0.05, see("#a8d8f0", 0.5), [0, 0.12, 0.002]);
-    else {
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.052, 18), see("#a8d8f0", 0.5));
-      lens.position.set(0, 0.12, 0.002);
-      g.add(lens);
-    }
+    squarePane(g, 0.05, see("#a8d8f0", 0.5), [0, 0.12, 0.002]);
   },
   // Fire extinguisher
   "held.9": (h) => {
@@ -944,7 +933,7 @@ addGear({
   },
 });
 
-export type BackBuilder = (b: VoxModel, tick: (fn: (t: number, walking: boolean) => void) => void) => void;
+export type BackBuilder = (b: VoxModel, tick: (fn: Tick) => void) => void;
 
 /**
  * Origin: the top of the torso's back face (the nape), in a frame one metre = one metre, `y` up, `z` toward the
@@ -961,7 +950,6 @@ addGear({
         steps: 6,
         h: 1.55,
         y: -0.25,
-        thick: 0.7,
         colour: (i, col) => (col === 1 ? "#962626" : i % 2 ? "#c23535" : "#d23c3c"),
       },
       tick,

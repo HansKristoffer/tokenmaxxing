@@ -5,7 +5,7 @@
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import type * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
-import { type BackBuilder, type BodyCtx, roll } from "./gear3dBody.ts";
+import { type BackBuilder, type BodyCtx, rippleRows, roll } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -198,14 +198,7 @@ const MANTLE_BUILDER: BackBuilder = (b, tick) => {
   }));
   for (const mote of motes) mote.o.userData.noBlock = true;
   tick((t, walking) => {
-    steps.forEach((s, i) => {
-      // Walking, each row lags the one above it, so the mantle ripples down its length.
-      const stride = Math.abs(Math.sin(t * 11)) * 0.09 * (i ? 0.7 : 1.3);
-      const ripple = Math.sin(t * 11 - i * 0.8) * 0.05 * i;
-      s.rotation.x = walking
-        ? 0.1 + stride + ripple
-        : 0.03 + (Math.sin(t * 1.6 - i * 0.6) + 1) * 0.016 * (i + 1);
-    });
+    rippleRows(steps, t, walking);
     for (const c of crackle) c.o.visible = Math.sin(t * 9 + c.k * 2.7) > -0.55;
     for (const m of motes) {
       const k = (t * 0.22 * m.s + m.p) % 1;

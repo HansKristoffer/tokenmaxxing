@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { Model } from "../kit/kit.ts";
-import { hatModel } from "../people/gear3d.ts";
 import type { NpcModel } from "./festive-npc3d.ts";
 
 const RED = "#d8283a";
@@ -10,12 +9,10 @@ const SHIRT = "#f4f1ea";
 const TROUSERS = "#2f3a56";
 const HAIR = "#8d8d98";
 const INK = "#2b2433";
-/** The black peci the shop sells. */
-const PECI_HITAM = 270;
 
 /**
  * Pak Budi, the RT (`AGUSTUSAN_NPC`), built from the kit like the other props: a white kemeja, dark trousers,
- * grey at the temples, the black peci (`hat.270`, the one the shop sells), a red-and-white
+ * grey at the temples, the black peci (the shop's `hat.270`, for a round head), a red-and-white
  * sash across the chest, and the merah putih on a bamboo stick in his raised hand, waving. Same look as his 2D
  * sprite (`art/agustusan-npc.ts`). About 1.4 tall, as the town's people are, facing +z.
  */
@@ -55,13 +52,9 @@ export const pakBudiModel: NpcModel = () => {
     head.box([0.045, 0.07, 0.03], INK, [s * 0.1, 0.0, 0.255], 0.004);
   }
   head.box([0.12, 0.03, 0.03], "#8c4a3a", [0, -0.12, 0.25], 0.004);
-  hatModel(PECI_HITAM)?.build?.(head.part(), {
-    skin: SKIN,
-    hair: HAIR,
-    outfit: [SHIRT, SHIRT],
-    pants: TROUSERS,
-    tick: () => {},
-  });
+  head.cyl(0.285, 0.2, "#24222d", [0, -0.01, 0], 0.255, 22).rotation.x = -0.05;
+  head.cyl(0.255, 0.02, "#2e2c3a", [0, 0.185, 0.005], 0.255, 22);
+  head.cyl(0.287, 0.04, "#15131c", [0, 0, 0], 0.287, 20);
 
   // The waving arm, with the flag held up on its stick.
   const wave = hangingArm(0.27);

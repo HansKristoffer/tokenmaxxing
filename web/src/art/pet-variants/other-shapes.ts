@@ -3,25 +3,23 @@ import { hopping } from "../pet-frames.ts";
 import type { PetVariant } from "./types.ts";
 
 /** The duck, cat, dragon and panda variations that need a different shape from the base pet. */
+// prettier-ignore
 export const DUCK_SHAPES: PetVariant[] = [
   {
     id: "duckling",
     name: "Duckling",
-    frames: hopping(
-      [
-        "............",
-        "......y.....",
-        "....oooo....",
-        "...oyyyyo...",
-        "..oyyyeyyo..",
-        "..oyyyyynn..",
-        "..oyyyyyyo..",
-        "..oyYYyyyo..",
-        "...oyyyyo...",
-        "....n..n....",
-      ],
-      "...n....n...",
-    ),
+    frames: hopping([
+      "............",
+      "......y.....",
+      "....oooo....",
+      "...oyyyyo...",
+      "..oyyyeyyo..",
+      "..oyyyyynn..",
+      "..oyyyyyyo..",
+      "..oyYYyyyo..",
+      "...oyyyyo...",
+      "....n..n....",
+    ], "...n....n..."),
     pal: { o: C.ink, y: "#f7e08a", Y: "#e8c862", e: C.ink, n: "#f08a3c" },
   },
   {
@@ -42,6 +40,7 @@ export const DUCK_SHAPES: PetVariant[] = [
     pal: { o: C.ink, w: C.white, s: "#d8d4e0", k: "#3a3540", n: "#f08a3c" },
   },
 ];
+// prettier-ignore
 export const CAT_SHAPES: PetVariant[] = [
   {
     id: "sphynx",
@@ -78,21 +77,18 @@ export const CAT_SHAPES: PetVariant[] = [
   {
     id: "witch",
     name: "Witch cat",
-    frames: hopping(
-      [
-        "............",
-        ".......o....",
-        "......opo...",
-        ".....oyyyo..",
-        "...oppppppo.",
-        "....obebebo.",
-        "b....obnbo..",
-        "bo..obbbbbo.",
-        ".obbbbbbbbo.",
-        ".o.o...o.o..",
-      ],
-      "o.o.....o.o.",
-    ),
+    frames: hopping([
+      "............",
+      ".......o....",
+      "......opo...",
+      ".....oyyyo..",
+      "...oppppppo.",
+      "....obebebo.",
+      "b....obnbo..",
+      "bo..obbbbbo.",
+      ".obbbbbbbbo.",
+      ".o.o...o.o..",
+    ], "o.o.....o.o."),
     pal: { o: C.ink, b: "#4a4358", p: "#7a55b8", y: "#f5d14a", e: "#f5d14a", n: "#e0584f" },
   },
 ];
