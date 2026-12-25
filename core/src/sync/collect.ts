@@ -16,6 +16,28 @@ import type { GithubProblem, Source, SyncState, TokenEvent } from "../types.ts";
 const GITHUB_EVERY_MS = 15 * 60_000;
 const CAPY_EVERY_MS = 10 * 60_000;
 
+/**
+ * What each account answers. One that fails is reported and left out, so it can't hold back the others' events; every
+ * one failing throws, so the next sync asks again.
+ */
+async function fromEach<A, R>(
+  accounts: readonly A[],
+  ask: (account: A) => Promise<R>,
+  onError: (err: unknown) => void,
+): Promise<[A, R][]> {
+  const errors: unknown[] = [];
+  const answers: [A, R][] = [];
+  for (const account of accounts)
+    try {
+      answers.push([account, await ask(account)]);
+    } catch (err) {
+      errors.push(err);
+    }
+  if (errors.length > 0 && answers.length === 0) throw errors[0];
+  for (const err of errors) onError(err);
+  return answers;
+}
+
 interface Batch {
   events: TokenEvent[];
   /** Apply to the state only after the server has acked `events`. */
@@ -75,9 +97,13 @@ export async function* collect(state: SyncState, opts: CollectOptions): AsyncGen
     try {
       const to = { ...state.capy?.to };
       const events: TokenEvent[] = [];
-      for (const account of await (capyAccounts ?? localCapyAccounts)()) {
+      const answers = await fromEach(
+        await (capyAccounts ?? localCapyAccounts)(),
+        (account) => fetchCapyUsage(account, capyWindow(to[capyKeyId(account.key)], now), capyFetch),
+        (err) => opts.onError?.(err, "capy"),
+      );
+      for (const [account, r] of answers) {
         const id = capyKeyId(account.key);
-        const r = await fetchCapyUsage(account, capyWindow(to[id], now), capyFetch);
         events.push(...r.events);
         if ("to" in r) to[id] = r.to;
         else opts.onError?.(r.problem, "capy");
@@ -102,11 +128,15 @@ export async function* collect(state: SyncState, opts: CollectOptions): AsyncGen
       problem = found;
     } else {
       let rejected = 0;
-      for (const account of found) {
-        const key = `${account.host}/${account.login}`;
-        const r = await fetchPullRequests(account, cursors[key] ?? null, githubFetch, (msg) =>
-          opts.onError?.(msg, "github"),
-        );
+      const onError = (err: unknown) => opts.onError?.(err, "github");
+      const keyOf = (a: GithubAccount) => `${a.host}/${a.login}`;
+      const answers = await fromEach(
+        found,
+        (account) => fetchPullRequests(account, cursors[keyOf(account)] ?? null, githubFetch, onError),
+        onError,
+      );
+      for (const [account, r] of answers) {
+        const key = keyOf(account);
         events.push(...r.events);
         if (r.since) cursors[key] = r.since;
         if (r.rejected) rejected++;
