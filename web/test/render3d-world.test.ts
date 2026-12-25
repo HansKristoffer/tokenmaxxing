@@ -4,6 +4,7 @@ import { COP_CHASE_MS, SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
 import { lineup } from "@tokenmaxxing/core/merchant.ts";
 import { PICNIC_NOTICE } from "@tokenmaxxing/core/picnic.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
+import { earnedBy, noteShelf, signature, sigOf, watchShelf } from "../src/game/trophy-shelf.ts";
 import {
   burstCap,
   CopWatch,
@@ -18,7 +19,6 @@ import {
   tavernDim,
   tossLanded,
 } from "../src/game/world-logic.ts";
-import { earnedBy, signature, sigOf, watchShelf } from "../src/render3d/furniture/trophies3d.ts";
 import { countMeshes } from "./support.ts";
 
 test("the cop's siren starts with his pull-over line and goes out a minute later", () => {
@@ -164,6 +164,9 @@ test("a trophy shelf is asked for once a minute and its signature follows what i
   expect(refresh).not.toBeNull();
   await refresh;
   expect(calls).toBe(2);
+  // The trophies panel asked too: its answer is on the shelf at once.
+  noteShelf(77, [{ id: "3am" }, { id: "streak" }]);
+  expect(signature(77)).toBe("3am,streak");
 });
 
 test("bunting is two meshes whatever its length", async () => {

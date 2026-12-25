@@ -1,8 +1,8 @@
 import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
 
 /**
- * What is on the shelf in an office, from the real data (`town.trophies`, a player's earned trophies). The 3D
- * shelf is built from a set of ids, so a change is a new picture: `signature` is part of the room's key, and the
+ * What is on the shelf in an office, for both renderers, from the real data (`town.trophies`, a player's earned
+ * trophies). The 3D shelf is built from a set of ids, so a change is a new picture: `signature` is part of the room's key, and the
  * renderer builds the office again when it changes (rarely: a trophy is earned once).
  */
 
@@ -23,6 +23,14 @@ export const sigOf = (trophies: readonly Pick<Trophy, "id">[]): string =>
     .sort()
     .join(",");
 
+/** An answer for `owner`: the shelf shows it, if anyone has looked at that shelf yet. */
+export function noteShelf(owner: number, trophies: readonly Pick<Trophy, "id">[]): void {
+  const entry = shelves.get(owner);
+  if (!entry) return;
+  entry.ids = new Set(trophies.map((t) => t.id));
+  entry.sig = sigOf(trophies);
+}
+
 /**
  * Asks for `owner`'s shelf when it has not been, or is stale: at most one request in flight per owner.
  * Returns the settling promise when a request starts, or null when skipped.
@@ -40,10 +48,7 @@ export function watchShelf(
   shelves.set(owner, entry);
   return (
     ask(owner)
-      .then((list) => {
-        entry.ids = new Set(list.map((t) => t.id));
-        entry.sig = sigOf(list);
-      })
+      .then((list) => noteShelf(owner, list))
       // A failed ask keeps the shelf as it was, and the next ask comes after `REFRESH_MS` like any other.
       .catch(() => {})
       .finally(() => {

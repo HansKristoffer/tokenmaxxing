@@ -15,6 +15,7 @@ import type { Renderer, Tile } from "../game/renderer.ts";
 import { seasonLookNow } from "../game/seasons.ts";
 import { skyNow } from "../game/sky.ts";
 import { loadTrophies } from "../game/trophies.ts";
+import { signature as trophySignature, watchShelf } from "../game/trophy-shelf.ts";
 import { world } from "../game/world.ts";
 import type { GraphicsSettings } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
@@ -46,7 +47,6 @@ import "./rooms/room-loaders.ts";
 import "./town/room-town.ts";
 import { burstCap } from "../game/world-logic.ts";
 import { lightPipeline, RoomStage } from "./engine/stage3d.ts";
-import { signature as trophySignature, watchShelf } from "./furniture/trophies3d.ts";
 import { easeWalls } from "./rooms/walls.ts";
 import { warmNearShops } from "./rooms/warm.ts";
 import { Signs } from "./town/signs.ts";
@@ -308,7 +308,7 @@ class Renderer3D implements Renderer {
     if (world.room !== "town") {
       // An office's shelf of trophies is asked for while you are there; a new trophy builds the room again.
       const owner = ownerOfOffice(world.room);
-      if (owner !== null) void watchShelf(owner, performance.now(), loadTrophies);
+      if (owner !== null) void watchShelf(owner, Date.now(), loadTrophies);
       return `${world.room}:${mapKey(world.map)}${owner === null ? "" : `:${trophySignature(owner)}`}`;
     }
     return this.townIdentity();
