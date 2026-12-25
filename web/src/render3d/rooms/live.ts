@@ -41,6 +41,20 @@ function watch<T>(paint: (v: T) => void): (v: T) => void {
   };
 }
 
+/** The boards' data is looked at this often (seconds): it changes with the server's events and the minute. */
+const LOOK_EVERY_S = 0.25;
+
+/** `look`, run at most once every `LOOK_EVERY_S` of the frame clock. */
+function nowAndThen(look: () => void): (t: number) => void {
+  let last = Number.NEGATIVE_INFINITY;
+  return (t) => {
+    // The distance either way: a room being warmed is ticked at 0 first.
+    if (Math.abs(t - last) < LOOK_EVERY_S) return;
+    last = t;
+    look();
+  };
+}
+
 const OFFICES_EVERY_MS = 30_000;
 let openOffices: string[] | null = null;
 let officesAt = -Infinity;
@@ -104,7 +118,7 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
   });
   const clocks = inn.by.get("tile:◷")?.[0] as ClocksModel | undefined;
   const paintClocks = watch<ClocksShown>((s) => clocks?.show(s));
-  return () => {
+  const boards = nowAndThen(() => {
     askRegulars();
 
     const { rows, last } = regularsBoard();
@@ -114,6 +128,9 @@ export function liveTavern(inn: TavernRoom): (t: number) => void {
 
     const { hands, lit } = clockFaces();
     paintClocks({ hands, lit });
+  });
+  return (t) => {
+    boards(t);
 
     const playing = hud.get().jukebox;
     inn.jukebox.playing = playing !== null;
@@ -155,8 +172,9 @@ export function liveBasement(b: BasementScene): (t: number) => void {
   const showBoard = watch<Parameters<typeof b.board.show>[0]>((v) => b.board.show(v));
   const showTop = watch<{ tokens: number }[]>((rows) => b.terminals[0].show(rows));
   const showRaid = watch<number | null>((share) => b.terminals[1].show(share));
-  return () => {
+  return nowAndThen(() => {
     setLanParty(isLanParty(skyNow()));
+    // It handles a failed request itself, but not a room drawn with no server connection (the headless checks).
     refreshTournament().catch(() => {});
 
     const tournament = hud.get().tournament;
@@ -210,5 +228,5 @@ export function liveBasement(b: BasementScene): (t: number) => void {
     const raid = hud.get().raid;
     const raidIsUp = raid && !raid.prelaunch && !raid.closed && raid.hp > 0;
     showRaid(raidIsUp ? hpLeft(raid) / raid.hp : null);
-  };
+  });
 }
