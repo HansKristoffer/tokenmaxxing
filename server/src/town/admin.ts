@@ -247,16 +247,21 @@ export async function companies(sql: Sql): Promise<AdminCompany[]> {
  * Deletes an account: its usage, activity, purchases, items, rewards, office, application, trade offers
  * and company seat (the company hands over or closes, as when leaving). Items it dropped go too, except
  * company furniture, which stays the company's.
- * Refused while they have coins on a game that isn't settled, so no pot comes up short. Their `ledger`
- * and `match_players` rows stay: other players' games add up with them, and ids are never reused
- * (`deleted_users`).
+ * Refused while they have coins on a game that isn't settled, so no pot comes up short: a stake or bet
+ * still held, or a poker seat. A roulette bet goes with them, as only the house plays against it. What
+ * stays: their `ledger`, `company_ledger` and `match_players` rows, as other players' games and the
+ * company's wallet add up with them, the `loot` a raid gave, and `fastelavn_king`, the year's key. Ids are
+ * never reused (`deleted_users`).
  */
 export async function deleteUser(sql: Sql, userId: number, now: number): Promise<Changed> {
   const u = await userById(sql, userId);
   const playing = await one(
     sql,
-    `SELECT ref FROM ledger WHERE kind NOT IN ('admin', 'case', 'vendor', 'roulette') AND ref IN (SELECT ref FROM ledger WHERE user_id = ?)
-     GROUP BY ref HAVING SUM(amount) < 0 LIMIT 1`,
+    `SELECT ref FROM ledger WHERE kind IN ('stake', 'bet', 'payout', 'refund', 'winnings')
+       AND ref IN (SELECT ref FROM ledger WHERE user_id = ?)
+     GROUP BY ref HAVING SUM(amount) < 0
+     UNION ALL SELECT 'poker' FROM poker_seats WHERE user_id = ? LIMIT 1`,
+    userId,
     userId,
   );
   if (playing) {
@@ -287,6 +292,13 @@ export async function deleteUser(sql: Sql, userId: number, now: number): Promise
     "retro_scores",
     "prestiges",
     "raid_shots",
+    "trophy_awards",
+    "quest_days",
+    "quest_counts",
+    "case_dry",
+    "halloween_knocks",
+    "sugar_kings",
+    "roulette_bets",
   ])
     await sql.execute(`DELETE FROM ${table} WHERE user_id = ?`, userId);
   await sql.execute("DELETE FROM bio_reports WHERE target = ? OR reporter = ?", userId, userId);
