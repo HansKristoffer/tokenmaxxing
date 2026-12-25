@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentsNow, AgentsReport } from "@tokenmaxxing/core/agents-now.ts";
@@ -13,6 +13,15 @@ let dir: string;
 
 /** Distributes over the union, so each command keeps its own fields. */
 type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
+
+/** A Claude Code turn of 15 tokens. */
+const usageLine = (id: string) =>
+  `${JSON.stringify({
+    type: "assistant",
+    sessionId: "s1",
+    timestamp: new Date().toISOString(),
+    message: { id, model: "claude-haiku-4-5-20251001", usage: { input_tokens: 10, output_tokens: 5 } },
+  })}\n`;
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "tm-helper-"));
@@ -32,19 +41,7 @@ beforeEach(async () => {
   process.env.CAPY_DATA_DIR = join(dir, "capy");
   process.env.CAPY_API_KEY = "";
   await mkdir(join(dir, "claude", "projects", "p"), { recursive: true });
-  await writeFile(
-    join(dir, "claude", "projects", "p", "s1.jsonl"),
-    `${JSON.stringify({
-      type: "assistant",
-      sessionId: "s1",
-      timestamp: new Date().toISOString(),
-      message: {
-        id: "m1",
-        model: "claude-haiku-4-5-20251001",
-        usage: { input_tokens: 10, output_tokens: 5 },
-      },
-    })}\n`,
-  );
+  await writeFile(join(dir, "claude", "projects", "p", "s1.jsonl"), usageLine("m1"));
 });
 
 afterEach(async () => {
@@ -293,7 +290,36 @@ describe("helper", () => {
     await tab.dispose();
   });
 
-  test("a token the server refuses stops the watch, or never starts it", async () => {
+  test("a token refused mid-run stops the watch, and the next account gets the whole history", async () => {
+    const u = await signUp("revoked");
+    const app = as(u.token).player(u.userId);
+    const linked = await client.player
+      .get([String(u.userId)])
+      .redeemLinkCode(await app.mintLinkCode(), "box", "linux");
+    const watch = fakeWatch();
+    const { helper, send } = harness(undefined, watch);
+    try {
+      await send(init(linked.token));
+      await helper.tick();
+      expect(watch.on).toBe(true);
+      expect(existsSync(join(dir, "state.v2.json"))).toBe(true);
+
+      await app.revokeDevice(linked.deviceId);
+      // New usage goes to `player`, which checks the token itself (other actors cache it for a minute).
+      await appendFile(join(dir, "claude", "projects", "p", "s1.jsonl"), usageLine("m2"));
+      await helper.tick();
+      expect(watch.on).toBe(false);
+      expect(helper.state.phase).toBe("onboarding");
+
+      await send({ cmd: "signUp", name: `again${Date.now().toString(36)}` });
+      await helper.tick();
+      expect(helper.state.today?.tokens).toBe(30);
+    } finally {
+      helper.stop();
+    }
+  });
+
+  test("a token the server refuses never starts the watch", async () => {
     const watch = fakeWatch();
     const { helper, send } = harness(undefined, watch);
     await send(init("999999.not-a-real-token-at-all-aaaaaaaaaaaaaaaaa"));

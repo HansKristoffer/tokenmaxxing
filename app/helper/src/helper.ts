@@ -264,12 +264,14 @@ export class Helper {
   }
 
   /** Forgets the account and the sync offsets: the next account starts from a clean slate. */
-  private signOut(): void {
+  private async signOut(): Promise<void> {
     this.stop();
     this.token = null;
     this.syncState = emptyState();
-    void rm(this.opts.statePath, { force: true });
     Object.assign(this.state, { phase: "onboarding", today: null, battle: null, github: null, capy: null });
+    this.opts.write({ event: "token", token: null });
+    this.emit();
+    await rm(this.opts.statePath, { force: true });
   }
 
   /** Parse new local events and send them; one run at a time. */
@@ -290,8 +292,9 @@ export class Helper {
         this.state.github = r.state.github?.problem ?? null;
         this.state.capy = await capyOnThisComputer();
       } catch (err) {
-        // Offsets up to the last acked batch are already saved; the next run picks up there.
-        this.syncState = await loadState(this.opts.statePath);
+        // Offsets up to the last acked batch are already saved; the next run picks up there. Not after a
+        // rejected token: `signOut` cleared them for the next account.
+        if (this.token) this.syncState = await loadState(this.opts.statePath);
         this.log(`sync failed: ${String(err)}`);
       } finally {
         this.syncing = null;
@@ -310,11 +313,7 @@ export class Helper {
       return await fn();
     } catch (err) {
       const e = err instanceof ApiError ? err : apiError(err);
-      if (e.message === "unauthorized" && this.token) {
-        this.signOut();
-        this.opts.write({ event: "token", token: null });
-        this.emit();
-      }
+      if (e.message === "unauthorized" && this.token) await this.signOut();
       throw e;
     }
   }
