@@ -142,8 +142,12 @@ async function shutdown(signal: NodeJS.Signals, code = 0) {
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
-// This same program, as `main.ts` (compiled.ts). From source, Bun needs its file named.
-const main = [process.execPath, ...(Bun.isStandaloneExecutable ? [] : [Bun.main]), "main"];
+// This same program, as `main.ts` (compiled.ts). From source, Bun needs that file named.
+const main = [
+  process.execPath,
+  ...(Bun.isStandaloneExecutable ? [] : [`${import.meta.dir}/compiled.ts`]),
+  "main",
+];
 for (let attempt = 1; !stopping && engineUp; attempt++) {
   const at = performance.now();
   server = Bun.spawn(main, { stdio: ["ignore", "inherit", "inherit"] });

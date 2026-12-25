@@ -1,4 +1,4 @@
-import { afterEach, expect, mock, test } from "bun:test";
+import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
 import { readJson } from "../src/feeds.ts";
 import { fetchStars } from "../src/github-stars.ts";
@@ -30,6 +30,23 @@ test("a read is what parse makes of it, or null when it can't be had", async () 
     stubFetch(() => reply, ok);
     expect(await readJson("https://feed.test", double, 1_000)).toBeNull();
   }
+});
+
+test("a feed that breaks is logged once, with why, and once more when it works again", async () => {
+  const warned = spyOn(console, "warn").mockImplementation(() => {});
+  const logged = spyOn(console, "log").mockImplementation(() => {});
+  const read = () => readJson("https://logged.test/v1?key=secret", double, 1_000);
+  stubFetch(() => new Error("offline"));
+  await read();
+  await read();
+  expect(warned.mock.calls).toEqual([["[feeds] logged.test/v1: offline, keeping what we had"]]);
+  stubFetch(() => 21);
+  await read();
+  await read();
+  expect(logged.mock.calls).toEqual([["[feeds] logged.test/v1 answers again"]]);
+  process.env.FEEDS = "off";
+  await read();
+  expect(warned).toHaveBeenCalledTimes(1);
 });
 
 const prevLaunches: Launch[] = [
