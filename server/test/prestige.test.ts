@@ -68,7 +68,7 @@ describe("taking prestige", () => {
     expect((await prestigeView(sql, 1)).rank).toBe(1);
   });
 
-  test("the next prestige needs the run's level 50, and no track is left past the last", async () => {
+  test("the next prestige needs the run's level 50", async () => {
     await setLifetime(1, 50 * BILLION);
     await takeNextPrestige(sql, 1, NOW);
     await setLifetime(1, 99.9 * BILLION);

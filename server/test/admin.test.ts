@@ -23,12 +23,14 @@ describe("the admin page", () => {
       client.town
         .getOrCreate(["main"], { params: { admin: "wrong-token-wrong-token-wrong-token" } })
         .adminUsers(),
-    ).rejects.toThrow();
-    await expect(u.town.adminUsers()).rejects.toThrow();
-    await expect(u.town.adminSetCoins(u.userId, 1_000_000)).rejects.toThrow();
-    await expect(client.town.getOrCreate(["main"]).adminOverview()).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(u.town.adminUsers()).rejects.toMatchObject({ code: "forbidden" });
+    await expect(u.town.adminSetCoins(u.userId, 1_000_000)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(client.town.getOrCreate(["main"]).adminOverview()).rejects.toMatchObject({
+      code: "forbidden",
+    });
     // …and it's no player: player actions still want a player.
-    await expect(admin().me()).rejects.toThrow();
+    await expect(admin().me()).rejects.toMatchObject({ code: "unauthorized" });
   });
 
   // One event: 100M input tokens and 50 output, worth 39 coins (`coinsForTokens`).

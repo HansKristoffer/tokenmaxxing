@@ -39,41 +39,25 @@ describe("the shops", () => {
     await c.conn.dispose();
   });
 
-  test("Nissens bod sells the Julemarked case inside the market, and nowhere else outside Natmarked", async () => {
+  test("the Christmas market's case and goods are refused outside it", async () => {
     const u = await rich("jule", 1000);
     await admin().adminStrictShops(u.userId);
     await expect(u.town.openCases("julemarked", 1)).rejects.toMatchObject({ code: "not_in_shop" });
-    // The gate takes you in only while the market is open (J-dag to 26 December).
-    if (!julemarkedOn(Date.now())) return;
-    const c = await connect(u.token);
-    const gate = MAPS.town.find(JULE_GATE_DOOR)[1]!;
-    const steps = await walkToDoor(c, u.userId, gate);
-    expect(steps.at(-1)).toMatchObject({ room: "julemarked" });
-    await eventually(() => expect(c.events.snapshots.at(-1)!.room).toBe("julemarked"));
-    const opened = await u.town.openCases("julemarked", 1);
-    expect(opened.wallet.balance).toBe(900);
-    // The market sells only its own case: the Night Market's is opened at Natmarked.
-    await expect(u.town.openCases("night-market", 1)).rejects.toMatchObject({ code: "not_in_shop" });
-    await c.conn.dispose();
-  });
-
-  test("the market's three coin stalls sell their goods inside the market only", async () => {
-    const u = await rich("stall", 1000);
-    await admin().adminStrictShops(u.userId);
-    // Outside the market (the Night Market, the clothes shop and Møbelhuset all refuse these).
     for (const id of ["held.900", "hat.900", "pet.901", "furn.Ѫ"])
       await expect(u.town.buy(id)).rejects.toMatchObject({ code: "not_in_shop" });
-    // The gate takes you in only while the market is open (J-dag to 26 December).
-    if (!julemarkedOn(Date.now())) return;
+  });
+
+  // The gate takes you in only while the market is open (J-dag to 26 December). What the market sells, and for
+  // how much, is checked all year in julemarked-sales.test.ts.
+  test.skipIf(!julemarkedOn(Date.now()))("the gate leads into the market, where its goods sell", async () => {
+    const u = await rich("stall", 1000);
+    await admin().adminStrictShops(u.userId);
     const c = await connect(u.token);
-    await walkToDoor(c, u.userId, MAPS.town.find(JULE_GATE_DOOR)[1]!);
+    const steps = await walkToDoor(c, u.userId, MAPS.town.find(JULE_GATE_DOOR)[1]!);
+    expect(steps.at(-1)).toMatchObject({ room: "julemarked" });
     await eventually(() => expect(c.events.snapshots.at(-1)!.room).toBe("julemarked"));
-    expect((await u.town.buy("held.900")).balance).toBe(970);
-    expect((await u.town.buy("furn.Ѫ")).balance).toBe(850);
-    expect((await u.town.buy("pet.901")).balance).toBe(610);
-    // Nothing the case gives, and nothing the other shops sell, is on a stall.
-    await expect(u.town.buy("hat.800")).rejects.toMatchObject({ code: "not_for_sale" });
-    await expect(u.town.buy("hat.1")).rejects.toMatchObject({ code: "not_in_shop" });
+    expect((await u.town.openCases("julemarked", 1)).wallet.balance).toBe(900);
+    expect((await u.town.buy("held.900")).balance).toBe(870);
     await c.conn.dispose();
   });
 

@@ -107,9 +107,9 @@ describe("the shooter", () => {
   test("not without a player in town, nor for somebody who isn't signed in", async () => {
     const u = await signUp("fghost");
     await expect(as(u.token).arena.enter([], {})).rejects.toThrow("in town");
-    await expect(as(u.token).arena.drop(u.userId)).rejects.toThrow();
-    await expect(as(u.token).world.fpsLeave(u.userId, null)).rejects.toThrow();
-    await expect(as(u.token).town.fpsKit(u.userId)).rejects.toThrow();
+    await expect(as(u.token).arena.drop(u.userId)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(as(u.token).world.fpsLeave(u.userId, null)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(as(u.token).town.fpsKit(u.userId)).rejects.toMatchObject({ code: "forbidden" });
   });
 
   test("guns are bought once at Arsenalet, there or at its hatch, and are yours in the next fight", async () => {
@@ -263,11 +263,11 @@ describe("the shooter", () => {
 
   test("what the raid says and what a breakout pays are the arena's alone to ask", async () => {
     const u = await signUp("kz");
-    await expect(as(u.token).town.fpsRaid()).rejects.toThrow();
+    await expect(as(u.token).town.fpsRaid()).rejects.toMatchObject({ code: "forbidden" });
     await expect(
       as(u.token).town.fpsFought([{ id: u.userId, damage: 1e6 }], [u.userId], "2026-12-22"),
-    ).rejects.toThrow();
-    await expect(as(u.token).world.fpsBreakout(null)).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(as(u.token).world.fpsBreakout(null)).rejects.toMatchObject({ code: "forbidden" });
   });
   test("somebody alone gets bots to play against, who are not on the board and go when they do", async () => {
     const a = await gunner("fb");

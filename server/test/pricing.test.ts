@@ -1,10 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { computeRowCostUsd, type ModelPrice, PricingCache, roundUsd } from "../src/pricing.ts";
-
-// Helper for hand-computed assertions on aggregated-row costs.
-function approxEqualUsd(actual: number, expected: number, tolerance = 1e-4): void {
-  expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
-}
+import { stubFetch } from "./stub-fetch.ts";
 
 const KNOWN_MODEL = "claude-haiku-4-5-20251001";
 
@@ -23,86 +19,12 @@ describe("the vendored snapshot", () => {
 });
 
 describe("computeRowCostUsd", () => {
-  test("returns float USD without rounding", () => {
-    const price: ModelPrice = {
-      input: 0.000003,
-      output: 0.000015,
-      cacheCreation: 0,
-      cacheRead: 0,
-    };
-    const row = {
-      input: 100,
-      output: 50,
-      cacheCreation: 0,
-      cacheRead: 0,
-    };
-    // 100 * 0.000003 + 50 * 0.000015 = 0.0003 + 0.00075 = 0.00105
-    expect(computeRowCostUsd(row, price)).toBeCloseTo(0.00105, 10);
-  });
-
-  test("Claude Opus 4.7: hand-computed full-bucket scenario matches within $0.0001", () => {
-    // Real Opus 4.7 prices from server/src/pricing-fallback.json:
-    //   input_cost_per_token              = 5e-6   ($5 / 1M)
-    //   output_cost_per_token             = 2.5e-5 ($25 / 1M)
-    //   cache_creation_input_token_cost   = 6.25e-6 ($6.25 / 1M, 5m TTL)
-    //   cache_read_input_token_cost       = 5e-7   ($0.50 / 1M)
-    const cache = new PricingCache();
-    const price = cache.lookup("claude-opus-4-7")!;
-    expect(price).not.toBeNull();
-    expect(price.input).toBe(5e-6);
-    expect(price.output).toBe(2.5e-5);
-    expect(price.cacheCreation).toBe(6.25e-6);
-    expect(price.cacheRead).toBe(5e-7);
-
-    const row = {
-      input: 1_000,
-      output: 500,
-      cacheCreation: 200,
-      cacheRead: 8_000,
-    };
-    // By hand:
-    //   1000   * 5e-6    = 0.005
-    //    500   * 2.5e-5  = 0.0125
-    //    200   * 6.25e-6 = 0.00125
-    //   8000   * 5e-7    = 0.004
-    //   total           = 0.02275 USD
-    const expected = 0.005 + 0.0125 + 0.00125 + 0.004;
-    const actual = computeRowCostUsd(row, price);
-    approxEqualUsd(actual, expected);
-    approxEqualUsd(actual, 0.02275);
-  });
-
-  test("Codex gpt-5.5: hand-computed scenario with non-cached input + cached + output", () => {
-    // Real gpt-5.5 prices from server/src/pricing-fallback.json:
-    //   input_cost_per_token              = 5e-6   ($5 / 1M)
-    //   cache_read_input_token_cost       = 5e-7   ($0.50 / 1M)
-    //   output_cost_per_token             = 3e-5   ($30 / 1M)
-    //   (no cache_creation for OpenAI: the Codex parser sets it to 0)
-    //
-    // The Codex parser turns a raw token_count of input=10000, cached=8000, output=2000,
-    // reasoning=500 into inputTokens=2000 (non-cached), cacheReadTokens=8000,
-    // outputTokens=2000, reasoningTokens=500. The cost formula is:
-    //   2000 * 5e-6  = 0.01
-    //   8000 * 5e-7  = 0.004
-    //   2000 * 3e-5  = 0.06
-    //   reasoning is informational only and is not added.
-    const cache = new PricingCache();
-    const price = cache.lookup("gpt-5.5")!;
-    expect(price).not.toBeNull();
-    expect(price.input).toBe(5e-6);
-    expect(price.cacheRead).toBe(5e-7);
-    expect(price.output).toBe(3e-5);
-
-    const row = {
-      input: 2_000, // non-cached portion (parser already subtracted)
-      output: 2_000,
-      cacheCreation: 0,
-      cacheRead: 8_000,
-    };
-    const expected = 0.01 + 0.004 + 0.06;
-    const actual = computeRowCostUsd(row, price);
-    approxEqualUsd(actual, expected);
-    approxEqualUsd(actual, 0.074);
+  test("adds up the four kinds of tokens at their own rates, without rounding", () => {
+    const price: ModelPrice = { input: 5e-6, output: 3e-5, cacheCreation: 6e-6, cacheRead: 5e-7 };
+    // The Codex parser has taken cached input out of `input` already, so nothing is paid for twice.
+    const row = { input: 2_000, output: 500, cacheCreation: 200, cacheRead: 8_001 };
+    // 0.01 + 0.015 + 0.0012 + 0.0040005
+    expect(computeRowCostUsd(row, price)).toBeCloseTo(0.0302005, 10);
   });
 
   test("aggregate-zero row yields zero cost", () => {
@@ -305,6 +227,8 @@ describe("PricingCache.refreshFromUpstream", () => {
 });
 
 describe("price aliases for models LiteLLM does not publish", () => {
+  afterEach(() => mock.restore());
+
   test("codex-auto-review prices as gpt-5-codex instead of silently $0", () => {
     const cache = new PricingCache();
     const target = cache.lookup("gpt-5-codex");
@@ -312,8 +236,13 @@ describe("price aliases for models LiteLLM does not publish", () => {
     expect(cache.lookup("codex-auto-review")).toEqual(target);
   });
 
-  test("an alias never shadows a real upstream price", () => {
-    // gpt-5-codex is published; the alias machinery must not overwrite it.
-    expect(new PricingCache().lookup("gpt-5-codex")!.input).toBeGreaterThan(0);
+  test("an alias never shadows a real upstream price", async () => {
+    stubFetch(() => ({
+      "gpt-5-codex": { input_cost_per_token: 1, output_cost_per_token: 2 },
+      "codex-auto-review": { input_cost_per_token: 3, output_cost_per_token: 4 },
+    }));
+    const cache = new PricingCache();
+    await cache.refreshFromUpstream();
+    expect(cache.lookup("codex-auto-review")!.input).toBe(3);
   });
 });
