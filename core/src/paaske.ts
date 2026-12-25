@@ -11,6 +11,7 @@
  */
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { GameMap } from "./maps.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 /**
  * Gudrun the egg farmer: on the lawn west of the square, off the road (x = 0) and clear of every path. Facing the
@@ -60,7 +61,7 @@ export const PAASKE_FARMER: FestiveNpc = {
     "I have hidden eight painted eggs in the grass round town. Walk over one to pick it up. There are eight new ones every morning.",
     "Find all eight in a day and a little chick will follow you around for the rest of Easter. It's just for you, but it's a good chick.",
     "The closer we get to Easter Sunday, the more the town blooms: flowers, bunting, lambs and bunnies on the lawns. Come back tomorrow.",
-    "Bunny ears, a chick hat and a crown of påskeliljer are in the Clothes shop until a couple of days after Easter. Hens don't wear them, but you can.",
+    `Bunny ears, a chick hat and a crown of påskeliljer are at ${SHOPS.clothes.name} until a couple of days after Easter. Hens don't wear them, but you can.`,
   ],
 };
 

@@ -7,6 +7,7 @@
  * `web/src/render3d/town/befrielsen3d.ts` (3D); the 2D game's part is `web/src/game/befrielsen.ts`.
  */
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 /**
  * The memorial: a low wall with the stele and a candle tray, on the paving in the square's west half (tiles, w x h).
@@ -70,7 +71,7 @@ const HENNING_LINES: string[] = [
   "On the 5th, the British soldiers came, and Denmark was free. We fly the Dannebrog and are quiet and glad in the same breath. No fireworks tonight: only light.",
   "You can light a candle yourself: stand at the stone and press E. Up to four of yours will burn on the tray with the town's.",
   "Walk round after dark and look at the windows. Every house has one. That is how we say Lys i vinduet: a light in the window.",
-  "The Clothes shop has a flat cap like mine and a little window candle for your hat, round now and a few days after. Wear one tonight and you will look like you belong.",
+  `${SHOPS.clothes.name} has a flat cap like mine and a little window candle for your hat, round now and a few days after. Wear one tonight and you will look like you belong.`,
 ];
 
 /** The storyteller: an old resistance man, at the memorial. `FESTIVE.befrielsen.npc`. */

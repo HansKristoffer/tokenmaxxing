@@ -8,6 +8,7 @@
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { GameMap } from "./maps.ts";
 import { worldWall } from "./range.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 export interface Spot {
   x: number;
@@ -197,7 +198,7 @@ export const AGUSTUSAN_NPC: FestiveNpc = {
     "Makan kerupuk: the cracker on a string, hands behind your back. Face the string, press E to bite, and keep biting. Too slow and it swings away from you. Six bites and the medal is yours.",
     "Balap karung is the sack race. Press E at the start flag on the left of the square, then run the lane to the finish flag. In the old days we did it in a real rice sack! The medals are yours to keep this year.",
     "Panjat pinang started under the Dutch, you know: they greased the poles for fun and watched us climb for the prizes. Now we do it for ourselves, and the prize at the top is for everyone to share.",
-    "Tarik tambang, the tug of war, is next year: the rope is still at the kampung. But the music, the flags, the red and white headband from the Clothes shop, and a peci for the proud: all here until the evening of the 17th.",
+    `Tarik tambang, the tug of war, is next year: the rope is still at the kampung. But the music, the flags, the red and white headband from ${SHOPS.clothes.name}, and a peci for the proud: all here until the evening of the 17th.`,
     "Merdeka! Hand on heart: that is how we say it. One more thing, nak: take a medal home. It is not the pole we are celebrating. It is that we climbed it together.",
   ],
 };

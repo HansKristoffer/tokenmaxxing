@@ -9,6 +9,7 @@
  */
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
 import { FESTIVE_DOORS, frontOf, type GameMap, stepOf } from "./maps.ts";
+import { SHOPS } from "./shoprooms.ts";
 import type { Front } from "./town-plan.ts";
 
 /** The tree, on the square's paving south of the fountain: it blocks its own tile. */
@@ -225,7 +226,7 @@ export const CHRISTMAS_NPC: FestiveNpc = {
     "The hearts are woven paper, red and white. Every Danish child makes them in December and every Danish child's are crooked. That is the tradition.",
     "The lights between the lamps get brighter every day. The wreaths on the doors are up since the first morning. Look at my cousins on the doorsteps, they are keeping watch.",
     "Under the tree: the gift pile. One more box a day. Press E on it and see what the Tavern left. Do not shake it.",
-    "Julekalender at your desk, one door a day up to the 24th. Julefrokost in the Tavern on Fridays and Saturdays. And the Clothes shop sells a Santa hat, antlers and a gløgg mug until the 26th.",
+    `Julekalender at your desk, one door a day up to the 24th. Julefrokost in the Tavern on Fridays and Saturdays. And ${SHOPS.clothes.name} sells a Santa hat, antlers and a gløgg mug until the 26th.`,
     "And that Julehue on your head, if you have one? Good hat. Honest hat. A Santa hat is for people who deliver, a nisse hat is for people who WATCH.",
   ],
 };

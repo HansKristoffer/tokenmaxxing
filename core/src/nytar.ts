@@ -9,6 +9,7 @@
 import type { Festive, FestiveMusic, FestiveNpc } from "./festive.ts";
 import type { Fireworks } from "./fireworks.ts";
 import { pad2, worldWall } from "./range.ts";
+import { SHOPS } from "./shoprooms.ts";
 import { copenhagenToMs } from "./sky.ts";
 import type { Facing } from "./world.ts";
 
@@ -80,7 +81,7 @@ export const NYTAR_NPC: FestiveNpc = {
     "Tradition number two, and I take no responsibility: smash old plates against your friends' doors. A heap of shards on your step means you are well liked. Mine are untouched. Rude.",
     "In Copenhagen they all stand under the Rådhus clock and wait for its bells. Here we have mine. Watch the sign over it: it counts down to the new year.",
     "At midnight the big show starts: ten minutes of rockets over the square, the same for everyone. Hop for the new year, and the others who hop near you get confetti too.",
-    "Skål! The Clothes shop has party hats for the night: a Nytårshat, a Midnight top hat and a Kransekage hat. They're on sale until a couple of days into January.",
+    `Skål! ${SHOPS.clothes.name} has party hats for the night: a Nytårshat, a Midnight top hat and a Kransekage hat. They're on sale until a couple of days into January.`,
     "Nytårsdag, tomorrow, is for sleeping in. Come back next 31 December. The clock will be here. So will I.",
   ],
 };
