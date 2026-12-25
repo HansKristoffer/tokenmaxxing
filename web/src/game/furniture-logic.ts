@@ -22,8 +22,8 @@ export function ghostFits(
 
 /** What one step of furnishing did, with what is needed to take it back. */
 type Undoable =
-  /** Took a piece off the floor: undo puts it down on the same tile (`co`: from the storeroom). */
-  | { kind: "take"; room: RoomId; id: number; item: string; x: number; y: number; co?: number }
+  /** Took a piece off the floor: undo puts it down on the same tile, turned as it was (`co`: from the storeroom). */
+  | { kind: "take"; room: RoomId; id: number; item: string; x: number; y: number; rot: Rot; co?: number }
   /** Moved or turned a piece from `(x, y)`, turned as `rot` says: undo puts it back so. */
   | { kind: "move"; room: RoomId; id: number; x: number; y: number; rot: Rot }
   /** Put a piece down (`id`): undo takes it back. */

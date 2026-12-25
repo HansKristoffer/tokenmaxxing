@@ -136,7 +136,15 @@ export function startPlace(item: string, company = false): boolean {
   } else if (ownerOfOffice(world.room) !== world.selfId) {
     ghost.pending = item;
     hud.set({ panel: null, dialog: "Taking you to your Office to put it down." });
-    send(conn.visit(world.selfId));
+    const visit = conn.visit(world.selfId);
+    send(visit);
+    // Not let in: or the piece would come out by itself the next time you walk in.
+    const giveUp = () => {
+      ghost.pending = null;
+    };
+    void visit.then((r) => {
+      if (!r || "notice" in r) giveUp();
+    }, giveUp);
     return true;
   }
   const [dx, dy] = DIRS[me.facing];
@@ -223,6 +231,7 @@ export function recordTake(d: Drop): void {
     item: d.item,
     x: d.x,
     y: d.y,
+    rot: rotOf(d.rot),
     ...(d.co !== undefined && { co: d.co }),
   });
 }
@@ -243,7 +252,7 @@ async function undo(): Promise<void> {
     if (step.kind === "move") r = await conn.move(step.id, step.x, step.y, step.rot);
     else if (step.kind === "place") r = await conn.putBack(step.id);
     else {
-      const at = { x: step.x, y: step.y };
+      const at = { x: step.x, y: step.y, rot: step.rot };
       r = step.co === undefined ? await town.drop(step.item, at) : await town.placePiece(step.item, at);
     }
     if (step.kind === "take" && r?.drop) undoStack.remap(step.id, r.drop.id);

@@ -9,6 +9,7 @@ import {
   setDrops,
 } from "@tokenmaxxing/core/world.ts";
 import { ghostFits, UNDO_DEPTH, UndoStack } from "../src/game/furniture-logic.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 const ROOM = "hq:1";
 const base = baseMap(ROOM);
@@ -158,4 +159,11 @@ test("a piece turned a quarter lies down its column: the tiles it needs, covers 
   // A piece lying down its column takes its tiles from the others.
   expect(fits([d], `furn.${bonsai.ch}`, null, { x, y: y + 1 })).toBe(false);
   expect(fits([d], `furn.${bonsai.ch}`, null, { x: x + 1, y: y + 1 })).toBe(true);
+});
+
+test("a piece taken off the floor remembers how it was turned", async () => {
+  installHeadlessGlobals();
+  const { recordTake, undoStack } = await import("../src/game/furniture.ts");
+  recordTake({ id: 7, item: "furn.p", room: ROOM, x: 2, y: 3, by: 1, at: 0, co: 1, rot: 1 });
+  expect(undoStack.pop()).toMatchObject({ kind: "take", id: 7, x: 2, y: 3, rot: 1 });
 });
