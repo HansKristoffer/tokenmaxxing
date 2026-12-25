@@ -26,6 +26,7 @@ import {
   type Avatar as GameAvatar,
   gamesOf,
   gameTag,
+  serverNow,
   stepping,
   WARP_MS,
   world,
@@ -822,7 +823,7 @@ export class Entities {
       r.bubble.style.opacity =
         said.left < BUBBLE_FADE_MS ? String(Math.max(0, said.left / BUBBLE_FADE_MS)) : "1";
     } else r.bubble.style.display = "none";
-    show(r.pills.polse, hasPolse(info.polseUntil, Date.now()) ? "🌭" : null);
+    show(r.pills.polse, hasPolse(info.polseUntil, serverNow()) ? "🌭" : null);
     show(r.pills.battle, this.fights.has(info.id) ? "⚔️ Aura battle" : null);
     show(r.pills.game, gameTag(info.id));
     show(r.pills.work, a.state === "working" ? `💻 ×${Math.max(1, info.liveAgents)}` : null);

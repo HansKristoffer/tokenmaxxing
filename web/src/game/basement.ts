@@ -64,7 +64,7 @@ export function drawBasement(f: Frame): void {
   const lan = isLanParty(skyNow());
   const ink = lan ? "#ff7be0" : "#7be0ff";
   const area = glass();
-  void refreshTournament();
+  void refreshTournament().catch(() => {});
   const board = hud.get().tournament;
   const running = board?.current?.status === "running" && board.current.bracket ? board.current : null;
   if (area && running) screenBracket(f, area, running, ink);

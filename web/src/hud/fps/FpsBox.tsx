@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { callBreakout, callRoyale, enter, watch } from "../../fps/session.ts";
 import { useFps } from "../../fps/store.ts";
+import { serverNow } from "../../game/world.ts";
 import { hasWebGL2 } from "../../settings/detect.ts";
 import { graphics } from "../../settings/graphics.ts";
 import { hud, useHud } from "../../store.ts";
@@ -58,7 +59,6 @@ export function FpsBox() {
 /** The Battle Royale: call one, join the one that is coming, or hear how the one that is on is going. */
 function RoyaleRow({ canPlay }: { canPlay: boolean }) {
   const royale = useHud((s) => s.royale);
-  const skew = useHud((s) => s.clockSkew);
   const entering = useFps((s) => s.entering);
   if (!royale)
     return canPlay ? (
@@ -69,7 +69,7 @@ function RoyaleRow({ canPlay }: { canPlay: boolean }) {
   if (royale.phase === "over") return <p className="small">👑 {royale.by} won the Battle Royale</p>;
   if (royale.phase === "on")
     return <p className="small">👑 Battle Royale: {royale.alive} left. In from the next round.</p>;
-  const s = Math.max(0, Math.ceil((royale.startsAt - (Date.now() - skew)) / 1000));
+  const s = Math.max(0, Math.ceil((royale.startsAt - serverNow()) / 1000));
   return (
     <>
       <p className="small">
@@ -88,7 +88,6 @@ function RoyaleRow({ canPlay }: { canPlay: boolean }) {
 function BreakoutRow({ canPlay }: { canPlay: boolean }) {
   const breakout = useHud((s) => s.breakout);
   const boss = useHud((s) => s.raid?.boss);
-  const skew = useHud((s) => s.clockSkew);
   const entering = useFps((s) => s.entering);
   if (!breakout)
     return canPlay && boss ? (
@@ -109,7 +108,7 @@ function BreakoutRow({ canPlay }: { canPlay: boolean }) {
         {emoji} {won ? `The town drove ${name} back` : `${name} went home`}
       </p>
     );
-  const s = Math.max(0, Math.ceil((startsAt - (Date.now() - skew)) / 1000));
+  const s = Math.max(0, Math.ceil((startsAt - serverNow()) / 1000));
   return (
     <>
       <p className="small">

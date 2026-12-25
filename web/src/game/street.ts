@@ -43,15 +43,9 @@ import { hud } from "../store.ts";
 import { camera } from "./camera.ts";
 import type { Frame } from "./frame.ts";
 import { burst, FONT, nearPill, pill } from "./labels.ts";
-import { clockPin } from "./sky.ts";
-import { world } from "./world.ts";
-import { polseSign, snailSign } from "./world-logic.ts";
-
-/** How far the dev clock (`?clock=`) is from the real one. */
-const offset = clockPin === null ? 0 : (clockPin - clockMinutes(Date.now())) * 60_000;
-
-/** Now, on the street's clock: the real one, unless `?clock=` moved it. */
-const streetNow = (): number => Date.now() + offset;
+import { townNow } from "./sky.ts";
+import { serverNow, world } from "./world.ts";
+import { crossed, polseSign, snailSign } from "./world-logic.ts";
 
 /** Whether the pølsevogn is open, asked once a minute: it opens and shuts on the minute. */
 let cartAt = { minute: Number.NaN, open: false };
@@ -116,7 +110,7 @@ export function drawStreet({ g, items, labels, toScreen, now, dpr }: Frame): voi
     lastMinute = null;
     return;
   }
-  const at = streetNow();
+  const at = townNow();
   const m = clockMinutes(at);
   const map = world.map;
 
@@ -162,8 +156,7 @@ export function drawStreet({ g, items, labels, toScreen, now, dpr }: Frame): voi
   const text = snailSign(snail.phase);
   labels.push(() => woodSign(g, nx, ny, text, dpr, snail.phase === "deployed"));
   // The build finishing while you watch: a toast, and confetti over the snail.
-  const finishedNow = lastMinute !== null && lastMinute < SNAIL.arrives && m >= SNAIL.arrives;
-  if (finishedNow) {
+  if (crossed(lastMinute, m, SNAIL.arrives)) {
     finishedAt = now;
     hud.set({
       notice: { text: "🐌 Build succeeded. The snail has deployed to production.", at: Date.now() },
@@ -235,7 +228,7 @@ export function polseTag(
   y: number,
   now: number,
 ): number {
-  if (!hasPolse(info.polseUntil, Date.now())) return y;
+  if (!hasPolse(info.polseUntil, serverNow())) return y;
   const icon = sausageIcon();
   const s = camera.scale;
   const bob = Math.round(Math.sin(now / 250)) * s * 0.5;
@@ -264,7 +257,7 @@ export function streetInteract(
   send: (r: Promise<StepResult>) => void,
 ): boolean {
   if (world.room !== "town") return false;
-  const at = streetNow();
+  const at = townNow();
   if (facesCart(me.x, me.y, me.facing)) {
     send(conn.eat(me.facing));
     return true;

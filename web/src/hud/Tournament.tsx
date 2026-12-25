@@ -20,9 +20,10 @@ const gameLabel = (g: GameId) => `${GAMES[g]?.emoji ?? ""} ${GAMES[g]?.name ?? g
 export function Tournament() {
   const board = useHud((s) => s.tournament);
   // Fresh on open, and while it's open (a bracket moves when matches end, or a countdown runs out).
-  useLoad(() => refreshTournament(true), [], 8000);
+  const { error } = useLoad(() => refreshTournament(true), [], 8000);
   const title = "🏆 Tournament board";
-  if (!board) return <Modal title={title}>Reading the board…</Modal>;
+  if (!board)
+    return <Modal title={title}>{error ? <p className="error">{error}</p> : "Reading the board…"}</Modal>;
   const t = board.current;
   return (
     <Modal title={title} wide>
@@ -47,7 +48,7 @@ function Open() {
   const { error, busy, run } = useRun();
   const done = run(async () => {
     await town.tournamentOpen(game, size);
-    await refreshTournament(true);
+    await refreshTournament(true).catch(() => {});
   });
   return (
     <>
@@ -80,7 +81,7 @@ function Live({ t }: { t: TournamentView }) {
   const join = (j: boolean) =>
     run(async () => {
       await town.tournamentJoin(j);
-      await refreshTournament(true);
+      await refreshTournament(true).catch(() => {});
     });
   return (
     <>

@@ -12,7 +12,8 @@ import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { gameHits } from "./games.ts";
 import { bubble, sign } from "./labels.ts";
-import { self, serverNow, world } from "./world.ts";
+import { perMinute } from "./sky.ts";
+import { callOf, serverNow, world } from "./world.ts";
 import { CART_SIGN_AWAY, CART_SIGN_HERE } from "./world-logic.ts";
 
 /** Where the merchant stands: by the cart's back wheel, on the edge of the square. */
@@ -40,19 +41,13 @@ export const merchantAt = (x: number, y: number): boolean =>
   world.room === "town" && (underCart(x, y) || (x === MERCHANT.x && y === MERCHANT.y));
 
 /** The cart as it is this minute (it comes and goes, and changes its goods, on the hour): null while away. */
-let shown: { minute: number; cart: HTMLCanvasElement | null } = { minute: Number.NaN, cart: null };
-function cartNow(at: number): HTMLCanvasElement | null {
-  const minute = Math.floor(at / 60_000);
-  if (minute !== shown.minute)
-    shown = { minute, cart: cartOpen(at) ? cartSprite(lineup(raidWeekAt(at))) : null };
-  return shown.cart;
-}
+const cartNow = perMinute((at) => (cartOpen(at) ? cartSprite(lineup(raidWeekAt(at))) : null), serverNow);
 
 export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): void {
   if (world.room !== "town") return;
   const left = CART_SPOT.x * TILE;
   const bottom = (CART_SPOT.y + CART_H) * TILE;
-  const cart = cartNow(serverNow());
+  const cart = cartNow();
   if (!cart) {
     const post = signpost();
     const px = (CART_SPOT.x + 1) * TILE;
@@ -96,14 +91,13 @@ export function drawMerchant({ g, items, labels, toScreen, now, dpr }: Frame): v
   const [x0, y0] = toScreen(left, top);
   const [x1, y1] = toScreen(left + CART_PX.w, bottom);
   const [mx1, my1] = toScreen(mx + TILE, my + TILE);
-  const me = self();
-  const near = me && Math.abs(me.x - MERCHANT.x) + Math.abs(me.y - MERCHANT.y) <= 4;
+  const call = callOf(MERCHANT, CALLS, now);
   labels.push(() => {
     const y = cy - 4 * dpr;
     const { w, h } = sign(g, cx, y, CART_SIGN_HERE, dpr, true);
     gameHits.push({ x: cx - w / 2, y: y - h, w, h, open: openCart });
     gameHits.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0, open: openCart });
     gameHits.push({ x: 2 * hx - mx1, y: hy, w: 2 * (mx1 - hx), h: my1 - hy, open: openCart });
-    if (near) bubble(g, hx, hy - 2 * dpr, CALLS[Math.floor(now / 6000) % CALLS.length]!, dpr, 1000);
+    if (call) bubble(g, hx, hy - 2 * dpr, call, dpr, 1000);
   });
 }

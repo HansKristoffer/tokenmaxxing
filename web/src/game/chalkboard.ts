@@ -5,6 +5,7 @@ import { C } from "../art/palette.ts";
 import { bake, cached, hash } from "../art/pixels.ts";
 import type { Frame } from "./frame.ts";
 import { bubble } from "./labels.ts";
+import { perMinute } from "./sky.ts";
 import { self, world } from "./world.ts";
 
 /**
@@ -76,13 +77,7 @@ export function chalkboardText(): string {
 }
 
 /** Today in Copenhagen and its special, read once a minute (the day turns on one). */
-let today = { minute: Number.NaN, day: 0, special: "" };
-function todayNow() {
-  const at = new Date();
-  const minute = Math.floor(at.getTime() / 60_000);
-  if (minute !== today.minute) today = { minute, day: worldDayNumber(at.getTime()), special: specialOn(at) };
-  return today;
-}
+const todayNow = perMinute((at) => ({ day: worldDayNumber(at), special: specialOn(new Date(at)) }), Date.now);
 
 /** Queues the boards on the map, and the special over any you're standing by. */
 export function drawChalkboards({ g, items, labels, toScreen, now, dpr }: Frame): void {

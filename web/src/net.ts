@@ -144,6 +144,16 @@ function signedOut(): void {
   hud.set({ status: "signedOut" });
 }
 
+/**
+ * ponytail: the client retries on its own, but can stall after a long outage (a deploy); a reload after 20 s always
+ * gets back in. Replace with a proper backoff if it annoys anyone.
+ */
+function reloadIfStuck(): void {
+  setTimeout(() => {
+    if (hud.get().status === "offline") location.reload();
+  }, 20_000);
+}
+
 export function connect(token: string): void {
   session = token;
   town = client.town.getOrCreate(["main"], { params: { token } }).connect();
@@ -222,7 +232,7 @@ export function connect(token: string): void {
   conn.on("notice", (n: Notice) => {
     hud.set({ notice: { ...n, at: Date.now() } });
     toastNotice(n);
-    if (n.open === "tournament") void refreshTournament(true);
+    if (n.open === "tournament") void refreshTournament(true).catch(() => {});
     // A sale of mine: the notice is the toast, so the sale is only recorded.
     if (n.open === "market") void refreshMarket(false).catch(() => {});
     void refreshMe();
@@ -261,11 +271,7 @@ export function connect(token: string): void {
     stopJukebox();
     stopRoomMusic();
     if (hud.get().status === "ready") hud.set({ status: "offline" });
-    // ponytail: the client retries on its own, but can stall after a long outage (a deploy);
-    // a reload after 20 s always gets back in. Replace with a proper backoff if it annoys anyone.
-    setTimeout(() => {
-      if (hud.get().status === "offline") location.reload();
-    }, 20_000);
+    reloadIfStuck();
   });
   // Other people's syncs move the board too; nothing announces those, so poll. Not in a hidden tab:
   // it catches up when it shows again.
@@ -286,13 +292,20 @@ export function connect(token: string): void {
   // Every (re)connect: join the world again and take a fresh snapshot.
   conn.onOpen(async () => {
     try {
-      loadSnapshot(await conn.join());
+      const asked = Date.now();
+      loadSnapshot(await conn.join(), asked);
       hud.set({ status: "ready" });
-      await Promise.all([refreshMe(), refreshStats(), refreshTournament(true)]);
+      void refreshTournament(true).catch(() => {});
+      await Promise.all([refreshMe(), refreshStats()]);
       // Sales while I was away.
       void refreshMarket().catch(() => {});
     } catch (err) {
-      if (isUnauthorized(err)) signedOut();
+      if (isUnauthorized(err)) return signedOut();
+      console.warn("Joining the town failed:", err);
+      // Not in at all: say so, and try again. In, with something of mine unread: the next poll reads it.
+      if (hud.get().status === "ready") return;
+      hud.set({ status: "offline" });
+      reloadIfStuck();
     }
   });
 }
@@ -401,8 +414,8 @@ export async function marketCancel(listing: Listing): Promise<void> {
 
 /** Today's quests and the week's. Asking also deals today's the first time, so a day's quests always exist. */
 export async function refreshQuests(): Promise<void> {
-  const questBoard = await town.questBoard().catch(() => null);
-  if (questBoard) hud.set((s) => ({ questBoard: same(s.questBoard, questBoard) }));
+  const questBoard = await town.questBoard();
+  hud.set((s) => ({ questBoard: same(s.questBoard, questBoard) }));
 }
 
 let tournamentAt = 0;
@@ -410,8 +423,8 @@ let tournamentAt = 0;
 export async function refreshTournament(force = false): Promise<void> {
   if (!force && Date.now() - tournamentAt < 15_000) return;
   tournamentAt = Date.now();
-  const tournament = await town.tournament().catch(() => null);
-  if (tournament) hud.set((s) => ({ tournament: same(s.tournament, tournament) }));
+  const tournament = await town.tournament();
+  hud.set((s) => ({ tournament: same(s.tournament, tournament) }));
 }
 
 let statsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -432,7 +445,7 @@ async function refreshStats(force = false): Promise<void> {
     raid: same(s.raid, raid),
   }));
   gateTimer(raid);
-  void refreshQuests();
+  void refreshQuests().catch(() => {});
 }
 
 let gateAt = 0;

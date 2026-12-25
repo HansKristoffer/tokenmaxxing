@@ -3242,6 +3242,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     ...(SEASON_PIN === null ? {} : { seasonDay: SEASON_PIN }),
     ...(THEME_PIN === null ? {} : { festivePin: THEME_PIN }),
     raiders: room === "dungeon" ? raiders(s, Date.now()) : null,
+    now: Date.now(),
   };
 }
 
