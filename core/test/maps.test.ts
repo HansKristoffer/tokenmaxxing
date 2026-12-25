@@ -23,6 +23,7 @@ import { COMPANY_FURNITURE, hqMap } from "../src/office.ts";
 import { POSTERS } from "../src/posters.ts";
 import {
   displayTab,
+  SHOP_DISPLAY_CHAR,
   SHOP_DOOR_CHAR,
   SHOP_IDS,
   SHOP_ROOM,
@@ -42,6 +43,7 @@ import {
   route,
   setDrops,
 } from "../src/world.ts";
+import { reachable, reachableBeside } from "./support.ts";
 
 /** Every tile of `map` whose legend entry says `key`: its portals (doors and stairs), or its seats. */
 const tilesWith = (map: GameMap, key: "portal" | "seat") =>
@@ -50,35 +52,6 @@ const tilesWith = (map: GameMap, key: "portal" | "seat") =>
       LEGEND[ch]?.[key] ? [{ ch, x: rx + map.x0, y: ry + map.y0 }] : [],
     ),
   );
-
-const AROUND = [
-  [0, 1],
-  [0, -1],
-  [1, 0],
-  [-1, 0],
-] as const;
-
-/** Tiles you can walk onto or stand next to (to sit, read or open a door) from (x, y). */
-function reachable(map: GameMap, x: number, y: number): Set<string> {
-  const seen = new Set([`${x},${y}`]);
-  const queue = [[x, y] as [number, number]];
-  while (queue.length) {
-    const [cx, cy] = queue.shift()!;
-    for (const [dx, dy] of AROUND) {
-      const nx = cx + dx;
-      const ny = cy + dy;
-      const key = `${nx},${ny}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (map.walkable(nx, ny)) queue.push([nx, ny]);
-    }
-  }
-  return seen;
-}
-
-/** Whether a tile the walk reached lies beside (x, y), so someone can stand there and face it. */
-const reachableBeside = (map: GameMap, seen: Set<string>, x: number, y: number) =>
-  AROUND.some(([dx, dy]) => seen.has(`${x + dx},${y + dy}`) && map.walkable(x + dx, y + dy));
 
 describe("maps", () => {
   for (const map of Object.values(MAPS)) {
@@ -347,6 +320,11 @@ describe("the shops", () => {
     for (const ch of [...SHOP_IDS.map((id) => SHOP_DOOR_CHAR[id]), "D"])
       for (const door of town.find(ch)) expect(seen.has(door.join(","))).toBe(true);
     expect(town.find("D")).toHaveLength(plots.length);
+  });
+
+  test("every shop has a door and a display tile of its own", () => {
+    for (const table of [SHOP_DOOR_CHAR, SHOP_DISPLAY_CHAR])
+      expect(new Set(SHOP_IDS.map((id) => table[id])).size).toBe(SHOP_IDS.length);
   });
 
   for (const [i, town] of towns.entries()) {

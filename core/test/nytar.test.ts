@@ -15,6 +15,7 @@ import {
   toMidnight,
 } from "../src/nytar.ts";
 import { copenhagenToMs } from "../src/sky.ts";
+import { reachable } from "./support.ts";
 
 const cph = (at: string) => copenhagenToMs(at)!;
 
@@ -90,21 +91,11 @@ describe("the watchman and the things he stands among", () => {
     // The merchant's cart, when it is in town, parks under them.
     for (let x = CART_SPOT.x; x < CART_SPOT.x + CART_W; x++)
       for (let y = CART_SPOT.y; y < CART_SPOT.y + CART_H; y++) blocked.add(`${x},${y}`);
-    const seen = new Set<string>(["9,11"]);
-    const queue: [number, number][] = [[9, 11]];
-    const dirs = [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ] as const;
-    for (const [x, y] of queue)
-      for (const [dx, dy] of dirs) {
-        const k = `${x + dx},${y + dy}`;
-        if (seen.has(k) || blocked.has(k) || !map.walkable(x + dx, y + dy)) continue;
-        seen.add(k);
-        queue.push([x + dx, y + dy]);
-      }
+    const seen = reachable(map, 9, 11, blocked);
+    const canStand = (x: number, y: number) => {
+      const key = `${x},${y}`;
+      return seen.has(key) && map.walkable(x, y) && !blocked.has(key);
+    };
     for (const [x, y] of [
       [2, 7],
       [18, 7],
@@ -113,10 +104,10 @@ describe("the watchman and the things he stands among", () => {
       [19, 11],
       [20, 9],
     ] as const)
-      expect(seen.has(`${x},${y}`)).toBe(true);
+      expect(canStand(x, y)).toBe(true);
     // A free tile below each of them to stand on and talk (or press E), and row 11 stays one open street.
-    for (const t of NYTAR_BLOCKS) expect(seen.has(`${t.x},${t.y + 1}`)).toBe(true);
-    for (let x = 6; x <= 19; x++) expect(seen.has(`${x},11`)).toBe(true);
+    for (const t of NYTAR_BLOCKS) expect(canStand(t.x, t.y + 1)).toBe(true);
+    for (let x = 6; x <= 19; x++) expect(canStand(x, 11)).toBe(true);
   });
 });
 

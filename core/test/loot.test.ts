@@ -121,6 +121,7 @@ test("weeks before LOOT_ODDS_FROM keep the old odds, so raising them hands out n
     raiders: Array.from({ length: 300 }, (_, i) => i + 1),
   };
   const old = killDrops(before, kill, 1);
+  expect(old.length).toBeGreaterThan(0);
   for (const d of old)
     expect(lootRoll(before, 2, d.userId, d.item)).toBeLessThan(OLD_ODDS[lootById(d.item)!.rarity]);
 });
@@ -134,8 +135,14 @@ test("a kill's drops: only its raiders roll, each item on its own, from that bos
   expect(new Set(all.map((d) => d.item))).toEqual(new Set(lootOf("context-window").map((l) => l.id)));
   // Real odds: exactly the rolls that came in under them.
   const raiders = Array.from({ length: 500 }, (_, i) => i + 1);
-  const real = killDrops("2026-10-19", { ...kill, raiders }, 1);
-  for (const d of real) expect(lootRoll("2026-10-19", 2, d.userId, d.item)).toBeLessThan(d.odds);
+  const week = "2026-10-19";
+  const real = killDrops(week, { ...kill, raiders }, 1);
+  const under = raiders.flatMap((userId) =>
+    lootOf("context-window")
+      .filter((l) => lootRoll(week, 2, userId, l.id) < lootOdds(l.rarity, 1, 1, week))
+      .map((l) => [userId, l.id]),
+  );
+  expect(real.map((d) => [d.userId, d.item])).toEqual(under);
   // Several for one person can happen: rolls are independent.
   expect(real.length).toBeGreaterThan(0);
 });

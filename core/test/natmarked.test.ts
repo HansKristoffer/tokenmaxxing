@@ -27,9 +27,7 @@ describe("Natmarked, the case shop, is registered like every other shop", () => 
     expect(GREETINGS.natmarked.length).toBeGreaterThan(0);
   });
 
-  test("its door and display tiles are its own, in the legend, and in the town once", () => {
-    for (const table of [SHOP_DOOR_CHAR, SHOP_DISPLAY_CHAR])
-      expect(new Set(SHOP_IDS.map((id) => table[id])).size).toBe(SHOP_IDS.length);
+  test("its door and display tiles are in the legend, and in the town once", () => {
     expect(LEGEND[SHOP_DOOR_CHAR.natmarked]!.portal).toBe(true);
     expect(LEGEND[SHOP_DISPLAY_CHAR.natmarked]!.shop).toBe("natmarked");
     expect(townMap([]).find(SHOP_DOOR_CHAR.natmarked)).toHaveLength(1);

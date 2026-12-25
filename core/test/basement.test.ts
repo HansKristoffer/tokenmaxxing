@@ -53,6 +53,13 @@ describe("the basement", () => {
   });
 });
 
+test("the basement counts as the Tavern, the town doesn't", () => {
+  expect(isTavernRoom("inn")).toBe(true);
+  expect(isTavernRoom("basement")).toBe(true);
+  expect(isTavernRoom("town")).toBe(false);
+  expect(isTavernRoom("office:3")).toBe(false);
+});
+
 describe("the LAN party", () => {
   test("Friday and Saturday evenings in Copenhagen, and only then", () => {
     // 2026-10-23 is a Friday (CEST, UTC+2).

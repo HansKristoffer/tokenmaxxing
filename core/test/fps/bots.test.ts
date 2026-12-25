@@ -3,7 +3,7 @@ import { BOTS, isBot } from "../../src/bots.ts";
 import { Arena, FULL_HP, type Outcome, PAUSE_MS, ROUND_KILLS } from "../../src/fps/arena.ts";
 import { isClear, RADIUS } from "../../src/fps/body.ts";
 import { BOTS_A_SIDE, BOTS_A_SIDE_ROYALE, Bots, botId } from "../../src/fps/bots.ts";
-import { BREAKOUT_LOBBY_MS, BREAKOUT_MS, BREAKOUT_PAUSE_MS, bossHp } from "../../src/fps/breakout.ts";
+import { BREAKOUT_LOBBY_MS, BREAKOUT_PAUSE_MS, bossHp } from "../../src/fps/breakout.ts";
 import { gateOf } from "../../src/fps/breakout-sim.ts";
 import { CAST } from "../../src/fps/cast.ts";
 import { loadoutOf } from "../../src/fps/guns.ts";
@@ -121,7 +121,9 @@ describe("making up the numbers", () => {
     run(BREAKOUT_LOBBY_MS + 100);
     expect(arena.breakout).toMatchObject({ phase: "on", hp: bossHp("rate-limit", 1) });
     let seen = 0;
-    run(BREAKOUT_MS, () => (seen += theBots().length));
+    // Half a minute of it, not all of BREAKOUT_MS: every tick costs.
+    arena.breakout!.endsAt = now() + 30_000;
+    run(30_000, () => (seen += theBots().length));
     expect(seen).toBe(0);
     run(BREAKOUT_PAUSE_MS + 8000);
     expect(arena.breakout).toBeNull();

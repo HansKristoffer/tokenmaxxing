@@ -356,7 +356,11 @@ describe("a breakout", () => {
     const r = room(1);
     r.open();
     r.inside().hit(1, 7e6, 1, "m4", r.now());
-    const out = r.run(BREAKOUT_MS);
+    // Its last half minute, not all of BREAKOUT_MS: every tick costs.
+    const { startsAt, endsAt } = r.arena.breakout!;
+    expect(endsAt - startsAt).toBe(BREAKOUT_MS);
+    r.arena.breakout!.endsAt = r.now() + 30_000;
+    const out = r.run(30_000 + EMERGE_MS);
     expect(r.arena.breakout).toMatchObject({ phase: "over", won: false });
     expect(out.every((o) => o.felled === null)).toBe(true);
     expect(out.map((o) => o.fought).filter(Boolean)).toEqual([[{ id: 1, damage: 7e6 }]]);
