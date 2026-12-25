@@ -5,6 +5,7 @@ import {
   MAX_BETS,
   MAX_SPIN,
   PAYS,
+  ROULETTE_HISTORY,
   type RouletteState,
   SPIN_MS,
   SPOTS,
@@ -21,7 +22,6 @@ import { Modal, useTicker } from "./ui.tsx";
 type Table = RouletteState & { at: number };
 
 const CHIPS = [5, 10, 25, 50, 100];
-const HISTORY = 12;
 const DOCK_HISTORY = 5;
 const STEP = 360 / WHEEL.length;
 /** Three rows of the grid, top to bottom: 3, 6, 9... then 2, 5... then 1, 4... (columns c3, c2, c1). */
@@ -508,7 +508,7 @@ export function RouletteWatch() {
           <p className="rl-status" role="status">
             {status}
           </p>
-          <History table={table} count={HISTORY} />
+          <History table={table} count={ROULETTE_HISTORY} />
         </div>
         <div className="rl-right">
           {landed && last && phase !== "spinning" ? (

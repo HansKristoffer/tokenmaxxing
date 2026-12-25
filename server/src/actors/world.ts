@@ -109,6 +109,7 @@ import {
   colorOf,
   nextPhase,
   RESULT_MS,
+  ROULETTE_HISTORY,
   type RouletteOutcome,
   type RoulettePhase,
   type RouletteSeat,
@@ -1306,6 +1307,7 @@ export const world = actor({
       touch(c, p, Date.now());
       const r = c.vars.roulette;
       if (r.seats.some((s) => s.userId === p.id)) return { notice: "You're at the table already." };
+      if (pokerSeated(c, p.id)) return { notice: "🃏 Leave the poker table first." };
       const spots = rouletteSpots();
       const spot = spots.findIndex((_, i) => !rouletteTaken(c, p, i));
       toNetCafe(c, p);
@@ -1332,7 +1334,8 @@ export const world = actor({
       if (!c.vars.rouletteActs.take(String(p.id), Date.now())) return { notice: "Easy. One move at a time." };
       if (r.phase !== "betting" || r.busy || Date.now() >= r.phaseEndsAt)
         return { notice: "Bets are closed." };
-      if (r.betting.has(p.id)) return { notice: "One moment." };
+      // A refund on its way would take back what they put down now.
+      if (r.betting.has(p.id) || r.refunds.some((f) => f.userId === p.id)) return { notice: "One moment." };
       const round = r.round;
       r.betting.add(p.id);
       try {
@@ -1340,10 +1343,7 @@ export const world = actor({
         if (r.players.get(p.id) === me && r.round === round) {
           me.bets = out.bets;
           sendRoulette(c);
-        } else
-          await main(c.client())
-            .town.rouletteRefund(p.id, round)
-            .catch((err) => console.warn(`[roulette] refund: ${String(err)}`));
+        } else r.refunds.push({ userId: p.id, round });
         return null;
       } catch (err) {
         const code = (err as { code?: unknown }).code;
@@ -1849,6 +1849,9 @@ export const world = actor({
       const p = v.state.players[userId];
       if (!p) return ids;
       sendToRoom(ctx, p.room, "moves", writeMoves({ room: p.room, join: [], m: [], leave: [userId] }));
+      rouletteLeave(ctx, userId);
+      // Before the player goes: it's their room that finds a tab in the index.
+      for (const [id, tab] of [...v.tabs]) if (tab.userId === userId) removeTab(v, id);
       unindexPlayer(v, p);
       delete v.state.players[userId];
       v.kept.markDirty("players", userId);
@@ -1863,6 +1866,7 @@ export const world = actor({
         v.tosses,
         v.fishing,
         v.fishingStarts,
+        v.joinedRoom,
         v.whacks,
         v.knocks,
       ])
@@ -3900,9 +3904,16 @@ interface RouletteMem {
   betting: Set<number>;
   /** The pocket that landed, added to the history when the result starts. */
   pending: number | null;
-  /** Stakes to hand back (a player left during betting), sent to the town by the beat. */
+  /** Stakes to hand back (a player left during betting): the beat asks the town until it has done it. */
   refunds: { userId: number; round: number }[];
+  /** The refunds are being asked for. */
+  refunding: boolean;
+  /** Not before: after a failed refund, when to try again. */
+  refundAt: number;
 }
+
+/** How long the table waits after a failed roll or refund before it tries again. */
+const ROULETTE_RETRY_MS = 2000;
 
 const newRoulette = (): RouletteMem => ({
   seats: [],
@@ -3918,6 +3929,8 @@ const newRoulette = (): RouletteMem => ({
   betting: new Set(),
   pending: null,
   refunds: [],
+  refunding: false,
+  refundAt: 0,
 });
 
 /** The table as it is sent; someone outside the net cafe is told a new one (`newRoulette`): idle and empty. */
@@ -3954,13 +3967,26 @@ function rouletteLeave(c: Sender & { vars: Vars }, userId: number): void {
   sendRoulette(c);
 }
 
-/** Each tick: moves the table to its next phase (see `nextPhase`). */
+/** Asks the town for the refunds owed; one that fails stays owed. Twice is safe: the first takes the bet's row. */
+async function rouletteRefunds(c: Ctx): Promise<void> {
+  const r = c.vars.roulette;
+  r.refunding = true;
+  for (const f of [...r.refunds]) {
+    try {
+      await main(c.client()).town.rouletteRefund(f.userId, f.round);
+      r.refunds.splice(r.refunds.indexOf(f), 1);
+    } catch (err) {
+      console.warn(`[roulette] refund: ${String(err)}`);
+      r.refundAt = Date.now() + ROULETTE_RETRY_MS;
+    }
+  }
+  r.refunding = false;
+}
+
+/** Each tick: refunds what's owed, and moves the table to its next phase (see `nextPhase`). */
 function rouletteBeat(c: Ctx, now: number): void {
   const r = c.vars.roulette;
-  for (const f of r.refunds.splice(0))
-    main(c.client())
-      .town.rouletteRefund(f.userId, f.round)
-      .catch((err) => console.warn(`[roulette] refund: ${String(err)}`));
+  if (r.refunds.length > 0 && !r.refunding && now >= r.refundAt) void rouletteRefunds(c);
   if (r.busy || now < r.retryAt) return;
   const seated = [...r.players.values()];
   const next = nextPhase({
@@ -3995,12 +4021,12 @@ function rouletteBeat(c: Ctx, now: number): void {
       .catch((err) => {
         console.warn(`[roulette] resolve: ${String(err)}`);
         r.busy = false;
-        r.retryAt = Date.now() + 2000;
+        r.retryAt = Date.now() + ROULETTE_RETRY_MS;
       });
     return;
   }
   if (next === "result" && r.pending !== null) {
-    r.history = [r.pending, ...r.history].slice(0, 12);
+    r.history = [r.pending, ...r.history].slice(0, ROULETTE_HISTORY);
     r.pending = null;
   }
   r.phase = next;
@@ -4059,7 +4085,7 @@ function rouletteSeat(c: Sender & { vars: Vars }, p: WorldPlayer, spot: number):
   const r = c.vars.roulette;
   // Above the table they look down at it, below it up.
   const table = rouletteTable();
-  Object.assign(p, { x, y, facing: table && y < table.y ? "down" : "up" });
+  Object.assign(p, { x, y, state: "idle", facing: table && y < table.y ? "down" : "up" });
   if (stopDance(p)) sendInfo(c, p, info(p, true));
   c.vars.dirty.add(p.id);
   r.seats.push({ spot, userId: p.id, name: p.name });

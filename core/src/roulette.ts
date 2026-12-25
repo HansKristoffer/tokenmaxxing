@@ -182,12 +182,15 @@ export interface RoulettePlayer {
   ready: boolean;
 }
 
+/** How many pockets back the table shows. */
+export const ROULETTE_HISTORY = 12;
+
 /** What the world sends everyone in the net cafe (the `roulette` event). */
 export interface RouletteState {
   seats: RouletteSeat[];
   /** The last landed spin; during `spinning` it is the one landing now (hide its pocket until the wheel stops). */
   last: RouletteSpin | null;
-  /** The last 12 pockets, newest first (the spinning one is added when the result starts). */
+  /** The last `ROULETTE_HISTORY` pockets, newest first (the spinning one is added when the result starts). */
   history: number[];
   phase: RoulettePhase;
   round: number;
