@@ -33,7 +33,7 @@ const TYPES: Record<AgentType["id"], AgentType> = {
 };
 
 /** Thresholds, in the order the rules are tried. */
-export const AGENT_RULES = {
+const AGENT_RULES = {
   minDays: 5,
   minHours: 5,
   swarmParallel: 2.5,

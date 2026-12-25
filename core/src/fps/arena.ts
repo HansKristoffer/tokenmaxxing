@@ -72,7 +72,7 @@ export const SHIELD_MS = 1800;
 export const ARRIVING_MS = 20_000;
 /** Out of a fight this long, health comes back, so much a second. */
 export const HEAL_AFTER_MS = 6000;
-export const HEAL_PER_S = 14;
+const HEAL_PER_S = 14;
 /** A round goes to the first side with this many kills, or whoever leads when the time is up. */
 export const ROUND_KILLS = 40;
 export const ROUND_MS = 8 * 60_000;

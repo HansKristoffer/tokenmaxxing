@@ -52,7 +52,7 @@ export const calendarOn = (ms: number): boolean => doorOn(ms) !== null;
 // MARK: Julefrokost
 
 /** Friday and Saturday evenings in December up to Christmas, from this hour to midnight. */
-export const JULEFROKOST = { from: 18, until: 24 } as const;
+const JULEFROKOST = { from: 18, until: 24 } as const;
 
 /** What the tap serves at a julefrokost: one dish an evening, by the date. */
 export const JULEFROKOST_MENU = [

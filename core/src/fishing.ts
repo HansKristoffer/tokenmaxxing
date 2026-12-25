@@ -293,7 +293,7 @@ export const MISSED_LINES: readonly string[] = [
 // MARK: Medals
 
 /** A species' medal by how many you've caught: bronze from the first, silver at 10, gold at 50. */
-export const MEDALS = [
+const MEDALS = [
   { at: 1, medal: "bronze" },
   { at: 10, medal: "silver" },
   { at: 50, medal: "gold" },

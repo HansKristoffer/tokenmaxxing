@@ -21,7 +21,7 @@ export type Clock = (typeof CLOCKS)[number];
 const SF = CLOCKS[0];
 
 /** SF's working hours (minutes since midnight there), Monday to Friday: when launches tend to land. */
-export const LAUNCH_WINDOW = { from: 9 * 60, to: 17 * 60 } as const;
+const LAUNCH_WINDOW = { from: 9 * 60, to: 17 * 60 } as const;
 
 /** A city's wall clock at an instant; `weekday` 0 is Sunday, `offset` is minutes ahead of UTC. */
 export interface CityTime {

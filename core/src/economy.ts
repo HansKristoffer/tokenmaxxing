@@ -10,7 +10,7 @@ import { MILESTONES } from "./milestones.ts";
 // MARK: Levels
 
 /** A level pays this plus its number: level 5 pays 7. */
-export const LEVEL_COINS_BASE = 2;
+const LEVEL_COINS_BASE = 2;
 
 /**
  * Every level up to `level` pays once, except the milestone levels (`MILESTONES`), which already pay
@@ -104,11 +104,11 @@ export const trophyCoins = (ids: readonly string[]): number =>
 // MARK: The streak multiplier
 
 /** Each day in a row adds this to the next day's multiplier. */
-export const STREAK_STEP = 0.5;
+const STREAK_STEP = 0.5;
 /** The multiplier tops out here. */
-export const STREAK_MAX = 3;
+const STREAK_MAX = 3;
 /** The steps a streak can hold: the first active day is ×1, the fifth ×3. */
-export const STREAK_STEPS = (STREAK_MAX - 1) / STREAK_STEP;
+const STREAK_STEPS = (STREAK_MAX - 1) / STREAK_STEP;
 
 /**
  * The first world day the multiplier pays. Days before it keep their plain coins, so no balance moves at

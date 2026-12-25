@@ -186,7 +186,7 @@ export const blocksTile = (x: number, y: number): boolean =>
 // MARK: What Knud says and what the gifts say
 
 /** The lines under the tree, one a day (a gift a player opens): flavour, no reward. */
-export const GIFT_LINES: readonly string[] = [
+const GIFT_LINES: readonly string[] = [
   "A card from the Tokenhavn Bryggeri: 'Happy holidays, drink responsibly, deploy on Monday.'",
   "A rubber duck. Again. It has a tiny Santa hat.",
   "Socks. Wool, red, size 'whatever the cache hit rate is'.",

@@ -69,7 +69,7 @@ export const CATALOG: readonly CatalogEntry[] = [
   })),
 ];
 
-export const entryOf = (id: string): CatalogEntry | undefined => CATALOG.find((e) => e.id === id);
+const entryOf = (id: string): CatalogEntry | undefined => CATALOG.find((e) => e.id === id);
 
 /** What the server knows of someone: compact, the client has the words. */
 export interface CollectionState {
