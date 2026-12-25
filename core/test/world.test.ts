@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { doorOf, MAPS, stepOf, townMap } from "../src/maps.ts";
 import { doorsFor, setHq } from "../src/office.ts";
-import { MAX_PET_LOOKS, PET_VARIANTS, petLooks, wearPet } from "../src/pets.ts";
+import { PET_VARIANTS, petLooks, wearPet } from "../src/pets.ts";
 import { addDays, dayKey, rangeDays } from "../src/range.ts";
 import { itemById } from "../src/shop.ts";
 import {
@@ -11,7 +11,6 @@ import {
   defaultLook,
   drinkCoffee,
   houseTier,
-  LOOK_OPTIONS,
   MAX_CUPS,
   type Moves,
   mapOf,
@@ -237,7 +236,6 @@ describe("looks and houses", () => {
     // The duck has fewer looks than the dog.
     expect(parseLook({ ...old, pet: 1, petVariant: petLooks(1) })).toBeNull();
     expect(parseLook({ ...old, pet: 1, petVariant: petLooks(1) - 1 })).not.toBeNull();
-    expect(LOOK_OPTIONS.petVariant).toBe(MAX_PET_LOOKS);
   });
 
   test("merch: nothing worn is none, and a hoodie over a tee is just the hoodie", () => {

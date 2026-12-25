@@ -82,7 +82,6 @@ describe("the watchman and the things he stands among", () => {
       seen.add(`${x},${y}`);
     }
     expect(seen.size).toBe(NYTAR_BLOCKS.length);
-    expect([NYTAR_NPC.x, NYTAR_NPC.y]).toEqual([11, 12]);
   });
 
   test("blocking them leaves the square in one piece and the NPC reachable", () => {

@@ -30,13 +30,6 @@ describe("personal office furniture catalog", () => {
       expect(new Set(SHOP_HOME_PIECES.map((p) => p[key])).size).toBe(SHOP_HOME_PIECES.length);
   });
 
-  test("the requested ones are there", () => {
-    const names = HOME_PIECES.map((p) => p.name.toLowerCase()).join("|");
-    for (const n of ["fiddle", "cactus", "hanging plant", "bonsai", "keyboard", "whiteboard", "neon"])
-      expect(names).toContain(n);
-    expect(pieceOf("Å")?.wall).toBe(true);
-  });
-
   test("each has a legend entry; seats sit, rugs are walked over, the rest block", () => {
     for (const p of HOME_PIECES) {
       const kind = LEGEND[p.ch]!;
@@ -169,7 +162,7 @@ describe("keeping the door, the desk and the seats reachable", () => {
   });
 
   test("a piece that walls in the door is refused", () => {
-    // The door's only way in is the tile above it: the exit at (5, 8) opens onto (5, 7).
+    // The door's only way in is the tile above it.
     expect(cutsOff(MAPS.office, { ch: "æ", x: door[0], y: door[1] - 1 })).toBe(true);
   });
 

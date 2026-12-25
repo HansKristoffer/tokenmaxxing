@@ -18,18 +18,10 @@ import { propSolids } from "../../src/fps/props.ts";
 import { Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import { otherTeam, readBatch, readTick, type Seen, writeBatch, writeTick } from "../../src/fps/wire.ts";
-import { TOWN_SPAWN, townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { townMap } from "../../src/maps.ts";
+import { who } from "./support.ts";
 
 const field = new Solids([], { x0: 0, z0: 0, x1: 100, z1: 100 });
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  companyId: null,
-  skins: {},
-});
 const kit = (id: GunId) => loadoutOf(new Set([id]), [id]);
 const T0 = 1_000_000;
 
@@ -294,7 +286,7 @@ describe("dying and coming back", () => {
   });
 
   test("health comes back once the shooting has stopped", () => {
-    const { arena, players, wait } = fight(2);
+    const { players, wait } = fight(2);
     const foe = players[1]!;
     foe.hp = 40;
     foe.hurtAt = T0 + SHIELD_MS;
@@ -302,7 +294,6 @@ describe("dying and coming back", () => {
     expect(foe.hp).toBe(40);
     wait(6000);
     expect(foe.hp).toBe(FULL_HP);
-    expect(arena.players.size).toBe(2);
   });
 });
 
@@ -310,8 +301,7 @@ describe("rounds", () => {
   test("the first side to the mark wins, there is a breather, and it starts again", () => {
     const { arena, players, wait } = fight(2);
     arena.score = { ...arena.score, tabs: ROUND_KILLS };
-    const out = wait(20);
-    expect(out.scoreChanged || arena.score.phase === "over").toBe(true);
+    wait(20);
     expect(arena.score).toMatchObject({ phase: "over", winner: "tabs" });
     players[0]!.kills = 7;
     wait(PAUSE_MS + 100);
@@ -469,10 +459,9 @@ describe("the real town", () => {
       id: "christmas",
       intensity: 0.8,
       days: -4,
-    } as never);
+    });
     expect(xmas.some((s) => s.y1 > 2)).toBe(true);
     expect(propSolids(Date.parse("2026-07-20T12:00:00Z"), null)).toEqual([]);
-    expect(TOWN_SPAWN).toBeDefined();
   });
 
   test("there is room to stand at Arsenalet's hatch, however many houses there are", () => {

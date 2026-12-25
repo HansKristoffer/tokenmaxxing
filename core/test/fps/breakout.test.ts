@@ -34,7 +34,7 @@ import { type Solid, Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import { readTick, type Tick, writeTick } from "../../src/fps/wire.ts";
 import { townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { seeded, who } from "./support.ts";
 
 const ground = { x0: 0, z0: 0, x1: 60, z1: 60 };
 const field = new Solids([], ground);
@@ -46,22 +46,7 @@ const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
 ]);
 const GATE = { x: 30, z: 20 };
 const guns = loadoutOf(new Set(), []);
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  companyId: null,
-  skins: {},
-});
 const standing = (boss: string, share = 0): RaidStanding => ({ boss, name: boss, emoji: "⏳", share });
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-};
 const at = (id: number, x: number, z: number, more: Partial<FoeTarget> = {}): FoeTarget => ({
   id,
   x,

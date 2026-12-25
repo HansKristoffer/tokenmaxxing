@@ -58,7 +58,6 @@ test("badges show the highest tier met, and nothing below the first", () => {
 
 test("existing thresholds are unchanged: the long ladders only add tiers on top", () => {
   expect(thresholds("streak").slice(0, 3)).toEqual([7, 30, 100]);
-  // 3B replaces 1B as the first tier; the tiers a player already holds past it keep their number.
   expect(thresholds("bigday")).toEqual([3e9, 5e9, 10e9, 20e9, 50e9, 100e9]);
   expect(thresholds("podium").slice(0, 3)).toEqual([1, 10, 50]);
   expect(thresholds("octopus")).toEqual([5, 10, 20, 100, 300, 1000]);

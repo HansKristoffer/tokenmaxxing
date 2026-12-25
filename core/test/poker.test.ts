@@ -5,6 +5,7 @@ import {
   act,
   BIG_BLIND,
   type Card,
+  cardFace,
   describe as describeHand,
   evaluate,
   FIRST_HAND_MS,
@@ -150,7 +151,14 @@ describe("the deck", () => {
     expect(randomInt(1)).toBe(0);
   });
 
-  test("card names", () => {});
+  test("a card's face: its suit, its rank with the ten spelled out, and red for diamonds and hearts", () => {
+    expect(["2c", "Td", "Kh", "As"].map((s) => cardFace(c(s)))).toEqual([
+      { rank: "2", suit: "♣", red: false },
+      { rank: "10", suit: "♦", red: true },
+      { rank: "K", suit: "♥", red: true },
+      { rank: "A", suit: "♠", red: false },
+    ]);
+  });
 });
 
 /** A table with players in `seats` (seat → stack) all paid up, and the clock at 0. */
@@ -416,7 +424,7 @@ describe("raising", () => {
     expect(legal(t, 2)!.minTo).toBe(20);
     expect(() => raise(t, 2, 501)).toThrow("only have");
     play(t, 2, "call");
-    // The dealer is back to act against the 70.
+    // The dealer is back to act against the 14.
     expect(t.toAct).toBe(0);
     expect(legal(t, 0)).toMatchObject({ toCall: 6, canRaise: true });
   });
@@ -751,9 +759,7 @@ describe("the poker table in the net cafe", () => {
     }
   });
 
-  test("the Tavern no longer has the table", () => {
-    expect(MAPS.inn.find("♠")).toHaveLength(0);
-    expect(MAPS.inn.find("♣")).toHaveLength(0);
+  test("a map without the table has none", () => {
     expect(pokerTable(MAPS.inn)).toBeNull();
   });
 

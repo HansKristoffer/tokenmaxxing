@@ -69,8 +69,7 @@ test("a busy day leads with the biggest burner, filled in", () => {
   for (const h of front) expect(`${h.title} ${h.deck}`).not.toMatch(/[{}]/);
 });
 
-test("the same day reads the same; another day can read differently", () => {
-  expect(headlines(BUSY)).toEqual(headlines(BUSY));
+test("another day can read differently", () => {
   const fronts = new Set(dates("10", 10, 10).map((day) => JSON.stringify(headlines({ ...BUSY, day }))));
   expect(fronts.size).toBeGreaterThan(1);
 });

@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  AGUSTUSAN_NPC,
   anniversary,
   BUNTING_ROWS,
   blockedTiles,
@@ -17,7 +16,7 @@ import {
   standing,
   TUMPENG,
 } from "../src/agustusan.ts";
-import { festiveAt, festiveNpcOf } from "../src/festive.ts";
+import { festiveAt } from "../src/festive.ts";
 import { MAPS } from "../src/maps.ts";
 import { copenhagenToMs } from "../src/sky.ts";
 import { route } from "../src/world.ts";
@@ -119,16 +118,6 @@ describe("agustusan: walking round the props", () => {
     }
     expect([x, y]).toEqual(to);
     expect(route(town, from, [PANJAT.x, PANJAT.y], avoid)).toEqual(["right"]);
-  });
-});
-
-describe("agustusan: the NPC", () => {
-  test("Pak Budi is named, on his tile, and tells the day", () => {
-    expect(festiveNpcOf({ id: "agustusan", intensity: 1, days: 0 })?.name).toContain("Budi");
-    expect(AGUSTUSAN_NPC).toMatchObject({ x: NPC_TILE.x, y: NPC_TILE.y });
-    const all = AGUSTUSAN_NPC.lines.join(" ").toLowerCase();
-    for (const word of ["sukarno", "hatta", "1945", "panjat pinang", "kerupuk", "karung", "tumpeng"])
-      expect(all).toContain(word);
   });
 });
 

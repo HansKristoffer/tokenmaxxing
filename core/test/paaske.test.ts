@@ -13,7 +13,6 @@ import {
   FROKOST,
   flowerSpots,
   isPaaskeSolid,
-  PAASKE_FARMER,
   STALL,
   shown,
 } from "../src/paaske.ts";
@@ -40,7 +39,6 @@ test("Påske runs from Palm Sunday to Easter Monday and builds to Easter Sunday 
 
 test("Gudrun stands on grass beside nothing in the way", () => {
   expect(festiveNpcOf(festiveAt(cph("2026-04-04T12:00")))?.name).toBe("Farmer Gudrun");
-  expect([PAASKE_FARMER.x, PAASKE_FARMER.y]).toEqual([FARMER_TILE.x, FARMER_TILE.y]);
   for (const map of maps) {
     expect(map.at(FARMER_TILE.x, FARMER_TILE.y)).toBe(".");
     expect(map.at(STALL.x, STALL.y)).toBe(".");

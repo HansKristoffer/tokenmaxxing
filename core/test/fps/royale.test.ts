@@ -16,7 +16,7 @@ import {
 import { Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import { townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { seeded, who } from "./support.ts";
 
 const field = new Solids([], { x0: 0, z0: 0, x1: 60, z1: 60 });
 const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
@@ -24,21 +24,6 @@ const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
   3 + Math.floor(i / 12) * 5,
 ]);
 const guns = loadoutOf(new Set(["m4"]), ["m4"]);
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  companyId: null,
-  skins: {},
-});
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-};
 
 /** A battle of `n` on a clock that is wound by hand, called for and not begun. */
 function called(n: number) {

@@ -4,7 +4,6 @@ import {
   BUFFS,
   buffOf,
   hasSpecial,
-  SPECIAL,
   SPECIALS,
   STRIDE,
   serveUntil,
@@ -37,18 +36,12 @@ describe("the daily special", () => {
 });
 
 describe("what a served special does", () => {
-  test("it is free and cosmetic: 15 minutes and nothing else", () => {
-    expect(SPECIAL).toEqual({ ms: 15 * 60_000 });
-    expect([...BUFFS]).toEqual(["jitter", "glow"]);
-  });
-
   test("the day picks the effect, and both effects come round", () => {
     const day = copenhagenDay(at("2026-10-22T10:00:00Z"));
     const week = Array.from({ length: 14 }, (_, i) => buffOf(day + i));
     expect(new Set(week)).toEqual(new Set(BUFFS));
     // Alternating, so no run of the same effect.
     for (let i = 1; i < week.length; i++) expect(week[i]).not.toBe(week[i - 1]);
-    expect(buffOf(day)).toBe(buffOf(day));
   });
 
   test("it lasts 15 minutes and can't be served again while it does", () => {

@@ -1,20 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { loadState } from "../src/sync/state.ts";
 import { sync } from "../src/sync/sync.ts";
 import type { Source, TokenEvent } from "../src/types.ts";
+import { tempDirs } from "./support.ts";
 
-const dirs: string[] = [];
-const directory = () => {
-  const dir = mkdtempSync(join(tmpdir(), "cursor-sync-test-"));
-  dirs.push(dir);
-  return dir;
-};
-afterEach(() => {
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-});
+const directory = tempDirs("cursor-sync-test-");
 const credentials = () => ({ accountId: "account-hash", cookie: "WorkosCursorSessionToken=secret" });
 const until = Date.UTC(2026, 9, 2);
 const row = (timestamp = until - 1000) => ({

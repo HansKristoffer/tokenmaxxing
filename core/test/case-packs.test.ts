@@ -3,8 +3,9 @@ import { CASE_BASE } from "../src/case.ts";
 import { JULEMARKED_BASE } from "../src/case-julemarked.ts";
 import { NUSANTARA_BASE } from "../src/case-nusantara.ts";
 import { RAGNAROK_BASE } from "../src/case-ragnarok.ts";
-import { CASES, caseById, caseOfItem, NATMARKED_CASES, rollCase } from "../src/cases.ts";
+import { CASES, caseById, NATMARKED_CASES, rollCase } from "../src/cases.ts";
 import { GUN_IDS } from "../src/fps/guns.ts";
+import { random } from "../src/games/random.ts";
 import { RARITIES } from "../src/rarity.ts";
 import { canDropIn, ITEMS, type Item, isTradeable, itemById } from "../src/shop.ts";
 import { SKINS, skinItem, skinName } from "../src/skins.ts";
@@ -21,17 +22,8 @@ const PACKS = [
 const tiers = (items: readonly Item[]) =>
   RARITIES.map((r) => items.filter((i) => (i.rarity ?? "common") === r).length);
 
-/** A small seeded generator, so the roll test is repeatable. */
-const seeded = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
 test("the cases, in shelf order", () => {
   expect(CASES.map((c) => c.id)).toEqual([...PACKS.map((p) => p.id), "ship-it"]);
-  // Natmarked's fourth shelf; the three before it stay where they were.
   expect(NATMARKED_CASES.map((c) => c.id)).toEqual(["night-market", "nusantara", "ragnarok-eve"]);
 });
 
@@ -43,16 +35,28 @@ test("a look's aura: none is saved without the field, an aura from a case is wor
   for (const aura of [1, 304, 999, 1.5, "300"]) expect(parseLook({ ...look, aura })).toBeNull();
 });
 
-describe.each([...PACKS])("the $id case", ({ id, base, keyPrice, shop, chars }) => {
-  const def = caseById(id)!;
-  const wearables = def.items.filter((i) => i.slot !== "furniture");
-  const pieces = def.items.filter((i) => i.slot === "furniture");
+describe.each([...PACKS, { id: "ship-it", keyPrice: 75, shop: "guns" }])("the $id case", (pack) => {
+  const def = caseById(pack.id)!;
 
   test("its key, its shop, and the standard odds, guarantee and reroll", () => {
-    expect(def).toMatchObject({ keyPrice, shop, rareWithin: 10, dupeRerolls: 1 });
+    expect(def).toMatchObject({ keyPrice: pack.keyPrice, shop: pack.shop, rareWithin: 10, dupeRerolls: 1 });
     expect(def.odds).toEqual(caseById("night-market")!.odds);
     expect(Object.values(def.odds).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 10);
   });
+
+  test("a roll gives only its own items, reaches every one, and each belongs to this case alone", () => {
+    const rand = random(11);
+    const seen = new Set<string>();
+    for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
+    expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());
+    for (const i of def.items) expect(CASES.filter((d) => d.items.some((x) => x.id === i.id))).toEqual([def]);
+  });
+});
+
+describe.each([...PACKS])("the $id case's items", ({ id, base, chars }) => {
+  const def = caseById(id)!;
+  const wearables = def.items.filter((i) => i.slot !== "furniture");
+  const pieces = def.items.filter((i) => i.slot === "furniture");
 
   test("30 wearables split 11/6/5/4/4 with every legendary an aura, and 6 pieces split 3/2/1", () => {
     expect(tiers(wearables)).toEqual([11, 6, 5, 4, 4]);
@@ -94,23 +98,10 @@ describe.each([...PACKS])("the $id case", ({ id, base, keyPrice, shop, chars }) 
       expect(canDropIn(i.id, "hq:1", 7)).toBe(false);
     }
   });
-
-  test("a roll gives only its own items, reaches every one, and each belongs to this case alone", () => {
-    const rand = seeded(11);
-    const seen = new Set<string>();
-    for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
-    expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());
-    for (const i of def.items) expect(caseOfItem(i.id)).toBe(def);
-  });
 });
 
 describe("the ship-it case", () => {
   const def = caseById("ship-it")!;
-
-  test("its key, its shop, and the standard odds, guarantee and reroll", () => {
-    expect(def).toMatchObject({ keyPrice: 75, shop: "guns", rareWithin: 10, dupeRerolls: 1 });
-    expect(def.odds).toEqual(caseById("night-market")!.odds);
-  });
 
   test("nothing but skins, some of every tier, each for a gun there is and no two on a gun alike", () => {
     expect(def.items.map((i) => i.id)).toEqual(SKINS.map((s) => skinItem(s.index)));
@@ -135,13 +126,5 @@ describe("the ship-it case", () => {
       expect(canDropIn(i.id, "town", 7)).toBe(true);
       expect(ITEMS.filter((o) => o.id === i.id)).toHaveLength(1);
     }
-  });
-
-  test("a roll gives only skins, reaches every one, and each belongs to this case alone", () => {
-    const rand = seeded(11);
-    const seen = new Set<string>();
-    for (let n = 0; n < 20_000; n++) seen.add(rollCase(def, rand, new Set(), n % 10).item.id);
-    expect([...seen].sort()).toEqual(def.items.map((i) => i.id).sort());
-    for (const i of def.items) expect(caseOfItem(i.id)).toBe(def);
   });
 });

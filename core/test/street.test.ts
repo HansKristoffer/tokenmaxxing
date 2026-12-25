@@ -70,8 +70,6 @@ test("the snail waits until 07:00, crosses by 17:00, and sits at the flag after"
   expect(snailAt(cph(12)).x).toBeCloseTo((SNAIL.from + SNAIL.to) / 2);
   expect(snailAt(cph(17))).toMatchObject({ x: SNAIL.to, phase: "deployed" });
   expect(snailAt(cph(23, 59))).toMatchObject({ x: SNAIL.to, phase: "deployed" });
-  // Everyone sees it in the same place: it's only the time.
-  expect(snailAt(cph(9, 41))).toEqual(snailAt(cph(9, 41)));
 });
 
 test("the paperboy rides in from the west, past every door along the lanes, and out again", () => {

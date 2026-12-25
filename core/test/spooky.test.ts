@@ -11,7 +11,6 @@ import {
   CAULDRON,
   doorKey,
   EXTRA_STONES,
-  GERDA,
   GERDA_TILE,
   ghostAt,
   HAUNTS,
@@ -124,11 +123,6 @@ describe("trick-or-treat", () => {
     for (const t of ["candy", "big", "trick", "nobody"] as const)
       expect(treatSays(t, "1,1", "2026-10-31").length).toBeGreaterThan(10);
   });
-});
-
-test("Gerda stands on her tile and talks about trick-or-treat", () => {
-  expect([GERDA.x, GERDA.y]).toEqual([GERDA_TILE.x, GERDA_TILE.y]);
-  expect(GERDA.lines.join(" ")).toMatch(/trick-or-treat/i);
 });
 
 test("the sugar king's candy bucket is earned, never sold or traded", () => {

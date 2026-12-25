@@ -113,7 +113,7 @@ test("weeks before LOOT_ODDS_FROM keep the old odds, so raising them hands out n
   expect(oddsText(lootOdds("common", 1, 1, before))).toBe("10%");
   expect(oddsText(lootOdds("legendary", 1, 1, before))).toBe("0.1%");
   expect(oddsText(lootOdds("common", 1, 1, LOOT_ODDS_FROM))).toBe("40%");
-  // The same kill rolled under both: nothing the old odds gave is lost, and old weeks give no more than before.
+  // The old week's drops all came in under the old odds.
   const kill = {
     rung: 2,
     level: 1,
