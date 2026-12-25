@@ -1,9 +1,30 @@
 import { expect } from "bun:test";
 import { type GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
+import { lookWith } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { Pen } from "../src/art/pixels.ts";
 import type { LiveFrame } from "../src/render3d/rooms/rooms.ts";
 import type { LayerCtx } from "../src/render3d/town/seasonal3d.ts";
+
+/** The first of everything a character always has, and nothing worn. */
+export const BARE_LOOK = lookWith({ style: 0, skin: 0, hair: 0, outfit: 0 });
+
+/**
+ * Puts a `localStorage` in place that keeps what it is given (the headless one forgets), and returns what it holds.
+ * Call it before importing a module that reads its storage on import.
+ */
+export function keptStorage(): Map<string, string> {
+  const kept = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => void kept.set(k, v),
+      removeItem: (k: string) => void kept.delete(k),
+    },
+  });
+  return kept;
+}
 
 /** Every row is a line of `pal`'s characters (or `.`), no wider than `width` (16, the character's frame). */
 export const checkRows = (what: string, rows: readonly string[], pal: Record<string, string>, width = 16) => {

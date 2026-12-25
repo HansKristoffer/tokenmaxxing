@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Arena, type Player, SHIELD_MS } from "@tokenmaxxing/core/fps/arena.ts";
+import { Arena, type Player } from "@tokenmaxxing/core/fps/arena.ts";
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import type { Command } from "@tokenmaxxing/core/fps/fighter.ts";
 import { loadoutOf } from "@tokenmaxxing/core/fps/guns.ts";
@@ -192,6 +192,5 @@ describe("the others", () => {
     others.hear({ t: 1200, seen: [], shots: [], foes: [], orbs: [], popped: [] }, 200);
     others.hear({ t: 1300, seen: [], shots: [], foes: [], orbs: [], popped: [] }, 300);
     expect(others.update(700).has(2)).toBe(false);
-    expect(SHIELD_MS).toBeGreaterThan(0);
   });
 });

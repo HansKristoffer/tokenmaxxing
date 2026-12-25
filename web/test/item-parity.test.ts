@@ -59,7 +59,7 @@ test("every piece has a 2D sprite and a 3D asset (the placer never needs its box
   expect(ALL.length).toBeGreaterThanOrEqual(67 + 12);
   for (const p of ALL) {
     if (!NO_SPRITE.has(p.ch)) {
-      const map = new GameMap("office" as never, "t", [`.${p.ch.repeat(p.w ?? 1)}.`]);
+      const map = new GameMap("office", "t", [`.${p.ch.repeat(p.w ?? 1)}.`]);
       expect(objectAt(map, 1, 0), `2D sprite for ${p.name}`).not.toBeNull();
     }
     const asset = assetOfChar(p.ch);

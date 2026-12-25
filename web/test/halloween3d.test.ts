@@ -1,9 +1,8 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
-import { EXTRA_STONES, GERDA, HAUNTS } from "@tokenmaxxing/core/spooky.ts";
-import type * as THREE from "three";
+import { EXTRA_STONES, GERDA } from "@tokenmaxxing/core/spooky.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { frameAt, layerAt } from "./support.ts";
+import { countMeshes, frameAt, layerAt } from "./support.ts";
 
 installHeadlessGlobals();
 Object.assign(globalThis.location, { origin: "http://localhost" });
@@ -19,14 +18,6 @@ const toWorld = (tx: number, ty: number): [number, number] => [tx + 0.5, ty + 0.
 afterEach(() => setSystemTime());
 graphics.override("seasonal", undefined);
 
-const count = (root: THREE.Object3D) => {
-  let n = 0;
-  root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) n++;
-  });
-  return n;
-};
-
 test("the 3D spooky night is built only while the theme is on, and taken down after", () => {
   const town = new HalloweenTown3d(layerAt(toWorld, map));
   setSystemTime(JUNE);
@@ -39,7 +30,7 @@ test("the 3D spooky night is built only while the theme is on, and taken down af
   town.update(frameAt(0));
   expect(town.group.visible).toBe(true);
   expect(town.group.children).toHaveLength(1);
-  expect(count(town.group)).toBeGreaterThan(30);
+  expect(countMeshes(town.group)).toBeGreaterThan(30);
   expect(town.signs().map((s) => s.text)).toEqual([GERDA.name]);
 
   setSystemTime(JUNE);
@@ -69,7 +60,6 @@ test("bats flap and fly, ghosts drift and shy from you", () => {
   expect(ghost).toBeDefined();
   town.update(frameAt(2, [ghost.position.x, ghost.position.z]));
   expect(ghost.visible).toBe(false);
-  expect(HAUNTS.length).toBeGreaterThan(2);
   town.dispose();
 });
 

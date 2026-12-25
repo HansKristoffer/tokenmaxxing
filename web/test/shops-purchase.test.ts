@@ -13,22 +13,7 @@ import {
   realMerchId,
   wornIn,
 } from "../src/render3d/shops/purchase.ts";
-
-const LOOK = {
-  style: 0,
-  skin: 0,
-  hair: 0,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+import { BARE_LOOK } from "./support.ts";
 
 test("every shelf id maps onto a core item, decor or desk", () => {
   const ids = [
@@ -85,7 +70,7 @@ test("merch is a real company's, or nothing", () => {
 });
 
 test("wearing maps onto a look the server accepts", () => {
-  const on = (id: string) => lookWith(LOOK, equipOf(id));
+  const on = (id: string) => lookWith(BARE_LOOK, equipOf(id));
   expect(on("outfit.9").outfit).toBe(9);
   expect(on("style.2").style).toBe(2);
   expect(on("petwear.3").petwear).toBe(3);
@@ -93,11 +78,11 @@ test("wearing maps onto a look the server accepts", () => {
   expect([cat.pet, cat.petVariant]).toEqual([2, 2]);
   expect(on("pet.4").petVariant).toBe(0);
   expect(lookWith(on("petwear.3"), equipOf("petwear.3"), false).petwear).toBe(0);
-  const merch = lookWith(LOOK, equipOf("merch.7.hoodie"));
+  const merch = lookWith(BARE_LOOK, equipOf("merch.7.hoodie"));
   expect([merch.merch, merch.merchWorn]).toEqual([7, 2]);
   expect(parseLook(on("pet.2.tuxedo"))).not.toBeNull();
   expect(wornIn(on("outfit.9"), "outfit.9")).toBe(true);
-  expect(wornIn(LOOK, "outfit.9")).toBe(false);
+  expect(wornIn(BARE_LOOK, "outfit.9")).toBe(false);
   expect(wornIn(cat, "pet.2.tuxedo")).toBe(true);
   expect(equipOf("desk.dual")).toEqual({ kind: "desk", id: "dual" });
   expect(equipOf("decor.floor.checker")).toEqual({ kind: "decor", decor: "floor", id: "checker" });

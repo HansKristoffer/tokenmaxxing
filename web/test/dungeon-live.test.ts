@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "bun:test";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { bossAt } from "@tokenmaxxing/core/raid.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { BARE_LOOK } from "./support.ts";
 
 installHeadlessGlobals();
 // Modules that reach the network client read the page origin on import.
@@ -40,26 +41,11 @@ const raid = (o: Record<string, unknown> = {}) =>
     ...o,
   }) as never;
 
-const look = {
-  style: 0,
-  skin: 0,
-  hair: 0,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merchWorn: 0,
-  merch: 0,
-};
 const crowd = (n: number) => ({
   top: Array.from({ length: n }, (_, i) => ({
     id: i + 1,
     name: `r${i}`,
-    look: { ...look, hair: i % 8, outfit: i % 12 },
+    look: { ...BARE_LOOK, hair: i % 8, outfit: i % 12 },
     agents: 1 + (i % 6),
     burn: 1e5 * (1 + (i % 7)),
   })),
@@ -196,7 +182,7 @@ test("server seating hides the clone, updates the prompt, and lets a pet fire wh
   w.room = "dungeon";
   w.selfId = me;
   const avatar = (pet: number, x: number, y: number) =>
-    ({ info: { id: me, look: { ...look, pet } }, x, y, facing: "up", state: "idle" }) as never;
+    ({ info: { id: me, look: { ...BARE_LOOK, pet } }, x, y, facing: "up", state: "idle" }) as never;
   // Standing adjacent to my seat, with a pet.
   w.avatars.set(me, avatar(1, seat[0], seat[1] + 1));
   const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
