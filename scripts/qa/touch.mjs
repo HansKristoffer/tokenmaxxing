@@ -1,4 +1,4 @@
-// bun scripts/qa/touch.mjs [tier]: two-finger pinch and twist on a phone-sized touch viewport, and a tap to walk. Exits 1 if one does nothing.
+// bun scripts/qa/touch.mjs [medium|high|ultra]: two-finger pinch and twist of the 3D camera on a phone-sized touch viewport, and a tap to walk. Exits 1 if one does nothing.
 import { check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const VIEW = { width: 844, height: 390 };
