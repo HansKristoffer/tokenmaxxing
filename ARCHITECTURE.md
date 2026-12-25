@@ -165,8 +165,8 @@ nothing has to be migrated when a rule's number changes:
   hundred connections), and polls the feeds on their own timers. Someone's `info` goes only to their own tabs and
   whoever is in their room: the game reads it for nobody else.
 - **What a tick costs.** `c.vars`, `c.conns` and `conn.id` are each a call into RivetKit's native side, so the world
-  keeps its joined connections itself (`vars.tabs`, filled by `join`, emptied by `onDisconnect`) and builds its room
-  and tab indexes once on wake. When a player last did anything is memory only, or it would be a row written on
+  keeps its joined connections itself (`vars.tabs`, filled by `join`, emptied by `onDisconnect`) with an index of
+  them, and an index of players by room, built on wake. When a player last did anything is memory only, or it would be a row written on
   every step. `server/test/world-tick.test.ts` holds the tick to a fixed number of context reads however full the
   room is.
 - **`moves` is text** (`writeMoves`/`readMoves` in `core/src/world.ts`): written once per room and tick, because

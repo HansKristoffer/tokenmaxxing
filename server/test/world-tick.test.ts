@@ -61,6 +61,7 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
       if (event === "moves") heard.get(id)!.push(payload);
     },
   }));
+  const tabs = conns.map((conn, i) => ({ conn, userId: ids[i]! }));
   const asked = { conns: 0, ids: 0, vars: 0 };
   const never = Number.POSITIVE_INFINITY;
   const vars = {
@@ -68,17 +69,17 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
     state,
     online: new Map(ids.map((id) => [id, 1])),
     // As `join` leaves them.
-    tabs: new Map(conns.map((conn, i) => [`conn-${ids[i]}`, { conn, userId: ids[i] }])),
+    tabs: new Map(tabs.map((tab) => [`conn-${tab.userId}`, tab])),
+    tabsByUser: new Map(tabs.map((tab) => [tab.userId, new Set([tab])])),
+    tabsByRoom: new Map([["town", new Set(tabs)]]),
     // Already told they are in town, so a step is a plain move; nothing is read from outside meanwhile.
     announced: new Map(ids.map((id) => [id, "town"])),
-    outageAt: never,
-    launchesAt: never,
-    keynotesAt: never,
-    barrelAt: never,
-    weatherAt: never,
-    pollenAt: never,
-    gridAt: never,
-    starsAt: never,
+    due: Object.fromEntries(
+      ["outage", "launches", "keynotes", "barrel", "weather", "pollen", "grid", "stars"].map((f) => [
+        f,
+        never,
+      ]),
+    ),
   } as unknown as { dirty: Set<number>; loop: Promise<void> | null };
   const controller = new AbortController();
   const ctx = {
