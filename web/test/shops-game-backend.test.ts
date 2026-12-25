@@ -145,9 +145,9 @@ test("buying spends coins, owns it and puts it on", async () => {
 
 test("a refusal puts the coins back and says why", async () => {
   const t = setup();
-  t.reject(err("too_poor", "Rejected: Not enough coins yet."));
+  t.reject(err("too_poor", "Not enough coins: it costs 100."));
   const r = await t.b.buy("clothes", item("outfit.9"), 100);
-  expect(r).toEqual({ ok: false, reason: "coins", message: "Not enough coins yet." });
+  expect(r).toEqual({ ok: false, reason: "coins", message: "Not enough coins: it costs 100." });
   expect(t.wallet().balance).toBe(500);
   expect(t.b.owns("outfit.9")).toBe(false);
 });
