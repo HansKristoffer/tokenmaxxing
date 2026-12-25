@@ -13,6 +13,8 @@ import { isOneOf, normalizeWhitespace } from "hanzio";
 
 /** Zero-width, bidi and byte-order marks: they hide text or flip it. */
 const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+/** The invisible ones chat drops: the joiners and direction marks stay, as emoji, Persian and Hebrew use them. */
+const CHAT_INVISIBLE = /[\u200b\u202a-\u202e\u2060-\u2069\ufeff]/g;
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this strips
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g;
 /** A scheme, `www.`, or something dotted that ends in a common top-level domain. */
@@ -21,7 +23,7 @@ const LINKISH =
 
 /** One line of plain text: no control, zero-width or bidi characters, single spaces. */
 const oneLine = (raw: unknown): string =>
-  typeof raw === "string" ? raw.replace(INVISIBLE, "").replace(CONTROL, " ").replace(/\s+/g, " ").trim() : "";
+  typeof raw === "string" ? normalizeWhitespace(raw.replace(INVISIBLE, "").replace(CONTROL, " ")) : "";
 
 /**
  * A bio as stored: one line (newlines and runs of space become one space), no control, zero-width or
@@ -96,10 +98,13 @@ export function parseUserName(raw: unknown): string | null {
   return NAME_RE.test(name) ? name : null;
 }
 
-/** Company names are display-only (React escapes them); trimmed, 1–32 chars, no control chars. */
+/**
+ * Company names are display-only (React escapes them); trimmed, 1–32 chars, no control chars. Zero-width and
+ * bidi characters go, so no name is blank or passes for another.
+ */
 export function parseCompanyName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const name = normalizeWhitespace(raw);
+  const name = normalizeWhitespace(raw.replace(INVISIBLE, ""));
   // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is the point
   if (name.length < 1 || name.length > 32 || /[\u0000-\u001f\u007f]/.test(name)) return null;
   return name;
@@ -120,11 +125,16 @@ export function parseWebsite(raw: unknown): string | null {
   }
 }
 
-/** Chat text is shown to everyone in the room (React escapes it); control chars become spaces. */
+/**
+ * Chat text is shown to everyone in the room (React escapes it); control chars become spaces, and what hides
+ * or flips text goes. Null when nothing visible is left.
+ */
 export function parseChatText(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
+  const shown = raw.replace(CHAT_INVISIBLE, "");
   // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control chars is the point
-  const text = raw.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  const text = shown.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+  if (!text.replace(INVISIBLE, "").trim()) return null;
   return text.length >= 1 && text.length <= CHAT_MAX_LENGTH ? text : null;
 }
 
