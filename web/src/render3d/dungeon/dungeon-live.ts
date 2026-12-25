@@ -13,6 +13,7 @@ import {
   arc,
   beamWidth,
   type Caps,
+  fightShare,
   hpLeft,
   LOOT_DELAY_S,
   LOOT_FLY_S,
@@ -283,7 +284,7 @@ export class DungeonLive {
   /** The wall terminal's HP bar and the kill plaques on the back wall (this week's, the last eight). */
   private wall(): void {
     const r = this.raid;
-    const share = r && !r.prelaunch && !r.closed && r.hp > 0 && !this.boss.fallen ? hpLeft(r) / r.hp : null;
+    const share = this.boss.fallen ? null : fightShare(r);
     // The bar is repainted only for a change of more than 0.4% of the boss's HP.
     const moved =
       share === null || this.terminalShare == null || Math.abs(share - this.terminalShare) > 0.004;

@@ -5,10 +5,13 @@ import {
   arc,
   beamWidth,
   CAPS,
+  fightShare,
   fireRate,
   gateState,
   gateText,
   hpLeft,
+  hpShare,
+  hpTone,
   minionRate,
   minionsOf,
   owedShots,
@@ -169,4 +172,18 @@ test("a missile's arc starts and ends where it should and rises between", () => 
   expect(arc(0, 5, 10, 1)).toBe(10);
   expect(arc(0, 20, 0, 0.5)).toBe(10);
   expect(beamWidth(3)).toBeGreaterThan(beamWidth(0));
+});
+
+test("an HP bar is green above half, amber above a fifth and red below, and empty at no HP", () => {
+  expect([1, 0.51, 0.5, 0.21, 0.2, 0].map(hpTone)).toEqual(["ok", "ok", "low", "low", "dire", "dire"]);
+  expect(hpShare({ hp: 100, damage: 60 })).toBe(0.4);
+  expect(hpShare({ hp: 100, damage: 160 })).toBe(0);
+  expect(hpShare({ hp: 0, damage: 0 })).toBe(0);
+});
+
+test("the terminals show the boss's HP only while there is a fight", () => {
+  const fight = raid({ hp: 100, damage: 25 });
+  expect(fightShare(fight)).toBe(0.75);
+  for (const none of [null, { ...fight, prelaunch: true }, { ...fight, closed: true }, { ...fight, hp: 0 }])
+    expect(fightShare(none)).toBeNull();
 });

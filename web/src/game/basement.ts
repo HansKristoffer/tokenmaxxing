@@ -11,7 +11,7 @@ import { gameHits } from "./games.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { FONT } from "./labels.ts";
 import { drawPoker } from "./poker.ts";
-import { hpLeft } from "./raidfx.ts";
+import { fightShare, hpTone, TERMINAL_HP } from "./raidfx.ts";
 import { drawRoulette } from "./roulette.ts";
 import { skyNow } from "./sky.ts";
 import { serverNow, world } from "./world.ts";
@@ -264,12 +264,11 @@ function terminals(f: Frame): void {
         g.fillRect(lx * TILE + x + (Math.floor(now / 500) % w), ly * TILE + y + 2, 1, 1);
       }
       // The raid's boss HP, green to red as it falls.
-      const raid = state.raid;
-      const share = raid && !raid.prelaunch && !raid.closed && raid.hp > 0 ? hpLeft(raid) / raid.hp : null;
+      const share = fightShare(state.raid);
       g.fillStyle = "#12301f";
       g.fillRect(rx * TILE + x, ry * TILE + y + 1, w, 3);
       if (share !== null) {
-        g.fillStyle = share > 0.5 ? "#3ddc84" : share > 0.2 ? "#f5d14a" : "#e8584f";
+        g.fillStyle = TERMINAL_HP[hpTone(share)];
         g.fillRect(rx * TILE + x, ry * TILE + y + 1, Math.max(1, Math.round(share * w)), 3);
       } else {
         g.fillStyle = "#2f7a4f";
