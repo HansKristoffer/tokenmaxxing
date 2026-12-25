@@ -252,9 +252,11 @@ export class GamesLayer {
           const len = Math.abs(z1 - z0);
           const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, len), mat);
           line.rotation.x = -Math.PI / 2;
-          line.position.set(x + 0.125, 0.03, (z0 + z1) / 2);
+          line.position.set(x + 0.125, 0.08, (z0 + z1) / 2);
           tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(1, Math.max(1, Math.round(len * 4)));
+          // Square on the ground: the strip is 4 squares wide.
+          tex.repeat.set(1, len / 2);
+          line.name = "start-line";
           line.userData.nopick = true;
           s.group.add(line);
           s.line = line;

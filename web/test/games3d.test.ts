@@ -127,3 +127,28 @@ test("an arena's scoreboard is freed when its last row goes, and comes back with
   expect(countMeshes(layer.group)).toBe(built);
   layer.dispose();
 });
+
+test("a race has one start line, in square chequers, while it runs", () => {
+  w.world.games.clear();
+  w.world.games.set(1, table(1, { game: "sprint" }));
+  const layer = new games.GamesLayer((x, y) => [x + 0.5, y + 0.5]);
+  const lines = () => {
+    const found: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
+    layer.group.traverse((o) => {
+      if (o.name === "start-line") found.push(o as (typeof found)[number]);
+    });
+    return found;
+  };
+  layer.update(0);
+  expect(lines()).toHaveLength(1);
+  const { geometry, material } = lines()[0]!;
+  const { width, height } = geometry.parameters;
+  const { repeat } = material.map!;
+  const image = material.map!.image as HTMLCanvasElement;
+  expect(height / (image.height * repeat.y)).toBeCloseTo(width / (image.width * repeat.x), 6);
+  w.world.games.set(1, table(1, { game: "sprint", headline: "Over" }));
+  layer.update(0.1);
+  expect(lines()).toHaveLength(0);
+  layer.dispose();
+  w.world.games.clear();
+});
