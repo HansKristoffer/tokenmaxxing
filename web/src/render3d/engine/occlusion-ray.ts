@@ -19,7 +19,6 @@ interface Measured {
   count: number;
 }
 const measured = new WeakMap<THREE.BufferGeometry, Measured>();
-const inverse = new THREE.Matrix4();
 const localRay = new THREE.Ray();
 const vA = new THREE.Vector3();
 const vB = new THREE.Vector3();
@@ -224,13 +223,13 @@ function raycastAbove(mesh: THREE.Mesh, caster: THREE.Raycaster, minY: number): 
 
 /**
  * Returns true as soon as `mesh` blocks `caster`'s ray above `minY`, without allocating `Intersection` records.
- * Accepts a pre-inverted `mesh.matrixWorld` (`invMatrix`) so a 9-ray probe inverts each mesh at most once.
+ * `invMatrix` is `mesh.matrixWorld` inverted: the caller keeps it, so a 9-ray probe inverts each mesh at most once.
  */
 export function occlusionBlocked(
   mesh: THREE.Mesh,
   caster: THREE.Raycaster,
   minY: number,
-  invMatrix?: THREE.Matrix4,
+  invMatrix: THREE.Matrix4,
 ): boolean {
   if (deforms(mesh)) return raycastAbove(mesh, caster, minY);
   const source = mesh.geometry;
@@ -238,8 +237,7 @@ export function occlusionBlocked(
   const position = source.getAttribute("position");
   const count = source.index?.count ?? position.count;
   if (count <= CHUNK) return raycastAbove(mesh, caster, minY);
-  const inv = invMatrix ?? inverse.copy(mesh.matrixWorld).invert();
-  localRay.copy(caster.ray).applyMatrix4(inv);
+  localRay.copy(caster.ray).applyMatrix4(invMatrix);
   if (!localRay.intersectsBox(source.boundingBox!)) return false;
 
   const chunks = chunksOf(source, count);

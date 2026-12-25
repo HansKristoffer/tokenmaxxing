@@ -1,13 +1,11 @@
 /**
  * Draws a scene the way the game would: at a low resolution, scaled up without smoothing, with a dark
- * line round every silhouette (from depth) and a light one along creases (from normals). At pixel size 1
- * it's a clean cel-shaded look instead.
+ * line round every silhouette (from depth). At pixel size 1 it's a clean cel-shaded look instead.
  */
 import * as THREE from "three";
-import { blockify, unblockify } from "../kit/blocky.ts";
+import { blockify } from "../kit/blocky.ts";
 import { setSmoothBands } from "../kit/kit.ts";
 import {
-  type BakeMode,
   bakePending,
   STATIC_LAYER,
   sceneEpoch,
@@ -19,6 +17,7 @@ import {
 import { sortWithoutBoxing } from "../perf/boxing.ts";
 import { updateDetails } from "../perf/details.ts";
 import { sweep, thawAll, view, watchAll } from "../perf/freeze.ts";
+import { isUnder } from "../perf/graph.ts";
 import { stabilizeShadow } from "../perf/shadow-grid.ts";
 import { classifyCasters } from "../perf/shadowcast.ts";
 import { bindSun, dropBlank, FLAT } from "./flatlit.ts";
@@ -26,6 +25,7 @@ import { type FirstPersonShot, HANDS_LAYER, isEye, type Lens } from "./lens.ts";
 import { type FieldBox, LightField, unbindField } from "./lightfield.ts";
 import { moodOf, type SkyState } from "./lightscript.ts";
 import { Post, type WaterView } from "./post.ts";
+import { QUAD_VERTEX, type Quad } from "./quad.ts";
 import { reliefFor, SHADE, setLook } from "./shade.ts";
 import { Steady } from "./steady.ts";
 import { bindSurfaces, dropSurfaces } from "./surfaces.ts";
@@ -130,21 +130,12 @@ Object.defineProperty(THREE.Material.prototype, "forceSinglePass", {
   configurable: true,
 });
 
-const VERTEX = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
-`;
-
 const FRAGMENT = /* glsl */ `
 uniform sampler2D tColor;
 uniform sampler2D tDepth;
-#ifdef CREASE
-uniform sampler2D tNormal;
-#endif
 uniform vec2 texel;
 uniform float span;
 uniform float outline;
-uniform float crease;
 uniform vec2 slip;
 uniform sampler2D tSolo;
 uniform sampler2D tSoloDepth;
@@ -161,9 +152,6 @@ float depthAt(vec2 uv) { return texture2D(tDepth, uv).x * span; }
 float soloAt(vec2 uv) { return solo > 0.5 ? texture2D(tSoloDepth, uv).x * span : span; }
 // The nearer of the two, one pixel over.
 float nearAt(vec2 at, vec2 over) { return min(depthAt(at + over), soloAt(vUv + over)); }
-#ifdef CREASE
-vec3 normalAt(vec2 uv) { return texture2D(tNormal, uv).xyz * 2.0 - 1.0; }
-#endif
 
 void main() {
   // The picture was drawn a fraction of a pixel off (steady.ts): here it goes back. The sky hangs still behind it, and
@@ -177,16 +165,12 @@ void main() {
     d = own;
     color = texture2D(tSolo, vUv).rgb;
   }
-#ifdef CREASE
-  vec3 n = normalAt(at);
-#endif
   vec2 dirs[4];
   dirs[0] = vec2(texel.x, 0.0);
   dirs[1] = vec2(-texel.x, 0.0);
   dirs[2] = vec2(0.0, texel.y);
   dirs[3] = vec2(0.0, -texel.y);
   float silhouette = 0.0;
-  float edge = 0.0;
   for (int i = 0; i < 4; i++) {
     float nd = nearAt(at, dirs[i]);
     // Only the nearer side of a gap draws the line, so it's one pixel thick. A gap is more than the surface was already
@@ -199,17 +183,8 @@ void main() {
 #else
     silhouette = max(silhouette, step(0.12, nd - d - falls));
 #endif
-#ifdef CREASE
-    // Creases: a turn in the surface, drawn on the side that faces up or left.
-    vec3 nn = normalAt(at + dirs[i]);
-    float bias = step(0.0, dot(n - nn, vec3(-1.0, 1.0, 0.0)));
-    edge = max(edge, step(0.35, 1.0 - dot(n, nn)) * bias * step(abs(nd - d), 0.12));
-#endif
   }
   if (d > span * 0.999) silhouette = 0.0;
-#ifdef CREASE
-  color = mix(color, color * 1.28 + 0.03, edge * crease * (1.0 - silhouette));
-#endif
   color = mix(color, color * 0.32, silhouette * outline);
   gl_FragColor = vec4(color, 1.0);
   #include <colorspace_fragment>
@@ -221,9 +196,8 @@ export interface PipelineOptions {
   style: RenderStyle;
   /** Classic styles: one rendered pixel is this many screen pixels. */
   pixelSize: number;
-  /** Classic: dark silhouette lines (from depth) and light crease lines (from normals, costs a second scene pass). */
+  /** Classic: dark silhouette lines (from depth). */
   outline: number;
-  crease: number;
   /** Voxel: render resolution is `min(devicePixelRatio, dprCap) * renderScale`. */
   renderScale: number;
   dprCap: number;
@@ -266,6 +240,8 @@ const DEFAULT_WIND = new THREE.Vector2(1, 0.4);
 /** How much of what stands on it a room's floor mirrors. */
 const FLOOR_GLOSS = 0.2;
 const BLOBS = 96;
+/** Of the disc under a person or pet, before their own scale. */
+const BLOB_RADIUS = 0.34;
 const blobMatrix = new THREE.Matrix4();
 interface BlobSet {
   mesh: THREE.InstancedMesh;
@@ -379,9 +355,6 @@ interface SceneLights {
   sun?: THREE.DirectionalLight;
 }
 
-/** A full-screen pass: a plane drawn with a shader material. */
-type Quad = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-
 /** A person or pet in the crowd, with its squared distance from the middle of the picture (in NDC). */
 type Ranked = { o: THREE.Object3D; d: number };
 
@@ -397,28 +370,38 @@ export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   pixelSize = 3;
   outline = 1;
-  crease = 1;
   private color?: THREE.WebGLRenderTarget;
   private solo?: THREE.WebGLRenderTarget;
-  private normal?: THREE.WebGLRenderTarget;
-  private readonly normals = new THREE.MeshNormalMaterial();
   private readonly quad: Quad;
-  private readonly quadCreased: Quad;
   private readonly quadEye: Quad;
   private readonly quadCamera = new THREE.Camera();
   private size = "";
 
   style: RenderStyle = "classic";
-  /** What an unconfigured pipeline's voxel frames fall back on: 0 = cheap, 1 = balanced, 2 = full (AO, tilt-shift, MSAA, 4k shadows). */
-  quality = 2;
-  /** Colours for the composite: haze toward the sky, and a gradient sky for scenes that have none. */
-  hazeColor = new THREE.Color("#cfe8f8");
+  /** Colours for the composite: a gradient sky for scenes that have none. */
   skyTop = new THREE.Color("#7fc4e8");
   skyHor = new THREE.Color("#d6efee");
   gradient = false;
   night = 0;
-  /** Set by `configure`; until then everything follows `quality`, as before. */
-  private opts: Partial<PipelineOptions> = {};
+  /** Changed by `configure`; what they start as suits a small preview. */
+  private readonly opts: PipelineOptions = {
+    style: "classic",
+    pixelSize: 3,
+    outline: 1,
+    renderScale: 1,
+    dprCap: 1,
+    shadowSize: 2048,
+    blob: false,
+    crowd: 16,
+    shadowEvery: 1,
+    aoSamples: 10,
+    aoScale: 0.25,
+    msaa: 0,
+    tilt: false,
+    haze: true,
+    grade: true,
+    growth: 1,
+  };
   private vox?: THREE.WebGLRenderTarget;
   private voxKey = "";
   private post?: Post;
@@ -429,7 +412,8 @@ export class Pipeline {
   /** Each room's soft light (`lightfield.ts`), kept while its scene is. */
   private readonly fields = new WeakMap<THREE.Scene, LightField>();
   private readonly lights = new WeakMap<THREE.Scene, SceneLights>();
-  private mode: BakeMode | null = null;
+  /** The style last drawn in: what is batched and frozen is made for it. */
+  private drawnStyle: RenderStyle | null = null;
   private lastScene: THREE.Scene | null = null;
   /** Frames since this scene came on. */
   private frameNo = 0;
@@ -495,22 +479,20 @@ export class Pipeline {
     };
     trackAdditions();
     const plane = new THREE.PlaneGeometry(2, 2);
-    const classic = (creased: boolean, eye = false) =>
+    const classic = (eye = false) =>
       new THREE.Mesh(
         plane,
         new THREE.ShaderMaterial({
-          vertexShader: VERTEX,
+          vertexShader: QUAD_VERTEX,
           fragmentShader: FRAGMENT,
-          defines: creased ? { CREASE: "" } : eye ? { PERSPECTIVE: "" } : {},
+          defines: eye ? { PERSPECTIVE: "" } : {},
           uniforms: {
             nearFar: { value: new THREE.Vector2() },
             tColor: { value: null },
             tDepth: { value: null },
-            tNormal: { value: null },
             texel: { value: new THREE.Vector2() },
             span: { value: 1 },
             outline: { value: 1 },
-            crease: { value: 1 },
             slip: { value: new THREE.Vector2() },
             tSolo: { value: null },
             tSoloDepth: { value: null },
@@ -519,74 +501,29 @@ export class Pipeline {
           transparent: true,
         }),
       );
-    this.quad = classic(false);
-    this.quadCreased = classic(true);
-    this.quadEye = classic(false, true);
+    this.quad = classic();
+    this.quadEye = classic(true);
   }
 
-  /** Applies explicit settings (see `PipelineOptions`); unset fields keep following `quality`. */
+  /** Applies explicit settings (see `PipelineOptions`); unset fields stay as they are. */
   configure(o: Partial<PipelineOptions>): void {
     Object.assign(this.opts, o);
     if (o.style) this.style = o.style;
     if (o.pixelSize !== undefined) this.pixelSize = o.pixelSize;
     if (o.outline !== undefined) this.outline = o.outline;
-    if (o.crease !== undefined) this.crease = o.crease;
-  }
-
-  private readonly voxOpts: PipelineOptions = {
-    style: "voxel",
-    pixelSize: 1,
-    outline: 0,
-    crease: 0,
-    renderScale: 1,
-    dprCap: 1.5,
-    shadowSize: 4096,
-    blob: false,
-    crowd: 16,
-    shadowEvery: 1,
-    aoSamples: 16,
-    aoScale: 0.5,
-    msaa: 4,
-    tilt: true,
-    haze: true,
-    grade: true,
-    growth: 1,
-  };
-
-  /** What a voxel frame is drawn with right now: the explicit options, or what `quality` implies. */
-  private voxelOptions(): PipelineOptions {
-    const q = this.quality;
-    const o = this.opts;
-    const out = this.voxOpts;
-    out.renderScale = o.renderScale ?? (q === 0 ? 0.75 : 1);
-    out.dprCap = o.dprCap ?? (q >= 2 ? 1.5 : 1);
-    out.shadowSize = o.shadowSize ?? (q >= 2 ? 4096 : 2048);
-    out.blob = o.blob ?? false;
-    out.crowd = o.crowd ?? 16;
-    out.shadowEvery = o.shadowEvery ?? 1;
-    out.aoSamples = o.aoSamples ?? (q >= 2 ? 16 : q === 1 ? 10 : 0);
-    out.aoScale = o.aoScale ?? (q >= 2 ? 0.5 : 0.25);
-    out.msaa = o.msaa ?? (q >= 2 ? 4 : 0);
-    out.tilt = o.tilt ?? q >= 2;
-    out.haze = o.haze ?? true;
-    out.grade = o.grade ?? true;
-    out.growth = o.growth ?? 1;
-    return out;
   }
 
   /** Low-resolution targets for a canvas of `w`×`h` CSS pixels: one rendered pixel is `pixelSize` screen pixels. */
-  private targets(w: number, h: number, creased: boolean): void {
+  private targets(w: number, h: number): void {
     // Through the shooter's eyes somebody far off is a few pixels, and has to be somebody: smaller ones.
     const size = this.shot ? Math.max(1, this.pixelSize * EYE_PIXEL) : this.pixelSize;
     const lw = Math.max(1, Math.floor(w / size));
     const lh = Math.max(1, Math.floor(h / size));
-    const key = `${lw}x${lh}${creased ? "n" : ""}`;
+    const key = `${lw}x${lh}`;
     if (key === this.size) return;
     this.size = key;
     this.color?.dispose();
     this.solo?.dispose();
-    this.normal?.dispose();
-    this.normal = undefined;
     const picture = () =>
       new THREE.WebGLRenderTarget(lw, lh, {
         type: THREE.HalfFloatType,
@@ -596,16 +533,10 @@ export class Pipeline {
       });
     this.color = picture();
     this.solo = picture();
-    if (creased)
-      this.normal = new THREE.WebGLRenderTarget(lw, lh, {
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
-      });
-    for (const q of [this.quad, this.quadCreased, this.quadEye]) {
+    for (const q of [this.quad, this.quadEye]) {
       const u = q.material.uniforms;
       u.tColor!.value = this.color.texture;
       u.tDepth!.value = this.color.depthTexture;
-      u.tNormal!.value = this.normal?.texture ?? null;
       u.tSolo!.value = this.solo.texture;
       u.tSoloDepth!.value = this.solo.depthTexture;
       u.texel!.value.set(1 / lw, 1 / lh);
@@ -668,11 +599,10 @@ export class Pipeline {
       if (n >= BLOBS) break;
       if (!a.visible) continue;
       const e = a.matrixWorld.elements;
-      const r = (a.userData.shadowRadius as number | undefined) ?? 0.34;
       this.ball.center.set(e[12]!, e[13]!, e[14]!);
-      this.ball.radius = r * 2;
+      this.ball.radius = BLOB_RADIUS * 2;
       if (!this.frustum.intersectsSphere(this.ball)) continue;
-      const s = r * 2 * (a.scale.x || 1);
+      const s = BLOB_RADIUS * 2 * (a.scale.x || 1);
       blobMatrix.makeScale(s, s, s).setPosition(e[12]!, e[13]! + 0.03, e[14]!);
       m.setMatrixAt(n++, blobMatrix);
     }
@@ -690,7 +620,7 @@ export class Pipeline {
   private readonly staticCam = new THREE.Camera();
   private readonly liveCam = new THREE.Camera();
 
-  /** A light is part of the scene's own lighting, not something the pipeline added. */
+  /** True for the split shadow's light, which the pipeline added: it is not part of the scene's own lighting. */
   private ours(o: THREE.Object3D): boolean {
     return !!o.userData.shadowDyn;
   }
@@ -906,7 +836,7 @@ export class Pipeline {
   /** The full look: a warm sun, a blue shade by how much sky a point sees, lamps, bounce, then `post.ts`. */
   private renderVoxel(scene: THREE.Scene, camera: Lens, w: number, h: number): void {
     const r = this.renderer;
-    const o = this.voxelOptions();
+    const o = this.opts;
     const room = scene.userData.room as RoomLight | undefined;
     const dpr = Math.min(window.devicePixelRatio || 1, o.dprCap) * o.renderScale;
     this.setSize(w, h, dpr);
@@ -959,7 +889,6 @@ export class Pipeline {
     this.blobs(scene, o.blob);
     if (sun) {
       const sh = sun.shadow;
-      sun.userData.classic ??= { size: sh.mapSize.x, radius: sh.radius, bias: sh.bias };
       sh.radius = o.shadowSize >= 2048 ? 4 : 2;
       sh.bias = -0.00032;
     }
@@ -989,6 +918,7 @@ export class Pipeline {
 
     this.frameSun.set(0.3, 1, 0.4);
     this.frameSunLit.setRGB(0.9, 0.85, 0.75);
+    if (lit) this.frameHaze.copy(lit.low).lerp(lit.high, 0.2);
     if (sun) {
       this.frameSun.copy(sun.position).sub(sun.target.position).normalize();
       this.frameSunLit.copy(sun.color).multiplyScalar(sun.intensity / Math.PI);
@@ -1063,7 +993,7 @@ export class Pipeline {
       bloom: o.grade,
       tilt: o.tilt && !isEye(camera),
       haze: o.haze && outdoors ? (isEye(camera) ? 0.62 + 0.36 * fog : 0.34 + 0.5 * fog) : 0,
-      hazeColor: lit ? this.frameHaze.copy(lit.low).lerp(lit.high, 0.2) : this.hazeColor,
+      hazeColor: this.frameHaze,
       hazeFrom: isEye(camera) ? 16 - 13 * fog : mid + 12 - 16 * fog,
       hazeTo: isEye(camera) ? 170 - 130 * fog : mid + 62 - 34 * fog,
       mist: mist && mist.k > 0.01 ? mist : null,
@@ -1097,39 +1027,30 @@ export class Pipeline {
     unbindField();
     this.color?.dispose();
     this.solo?.dispose();
-    this.normal?.dispose();
     this.vox?.dispose();
     this.dummy?.dispose();
-    this.color = this.solo = this.normal = this.vox = this.dummy = undefined;
+    this.color = this.solo = this.vox = this.dummy = undefined;
     this.post?.dispose();
     this.postEye?.dispose();
     this.post = this.postEye = undefined;
-    for (const quad of [this.quad, this.quadCreased, this.quadEye]) {
+    for (const quad of [this.quad, this.quadEye]) {
       quad.geometry.dispose();
       quad.material.dispose();
     }
-    this.normals.dispose();
     dropSurfaces(this.renderer);
     dropBlank(this.renderer);
     this.renderer.dispose();
   }
 
-  /** Back to the classic styles: the lamps light the scene themselves again, and the sun's shadow is its own. */
+  /** Back to the classic styles: the lamps light the scene themselves again, and what only the full look draws into is freed. */
   private leaveVoxel(scene: THREE.Scene): void {
     this.hideLamps(scene, false);
     this.voxKey = "";
     this.vox?.dispose();
     this.vox = undefined;
-    scene.traverse((o) => {
-      const l = o as THREE.DirectionalLight;
-      const c = l.userData.classic as { size: number; radius: number; bias: number } | undefined;
-      if (!l.isDirectionalLight || !c) return;
-      l.shadow.mapSize.set(c.size, c.size);
-      l.shadow.map?.dispose();
-      l.shadow.map = null;
-      l.shadow.radius = c.radius;
-      l.shadow.bias = c.bias;
-    });
+    const shadow = this.lightsOf(scene).sun?.shadow;
+    shadow?.map?.dispose();
+    if (shadow) shadow.map = null;
   }
 
   /** What is in the hands, over the picture so far: its own camera, its own sliver of the depth buffer. */
@@ -1185,7 +1106,7 @@ export class Pipeline {
     }
     refreshActors(c, scene, this.drawn);
 
-    const budget = this.voxelOptions().crowd;
+    const budget = this.opts.crowd;
     if (c.actors.length <= budget) {
       for (const a of c.actors) a.userData.lod = 0;
       return;
@@ -1251,11 +1172,11 @@ export class Pipeline {
    */
   prepare(scene: THREE.Scene): void {
     const voxel = this.style === "voxel";
-    // Before the first frame of all (a room built behind the loading veil) the mode is the style's.
-    this.mode ??= voxel ? "block" : "smooth";
-    if (this.mode !== (voxel ? "block" : "smooth")) return;
+    // Before the first frame of all (a room built behind the loading veil) nothing is made for another style yet.
+    this.drawnStyle ??= this.style;
+    if (this.drawnStyle !== this.style) return;
     setLook(voxel);
-    syncBaked(scene, this.mode);
+    syncBaked(scene);
     if (voxel) {
       blockify(scene);
       scene.userData.blockEpoch = sceneEpoch();
@@ -1274,47 +1195,37 @@ export class Pipeline {
     this.lastScene = scene;
     setSmoothBands(this.style === "voxel");
     if (setLook(this.style === "voxel")) recompile(scene);
-    const mode: BakeMode = this.style === "voxel" ? "block" : "smooth";
-    if (mode !== this.mode) {
-      this.mode = mode;
-      thawAll(mode);
+    if (this.style !== this.drawnStyle) {
+      this.drawnStyle = this.style;
+      thawAll();
     }
-    syncBaked(scene, mode);
+    syncBaked(scene);
     updateDetails(scene, detailPx);
     if (this.style === "voxel") {
       // Only when something was added since: swapping geometries is not free, and the scene is mostly still.
-      if (!scene.userData.blocky || scene.userData.blockEpoch !== sceneEpoch()) {
+      if (scene.userData.blockEpoch !== sceneEpoch()) {
         blockify(scene);
         scene.userData.blockEpoch = sceneEpoch();
       }
-      scene.userData.blocky = true;
       this.renderVoxel(scene, camera, w, h);
       return;
     }
-    if (scene.userData.blocky) {
-      unblockify(scene);
-      scene.userData.blocky = false;
-      scene.userData.blockyDone = false;
-    }
     if (this.voxKey) this.leaveVoxel(scene);
     this.setSize(w, h, 1);
-    const creased = this.crease > 0;
-    this.targets(w, h, creased);
-    this.shadowsFor(scene, this.opts.shadowSize ?? 2048, this.opts.shadowEvery ?? 1);
-    this.blobs(scene, !!this.opts.blob);
+    this.targets(w, h);
+    this.shadowsFor(scene, this.opts.shadowSize, this.opts.shadowEvery);
+    this.blobs(scene, this.opts.blob);
     if (isEye(camera)) {
       this.drawPlain(scene, camera);
       return;
     }
-    const q = creased ? this.quadCreased : this.quad;
-    const u = q.material.uniforms;
+    const u = this.quad.material.uniforms;
     u.span!.value = camera.far - camera.near;
     u.outline!.value = this.outline;
-    u.crease!.value = this.crease;
     const { width: lw, height: lh } = this.color!;
     this.steady.hold(camera, lw, lh, performance.now());
     u.slip!.value.copy(this.steady.slid).divide(this.lowSize.set(lw, lh));
-    const apart = creased ? NOBODY : this.followed.filter((o) => o.visible && isUnder(o, scene));
+    const apart = this.followed.filter((o) => o.visible && isUnder(o, scene));
     u.solo!.value = apart.length ? 1 : 0;
 
     // What is see-through about them (an aura, a visor) is drawn with the world too, which may stand in its way.
@@ -1335,34 +1246,10 @@ export class Pipeline {
       this.last.passes = 3;
     }
 
-    if (creased) {
-      // Normals of everything solid: see-through things (glass, faces, light cones) would draw lines.
-      const hidden: THREE.Object3D[] = [];
-      scene.traverseVisible((o) => {
-        const isSeeThrough = o instanceof THREE.Mesh && !Array.isArray(o.material) && o.material.transparent;
-        if (isSeeThrough) hidden.push(o);
-      });
-      for (const o of hidden) o.visible = false;
-      const background = scene.background;
-      scene.background = null;
-      scene.overrideMaterial = this.normals;
-      r.setRenderTarget(this.normal!);
-      r.setClearColor(0x8080ff, 1);
-      r.clear();
-      // The shadow map from the colour pass is still good: this one only reads normals.
-      r.shadowMap.needsUpdate = false;
-      r.render(scene, camera);
-      scene.overrideMaterial = null;
-      scene.background = background;
-      for (const o of hidden) o.visible = true;
-      r.setClearColor(0x000000, 0);
-      this.last.passes = 3;
-    }
-
     this.steady.release(camera);
     r.setRenderTarget(null);
     r.clear();
-    r.render(q, this.quadCamera);
+    r.render(this.quad, this.quadCamera);
   }
 
   /** Medium's picture through the shooter's eyes: no sliding to hold it still, and nobody to draw apart. */
@@ -1419,8 +1306,3 @@ const NO_SLIP = new THREE.Vector2();
 const EYE_PIXEL = 2 / 3;
 /** In first person, small trim is drawn as if everything stood this many units away. */
 const EYE_DETAIL = 7;
-/** Whether `o` is somewhere in `scene`. */
-function isUnder(o: THREE.Object3D, scene: THREE.Scene): boolean {
-  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === scene) return true;
-  return false;
-}

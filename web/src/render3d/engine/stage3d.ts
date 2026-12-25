@@ -214,11 +214,6 @@ export class RoomStage {
     return this.darkness;
   }
 
-  /** The haze colour at the horizon, when there is a sky. */
-  horizon(): THREE.Color | null {
-    return this.fx?.hasSky() ? this.fx.horizon() : null;
-  }
-
   dispose(): void {
     this.view.dispose();
     disposeObject(this.scene);
@@ -228,15 +223,10 @@ export class RoomStage {
 
 /** Feeds the composite pass what the stage's sky says. */
 export function lightPipeline(pipe: Pipeline, stage: RoomStage, dark: number): void {
-  const horizon = stage.horizon();
   pipe.night = dark;
-  if (horizon) {
-    pipe.gradient = false;
-    pipe.hazeColor.copy(horizon);
-  } else {
-    pipe.gradient = true;
+  pipe.gradient = !stage.fx?.hasSky();
+  if (pipe.gradient) {
     pipe.skyTop.set(ROOM_BACKGROUND);
     pipe.skyHor.set("#252a38");
-    pipe.hazeColor.copy(pipe.skyHor);
   }
 }

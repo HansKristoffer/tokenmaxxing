@@ -274,7 +274,7 @@ export class PlayerOcclusion {
               this.caster.setFromCamera(this.ndc, camera);
               this.caster.far = depth - NEARER;
               for (let i = 0; i < nearLen; i++) {
-                if (occlusionBlocked(near[i]!, this.caster, FLOOR_TOP, this.nearInv[i])) {
+                if (occlusionBlocked(near[i]!, this.caster, FLOOR_TOP, this.nearInv[i]!)) {
                   blocked++;
                   break;
                 }

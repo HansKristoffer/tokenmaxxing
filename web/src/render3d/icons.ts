@@ -238,7 +238,7 @@ class IconRenderer {
   }
 
   /** Lights as a room has them on this tier: the voxel pipeline's warm sun and cool sky, or the classic ones. */
-  private light(voxel: boolean, shadow: boolean): void {
+  private light(voxel: boolean): void {
     const { hemi, sun, fill } = this;
     hemi.color.set("#fff4e0");
     hemi.groundColor.set("#7a6a8a");
@@ -253,8 +253,8 @@ class IconRenderer {
       sun.intensity *= 1.4;
     }
     fill.intensity = voxel ? Math.min(1.2, sun.intensity * 0.22) : 0;
-    sun.castShadow = shadow;
-    this.ground.visible = shadow;
+    sun.castShadow = voxel;
+    this.ground.visible = voxel;
   }
 
   /**
@@ -330,7 +330,7 @@ class IconRenderer {
     this.ground.position.y = box.min.y;
   }
 
-  draw(spec: IconSpec, px: number, voxel: boolean, shadow: boolean): HTMLCanvasElement {
+  draw(spec: IconSpec, px: number, voxel: boolean): HTMLCanvasElement {
     // A still picture: what would animate the model is dropped.
     const built = withTicks(() => build(spec)).value;
     const { scene, renderer } = this;
@@ -338,7 +338,7 @@ class IconRenderer {
       scene.add(built.root);
       setSmoothBands(voxel);
       if (voxel) blockify(built.root);
-      this.light(voxel, shadow);
+      this.light(voxel);
       this.aim(built.root, built.focus ?? built.root, built.skip);
       renderer.setSize(px, px, false);
       renderer.render(scene, this.camera);
@@ -354,19 +354,12 @@ class IconRenderer {
   }
 
   /** Draws a model kept between frames (the Bag's stage) into `out`, `px` square, framed round `box`. */
-  drawLive(
-    root: THREE.Object3D,
-    box: THREE.Box3,
-    px: number,
-    voxel: boolean,
-    shadow: boolean,
-    out: HTMLCanvasElement,
-  ): void {
+  drawLive(root: THREE.Object3D, box: THREE.Box3, px: number, voxel: boolean, out: HTMLCanvasElement): void {
     const { scene, renderer } = this;
     scene.add(root);
     try {
       setSmoothBands(voxel);
-      this.light(voxel, shadow);
+      this.light(voxel);
       this.aimAt(box, STAGE_PAD);
       renderer.setSize(px, px, false);
       renderer.render(scene, this.camera);
@@ -425,7 +418,7 @@ export function iconsAvailable(): boolean {
   return renderer !== null;
 }
 
-const specs = new Map<string, { spec: IconSpec; px: number; voxel: boolean; shadow: boolean }>();
+const specs = new Map<string, { spec: IconSpec; px: number; voxel: boolean }>();
 
 const cache = new LruCache<HTMLCanvasElement>(MAX_ENTRIES, MAX_PIXELS, (c) => c.width * c.height);
 const queue = new IconQueue<HTMLCanvasElement>(
@@ -434,7 +427,7 @@ const queue = new IconQueue<HTMLCanvasElement>(
     const job = specs.get(key);
     specs.delete(key);
     if (!job || !renderer) throw new Error("icon: nothing to draw");
-    return renderer.draw(job.spec, job.px, job.voxel, job.shadow);
+    return renderer.draw(job.spec, job.px, job.voxel);
   },
   {
     budgetMs: FRAME_BUDGET_MS,
@@ -457,7 +450,7 @@ export function requestIcon(spec: IconSpec, size: IconSize) {
   const voxel = iconsVoxel();
   const px = devicePixels(size);
   const key = `${iconKey(spec)}@${px}${voxel ? "v" : "c"}`;
-  if (!specs.has(key)) specs.set(key, { spec, px, voxel, shadow: voxel });
+  if (!specs.has(key)) specs.set(key, { spec, px, voxel });
   const r = queue.request(key);
   return {
     promise: r.promise,
@@ -498,7 +491,7 @@ export function warmIcons(): void {
     // The style the tier draws icons in (as `requestIcon` picks it): its shaders are the ones to have ready.
     const voxel = iconsVoxel();
     try {
-      renderer.draw(s, 16, voxel, voxel);
+      renderer.draw(s, 16, voxel);
     } catch {
       // Warm-up is best effort: a shader that fails here fails again when that icon is really drawn.
     }
@@ -588,8 +581,7 @@ export class IconStage {
     this.sway += ((idle ? 1 : 0) - this.sway) * Math.min(1, dt * 1.5);
     avatar.root.rotation.y = this.turn + Math.sin(now / 1600) * SWAY * this.sway;
     this.pose(avatar, this.pet, now / 1000, dt);
-    const voxel = iconsVoxel();
-    renderer.drawLive(root, this.box, px, voxel, voxel, this.out);
+    renderer.drawLive(root, this.box, px, iconsVoxel(), this.out);
   }
 
   /** Breathing and blinking: the culling test has no camera here, so it must see them. */

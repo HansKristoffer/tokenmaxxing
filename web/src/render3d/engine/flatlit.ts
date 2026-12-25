@@ -79,8 +79,6 @@ uniform vec3 uSunE;
 uniform vec3 uSkyE;
 uniform vec3 uGroundE;
 uniform float uSnowE;
-uniform sampler2D uNoise;
-uniform vec4 uCloudAt;
 uniform float uTime;
 uniform vec3 uWind;
 ${FIELD_GLSL}
@@ -92,10 +90,6 @@ float inShade(sampler2DShadow map, mat4 to, vec3 p, float soft) {
   return (texture(map, vec3(s.xy + vec2(t.x, t.y * 0.4), z)) + texture(map, vec3(s.xy + vec2(-t.x * 0.4, t.y), z))
     + texture(map, vec3(s.xy + vec2(-t.x, -t.y * 0.4), z)) + texture(map, vec3(s.xy + vec2(t.x * 0.4, -t.y), z))) * 0.25;
 }
-float cloudOver(vec3 p) {
-  vec2 at = (p.xz - uSunW.xz * (p.y / max(uSunW.y, 0.2))) * uCloudAt.z + uCloudAt.xy;
-  return 1.0 - uShadeK.z * smoothstep(1.0 - uCloudAt.w, 1.12 - uCloudAt.w, textureLod(uNoise, at, 0.0).r);
-}
 vec3 litAt(vec3 p, vec3 n, float wrap, float thin) {
   float seen = uSunOn.x > 0.5 ? inShade(uSunMap, uSunTo, p, 1.6) : 1.0;
   // One look is enough for the shadow of someone walking by: no two slips agree on where its edge is anyway.
@@ -105,7 +99,7 @@ vec3 litAt(vec3 p, vec3 n, float wrap, float thin) {
   }
   float d = dot(n, uSunW);
   float facing = clamp((d + wrap) / (1.0 + wrap), 0.0, 1.0);
-  vec3 sun = uSunE * vec3(pow(seen, 0.72), seen, pow(seen, 1.18)) * cloudOver(p);
+  vec3 sun = uSunE * sunEdge(seen) * cloudShade(p);
   // Light that comes through from behind, gone yellow-green.
   vec3 through = sun * thin * clamp(0.25 - d * 0.75, 0.0, 1.0) * vec3(0.95, 1.1, 0.42);
   vec3 uvw = fieldUvw(p + n * uFieldStep);

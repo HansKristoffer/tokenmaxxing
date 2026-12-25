@@ -128,7 +128,7 @@ test("room disposal retires nested batches, pending probes, frozen actors and ni
   scene.add(root);
   batchWithoutWarmup(root);
   batchWithoutWarmup(rigid);
-  const layers = syncBaked(scene, "smooth");
+  const layers = syncBaked(scene);
   expect(layers.length).toBe(2);
   const before = frozenCount();
   const frozen = freezeLayer(actor)!;
@@ -139,7 +139,7 @@ test("room disposal retires nested batches, pending probes, frozen actors and ni
   pending.userData.bake = true;
   pending.add(box(0, 0, stone), box(1, 0, stone));
   scene.add(pending);
-  syncBaked(scene, "smooth");
+  syncBaked(scene);
   expect(bakePending(scene)).toBe(true);
   disposeObject(scene);
   expect(bakePending(scene)).toBe(false);

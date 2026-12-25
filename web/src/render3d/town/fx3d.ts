@@ -544,11 +544,6 @@ export class Fx {
     return this.sky.parent !== null;
   }
 
-  /** The sky's colour at the horizon right now (for atmospheric haze). */
-  horizon(): THREE.Color {
-    return this.sky.material.uniforms.hor!.value;
-  }
-
   private current(): FxStageRef {
     return this.host.stages.find((s) => s.name === this.host.current()) ?? this.host.town;
   }

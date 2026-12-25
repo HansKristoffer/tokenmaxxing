@@ -3,8 +3,8 @@
  * of `headless.ts`, and counted on its own (no people or effects) after its stage's batching, freezing the people and
  * pets who stand about, and atlasing the small pictures: that is what
  * `web/test/perf-budget.test.ts` checks (Ultra draws what High does) and what `bun scripts/perf/counts.ts medium
- * --check` checks for Medium's plainer geometry. `triangles` is one pass over the room's smooth variant (the Voxel
- * style's differs by a handful); `textureMB` is the room's canvas textures, uncompressed with mipmaps. Raise a number
+ * --check` checks for Medium's plainer geometry. `triangles` is one pass over the room as the
+ * classic look batches it (the full look's people differ by a handful); `textureMB` is the room's canvas textures, uncompressed with mipmaps. Raise a number
  * only with a reason in the commit.
  */
 interface RoomBudget {
@@ -71,5 +71,3 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     julemarked: room(50, 34_000, 16, 1),
   },
 };
-
-export const budgetFor = (roomId: string, tier: BudgetTier = "high"): RoomBudget => BUDGETS[tier][roomId]!;

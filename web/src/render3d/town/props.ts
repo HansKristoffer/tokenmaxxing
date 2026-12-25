@@ -309,7 +309,6 @@ function broadleaf(
   const first = firstColour && m.ball(0.55 * s, firstColour, [0, h + 0.4 * s, 0], [1.1, 0.85, 1.1], 14);
   if (first) {
     first.position.add(new THREE.Vector3(...nudge(n + 2)));
-    first.userData.blockScale = 0.78;
   }
   for (let i = 0; i < n; i++) {
     // The randoms are drawn for every lobe, kept or not, so a tree's lobes stay where they are as it goes bare.
@@ -320,13 +319,11 @@ function broadleaf(
     const colour = lobe(i + 1);
     if (!colour) continue;
     const ball = m.ball(radius, colour, [Math.cos(a) * r, y, Math.sin(a) * r], [1, 0.85, 1], 8);
-    ball.userData.blockScale = 0.72;
     ball.position.add(new THREE.Vector3(...nudge(i)));
   }
   const topColour = lobe(n + 1);
   if (topColour) {
     const top = m.ball(0.3 * s, topColour, [0.05 * s, h + 0.85 * s, 0.05 * s], [1, 0.85, 1], 8);
-    top.userData.blockScale = 0.78;
     top.position.add(new THREE.Vector3(...nudge(n + 1)));
   }
   return m;

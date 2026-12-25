@@ -26,7 +26,7 @@ export interface Hit {
  * What a ray from the camera touches: the floor, and any prop in front of it. A prop's point is nudged a
  * little along the ray so it falls inside the prop's own tile rather than on its edge.
  */
-export function castAt(ray: THREE.Ray, room: THREE.Object3D, caster = new THREE.Raycaster()): Hit {
+export function castAt(ray: THREE.Ray, room: THREE.Object3D, caster: THREE.Raycaster): Hit {
   const floor = ray.intersectPlane(FLOOR, new THREE.Vector3());
   caster.ray.copy(ray);
   const hit = caster.intersectObjects(pickable(room), false)[0];
