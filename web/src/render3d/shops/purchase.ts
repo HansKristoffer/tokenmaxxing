@@ -11,6 +11,7 @@ import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { PET_VARIANTS, wearPet } from "@tokenmaxxing/core/pets.ts";
 import { itemById, MERCH } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
+import { errorCode, errorText } from "../../errors.ts";
 import { isWorn, withItem } from "../../hud/lookOps.ts";
 
 /** How an item is paid for, or why it cannot be. */
@@ -189,11 +190,5 @@ const CODES: Record<string, FailReason> = {
 
 /** A failed server call as an outcome the panel can toast: the server's own words, sorted into a reason. */
 export function failOf(err: unknown): Outcome & { ok: false } {
-  const e = err as { code?: string; message?: string } | null;
-
-  // Drops everything up to the first `: `, so an `Error: ` style prefix does not reach the toast.
-  const message = e?.message?.replace(/^.*?: /, "") || "Something went wrong.";
-  const reason = (e?.code && CODES[e.code]) || "other";
-
-  return { ok: false, reason, message };
+  return { ok: false, reason: CODES[errorCode(err) ?? ""] ?? "other", message: errorText(err) };
 }

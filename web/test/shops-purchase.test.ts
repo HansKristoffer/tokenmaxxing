@@ -105,15 +105,16 @@ test("wearing maps onto a look the server accepts", () => {
 });
 
 test("a refusal says why", () => {
-  expect(failOf({ code: "too_poor", message: "Rejected: Not enough coins yet." })).toEqual({
+  expect(failOf({ code: "too_poor", message: "Not enough coins: it costs 80." })).toEqual({
     ok: false,
     reason: "coins",
-    message: "Not enough coins yet.",
+    message: "Not enough coins: it costs 80.",
   });
   expect(failOf({ code: "owned", message: "You have that already." }).reason).toBe("owned");
   expect(failOf({ code: "not_member", message: "Join a company first." }).reason).toBe("company");
   expect(failOf({ code: "not_owned", message: "Buy that one first." }).reason).toBe("unowned");
   expect(failOf({ code: "rate_limited", message: "x" }).reason).toBe("slow");
   expect(failOf(new Error("boom"))).toMatchObject({ reason: "other" });
+  expect(failOf(new Error("Sold out: all 100 are gone.")).message).toBe("Sold out: all 100 are gone.");
   expect(failOf(null).message).toBe("Something went wrong.");
 });
