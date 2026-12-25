@@ -382,7 +382,9 @@ export function Retro({ cabinet }: { cabinet: number }) {
         if (playing) {
           ball.x += velocity.x;
           ball.y += velocity.y;
-          if (ball.x < 5 || ball.x > 395) velocity.x *= -1;
+          // Always back into the field: off the paddle, the ball can still be past the edge on the next tick.
+          if (ball.x < 5) velocity.x = Math.abs(velocity.x);
+          if (ball.x > 395) velocity.x = -Math.abs(velocity.x);
           if (ball.y < 5) velocity.y = Math.abs(velocity.y);
           if (
             ball.y >= 365 &&
