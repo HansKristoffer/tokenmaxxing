@@ -290,6 +290,17 @@ describe("tokenmaxxing CLI", () => {
     expect(existsSync(join(dir, "cli"))).toBe(false);
   });
 
+  test("a sync that can't reach the server says so and exits 1", async () => {
+    await linkedUser("clioffline");
+    const path = join(dir, "cli", "config.json");
+    await writeFile(path, JSON.stringify({ ...(await Bun.file(path).json()), server: "http://127.0.0.1:9" }));
+    await writeFile(join(dir, "claude", "projects", "p", "w4.jsonl"), line(`w4${Date.now()}`));
+    const r = await cli("sync");
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("sync failed");
+    expect(r.out).not.toContain("Synced");
+  });
+
   test("a computer removed in the game forgets its token on the next sync", async () => {
     const { u } = await linkedUser("clirevoked");
     const app = as(u.token).player(u.userId);

@@ -79,8 +79,8 @@ export class Helper {
   private serverUrl = "";
   private token: string | null = null;
   private syncState: SyncState | null = null;
-  private syncing: Promise<void> | null = null;
-  private ticking: Promise<void> | null = null;
+  private syncing: Promise<boolean> | null = null;
+  private ticking: Promise<boolean> | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private every = 0;
   private watching: Pick<AgentWatch, "start" | "stop"> | null = null;
@@ -218,12 +218,13 @@ export class Helper {
     this.timer = setInterval(() => void this.tick(), ms);
   }
 
-  /** Periodic work: send new local usage, then show where that leaves me. */
-  tick(): Promise<void> {
+  /** Periodic work: send new local usage, then show where that leaves me. Resolves as `syncOnce` does. */
+  tick(): Promise<boolean> {
     this.ticking ??= (async () => {
       try {
-        await this.syncOnce();
+        const sent = await this.syncOnce();
         await this.refresh();
+        return sent;
       } finally {
         this.ticking = null;
       }
@@ -272,9 +273,9 @@ export class Helper {
     await rm(this.opts.statePath, { force: true });
   }
 
-  /** Parse new local events and send them; one run at a time. */
-  syncOnce(): Promise<void> {
-    if (!this.token || !this.syncState) return Promise.resolve();
+  /** Parse new local events and send them; one run at a time. Never throws: resolves to whether all were sent. */
+  syncOnce(): Promise<boolean> {
+    if (!this.token || !this.syncState) return Promise.resolve(false);
     // Narrowed here: TypeScript drops the check inside the async closure.
     const syncState = this.syncState;
     this.syncing ??= (async () => {
@@ -289,11 +290,13 @@ export class Helper {
         this.syncState = r.state;
         this.state.github = r.state.github?.problem ?? null;
         this.state.capy = await capyOnThisComputer();
+        return true;
       } catch (err) {
         // Offsets up to the last acked batch are already saved; the next run picks up there. Not after a
         // rejected token: `signOut` cleared them for the next account.
         if (this.token) this.syncState = await loadState(this.opts.statePath);
         this.log(`sync failed: ${String(err)}`);
+        return false;
       } finally {
         this.syncing = null;
       }

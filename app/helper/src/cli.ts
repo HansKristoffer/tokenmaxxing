@@ -162,9 +162,10 @@ async function link(code: string | undefined, opts: { name?: string; server?: st
   await saveConfig(config);
 
   console.log(`Linked as "${name}". Sending this computer's history (the first time can take a minute)…`);
-  await syncOnce(config);
+  const sent = await syncOnce(config);
   const me = await today(config);
   console.log(`Linked to @${me?.name ?? "you"}: ${compact(me?.tokens ?? 0)} tokens today.`);
+  if (!sent) console.log("Not all of its history could be sent. The next sync sends the rest.");
 
   if (!opts.service) return console.log("Run `tokenmaxxing run` to keep syncing.");
   const s = await installService();
@@ -180,19 +181,20 @@ async function link(code: string | undefined, opts: { name?: string; server?: st
   }
 }
 
-/** One sync and my numbers after it, then stops. */
-async function syncOnce(c: Config): Promise<void> {
+/** One sync and my numbers after it, then stops. Resolves to whether everything was sent. */
+async function syncOnce(c: Config): Promise<boolean> {
   let revoked = false;
   const helper = helperFor(() => {
     revoked = true;
   }, true);
   await helper.handle({ id: 1, cmd: "init", token: c.token, serverUrl: c.server });
-  await helper.tick();
+  const sent = await helper.tick();
   helper.stop();
   if (revoked) {
     await forget();
     throw new Error("This computer was removed from your account. Link it again with a new code.");
   }
+  return sent;
 }
 
 async function run(): Promise<void> {
@@ -403,7 +405,8 @@ async function main(argv: string[]): Promise<void> {
       return run();
     case "sync": {
       const c = await requireConfig();
-      await syncOnce(c);
+      if (!(await syncOnce(c)))
+        throw new Error("Not everything could be sent. The next sync sends the rest.");
       const me = await today(c);
       return console.log(me ? `Synced. ${compact(me.tokens)} tokens today.` : "Couldn't reach the server.");
     }

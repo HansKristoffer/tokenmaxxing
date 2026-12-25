@@ -112,12 +112,12 @@ const init = (token: string | null) => ({ cmd: "init" as const, token, serverUrl
 describe("helper", () => {
   test("sync now acknowledges a long backfill before it finishes", async () => {
     const { helper, send } = harness();
-    const pending = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<boolean>();
     const ticking = spyOn(helper, "tick").mockImplementation(() => pending.promise);
     try {
       expect(await send({ cmd: "syncNow" })).toMatchObject({ ok: true });
       expect(ticking).toHaveBeenCalledTimes(1);
-      pending.resolve();
+      pending.resolve(true);
       await pending.promise;
     } finally {
       pending.resolve();
@@ -128,7 +128,7 @@ describe("helper", () => {
 
   test("slow periodic work shares one sync and refresh across repeated polls", async () => {
     const { helper } = harness();
-    const sending = Promise.withResolvers<void>();
+    const sending = Promise.withResolvers<boolean>();
     const refreshing = Promise.withResolvers<void>();
     const sync = spyOn(helper, "syncOnce").mockImplementation(() => sending.promise);
     const refresh = spyOn(helper, "refresh").mockImplementation(() => refreshing.promise);
@@ -136,7 +136,7 @@ describe("helper", () => {
       const first = helper.tick();
       expect(helper.tick()).toBe(first);
       expect(sync).toHaveBeenCalledTimes(1);
-      sending.resolve();
+      sending.resolve(true);
       await Promise.resolve();
       expect(refresh).toHaveBeenCalledTimes(1);
       expect(helper.tick()).toBe(first);
@@ -147,7 +147,7 @@ describe("helper", () => {
       expect(sync).toHaveBeenCalledTimes(2);
       expect(refresh).toHaveBeenCalledTimes(2);
     } finally {
-      sending.resolve();
+      sending.resolve(true);
       refreshing.resolve();
       sync.mockRestore();
       refresh.mockRestore();
@@ -157,7 +157,7 @@ describe("helper", () => {
 
   test("a failed poll releases the periodic run for the next attempt", async () => {
     const { helper } = harness();
-    const sync = spyOn(helper, "syncOnce").mockResolvedValue(undefined);
+    const sync = spyOn(helper, "syncOnce").mockResolvedValue(true);
     const refresh = spyOn(helper, "refresh")
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(undefined);
@@ -360,6 +360,7 @@ describe("helper", () => {
   test("offline: commands fail with `offline`, not a crash", async () => {
     const { helper, send } = harness();
     await send({ ...init("1.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"), serverUrl: "http://127.0.0.1:9" });
+    expect(await helper.tick()).toBe(false);
     expect(await send({ cmd: "openWorld" })).toMatchObject({ ok: false, error: "offline" });
     helper.stop();
   });
