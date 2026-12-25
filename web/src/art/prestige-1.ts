@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { frameAt, frontView, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -125,7 +125,6 @@ const BACK: Back = {
   pal: { o, S: SILVER, V: VIOLET, v: "#6d3fd0", r: "#7f66c9", g: "#f0e6ff" },
 };
 
-const TAU = Math.PI * 2;
 const SPARKS = 16;
 /** Feathers of light climbing alongside the sparks, each a short leaning silver diagonal on a violet quill. */
 const FEATHERS = 3;

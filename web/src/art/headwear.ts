@@ -11,7 +11,6 @@ import type { Palette } from "./pixels.ts";
 const o = C.ink;
 const hat = (pal: Palette, down: string[], side = down, up = down): Art => ({ down, side, up, pal });
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const HAT_ART: readonly Art[] = [
   // Tinfoil hat: a crumpled silver cone.
@@ -215,7 +214,7 @@ export const HAT_ART: readonly Art[] = [
     ".....yyyyyy.....",
   ]),
   // GPU crown: a green circuit-board crown with glowing tips and gold pins.
-  hat({ o, G: "#b6ffd4", g: "#3ddc84", k: "#1f6b45", y: "#f5c842", c: "#2b2433" }, [
+  hat({ o, G: "#b6ffd4", k: "#1f6b45", y: "#f5c842", c: "#2b2433" }, [
     "....G..GG..G....",
     "...oko.oo.oko...",
     "...okkokkokko...",
@@ -267,7 +266,6 @@ const face = (pal: Palette, y: number, down: string[], side: string[], up: strin
   pal,
 });
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const FACE_ART: readonly Art[] = [
   // Hallucination nose: a red clown nose with a shine.

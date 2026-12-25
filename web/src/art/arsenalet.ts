@@ -1,4 +1,5 @@
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { CAMO } from "./arsenalet-wear.ts";
 import { caseBoxSprite } from "./case-box.ts";
 import { C } from "./palette.ts";
 import { bake, cached, once, type Pen } from "./pixels.ts";
@@ -126,14 +127,8 @@ export const camoStand = cached(
       p.rect(2, 20, 12, 2, C.shadow);
       p.rect(7, 14, 2, 6, C.metal);
       p.rect(4, 19, 8, 2, C.ink);
-      const sets = [
-        ["#5d7a3c", "#2f4422", "#8a9c56"],
-        ["#cdb27e", "#8f744a", "#e4d2a6"],
-        ["#eef2f4", "#a9b6c0", "#cdd6dc"],
-        ["#2b303a", "#12141a", "#444b59"],
-        ["#24292f", "#2ea043", "#da3633"],
-      ] as const;
-      const [main, a, b] = sets[((right ? 3 : 0) + Math.floor(y / 2)) % sets.length]!;
+      const { main, blotches } = CAMO[((right ? 3 : 0) + Math.floor(y / 2)) % Object.keys(CAMO).length]!;
+      const [a, b] = blotches;
       p.disc(8, 3, 2, C.woodLight);
       p.rect(2, 6, 12, 10, C.ink);
       p.rect(3, 7, 10, 8, main);

@@ -8,7 +8,6 @@ import { C } from "./palette.ts";
 export const DANNEBROG = "#c8102e";
 const o = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 /** The three hats (`costumes.ts` 50 to 52), 2D art keyed by item id (`editions.ts` spreads them in). */
 export const MIDSOMMER_HAT_ART: Record<string, Art> = {

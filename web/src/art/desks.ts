@@ -57,11 +57,10 @@ const ULTRA = [
 
 const PAL_OFF: Palette = { o: C.ink, S: "#2f3a4a", a: "#2f3a4a", b: "#2f3a4a", g: "#2f3a4a", p: "#2f3a4a" };
 
-const palette = (tier: string, mode: ScreenMode): Palette => {
+const palette = (neon: boolean, mode: ScreenMode): Palette => {
   if (mode === "off") return { ...PAL_OFF, x: "#2f3a4a", m: C.metal };
 
   // The battlestation's screens are dark with neon text; the rest are the laptop's cyan.
-  const neon = tier === "battlestation";
   const lineEnd = neon ? "#5ff2ff" : C.white;
 
   // The end of a line: there, or not, every other beat.
@@ -134,15 +133,12 @@ export const deskFrame = cached(
   (tier: number, mode: ScreenMode) => `${tier}${mode}`,
   (tier: number, mode: ScreenMode) =>
     bake(16, 22, (p) => {
-      const id = ["laptop", "dual", "triple", "ultrawide", "battlestation"][tier] ?? "dual";
       base(p);
       if (tier === 0) return laptop(p, mode);
-      const pal = palette(id, mode);
-      let grid = ULTRA;
-      if (tier === 1) grid = DUAL;
-      else if (tier === 2 || tier === 4) grid = TRIPLE;
-      p.grid(grid, pal, 0, TOP);
-      keyboard(p, id === "battlestation" && mode !== "off" ? "#b58cf0" : C.metalLight);
-      if (id === "battlestation") rig(p, mode);
+      // The battlestation.
+      const neon = tier === 4;
+      p.grid([DUAL, TRIPLE, ULTRA, TRIPLE][tier - 1]!, palette(neon, mode), 0, TOP);
+      keyboard(p, neon && mode !== "off" ? "#b58cf0" : C.metalLight);
+      if (neon) rig(p, mode);
     }),
 );

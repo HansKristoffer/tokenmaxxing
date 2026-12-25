@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { CX, FRAMES, frameAt, frontView, mirrored, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -75,8 +75,6 @@ const OUTFIT: Outfit = {
 
 /** The same rows one row higher, the wings lifted for the second step. */
 const lifted = (rows: string[]): string[] => [...rows.slice(1), ""];
-/** A left half mirrored into the whole: the wings are the same either side. */
-const both = (half: string[]): string[] => half.map((r) => r + [...r].reverse().join(""));
 
 // Aurora wings: wings of folded light, a feather to a colour, green at the top then cyan, blue, violet and pink at the
 // tips, edged in ink and pearl where they join the spine. Seen from the front only the tips show beside the body.
@@ -94,7 +92,7 @@ const WINGS_LEFT = [
   ".....opw",
   "......ow",
 ];
-const WINGS = both(WINGS_LEFT);
+const WINGS = mirrored(WINGS_LEFT);
 const WINGS_SIDE = [
   ".........oG.....",
   "........oGcGo...",
@@ -120,9 +118,6 @@ const BACK: Back = {
   pal: { o, ...SPECTRUM, w: "#f4f0ff" },
 };
 
-const CX = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
 const HUES = Object.values(SPECTRUM);
 
 /** The spectrum at `k` (any number): a colour, with `a` for its alpha. */

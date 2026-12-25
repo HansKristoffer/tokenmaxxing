@@ -140,8 +140,8 @@ export const natmarkedFront = once(() =>
 );
 
 /**
- * The lacquered counter, one tile of a run: black top over a red front with gold bands. Every third has the
- * case's stand.
+ * The lacquered counter, one tile of a run: black top over a red front with gold bands. With `till`, the case's
+ * stand is on it.
  */
 export const natCounter = cached(
   (till: boolean) => `${till}`,

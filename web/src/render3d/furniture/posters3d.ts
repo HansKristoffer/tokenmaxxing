@@ -25,7 +25,7 @@ function poster(a: PosterArt): () => ReturnType<typeof panel> {
         g.translate(-2, -2);
         const p = new Pen(g);
         p.rect(2, 2, inner, 20, a.bg);
-        a.draw(p, a.w * 16);
+        a.draw(p);
         p.rect(2, BAND, inner, 7, C.ink);
         p.rect(2, BAND, inner, 1, a.frame);
         // Letters of the 3x5 font take four pixels each, the last one without its gap.

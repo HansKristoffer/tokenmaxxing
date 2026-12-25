@@ -135,7 +135,6 @@ export function hash(x: number, y: number, seed = 0): number {
 }
 
 /** A 3×5 pixel font, row by row (`1` lit), for signs, initials on merch and the like. */
-// prettier-ignore keeps four glyphs to a line, so the table reads as a grid.
 const GLYPHS: Record<string, string> = {
   A: "010101111101101",
   B: "110101110101110",

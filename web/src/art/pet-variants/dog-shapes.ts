@@ -3,7 +3,6 @@ import { hopping } from "../pet-frames.ts";
 import type { PetVariant } from "./types.ts";
 
 /** The dog breeds that need a different shape from the base dog. */
-// Pixel art reads as a grid.
 // prettier-ignore
 export const DOG_SHAPES: PetVariant[] = [
   {

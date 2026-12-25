@@ -33,7 +33,7 @@ const K = {
   teakLight: "#c98a55",
 } as const;
 
-/** A small rubber duck, `x`/`y` its top-left corner (6 wide, 5 tall). */
+/** A small rubber duck, `x`/`y` its top-left corner. */
 function duck(p: Pen, x: number, y: number, pirate = false): void {
   p.rect(x, y + 2, 5, 3, C.ink);
   p.rect(x + 3, y, 3, 3, C.ink);
@@ -291,7 +291,6 @@ function duckShelf(p: Pen): void {
   duck(p, 2, 20);
   duck(p, 8, 20);
 
-  // The big one on the shelf below: a plain red wellie duck.
   p.rect(11, 19, 2, 1, K.red);
   p.px(2, 2, K.teakLight);
 }

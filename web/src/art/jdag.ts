@@ -1,3 +1,4 @@
+import { BULBS, CREAM, GREEN, RED, RED_DARK } from "./christmas.ts";
 import { C } from "./palette.ts";
 import { bake, glyphPixels, once } from "./pixels.ts";
 
@@ -10,12 +11,6 @@ export const TRUCK_PX = { w: 64, h: 28 } as const;
 /** The headlight's pixel and the row of the fairy lights, both from the top left, for the night's glow. */
 export const HEADLIGHT: readonly [number, number] = [62, 18];
 export const BULBS_Y = 1;
-
-const RED = "#b3262e";
-const RED_DARK = "#8c1d24";
-const CREAM = "#fbf7ef";
-const GREEN = "#2f6b3a";
-const BULBS = ["#ff5a5a", "#f5d14a", "#5fd38a", "#6fb4ff"];
 
 export const truckSprite = once(() =>
   bake(TRUCK_PX.w, TRUCK_PX.h, (p) => {

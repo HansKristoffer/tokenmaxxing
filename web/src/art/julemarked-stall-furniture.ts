@@ -1,8 +1,7 @@
 /**
- * The Julemarked coin stalls' five Julepynt pieces (`JULEPYNT_PIECES` in core/src/julemarked-shop.ts), drawn
+ * The Julemarked coin stalls' Julepynt pieces (`JULEPYNT_PIECES` in core/src/home.ts), drawn
  * like the other pieces for a personal office (`furniture-home.ts` adds them to `HOME_FURNITURE`): the same
- * three-quarter view and ink outlines, in the market's wool-and-paper reds. Three hang on the wall (one tile
- * tall), two stand on the floor.
+ * three-quarter view and ink outlines, in the market's wool-and-paper reds.
  */
 import type { FancyPiece } from "./furniture-fancy.ts";
 import { C } from "./palette.ts";

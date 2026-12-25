@@ -1,5 +1,5 @@
 import { COSTUME_BASE } from "@tokenmaxxing/core/costumes.ts";
-import type { Facing, Look } from "@tokenmaxxing/core/world.ts";
+import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import type { NpcSprite } from "./festive-npc.ts";
 import { C } from "./palette.ts";
@@ -192,24 +192,9 @@ export const balloonSprite = cached(
 );
 
 /** Who Niels is under the hat. */
-const WATCHMAN_LOOK: Look = {
-  style: 0,
-  skin: 1,
-  hair: 4,
-  outfit: 5,
-  glasses: 0,
-  hat: COSTUME_BASE + 56,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const WATCHMAN_LOOK = lookWith({ style: 0, skin: 1, hair: 4, outfit: 5, hat: COSTUME_BASE + 56 });
 
 /** A glowing hand lantern, hanging at his side. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const LANTERN = [
   ".o.",

@@ -43,7 +43,7 @@ import { natCaseBoard, natCounter, natFixture, natShelf } from "./natmarked.ts";
 import { C } from "./palette.ts";
 import { petFrame } from "./pets.ts";
 import { bake, cached, once, type Pen } from "./pixels.ts";
-import { coatStand, fixture, shopCounter, shopDisplay, storefront } from "./shops.ts";
+import { coatStand, fixture, type PlainShop, shopCounter, shopDisplay, storefront } from "./shops.ts";
 import {
   bar,
   barJar,
@@ -401,12 +401,12 @@ const gate = once(() =>
 );
 
 /**
- * The gate before the first raid: planks nailed across the way down, caution tape over them and a
- * danger sign. Drawn over `gate` (same 24×28, same place); the gaps are left open for the glow.
+ * The gate before the first raid: planks nailed across the way down, caution tape over them
+ * (`game/raid.ts` hangs `dangerSign` on it). Drawn over `gate` (same 24×28, same place); the gaps are left open for the glow.
  */
 export const boardedGate = once(() =>
   bake(24, 28, (p) => {
-    // Two planks, a little crooked, with a dark edge and nails; the sign hangs between them.
+    // Two planks, a little crooked, with a dark edge and nails.
     for (const [y, tilt] of [
       [7, 1],
       [19, -1],
@@ -795,7 +795,7 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
     case "§":
     case "¶":
     case "¥": {
-      const shop = SHOP_IDS.find((id) => SHOP_DISPLAY_CHAR[id] === ch)!;
+      const shop = SHOP_IDS.find((id) => SHOP_DISPLAY_CHAR[id] === ch) as PlainShop;
       const wall = x === map.x0 || y <= 1;
       return wall ? at(shopDisplay(shop, true, x, y), 0, 0) : at(shopDisplay(shop, false, x, y));
     }

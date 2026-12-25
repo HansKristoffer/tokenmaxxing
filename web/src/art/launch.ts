@@ -1,4 +1,4 @@
-import type { Look } from "@tokenmaxxing/core/world.ts";
+import { lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import { C, shade } from "./palette.ts";
 import { bake, cached } from "./pixels.ts";
@@ -15,21 +15,7 @@ export const STAND_W = 32;
 export const STAND_H = 36;
 
 /** Who's presenting: a lanyard-and-hoodie type, in purple. */
-const PRESENTER: Look = {
-  style: 1,
-  skin: 2,
-  hair: 3,
-  outfit: 5,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const PRESENTER = lookWith({ style: 1, skin: 2, hair: 3, outfit: 5 });
 
 /**
  * The stand with its feet on the bottom row, two tiles wide, in `accent` or (null) a rainbow. `lit`

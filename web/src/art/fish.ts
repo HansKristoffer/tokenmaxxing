@@ -20,7 +20,6 @@ export const FISH_H = 10;
 const o = C.ink;
 const EYE = { k: "#14121a", w: "#fffdf6" };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const FISH_ART: Record<string, FishArt> = {
   // Pond perch: green with dark bars, a spiny dorsal and orange fins.
@@ -36,7 +35,7 @@ export const FISH_ART: Record<string, FishArt> = {
   // Sleepy tench: smooth olive, round fins, and its eye mostly shut.
   tench: {
     rows: ["................", "t....ooooooooo..", "tt..obbbbbbbbbo.", "tttobbbbbbbbbkko", ".ttobbbbbbbbbbbo", "tttolllllllllllo", "tt..olllllllllo.", "t....ooooooooo..", ".......fff......", "................"],
-    pal: { o, k: "#2b2433", b: "#8fa098", d: "#5f6f66", l: "#c8d2b8", f: "#6d7d73", t: "#6d7d73" },
+    pal: { o, k: "#2b2433", b: "#8fa098", l: "#c8d2b8", f: "#6d7d73", t: "#6d7d73" },
   },
   // Mossy pike: long and lean, pale spots, a duck-bill jaw with teeth.
   pike: {
@@ -97,7 +96,7 @@ export const FISH_ART: Record<string, FishArt> = {
   // Rain trout: silver with a pink stripe and dark spots, out in the rain.
   trout: {
     rows: ["c.......c.......", "t....ooooooooo..", "tt..obsbbbsbbso.", "tttobbbbbbbbbwko", ".ttoppppppppppbo", "tttolllllllllllo", "tt..olllllllllo.", "t....ooooooooo..", "....c..ff..c....", "................"],
-    pal: { o, ...EYE, b: "#9fb7c8", d: "#6f8fa8", s: "#3f4f60", p: "#e88aa8", l: "#e6eef2", f: "#7f9fb8", t: "#7f9fb8", c: "#7fc4ea" },
+    pal: { o, ...EYE, b: "#9fb7c8", s: "#3f4f60", p: "#e88aa8", l: "#e6eef2", f: "#7f9fb8", t: "#7f9fb8", c: "#7fc4ea" },
   },
   // Ghost carp: the carp, see-through, with hollow eyes.
   ghost: {

@@ -105,7 +105,6 @@ export const merchKey = (companyId: number): string =>
   COMPANIES.get(companyId)?.key ?? keyOf(goneColours(companyId));
 
 /** The cap over the head, from row 0: `c` crown, `C` brim, `L` the badge. */
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CAP: Record<"down" | "side" | "up", string[]> = {
   down: ["................", ".....oooooo.....", "....occLLcco....", "...occcLLcccco..", "..oCCCCCCCCCCo.."],

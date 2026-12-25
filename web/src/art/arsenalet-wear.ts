@@ -15,7 +15,7 @@ const o = C.ink;
 /** Each pattern's ground, its shade, the trousers and the blotches on them. */
 export const CAMO: Record<
   number,
-  { main: string; dark: string; pants: string; blotches: readonly string[] }
+  { main: string; dark: string; pants: string; blotches: readonly [string, string, string] }
 > = {
   0: { main: "#5d7a3c", dark: "#465e2c", pants: "#4f6a35", blotches: ["#2f4422", "#7d6a42", "#8a9c56"] },
   1: { main: "#cdb27e", dark: "#ae9361", pants: "#bfa26c", blotches: ["#8f744a", "#e4d2a6", "#a98757"] },
@@ -24,7 +24,6 @@ export const CAMO: Record<
   4: { main: "#24292f", dark: "#171b20", pants: "#24292f", blotches: ["#2ea043", "#da3633", "#57ab5a"] },
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const PATCHES = {
   down: ["....abb..caa....", "....ba.cc.ab....", "....c.aab..c....", "....bba..cba...."],
@@ -39,7 +38,6 @@ export const CAMO_OUTFITS: Record<number, Outfit> = Object.fromEntries(
   }),
 );
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CAMO_HATS: Record<string, Art> = {
   // Boonie hat: a soft crown, a wide floppy brim, a band with a leaf in it.
@@ -106,7 +104,6 @@ export const CAMO_HATS: Record<string, Art> = {
   },
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CAMO_GLASSES: Record<string, Art> = {
   // War paint: two dark stripes on each cheek, and nothing over the eyes.

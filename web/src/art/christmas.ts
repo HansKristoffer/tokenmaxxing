@@ -18,7 +18,7 @@ const GREEN_DARK = "#1f4a29";
 export const GOLD = "#e8c44a";
 export const SILVER = "#c9d3dc";
 export const SNOW = "#f4f8ff";
-export const SNOW_SHADE = "#dbe6f3";
+const SNOW_SHADE = "#dbe6f3";
 export const BULBS = ["#ff5a5a", "#f5d14a", "#5fd38a", "#6fb4ff"];
 const GREY = "#5c6370";
 const GREY_DARK = "#444b57";
@@ -250,7 +250,7 @@ export const nisseSprite = cached(
     }),
 );
 
-/** A door wreath, 9×9 (the Tavern's 13×13): pine, three berries and a red bow. */
+/** A door wreath (`big` is the Tavern's): pine, three berries and a red bow. */
 export const wreathSprite = cached(
   (big: boolean) => String(big),
   (big: boolean) => {
@@ -281,7 +281,7 @@ export const wreathSprite = cached(
   },
 );
 
-/** A candle in the window: 3×6, a cream stick and a yellow flame (lit or not). */
+/** A candle in the window: a cream stick and a yellow flame (lit or not). */
 export const candleSprite = cached(
   (lit: boolean) => String(lit),
   (lit: boolean) =>

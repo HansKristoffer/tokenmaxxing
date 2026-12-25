@@ -32,7 +32,6 @@ function ravens(leftUp: boolean): string[] {
   return rows.map((r) => r.join(""));
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const RAGNAROK_PETS: Pet[] = [
   // Huginn and Muninn: two ravens, thought and memory, hopping in turn.

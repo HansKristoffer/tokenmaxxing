@@ -8,7 +8,6 @@ const PUMPKIN = { o: C.ink, p: "#e8772a", P: "#c25a1c", g: "#5a8a2a", G: "#3f6b1
 const LIT = "#ffd04a";
 const HOLLOW = "#5a2a10";
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const BIG = [
   ".....gG.....",

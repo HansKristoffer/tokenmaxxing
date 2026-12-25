@@ -7,7 +7,6 @@ import type { Pet } from "./pet-base.ts";
  * `NUSANTARA_BASE + n`.
  */
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CASE_PETS: Pet[] = [
   // Koi: white, orange and black, swimming through the air.
@@ -61,7 +60,6 @@ export const CASE_PETS: Pet[] = [
   },
 ];
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const NUSANTARA_PETS: Pet[] = [
   // Komodo: an olive-grey lizard, a stubby tail, a yellow forked tongue that flicks out on the second frame.

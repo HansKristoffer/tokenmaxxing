@@ -1,5 +1,5 @@
 import type { Item } from "@tokenmaxxing/core/shop.ts";
-import type { Facing, Look } from "@tokenmaxxing/core/world.ts";
+import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame, itemFrame } from "./characters.ts";
 import { C } from "./palette.ts";
 import { bake, cached, gradient, once, type Pen } from "./pixels.ts";
@@ -127,24 +127,9 @@ export function glow(g: CanvasRenderingContext2D, cx: number, cy: number, r: num
 }
 
 /** Who the merchant is under the hat. */
-const MERCHANT_LOOK: Look = {
-  style: 0,
-  skin: 2,
-  hair: 4,
-  outfit: 4,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const MERCHANT_LOOK = lookWith({ style: 0, skin: 2, hair: 4, outfit: 4 });
 
 /** The merchant's own hat: wide, plum, with a gold band and a feather. Not for sale. */
-// Pixel art reads as a grid.
 // prettier-ignore
 const HAT = {
   down: ["...........ff...", ".....oooooofF...", "....oppppppo....", "....oYYYYYYo....", "..oPPPPPPPPPPo.."],

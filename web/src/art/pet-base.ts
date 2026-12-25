@@ -26,7 +26,6 @@ export interface Pet {
   headFrom?: number;
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const PETS: (Pet | null)[] = [
   null,

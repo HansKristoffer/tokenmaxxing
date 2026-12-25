@@ -11,7 +11,6 @@ interface BossArt {
   pal: Palette;
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const ART: Record<string, BossArt> = {
   // An hourglass with a grudge.
@@ -180,7 +179,6 @@ export const bossSilhouette = cached(
   },
 );
 
-// Pixel art reads as a grid.
 // prettier-ignore
 /** The town's trophy, on the dais by a fallen boss. */
 const TROPHY = [

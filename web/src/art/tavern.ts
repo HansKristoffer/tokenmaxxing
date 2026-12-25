@@ -92,11 +92,11 @@ const BARREL: { rows: string[]; pal: Palette } = {
 };
 export const barrel = once(() => bake(10, 12, (p) => p.grid(BARREL.rows, BARREL.pal)));
 
-/** The hearth, two tiles wide: a stone surround, the dark opening, and logs. Its flames are `hearthFlame`. */
 const HEARTH_W = 32;
 export const HEARTH_H = 24;
 /** Where the flames sit in it. */
 export const FLAME_AT = { x: 8, y: 9, w: 16, h: 11 } as const;
+/** The hearth, two tiles wide: a stone surround, the dark opening, and logs. Its flames are `hearthFlame`. */
 export const hearth = once(() =>
   bake(HEARTH_W, HEARTH_H, (p) => {
     p.rect(1, 22, 30, 2, C.shadow);
@@ -250,11 +250,11 @@ export const plaque = once(() =>
   }),
 );
 
+const NAMEBOARD_ROW = 6;
 /**
  * The face of a regular's plaque: a brass board one tile wide with a 3-letter name a row (the 3×5 font
  * is 4 pixels a letter), the best first. `names` is one string per row; an empty one is a dash.
  */
-const NAMEBOARD_ROW = 6;
 export const nameboard = cached(
   (names: string[]) => names.join("|"),
   (names: string[]) => {

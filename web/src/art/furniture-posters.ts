@@ -22,7 +22,7 @@ export interface PosterArt {
   bg: string;
   title: string;
   titleInk: string;
-  draw: (p: Pen, w: number) => void;
+  draw: (p: Pen) => void;
 }
 
 const K = {
@@ -485,7 +485,7 @@ export function drawPoster(p: Pen, a: PosterArt): void {
   p.rect(0, 0, w, POSTER_H, C.ink);
   p.rect(1, 1, w - 2, POSTER_H - 2, a.frame);
   p.rect(2, 2, w - 4, POSTER_H - 4, a.bg);
-  a.draw(p, w);
+  a.draw(p);
 
   // The band: dark, with the title centred in it.
   p.rect(2, BAND, w - 4, 7, C.ink);

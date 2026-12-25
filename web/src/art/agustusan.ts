@@ -8,7 +8,7 @@ import { bake, cached, once } from "./pixels.ts";
  */
 
 export const RED = "#d8283a";
-export const RED_D = "#a81d2c";
+const RED_D = "#a81d2c";
 export const WHITE = "#fbf7ef";
 const WHITE_D = "#ddd5c6";
 const BAMBOO = "#c9a95a";
@@ -179,7 +179,7 @@ export const poleSprite = once(() =>
   }),
 );
 
-/** The climber, 8 wide, 9 tall: arms and legs round the pole, a red and white headband. */
+/** The climber: arms and legs round the pole, a red and white headband. */
 export const climberSprite = cached(
   (frame: 0 | 1) => String(frame),
   (frame: 0 | 1) =>

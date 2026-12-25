@@ -1,5 +1,6 @@
 import { JULEMARKED_BASE } from "@tokenmaxxing/core/case-julemarked.ts";
 import type { Pen } from "./pixels.ts";
+import { type AuraDraw, CX, CY, FRAMES, TAU } from "./prestige-types.ts";
 
 /**
  * The Julemarked case's four legendary auras in 2D (`core/src/case-julemarked.ts`, slot "aura"): the draws that
@@ -8,13 +9,7 @@ import type { Pen } from "./pixels.ts";
  * in several layers (glow, body, trails, sparkle) and out-shine the coin stalls' plain items.
  */
 
-const CX = 14;
-const CY = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
 const SIZE = 28;
-
-type Draw = (p: Pen, f: number) => void;
 
 /** A pen wrapper that drops anything off the canvas, so the layers can overshoot their edges safely. */
 const safe = (p: Pen) => ({
@@ -55,7 +50,7 @@ const STAR_COLS: [string, string, string][] = [
   ["#f4ecd8", "#c8102e", "#f2c14e"],
   ["#f2c14e", "#fff3c0", "#ffffff"],
 ];
-const stars: Draw = (raw, f) => {
+const stars: AuraDraw = (raw, f) => {
   const p = safe(raw);
 
   // Nine stars: sizes 7, 5, 3 cycling, three orbits (radius, height, direction, tilt).
@@ -140,7 +135,7 @@ const stars: Draw = (raw, f) => {
 
 // Adventskrans: a thick fir wreath ringing the hips with a red bow and berries; four candles light up one after
 // another (one more every two frames), each with a flame, a warm halo and rising embers, and a glow on the floor.
-const wreath: Draw = (raw, f) => {
+const wreath: AuraDraw = (raw, f) => {
   const p = safe(raw);
   const cy = CY + 6;
   const rx = 12.6;
@@ -254,7 +249,7 @@ const wreath: Draw = (raw, f) => {
 const FLAKE_5 = ["a.b.a", ".aba.", "bbcbb", ".aba.", "a.b.a"];
 // prettier-ignore
 const FLAKE_3 = [".a.", "aba", ".a."];
-const snow: Draw = (raw, f) => {
+const snow: AuraDraw = (raw, f) => {
   const p = safe(raw);
 
   // Frost mist, a cold pale haze at the foot.
@@ -314,7 +309,7 @@ const snow: Draw = (raw, f) => {
 
 // Nordlys: four overlapping ribbon curtains the full width of the frame, green into teal into violet, each wave
 // travelling on its own beat, with vertical rays shimmering through them, bright folds at the hem and a few stars.
-const nordlys: Draw = (raw, f) => {
+const nordlys: AuraDraw = (raw, f) => {
   const p = safe(raw);
   const t = (f / FRAMES) * TAU;
 
@@ -371,7 +366,7 @@ const nordlys: Draw = (raw, f) => {
 };
 
 /** The draws by look index, for `case-aura.ts` to file with the other cases'. */
-export const JULEMARKED_AURAS: Record<number, Draw> = {
+export const JULEMARKED_AURAS: Record<number, AuraDraw> = {
   [JULEMARKED_BASE + 0]: stars,
   [JULEMARKED_BASE + 1]: wreath,
   [JULEMARKED_BASE + 2]: snow,

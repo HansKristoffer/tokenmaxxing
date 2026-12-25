@@ -12,6 +12,7 @@ import { STALL_BACKS, STALL_HELD, STALL_OUTFITS } from "./julemarked-stall-wear.
 import { C } from "./palette.ts";
 import { bake, type Palette, type Pen } from "./pixels.ts";
 import { PRESTIGE_BACKS, PRESTIGE_OUTFITS } from "./prestige.ts";
+import { frameAt } from "./prestige-types.ts";
 
 /**
  * Art for the wardrobe (core/src/wardrobe.ts): outfits from 13 on, things held in the hand, things
@@ -279,6 +280,30 @@ export interface Back {
   pal: Palette;
 }
 
+// The pixel wings' feathers, from the front and from the side: a row higher on the walking frame.
+// prettier-ignore
+const WINGS_DOWN = [
+  "o..............o",
+  "wo............ow",
+  "wwo..........oww",
+  "wWwo........owWw",
+  "wWWwo......owWWw",
+  "oWWwo......owWWo",
+  ".oWwo......owWo.",
+  "..oo........oo..",
+];
+// prettier-ignore
+const WINGS_SIDE = [
+  "o...............",
+  "wo..............",
+  "wwo.............",
+  "wWwo............",
+  "wWWwo...........",
+  "oWWwo...........",
+  ".oWwo...........",
+  "..oo............",
+];
+
 // Rows are full 16×16 frames, top row first; `.` is nothing.
 // prettier-ignore
 const BACKS: (Back | null)[] = [
@@ -459,30 +484,10 @@ const BACKS: (Back | null)[] = [
   {
     views: {
       down: {
-        behind: [
-          "", "", "", "",
-          "o..............o",
-          "wo............ow",
-          "wwo..........oww",
-          "wWwo........owWw",
-          "wWWwo......owWWw",
-          "oWWwo......owWWo",
-          ".oWwo......owWo.",
-          "..oo........oo..",
-        ],
+        behind: frameAt(WINGS_DOWN, 4),
       },
       side: {
-        behind: [
-          "", "", "", "",
-          "o...............",
-          "wo..............",
-          "wwo.............",
-          "wWwo............",
-          "wWWwo...........",
-          "oWWwo...........",
-          ".oWwo...........",
-          "..oo............",
-        ],
+        behind: frameAt(WINGS_SIDE, 4),
       },
       up: {
         front: [
@@ -500,30 +505,10 @@ const BACKS: (Back | null)[] = [
     },
     walk: {
       down: {
-        behind: [
-          "", "", "",
-          "o..............o",
-          "wo............ow",
-          "wwo..........oww",
-          "wWwo........owWw",
-          "wWWwo......owWWw",
-          "oWWwo......owWWo",
-          ".oWwo......owWo.",
-          "..oo........oo..",
-        ],
+        behind: frameAt(WINGS_DOWN, 3),
       },
       side: {
-        behind: [
-          "", "", "",
-          "o...............",
-          "wo..............",
-          "wwo.............",
-          "wWwo............",
-          "wWWwo...........",
-          "oWWwo...........",
-          ".oWwo...........",
-          "..oo............",
-        ],
+        behind: frameAt(WINGS_SIDE, 3),
       },
     },
     pal: { o: "#6f86a8", w: "#ffffff", W: "#cfe0f4" },

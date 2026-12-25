@@ -271,7 +271,6 @@ function nisse(body: string[], x: number, y: number, big: boolean, sparks: [numb
   );
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const JULEMARKED_PETS: Pet[] = [
   { frames: [ROBIN_0, ROBIN_1], pal: ROBIN_PAL },

@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { CX, CY, FRAMES, frameAt, frontView, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -135,11 +135,6 @@ const BACK: Back = {
   walk: { up: frontView(MANTLE_UP_B), side: { behind: MANTLE_SIDE_B } },
   pal: { o, g: "#6b54a0", K: "#352649", k: "#1d1428", M: "#d946ef", P: "#ff7cf5" },
 };
-
-const CX = 14;
-const CY = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
 
 /** One ring pixel by how bright it is (0 to 1): a faint magenta haze up to a white-hot core. */
 function ember(k: number): string {

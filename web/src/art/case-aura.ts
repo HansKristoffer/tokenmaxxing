@@ -5,6 +5,7 @@ import { RAGNAROK_AURAS } from "./case-ragnarok-aura.ts";
 import { FISHING_AURAS } from "./fishing-loot-aura.ts";
 import { bake, cached, type Pen } from "./pixels.ts";
 import { PRESTIGE_AURAS } from "./prestige.ts";
+import { type AuraDraw, CX, CY, FRAMES, TAU } from "./prestige-types.ts";
 
 /**
  * The cases' legendary auras in 2D, four apiece (`core/src/case.ts` and `core/src/case-nusantara.ts`, slot "aura";
@@ -15,13 +16,7 @@ export const CA_X = 6;
 export const CA_Y = 6;
 export const CA_W = 28;
 export const CA_H = 28;
-const FRAMES = 8;
 export const CA_MS = 170;
-const CX = CA_X + 8;
-const CY = CA_Y + 8;
-const TAU = Math.PI * 2;
-
-type Draw = (p: Pen, f: number) => void;
 
 // Lantern Sky: four paper lanterns on a slow ring, glowing.
 // prettier-ignore
@@ -33,7 +28,7 @@ const LANTERN = [
   ".d.",
 ];
 const LANTERN_PAL = { d: "#6b2418", o: "#ff8a3c", y: "#ffe7a8" };
-const lanterns: Draw = (p, f) => {
+const lanterns: AuraDraw = (p, f) => {
   for (let i = 0; i < 4; i++) {
     const a = (f / FRAMES) * TAU + (i * TAU) / 4;
     const x = Math.round(CX + Math.cos(a) * 11) - 1;
@@ -44,7 +39,7 @@ const lanterns: Draw = (p, f) => {
 };
 
 // Sakura Storm: petals whirl up round the body and fall away.
-const petals: Draw = (p, f) => {
+const petals: AuraDraw = (p, f) => {
   const cols = ["#ffb3cf", "#ff8fb8", "#ffd1e2", "#f77aa6"];
   for (let i = 0; i < 10; i++) {
     const k = (f / FRAMES + i / 10) % 1;
@@ -59,7 +54,7 @@ const petals: Draw = (p, f) => {
 };
 
 // Firefly Swarm: green-gold specks that wander and blink.
-const fireflies: Draw = (p, f) => {
+const fireflies: AuraDraw = (p, f) => {
   for (let i = 0; i < 11; i++) {
     const u = f / FRAMES + i * 0.37;
     const x = Math.round(CX + Math.sin(u * TAU * 0.5 + i * 2.1) * (7 + (i % 4)));
@@ -80,7 +75,7 @@ const fireflies: Draw = (p, f) => {
 };
 
 // Koi Current: a ribbon of koi circling on a tilted ring, tails flicking.
-const koi: Draw = (p, f) => {
+const koi: AuraDraw = (p, f) => {
   const skins = [
     ["#ff7a2a", "#fff1e0"],
     ["#fff4e8", "#e8452a"],
@@ -127,7 +122,7 @@ const cloud = (p: Pen, x: number, y: number) => {
   p.px(x, y, pale);
   p.px(x - 1, y - 1, pale);
 };
-const clouds: Draw = (p, f) => {
+const clouds: AuraDraw = (p, f) => {
   for (let i = 0; i < 4; i++) {
     const a = (f / FRAMES) * TAU + (i * TAU) / 4;
     const x = Math.round(CX + Math.cos(a) * 9);
@@ -144,7 +139,7 @@ const clouds: Draw = (p, f) => {
 // Gamelan Echo: gold ripples spread from the feet like a struck gong, and four bronze gongs on a ring light up in turn.
 const GONG = ["..ooo..", ".obbbo.", "obbyybo", "obbyybo", ".obbbo.", "..ooo.."];
 const GONG_PAL = { o: "#6b4226", b: "#b9803a", y: "#ffd36a" };
-const echo: Draw = (p, f) => {
+const echo: AuraDraw = (p, f) => {
   for (let k = 0; k < 3; k++) {
     const t = ((f + (k * FRAMES) / 3) % FRAMES) / FRAMES;
     const r = 3 + t * 11;
@@ -172,7 +167,7 @@ const SHADOWS = [
   ["..g..", ".gkg.", "gkkkg", ".gkg.", ".gkg.", ".kkk.", ".gkg.", ".k.k."],
 ];
 const SHADOW_PAL = { g: "#f2b632", k: "#14101a" };
-const shadows: Draw = (p, f) => {
+const shadows: AuraDraw = (p, f) => {
   ring(p, CX, CY + 1, 11, 9, "rgba(255, 170, 60, 0.22)");
   ring(p, CX, CY + 1, 10, 8, "rgba(255, 190, 80, 0.32)");
   ring(p, CX, CY + 1, 12, 10, "rgba(255, 150, 40, 0.14)");
@@ -188,7 +183,7 @@ const shadows: Draw = (p, f) => {
 };
 
 // Padi Gold: green stalks with golden heads sway round the feet, grains drift up and fade.
-const padi: Draw = (p, f) => {
+const padi: AuraDraw = (p, f) => {
   ring(p, CX, CY + 7, 11, 4.5, "rgba(255, 215, 90, 0.18)");
   const stalks = 11;
 
@@ -222,7 +217,7 @@ const padi: Draw = (p, f) => {
   }
 };
 
-const DRAWS: Record<number, Draw> = {
+const DRAWS: Record<number, AuraDraw> = {
   [CASE_BASE + 0]: lanterns,
   [CASE_BASE + 1]: petals,
   [CASE_BASE + 2]: fireflies,
@@ -231,13 +226,9 @@ const DRAWS: Record<number, Draw> = {
   [NUSANTARA_BASE + 1]: echo,
   [NUSANTARA_BASE + 2]: shadows,
   [NUSANTARA_BASE + 3]: padi,
-  // Ragnarok Eve's (`case-ragnarok-aura.ts`, 500 to 503).
   ...RAGNAROK_AURAS,
-  // Julemarked's (`case-julemarked-aura.ts`, 800 to 803).
   ...JULEMARKED_AURAS,
-  // The pond treasures' (`fishing-loot-aura.ts`, 600).
   ...FISHING_AURAS,
-  // The prestige tracks' (`prestige.ts`, 700 up).
   ...PRESTIGE_AURAS,
 };
 

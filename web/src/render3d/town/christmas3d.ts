@@ -21,6 +21,7 @@ import {
 import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
+import { BULBS, CREAM, GOLD, GREEN, GREEN_LIGHT, RED, RED_DARK, SILVER, SNOW } from "../../art/christmas.ts";
 import { ownHearts } from "../../game/christmas.ts";
 import { festiveInTown } from "../../game/festive.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
@@ -32,17 +33,8 @@ import { cordGeometry } from "./bunting3d.ts";
 import { growPlants, plant } from "./foliage3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
 
-const RED = "#b3262e";
-const RED_DARK = "#8c1d24";
-const CREAM = "#fbf7ef";
-const GREEN = "#2f6b3a";
-const GREEN_LIGHT = "#3f8a4c";
-const GOLD = "#e8c44a";
-const SILVER = "#c9d3dc";
-const SNOW = "#f4f8ff";
 const GREY = "#a9b1bb";
 const INK = "#2b2433";
-const BULB_HEX = ["#ff5a5a", "#f5d14a", "#5fd38a", "#6fb4ff"];
 
 let heartGeo: THREE.BufferGeometry | null = null;
 /** A julehjerte: a heart, 0.1 across, a little thick, facing +z. */
@@ -275,7 +267,7 @@ type Keys = { orn: string; gifts: number; snow: number; lights: string };
 export class Christmas3d extends Seasonal<true> {
   private parts = new Map<string, Model>();
   private keys: Keys = { orn: "", gifts: -1, snow: -1, lights: "" };
-  private readonly bulbs = BULB_HEX.map((c) => ({ mat: glow(c), base: new THREE.Color(c) }));
+  private readonly bulbs = BULBS.map((c) => ({ mat: glow(c), base: new THREE.Color(c) }));
   private readonly starMat = glow("#ffd45a");
   private readonly flameMat = glow("#ffd45a");
   private star: Model | null = null;

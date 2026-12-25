@@ -7,9 +7,9 @@ import { C } from "./palette.ts";
 import { bake, cached, hash, once, type Pen } from "./pixels.ts";
 
 /**
- * The four shops' art: the storefront for the town (5×4 tiles), and the tiles inside (the counter, each
- * shop's display and the plain fixtures). Small and flat on purpose, so the Low tier has the shops as
- * well as the 3D game does. Baked once; `objects.ts` places them.
+ * The art of the shops without a file of their own (furniture, clothes, barber, pets): the storefront for the
+ * town (5×4 tiles), and the tiles inside (the counter, each shop's display and the plain fixtures). Small and flat
+ * on purpose, so the Low tier has the shops as well as the 3D game does. Baked once; `objects.ts` places them.
  */
 
 interface Skin {
@@ -18,17 +18,18 @@ interface Skin {
   awning: [string, string];
   sign: string;
   text: string;
-  name: string;
 }
 
-const SKINS: Record<ShopId, Skin> = {
+/** The shops drawn in this file; the rest have their own fronts and displays. */
+export type PlainShop = Exclude<ShopId, "natmarked" | "market" | "guns">;
+
+const SKINS: Record<PlainShop, Skin> = {
   furniture: {
     wall: "#e8dcc4",
     wallDark: "#cdbf9f",
     awning: ["#3f8f8a", "#f1e6d2"],
     sign: "#2f5f5c",
     text: "MOBELHUSET",
-    name: "furniture",
   },
   clothes: {
     wall: "#f1d9e4",
@@ -36,7 +37,6 @@ const SKINS: Record<ShopId, Skin> = {
     awning: ["#9b4f8f", "#f4efe4"],
     sign: "#6b3563",
     text: "THREAD & TOKEN",
-    name: "clothes",
   },
   barber: {
     wall: "#e4e9ef",
@@ -44,31 +44,6 @@ const SKINS: Record<ShopId, Skin> = {
     awning: ["#c8483f", "#fbf7ef"],
     sign: "#2f4468",
     text: "BARBER",
-    name: "barber",
-  },
-  natmarked: {
-    wall: "#4a3226",
-    wallDark: "#33231b",
-    awning: ["#d8402f", "#f4efe4"],
-    sign: "#14101c",
-    text: "NATMARKED",
-    name: "natmarked",
-  },
-  market: {
-    wall: "#9c5a45",
-    wallDark: "#7e4636",
-    awning: ["#2f6b4f", "#f4efe4"],
-    sign: "#1f4a38",
-    text: "TORVEHALLEN",
-    name: "market",
-  },
-  guns: {
-    wall: "#5f6b45",
-    wallDark: "#4a5436",
-    awning: ["#7d868c", "#5c656c"],
-    sign: "#343a44",
-    text: "ARSENALET",
-    name: "guns",
   },
   pets: {
     wall: "#e3efd3",
@@ -76,7 +51,6 @@ const SKINS: Record<ShopId, Skin> = {
     awning: ["#58a04a", "#fbf7ef"],
     sign: "#3a6a30",
     text: "PET SHOP",
-    name: "pets",
   },
 };
 
@@ -84,7 +58,7 @@ const W = 5 * TILE;
 const H = 4 * TILE;
 
 /** A shop window: dark frame, glass with a glint, and a small thing displayed behind it. */
-function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: ShopId): void {
+function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: PlainShop): void {
   p.rect(x - 1, y - 1, w + 2, h + 2, C.ink);
   p.rect(x, y, w, h, "#9fd3ef");
   p.rect(x, y, w, 2, C.white);
@@ -113,22 +87,18 @@ function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: Sh
   }
 }
 
-/** The shops whose fronts are drawn in their own files. */
-const OWN_FRONTS: Partial<Record<ShopId, () => HTMLCanvasElement>> = {
-  natmarked: natmarkedFront,
-  market: marketFront,
-  guns: gunFront,
-};
-
 /**
  * A shop's front for the town: a striped awning and a sign board over the windows and the door, which sits
  * in the middle of its bottom edge (the door tile). Drawn from the front's top-left tile.
  */
 export const storefront = cached(
   (shop: ShopId) => shop,
-  (shop: ShopId) =>
-    OWN_FRONTS[shop]?.() ??
-    bake(W, H, (p) => {
+  (shop: ShopId) => {
+    if (shop === "natmarked") return natmarkedFront();
+    if (shop === "market") return marketFront();
+    if (shop === "guns") return gunFront();
+
+    return bake(W, H, (p) => {
       const s = SKINS[shop];
       p.rect(1, H - 2, W - 2, 2, C.shadow);
       // Walls, with a plinth and a roofline.
@@ -171,7 +141,8 @@ export const storefront = cached(
         p.px(x + 1, H - 12, C.flowerRed);
         p.px(x + 3, H - 12, C.flowerYellow);
       }
-    }),
+    });
+  },
 );
 
 /** The shop counter, one tile of a run: pale top over a wooden front; every third tile has a till and a bell. */
@@ -200,18 +171,15 @@ export const shopCounter = cached(
 );
 
 /** The four colours each shop's sample board draws from. The barber's and pets' colours also dress their displays. */
-const SAMPLE_COLORS: Record<ShopId, string[]> = {
+const SAMPLE_COLORS: Record<PlainShop, string[]> = {
   furniture: ["#d9b36a", "#7f9a8e", "#c97b6b", "#8c5c36"],
   clothes: ["#4f8fe0", "#e25d5d", "#58b36a", "#f0b53c"],
   barber: ["#3b2a22", "#c9853a", "#e8cf7a", "#b2463d"],
   pets: ["#c9853a", "#f4efe4", "#6b4226", "#8d5a3c"],
-  natmarked: ["#d8402f", "#e9b73d", "#243a73", "#f4efe4"],
-  market: ["#2f6b4f", "#e9b73d", "#9c5a45", "#f4efe4"],
-  guns: ["#5f6b45", "#c2a878", "#343a44", "#f0a93c"],
 };
 
 /** On a wall (the top wall's face, or the west wall): a framed sample board in the shop's colours. */
-function sample(p: Pen, shop: ShopId, x: number, y: number): void {
+function sample(p: Pen, shop: PlainShop, x: number, y: number): void {
   p.rect(0, 0, TILE, TILE, C.wall);
   p.rect(0, 0, TILE, 2, C.wallTopLight);
   p.rect(2, 3, 12, 10, C.ink);
@@ -232,8 +200,8 @@ const SHIRTS = ["#e25d5d", "#4f8fe0", "#58b36a", "#f0b53c", "#9b6fd6", "#f28bb2"
  */
 export const shopDisplay = cached(
   // Every tile draws its own art from its position, so the key is the position too.
-  (shop: ShopId, wall: boolean, x: number, y: number) => `${shop}${wall}${x},${y}`,
-  (shop: ShopId, wall: boolean, x: number, y: number) => {
+  (shop: PlainShop, wall: boolean, x: number, y: number) => `${shop}${wall}${x},${y}`,
+  (shop: PlainShop, wall: boolean, x: number, y: number) => {
     if (wall) return bake(TILE, TILE, (p) => sample(p, shop, x, y));
     return bake(TILE, 20, (p) => {
       p.rect(1, 18, 14, 2, C.shadow);

@@ -84,7 +84,6 @@ const SEAL: string[] = [
   "..ooo..oo.oo",
 ];
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const STALL_PETS: Pet[] = [
   {

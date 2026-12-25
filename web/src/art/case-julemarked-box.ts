@@ -6,7 +6,7 @@ import { bake, once, type Pen } from "./pixels.ts";
  * The Julemarked case and its key in 2D pixel art (`case-box.ts` picks these by case id): a warm wooden market-stall
  * chest with cream panels and woven paper hearts, a red-and-cream striped awning lid dusted with snow, a green
  * ribbon and bow with a spruce sprig, and a small candle on the lid; a gold coin on a red-and-white twisted cord
- * with a woven heart stamped on it. Same canvases as the others: 24x28 closed/open (open has two frames), 16x24 key.
+ * with a woven heart stamped on it. Same canvases as the others: 24x28 closed/open (open has four frames), 16x24 key.
  */
 
 const J = {
