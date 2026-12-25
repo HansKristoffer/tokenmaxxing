@@ -18,6 +18,9 @@ import { findProvider, PROVIDERS, type ProviderId, providerOf } from "./launch.t
 /** The plinth's tile on the map (one, on the square: move it in `CORE` in maps.ts). */
 export const STATUE_TILE = "♛";
 
+/** The longest model, maker and ranking the admin can pin. */
+export const PIN_MAX = { model: 48, org: 32, ranking: 48 } as const;
+
 /** The model on the plinth, as its ranking has it. */
 export interface Leader {
   model: string;

@@ -52,6 +52,7 @@ import {
   defaultLook,
   dropName,
   type Look,
+  NAME_MAX,
   parseLook,
 } from "@tokenmaxxing/core/world.ts";
 import { chunkArray, must } from "hanzio";
@@ -338,13 +339,15 @@ type TownConn = Caller & { ip: string | null };
 function userName(raw: unknown): string {
   const name = parseUserName(raw);
   if (!name)
-    throw new UserError("Use 2–32 characters: a–z, 0–9, dot, dash or underscore.", { code: "invalid_name" });
+    throw new UserError(`Use 2–${NAME_MAX} characters: a–z, 0–9, dot, dash or underscore.`, {
+      code: "invalid_name",
+    });
   return name;
 }
 
 function companyName(raw: unknown): string {
   const name = parseCompanyName(raw);
-  if (!name) throw new UserError("Use 1–32 characters.", { code: "invalid_name" });
+  if (!name) throw new UserError(`Use 1–${NAME_MAX} characters.`, { code: "invalid_name" });
   return name;
 }
 

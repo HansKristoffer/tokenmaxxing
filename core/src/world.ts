@@ -50,6 +50,8 @@ export const IDLE_MS = 3 * 60_000;
 /** Offline and agents active this recently → working at a desk. */
 export const WORKING_MS = 10 * 60_000;
 export const CHAT_MAX_LENGTH = 280;
+/** A player's name, or a company's. */
+export const NAME_MAX = 32;
 /** A bio on the player card: one line. */
 export const BIO_MAX_LENGTH = 120;
 export const CHAT_HISTORY = 50;

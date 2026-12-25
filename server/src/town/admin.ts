@@ -1,6 +1,6 @@
 import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
-import { type Leader, RANKING } from "@tokenmaxxing/core/statue.ts";
+import { type Leader, PIN_MAX, RANKING } from "@tokenmaxxing/core/statue.ts";
 import { houseTier } from "@tokenmaxxing/core/world.ts";
 import { sortBy } from "hanzio";
 import { UserError } from "rivetkit";
@@ -132,13 +132,14 @@ export async function users(sql: Sql, now: number): Promise<AdminUser[]> {
   const rows = await all<{
     id: number;
     name: string;
+    bio: string | null;
     createdAt: number;
     companyId: number | null;
     companyName: string | null;
     ownerId: number | null;
   }>(
     sql,
-    `SELECT u.id, u.name, u.created_at AS createdAt, u.company_id AS companyId,
+    `SELECT u.id, u.name, u.bio, u.created_at AS createdAt, u.company_id AS companyId,
             c.name AS companyName, c.owner_id AS ownerId
      FROM users u LEFT JOIN companies c ON c.id = u.company_id ORDER BY u.id DESC`,
   );
@@ -155,25 +156,15 @@ export async function users(sql: Sql, now: number): Promise<AdminUser[]> {
       )
     ).map((r) => [r.userId, r]),
   );
-  const perUser = async (query: string) =>
-    new Map((await all<{ userId: number; n: number }>(sql, query)).map((r) => [r.userId, r.n]));
+  const perUser = async (query: string, ...args: unknown[]) =>
+    new Map((await all<{ userId: number; n: number }>(sql, query, ...args)).map((r) => [r.userId, r.n]));
   const items = await perUser("SELECT owner_id AS userId, COUNT(*) AS n FROM items GROUP BY owner_id");
   const games = await perUser("SELECT user_id AS userId, COUNT(*) AS n FROM match_players GROUP BY user_id");
-  const capped = new Map(
-    (
-      await all<{ userId: number; n: number }>(
-        sql,
-        "SELECT user_id AS userId, SUM(tokens) AS n FROM capped_daily WHERE day >= ? GROUP BY user_id",
-        addDays(today, -29),
-      )
-    ).map((r) => [r.userId, r.n]),
+  const capped = await perUser(
+    "SELECT user_id AS userId, SUM(tokens) AS n FROM capped_daily WHERE day >= ? GROUP BY user_id",
+    addDays(today, -29),
   );
   const bioReports = await perUser("SELECT target AS userId, COUNT(*) AS n FROM bio_reports GROUP BY target");
-  const bios = new Map(
-    (await all<{ id: number; bio: string }>(sql, "SELECT id, bio FROM users WHERE bio IS NOT NULL")).map(
-      (r) => [r.id, r.bio],
-    ),
-  );
   const coins = await balances(sql, now);
   return rows.map((r) => {
     const u = usage.get(r.id);
@@ -192,7 +183,7 @@ export async function users(sql: Sql, now: number): Promise<AdminUser[]> {
       items: items.get(r.id) ?? 0,
       games: games.get(r.id) ?? 0,
       capped30d: capped.get(r.id) ?? 0,
-      bio: bios.get(r.id) ?? null,
+      bio: r.bio,
       bioReports: bioReports.get(r.id) ?? 0,
     };
   });
@@ -368,9 +359,9 @@ function line(raw: unknown, what: string, max: number, required: boolean): strin
  */
 export function statuePin(model: unknown, org: unknown, ranking: unknown): Leader {
   return {
-    model: line(model, "model", 48, true),
-    org: line(org, "maker", 32, true),
-    ranking: line(ranking, "ranking", 48, false) || RANKING,
+    model: line(model, "model", PIN_MAX.model, true),
+    org: line(org, "maker", PIN_MAX.org, true),
+    ranking: line(ranking, "ranking", PIN_MAX.ranking, false) || RANKING,
     score: null,
     asOf: null,
   };

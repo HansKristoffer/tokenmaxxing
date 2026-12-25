@@ -9,6 +9,7 @@ import {
   isTournamentGame,
   makeBracket,
   report,
+  SIZES,
   type Size,
   startDue,
   startsAt,
@@ -152,7 +153,7 @@ export async function open(
   now: number,
 ): Promise<Result> {
   if (!isTournamentGame(game)) throw new UserError("That game can't have a bracket.", { code: "bad_game" });
-  if (!isSize(size)) throw new UserError("A bracket is 4 or 8 players.", { code: "bad_size" });
+  if (!isSize(size)) throw new UserError(`A bracket is ${SIZES.join(" or ")} players.`, { code: "bad_size" });
   const lines: string[] = [];
   if (await tick(sql, now, lines)) throw new UserError("There's a tournament on already.", { code: "busy" });
   await sql.execute(

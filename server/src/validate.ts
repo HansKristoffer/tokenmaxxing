@@ -8,7 +8,7 @@ import {
 } from "@tokenmaxxing/core/keynote.ts";
 import { REQUEST_MAX, REQUEST_MIN } from "@tokenmaxxing/core/requests.ts";
 import { type MessageType, SOURCES, type Source, type TokenEvent } from "@tokenmaxxing/core/types.ts";
-import { BIO_MAX_LENGTH, CHAT_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
+import { BIO_MAX_LENGTH, CHAT_MAX_LENGTH, NAME_MAX } from "@tokenmaxxing/core/world.ts";
 import { isOneOf, normalizeWhitespace } from "hanzio";
 
 /** Zero-width, bidi and byte-order marks: they hide text or flip it. */
@@ -89,24 +89,24 @@ export function parseKeynote(raw: unknown, now: number): KeynoteInput | string {
   return { title, host, startsAt, endsAt, url };
 }
 
-/** Lowercase handle, 2–32 chars. Shown to other users, so no free-form text. */
-const NAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/;
+/** Lowercase handle, 2 characters to `NAME_MAX`. Shown to other users, so no free-form text. */
+const NAME_RE = /^[a-z0-9][a-z0-9._-]+$/;
 
 export function parseUserName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim().toLowerCase();
-  return NAME_RE.test(name) ? name : null;
+  return NAME_RE.test(name) && name.length <= NAME_MAX ? name : null;
 }
 
 /**
- * Company names are display-only (React escapes them); trimmed, 1–32 chars, no control chars. Zero-width and
+ * Company names are display-only (React escapes them); trimmed, up to `NAME_MAX`, no control chars. Zero-width and
  * bidi characters go, so no name is blank or passes for another.
  */
 export function parseCompanyName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = normalizeWhitespace(raw.replace(INVISIBLE, ""));
   // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control chars is the point
-  if (name.length < 1 || name.length > 32 || /[\u0000-\u001f\u007f]/.test(name)) return null;
+  if (name.length < 1 || name.length > NAME_MAX || /[\u0000-\u001f\u007f]/.test(name)) return null;
   return name;
 }
 

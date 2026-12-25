@@ -2,7 +2,7 @@ import { editionLabel } from "@tokenmaxxing/core/merchant.ts";
 import { cleanPetName, PET_NAME_MAX, PET_VARIANTS, petLooks, petOutfit } from "@tokenmaxxing/core/pets.ts";
 import { FREE_OUTFITS, type Item, itemById, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
 import { shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
-import { LOOK_OPTIONS, type Look, pieceOfDrop, STYLE_NAMES } from "@tokenmaxxing/core/world.ts";
+import { LOOK_OPTIONS, type Look, NAME_MAX, pieceOfDrop, STYLE_NAMES } from "@tokenmaxxing/core/world.ts";
 import type { BagRow, Copy, Wallet } from "@tokenmaxxing/server/registry";
 import { omit } from "hanzio";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -85,7 +85,7 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   };
   const save = run(async () => {
     if (lookChanged) await town.setLook(next);
-    if (nameChanged && name !== null) await town.rename(name.trim());
+    if (nameChanged) await town.rename(name.trim());
     await refreshMe();
     undo();
   });
@@ -97,13 +97,13 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   const owned = (slot: Item["slot"]) => held.filter((h) => h.item.slot === slot).map((h) => h.item);
 
   return (
-    <Modal title="🎒 Bag" wide="xl" aside={wallet && <Earned wallet={wallet} />}>
+    <Modal title="🎒 Bag" wide="xl" aside={<Earned wallet={wallet} />}>
       <div className="wardrobe">
         <div className="wardrobe-me">
           <Preview look={next} />
           <label className="field">
             Name
-            <input value={name ?? me.name} onChange={(e) => setName(e.target.value)} maxLength={32} />
+            <input value={name ?? me.name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} />
           </label>
         </div>
         <div className="wardrobe-side">

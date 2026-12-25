@@ -1,7 +1,14 @@
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, plural } from "@tokenmaxxing/core/format.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
-import { HOUSE_TOP, houseSeats, houseTierName, nextTierAt, topEach } from "@tokenmaxxing/core/world.ts";
+import {
+  HOUSE_TOP,
+  houseSeats,
+  houseTierName,
+  NAME_MAX,
+  nextTierAt,
+  topEach,
+} from "@tokenmaxxing/core/world.ts";
 import type { WalletLine } from "@tokenmaxxing/server/registry";
 import { sumBy, typedSwitch } from "hanzio";
 import { useEffect, useState } from "react";
@@ -253,7 +260,7 @@ function walletLine(l: WalletLine): string {
 function CompanyForm({
   label,
   placeholder,
-  maxLength = 32,
+  maxLength = NAME_MAX,
   onSubmit,
 }: {
   label: string;

@@ -1,7 +1,7 @@
 /** Badges on the player card: worked out on read from a player's facts, never stored or claimed. */
 
 import { FISH } from "./fishing.ts";
-import { FISHING_ITEMS } from "./fishing-loot.ts";
+import { FISHING_ITEMS, TREASURE_ODDS } from "./fishing-loot.ts";
 import { plural } from "./format.ts";
 import { GAMES } from "./games/index.ts";
 import { LOOT } from "./loot.ts";
@@ -273,7 +273,7 @@ export const BADGES: readonly BadgeDef[] = [
     emoji: "🗣️",
     name: "Polyglot",
     group: "Usage",
-    how: "Use different models (100k tokens each)",
+    how: `Use different models (${POLYGLOT_MIN / 1e3}k tokens each)`,
     tiers: [
       ...ladder([3, 6, 10], (at) => `${at} models`),
       { at: 50, label: "50 models: it is a zoo" },
@@ -287,7 +287,7 @@ export const BADGES: readonly BadgeDef[] = [
     emoji: "🧙",
     name: "Cache wizard",
     group: "Usage",
-    how: "Share of your tokens read from cache, after 50M tokens (your tool matters too)",
+    how: `Share of your tokens read from cache, after ${CACHE_FLOOR / 1e6}M tokens (your tool matters too)`,
     tiers: [
       ...ladder([80, 90, 95], (at) => `${at}% cache hits`),
       { at: 98, label: "98% cache hits" },
@@ -457,7 +457,7 @@ export const BADGES: readonly BadgeDef[] = [
     emoji: "💎",
     name: "Treasure diver",
     group: "Fishing",
-    how: "Find the pond's treasures (a 1% chance on the day's first catches)",
+    how: `Find the pond's treasures (a ${TREASURE_ODDS * 100}% chance on the day's first catches)`,
     tiers: [
       { at: 1, label: "Found a pond treasure" },
       { at: 3, label: "3 pond treasures" },

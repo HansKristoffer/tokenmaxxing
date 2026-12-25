@@ -149,8 +149,8 @@ export function PrestigePanel() {
           <Confirm name={name} onGo={go} busy={busy} />
         ) : (
           <p className="muted">
-            Reach level 50 ({view.rank > 0 ? `run level ${view.runLevel}/${RUN_LEVELS}` : "first journey"}) to
-            begin.
+            Reach level {RUN_LEVELS} (
+            {view.rank > 0 ? `run level ${view.runLevel}/${RUN_LEVELS}` : "first journey"}) to begin.
           </p>
         )}
         {failed && <p className="error small">{failed}</p>}

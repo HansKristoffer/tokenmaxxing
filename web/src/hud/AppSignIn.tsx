@@ -1,10 +1,11 @@
+import { NAME_MAX } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useState } from "react";
 import { redeem } from "../net.ts";
 import { tauri } from "./AppUpdate.tsx";
 
 const MESSAGES: Record<string, string> = {
   name_taken: "That name is taken.",
-  invalid_name: "Use 2–32 characters: a–z, 0–9, dot, dash or underscore.",
+  invalid_name: `Use 2–${NAME_MAX} characters: a–z, 0–9, dot, dash or underscore.`,
   rate_limited: "Too many sign-ups right now. Try again in a few minutes.",
   offline: "Can't reach the server.",
 };
@@ -56,7 +57,7 @@ export function AppSignIn() {
               aria-label="Name"
               autoComplete="off"
               spellCheck={false}
-              maxLength={32}
+              maxLength={NAME_MAX}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
