@@ -168,7 +168,7 @@
 }
 
 .sprint-word.now {
-  background: rgba(255, 211, 92, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .sprint-word.wrong {
@@ -318,7 +318,7 @@
 
 .dice-players li.turn {
   border-color: var(--accent);
-  background: rgba(255, 211, 92, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .dice-players li.me strong {
@@ -379,7 +379,7 @@
 }
 
 .tmx-lines li.me {
-  background: rgba(255, 211, 92, 0.1);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .tmx-rank {

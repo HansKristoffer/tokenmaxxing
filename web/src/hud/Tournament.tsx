@@ -33,7 +33,7 @@ export function Tournament() {
   return (
     <Modal title={title} wide>
       {board.champion && (
-        <p className="tourney-champ">
+        <p>
           👑 <b>{board.champion.name}</b> won the {gameLabel(board.champion.game)} tournament. Their name
           stays up until the next one.
         </p>

@@ -202,7 +202,7 @@ function recordsWith(records: readonly PondRecord[], c: FishCatch): PondRecord[]
 
 function LuckLine({ luck }: { luck: Luck }) {
   return (
-    <p className="fishing-luck muted small">
+    <p className="muted small">
       🍀 Lucky casts left today: <strong>{luck.left}</strong>/{luck.of}
       {luck.left > 0
         ? ` · each has a ${TREASURE_ODDS * 100}% chance of a pond treasure`

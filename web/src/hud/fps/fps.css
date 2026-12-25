@@ -17,7 +17,7 @@ html.fps-fight .fps-hud * {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  pointer-events: none !important;
+  pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   user-select: none;
 }
@@ -736,9 +736,6 @@ html.fps-fight .fps-hud * {
     scale: 0.75;
     transform-origin: 0 0;
   }
-  .fps-agents {
-    top: 150px;
-  }
 }
 
 /* MARK: Arsenalet's hatch */
@@ -874,6 +871,11 @@ html.fps-fight .fps-hud * {
   justify-items: start;
   gap: 8px;
 }
+@media (max-height: 640px) {
+  .fps-agents {
+    top: 150px;
+  }
+}
 .fps-agents-run {
   display: flex;
   align-items: center;
@@ -887,7 +889,7 @@ html.fps-fight .fps-hud * {
   width: 7px;
   height: 7px;
   border-radius: 1px;
-  background: #8fe3ff;
+  background: var(--good);
   animation: fps-agent-beat 1.2s steps(2, jump-none) infinite;
 }
 @keyframes fps-agent-beat {

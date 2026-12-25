@@ -52,7 +52,7 @@ function DropsByPlayer({ drops }: { drops: Drop[] }) {
               <span className="who">{first.userId === world.selfId ? "you" : first.name}</span>
               <span className="pips">
                 {best.slice(0, 8).map((d) => (
-                  <i key={`${d.rung} ${d.item}`} className={`pip rarity-pip-${rarityOf(d)}`} />
+                  <i key={`${d.rung} ${d.item}`} className={`pip rarity-${rarityOf(d)}`} />
                 ))}
               </span>
               <span className="count">{mine.length}</span>
@@ -62,7 +62,7 @@ function DropsByPlayer({ drops }: { drops: Drop[] }) {
                 {best.map((d) => (
                   <li key={`${d.rung} ${d.item}`}>
                     <span className="rung">{d.rung}</span>
-                    <span className={`drop rarity-text-${rarityOf(d)}`}>
+                    <span className={`drop rarity-text rarity-${rarityOf(d)}`}>
                       {itemById(d.item)?.name ?? d.item}
                     </span>
                     <span className="muted small">

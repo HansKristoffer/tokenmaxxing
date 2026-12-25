@@ -93,7 +93,7 @@ export function toastLoot(news: LootNews[]): void {
       {shown.map((n) => {
         const item = lootById(n.item);
         return (
-          <span key={`${n.userId} ${n.item}`} className={`rarity-text-${item?.rarity ?? "common"}`}>
+          <span key={`${n.userId} ${n.item}`} className={`rarity-text rarity-${item?.rarity ?? "common"}`}>
             ✨ {n.name} got the {item?.name ?? n.item} ({oddsText(n.odds)})!
           </span>
         );

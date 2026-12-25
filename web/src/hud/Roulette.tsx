@@ -182,7 +182,10 @@ function Wheel({ table }: { table: Table | null }) {
         </svg>
       </div>
       <div className="rl-arm" style={{ transform: `rotate(${arm}deg)`, transition: t }}>
-        <span className={`rl-ball${table?.last && phase !== "betting" ? " in" : ""}`} />
+        <span
+          className={`rl-ball${table?.last && phase !== "betting" ? " in" : ""}`}
+          style={{ transitionDuration: `${SPIN_MS}ms` }}
+        />
       </div>
       <span className="rl-pointer" />
     </div>
@@ -525,7 +528,7 @@ export function RouletteWatch() {
               </div>
               <ul className="rl-res-list">
                 {last.results.map((o) => (
-                  <li key={o.userId} className={o.payout > o.staked ? "won" : "lost"}>
+                  <li key={o.userId}>
                     <span>
                       {o.userId === me ? "You" : o.name}{" "}
                       {o.payout > o.staked

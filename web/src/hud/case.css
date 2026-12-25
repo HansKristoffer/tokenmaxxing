@@ -72,9 +72,6 @@
   flex-direction: column;
   gap: 8px;
 }
-.cs-reveal-all-head {
-  margin: 0;
-}
 .cs-reveal-all ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -141,7 +138,11 @@
   gap: 2px;
   padding: 6px 4px 10px;
   border-radius: 6px;
-  background: linear-gradient(to top, color-mix(in srgb, var(--r) 22%, #1f2430), #1f2430 70%);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--r) 22%, var(--panel-solid)),
+    var(--panel-solid) 70%
+  );
   overflow: hidden;
 }
 .cs-tile::after {
@@ -436,11 +437,8 @@
   padding: 0;
   font-size: 40px;
   line-height: 1;
-  border: 1px solid var(--line);
   border-radius: 10px;
   background: linear-gradient(160deg, rgba(110, 34, 96, 0.32), rgba(20, 16, 28, 0.6));
-  color: inherit;
-  cursor: pointer;
 }
 .cshop-arrow:hover,
 .cshop-arrow:focus-visible {
@@ -466,9 +464,7 @@
   min-width: 0;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.12);
-  cursor: pointer;
 }
 .cshop-dot[aria-current="true"] {
   background: #ffb347;
@@ -482,7 +478,6 @@
 /* On a phone the arrows sit under the card, either side of the dots. */
 @media (max-width: 640px) {
   .cshop-pager {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
       "card card card"
       "prev dots next";
@@ -492,14 +487,6 @@
     align-self: center;
     width: 56px;
     height: 48px;
-  }
-  .cshop-top {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .cshop-card.locked {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 .cshop-card {
@@ -588,6 +575,16 @@
   opacity: 0.75;
   border-style: dashed;
 }
+@media (max-width: 640px) {
+  .cshop-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cshop-card.locked {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 .cshop-silhouette {
   flex: none;
   width: 96px;
@@ -632,11 +629,7 @@
   --accent: #cfe8f2;
 }
 .cs-roulette[data-case="ragnarok-eve"] .cs-marker {
-  background: #cfe8f2;
   box-shadow: 0 0 10px #8fc4e0;
-}
-.cs-roulette[data-case="ragnarok-eve"] .cs-marker::before {
-  border-top-color: #cfe8f2;
 }
 .cs-roulette[data-case="ragnarok-eve"] .cs-marker::after {
   border-bottom-color: #ff9a3c;
@@ -676,10 +669,6 @@
   background-color: #efe4cc;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M7 11c-3-2-3-5-1-6 1-.6 2 0 3 1 1-1 2-1.600 3-1 2 1 2 4-1 6l-2 2z' fill='%23b8302c' fill-opacity='.16'/%3E%3Cpath d='M21 25c-3-2-3-5-1-6 1-.6 2 0 3 1 1-1 2-1.600 3-1 2 1 2 4-1 6l-2 2z' fill='%23ffffff' fill-opacity='.35'/%3E%3C/svg%3E");
   --accent: #f2c14e;
-}
-.cs-roulette[data-case="julemarked"] .cs-marker {
-  background: #f2c14e;
-  box-shadow: 0 0 10px #f2c14e;
 }
 .cs-roulette[data-case="julemarked"] .cs-marker::before {
   border-top-color: #b8302c;
@@ -764,7 +753,6 @@
 }
 .cshop-board-table thead th {
   vertical-align: bottom;
-  white-space: nowrap;
 }
 .cshop-board-table th:nth-child(2) {
   text-align: left;
@@ -800,8 +788,7 @@
   border-bottom-color: #ff5aa0;
 }
 /* A gun is wider than it is high, and it is all there is to see on its tile. */
-.cs-roulette[data-case="ship-it"] .gun-icon,
-.cs-reveal .gun-icon {
+.cs-roulette[data-case="ship-it"] .gun-icon {
   width: 88px;
 }
 .shop-case {

@@ -52,7 +52,6 @@ export function PrestigeTag({ rank, level, size = 20 }: { rank: number; level?: 
   // Custom properties are not in CSSProperties, so the object is cast to it.
   const style = {
     "--pt-main": t.colors.main,
-    "--pt-accent": t.colors.accent,
     "--pt-glow": t.colors.glow,
     fontSize: Math.round(size * 0.6),
   } as CSSProperties;

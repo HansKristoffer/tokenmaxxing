@@ -1,19 +1,8 @@
 /* The keynote watch party (Keynote.tsx): a banner while one is on, and the poster's panel. */
 .keynote-banner {
-  position: absolute;
   top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
   padding: 8px 16px 7px;
-  background: var(--panel);
-  border-radius: 10px;
   border-top: 5px solid var(--accent);
-  text-align: center;
-  white-space: nowrap;
 }
 
 /* Under the outage picnic's banner, when both are up. */
@@ -59,7 +48,6 @@
 .modal .keynotes h3 {
   margin: 2px 0;
   font-size: 16px;
-  text-transform: none;
 }
 
 .keynotes p {
