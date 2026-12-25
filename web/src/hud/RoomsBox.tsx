@@ -1,9 +1,9 @@
 import { memberRoomOf, ownerOfOffice, type RoomId } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useState } from "react";
-import { send } from "../game/input.ts";
+import { travel } from "../game/send.ts";
 import { roomName, self, world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
-import { hud, useHud } from "../store.ts";
+import { useHud } from "../store.ts";
 
 /** Rooms shown before "+N more". */
 const SHOWN = 5;
@@ -45,10 +45,7 @@ export function RoomsBox() {
                 className={room === here ? "who link here" : "who link"}
                 disabled={room === here || closed}
                 title={room === here ? "You're here" : closed ? "For its members" : `Go to ${label}`}
-                onClick={() => {
-                  hud.set({ panel: null });
-                  send(conn.goTo(room));
-                }}
+                onClick={() => travel(conn.goTo(room))}
               >
                 {label}
               </button>
@@ -71,15 +68,17 @@ export function RoomsBox() {
 /** Office owners' names for the offices people are in, fetched again when one shows up that isn't known yet. */
 function useOfficeOwners(occupancy: Partial<Record<RoomId, number>>): Map<number, string> {
   const [names, setNames] = useState(() => new Map<number, string>());
-  const unknown = Object.keys(occupancy).some((r) => {
-    const owner = ownerOfOffice(r as RoomId);
-    return owner !== null && owner !== world.selfId && !names.has(owner);
-  });
+  // The ones not known, as a string: a new one asks again, also while the server leaves another out.
+  const unknown = Object.keys(occupancy)
+    .map((r) => ownerOfOffice(r as RoomId))
+    .filter((owner) => owner !== null && owner !== world.selfId && !names.has(owner))
+    .sort()
+    .join();
   useEffect(() => {
     if (!unknown) return;
     let live = true;
     void town.openOffices().then(
-      (rows) => live && setNames(new Map(rows.map((r) => [r.id, r.name]))),
+      (rows) => live && setNames((was) => new Map([...was, ...rows.map((r) => [r.id, r.name] as const)])),
       () => {},
     );
     return () => {

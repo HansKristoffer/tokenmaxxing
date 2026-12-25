@@ -5,19 +5,19 @@ import {
   type FishCatch,
   type FishingCast,
   type FishingEntry,
-  type FishingState,
   fishById,
   fishingPhase,
   hasRecord,
   isSpecimen,
   type Luck,
   lengthOf,
+  MEDALS,
   MISSED_LINES,
   medalOf,
   type PondRecord,
   WAITING_LINES,
 } from "@tokenmaxxing/core/fishing.ts";
-import { FISHING_ITEMS, LUCKY_CASTS, TREASURE_ODDS } from "@tokenmaxxing/core/fishing-loot.ts";
+import { FISHING_ITEMS, TREASURE_ODDS } from "@tokenmaxxing/core/fishing-loot.ts";
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
@@ -27,7 +27,7 @@ import { setFishingLine, setLanded } from "../game/fishing-line.ts";
 import { self, world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Modal, Pills, useLoad, useRun, useTicker } from "./ui.tsx";
+import { Modal, Pills, Pixels, useLoad, useRun, useTicker } from "./ui.tsx";
 
 type Tab = "journal" | "records" | "treasures";
 const TABS: readonly (readonly [Tab, string])[] = [
@@ -40,23 +40,14 @@ const LOOK = defaultLook(1);
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]!;
 
 /** A fish's sprite, crisp at `scale`; `ghost` is the journal's dark silhouette of one not caught yet. */
-function FishPic({ id, scale = 3, ghost = false }: { id: string; scale?: number; ghost?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const art = fishCanvas(id, scale, ghost);
-    c.width = art.width;
-    c.height = art.height;
-    c.getContext("2d")?.drawImage(art, 0, 0);
-  }, [id, scale, ghost]);
-  return <canvas ref={ref} className="fish-pic" />;
+function FishPic({ id, scale, ghost = false }: { id: string; scale: number; ghost?: boolean }) {
+  const art = fishCanvas(id, scale, ghost);
+  return <Pixels sprite={art} width={art.width} height={art.height} className="fish-pic" />;
 }
 
 /** The pond: cast, wait for the dip, reel in time. Your journal, the town's records and the treasures underneath. */
 export function Fishing() {
-  const { data, error: loadError } = useLoad(() => town.fishingState(), []);
-  const [state, setState] = useState<FishingState | null>(null);
+  const { data: pond, error: loadError, setData: setPond } = useLoad(() => town.fishingState(), []);
   const [cast, setCast] = useState<FishingCast | null>(null);
   const [caught, setCaught] = useState<{
     fish: FishCatch;
@@ -72,7 +63,6 @@ export function Fishing() {
   const live = useRef(true);
   // This clock minus the server's, read when a cast starts, so the bite window runs on the server's time.
   const [skew, setSkew] = useState(0);
-  useTicker(80, cast !== null);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -84,8 +74,8 @@ export function Fishing() {
   const now = Date.now() - skew;
   const phase = cast ? fishingPhase(cast, now) : null;
   const biting = phase === "bite";
+  useTicker(80, phase === "waiting" || biting);
   const casting = cast !== null;
-  const pond = state ?? data;
   const castLine = run(async () => {
     const me = self();
     if (!me) return;
@@ -119,16 +109,15 @@ export function Fishing() {
       record: reply.record,
       treasure: reply.treasure?.item ?? null,
     });
-    setState((was) => {
-      const base = was ?? data;
-      if (!base) return was;
-      return {
-        journal: reply.journal,
-        luck: reply.luck,
-        records: reply.record ? recordsWith(base.records, reply.catch) : base.records,
-        treasures: reply.treasure ? [...base.treasures, reply.treasure.item] : base.treasures,
-      };
-    });
+    setPond(
+      (was) =>
+        was && {
+          journal: reply.journal,
+          luck: reply.luck,
+          records: reply.record ? recordsWith(was.records, reply.catch) : was.records,
+          treasures: reply.treasure ? [...was.treasures, reply.treasure.item] : was.treasures,
+        },
+    );
   });
   const fish = caught && fishById(caught.fish.fish);
 
@@ -253,11 +242,7 @@ function Journal({ journal, records }: { journal: readonly FishingEntry[]; recor
           const medal = entry ? medalOf(entry.count) : null;
           const held = records.find((r) => r.fish === f.id)?.userId === world.selfId;
           return (
-            <li
-              key={f.id}
-              className={entry ? "" : "unseen"}
-              title={entry ? f.blurb : (f.hint ?? "Not caught yet")}
-            >
+            <li key={f.id} className={entry ? "" : "unseen"}>
               <FishPic id={f.id} scale={3} ghost={!entry} />
               <span className="fishing-entry">
                 <strong style={entry ? { color: RARITY_COLOR[f.rarity] } : undefined}>
@@ -284,7 +269,10 @@ function Journal({ journal, records }: { journal: readonly FishingEntry[]; recor
         })}
       </ul>
       <p className="muted small">
-        🥉 first catch · 🥈 10 caught · 🥇 50 caught · ⭐ caught at its longest · 🏆 pond record
+        {MEDALS.map((m) => `${MEDAL_EMOJI[m.medal]} ${m.at === 1 ? "first catch" : `${m.at} caught`}`).join(
+          " · ",
+        )}{" "}
+        · ⭐ caught at its longest · 🏆 pond record
       </p>
     </>
   );
@@ -323,8 +311,8 @@ function Treasures({ found }: { found: readonly string[] }) {
   return (
     <>
       <p className="muted small">
-        Only the pond has these. The day's first {LUCKY_CASTS} catches each have a {TREASURE_ODDS * 100}%
-        chance of turning one up: rare most of the time, epic now and then, legendary once in a blue moon.
+        Only the pond has these, and only a lucky cast turns one up: rare most of the time, epic now and then,
+        legendary once in a blue moon.
       </p>
       <ul className="fishing-treasures">
         {FISHING_ITEMS.map((item) => (

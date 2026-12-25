@@ -322,7 +322,7 @@
 .rl-res-list .lost strong {
   color: var(--bad);
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .rl-ball {
     transition: none;
   }

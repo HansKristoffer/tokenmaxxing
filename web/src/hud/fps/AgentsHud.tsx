@@ -6,7 +6,7 @@ import { sourceName } from "../heat.ts";
 import { useTicker } from "../ui.tsx";
 
 /** "40 s", "4 min", "1 h 20 min". */
-export function spanOf(ms: number): string {
+function spanOf(ms: number): string {
   const min = Math.round(ms / 60_000);
   if (ms < 90_000) return `${Math.max(1, Math.round(ms / 1000))} s`;
   if (min < 60) return `${min} min`;

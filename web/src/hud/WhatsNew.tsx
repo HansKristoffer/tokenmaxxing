@@ -1,7 +1,9 @@
+import { plural } from "@tokenmaxxing/core/format.ts";
 import { Fragment, useEffect, useState } from "react";
 import { type Release, releases, unseenReleases } from "../changelog.ts";
 import { storage } from "../storage.ts";
 import { FIRST_VISIT_KEY, hud, useHud } from "../store.ts";
+import { dayText } from "./format.ts";
 import { StarButton } from "./Stars.tsx";
 import { Modal } from "./ui.tsx";
 
@@ -32,8 +34,8 @@ export function WhatsNewToast() {
   const features = changes(fresh, "Features");
   const fixes = changes(fresh, "Bug Fixes");
   const summary = [
-    features > 0 && `${features} new feature${features === 1 ? "" : "s"}`,
-    fixes > 0 && `${fixes} fix${fixes === 1 ? "" : "es"}`,
+    features > 0 && plural(features, "new feature"),
+    fixes > 0 && plural(fixes, "fix", "fixes"),
   ].filter(Boolean);
   return (
     <section className="panel whats-new" aria-label="What's new">
@@ -88,13 +90,8 @@ export function ChangelogPanel() {
   );
 }
 
-const day = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+/** In the browser's own locale (`[]`), not the town's English. */
+const day = (date: string) => dayText(date, { month: "short", day: "numeric", year: "numeric" }, []);
 
 function ReleaseNotes({ releases }: { releases: Release[] }) {
   return releases.map((r) => (

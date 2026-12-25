@@ -11,6 +11,7 @@ import { LOOT_GLASSES, LOOT_HATS, LOOT_OUTFITS } from "../../art/loot.ts";
 import { C } from "../../art/palette.ts";
 import type { Palette } from "../../art/pixels.ts";
 import { TROPHY_ART } from "../../art/trophy-art.ts";
+import { BOSS_HP, hpTone, TERMINAL_HP } from "../../game/raidfx.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
 import { fireCard } from "../kit/fire.ts";
 import {
@@ -209,12 +210,6 @@ export const bossIndexOf = (bossId: string): number =>
     0,
     BOSSES.findIndex((b) => b.id === bossId),
   );
-
-const hpColour = (share: number): string => {
-  if (share > 0.5) return "#72bf52";
-  if (share > 0.2) return "#e9b73d";
-  return "#e06c5f";
-};
 
 /** A boss on its dais: hovering, with its name and HP over it. `hit`, `kill` and `spawn` drive a fight. */
 export class BossActor {
@@ -459,7 +454,7 @@ export class BossActor {
       g.fillStyle = "#5b1f1a";
       g.fillRect(16, 44, W - 32, 18);
       const share = fell ? 0 : this.share;
-      g.fillStyle = hpColour(share);
+      g.fillStyle = BOSS_HP[hpTone(share)];
       g.fillRect(16, 44, Math.max(0, (W - 32) * share), 18);
       g.font = "700 15px system-ui, sans-serif";
       g.fillStyle = "#ffffff";
@@ -681,12 +676,6 @@ function dungeonExit(): Model {
 export interface Terminal extends Model {
   set: (share: number | null) => void;
 }
-/** The boss HP bar's colour on the wall terminal: green above half, amber above a fifth, else red. */
-const terminalColour = (share: number): string => {
-  if (share > 0.5) return "#3ddc84";
-  if (share > 0.2) return "#f5d14a";
-  return "#e8584f";
-};
 
 function terminal(): Terminal {
   const m = new Model() as Terminal;
@@ -704,7 +693,7 @@ function terminal(): Terminal {
     g.fillStyle = "#12301f";
     g.fillRect(4, 14, W - 8, 12);
     if (share !== null) {
-      g.fillStyle = terminalColour(share);
+      g.fillStyle = TERMINAL_HP[hpTone(share)];
       g.fillRect(4, 14, Math.max(1, Math.round((W - 8) * share)), 12);
       g.fillStyle = "#e4f5fd";
       g.fillText(`${Math.round(share * 100)}%`, 4, 35);

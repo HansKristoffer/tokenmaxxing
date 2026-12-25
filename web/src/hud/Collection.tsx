@@ -13,7 +13,7 @@ import { badgeFrame, FRAME_SIZE, TROPHY_H, TROPHY_W, trophySprite } from "../art
 import { world } from "../game/world.ts";
 import { town } from "../net.ts";
 import { hud } from "../store.ts";
-import { dayText } from "./format.ts";
+import { dateText, dayText } from "./format.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
 import { Modal, Pills, Pixels, useLoad } from "./ui.tsx";
 
@@ -43,9 +43,7 @@ function standing(state: CollectionState, e: CatalogEntry) {
   const unit = key === "cache" ? "%" : "";
   return {
     tier: b.tier,
-    line: b.tier
-      ? `${def.tiers[b.tier - 1]!.label}${b.at ? ` · ${new Date(b.at).toLocaleDateString("en-GB", DATE)}` : ""}`
-      : null,
+    line: b.tier ? `${def.tiers[b.tier - 1]!.label}${b.at ? ` · ${dateText(b.at, DATE)}` : ""}` : null,
     bar: next && {
       frac: progressOf({ value: b.value, next, prev }),
       text: `${compact(b.value)}${unit} / ${compact(next.at)}${unit} for ${next.label}`,
@@ -107,7 +105,7 @@ export function Collection() {
   return (
     <Modal title={title} wide>
       <p className="muted">
-        {have} of {of}. Each badge tier and trophy pays coins, once.{" "}
+        {have} of {of}. Badge tiers and most trophies pay coins, once.{" "}
         <button type="button" className="link" onClick={() => hud.set({ panel: { kind: "hallOfFame" } })}>
           🏆 Hall of Fame
         </button>
@@ -123,7 +121,7 @@ export function Collection() {
                 <strong>{e.name}</strong>
                 <span className="muted small">{s.tier ? (s.line ?? e.how) : e.how}</span>
                 {s.bar && (
-                  <span className="badge-bar" title={s.bar.text}>
+                  <span className="badge-bar">
                     <i
                       style={{
                         width: `${s.bar.frac * 100}%`,

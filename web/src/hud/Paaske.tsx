@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { huntNow, onHunt } from "../game/paaske.ts";
 import { useHud } from "../store.ts";
 import { useFestive } from "./Festive.tsx";
@@ -10,19 +10,11 @@ import { useFestive } from "./Festive.tsx";
 export function PaaskeEggs() {
   const id = useFestive()?.id;
   const inTown = useHud((s) => s.room === "town");
-  const [hunt, setHunt] = useState(() => (id === "paaske" ? huntNow() : null));
-  useEffect(() => {
-    if (id !== "paaske") return;
-    setHunt(huntNow());
-    const off = onHunt(() => setHunt(huntNow()));
-    // The world day turns over while the page is open: the count starts again.
-    const tick = setInterval(() => setHunt(huntNow()), 30_000);
-    return () => {
-      off();
-      clearInterval(tick);
-    };
-  }, [id]);
-  if (id !== "paaske" || !inTown || !hunt) return null;
+  // Re-renders when an egg is found; `useFestive`'s own ticker covers the world day turning over. Off season nothing
+  // asks for the hunt, which would lay out the day's eggs.
+  useSyncExternalStore(onHunt, () => (id === "paaske" ? huntNow().found : 0));
+  if (id !== "paaske" || !inTown) return null;
+  const hunt = huntNow();
   return (
     <div
       className="paaske-eggs"

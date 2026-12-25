@@ -3,10 +3,9 @@
  * like the other pieces for a personal office (`furniture-home.ts` adds them to `HOME_FURNITURE`): the same
  * three-quarter view and ink outlines, in the market's wool-and-paper reds.
  */
+import { heart } from "./christmas.ts";
 import { type FancyPiece, piece } from "./furniture-base.ts";
 import { J as JUL } from "./furniture-julemarked.ts";
-import { heart } from "./christmas.ts";
-import type { FancyPiece } from "./furniture-fancy.ts";
 import { C } from "./palette.ts";
 import { box, type Pen } from "./pixels.ts";
 

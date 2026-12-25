@@ -163,6 +163,6 @@ test("a piece turned a quarter lies down its column: the tiles it needs, covers 
 test("a piece taken off the floor remembers how it was turned", async () => {
   installHeadlessGlobals();
   const { recordTake, undoStack } = await import("../src/game/furniture.ts");
-  recordTake({ id: 7, item: "furn.p", room: ROOM, x: 2, y: 3, by: 1, at: 0, co: 1, rot: 1 });
+  recordTake({ id: 7, item: "furn.p", room: ROOM, x: 2, y: 3, by: 1, co: 1, rot: 1 });
   expect(undoStack.pop()).toMatchObject({ kind: "take", id: 7, x: 2, y: 3, rot: 1 });
 });

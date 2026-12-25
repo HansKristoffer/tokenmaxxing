@@ -21,11 +21,9 @@
 }
 
 /* Less motion asked for: things fade in where they stand. */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --rise: 0px;
-    --shrink: 1;
-  }
+:root[data-calm] {
+  --rise: 0px;
+  --shrink: 1;
 }
 
 /* A bar that fills, as a number the browser can count to rather than jump to. */
@@ -711,7 +709,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .dance-bar button[aria-pressed="true"] {
     animation: none;
   }
@@ -1951,7 +1949,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   :is(.bar, .chat-tab) .count {
     animation-name: fade-in;
   }
@@ -2500,7 +2498,7 @@ button.lb-item:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .toasts > .milestone-toast {
     animation-name: fade-in;
   }
@@ -2721,7 +2719,7 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .raid-silhouette {
     animation: none;
   }
@@ -4744,7 +4742,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
     transform: translateY(5px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fishing-bobber.cast,
   .biting .fishing-bobber,
   .fishing-catch.leap,

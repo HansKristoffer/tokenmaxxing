@@ -1,5 +1,5 @@
-import { RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
-import { NO_PRESTIGE, type PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { RUN_LEVEL_COINS, RUN_LEVELS } from "@tokenmaxxing/core/prestige.ts";
+import { NO_PRESTIGE, type PrestigeBadge, runCoinsPaid } from "@tokenmaxxing/core/prestige-run.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { takePrestige, town } from "../net.ts";
@@ -90,7 +90,7 @@ export function PrestigePanel() {
   if (done)
     return (
       <Modal title="Prestige">
-        <div className="prestige-done">
+        <div>
           {track && <PrestigeTag rank={track.rank} />}
           <p>Welcome. Your banked tokens count toward this run.</p>
         </div>
@@ -102,7 +102,7 @@ export function PrestigePanel() {
   if (!track)
     return (
       <Modal title="Prestige">
-        <p>You have finished every prestige there is. More tracks will follow.</p>
+        <p>You have finished every prestige there is.</p>
       </Modal>
     );
   const name = `Prestige ${track.roman} · ${track.name}`;
@@ -110,7 +110,6 @@ export function PrestigePanel() {
     <Modal title={name} wide>
       <div className="prestige-panel" style={{ "--pt-main": track.colors.main } as CSSProperties}>
         <PrestigeTag rank={track.rank} size={26} />
-        <p className="muted">{track.theme}</p>
         <h3>What you earn</h3>
         <ul className="prestige-rewards">
           {rewardPlan(track).map((r) => (
@@ -119,13 +118,13 @@ export function PrestigePanel() {
         </ul>
         <h3>Coins</h3>
         <p className="small">
-          🪙 10 a level, and{" "}
+          🪙 {RUN_LEVEL_COINS} a level, and{" "}
           <strong>
             {coinSchedule()
               .map((c) => `${c.coins} at ${c.level}`)
               .join(" · ")}
           </strong>
-          : 2,200 a run.
+          : {runCoinsPaid(RUN_LEVELS).toLocaleString()} a run.
         </p>
         <div className="prestige-keep">
           <section>
@@ -168,14 +167,16 @@ const useMine = (): { badge: PrestigeBadge; level: number } => {
 
 /** Run level, coin and unlock toasts as my run climbs. */
 export function usePrestigeNews(): void {
+  const signedIn = useHud((s) => s.me !== null);
   const { rank, runLevel } = useMine().badge;
   const prev = useRef<PrestigeBadge | null>(null);
   useEffect(() => {
+    // Without me yet, the badge is only the empty one.
+    if (!signedIn) return;
     const before = prev.current;
     prev.current = { rank, runLevel };
     // The first badge after load is where I started, not news.
     if (!before) return;
-    // A lower rank than before has no toasts to show.
     if (rank < before.rank) return;
 
     // Entering a higher track starts from -1: the tag toast, then every level and unlock of the run.
@@ -187,7 +188,7 @@ export function usePrestigeNews(): void {
         "prestige",
         toasts.map((t) => t.text),
       );
-  }, [rank, runLevel]);
+  }, [signedIn, rank, runLevel]);
 }
 
 /** The one-time callout at the cap: prestige is open. */
@@ -209,7 +210,6 @@ export function PrestigeCallout() {
     <div className="toast prestige-callout" role="status">
       <button
         type="button"
-        className="prestige-callout-open"
         onClick={() => {
           dismissCallout();
           hud.set({ panel: { kind: "prestige" } });

@@ -35,14 +35,11 @@ export function TakeMeThere({
   );
 }
 
-/**
- * Under the panels that no longer sell (My room, My desk): where new ones are sold, with the way to the shop's
- * door or, standing in the shop already, the tab that sells them.
- */
+/** Under My room and My desk: the way to Møbelhuset's door or, standing in the shop, the tab that sells these. */
 export function BuyAtMobelhuset({ tab }: { tab: "decor" | "desk" }) {
   const here = useHud((s) => shopOfRoom(s.room) === "furniture");
   return (
-    <p className="buy-at muted small">
+    <p className="muted small">
       New ones are sold at Møbelhuset.{" "}
       {here ? (
         <button type="button" className="primary" onClick={() => hud.set({ panel: { kind: "shop", tab } })}>

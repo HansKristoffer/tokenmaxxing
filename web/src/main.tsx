@@ -9,8 +9,10 @@ import { advanceRemotes, world } from "./game/world.ts";
 import { tauri } from "./hud/AppUpdate.tsx";
 import { Hud } from "./hud/Hud.tsx";
 import { connect, signIn } from "./net.ts";
+import { markCalm } from "./settings/graphics.ts";
 
 const stage = document.getElementById("stage")!;
+markCalm();
 createRoot(document.getElementById("hud")!).render(<Hud />);
 
 // In the desktop app, a link out of the game (a company's website) opens in the browser.

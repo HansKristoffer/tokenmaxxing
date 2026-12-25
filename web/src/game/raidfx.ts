@@ -11,6 +11,26 @@ import type { Raid } from "@tokenmaxxing/server/registry";
 /** HP left on the current rung. */
 export const hpLeft = (r: Pick<Raid, "hp" | "damage">): number => Math.max(0, r.hp - r.damage);
 
+/** The share of the rung's HP that is left, 0 to 1. */
+export const hpShare = (r: Pick<Raid, "hp" | "damage">): number => (r.hp > 0 ? hpLeft(r) / r.hp : 0);
+
+/** `hpShare` for the terminals that follow the fight: null while there is none. */
+export const fightShare = (r: Raid | null): number | null =>
+  r && !r.prelaunch && !r.closed && r.hp > 0 ? hpShare(r) : null;
+
+type HpTone = "ok" | "low" | "dire";
+
+/** Green above half the HP, amber above a fifth, red below that. */
+export function hpTone(share: number): HpTone {
+  if (share > 0.5) return "ok";
+  if (share > 0.2) return "low";
+  return "dire";
+}
+
+/** The HP bar over the boss, and the one on the green terminals. */
+export const BOSS_HP: Record<HpTone, string> = { ok: "#72bf52", low: "#e9b73d", dire: "#e06c5f" };
+export const TERMINAL_HP: Record<HpTone, string> = { ok: "#3ddc84", low: "#f5d14a", dire: "#e8584f" };
+
 /** Missiles a second from a laptop burning `burn` tokens a minute: 1 at 100k, ~3 at 1M, at most 6. */
 export const fireRate = (burn: number): number => (burn > 0 ? Math.min(6, Math.sqrt(burn / 1e5)) : 0);
 /** Agents running with nothing synced lately: the odd sputter. */

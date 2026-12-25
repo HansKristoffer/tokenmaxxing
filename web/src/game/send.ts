@@ -30,3 +30,10 @@ export function send(result: Promise<StepResult>): void {
       hud.set({ dialog: UNHEARD });
     });
 }
+
+/** Takes me to another room without walking: the panel closes, and the view fades out until the answer (`send`). */
+export function travel(result: Promise<StepResult>): void {
+  hud.set({ panel: null });
+  world.portalPending = true;
+  send(result);
+}

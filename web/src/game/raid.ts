@@ -26,9 +26,12 @@ import { bubble, FONT, nearPill, pill, sign } from "./labels.ts";
 import {
   arc,
   BANNER_S,
+  BOSS_HP,
   FALL_S,
   gateText,
   hpLeft,
+  hpShare,
+  hpTone,
   minionRate,
   minionsOf,
   owedShots,
@@ -480,7 +483,7 @@ function drawBoss(f: Frame, r: Raid): void {
 
   const { sx, sy, x0: bx, y0: byTop, x1: bx2, y1: byBottom } = bossBox(f);
   labels.push(() => {
-    const share = fell ? 0 : r.hp > 0 ? hpLeft(r) / r.hp : 0;
+    const share = fell ? 0 : hpShare(r);
     let title = `${r.boss.emoji} ${r.boss.name} · Rung ${r.boss.rung}`;
     if (closed) title = weekOverText(r)!;
     // A fallen boss takes the title over the week's closing line.
@@ -504,7 +507,7 @@ function drawBoss(f: Frame, r: Raid): void {
     g.fillRect(sx - bw / 2 - dpr, by - dpr, bw + 2 * dpr, bh + 2 * dpr);
     g.fillStyle = "#5b1f1a";
     g.fillRect(sx - bw / 2, by, bw, bh);
-    g.fillStyle = share > 0.5 ? "#72bf52" : share > 0.2 ? "#e9b73d" : "#e06c5f";
+    g.fillStyle = BOSS_HP[hpTone(share)];
     g.fillRect(sx - bw / 2, by, bw * share, bh);
     g.font = `700 ${8 * dpr}px ${FONT}`;
     g.fillStyle = C.white;

@@ -1,6 +1,7 @@
 import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
 import { type CSSProperties, useEffect, useRef } from "react";
 import { EMBLEM_SIZE, emblemFrames, emblemSprite } from "../art/prestige-emblem.ts";
+import { graphics } from "../settings/graphics.ts";
 
 /** The crest on a canvas; the top track plays its glint frames (not under reduced motion). */
 function Emblem({ rank, px }: { rank: number; px: number }) {
@@ -16,10 +17,8 @@ function Emblem({ rank, px }: { rank: number; px: number }) {
     };
     draw(emblemSprite(rank));
 
-    // Only the top track has glint frames, and a reader who asks for reduced motion gets none.
     const isTopTrack = rank >= PRESTIGE_TRACKS.length;
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!isTopTrack || reducedMotion) return;
+    if (!isTopTrack || graphics.effective().reduceMotion) return;
 
     const frames = emblemFrames(rank);
     let i = 0;

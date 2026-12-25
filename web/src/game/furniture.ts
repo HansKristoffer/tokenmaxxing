@@ -9,10 +9,11 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { conn, refreshMe, refreshWallet, town } from "../net.ts";
 import { hud } from "../store.ts";
+import { typing } from "../typing.ts";
 import { viewHooks } from "./camera.ts";
 import { ghostFits, UndoStack } from "./furniture-logic.ts";
-import { send } from "./input.ts";
 import type { Tile } from "./renderer.ts";
+import { travel } from "./send.ts";
 import { pickTile } from "./stage.ts";
 import { roomName, self, world } from "./world.ts";
 
@@ -135,9 +136,9 @@ export function startPlace(item: string, company = false): boolean {
     }
   } else if (ownerOfOffice(world.room) !== world.selfId) {
     ghost.pending = item;
-    hud.set({ panel: null, dialog: "Taking you to your Office to put it down." });
+    hud.set({ dialog: "Taking you to your Office to put it down." });
     const visit = conn.visit(world.selfId);
-    send(visit);
+    travel(visit);
     // Not let in: or the piece would come out by itself the next time you walk in.
     const giveUp = () => {
       ghost.pending = null;
@@ -283,8 +284,6 @@ export function tickGhost(): void {
   const [dx, dy] = DIRS[me.facing];
   aim({ x: me.x + dx, y: me.y + dy });
 }
-
-const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 /** The mode's keys, clicks and pointer, ahead of the game's own (walking, interacting). Both renderers. */
 export function bindGhost(canvas: HTMLElement): void {

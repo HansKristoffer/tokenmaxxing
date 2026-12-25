@@ -43,7 +43,7 @@ export function CompanyPanel() {
       <Modal title="🏢 Pick a company">
         <p className="muted">
           Companies get a house in town. Members sleep there, work at its desks while their agents run, and
-          share a private chat inside. You can also freelance for now and sleep at the Inn.
+          share a private chat inside. You can also freelance for now and sleep at the Tavern.
         </p>
         <CompanyForm
           label="Start a company"
@@ -300,9 +300,8 @@ function brandingNote(branding: string | null | undefined): string {
 
 /** Every company in town, busiest first, with a button to ask to join. */
 function Listings({ applied, onApply }: { applied: number | null; onApply: (id: number) => void }) {
-  const { data, error } = useLoad(() => town.listings(), []);
-  const list = error ? [] : data;
-  if (!list) return <p className="muted small">Loading…</p>;
+  const { data: list, error } = useLoad(() => town.listings(), []);
+  if (!list) return <p className="muted small">{error ?? "Loading…"}</p>;
   if (list.length === 0) return <p className="muted small">No companies yet: start the first one.</p>;
   return (
     <ul className="listings">

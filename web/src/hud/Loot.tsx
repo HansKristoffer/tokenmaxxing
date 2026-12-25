@@ -48,7 +48,7 @@ function DropsByPlayer({ drops }: { drops: Drop[] }) {
               aria-expanded={isOpen}
               onClick={() => setOpen(isOpen ? null : first.userId)}
             >
-              <span className="caret">{isOpen ? "▾" : "▸"}</span>
+              <span>{isOpen ? "▾" : "▸"}</span>
               <span className="who">{first.userId === world.selfId ? "you" : first.name}</span>
               <span className="pips">
                 {best.slice(0, 8).map((d) => (

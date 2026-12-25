@@ -5,6 +5,7 @@
  * Painters here are the 3D twins of `web/src/game/basement.ts` (feed, bracket, terminals).
  */
 import { FEED_ROWS } from "../../game/basement.ts";
+import { hpTone, TERMINAL_HP } from "../../game/raidfx.ts";
 import { ticks } from "./kit.ts";
 import { type Panel, panel } from "./panel.ts";
 
@@ -220,11 +221,7 @@ export function paintRaid(
     idleDot(g, w, h, t);
     return;
   }
-  // Green above half, amber above a fifth, red below.
-  let barColour = "#e8584f";
-  if (share > 0.5) barColour = "#3ddc84";
-  else if (share > 0.2) barColour = "#f5d14a";
-  g.fillStyle = barColour;
+  g.fillStyle = TERMINAL_HP[hpTone(share)];
   g.fillRect(w * 0.08, h * 0.32, Math.max(2, share * w * 0.84), h * 0.36);
 }
 

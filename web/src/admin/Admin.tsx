@@ -781,7 +781,7 @@ function Keynotes({ keynotes, conn, act }: { keynotes: Keynote[]; conn: AdminCon
   const now = Date.now();
   const columns: Column<Keynote>[] = [
     {
-      label: "",
+      label: "State",
       sort: (k) => k.startsAt,
       cell: (k) =>
         k.endsAt <= now ? <span className="muted">over</span> : k.startsAt <= now ? "🔴 live" : "soon",

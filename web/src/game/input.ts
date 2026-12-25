@@ -29,6 +29,7 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { conn, refreshWallet } from "../net.ts";
 import { chatBeside, hud, type ShopPageTab } from "../store.ts";
+import { typing } from "../typing.ts";
 import { watchRace } from "./agustusan.ts";
 import { basementInteract } from "./basement.ts";
 import { bindWheel, camera, viewHooks, zoom } from "./camera.ts";
@@ -89,8 +90,6 @@ let turning: Turning | null = null;
 /** "Take me there": the shop the auto-walk is heading for, replanned in each room it passes through. */
 let heading: ShopId | null = null;
 let greetings = 0;
-
-const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 export function bindInput(canvas: HTMLElement): void {
   // Ahead of the keys and clicks below: the furniture ghost and Ctrl/Cmd+Z.

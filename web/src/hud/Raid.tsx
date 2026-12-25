@@ -3,8 +3,8 @@ import { BOSSES, bossAt, rewardFor } from "@tokenmaxxing/core/raid.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import { useEffect, useRef, useState } from "react";
 import { bossSilhouette } from "../art/bosses.ts";
-import { send } from "../game/input.ts";
-import { hpLeft, opensAt } from "../game/raidfx.ts";
+import { hpLeft, hpShare, hpTone, opensAt } from "../game/raidfx.ts";
+import { travel } from "../game/send.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
 import { hud, toast, useHud } from "../store.ts";
@@ -13,17 +13,8 @@ import { ItemIcon } from "./ItemIcon.tsx";
 import { LootSection } from "./Loot.tsx";
 import { HowItWorks, Modal, Pills, Pixels, RankList, useTicker } from "./ui.tsx";
 
-const share = (r: Raid) => (r.hp > 0 ? hpLeft(r) / r.hp : 0);
-
-/** Green above half the HP, amber above a fifth, red below that. */
-function hpTone(s: number): "ok" | "low" | "dire" {
-  if (s > 0.5) return "ok";
-  if (s > 0.2) return "low";
-  return "dire";
-}
-
 function HpBar({ raid }: { raid: Raid }) {
-  const s = share(raid);
+  const s = hpShare(raid);
   return (
     // The numbers are in the text beside it.
     <div className="hp" aria-hidden="true">
@@ -36,7 +27,7 @@ function HpBar({ raid }: { raid: Raid }) {
 function rungText(raid: Raid): string {
   if (raid.closed) return "week over";
   if (raid.cleared) return "cleared";
-  return `rung ${raid.boss.rung} · ${Math.ceil(share(raid) * 100)}%`;
+  return `rung ${raid.boss.rung} · ${Math.ceil(hpShare(raid) * 100)}%`;
 }
 
 /** In the corner, under the games: the boss, its rung and HP, and how long the town has left. */
@@ -153,7 +144,6 @@ function Teaser({ raid }: { raid: Raid }) {
     <Modal title="⚠️ Something is coming">
       <div className="raid raid-teaser">
         <div className="raid-shadow">
-          {/* The first boss's shadow, big and crisp. */}
           <ItemIcon spec={{ kind: "boss", id: raid.boss.id }} size={132} className="raid-silhouette">
             <Pixels
               sprite={bossSilhouette(raid.boss.id)}
@@ -169,7 +159,7 @@ function Teaser({ raid }: { raid: Raid }) {
         <p className="raid-countdown" role="timer">
           {countdown(raid.launchAt)}
         </p>
-        <p className="raid-status">
+        <p>
           The Raid Dungeon opens <strong>Monday at {opensAt(raid)}</strong>. Until then the gate in the square
           stays boarded up.
         </p>
@@ -235,10 +225,12 @@ export function RaidPanel() {
   const tabs: (readonly [Tab, string])[] = [["ladder", "Ladder"]];
   if (raid.loot && signedIn) tabs.push(["loot", "Loot"]);
   if (raid.top.length > 0) tabs.push(["ranks", "Ranks"]);
+  // A new week can take the open tab away (nobody on Ranks yet).
+  const shown = tabs.some(([t]) => t === tab) ? tab : "ladder";
   return (
     <Modal title={`${raid.boss.emoji} ${raid.boss.name} · Rung ${raid.boss.rung}`}>
       <div className="raid">
-        <p className="raid-status">
+        <p>
           {raid.closed ? (
             <>
               🏁 The week is over: the town cleared <strong>{raid.kills.length}</strong>{" "}
@@ -254,7 +246,7 @@ export function RaidPanel() {
         </p>
         <HpBar raid={raid} />
         {me && (
-          <p className="raid-me">
+          <p>
             {me.damage > 0 ? (
               <>
                 You hit for <strong>{compact(me.damage)}</strong> this week
@@ -273,26 +265,18 @@ export function RaidPanel() {
           </p>
         )}
         {raid.shots > 0 && (
-          <p className="raid-me">
+          <p>
             🎯 Shot off it in the square this week: <strong>{compact(raid.shots)}</strong>
           </p>
         )}
         {world.room !== "dungeon" && (
-          <button
-            type="button"
-            className="primary raid-go"
-            onClick={() => {
-              hud.set({ panel: null });
-              world.portalPending = true;
-              send(conn.enterDungeon());
-            }}
-          >
+          <button type="button" className="primary raid-go" onClick={() => travel(conn.enterDungeon())}>
             ⚔️ Go to the dungeon
           </button>
         )}
 
-        {tabs.length > 1 && <Pills value={tab} options={tabs} onChange={setTab} />}
-        {tab === "ladder" && (
+        {tabs.length > 1 && <Pills value={shown} options={tabs} onChange={setTab} />}
+        {shown === "ladder" && (
           <>
             <Ladder raid={raid} />
             {(raid.last || (me && me.coins > 0)) && (
@@ -303,8 +287,8 @@ export function RaidPanel() {
             )}
           </>
         )}
-        {tab === "loot" && <LootSection raid={raid} />}
-        {tab === "ranks" && (
+        {shown === "loot" && <LootSection raid={raid} />}
+        {shown === "ranks" && (
           <>
             <h3>Raiders</h3>
             <div className="miniboard">

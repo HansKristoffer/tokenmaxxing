@@ -4,12 +4,11 @@
  */
 import { type BoardRow, type FpsStats, ratioOf } from "@tokenmaxxing/core/fps/stats.ts";
 import { type FighterInfo, TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts";
-import { type CSSProperties, useEffect, useState } from "react";
-import { errorText } from "../../errors.ts";
+import type { CSSProperties } from "react";
 import { readBoard } from "../../fps/session.ts";
 import { useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
-import { AvatarImage, Modal } from "../ui.tsx";
+import { AvatarImage, Modal, useLoad } from "../ui.tsx";
 import { nameOf, TEAM_COLOR } from "./teams.ts";
 
 /** While it is up it is read again this often: people go on shooting. */
@@ -17,27 +16,9 @@ const EVERY_MS = 2000;
 
 /** The board, and what there was of it before while the next is on its way. */
 let known: BoardRow[] | null = null;
-function useBoard(): { rows: BoardRow[] | null; failed: string | null } {
-  const [rows, setRows] = useState(known);
-  const [failed, setFailed] = useState<string | null>(null);
-  useEffect(() => {
-    let isUp = true;
-    const read = () =>
-      readBoard().then(
-        (r) => {
-          known = r;
-          if (isUp) setRows(r);
-        },
-        (e) => isUp && setFailed(errorText(e)),
-      );
-    void read();
-    const id = setInterval(read, EVERY_MS);
-    return () => {
-      isUp = false;
-      clearInterval(id);
-    };
-  }, []);
-  return { rows, failed };
+async function readKnown(): Promise<BoardRow[]> {
+  known = await readBoard();
+  return known;
 }
 
 const share = (part: number, of: number): string => (of === 0 ? "–" : `${Math.round((part / of) * 100)}%`);
@@ -69,9 +50,10 @@ const HEADS: [string, string][] = [
 ];
 
 function Table() {
-  const { rows, failed } = useBoard();
+  const { data, error } = useLoad(readKnown, [], EVERY_MS);
+  const rows = data ?? known;
   const roster = useFps((s) => s.roster);
-  if (!rows) return <p className="muted">{failed ?? "Counting…"}</p>;
+  if (!rows) return <p className="muted">{error ?? "Counting…"}</p>;
   if (rows.length === 0) return <p className="muted">Nobody has fired a shot today. It could be you.</p>;
   const playing = new Map<number, FighterInfo>(roster.map((f) => [f.id, f]));
   return (

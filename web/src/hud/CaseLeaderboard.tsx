@@ -21,14 +21,12 @@ export function CaseLeaderboard() {
 
   return (
     <Modal title="Natmarked · Case leaderboard" wide="xl">
-      <section className="cshop-board" aria-labelledby="case-board-title" aria-busy={!leaders && !error}>
+      <section aria-label="Case leaderboard" aria-busy={!leaders && !error}>
         <div className="cshop-board-heading">
-          <div>
-            <h3 id="case-board-title">Case leaderboard</h3>
-            <p className="muted small">
-              All time · Top 100 by coins spent on keys. Counts include rewards sold or traded.
-            </p>
-          </div>
+          <p className="muted small">
+            All time, top 100 by coins spent on keys, then by cases opened. Rewards you sold or traded still
+            count.
+          </p>
           <button type="button" disabled={!leaders && !error} onClick={reload}>
             {error ? "Try again" : "Refresh"}
           </button>
@@ -47,7 +45,6 @@ export function CaseLeaderboard() {
           // biome-ignore lint/a11y/noNoninteractiveTabindex: the overflowing table must be keyboard-scrollable.
           <section className="cshop-board-scroll" aria-label="Case spending and openings" tabIndex={0}>
             <table className="cshop-board-table">
-              <caption className="muted small">Ranked by coins spent; ties use total cases opened.</caption>
               <thead>
                 <tr>
                   <th scope="col">Rank</th>
@@ -57,7 +54,6 @@ export function CaseLeaderboard() {
                   {CASES.map((def) => (
                     <th scope="col" key={def.id}>
                       {def.name}
-                      <span className="muted small">opened</span>
                     </th>
                   ))}
                 </tr>

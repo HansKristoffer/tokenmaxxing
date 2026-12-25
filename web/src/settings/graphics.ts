@@ -314,8 +314,17 @@ export function createGraphics(storage: Storage, prefersReducedMotion = () => fa
   };
 }
 
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** The OS asks for less motion (the accessibility setting), read now. */
-export const prefersReducedMotion = (): boolean =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const prefersReducedMotion = (): boolean =>
+  typeof matchMedia === "function" && matchMedia(REDUCED_MOTION).matches;
 
 export const graphics = createGraphics(storage, prefersReducedMotion);
+
+/** Keeps `data-calm` on the page while the player or the OS asks for less motion: the HUD's CSS goes by it. */
+export function markCalm(): void {
+  const mark = () => document.documentElement.toggleAttribute("data-calm", graphics.effective().reduceMotion);
+  graphics.subscribe(mark);
+  matchMedia(REDUCED_MOTION).addEventListener("change", mark);
+  mark();
+}

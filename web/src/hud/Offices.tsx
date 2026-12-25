@@ -1,5 +1,6 @@
 import { directory, OFFICE_LEVEL, OFFICE_SIZES } from "@tokenmaxxing/core/office.ts";
-import { send, walkTo } from "../game/input.ts";
+import { walkTo } from "../game/input.ts";
+import { travel } from "../game/send.ts";
 import { world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
 import { hud } from "../store.ts";
@@ -23,11 +24,7 @@ export function OpenOfficesPanel() {
   const { data, error } = useLoad(() => town.openOffices(), []);
   if (error) return <Modal title="🚪 Open offices">{error}</Modal>;
   if (!data) return <Modal title="🚪 Open offices">Loading…</Modal>;
-  const visit = (id: number) => () => {
-    hud.set({ panel: null });
-    world.portalPending = true;
-    send(conn.visit(id));
-  };
+  const visit = (id: number) => () => travel(conn.visit(id));
   return (
     <Modal title="🚪 Open offices">
       <p className="muted small">Offices their owners have left open. The busiest this week come first.</p>

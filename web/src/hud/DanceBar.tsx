@@ -1,10 +1,10 @@
 import { DANCES, type Dance, knownDances } from "@tokenmaxxing/core/dances.ts";
 import { SHOPS, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
-import { type MouseEvent, useEffect } from "react";
+import type { MouseEvent } from "react";
 import { errorText } from "../errors.ts";
 import { goToShopDoor } from "../game/input.ts";
 import { showMyDance, world } from "../game/world.ts";
-import { conn, refreshWallet } from "../net.ts";
+import { conn } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 
 /**
@@ -16,9 +16,6 @@ export function DanceBar({ onError }: { onError: (message: string | null) => voi
   const dancing = useHud((s) => s.dancing);
   const inShop = useHud((s) => shopOfRoom(s.room) === "clothes");
   const hasPet = useHud((s) => !!s.me?.look.pet);
-  useEffect(() => {
-    if (!owned) void refreshWallet().catch(() => {});
-  }, [owned]);
   const known = knownDances(owned ?? []);
   const more = DANCES.length - known.length;
 
