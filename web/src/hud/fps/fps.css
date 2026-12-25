@@ -736,9 +736,6 @@ html.fps-fight .fps-hud * {
     scale: 0.75;
     transform-origin: 0 0;
   }
-  .fps-agents {
-    top: 150px;
-  }
 }
 
 /* MARK: Arsenalet's hatch */
@@ -873,6 +870,11 @@ html.fps-fight .fps-hud * {
   display: grid;
   justify-items: start;
   gap: 8px;
+}
+@media (max-height: 640px) {
+  .fps-agents {
+    top: 150px;
+  }
 }
 .fps-agents-run {
   display: flex;

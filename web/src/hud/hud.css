@@ -2063,6 +2063,12 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .step .crown {
+    animation: none;
+  }
+}
+
 .lb-name {
   max-width: 100%;
   overflow: hidden;
@@ -2767,6 +2773,14 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
     box-shadow:
       0 0 14px var(--rarity),
       inset 0 0 14px color-mix(in srgb, var(--rarity) 45%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bag .cell.rarity-legendary,
+  .shop li.rarity-legendary,
+  .loot-table li.rarity-legendary {
+    animation: none;
   }
 }
 

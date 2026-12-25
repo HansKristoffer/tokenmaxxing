@@ -496,14 +496,6 @@
     width: 56px;
     height: 48px;
   }
-  .cshop-top {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .cshop-card.locked {
-    flex-direction: column;
-    align-items: flex-start;
-  }
 }
 .cshop-card {
   border: 1px solid var(--line);
@@ -589,6 +581,16 @@
   gap: 18px;
   opacity: 0.75;
   border-style: dashed;
+}
+@media (max-width: 640px) {
+  .cshop-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .cshop-card.locked {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 .cshop-silhouette {
   flex: none;
@@ -815,8 +817,7 @@
   border-bottom-color: #ff5aa0;
 }
 /* A gun is wider than it is high, and it is all there is to see on its tile. */
-.cs-roulette[data-case="ship-it"] .gun-icon,
-.cs-reveal .gun-icon {
+.cs-roulette[data-case="ship-it"] .gun-icon {
   width: 88px;
 }
 .shop-case {

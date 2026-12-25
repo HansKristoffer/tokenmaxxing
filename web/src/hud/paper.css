@@ -27,6 +27,11 @@
   text-transform: none;
 }
 
+.modal .paper p {
+  color: #4a3f47;
+  font-style: italic;
+}
+
 .modal .paper-mast p {
   display: flex;
   justify-content: space-between;
@@ -55,12 +60,6 @@
 .paper h5 {
   font-size: 15px;
   line-height: 1.2;
-}
-
-.modal .paper p {
-  margin: 0;
-  color: #4a3f47;
-  font-style: italic;
 }
 
 .paper-lead {
@@ -150,6 +149,6 @@
   color: #b23a3a;
 }
 
-.paper-markets p {
+.modal .paper-markets p {
   margin-top: 4px;
 }
