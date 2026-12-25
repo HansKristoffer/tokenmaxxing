@@ -3441,9 +3441,9 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
 /*
  * Block Hood skin. On the 3D tiers (`stage.ts` sets `data-tier` on <html>) the panels read like the voxel
  * world's labels: cream on ink, gold accents, chunky bevelled borders and flat blocky shadows. Low keeps the
- * classic look above untouched.
+ * classic look above untouched. The tokens weigh as little as `:root`, so a festive theme's accent wins over them.
  */
-html[data-tier]:not([data-tier="low"]) {
+:root:where([data-tier]:not([data-tier="low"])) {
   --ink: #2b2433;
   --panel: rgba(43, 36, 51, 0.94);
   --panel-solid: #2b2433;
@@ -3451,6 +3451,8 @@ html[data-tier]:not([data-tier="low"]) {
   --text: #fbf7ef;
   --muted: #c4b9cf;
   --accent: #e9b73d;
+  --accent-lit: #f2c653;
+  --accent-edge: #6b4f0e;
   --edge: #16121f;
   --bevel-light: rgba(251, 247, 239, 0.18);
   --bevel-dark: rgba(0, 0, 0, 0.45);
@@ -3474,7 +3476,7 @@ html[data-tier]:not([data-tier="low"]) .modal-head {
     inset -2px 0 0 var(--bevel-dark);
 }
 
-html[data-tier]:not([data-tier="low"]) button {
+html[data-tier]:not([data-tier="low"]) button:where(:not(.prestige-btn)) {
   border: 2px solid var(--edge);
   border-radius: 3px;
   background: #3b3249;
@@ -3495,14 +3497,14 @@ html[data-tier]:not([data-tier="low"]) button:active:not(:disabled) {
     1px 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-html[data-tier]:not([data-tier="low"]) button.primary {
+html[data-tier]:not([data-tier="low"]) button:is(.primary, .chip.update) {
   background: var(--accent);
   color: var(--ink);
-  border-color: #6b4f0e;
+  border-color: var(--accent-edge);
 }
 
-html[data-tier]:not([data-tier="low"]) button.primary:where(:not(:disabled)):hover {
-  background: #f2c653;
+html[data-tier]:not([data-tier="low"]) button:is(.primary, .chip.update):where(:not(:disabled)):hover {
+  background: var(--accent-lit);
 }
 
 html[data-tier]:not([data-tier="low"]) button.link,
@@ -3592,6 +3594,54 @@ html[data-tier]:not([data-tier="low"]) .suggestions li button[aria-pressed="true
   background: rgba(233, 183, 61, 0.2);
 }
 
+/* What is picked, and what is yours, stands out as the base rules have it: the button rule above would hide it. */
+html[data-tier]:not([data-tier="low"])
+  :is(
+    .fps-guns .on,
+    .cs-count .on,
+    .graphics-tiers > button[aria-pressed="true"],
+    .choice[aria-pressed="true"],
+    .pk-moves .go,
+    .mine > .lb-item,
+    .trend-legend .mine button
+  ) {
+  border-color: var(--accent);
+}
+
+html[data-tier]:not([data-tier="low"]) :is(.fps-guns, .cs-count) .on {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+html[data-tier]:not([data-tier="low"]) .mine > .lb-item {
+  background: #3a3526;
+}
+
+html[data-tier]:not([data-tier="low"]) .trend-legend button[aria-pressed="false"] {
+  background: none;
+}
+
+html[data-tier]:not([data-tier="low"]) .cshop-dot[aria-current="true"] {
+  border-color: #ffb347;
+  background: #ffb347;
+}
+
+html[data-tier]:not([data-tier="low"]) .mk-things button {
+  border-bottom: 3px solid var(--r, var(--line));
+}
+
+html[data-tier]:not([data-tier="low"]) .mk-things button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+html[data-tier]:not([data-tier="low"]) .fps-skins button {
+  border-bottom: 3px solid var(--rarity);
+}
+
+html[data-tier]:not([data-tier="low"]) .fps-skins button.on {
+  border-color: var(--rarity);
+  box-shadow: inset 0 0 0 1px var(--rarity);
+}
+
 html[data-tier]:not([data-tier="low"]) input,
 html[data-tier]:not([data-tier="low"]) textarea {
   border: 2px solid var(--edge);
@@ -3636,6 +3686,14 @@ html[data-tier]:not([data-tier="low"]) .hall li {
   border-radius: 3px;
   background: #352c41;
   box-shadow: inset 1px 1px 0 var(--bevel-light);
+}
+
+/* Raid loot keeps its rarity's frame: the same as on Low. */
+html[data-tier]:not([data-tier="low"]) :is(.bag .cell, .shop li, .loot-table li).rarity:not(.wearing) {
+  border-color: var(--rarity);
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--rarity) 55%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--rarity) 25%, transparent);
 }
 
 html[data-tier]:not([data-tier="low"]) .shop li.wearing,
@@ -4508,6 +4566,11 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 }
 
 /* A festive theme (`game/festive.ts`) puts its id on the page root: the accent colour follows. Append a block per theme. */
+[data-festive] {
+  --accent-lit: color-mix(in srgb, var(--accent) 80%, white);
+  --accent-edge: color-mix(in srgb, var(--accent) 45%, black);
+}
+
 [data-festive="halloween"] {
   --accent: #ff9a3c;
   --line: rgba(190, 140, 255, 0.22);
