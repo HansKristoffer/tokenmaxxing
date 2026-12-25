@@ -148,34 +148,56 @@ test("a first sync's backfill from before sign-up doesn't hit the boss", async (
   expect(r.damage).toBe(50e6);
 });
 
-test("the launch is the Monday after the town first asks, stored once", async () => {
-  await sql.execute("DELETE FROM raid_meta");
-  expect(await raidStart(sql, NOW, "")).toBe(day(7));
-  expect(await raidStart(sql, dayStart(day(30)), "")).toBe(day(7));
+test("the first raid is the week that is on when the town first asks, stored once", async () => {
+  const fresh = () => sql.execute("DELETE FROM raid_meta");
+  // Monday morning before the gate it is still last week's.
+  for (const [now, week] of [
+    [opensAt(day(0)) - 60_000, day(-7)],
+    [opensAt(day(0)), day(0)],
+    [dayStart(day(7)) - 1, day(0)],
+  ] as const) {
+    await fresh();
+    expect(await raidStart(sql, now, "")).toBe(week);
+  }
+  await fresh();
+  expect(await raidStart(sql, NOW, "")).toBe(day(0));
+  expect(await raidStart(sql, dayStart(day(30)), "")).toBe(day(0));
   // The env var wins, without moving what's stored.
   expect(await raidStart(sql, NOW, day(-7))).toBe(day(-7));
-  expect(await raidStart(sql, NOW, "")).toBe(day(7));
+  expect(await raidStart(sql, NOW, "")).toBe(day(0));
+});
+
+test("a new town has a raid to fight at once", async () => {
+  await sql.execute("DELETE FROM raid_meta");
+  await use(1, day(2), 300e6);
+  const r = await raid(sql, 1, await raidHistory(sql, NOW), NOW);
+  expect(r).toMatchObject({ week: day(0), closed: false, hp: MIN_HP, damage: 300e6, last: null });
+});
+
+test("a start still weeks off is shut until it opens", async () => {
+  await launch(day(14));
+  await use(1, day(2), 5e9);
+  const r = await raid(sql, 1, await raidHistory(sql, NOW), NOW);
+  expect(r).toMatchObject({ closed: true, endsAt: opensAt(day(14)), damage: 0, kills: [], last: null });
+  expect(await raidPay(1, NOW)).toBe(0);
 });
 
 for (const [season, start] of [
   ["summer", "2026-10-19"],
   ["winter", "2026-11-02"],
 ] as const)
-  test(`before 08:00 on launch Monday it's waiting, then it opens (${season} time)`, async () => {
+  test(`before 08:00 on the first raid's Monday it's shut, then it opens (${season} time)`, async () => {
     await launch(start);
     const at = (n: number) => addDays(start, n);
-    // The week before only sets rung 1: 30B is 3B. Then 8B on launch Monday, before the gate.
+    // The week before only sets rung 1: 30B is 3B. Then 8B on its Monday, before the gate.
     for (const u of [1, 2, 3]) await use(u, at(-3), 10e9);
     for (const u of [1, 2]) await use(u, at(0), 4e9);
     const gate = opensAt(start);
     const early = gate - 60_000;
     const before = await raid(sql, 1, await raidHistory(sql, early), early);
     expect(before).toMatchObject({
-      prelaunch: true,
-      launchAt: gate,
-      week: start,
+      endsAt: gate,
       closed: true,
-      hp: 3e9,
       damage: 0,
       kills: [],
       top: [],
@@ -187,7 +209,7 @@ for (const [season, start] of [
     expect(await raidPay(1, early)).toBe(0);
 
     const after = await raid(sql, 1, await raidHistory(sql, gate), gate);
-    expect(after).toMatchObject({ prelaunch: false, launchAt: gate, week: start, closed: false });
+    expect(after).toMatchObject({ week: start, closed: false });
     // 8B against 3B and 4.5B: two down, 0.5B into rung 3.
     expect(after.kills.map((k) => k.rung)).toEqual([1, 2]);
     expect(after.damage).toBe(0.5e9);

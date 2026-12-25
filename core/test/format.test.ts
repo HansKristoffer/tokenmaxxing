@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import {
   clock,
-  countdown,
   hoursText,
   levelAt,
   levelFor,
@@ -51,11 +50,4 @@ test("levels 1 to 30 are where they were, so nobody's level moves down", () => {
 
 test("past 30 each level costs 1B, so the first journey ends at 50B", () => {
   for (let level = 31; level <= 50; level++) expect(levelAt(level) - levelAt(level - 1)).toBe(1e9);
-});
-
-test("the raid's countdown ticks to the second, days apart", () => {
-  const at = Date.UTC(2026, 9, 26, 7);
-  expect(countdown(at, at - (3 * 86_400 + 4 * 3600 + 12 * 60 + 55) * 1000)).toBe("3d 04:12:55");
-  expect(countdown(at, at - 61_000)).toBe("00:01:01");
-  expect(countdown(at, at + 5000)).toBe("00:00:00");
 });

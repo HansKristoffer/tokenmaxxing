@@ -211,12 +211,10 @@ export class BossActor {
   private banner: string | null = null;
   private taunts: readonly string[] | null = null;
   private quiet = false;
-  private bar = true;
   private veil: THREE.Mesh | null = null;
   hp = 1;
   maxHp = 1;
   rung = 1;
-  silhouette: boolean;
   /** The 2D constants: a hit flashes for 450 ms, a fall takes 1.6 s, an arrival 0.7 s. */
   static HURT = 0.45;
   static FALL = 1.6;
@@ -225,20 +223,18 @@ export class BossActor {
   constructor(
     bossId = "rate-limit",
     opts: {
-      silhouette?: boolean;
       hp?: number;
       maxHp?: number;
       rung?: number;
     } = {},
   ) {
-    this.silhouette = opts.silhouette ?? false;
     this.bossIndex = bossIndexOf(bossId);
     this.maxHp = opts.maxHp ?? 2e9;
     this.hp = opts.hp ?? this.maxHp * 0.8;
     this.rung = opts.rung ?? this.bossIndex + 1;
     this.root.add(this.body);
     this.root.cyl(0.85, 0.02, "#15121b", [0, 0, 0], 0.85, 24).castShadow = false;
-    this.sc = buildBoss(this.bossId, this.silhouette);
+    this.sc = buildBoss(this.bossId);
     this.body.add(this.sc.root);
     this.trophy = new Model();
     this.trophy.add(buildTrophy());
@@ -279,7 +275,6 @@ export class BossActor {
     maxHp: number;
     banner: string | null;
     taunts: readonly string[];
-    bar: boolean;
   }): void {
     const same =
       this.info?.name === o.name &&
@@ -287,14 +282,12 @@ export class BossActor {
       this.rung === o.rung &&
       this.hp === o.hp &&
       this.maxHp === o.maxHp &&
-      this.banner === o.banner &&
-      this.bar === o.bar;
+      this.banner === o.banner;
     this.info = { name: o.name, emoji: o.emoji };
     this.rung = o.rung;
     this.hp = o.hp;
     this.maxHp = o.maxHp;
     this.banner = o.banner;
-    this.bar = o.bar;
     this.taunts = o.taunts;
     if (!same) this.draw();
   }
@@ -349,7 +342,7 @@ export class BossActor {
     // Out of its white flash first, or its own materials would be missed.
     this.flash(false);
     disposeObject(this.sc.root);
-    this.sc = buildBoss(this.bossId, this.silhouette);
+    this.sc = buildBoss(this.bossId);
     this.body.add(this.sc.root);
     this.plate.position.y = this.sc.height + 0.55;
     this.body.scale.set(1, 1, 1);
@@ -414,16 +407,14 @@ export class BossActor {
     if (this.banner) title = this.banner;
     if (fell) title = `🏆 ${who.name} fell!`;
     g.fillText(title, W / 2, 22, W - 16);
-    if (this.bar) {
-      g.fillStyle = "#5b1f1a";
-      g.fillRect(16, 44, W - 32, 18);
-      const share = fell ? 0 : this.share;
-      g.fillStyle = BOSS_HP[hpTone(share)];
-      g.fillRect(16, 44, Math.max(0, (W - 32) * share), 18);
-      g.font = "700 15px system-ui, sans-serif";
-      g.fillStyle = "#ffffff";
-      g.fillText(fell ? "0 HP" : `${compact(this.hp)} / ${compact(this.maxHp)}`, W / 2, 54);
-    }
+    g.fillStyle = "#5b1f1a";
+    g.fillRect(16, 44, W - 32, 18);
+    const share = fell ? 0 : this.share;
+    g.fillStyle = BOSS_HP[hpTone(share)];
+    g.fillRect(16, 44, Math.max(0, (W - 32) * share), 18);
+    g.font = "700 15px system-ui, sans-serif";
+    g.fillStyle = "#ffffff";
+    g.fillText(fell ? "0 HP" : `${compact(this.hp)} / ${compact(this.maxHp)}`, W / 2, 54);
     this.plateTex.needsUpdate = true;
   }
 

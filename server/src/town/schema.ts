@@ -160,8 +160,8 @@ export async function migrate(sql: Sql): Promise<void> {
   await migrateHalloween(sql);
   await migrateFishing(sql);
   await migratePrestige(sql);
-  // The raid's settings, once. `start`: the first raid's Monday, the one after the town first had the
-  // raid (`raidStart`). Kept rather than worked out, so a restart or deploy doesn't move the launch.
+  // The raid's settings, once. `start`: the first raid's Monday, the week the town first had the
+  // raid (`raidStart`). Kept rather than worked out, so a restart or deploy doesn't move it.
   await sql.execute("CREATE TABLE IF NOT EXISTS raid_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
   // What each player shot off the boss a world day when it broke out, as far as it counts (`keepShots`). Like usage it
   // is what past weeks are worked out from: never tidied away.

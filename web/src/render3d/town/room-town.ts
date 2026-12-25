@@ -80,7 +80,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     officeWindows.push({ companyId: door.companyId, light });
   }
 
-  // What changes with the game: the raid gate's boards, and the tables of the games on the square.
+  // What changes with the game: the raid gate's portcullis, and the tables of the games on the square.
   const gate = town.doors.find((d) => d.kind === "dungeon");
   const gateLive = gate ? new GateLive([gate.at[0], gate.at[1] + 0.25]) : null;
   const games = new GamesLayer((tx, ty) => town.toWorld(tx, ty));
@@ -204,7 +204,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
     },
     tick(t, _dt, toward) {
       for (const f of built.ticks) f(t);
-      gateLive?.update(t);
+      gateLive?.update();
       games.update(t, toward);
     },
     extras: events.group,

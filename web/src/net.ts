@@ -447,12 +447,10 @@ async function refreshStats(force = false): Promise<void> {
 }
 
 let gateAt = 0;
-/** A shut gate (the launch, or Monday 08:00) is asked about again the moment it opens, not up to 30 s later. */
+/** A shut gate (Monday 08:00) is asked about again the moment it opens, not up to 30 s later. */
 function gateTimer(raid: Raid): void {
-  let at = 0;
-  if (raid.prelaunch) at = raid.launchAt;
-  else if (raid.closed) at = raid.endsAt;
-  if (!at || at === gateAt || at <= Date.now()) return;
+  const at = raid.endsAt;
+  if (!raid.closed || at === gateAt || at <= Date.now()) return;
   gateAt = at;
   // A moment after the gate's time, so the server has opened it by the time it is asked.
   setTimeout(() => void refreshStats(true), at - Date.now() + 1500);

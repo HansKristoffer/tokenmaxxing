@@ -15,7 +15,6 @@ import type { MerchCompany } from "../art/merch.ts";
 import { graphics } from "../settings/graphics.ts";
 import { storage } from "../storage.ts";
 import { buildCaseBox, buildCaseKey } from "./case-box3d.ts";
-import { buildBoss } from "./dungeon/bossvox.ts";
 import { trophy } from "./dungeon/dungeon3d.ts";
 import { disposeObject } from "./engine/dispose.ts";
 import { deskTier } from "./furniture/desks3d.ts";
@@ -49,7 +48,6 @@ export type IconSpec =
   | { kind: "merch"; company: MerchCompany; merch: MerchKind }
   | { kind: "trophy"; id: string; earned?: boolean }
   | { kind: "desk"; tier: number }
-  | { kind: "boss"; id: string }
   | { kind: "case"; what: "closed" | "open" | "key"; caseId?: string };
 
 export type IconSize = 64 | 128;
@@ -160,12 +158,6 @@ function build(s: IconSpec): Built {
     case "case":
       root.add(s.what === "key" ? buildCaseKey(s.caseId) : buildCaseBox(s.what === "open", s.caseId));
       break;
-    case "boss": {
-      const b = buildBoss(s.id, true);
-      b.update({ t: 0, hurt: 0, attack: -1, fall: 0 });
-      root.add(b.root);
-      break;
-    }
   }
   removeLights(root);
   return { root, focus, skip, dispose };

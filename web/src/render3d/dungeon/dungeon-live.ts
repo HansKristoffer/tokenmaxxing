@@ -1,5 +1,5 @@
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
-import { compact, countdown } from "@tokenmaxxing/core/format.ts";
+import { compact } from "@tokenmaxxing/core/format.ts";
 import { type LootNews, lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import type { Raiders } from "@tokenmaxxing/core/world.ts";
@@ -49,7 +49,7 @@ import { Minions } from "./minions.ts";
  * (`game/raid.ts`): the week's boss on its dais with its HP plate and taunts, each raider at their war desk with their
  * laptop open (and a few robot minions), missiles from every laptop to the boss as fast as they burn tokens, hits as
  * flashes and floating numbers, the fall and the next rung's arrival, the loot's rarity beams flying to their winners,
- * the dark before the first raid and the dim after the week's last. Everything that moves is `live`.
+ * the dim after the week's last. Everything that moves is `live`.
  */
 
 const BOSS_Y = 0.28;
@@ -130,7 +130,6 @@ export class DungeonLive {
   private readonly figures: Figures;
   private readonly missiles: Swarm;
   private readonly sparks: Swarm;
-  private readonly lair: THREE.Mesh;
   private readonly flying: Missile[] = [];
   private readonly burst: Spark[] = [];
   private readonly seated = new Map<number, Seated>();
@@ -185,7 +184,6 @@ export class DungeonLive {
     this.raid = hud.get().raid;
     const r = this.raid;
     this.boss = new BossActor(r?.boss.id ?? "rate-limit", {
-      silhouette: r?.prelaunch === true,
       maxHp: r?.hp ?? 2e9,
       hp: r ? hpLeft(r) : 2e9,
       rung: r?.boss.rung ?? 1,
@@ -211,17 +209,6 @@ export class DungeonLive {
     this.missiles = new Swarm(caps.missiles * 2, 0.08);
     this.sparks = new Swarm(caps.sparks, 0.05);
     this.group.add(this.missiles.mesh, this.sparks.mesh);
-
-    // The dark before the first raid: over the whole room.
-    this.lair = new THREE.Mesh(
-      new THREE.PlaneGeometry(map.width, map.height),
-      new THREE.MeshBasicMaterial({ color: "#07050c", transparent: true, opacity: 0.5, depthWrite: false }),
-    );
-    this.lair.rotation.x = -Math.PI / 2;
-    this.lair.position.set(map.width / 2, 2.4, map.height / 2);
-    this.lair.userData.nopick = true;
-    this.lair.visible = r?.prelaunch === true;
-    this.group.add(this.lair);
 
     const term = DUNGEON_ASSETS.find((a) => a.id === "tile:M")?.build() as Terminal | undefined;
     this.terminal = term ?? null;
@@ -254,16 +241,8 @@ export class DungeonLive {
     if (!first && next === before) return;
     this.raid = next;
     if (!next) return;
-    const ev = first ? { launch: false, kill: null, hit: 0, mine: 0 } : raidEvents(before, next);
+    const ev = first ? { kill: null, hit: 0, mine: 0 } : raidEvents(before, next);
     const boss = this.boss;
-    if (ev.launch) {
-      boss.silhouette = false;
-      boss.spawn(next.boss.id, next.boss.rung, next.hp);
-      this.burstAt(this.bossAt.x, BOSS_Y + BOSS_MID, this.bossAt.z, "#ffd35c", 40, 1.4);
-    } else if (before?.prelaunch && !next.prelaunch) {
-      boss.silhouette = false;
-      boss.spawn(next.boss.id, next.boss.rung, next.hp);
-    }
     if (ev.kill && !boss.fallen) {
       boss.kill();
       this.nextBossAt = this.t + FALL_S;
@@ -274,13 +253,8 @@ export class DungeonLive {
       if (ev.mine > 0) this.later.push({ at: this.t + 0.25, text: `-${compact(ev.mine)} you`, gold: true });
     }
     // Nothing happened, yet it is another boss: a new week, or the raid came in after the room was built.
-    const changed =
-      bossIndexOf(next.boss.id) !== bossIndexOf(boss.bossId) || boss.silhouette !== next.prelaunch;
-    if (changed && this.nextBossAt === null) {
-      boss.silhouette = next.prelaunch;
-      boss.spawn(next.boss.id, next.boss.rung, next.hp);
-    }
-    this.lair.visible = next.prelaunch;
+    const changed = bossIndexOf(next.boss.id) !== bossIndexOf(boss.bossId);
+    if (changed && this.nextBossAt === null) boss.spawn(next.boss.id, next.boss.rung, next.hp);
   }
 
   /** The wall terminal's HP bar and the kill plaques on the back wall (this week's, the last eight). */
@@ -294,7 +268,7 @@ export class DungeonLive {
       this.terminalShare = share;
       this.terminal.set(share);
     }
-    const kills = r && !r.prelaunch ? r.kills.slice(-PLAQUE_X.length) : [];
+    const kills = r ? r.kills.slice(-PLAQUE_X.length) : [];
     const key = kills.map((k) => `${k.rung}:${k.boss.id}`).join();
     if (key === this.plaqueKey) return;
     this.plaqueKey = key;
@@ -333,9 +307,7 @@ export class DungeonLive {
       this.nextBossAt = null;
     }
     if (boss.fallen) return;
-    const banner = r.prelaunch
-      ? `⚠️ ??? · wakes in ${countdown(r.launchAt)}`
-      : (weekOverText(r) ?? (this.t < this.bannerUntil ? this.bannerText : null));
+    const banner = weekOverText(r) ?? (this.t < this.bannerUntil ? this.bannerText : null);
     boss.setInfo({
       name: r.boss.name,
       emoji: r.boss.emoji,
@@ -344,7 +316,6 @@ export class DungeonLive {
       maxHp: r.hp,
       banner,
       taunts: r.boss.taunts,
-      bar: !r.prelaunch,
     });
     boss.setQuiet(resting(r));
   }
@@ -803,7 +774,7 @@ export class DungeonLive {
 
     this.build();
     // A week with kills ends in gold sparkles instead of missiles.
-    const weekEnded = (r?.closed || r?.cleared) && !r.prelaunch && r.kills.length > 0;
+    const weekEnded = (r?.closed || r?.cleared) && r.kills.length > 0;
     if (weekEnded && Math.random() < dt * 4) {
       this.burstAt(
         this.bossAt.x + (Math.random() - 0.5) * 1.8,
@@ -876,7 +847,6 @@ export class DungeonLive {
       this.lootQueue.length,
       landed,
       this.seated.size,
-      this.raid?.prelaunch,
       prompt,
     ].join(":");
     if (key === this.signKey) return this.signList;
@@ -925,20 +895,12 @@ export class DungeonLive {
         text: `⚔️ +${more} more raiding`,
       });
     }
-    if (!this.crowd?.top.length && !this.raid?.prelaunch) {
+    if (!this.crowd?.top.length) {
       list.push({
         key: "empty",
         at: [this.bossAt.x, 0.4, this.bossAt.z + 2.6],
         kind: "label",
         text: "No agents running right now. Start one and take a desk.",
-      });
-    }
-    if (this.raid?.prelaunch) {
-      list.push({
-        key: "desks",
-        at: [this.bossAt.x, 0.4, this.bossAt.z + 2.6],
-        kind: "label",
-        text: "The desks are empty. For now. Monday 08:00, every agent fights.",
       });
     }
     list.push({

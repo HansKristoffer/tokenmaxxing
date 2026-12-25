@@ -27,8 +27,6 @@ export interface Sculpt {
   update(s: SculptState): void;
 }
 
-const SIL = "#16121f";
-const SIL_EYE = "*#c9a2ff";
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -145,8 +143,7 @@ export function flash(root: THREE.Object3D, on: boolean): void {
 type Palette = Record<string, string>;
 type Build = (c: (k: string) => string) => Sculpt;
 
-const colours = (pal: Palette, silhouette: boolean) => (k: string) =>
-  silhouette ? (k === "eye" ? SIL_EYE : SIL) : (pal[k] ?? "#ff00ff");
+const colours = (pal: Palette) => (k: string) => pal[k] ?? "#ff00ff";
 
 const stripe =
   (a: string, b: string, n = 5): Paint =>
@@ -889,10 +886,10 @@ const BUILDERS: Record<string, [Build, Palette]> = {
   invoice: [invoice, INVOICE],
 };
 
-/** A boss sculpture by id. A silhouette is all shadow with only the eyes lit (the teaser's "???"). */
-export function buildBoss(id: string, silhouette = false): Sculpt {
+/** A boss sculpture by id. */
+export function buildBoss(id: string): Sculpt {
   const [build, pal] = BUILDERS[id] ?? BUILDERS["rate-limit"]!;
-  return build(colours(pal, silhouette));
+  return build(colours(pal));
 }
 
 // MARK: The robot minion
