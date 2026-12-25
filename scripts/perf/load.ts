@@ -24,6 +24,7 @@ import {
   stepTarget,
   WALK_STEP_MS,
 } from "../../core/src/world.ts";
+import { freeEnginePort, freePort } from "../../server/scripts/free-port.ts";
 import type { registry as Registry } from "../../server/src/actors/registry.ts";
 import { engineChildren } from "../../server/src/engine.ts";
 
@@ -116,7 +117,7 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 function row(
   n: number,
   secs: number,
-  samples: { cpu: number; rss: number; engineCpu: number; engineRss: number; health: number }[],
+  samples: { cpu: number; rss: number; engineCpu: number; health: number }[],
   perf: { tick: number[]; lag: number[] }[],
   stats: Stats[],
 ) {
@@ -158,27 +159,11 @@ function row(
   };
 }
 
-/** Free ports below the ephemeral range, `port + offset` free too (as `server/test/server-process.ts`). */
-function freePort(offsets = [0]): number {
-  const canListen = (port: number) => {
-    try {
-      Bun.listen({ hostname: "127.0.0.1", port, socket: { data() {} } }).stop(true);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  for (;;) {
-    const port = 10_000 + Math.floor(Math.random() * 20_000);
-    if (offsets.every((o) => canListen(port + o))) return port;
-  }
-}
-
 const running: { stop(): Promise<void> }[] = [];
 
 async function start(profileDir: string | null) {
   const port = freePort();
-  const enginePort = freePort([0, 1, 10]);
+  const enginePort = freeEnginePort();
   const dir = mkdtempSync(join(tmpdir(), "tokenmaxxing-load-"));
   const storage = join(dir, "rivet");
   if (profileDir) mkdirSync(profileDir, { recursive: true });
@@ -302,7 +287,6 @@ async function sample(server: { pid: number; engine: number; origin: string }, s
       cpu: ((now.s.cpu - last.s.cpu) / wall) * 100,
       rss: now.s.rss,
       engineCpu: ((now.e.cpu - last.e.cpu) / wall) * 100,
-      engineRss: now.e.rss,
       health,
     });
     last = now;

@@ -5,11 +5,12 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { enginePort, scratch, spawnServer } from "./server-process.ts";
+import { freeEnginePort } from "../scripts/free-port.ts";
+import { scratch, spawnServer } from "./server-process.ts";
 
 test("a crash loses nothing an action answered for, and at most a second of where people stood", async () => {
   const storage = scratch();
-  const engine = enginePort();
+  const engine = freeEnginePort();
   const first = await spawnServer(storage, engine, 120_000);
   const ada = await first.client.town.getOrCreate(["main"]).signUp("ada_restarts");
   const auth = { params: { token: ada.token } };
@@ -86,7 +87,7 @@ test("a volume whose town is still RivetKit 2's is refused, not started beside a
 
   // Moved: the old store may stay for as long as someone wants it.
   await Bun.write(join(engineDir, "migrated-from-v2.json"), "{}");
-  const moved = await spawnServer(storage, enginePort(), 120_000);
+  const moved = await spawnServer(storage, freeEnginePort(), 120_000);
   try {
     expect((await moved.client.town.getOrCreate(["main"]).signUp("after_the_move")).userId).toBeGreaterThan(
       0,
