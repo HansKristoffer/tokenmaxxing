@@ -1,6 +1,6 @@
 /**
  * Pets in 3D: every look of every pet in the 2D game (`web/src/art/pet-variants/*`, `art/pets.ts`,
- * `art/loot.ts`), built from the kit's boxes and balls with the colours of the 2D palettes, plus the
+ * `art/loot.ts`) as a `petvox` voxel sculpture in the colours of the 2D palettes, plus the
  * Easter-egg costumes (Penny, Nemo), pet gear, the Lv50 crown, a sitting and a sleeping pose
  * (`art/pet-sleep.ts`) and the pet bed (tile Q). Additive to `avatar.ts`'s `Pet`: a `Pet3D` has the same
  * `root` / `moving` / `update(t)`, so it can stand in for one.
@@ -218,7 +218,7 @@ export class Pet3D {
   private readonly lift = this.root.part();
   private readonly body: THREE.Group;
   private readonly fore: THREE.Group;
-  private readonly rig: Rig;
+  private readonly rig: Rig & Required<Pick<Rig, "fore" | "hind" | "tails" | "tilt">>;
   private sit = 0;
   private sleep = 0;
   private last = 0;
@@ -229,7 +229,7 @@ export class Pet3D {
   private blinkAt = 2;
   private worn = 0;
   private wornGroup?: THREE.Object3D;
-  private prestiged: { rank: number; hat: boolean; crown: boolean; group: Petwear3D } | null = null;
+  private prestiged: { rank: number; hat: boolean; group: Petwear3D } | null = null;
   private spin?: THREE.Object3D;
   private crowned: {
     group: THREE.Object3D;
@@ -247,8 +247,8 @@ export class Pet3D {
   ) {
     const built = BUILDERS[species](variant, outfit);
     this.root.userData.actor = true;
-    const { body: b, fore: f } = built;
-    this.rig = built.rig;
+    const { body: b, fore: f = new Model() } = built;
+    this.rig = { fore: [], hind: [], tails: [], tilt: false, ...built.rig };
     // Stand centred on the root, nose towards +z.
     const standOffset = -this.rig.span / 2;
     b.position.z = standOffset;
@@ -317,7 +317,7 @@ export class Pet3D {
     // Eyes: blink now and then, shut when asleep.
     if (t > this.blinkAt + 0.12) this.blinkAt = t + 2 + ((t * 7) % 3);
     const shut = Math.max(sl, t > this.blinkAt && t < this.blinkAt + 0.12 ? 1 : 0);
-    for (const e of r.eyes) e.scale.y = (e.userData.sy ?? 1) * (1 - 0.88 * shut);
+    for (const e of r.eyes) e.scale.y = 1 - 0.88 * shut;
     for (const [i, tl] of r.tails.entries())
       tl.rotation.y = Math.sin(t * (walk ? 12 : 3) + i) * (0.5 - 0.35 * sl);
     r.fx?.(t, walk, Math.max(si, sl));
@@ -369,21 +369,22 @@ export class Pet3D {
       }
       this.worn = this.wear;
     }
-    // The prestige accessory is raised over a hat, and over the crown if it is not replacing it.
+    // The prestige accessory is raised over a hat.
     const rank = this.prestigeWear;
     const replaces = rank > 0 && PETWEAR_AT[rank - 1] === "top";
     const crowned = this.crown && !replaces;
     const p = this.prestiged;
-    if (p && (p.rank !== rank || p.hat !== hat || p.crown !== crowned)) {
+    if (p && (p.rank !== rank || p.hat !== hat)) {
       p.group.removeFromParent();
       this.prestiged = null;
     }
     if (rank && !this.prestiged) {
       const group = petwear3d(rank, r.neckR);
-      const base = group.userData.at === "top" ? r.top : r.neck;
-      group.position.set(base[0], base[1] + (group.userData.at === "top" ? (hat ? 0.12 : 0) : 0), base[2]);
+      const top = group.userData.at === "top";
+      const base = top ? r.top : r.neck;
+      group.position.set(base[0], base[1] + (top && hat ? 0.12 : 0), base[2]);
       r.head.add(group);
-      this.prestiged = { rank, hat, crown: crowned, group };
+      this.prestiged = { rank, hat, group };
     }
     // The crown is rebuilt when it appears or goes, or when the hat moves it up or down.
     const crownChanged = crowned !== !!this.crowned || (!!this.crowned && this.crowned.lifted !== hat);
@@ -401,10 +402,9 @@ export class Pet3D {
 }
 
 /**
- * The 3D twin of a 2D pet. `species` is `Look.pet` (1 duck, 2 cat, 3 dog, 4 dragon, 5 panda, 6 Singularity
- * orb, 7 to 11 the boss-loot pets, 300 to 305 the Night Market case's, 400 to 405 the Nusantara case's, 500 to 505
- * Ragnarok Eve's, 600 and 601 the pond's) or its name; `variant` is `Look.petVariant` (0 the original, n the
- * n-th of `PET_VARIANTS`) or the variation's id; `name` is the pet's name, which dresses Penny and Nemo.
+ * The 3D twin of a 2D pet. `species` is `Look.pet` (`PET_SPECIES`, `CASE_SPECIES`) or its name; `variant` is
+ * `Look.petVariant` (0 the original, n the n-th of `PET_VARIANTS`) or the variation's id; `name` is the pet's name,
+ * which dresses Penny and Nemo.
  */
 export function petFrom2D(species: number | string, variant: number | string = 0, name = ""): Pet3D {
   const asked = typeof species === "number" ? speciesAt(species) : species;

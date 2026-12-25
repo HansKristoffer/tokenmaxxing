@@ -1,56 +1,28 @@
 /**
- * The Ragnarok Eve case's pets (core/src/case-ragnarok.ts, pet.500 to pet.505) as voxel sculptures on the same
+ * The Ragnarok Eve case's pets (core/src/case-ragnarok.ts, from `RAGNAROK_BASE`) as voxel sculptures on the same
  * `petvox` grid as the Night Market's: Huginn and Muninn (a pair of ravens that hop in turn), Ratatoskr (the
  * squirrel with a scroll), Tanngrisnir (Thor's goat, gnashing), Hildisvíni (Freyja's boar with golden bristles),
  * a Sleipnir foal with EIGHT legs and a Fenrir pup on a thread too thin to hold anything (Gleipnir).
  * Cells whose colour starts with "*" glow. Coats are plain colour and noise, with no marks on them.
  */
-import type * as THREE from "three";
 import { Model, type V3 } from "../kit/kit.ts";
 import {
   type Built,
-  type Cell,
   DARK,
+  DARK_EYES,
   eyePair,
   GLINT,
   Grid,
   hash,
   joint,
+  leg,
   mix,
   put,
   SIDES,
   speckle,
+  stride,
   U,
 } from "./petvox.ts";
-
-/** A leg that hangs from its hip joint (cells), `len` long, `w` wide, with a hoof or paw on the end. */
-function leg(
-  parent: THREE.Object3D,
-  at: V3,
-  len: number,
-  w: number,
-  coat: (c: Cell) => string,
-  hoof: string,
-  toe = false,
-  seed = 5,
-): Model {
-  const j = joint(parent, at);
-  const g = new Grid();
-  const lo = -Math.floor(w / 2);
-  const hi = lo + w - 1;
-  g.box(lo, hi, -len + 2, -1, lo, hi, (c) => coat({ ...c, t: (c.y + len) / len }));
-  g.box(lo, hi, -len, -len + 1, lo, hi, hoof);
-  if (toe) g.box(lo, hi, -len, -len, hi + 1, hi + 1, hoof);
-  put(j, g, [0, 0, 0], seed);
-  return j;
-}
-
-/** Strides a set of legs: `phase` each, `amp` radians, a trot when moving and (optionally) a fidget at rest. */
-function stride(legs: { j: Model; phase: number }[], t: number, moving: boolean, amp = 0.7, fidget = 0) {
-  for (const l of legs) {
-    l.j.rotation.x = moving ? Math.sin(t * 13 + l.phase) * amp : Math.sin(t * 9 + l.phase) * fidget;
-  }
-}
 
 // MARK: Huginn and Muninn
 
@@ -107,8 +79,7 @@ function raven(parent: Model, at: V3, k: number, seed: number) {
   hg.box(0, 0, 0, 0, 5, 7, "#5a5766");
   hg.set(0, -1, 7, "#3a3846");
   put(head, hg, [0, 0, 0], seed + 3);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(...eyePair(head, 2.65, 0.3, 1.4, [["#e6dcff"]], 1.2));
+  const eyes = eyePair(head, 2.65, 0.3, 1.4, [["#e6dcff"]], 1.2);
   root.scale.setScalar(k);
   return { root, head, eyes, feet };
 }
@@ -116,7 +87,6 @@ function raven(parent: Model, at: V3, k: number, seed: number) {
 /** Thought and Memory: a pair of ravens that hop in turn, one pecking while the other looks about. */
 export function huginn(): Built {
   const body = new Model();
-  const fore = new Model();
   const perchA: V3 = [-6.2, 0, 1.5];
   const perchB: V3 = [6, 0, -2.5];
   const a = raven(body, perchA, 1.12, 1);
@@ -131,23 +101,17 @@ export function huginn(): Built {
     rig: {
       head: a.head,
       eyes: [...a.eyes, ...b.eyes],
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2), U(0.5)],
       neckR: U(2.6),
       top: [0, U(2.6), 0],
-      tilt: false,
       span: 0,
       fx: (t, moving, rest) => {
         const rate = moving ? 9 : 2.6;
         for (const { r, off, perch } of hops) {
-          const [perchX, , perchZ] = perch;
           // A hop in turn: the other waits on the ground, pecking.
           const h = Math.max(0, Math.sin(t * rate + off)) * (1 - rest);
           r.root.position.y = U(h * (moving ? 3.4 : 2.6));
-          r.root.position.x = U(perchX);
-          r.root.position.z = U(perchZ + h * (moving ? 1.2 : 0.5));
+          r.root.position.z = U(perch[2] + h * (moving ? 1.2 : 0.5));
           r.root.rotation.x = -h * 0.22;
           const peck = h < 0.001 ? Math.max(0, Math.sin(t * 7 + off * 2)) ** 3 * 0.55 : -0.1;
           r.head.rotation.x = r === a ? 0 : peck * (1 - rest);
@@ -161,7 +125,6 @@ export function huginn(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -170,7 +133,6 @@ export function huginn(): Built {
 /** A red-brown squirrel with an enormous tail, standing up on its haunches with a tiny scroll of gossip. */
 export function ratatoskr(): Built {
   const body = new Model();
-  const fore = new Model();
   const RUST = "#b4552a";
   const RUST_D = "#8a3c1c";
   const CREAM = "#f0dcb8";
@@ -187,7 +149,7 @@ export function ratatoskr(): Built {
   const hinds: { j: Model; phase: number }[] = [];
   for (const [i, s] of SIDES.entries()) {
     hinds.push({
-      j: leg(body, [s * 3.4, 4, -2.5], 4, 3, (c) => speckle(c, RUST, RUST_D, 6, 0.3), "#5a2c14", true),
+      j: leg(body, [s * 3.4, 4, -2.5], 4, 3, (c) => speckle(c, RUST, RUST_D, 6, 0.3), "#5a2c14", "toe"),
       phase: i * Math.PI,
     });
   }
@@ -226,20 +188,7 @@ export function ratatoskr(): Built {
   }
   hg.paint((c) => (c.t > 0.5 && c.c === RUST ? speckle(c, RUST, RUST_D, 9, 0.35) : c.c));
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      2.3,
-      0.8,
-      2.7,
-      [
-        [DARK, DARK],
-        [DARK, GLINT],
-      ],
-      0.5,
-    ),
-  );
+  const eyes = eyePair(head, 2.3, 0.8, 2.7, DARK_EYES, 0.5);
   // The great tail: an S of rust fluff, ringed, curling up over the back.
   const tail = joint(body, [0, 5, -4]);
   const tg = new Grid();
@@ -262,20 +211,16 @@ export function ratatoskr(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-3), U(0.5)],
       neckR: U(3),
       top: [0, U(3.4), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         // The tail flicks: a quick lash now and then, a gentle curl between.
         const lash = Math.max(0, Math.sin(t * 1.6)) ** 6;
         tail.rotation.x = -0.12 + Math.sin(t * (moving ? 11 : 2.2)) * 0.1 - lash * 0.35;
         tail.rotation.z = Math.sin(t * (moving ? 9 : 1.7) + 1) * 0.16 + lash * 0.3;
-        stride(hinds, t, moving, 0.7, 0);
+        stride(hinds, t, moving);
         arms.forEach((a, i) => {
           a.rotation.x = -1.25 + (moving ? Math.sin(t * 13 + i * Math.PI) * 0.2 : Math.sin(t * 2) * 0.04);
         });
@@ -286,7 +231,6 @@ export function ratatoskr(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -295,7 +239,6 @@ export function ratatoskr(): Built {
 /** One of Thor's goats: cream, big swept horns, a beard, and a grin of teeth it keeps gnashing. */
 export function tanngrisnir(): Built {
   const body = new Model();
-  const fore = new Model();
   const CREAM = "#f1e8d4";
   const SHADE = "#d9ccb0";
   const BONE = "#e4d8b4";
@@ -319,7 +262,7 @@ export function tanngrisnir(): Built {
   for (const [zi, z] of [4.6, -4.6].entries()) {
     for (const [si, s] of SIDES.entries()) {
       legs.push({
-        j: leg(body, [s * 2.7, 9, z], 9, 2, (c) => (c.t > 0.55 ? CREAM : SHADE), "#3b2f2a", false, 5 + zi),
+        j: leg(body, [s * 2.7, 9, z], 9, 2, (c) => (c.t > 0.55 ? CREAM : SHADE), "#3b2f2a", "hoof", 5 + zi),
         phase: (zi + si) * Math.PI,
       });
     }
@@ -360,35 +303,29 @@ export function tanngrisnir(): Built {
   jg.box(-1, 0, -2.4, -0.6, 3, 4, "#cbbd9c");
   jg.box(0, 0, -3.6, -2.4, 3, 3, "#cbbd9c");
   put(jaw, jg, [0, 0, 0], 3);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      2.6,
-      0.9,
-      2.6,
-      [
-        ["#e8b840", "#e8b840"],
-        [DARK, "#e8b840"],
-      ],
-      0.65,
-    ),
+  const eyes = eyePair(
+    head,
+    2.6,
+    0.9,
+    2.6,
+    [
+      ["#e8b840", "#e8b840"],
+      [DARK, "#e8b840"],
+    ],
+    0.65,
   );
   const tail = joint(body, [0, 14, -8.5]);
   return {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-2.5), U(-1)],
       neckR: U(3),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(9),
       fx: (t, moving) => {
-        stride(legs, t, moving, 0.6, 0);
+        stride(legs, t, moving, 0.6);
         // It gnashes in bursts: a rattle of teeth, a pause, a rattle.
         const burst = Math.sin(t * 1.3) > 0.2 ? 1 : 0.12;
         jaw.rotation.x = Math.abs(Math.sin(t * (moving ? 20 : 17))) * 0.34 * burst;
@@ -396,7 +333,6 @@ export function tanngrisnir(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -405,7 +341,6 @@ export function tanngrisnir(): Built {
 /** Freyja's boar as a round pink-brown piglet with tusk nubs and a crest of golden bristles it is proud of. */
 export function hildisvini(): Built {
   const body = new Model();
-  const fore = new Model();
   const SKIN = "#c98a78";
   const DEEP = "#9a6252";
   const BELLY = "#e2b09a";
@@ -430,7 +365,7 @@ export function hildisvini(): Built {
   for (const [zi, z] of [4, -4].entries()) {
     for (const [si, s] of SIDES.entries()) {
       legs.push({
-        j: leg(body, [s * 3.5, 4, z], 4, 3, (c) => (c.t > 0.5 ? SKIN : DEEP), "#4a2c26", false, 5 + zi),
+        j: leg(body, [s * 3.5, 4, z], 4, 3, (c) => (c.t > 0.5 ? SKIN : DEEP), "#4a2c26", "hoof", 5 + zi),
         phase: (zi + si) * Math.PI,
       });
     }
@@ -453,8 +388,7 @@ export function hildisvini(): Built {
     hg.set(s * 2.6, 3.5, 0, "#e0a898");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(...eyePair(head, 2.5, 1.2, 3.4, [[DARK, GLINT]], 0.2));
+  const eyes = eyePair(head, 2.5, 1.2, 3.4, [[DARK, GLINT]], 0.2);
   const tail = joint(body, [0, 9, -6.2]);
   const tg = new Grid();
   for (const [x, y, z] of [
@@ -471,23 +405,19 @@ export function hildisvini(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-3), U(-0.5)],
       neckR: U(4),
       top: [0, U(4), -U(0.5)],
-      tilt: false,
       span: U(4),
       fx: (t, moving) => {
-        stride(legs, t, moving, 0.75, 0);
+        stride(legs, t, moving, 0.75);
         // Chin up, proud of the bristles, and a snuffle.
         head.rotation.x = -0.14 + Math.sin(t * (moving ? 13 : 2.4)) * 0.05;
         head.rotation.y = Math.sin(t * 0.7) * 0.12;
       },
     },
     body,
-    fore,
   };
 }
 
@@ -535,7 +465,7 @@ export function sleipnir(): Built {
           2,
           (c) => (c.t < 0.45 ? mix(GREY, LIGHT, 0.7) : mix(GREY, "#8e97a3", back ? 0.5 : 0.2)),
           "#3b4050",
-          false,
+          "hoof",
           5 + n,
         ),
         phase: n * 1.1 + (s > 0 ? Math.PI : 0),
@@ -556,20 +486,7 @@ export function sleipnir(): Built {
   hg.box(-1, 1, 3, 4.2, 0.4, 2.2, MANE);
   hg.box(0, 0, 2.4, 3, 1.2, 3.2, MANE);
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      3.1,
-      0.8,
-      1.6,
-      [
-        [DARK, DARK],
-        [DARK, GLINT],
-      ],
-      0.5,
-    ),
-  );
+  const eyes = eyePair(head, 3.1, 0.8, 1.6, DARK_EYES, 0.5);
   const tail = joint(body, [0, 12.5, -8.5]);
   const tg = new Grid();
   tg.tube(
@@ -589,13 +506,10 @@ export function sleipnir(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-2.5), U(-0.5)],
       neckR: U(3.2),
       top: [0, U(3.4), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         // The legs are the joke: a trot of eight, and even standing still they shuffle in a hurry.
@@ -613,7 +527,6 @@ export function sleipnir(): Built {
 /** A grey-black wolf pup with a white chest, big paws, and Gleipnir: a thread of silver, trailing behind. */
 export function fenrir(): Built {
   const body = new Model();
-  const fore = new Model();
   const COAT = "#555a67";
   const BACK = "#383b46";
   const CHEST = "#f0f3f8";
@@ -633,7 +546,7 @@ export function fenrir(): Built {
   for (const [zi, z] of [4.4, -3.8].entries()) {
     for (const [si, s] of SIDES.entries()) {
       legs.push({
-        j: leg(body, [s * 2.7, 5, z], 5, 2, (c) => (c.t > 0.6 ? COAT : "#454854"), "#2a2c35", true, 5 + zi),
+        j: leg(body, [s * 2.7, 5, z], 5, 2, (c) => (c.t > 0.6 ? COAT : "#454854"), "#2a2c35", "toe", 5 + zi),
         phase: (zi + si) * Math.PI,
       });
     }
@@ -653,19 +566,16 @@ export function fenrir(): Built {
     hg.set(s * 4, -1, 1.6, "#7a808c");
   }
   put(head, hg, [0, 0, 0], 2);
-  const eyes: THREE.Mesh[] = [];
-  eyes.push(
-    ...eyePair(
-      head,
-      2.3,
-      1,
-      3.4,
-      [
-        [AMBER, AMBER],
-        [DARK, AMBER],
-      ],
-      0.3,
-    ),
+  const eyes = eyePair(
+    head,
+    2.3,
+    1,
+    3.4,
+    [
+      [AMBER, AMBER],
+      [DARK, AMBER],
+    ],
+    0.3,
   );
   // Gleipnir: a thread of light round the neck and out behind along the ground, much too thin to hold anything.
   const thread = joint(body, [0, 0, 0]);
@@ -702,22 +612,18 @@ export function fenrir(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-2.5), U(0.5)],
       neckR: U(3.6),
       top: [0, U(3.5), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
-        stride(legs, t, moving, 0.7, 0);
+        stride(legs, t, moving);
         head.rotation.z = Math.sin(t * 0.9) * 0.08;
         head.rotation.x = Math.sin(t * 1.7) * 0.04;
         trail.rotation.y = Math.sin(t * (moving ? 7 : 1.4)) * (moving ? 0.14 : 0.05);
       },
     },
     body,
-    fore,
   };
 }

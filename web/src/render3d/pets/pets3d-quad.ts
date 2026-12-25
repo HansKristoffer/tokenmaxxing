@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { light } from "../furniture/furniture.ts";
 import { Model, type V3 } from "../kit/kit.ts";
 import {
+  type Built,
   bake,
   type Cell,
   DARK,
@@ -21,6 +22,7 @@ import {
   noise,
   type Rig,
   SIDES,
+  speckle,
   U,
 } from "./petvox.ts";
 
@@ -75,6 +77,7 @@ export interface QSpec {
   hw: number;
   hh: number;
   hl: number;
+  /** Null for the pumpkin, whose `extra` paints its own head and face. */
   sn: { l: number; w: number; h: number; up?: number } | null;
   /** The nose: width in cells and its colour; whether it sticks out past the snout. */
   nose: string;
@@ -93,24 +96,18 @@ export interface QSpec {
   pawH?: number;
   /** Own touches: gets the grids to paint more into. */
   extra?: (c: Extras) => void;
-  /** A custom head instead of the usual skull and snout (the pumpkin). */
-  pumpkin?: boolean;
 }
 
 export interface Extras {
   body: Grid;
   head: Grid;
   s: QSpec;
-  /** Body ellipsoid: centre y, half height, centre z, half length. */
+  /** Body ellipsoid: centre y, half height. */
   cy: number;
   ry: number;
-  cz: number;
-  rz: number;
   skull: { cy: number; top: number };
   snoutFront: number;
   headGroup: Model;
-  /** Own light, if the pet glows. */
-  lit?: typeof light;
 }
 
 export const dogEye = (c = DARK): string[][] => [
@@ -183,11 +180,7 @@ function tailGrid(t: TailSpec, coat: Coat): Grid {
 /** The four-legged pets this file draws. */
 export type QuadSpecies = "cat" | "dog" | "panda" | "forkedcat";
 
-export function buildQuad(
-  s: QSpec,
-  species: QuadSpecies,
-  special?: Extras["lit"],
-): { rig: Rig; body: Model; fore: Model } {
+export function buildQuad(s: QSpec, species: QuadSpecies): Built {
   const [ovB, ovF] = s.ov ?? [3, 3];
   const pawH = s.pawH ?? Math.min(2, Math.max(1, Math.floor(s.lh / 3)));
   const body = new Model();
@@ -248,7 +241,7 @@ export function buildQuad(
   hg.ell(0, scy, scz, s.hw / 2, s.hh / 2, s.hl / 2, "#b0b0b0", 2.5);
   const skullTop = Math.round(scy + s.hh / 2);
   let snoutFront = Math.round(scz + s.hl / 2);
-  if (s.sn && !s.pumpkin) {
+  if (s.sn) {
     const sy = scy - s.hh / 2 + s.sn.h / 2 + 0.4 + (s.sn.up ?? 0);
     const sz = scz + s.hl / 2 - 1 + s.sn.l / 2 - 0.5;
     hg.ell(0, sy, sz, s.sn.w / 2, s.sn.h / 2, s.sn.l / 2 + 0.5, "#b0b0b0", 3.4);
@@ -257,7 +250,7 @@ export function buildQuad(
   hg.paint((c) => s.coat(s.sn && c.z >= scz + s.hl / 2 - 0.5 ? "snout" : "head", c));
   if (s.fluff?.head) hg.fluff(s.fluff.head, (s.fluff.seed ?? 3) + 5, 0.08);
   // The nose sticks out a cell.
-  if (s.sn && !s.pumpkin) {
+  if (s.sn) {
     const ty = Math.round(scy - s.hh / 2 + s.sn.h + 0.4 + (s.sn.up ?? 0)) - 1;
     const nw = s.noseW ?? Math.max(1, Math.round(s.sn.w / 2));
     for (let x = -Math.floor((nw - 1) / 2); x <= Math.ceil((nw - 1) / 2); x++) {
@@ -269,10 +262,6 @@ export function buildQuad(
       hg.set(0, by - 1, snoutFront, s.tongue);
       hg.set(0, by - 2, snoutFront, mix(s.tongue, "#7a1d2a", 0.25));
     }
-  } else if (!s.pumpkin) {
-    // Flat faces: a nose right on the front.
-    const f = hg.front(0, Math.round(scy - 1));
-    if (f !== undefined) hg.set(0, Math.round(scy - 1), f + 1, s.nose);
   }
   const ctx: Extras = {
     body: bg,
@@ -280,12 +269,9 @@ export function buildQuad(
     s,
     cy,
     ry,
-    cz: czC,
-    rz,
     skull: { cy: scy, top: skullTop },
     snoutFront,
     headGroup: new Model(),
-    lit: special,
   };
   s.extra?.(ctx);
   const headMesh = bake(hg, { seed: 2 });
@@ -325,7 +311,7 @@ export function buildQuad(
     const e = s.ear;
     const grid = earGrid(
       e,
-      (c) => s.coat("ear", { ...c, y: c.y }),
+      (c) => s.coat("ear", c),
       (c) => s.coat("earIn", c),
     );
     if (s.fluff?.head) {
@@ -395,7 +381,6 @@ export function buildQuad(
         ]);
       const m = bake(shaft, { origin: [0, pawH - 0.5, 0], seed: 7 });
       m.position.set(U(x0), U(pawH - 0.5), U(z0));
-      m.userData.leg = true;
       const pm = bake(paw, { origin: [0, -0.5, 0], seed: 8 });
       pm.position.set(U(x0), 0, U(z0));
       pm.userData.paw = true;
@@ -444,10 +429,6 @@ export function buildQuad(
 
 // MARK: Colour helpers
 
-/** Alternating light/dark flecks, a coarse fur texture. */
-const flecks = (a: string, b: string, p: Cell, seed = 1, k = 0.3) =>
-  hash(p.x, p.y, p.z, seed) < k * 0.8 ? mix(a, b, 0.55) : a;
-
 const stripesAcross = (p: Cell, period: number, width: number) => (p.z + p.y * 0.4 + 400) % period < width;
 
 // MARK: Dogs
@@ -484,18 +465,18 @@ const dogBase = (): QSpec => ({
     switch (part) {
       case "ear":
       case "earIn":
-        return flecks("#7a4f2c", "#6a4326", c, 4);
+        return speckle(c, "#7a4f2c", "#6a4326", 4);
       case "snout":
         return c.t < 0.3 ? "#ecd8b2" : "#d9b387";
       case "paw":
         return "#ecd8b2";
       case "leg":
-        return c.t < 0.35 ? "#e0bd8a" : flecks(body, "#bd8650", c, 5);
+        return c.t < 0.35 ? "#e0bd8a" : speckle(c, body, "#bd8650", 5);
       default:
         if (part !== "tail" && c.t < 0.3) return "#e0bd8a";
         return c.t > 0.8 && part === "body"
-          ? flecks("#b4804a", "#c9925a", c, 6, 0.5)
-          : flecks(body, "#d3a06a", c, 6, 0.25);
+          ? speckle(c, "#b4804a", "#c9925a", 6, 0.5)
+          : speckle(c, body, "#d3a06a", 6, 0.25);
     }
   },
 });
@@ -532,12 +513,12 @@ const dogs: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const sp = (p: Cell, sc: number, thr: number) =>
         noise(p.x / sc + 5, p.y / sc + 9, p.z / sc + 2, 3) > thr;
-      if (part === "ear" || part === "earIn") return flecks("#34303a", "#4a4452", c, 2);
+      if (part === "ear" || part === "earIn") return speckle(c, "#34303a", "#4a4452", 2);
       if (part === "paw") return WHITE;
       if (part === "snout") return sp(c, 1.6, 0.8) ? INKC : "#fbf7f0";
       if (part === "head") return sp(c, 2, 0.74) ? INKC : WHITE;
       if (part === "tail") return c.u > 0.75 ? INKC : sp(c, 1.8, 0.75) ? INKC : WHITE;
-      return sp(c, 2.4, 0.71) ? INKC : flecks(WHITE, "#efe9df", c, 2, 0.2);
+      return sp(c, 2.4, 0.71) ? INKC : speckle(c, WHITE, "#efe9df", 2, 0.2);
     },
   }),
   husky: () => ({
@@ -569,23 +550,23 @@ const dogs: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const g = "#8d96a3";
       const dk = "#5f6874";
-      const lg = flecks(g, "#9aa3af", c, 3, 0.3);
+      const lg = speckle(c, g, "#9aa3af", 3, 0.3);
       if (part === "ear") return c.t < 0.3 ? "#7b8490" : "#5f6874";
       if (part === "earIn") return WHITE;
       if (part === "paw") return WHITE;
       if (part === "snout") return c.t < 0.7 || Math.abs(c.s) < 0.25 ? WHITE : "#cfd5dc";
       if (part === "head") {
         // The mask: dark cap, white blaze and cheeks.
-        if (c.t > 0.62) return Math.abs(c.s) < 0.17 && c.u > 0.4 ? WHITE : flecks(dk, "#6f7885", c, 5);
-        if (c.u > 0.45 || Math.abs(c.s) > 0.7) return c.t < 0.5 ? WHITE : flecks(dk, g, c, 5);
-        return flecks(dk, g, c, 5);
+        if (c.t > 0.62) return Math.abs(c.s) < 0.17 && c.u > 0.4 ? WHITE : speckle(c, dk, "#6f7885", 5);
+        if (c.u > 0.45 || Math.abs(c.s) > 0.7) return c.t < 0.5 ? WHITE : speckle(c, dk, g, 5);
+        return speckle(c, dk, g, 5);
       }
       if (part === "leg") return c.t < 0.55 ? WHITE : lg;
-      if (part === "tail") return c.t < 0.3 ? WHITE : flecks(dk, g, c, 8);
+      if (part === "tail") return c.t < 0.3 ? WHITE : speckle(c, dk, g, 8);
       if (c.t < 0.32 || (part === "neck" && c.t < 0.7 && c.u > 0.9))
-        return flecks(WHITE, "#e6e9ee", c, 4, 0.25);
+        return speckle(c, WHITE, "#e6e9ee", 4, 0.25);
       if (c.u > 0.8 && c.t < 0.62) return WHITE;
-      return c.t > 0.78 ? flecks(dk, "#6f7885", c, 3, 0.4) : lg;
+      return c.t > 0.78 ? speckle(c, dk, "#6f7885", 3, 0.4) : lg;
     },
     extra: ({ head, skull }) => {
       // Little white eyebrows over the blue.
@@ -623,15 +604,15 @@ const dogs: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const o = "#d9713c";
       const cream = "#f6e7c8";
-      if (part === "ear") return flecks("#c35c2a", o, c, 1);
+      if (part === "ear") return speckle(c, "#c35c2a", o, 1);
       if (part === "earIn") return "#f0c9a0";
       if (part === "paw") return cream;
-      if (part === "snout") return c.t < 0.55 ? cream : flecks(o, "#e08045", c, 2);
-      if (part === "head") return c.t < 0.45 && c.u > 0.15 ? cream : flecks(o, "#e08045", c, 2, 0.3);
-      if (part === "leg") return c.t < 0.45 ? cream : flecks(o, "#c8622f", c, 4);
-      if (part === "tail") return flecks(o, "#e08045", c, 3, 0.3);
+      if (part === "snout") return c.t < 0.55 ? cream : speckle(c, o, "#e08045", 2);
+      if (part === "head") return c.t < 0.45 && c.u > 0.15 ? cream : speckle(c, o, "#e08045", 2, 0.3);
+      if (part === "leg") return c.t < 0.45 ? cream : speckle(c, o, "#c8622f", 4);
+      if (part === "tail") return speckle(c, o, "#e08045", 3, 0.3);
       if (c.t < 0.32 || (c.u > 0.82 && c.t < 0.7)) return cream;
-      return c.t > 0.75 ? flecks("#c8622f", o, c, 6, 0.5) : flecks(o, "#e08045", c, 7, 0.25);
+      return c.t > 0.75 ? speckle(c, "#c8622f", o, 6, 0.5) : speckle(c, o, "#e08045", 7, 0.25);
     },
     extra: ({ head, skull }) => {
       for (const sd of SIDES) {
@@ -667,14 +648,14 @@ const dogs: Record<string, () => QSpec> = {
       const g = "#f2bd36";
       const dk = "#d08e1e";
       const pale = "#fff0c4";
-      if (part === "ear" || part === "earIn") return flecks("#b87a1e", "#a8691a", c, 2);
-      if (part === "snout") return flecks("#f8d56c", "#f2c850", c, 3, 0.2);
+      if (part === "ear" || part === "earIn") return speckle(c, "#b87a1e", "#a8691a", 2);
+      if (part === "snout") return speckle(c, "#f8d56c", "#f2c850", 3, 0.2);
       if (part === "paw") return "#f6d77a";
-      if (part === "leg") return c.t < 0.5 ? flecks("#f6d77a", g, c, 4) : flecks(g, dk, c, 4, 0.3);
-      if (part === "tail") return flecks(g, "#fadc7e", c, 6, 0.4);
-      if (part === "head") return c.t > 0.7 ? flecks(dk, g, c, 5, 0.3) : flecks(g, "#f8d56c", c, 5, 0.3);
-      if (c.t < 0.3 || (c.u > 0.8 && c.t < 0.6)) return flecks(pale, "#fadc7e", c, 7, 0.3);
-      return c.t > 0.7 ? flecks(dk, g, c, 8, 0.45) : flecks(g, "#f7c94a", c, 9, 0.3);
+      if (part === "leg") return c.t < 0.5 ? speckle(c, "#f6d77a", g, 4) : speckle(c, g, dk, 4, 0.3);
+      if (part === "tail") return speckle(c, g, "#fadc7e", 6, 0.4);
+      if (part === "head") return c.t > 0.7 ? speckle(c, dk, g, 5, 0.3) : speckle(c, g, "#f8d56c", 5, 0.3);
+      if (c.t < 0.3 || (c.u > 0.8 && c.t < 0.6)) return speckle(c, pale, "#fadc7e", 7, 0.3);
+      return c.t > 0.7 ? speckle(c, dk, g, 8, 0.45) : speckle(c, g, "#f7c94a", 9, 0.3);
     },
   }),
   pug: () => ({
@@ -720,12 +701,12 @@ const dogs: Record<string, () => QSpec> = {
         if (c.u > 0.5 && c.t >= 0.5 && c.t < 0.58 && Math.abs(c.s) < 0.6) return "#c99a62";
         if (c.u > 0.55 && c.t >= 0.78 && c.t < 0.84) return "#a8794a";
         if (c.u > 0.4 && Math.abs(c.s) < 0.2 && c.t > 0.7) return "#a8794a";
-        return flecks(tan, "#e2c08c", c, 3, 0.3);
+        return speckle(c, tan, "#e2c08c", 3, 0.3);
       }
       if (part === "leg") return c.t < 0.4 ? "#ead3a6" : tan;
       if (part === "tail") return dark;
       if (c.t < 0.3) return "#ead3a6";
-      return c.t > 0.8 ? flecks("#bf9660", tan, c, 5, 0.4) : flecks(tan, "#e2c08c", c, 5, 0.3);
+      return c.t > 0.8 ? speckle(c, "#bf9660", tan, 5, 0.4) : speckle(c, tan, "#e2c08c", 5, 0.3);
     },
   }),
   corgi: () => ({
@@ -755,17 +736,17 @@ const dogs: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const o = "#e0954f";
       const cream = "#f6ecd9";
-      if (part === "ear") return flecks("#d2823c", o, c, 1);
+      if (part === "ear") return speckle(c, "#d2823c", o, 1);
       if (part === "earIn") return cream;
       if (part === "paw") return cream;
       if (part === "snout") return cream;
       if (part === "head")
-        return c.u > 0.4 && (c.t < 0.5 || Math.abs(c.s) < 0.12) ? cream : flecks(o, "#e8a05e", c, 2, 0.3);
+        return c.u > 0.4 && (c.t < 0.5 || Math.abs(c.s) < 0.12) ? cream : speckle(c, o, "#e8a05e", 2, 0.3);
       if (part === "leg") return cream;
       if (part === "tail") return o;
       // A saddle of orange over the back, cream chest, belly and rump fluff.
-      if (c.t < 0.45 || (c.u > 0.78 && c.t < 0.8) || c.u < 0.1) return flecks(cream, "#efe3cc", c, 3, 0.25);
-      return flecks(o, "#e8a05e", c, 4, 0.3);
+      if (c.t < 0.45 || (c.u > 0.78 && c.t < 0.8) || c.u < 0.1) return speckle(c, cream, "#efe3cc", 3, 0.25);
+      return speckle(c, o, "#e8a05e", 4, 0.3);
     },
   }),
   dachshund: () => ({
@@ -798,17 +779,17 @@ const dogs: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const b = "#a4552f";
       const dk = "#6e3519";
-      if (part === "ear" || part === "earIn") return flecks(dk, "#7e4220", c, 2);
+      if (part === "ear" || part === "earIn") return speckle(c, dk, "#7e4220", 2);
       if (part === "paw") return "#7e4220";
-      if (part === "snout") return c.t < 0.3 ? "#d98a5c" : flecks("#b96338", "#c46a40", c, 4);
-      if (part === "head") return flecks(b, "#b3603a", c, 3, 0.3);
-      if (part === "leg") return flecks("#8f4726", b, c, 2, 0.3);
+      if (part === "snout") return c.t < 0.3 ? "#d98a5c" : speckle(c, "#b96338", "#c46a40", 4);
+      if (part === "head") return speckle(c, b, "#b3603a", 3, 0.3);
+      if (part === "leg") return speckle(c, "#8f4726", b, 2, 0.3);
       if (part === "tail") return dk;
       return c.t < 0.28
-        ? flecks("#c46a40", "#b3603a", c, 3, 0.3)
+        ? speckle(c, "#c46a40", "#b3603a", 3, 0.3)
         : c.t > 0.75
-          ? flecks(dk, b, c, 6, 0.55)
-          : flecks(b, "#b3603a", c, 5, 0.3);
+          ? speckle(c, dk, b, 6, 0.55)
+          : speckle(c, b, "#b3603a", 5, 0.3);
     },
   }),
   poodle: () => ({
@@ -840,9 +821,9 @@ const dogs: Record<string, () => QSpec> = {
     fluff: { body: 0.03, head: 0.02, leg: 0.02, seed: 21 },
     coat: (part, c) => {
       const cr = "#f8e2bc";
-      const curl = flecks(cr, "#ecd0a0", c, 5, 0.35);
+      const curl = speckle(c, cr, "#ecd0a0", 5, 0.35);
       if (part === "paw") return curl;
-      if (part === "snout") return flecks("#f1d7a8", cr, c, 2, 0.2);
+      if (part === "snout") return speckle(c, "#f1d7a8", cr, 2, 0.2);
       if (part === "leg") return c.t > 0.28 && c.t < 0.7 ? curl : "#e9cea0";
       if (part === "tail") return curl;
       return curl;
@@ -850,7 +831,7 @@ const dogs: Record<string, () => QSpec> = {
     extra: ({ body, head, skull, cy, ry, s }) => {
       const cr = "#f8e2bc";
       const pom = (g: Grid, x: number, y: number, z: number, r: number) =>
-        g.ell(x, y, z, r, r, r, (c) => flecks(cr, "#ecd0a0", c, 12, 0.3), 2.1).fluff(0.1, 14, 0.04);
+        g.ell(x, y, z, r, r, r, (c) => speckle(c, cr, "#ecd0a0", 12, 0.3), 2.1).fluff(0.1, 14, 0.04);
       // Topknot, a fringe of face fluff, leg cuffs and a mane on the chest.
       pom(head, 0, skull.top + 1, 2, 3.2);
       pom(head, 0, skull.cy + 1, 1, 3.8);
@@ -892,13 +873,13 @@ const dogs: Record<string, () => QSpec> = {
       const stripe = (p: Cell) =>
         Math.floor((p.z + p.y * 0.6) / 2) % 3 === 0 && hash(p.x, p.y, p.z, 2) < 0.8
           ? dk
-          : flecks(g, "#c1b6aa", p, 3, 0.3);
-      if (part === "ear") return flecks(g, "#a09488", c, 2);
+          : speckle(p, g, "#c1b6aa", 3, 0.3);
+      if (part === "ear") return speckle(c, g, "#a09488", 2);
       if (part === "earIn") return "#e0aaa0";
       if (part === "paw") return "#cfc4b8";
       if (part === "snout") return dk;
       if (part === "head")
-        return c.u > 0.55 && c.t < 0.75 ? dk : c.t > 0.7 ? stripe(c) : flecks(g, "#a69a8e", c, 3);
+        return c.u > 0.55 && c.t < 0.75 ? dk : c.t > 0.7 ? stripe(c) : speckle(c, g, "#a69a8e", 3);
       if (part === "leg") return c.t < 0.4 ? "#cfc4b8" : g;
       if (part === "tail") return dk;
       if (c.u > 0.85 && c.t < 0.6) return "#efe9e2";
@@ -937,19 +918,19 @@ const dogs: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const r = "#b8663a";
       const mane = "#d98f55";
-      if (part === "ear" || part === "earIn") return flecks("#9b5330", r, c, 2);
-      if (part === "paw") return flecks("#a35a32", r, c, 2);
-      if (part === "snout") return flecks("#d98f55", "#c97d45", c, 2, 0.3);
-      if (part === "tail") return flecks(r, mane, c, 3, 0.4);
-      if (part === "leg") return flecks(r, "#c97d45", c, 3, 0.3);
+      if (part === "ear" || part === "earIn") return speckle(c, "#9b5330", r, 2);
+      if (part === "paw") return speckle(c, "#a35a32", r, 2);
+      if (part === "snout") return speckle(c, "#d98f55", "#c97d45", 2, 0.3);
+      if (part === "tail") return speckle(c, r, mane, 3, 0.4);
+      if (part === "leg") return speckle(c, r, "#c97d45", 3, 0.3);
       if (part === "head")
-        return c.u < 0.55 || c.t > 0.7 ? flecks(mane, "#c97d45", c, 4, 0.35) : flecks(r, mane, c, 4, 0.3);
-      if (c.u > 0.7) return flecks(mane, "#e3a066", c, 5, 0.4);
-      return flecks(r, "#c97d45", c, 6, 0.35);
+        return c.u < 0.55 || c.t > 0.7 ? speckle(c, mane, "#c97d45", 4, 0.35) : speckle(c, r, mane, 4, 0.3);
+      if (c.u > 0.7) return speckle(c, mane, "#e3a066", 5, 0.4);
+      return speckle(c, r, "#c97d45", 6, 0.35);
     },
     extra: ({ head, body, skull, cy, ry, s }) => {
       // The lion's mane: a ruff round the head and the shoulders.
-      const mane = (c: Cell) => flecks("#d98f55", "#e3a066", c, 14, 0.4);
+      const mane = (c: Cell) => speckle(c, "#d98f55", "#e3a066", 14, 0.4);
       head.ell(0, skull.cy - 0.5, 0.5, s.hw / 2 + 1.6, s.hh / 2 + 1.2, 3.2, mane, 2.1);
       body.ell(0, cy + ry * 0.1, s.zF + 1.5, s.W / 2 - 0.2, ry + 0.8, 4, mane, 2.2);
       head.fluff(0.45, 15, 0.08);
@@ -988,15 +969,15 @@ const dogs: Record<string, () => QSpec> = {
     tongue: undefined,
     coat: (part, c) => {
       const b = "#dcae74";
-      if (part === "ear") return flecks(b, "#cf9f64", c, 2);
+      if (part === "ear") return speckle(c, b, "#cf9f64", 2);
       if (part === "earIn") return "#eec0aa";
       if (part === "paw") return "#f1d6a8";
       if (part === "snout") return "#e8c28c";
-      if (part === "head") return flecks(b, "#e5b97f", c, 3, 0.3);
+      if (part === "head") return speckle(c, b, "#e5b97f", 3, 0.3);
       if (part === "leg") return c.t < 0.4 ? "#f1d6a8" : b;
       if (part === "tail") return b;
       if (c.u > 0.8 && c.t < 0.7) return WHITE;
-      return c.t < 0.3 ? "#f1d6a8" : flecks(b, "#e5b97f", c, 4, 0.3);
+      return c.t < 0.3 ? "#f1d6a8" : speckle(c, b, "#e5b97f", 4, 0.3);
     },
   }),
   greyhound: () => ({
@@ -1035,22 +1016,21 @@ const dogs: Record<string, () => QSpec> = {
       if (part === "ear" || part === "earIn") return "#66738c";
       if (part === "paw") return white;
       if (part === "snout") return c.t < 0.3 ? "#c2cbd8" : "#a7b3c6";
-      if (part === "head") return flecks("#7d8ba3", g, c, 3, 0.3);
-      if (part === "leg") return c.t < 0.35 ? white : flecks(g, "#7f8ea6", c, 4, 0.3);
+      if (part === "head") return speckle(c, "#7d8ba3", g, 3, 0.3);
+      if (part === "leg") return c.t < 0.35 ? white : speckle(c, g, "#7f8ea6", 4, 0.3);
       if (part === "tail") return "#7f8ea6";
       if (c.u > 0.85 && c.t < 0.7) return white;
       return c.t < 0.25
         ? "#a7b3c6"
         : c.t > 0.75
-          ? flecks("#6f7e96", g, c, 5, 0.4)
-          : flecks(g, "#7f8ea6", c, 5, 0.3);
+          ? speckle(c, "#6f7e96", g, 5, 0.4)
+          : speckle(c, g, "#7f8ea6", 5, 0.3);
     },
   }),
   jackolantern: () => {
     const b = dogBase();
     return {
       ...b,
-      pumpkin: true,
       sn: null,
       hw: 16,
       hh: 14,
@@ -1063,11 +1043,11 @@ const dogs: Record<string, () => QSpec> = {
         if (part === "ear" || part === "earIn") return "#e8832e";
         if (part === "head" || part === "snout") {
           const rib = Math.abs(c.x) % 4 === 3 ? "#d0701f" : "#e8832e";
-          return flecks(rib, "#f19240", c, 3, 0.2);
+          return speckle(c, rib, "#f19240", 3, 0.2);
         }
         const r = "#3a3034";
         if (part === "paw") return "#4a3e44";
-        return c.t < 0.3 ? "#4a3e44" : flecks(r, "#463a40", c, 2, 0.3);
+        return c.t < 0.3 ? "#4a3e44" : speckle(c, r, "#463a40", 2, 0.3);
       },
       tail: {
         pts: [
@@ -1078,7 +1058,7 @@ const dogs: Record<string, () => QSpec> = {
         r0: 1.4,
         r1: 0.8,
       },
-      extra: ({ head, skull, s, lit, headGroup }) => {
+      extra: ({ head, skull, s, headGroup }) => {
         // A pumpkin for a head, lit from inside: ribs, a stem, a carved face.
         head.ell(
           0,
@@ -1089,7 +1069,7 @@ const dogs: Record<string, () => QSpec> = {
           s.hl / 2,
           (c) => {
             const rib = Math.abs(c.x) % 4 === 3 || Math.abs(c.x) % 4 === 0 ? "#d97424" : "#e8832e";
-            return flecks(rib, "#f29845", c, 3, 0.2);
+            return speckle(c, rib, "#f29845", 3, 0.2);
           },
           2.4,
         );
@@ -1129,7 +1109,7 @@ const dogs: Record<string, () => QSpec> = {
           put(x, y - 1, lit2);
           if (Math.abs(x) < 5) put(x, y + 1, lit2);
         }
-        if (lit) lit(headGroup, [0, 0.1, 0.25], "#ffb347", 1.4, 3);
+        light(headGroup, [0, 0.1, 0.25], "#ffb347", 1.4, 3);
       },
     };
   },
@@ -1175,19 +1155,19 @@ const catBase = (): QSpec => ({
     const o = "#f0a04b";
     const d = "#c97a2a";
     const cream = "#fbe7c8";
-    if (part === "ear") return flecks(o, d, c, 1, 0.3);
+    if (part === "ear") return speckle(c, o, d, 1, 0.3);
     if (part === "earIn") return "#f28bb2";
     if (part === "paw") return cream;
     if (part === "snout") return cream;
     if (part === "head") {
       // The tabby's forehead "M" and cheek stripes.
       if (c.t > 0.72 && Math.abs(c.s) < 0.6 && Math.round(c.s * 5) % 2 === 0) return d;
-      return c.u > 0.5 && c.t < 0.5 ? cream : flecks(o, "#f4b46a", c, 2, 0.3);
+      return c.u > 0.5 && c.t < 0.5 ? cream : speckle(c, o, "#f4b46a", 2, 0.3);
     }
     if (part === "leg") return c.t < 0.3 ? cream : stripesAcross(c, 4, 1.4) ? d : o;
     if (part === "tail") return (c.z + 40) % 3 < 1 ? d : o;
-    if (c.t < 0.3 || (c.u > 0.85 && c.t < 0.65)) return flecks(cream, "#f5d9b0", c, 3, 0.2);
-    return tabby(c, flecks(o, "#f4b46a", c, 4, 0.3), d);
+    if (c.t < 0.3 || (c.u > 0.85 && c.t < 0.65)) return speckle(c, cream, "#f5d9b0", 3, 0.2);
+    return tabby(c, speckle(c, o, "#f4b46a", 4, 0.3), d);
   },
 });
 
@@ -1202,8 +1182,8 @@ const cats: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const b = "#4a4353";
       if (part === "earIn") return "#6e6680";
-      if (part === "snout") return flecks("#554d62", b, c, 2, 0.3);
-      return flecks(b, c.t > 0.7 ? "#5a5266" : "#403a49", c, 3, 0.3);
+      if (part === "snout") return speckle(c, "#554d62", b, 2, 0.3);
+      return speckle(c, b, c.t > 0.7 ? "#5a5266" : "#403a49", 3, 0.3);
     },
   }),
   tuxedo: () => ({
@@ -1214,12 +1194,12 @@ const cats: Record<string, () => QSpec> = {
       if (part === "paw") return WHITE;
       if (part === "snout") return WHITE;
       if (part === "head")
-        return c.u > 0.55 && c.t < 0.7 && Math.abs(c.s) < 0.55 ? WHITE : flecks(b, "#3b3546", c, 2, 0.3);
+        return c.u > 0.55 && c.t < 0.7 && Math.abs(c.s) < 0.55 ? WHITE : speckle(c, b, "#3b3546", 2, 0.3);
       if (part === "leg") return c.t < 0.35 ? WHITE : b;
       if (part === "tail") return b;
       if (c.u > 0.8 && c.t < 0.78 && Math.abs(c.s) < 0.7) return WHITE;
       if (c.t < 0.15) return WHITE;
-      return flecks(b, "#3b3546", c, 4, 0.3);
+      return speckle(c, b, "#3b3546", 4, 0.3);
     },
   }),
   siamese: () => ({
@@ -1236,9 +1216,9 @@ const cats: Record<string, () => QSpec> = {
       if (part === "paw" || part === "tail") return pt;
       if (part === "snout") return pt;
       if (part === "head")
-        return c.u > 0.45 && c.t < 0.75 ? pt : c.t > 0.8 ? "#8a6a58" : flecks(cr, "#e8d8b8", c, 2, 0.3);
+        return c.u > 0.45 && c.t < 0.75 ? pt : c.t > 0.8 ? "#8a6a58" : speckle(c, cr, "#e8d8b8", 2, 0.3);
       if (part === "leg") return c.t < 0.55 ? pt : cr;
-      return c.t > 0.8 && c.u < 0.2 ? "#d6c3a0" : flecks(cr, "#e8d8b8", c, 3, 0.3);
+      return c.t > 0.8 && c.u < 0.2 ? "#d6c3a0" : speckle(c, cr, "#e8d8b8", 3, 0.3);
     },
   }),
   calico: () => ({
@@ -1273,12 +1253,12 @@ const cats: Record<string, () => QSpec> = {
       if (part === "head") {
         if (c.t > 0.72 && Math.round(c.s * 6) % 2 === 0) return d;
         if (c.u > 0.5 && c.t < 0.5) return "#d8d3d1";
-        return flecks(g, "#b3aeac", c, 2, 0.3);
+        return speckle(c, g, "#b3aeac", 2, 0.3);
       }
       if (part === "leg") return stripesAcross(c, 4, 1) ? d : g;
       if (part === "tail") return (c.z + 40) % 3 < 1 ? d : "#7d7880";
       if (c.t < 0.25) return "#cfcac8";
-      return (c.z + 40) % 4 < 1.6 && c.t > 0.3 ? d : flecks(g, "#b3aeac", c, 4, 0.3);
+      return (c.z + 40) % 4 < 1.6 && c.t > 0.3 ? d : speckle(c, g, "#b3aeac", 4, 0.3);
     },
   }),
   sphynx: () => ({
@@ -1305,10 +1285,11 @@ const cats: Record<string, () => QSpec> = {
       const wr = "#b46c58";
       if (part === "earIn") return "#ee8c8c";
       if (part === "paw") return "#d8a48a";
-      if (part === "head") return c.t > 0.58 && c.t < 0.7 && c.u > 0.5 ? wr : flecks(s, "#eac0a8", c, 2, 0.3);
+      if (part === "head")
+        return c.t > 0.58 && c.t < 0.7 && c.u > 0.5 ? wr : speckle(c, s, "#eac0a8", 2, 0.3);
       if (part === "snout") return "#e8bda4";
       if (c.z % 4 === 0 && c.t > 0.3 && c.t < 0.9) return wr;
-      return flecks(s, "#eac0a8", c, 3, 0.3);
+      return speckle(c, s, "#eac0a8", 3, 0.3);
     },
   }),
   witch: () => ({
@@ -1320,12 +1301,12 @@ const cats: Record<string, () => QSpec> = {
     coat: (part, c) => {
       const b = "#4a4358";
       if (part === "earIn") return "#7a6f90";
-      return flecks(b, "#554d66", c, 3, 0.3);
+      return speckle(c, b, "#554d66", 3, 0.3);
     },
     extra: ({ head, skull, s }) => {
       // A pointed purple hat with a yellow band and buckle, tilted a touch.
       const top = skull.top;
-      const purple = (c: Cell) => flecks("#7a55b8", "#6c4aa6", c, 9, 0.3);
+      const purple = (c: Cell) => speckle(c, "#7a55b8", "#6c4aa6", 9, 0.3);
       head.ell(0, top, 1.5, s.hw / 2 + 1.5, 0.8, s.hl / 2 + 1.5, purple, 2.2);
       for (let k = 0; k < 8; k++) {
         const r = 3.6 - k * 0.42;
@@ -1375,7 +1356,7 @@ function pandaCoat(white: string, black: string, patch: string): Coat {
   return (part, c) => {
     if (part === "ear") return black;
     if (part === "earIn") return black;
-    if (part === "paw" || part === "leg") return flecks(black, darken(black, 0.1), c, 2, 0.3);
+    if (part === "paw" || part === "leg") return speckle(c, black, darken(black, 0.1), 2, 0.3);
     if (part === "snout") return white;
     if (part === "head") {
       // The eye patches: slanted ovals, the muzzle left pale.
@@ -1383,12 +1364,12 @@ function pandaCoat(white: string, black: string, patch: string): Coat {
       const dx = ex - 3.5;
       if (c.u > 0.55 && c.u < 0.95 && Math.abs(dx) < 1.9 && Math.abs(c.t - 0.58 - dx * 0.12) < 0.14)
         return patch;
-      return flecks(white, lighten(white, 0.05), c, 3, 0.3);
+      return speckle(c, white, lighten(white, 0.05), 3, 0.3);
     }
     if (part === "tail") return white;
     // The black band over the shoulders, legs shadow.
-    if (c.u > 0.6 && c.u < 0.92) return flecks(black, darken(black, 0.1), c, 4, 0.3);
-    return flecks(white, lighten(white, 0.04), c, 5, 0.3);
+    if (c.u > 0.6 && c.u < 0.92) return speckle(c, black, darken(black, 0.1), 4, 0.3);
+    return speckle(c, white, lighten(white, 0.04), 5, 0.3);
   };
 }
 
@@ -1435,21 +1416,21 @@ const pandas: Record<string, () => QSpec> = {
       const cream = "#f4f1ea";
       if (part === "ear") return c.t > 0.8 ? cream : r;
       if (part === "earIn") return cream;
-      if (part === "paw" || part === "leg") return flecks(dk, "#2a2630", c, 2, 0.3);
+      if (part === "paw" || part === "leg") return speckle(c, dk, "#2a2630", 2, 0.3);
       if (part === "snout") return cream;
       if (part === "head") {
         // A cream face with rust tear lines down from the eyes.
         const tear = Math.abs(Math.abs(c.x) - 2.5) < 0.9 && c.u > 0.6 && c.t < 0.7 && c.t > 0.3;
         if (tear) return "#8a3a1e";
         return c.t > 0.75 && Math.abs(c.s) < 0.5
-          ? flecks(r, "#d6764a", c, 2)
+          ? speckle(c, r, "#d6764a", 2)
           : c.u > 0.45
             ? "#ecd0a2"
-            : flecks(r, "#d6764a", c, 2, 0.3);
+            : speckle(c, r, "#d6764a", 2, 0.3);
       }
       if (part === "tail")
-        return Math.floor((c.z + 80) / 2) % 2 === 0 ? "#6e2a18" : flecks(r, "#d6764a", c, 3, 0.3);
-      return c.t < 0.3 ? dk : flecks(r, "#d6764a", c, 4, 0.3);
+        return Math.floor((c.z + 80) / 2) % 2 === 0 ? "#6e2a18" : speckle(c, r, "#d6764a", 3, 0.3);
+      return c.t < 0.3 ? dk : speckle(c, r, "#d6764a", 4, 0.3);
     },
   }),
 };
@@ -1464,17 +1445,16 @@ const OUTFITS: Record<string, (e: Extras) => void> = {
       // Dark chocolate knit over the barrel, ribbed; a pink hem and a pink roll neck.
       if (c.u > 0.1 && c.u < 0.78 && c.t > 0.06) {
         if (c.u < 0.16) return pink;
-        return (c.z + 100) % 3 === 0 ? "#432718" : flecks(knit, "#6a4430", c, 3, 0.3);
+        return (c.z + 100) % 3 === 0 ? "#432718" : speckle(c, knit, "#6a4430", 3, 0.3);
       }
       if (c.u >= 0.78 && c.t > 0.5) return pink;
       return undefined;
     });
   },
   "nemo-wookiee": ({ body, head, s, skull }) => {
-    const fur = (c: Cell) => flecks("#5a3822", "#3b2314", c, 21, 0.45);
+    const fur = (c: Cell) => speckle(c, "#5a3822", "#3b2314", 21, 0.45);
     body.paint((c) => (c.t > 0.32 ? fur(c) : undefined));
     body.fluff(0.5, 22, 0);
-    body.paint((c) => (c.c === "#b0b0b0" ? "#5a3822" : undefined));
     // A hood of fur round the head, and the bandolier.
     head.ell(0, skull.cy + 1, -0.5, s.hw / 2 + 0.8, s.hh / 2 + 0.5, 3, fur, 2.2);
     head.fluff(0.3, 23, 0);
@@ -1508,21 +1488,19 @@ export function quadSpec(species: QuadSpecies, variant: string, outfit: string |
       { ...t0, pts: t0.pts.map(([x, y, z]) => [x + 1.5, y, z - 1] as V3), r0: 1.3, r1: 0.9 },
     ];
   } else s = (cats[variant] ?? cats[""]!)();
-  if (species !== "panda" && !s.pumpkin) {
+  if (species !== "panda" && s.sn) {
     // Big heads read cuter and give the faces room.
     const k = species === "dog" ? 1.18 : 1.25;
     const r = (n: number) => Math.max(1, Math.round(n * k));
     s.hw = r(s.hw);
     s.hh = r(s.hh);
     s.hl = r(s.hl);
-    if (s.sn) {
-      s.sn = {
-        ...s.sn,
-        l: Math.max(1, Math.round(s.sn.l * (1 + (k - 1) * 0.5))),
-        w: r(s.sn.w),
-        h: r(s.sn.h),
-      };
-    }
+    s.sn = {
+      ...s.sn,
+      l: Math.max(1, Math.round(s.sn.l * (1 + (k - 1) * 0.5))),
+      w: r(s.sn.w),
+      h: r(s.sn.h),
+    };
     if (s.ear) {
       s.ear = { ...s.ear, w: r(s.ear.w), h: Math.round(s.ear.h * k), x: s.ear.x * k, z: s.ear.z * k };
     }
@@ -1532,7 +1510,7 @@ export function quadSpec(species: QuadSpecies, variant: string, outfit: string |
     s.extra = (e) => {
       prev?.(e);
       // Whiskers: a few pale cells out from each cheek.
-      const w = e.s.sn ? e.s.sn.w / 2 : 2;
+      const w = e.s.sn!.w / 2;
       for (const sd of SIDES) {
         for (const dy of [0, -1]) {
           for (let i = 1; i <= 3; i++) {
@@ -1554,5 +1532,5 @@ export function quadSpec(species: QuadSpecies, variant: string, outfit: string |
 }
 
 export function quad(species: QuadSpecies, variant: string, outfit: string | null) {
-  return buildQuad(quadSpec(species, variant, outfit), species, light);
+  return buildQuad(quadSpec(species, variant, outfit), species);
 }

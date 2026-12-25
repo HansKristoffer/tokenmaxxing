@@ -10,6 +10,7 @@ import {
   put,
   SIDES,
   speckle,
+  stride,
   U,
 } from "./petvox.ts";
 
@@ -22,7 +23,6 @@ const CREAM = "#f4ecd8";
 /** A fluffed-up house sparrow: grey crown, chestnut nape, streaked brown back, black bib, a small red scarf. */
 export function graaspurv(): Built {
   const body = new Model();
-  const fore = new Model();
   const BROWN = "#8a6a48";
   const STREAK = "#4a3a2c";
   const CHEST = "#9c5a34";
@@ -79,13 +79,9 @@ export function graaspurv(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2.5), U(0.5)],
       neckR: U(3.4),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving, rest) => {
         const h = Math.max(0, Math.sin(t * (moving ? 12 : 2.6))) ** 2 * (1 - rest);
@@ -98,7 +94,6 @@ export function graaspurv(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -107,7 +102,6 @@ export function graaspurv(): Built {
 /** A white snow hare: a long boxy body, big hind haunches, tall ears with grey-black tips, a tiny cream tail. */
 export function snehare(): Built {
   const body = new Model();
-  const fore = new Model();
   const SNOW = "#f2f5f8";
   const SNOW_D = "#d7dee6";
   const SHADE = "#c3ccd8";
@@ -151,13 +145,9 @@ export function snehare(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2), U(0)],
       neckR: U(2.6),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(12),
       fx: (t, moving) => {
         for (const l of legs) l.j.rotation.x = moving ? Math.sin(t * 12 + l.phase) * 0.7 : 0;
@@ -168,7 +158,6 @@ export function snehare(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -177,7 +166,6 @@ export function snehare(): Built {
 /** A hedgehog: a stepped-box back of brown spines, a pale face and snout, tiny dark feet. */
 export function pindsvin(): Built {
   const body = new Model();
-  const fore = new Model();
   const SPINE = "#6a4a30";
   const SPINE_D = "#3e2a1c";
   const SPINE_L = "#9a7448";
@@ -221,13 +209,9 @@ export function pindsvin(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-1), U(0.5)],
       neckR: U(3),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(7),
       fx: (t, moving) => {
         for (const f of feet) f.j.rotation.x = moving ? Math.sin(t * 16 + f.phase) * 0.6 : 0;
@@ -238,7 +222,6 @@ export function pindsvin(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -247,7 +230,6 @@ export function pindsvin(): Built {
 /** A red squirrel: a rust body, cream belly, ear tufts and a huge stepped bushy tail curling over its back. */
 export function egern(): Built {
   const body = new Model();
-  const fore = new Model();
   const RUST = "#b8541e";
   const RUST_D = "#8a3a14";
   const RUST_L = "#d9742c";
@@ -295,16 +277,12 @@ export function egern(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2), U(0)],
       neckR: U(3),
       top: [0, U(4), 0],
-      tilt: false,
       span: U(8),
       fx: (t, moving) => {
-        for (const l of legs) l.j.rotation.x = moving ? Math.sin(t * 13 + l.phase) * 0.7 : 0;
+        stride(legs, t, moving);
         const hop = moving ? Math.abs(Math.sin(t * 6.5)) : 0;
         body.position.y = U(hop * 1.8);
         tail.rotation.x = Math.sin(t * (moving ? 6.5 : 1.8)) * 0.08;
@@ -313,7 +291,6 @@ export function egern(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
@@ -322,7 +299,6 @@ export function egern(): Built {
 /** A grey seal pup: a chubby spotted slab of a body, flippers, a big dark-eyed head with whisker pads. */
 export function saelunge(): Built {
   const body = new Model();
-  const fore = new Model();
   const GREY = "#a8aeb6";
   const GREY_D = "#7e858f";
   const BELLY = "#e4e8ec";
@@ -368,13 +344,9 @@ export function saelunge(): Built {
     rig: {
       head,
       eyes: eyeMeshes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-2), U(0)],
       neckR: U(4),
       top: [0, U(3), 0],
-      tilt: false,
       span: U(9),
       fx: (t, moving) => {
         // A seal hump: the body arches forward as it hauls itself along.
@@ -390,7 +362,6 @@ export function saelunge(): Built {
       },
     },
     body,
-    fore,
   };
 }
 
