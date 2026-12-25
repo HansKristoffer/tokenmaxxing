@@ -1,18 +1,5 @@
 // bun scripts/qa/shops.mjs [tier]: in each shop, clicks every shelf that is on the canvas (not under the HUD) and expects the buy card. Exits 1 if one does not open it.
-// Needs a local server and Playwright (see lib.mjs).
-import {
-  check,
-  checkErrors,
-  end,
-  launch,
-  openGame,
-  outDir,
-  portals,
-  ready,
-  room,
-  signUp,
-  through,
-} from "./lib.mjs";
+import { check, checkErrors, end, enter, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
@@ -20,21 +7,16 @@ const out = outDir("shops");
 const user = await signUp("sh", 400_000);
 const page = await openGame(browser, user, tier);
 await ready(page);
-const go = async (ch) => {
-  const p = (await portals(page)).find((q) => q.ch === ch);
-  if (!p) return console.log("no portal", ch, await room(page));
-  return through(page, p.x, p.y);
-};
 const state = () =>
   page.evaluate(() => ({
     card: !document.getElementById("shopcard")?.hidden,
     panel: window.__tm.hud.get().panel?.kind ?? null,
     name: document.querySelector("#shopcard .shop-name .n")?.textContent,
   }));
-await go("x");
+await enter(page, "x");
 // The market hall and the gun shop have no shelves.
 for (const door of ["ƒ", "Ç", "Ð", "ð", "Ñ"]) {
-  const r = await go(door);
+  const r = await enter(page, door);
   check(`door ${door} leads to a shop`, r?.startsWith("shop-"), r ?? "");
   const disp = await page.evaluate(() => {
     const R = window.__r3d;
@@ -79,7 +61,7 @@ for (const door of ["ƒ", "Ç", "Ð", "ð", "Ñ"]) {
     document.querySelector("#shopcard .x")?.click();
   });
   await page.screenshot({ path: `${out}/shop-${tier}-${r}.png` });
-  await go("x");
+  await enter(page, "x");
 }
 checkErrors(page);
 await browser.close();

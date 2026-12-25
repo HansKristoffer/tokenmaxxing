@@ -1,8 +1,7 @@
 // bun scripts/qa/exits.mjs [tier] [--out .data/qa/exits] [--viewport 1280x800]
 // Every room's exits, seen: a company member with an Office walks through the whole world (town, house, Office,
 // common room, Tavern, dorm, basement, dungeon, every shop, the Julemarked), stands beside each portal tile of each room and
-// takes a screenshot of it (HUD on, so the "▼ E" prompt shows). Prints each room's portals as it goes. Needs a
-// local server and Playwright (see lib.mjs).
+// takes a screenshot of it (HUD on, so the "▼ E" prompt shows). Prints each room's portals as it goes.
 import { doorOf } from "../../core/src/maps.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS } from "../../core/src/shoprooms.ts";
 import { arg, launch, openGame, outDir, portals, ready, room, signUp, through, walkTile } from "./lib.mjs";
@@ -11,7 +10,7 @@ const tier = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv
 const out = outDir("exits");
 const [vw, vh] = arg("viewport", "1280x800").split("x").map(Number);
 
-const browser = await launch(["--enable-unsafe-swiftshader"]);
+const browser = await launch();
 // About 8M tokens a turn: enough usage for the company level the Office needs (see signUp).
 const user = await signUp("ex", 8_000_000, true);
 const page = await openGame(browser, user, tier, {

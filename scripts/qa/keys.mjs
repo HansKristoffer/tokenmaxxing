@@ -1,5 +1,4 @@
 // bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, Q R + - 0 keys; a chat bubble's pointer events. Exits 1 on what is not as it should be.
-// Needs a local server and Playwright (see lib.mjs).
 import { check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();

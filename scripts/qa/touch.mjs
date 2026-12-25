@@ -1,5 +1,4 @@
 // bun scripts/qa/touch.mjs [tier]: two-finger pinch and twist on a phone-sized touch viewport, and a tap to walk. Exits 1 if one does nothing.
-// Needs a local server and Playwright (see lib.mjs).
 import { check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const VIEW = { width: 844, height: 390 };

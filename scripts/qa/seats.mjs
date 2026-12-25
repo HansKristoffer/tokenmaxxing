@@ -1,5 +1,4 @@
 // bun scripts/qa/seats.mjs <tier> <room> <portal char> <every nth seat>: sits on seats of a room and checks the player is on the seat's tile and drawn on it (screenshots of the first ones in .data/qa/seats). Exits 1 if one is off.
-// Needs a local server and Playwright (see lib.mjs).
 import {
   check,
   checkErrors,

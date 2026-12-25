@@ -10,10 +10,8 @@
 // applicant) and five townspeople are made once per server and kept in `.data/qa/hero.json`.
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { arg, holdStill, launch, ORIGIN, openGame, ready, TIERS } from "./lib.mjs";
+import { arg, clientAt, holdStill, launch, openGame, ready, TIERS, turnEvent } from "./lib.mjs";
 import { qaAdminToken, ROOT, STATE_DIR } from "./server.mjs";
-
-const { createClient } = await import(Bun.resolveSync("rivetkit/client", join(ROOT, "server/")));
 
 const args = process.argv.slice(2);
 const tiers = TIERS.includes(args[0]) ? [args[0]] : ["low", "high"];
@@ -23,8 +21,6 @@ const [width, height] = arg("size", "1440x900").split("x").map(Number);
 const wholePage = args.includes("--page");
 
 const HERO_FILE = join(STATE_DIR, "hero.json");
-// One client per address: sign-ups are limited per IP, so each player poses as a new one.
-const clientAt = (ip) => createClient({ endpoint: `${ORIGIN}/api/rivet`, headers: { "x-real-ip": ip } });
 const from = (ip, params) => clientAt(ip).town.getOrCreate(["main"], params ? { params } : undefined);
 
 /** `days` of usage for `name`: three sessions a day of 40 turns each. */
@@ -34,21 +30,15 @@ function usage(name, days, perTurn) {
   for (let d = days; d >= 0; d--) {
     for (let s = 0; s < 3; s++) {
       for (let m = 0; m < 40; m++) {
-        events.push({
-          source: s % 2 ? "codex" : "claude_code",
-          sessionId: `${name}-${d}-${s}`,
-          agentId: null,
-          messageId: `${name}-${d}-${s}-${m}`,
-          requestId: null,
-          timestamp: now - d * 86_400_000 - (40 - m) * 60_000,
-          model: s % 2 ? "gpt-5-codex" : "claude-sonnet-4-5",
-          messageType: "assistant",
-          inputTokens: perTurn,
-          outputTokens: perTurn / 4,
-          cacheCreationTokens: 0,
-          cacheReadTokens: perTurn * 20,
-          reasoningTokens: null,
-        });
+        events.push(
+          turnEvent(perTurn, {
+            source: s % 2 ? "codex" : "claude_code",
+            sessionId: `${name}-${d}-${s}`,
+            messageId: `${name}-${d}-${s}-${m}`,
+            timestamp: now - d * 86_400_000 - (40 - m) * 60_000,
+            model: s % 2 ? "gpt-5-codex" : "claude-sonnet-4-5",
+          }),
+        );
       }
     }
   }

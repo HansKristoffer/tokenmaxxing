@@ -2,18 +2,17 @@
 // Walks a fresh player through every room it can reach from the Tavern (taking each door and stairs once), on each
 // graphics tier (`--company`: as a member of a company, so its house, common room and Office count too). It checks
 // every room: no console errors, the canvas isn't blank, and the renderer matches the tier.
-// Exits 1 on any failure. Needs a local server (see lib.mjs).
+// Exits 1 on any failure.
 import { arg, canvasInk, launch, openGame, outDir, portals, ready, room, signUp, through } from "./lib.mjs";
 
 // A door's key in the edge and shut maps: its tile as "x,y".
 const keyOf = (p) => `${p.x},${p.y}`;
 const tiers = arg("tiers", "low,medium,high").split(",");
-const doorTimeout = Number(arg("door-timeout", "8000"));
 const company = process.argv.includes("--company");
 const out = outDir("tour");
 const [vw, vh] = arg("viewport", "1280x800").split("x").map(Number);
 
-const browser = await launch(["--enable-unsafe-swiftshader"]);
+const browser = await launch();
 let failed = 0;
 const report = [];
 
@@ -79,7 +78,7 @@ for (const tier of tiers) {
     if (!key) break;
 
     const [x, y] = key.split(",").map(Number);
-    const dest = await through(page, x, y, doorTimeout);
+    const dest = await through(page, x, y, 8000);
     edges[here][key] = dest;
     if (!dest) {
       const ch = known[here].find((p) => keyOf(p) === key)?.ch;

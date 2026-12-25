@@ -1,5 +1,4 @@
 // bun scripts/qa/crowd.mjs [tiers, comma separated]: several clients on different tiers in one room, all talking at once; screenshots and bubble counts.
-// Needs a local server and Playwright (see lib.mjs).
 import { launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();

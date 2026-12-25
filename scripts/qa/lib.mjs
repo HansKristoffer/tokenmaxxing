@@ -11,9 +11,23 @@ const { createClient } = await import(
 /** This checkout's QA server (`bun run qa:serve`), or `QA_ORIGIN`. */
 export const ORIGIN = qaOrigin();
 let n = 0;
-/** Sign-ups are limited per IP (x-real-ip, as the edge sets it): each one poses as a new address. */
-const from = (ip) => createClient({ endpoint: `${ORIGIN}/api/rivet`, headers: { "x-real-ip": ip } });
-const client = from("10.9.9.9");
+/** The server's actors. Sign-ups are limited per IP (x-real-ip, as the edge sets it): each one poses as a new `ip`. */
+export const clientAt = (ip) =>
+  createClient({ endpoint: `${ORIGIN}/api/rivet`, headers: { "x-real-ip": ip } });
+export const client = clientAt("10.9.9.9");
+
+/** One turn of an agent, as the helper sends it. `turn` says whose, when and with which model. */
+export const turnEvent = (perTurn, turn) => ({
+  agentId: null,
+  requestId: null,
+  messageType: "assistant",
+  inputTokens: perTurn,
+  outputTokens: perTurn / 4,
+  cacheCreationTokens: 0,
+  cacheReadTokens: perTurn * 20,
+  reasoningTokens: null,
+  ...turn,
+});
 
 /**
  * A new player with an hour of usage, a turn a minute, so there is something to spend.
@@ -24,28 +38,22 @@ const client = from("10.9.9.9");
 export async function signUp(prefix = "qa", perTurn = 40_000, company = false, agoMin = 0) {
   const name = `${prefix}${Date.now().toString(36).slice(-4)}${n++}`;
   const ip = `10.7.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
-  const u = await from(ip).town.getOrCreate(["main"]).signUp(name);
+  const u = await clientAt(ip).town.getOrCreate(["main"]).signUp(name);
 
   const now = Date.now();
   const usageEnds = now - agoMin * 60_000;
   const usageStarts = usageEnds - 60 * 60_000;
   const events = [];
   for (let t = usageStarts; t < usageEnds; t += 60_000) {
-    events.push({
-      source: "claude_code",
-      sessionId: `${name}-s`,
-      agentId: null,
-      messageId: `${name}-${t}`,
-      requestId: null,
-      timestamp: t,
-      model: "claude-sonnet-4-5",
-      messageType: "assistant",
-      inputTokens: perTurn,
-      outputTokens: perTurn / 4,
-      cacheCreationTokens: 0,
-      cacheReadTokens: perTurn * 20,
-      reasoningTokens: null,
-    });
+    events.push(
+      turnEvent(perTurn, {
+        source: "claude_code",
+        sessionId: `${name}-s`,
+        messageId: `${name}-${t}`,
+        timestamp: t,
+        model: "claude-sonnet-4-5",
+      }),
+    );
   }
   await client.player.get([String(u.userId)], { params: { token: u.token } }).ingest(events);
   if (company)
@@ -228,9 +236,8 @@ export async function enter(page, ch) {
   return p ? through(page, p.x, p.y) : null;
 }
 
-/** From the dorm or the Tavern, where a new player wakes, out into the town. Throws if it doesn't get there. */
+/** From the Tavern, where a new player gets up, out into the town. Throws if it doesn't get there. */
 export async function toTown(page) {
-  if ((await room(page)) === "upstairs") await enter(page, "d");
   if ((await room(page)) === "inn") await enter(page, "x");
   if ((await room(page)) !== "town") throw new Error(`in ${await room(page)}, wanted the town`);
 }

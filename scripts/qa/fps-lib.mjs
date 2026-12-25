@@ -33,6 +33,7 @@ const pretendLock = (ctx) =>
   });
 
 export async function open(tier, name, viewport) {
+  await mkdir(OUT, { recursive: true });
   const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
   const user = await signUp(name);
   const page = await openGame(browser, user, tier, { viewport, extra: pretendLock });
@@ -74,5 +75,3 @@ export async function goIn(page) {
     40_000,
   );
 }
-
-await mkdir(OUT, { recursive: true });

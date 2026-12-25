@@ -1,6 +1,5 @@
 // bun scripts/qa/clicks.mjs [tier]: clicking a company's sign opens its card; clicking another player opens theirs. Exits 1 if not.
-// Needs a local server and Playwright (see lib.mjs).
-import { check, checkErrors, end, launch, openGame, ready, room, signUp, toTown } from "./lib.mjs";
+import { check, checkErrors, end, launch, openGame, ready, room, signUp, toTown, walkTile } from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
@@ -49,17 +48,7 @@ if (vis) {
   check("clicking a sign opens the company's card", kind === "companyCard", kind);
   await a.evaluate(() => window.__tm.hud.set({ panel: null }));
 }
-await b.evaluate(([x, y]) => window.__tm.walkTo(x, y), [me[0] + 2, me[1]]);
-await b
-  .waitForFunction(
-    ([x, y]) => {
-      const m = window.__tm.self();
-      return m.x === x && m.y === y;
-    },
-    [me[0] + 2, me[1]],
-    { timeout: 60000 },
-  )
-  .catch(() => console.log("b did not arrive"));
+await walkTile(b, me[0] + 2, me[1], 60_000);
 await a.waitForTimeout(1500);
 // click on b's avatar
 const bid = await b.evaluate(() => window.__tm.world.selfId);

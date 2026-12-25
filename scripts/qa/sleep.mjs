@@ -1,5 +1,4 @@
 // bun scripts/qa/sleep.mjs [tier]: a company member goes offline (asleep in a bed of the company house) after dropping a hat in the town; another member checks both are drawn in 3D (screenshots in .data/qa/sleep).
-// Needs a local server and Playwright (see lib.mjs).
 import { launch, openGame, outDir, ready, signUp, toTown } from "./lib.mjs";
 
 const { ITEMS } = await import("../../core/src/shop.ts");

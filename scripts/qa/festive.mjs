@@ -3,7 +3,7 @@
 // and the page's `data-festive` are what the case expects, and that the once-a-day toast shows (none for no theme), and
 // exits 1 if not. `both` (the default) runs low then high. Files: OUT/<name>-2d.png and OUT/<name>-3d.png (and
 // -toast.png ones taken the moment the page is ready, with the toast up); a case's name is its theme, or theme-date
-// when two cases share a theme. OUT=dir (default .data/qa/festive). Needs a local server and Playwright (see lib.mjs).
+// when two cases share a theme. OUT=dir (default .data/qa/festive).
 //
 // A case is `theme@YYYY-MM-DDTHH:MM` (Copenhagen time; moves the sun with ?sky= and the theme with &day=):
 //   <any id in core/src/festive.ts FESTIVE>   pin that theme (?theme=<id>&day=MM-DDTHH:MM)
@@ -109,7 +109,7 @@ for (const tier of tiers) {
           const isClear = m.kind(x, y).walk !== false && m.at(x, y) !== "T";
           if (!isClear) continue;
 
-          // (14, 6) is the middle of the square, as in seasons.mjs.
+          // (14, 6) is the middle of the square.
           const k = Math.hypot(x - 14, y - 6);
           if (!best || k < best.k) best = { x, y, k };
         }

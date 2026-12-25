@@ -1,5 +1,4 @@
 // bun scripts/qa/pick.mjs [tier]: click accuracy. For every walkable tile of each room, projects its middle to the screen and asks the renderer's pick for the tile back (also turned and zoomed). Tiles hidden behind a tall prop are skipped; anything listed in `bad` is a real mismatch, and the script exits 1.
-// Needs a local server and Playwright (see lib.mjs).
 import { check, checkErrors, end, launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
 
 const browser = await launch();

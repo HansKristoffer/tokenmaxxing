@@ -1,7 +1,6 @@
 // bun scripts/qa/fishing.mjs [tier]: walks a new player to the pond, fishes a few casts through the panel, and
 // screenshots the panel, the catch held up over the bank, and the journal. OUT=dir (default .data/qa/fishing).
 // WATCH=1 also brings a second player to watch, and screenshots their view of the line, the bite and the catch.
-// Needs a local server and Playwright (see lib.mjs).
 import { launch, openGame, outDir, ready, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
@@ -61,7 +60,7 @@ for (let i = 0; i < 6 && caught < 3; i++) {
   if (caught === 1) {
     await page.screenshot({ path: `${out}/${tier}-catch-panel.png` });
     // The catch over the bank, with the panel out of the way.
-    await page.addStyleTag({ content: ".modal,.modal-backdrop{visibility:hidden !important}" });
+    await page.addStyleTag({ content: ".modal{visibility:hidden !important}" });
     for (const at of [0, 1, 2]) {
       await page.waitForTimeout(at === 0 ? 50 : 500);
       await page.screenshot({
@@ -69,7 +68,7 @@ for (let i = 0; i < 6 && caught < 3; i++) {
         clip: { x: 340, y: 230, width: 600, height: 400 },
       });
     }
-    await page.addStyleTag({ content: ".modal,.modal-backdrop{visibility:visible !important}" });
+    await page.addStyleTag({ content: ".modal{visibility:visible !important}" });
   }
   await page.waitForTimeout(2400);
 }

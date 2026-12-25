@@ -1,7 +1,6 @@
 // bun scripts/qa/edge.mjs [tier]: a real mouse click walks; resizing, a phone viewport and DPR changes; a hidden then
 // visible tab; switching tiers live (also in a burst); a lost WebGL context falling back to 2D. Prints the canvas
 // count, renderer and size after each, and exits 1 when the renderer or the picture is not as it should be.
-// Needs a local server and Playwright (see lib.mjs).
 import { canvasInk, check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();

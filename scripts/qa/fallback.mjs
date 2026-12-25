@@ -1,5 +1,4 @@
 // bun scripts/qa/fallback.mjs: no WebGL2 (Auto and High both end on 2D, with the toast), reduced motion, the saved graphics settings across a reload and a corrupt one. Exits 1 if one is not as it should be.
-// Needs a local server and Playwright (see lib.mjs).
 import {
   canvasInk,
   check,

@@ -7,7 +7,6 @@
 // acne or shading noise: something that shimmers as the camera moves. Each cluster of such pixels is raycast to say what is
 // there. Edges are left out: an edge always changes a little between frames, which is no fault.
 // OUT=dir keeps an overlay per room and turn (red: flickering pixels); JSON=file keeps the clusters.
-// Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM } from "../../core/src/shoprooms.ts";
 import { launch, openGame, portals, ready, reopen, room as roomOf, signUp, TIERS, through } from "./lib.mjs";
@@ -190,9 +189,8 @@ for (const target of wanted) {
         }
       const flick = new Uint8Array(W * H);
       let count = 0;
-      const limit = Number(window.__thresh ?? 10);
       for (let p = 0; p < W * H; p++) {
-        if (range[p] <= limit || near[p]) continue;
+        if (range[p] <= 10 || near[p]) continue;
         flick[p] = 1;
         count++;
       }

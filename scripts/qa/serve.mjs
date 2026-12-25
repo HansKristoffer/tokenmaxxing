@@ -36,7 +36,6 @@ const freeFrom = async (from, offsets = [0]) => {
 };
 
 // A checkout starts looking at a port of its own (from its path), so it tends to keep one origin for life.
-// The hash is a 32-bit string hash of the checkout's path, spread over 2000 ports from 4700.
 let hash = 0;
 for (const ch of ROOT) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
 const previous = readState();
@@ -52,7 +51,7 @@ mkdirSync(STATE_DIR, { recursive: true });
 const monday = new Date();
 const daysSinceMonday = (monday.getUTCDay() + 6) % 7;
 monday.setUTCDate(monday.getUTCDate() - daysSinceMonday);
-// ADMIN_TOKEN needs 32 characters or more (docs/development.md). A UUID repeated twice clears that.
+// ADMIN_TOKEN needs 32 characters or more (.env.example). A UUID repeated twice clears that.
 const adminToken = process.env.ADMIN_TOKEN ?? previous?.adminToken ?? crypto.randomUUID().repeat(2);
 
 let from = previous?.port ?? 4700 + (hash % 2000);

@@ -1,9 +1,9 @@
 // bun scripts/qa/square.mjs [tier] : screenshots of the town square, HUD hidden: the whole town zoomed out and the
 // square close up, by day, at dusk and at night. OUT=dir saves them (default .data/qa/square). SHOTS picks from
-// `day,dusk,night`; ZOOMS from `far,mid,near`; AT=x,y stands somewhere else than 9,6; SEASON and WEATHER
-// pass through as `?season=` and `?weather=`; EVAL is an expression to run in the page and print after each shot.
+// `day,dusk,night`; ZOOMS from `far,mid,near`; AT=x,y stands somewhere else than 9,6; SEASON (one or several:
+// `spring,autumn,11-15`) and WEATHER pass through as `?season=` and `?weather=`; EVAL is an expression to run in the
+// page and print after each shot.
 // The first run starts a few companies, so the square has houses round it.
-// Needs a local server and Playwright (see lib.mjs).
 import { launch, openGame, outDir, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
@@ -22,9 +22,10 @@ await ready(page);
 const companies = await page.evaluate(() => window.__tm.world.companies?.size ?? 0);
 for (let i = companies; i < Number(process.env.COMPANIES ?? 8); i++) await signUp("co", 8_000_000, true);
 
-for (const shot of shots) {
+const seasons = (process.env.SEASON ?? "").split(",");
+for (const [season, shot] of seasons.flatMap((s) => shots.map((shot) => [s, shot]))) {
   const query = new URLSearchParams({ sky: TIMES[shot] ?? shot, weather: process.env.WEATHER ?? "clear" });
-  if (process.env.SEASON) query.set("season", process.env.SEASON);
+  if (season) query.set("season", season);
   await reopen(page, `?${query}`);
   await toTown(page);
   await walkTile(page, x, y, 60_000);
@@ -38,7 +39,7 @@ for (const shot of shots) {
       ZOOMS[zoom] ?? Number(zoom),
     );
     await page.waitForTimeout(Number(process.env.SETTLE ?? 6000));
-    const path = `${out}/${tier}-${shot}-${zoom}.png`;
+    const path = `${out}/${[tier, season, shot, zoom].filter(Boolean).join("-")}.png`;
     await page.screenshot({ path });
     console.log(path, page.errors.slice(-3));
   }

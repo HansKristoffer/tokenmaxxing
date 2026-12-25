@@ -5,31 +5,17 @@
 import { mkdir } from "node:fs/promises";
 import { bossSays } from "../../core/src/fps/breakout.ts";
 import { GUN_IDS } from "../../core/src/fps/guns.ts";
-import { launch, ORIGIN, openGame, ready, signUp } from "./lib.mjs";
+import { until as untilOn } from "./fps-lib.mjs";
+import { check, client, end, launch, openGame, ready, signUp } from "./lib.mjs";
 
-const { createClient } = await import(
-  Bun.resolveSync("rivetkit/client", new URL("../../server/", import.meta.url).pathname)
-);
 const OUT = ".data/qa/breakout";
 const tier = process.argv[2] ?? "medium";
-const started = Date.now();
-let wrong = 0;
-const check = (what, is, extra = "") => {
-  if (!is) wrong++;
-  const at = ((Date.now() - started) / 1000).toFixed(1).padStart(5);
-  console.log(`${at}s ${is ? "ok  " : "FAIL"} ${what} ${extra}`);
-};
 await mkdir(OUT, { recursive: true });
 const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
 const user = await signUp("raid", 8_000_000);
 const page = await openGame(browser, user, tier, { viewport: { width: 1280, height: 720 } });
 const run = (fn, arg) => page.evaluate(fn, arg);
-/** Whether `fn` comes true in the page before `timeout` is up. */
-const until = (fn, arg = null, timeout = 15_000) =>
-  page.waitForFunction(fn, arg, { timeout, polling: 50 }).then(
-    () => true,
-    () => false,
-  );
+const until = (fn, arg = null, timeout = 15_000) => untilOn(page, fn, arg, timeout);
 const shoot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
 
 try {
@@ -88,7 +74,6 @@ try {
   await shoot("inspect");
 
   // An agent of theirs finishes, on some computer of theirs.
-  const client = createClient({ endpoint: `${ORIGIN}/api/rivet` });
   const me = client.player.get([String(user.userId)], { params: { token: user.token } });
   await me.agentsNow({ running: 2, done: [] });
   check(
@@ -236,11 +221,9 @@ try {
     [...new Set(page.errors)].slice(0, 4).join(" | ").slice(0, 900),
   );
 } catch (e) {
-  wrong++;
-  console.log("FAIL", String(e).slice(0, 900));
+  check(String(e).slice(0, 900), false);
   await shoot("failed").catch(() => {});
 } finally {
   await browser.close().catch(() => {});
 }
-console.log(wrong ? `${wrong} wrong` : "all well");
-process.exit(wrong ? 1 : 0);
+end();
