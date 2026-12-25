@@ -1,7 +1,8 @@
 import { afterAll, afterEach, setDefaultTimeout } from "bun:test";
 
-// Every test's limit, in every file and for a bare `bun test <file>` too (bunfig.toml can't set it): on CI an
-// engine can stall an actor call for 30 s.
+// The tests' limit (bunfig.toml can't set it): on CI an engine can stall an actor call for 30 s. It holds for
+// every file with `--parallel` (`bun run test`), but only for the first of several files without it: give
+// those `--parallel` or `--timeout` too.
 setDefaultTimeout(60_000);
 
 /**
