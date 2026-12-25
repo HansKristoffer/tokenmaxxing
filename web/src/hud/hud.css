@@ -3429,7 +3429,7 @@ html[data-tier]:not([data-tier="low"])
   background: #4a405c;
 }
 
-html[data-tier]:not([data-tier="low"]) button:active:not(:disabled) {
+html[data-tier]:not([data-tier="low"]) button:active:not(:disabled, .link) {
   transform: translate(1px, 1px);
   box-shadow:
     inset 1px 1px 0 var(--bevel-dark),
@@ -4330,7 +4330,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   gap: 8px;
   padding: 8px 12px;
   border-radius: 6px;
-  border: 1px solid #6b4f0e;
+  border: 1px solid var(--accent-edge, #6b4f0e);
   background: var(--accent);
   color: var(--ink);
   font-weight: 700;
@@ -4338,7 +4338,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 }
 
 .star-button:hover {
-  background: #f2c653;
+  background: var(--accent-lit, #f2c653);
 }
 
 .menu > .star-button {
