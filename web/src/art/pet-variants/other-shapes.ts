@@ -98,7 +98,7 @@ export const CAT_SHAPES: PetVariant[] = [
         "............",
       ],
     ],
-    pal: { o: C.ink, b: "#e2b49a", d: "#b46c58", i: "#ee8c8c", e: "#3b6e55", n: "#d9787a" },
+    pal: { b: "#e2b49a", d: "#b46c58", i: "#ee8c8c", e: "#3b6e55", n: "#d9787a" },
   },
   {
     id: "witch",
@@ -163,7 +163,7 @@ export const DRAGON_SHAPES: PetVariant[] = [
         "............",
       ],
     ],
-    pal: { o: C.ink, g: "#8ccf86", G: "#6fb571", w: "#f0a58a", y: "#f5e2a8", e: C.ink, n: "#ff8a3c", f: "#f5d14a" },
+    pal: { o: C.ink, g: "#8ccf86", w: "#f0a58a", y: "#f5e2a8", e: C.ink, n: "#ff8a3c", f: "#f5d14a" },
   },
 ];
 // prettier-ignore
@@ -197,6 +197,6 @@ export const PANDA_SHAPES: PetVariant[] = [
         "............",
       ],
     ],
-    pal: { o: C.ink, r: "#c8643a", l: "#ecd0a2", w: "#f4f1ea", k: "#3a3540", t: "#6e2a18", e: C.ink, n: C.ink },
+    pal: { r: "#c8643a", l: "#ecd0a2", w: "#f4f1ea", k: "#3a3540", t: "#6e2a18", e: C.ink, n: C.ink },
   },
 ];

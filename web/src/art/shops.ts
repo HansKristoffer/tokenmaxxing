@@ -113,6 +113,13 @@ function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: Sh
   }
 }
 
+/** The shops whose fronts are drawn in their own files. */
+const OWN_FRONTS: Partial<Record<ShopId, () => HTMLCanvasElement>> = {
+  natmarked: natmarkedFront,
+  market: marketFront,
+  guns: gunFront,
+};
+
 /**
  * A shop's front for the town: a striped awning and a sign board over the windows and the door, which sits
  * in the middle of its bottom edge (the door tile). Drawn from the front's top-left tile.
@@ -120,19 +127,8 @@ function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: Sh
 export const storefront = cached(
   (shop: ShopId) => shop,
   (shop: ShopId) =>
+    OWN_FRONTS[shop]?.() ??
     bake(W, H, (p) => {
-      if (shop === "natmarked") {
-        p.g.drawImage(natmarkedFront(), 0, 0);
-        return;
-      }
-      if (shop === "market") {
-        p.g.drawImage(marketFront(), 0, 0);
-        return;
-      }
-      if (shop === "guns") {
-        p.g.drawImage(gunFront(), 0, 0);
-        return;
-      }
       const s = SKINS[shop];
       p.rect(1, H - 2, W - 2, 2, C.shadow);
       // Walls, with a plinth and a roofline.

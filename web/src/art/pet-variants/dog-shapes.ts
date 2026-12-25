@@ -127,7 +127,7 @@ export const DOG_SHAPES: PetVariant[] = [
         "............",
       ],
     ],
-    pal: { o: C.ink, c: "#f8e2bc", s: "#d49a5c", l: "#8a6a55", e: C.ink, n: C.ink },
+    pal: { c: "#f8e2bc", s: "#d49a5c", l: "#8a6a55", e: C.ink, n: C.ink },
   },
   {
     id: "frenchie",

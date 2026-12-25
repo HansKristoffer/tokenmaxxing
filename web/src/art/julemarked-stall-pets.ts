@@ -100,7 +100,7 @@ const SEAL: string[] = [
 export const STALL_PETS: Pet[] = [
   {
     frames: [SPARROW, hop(SPARROW)],
-    pal: { o: C.ink, g: "#9aa0aa", G: "#b8bcc4", B: "#6b4426", b: "#a8703c", w: "#f4ecd8", k: "#3a3036", e: C.ink, y: "#e8a83c", r: "#c8302c", R: "#9a2024", l: "#6b4a30" },
+    pal: { o: C.ink, g: "#9aa0aa", G: "#b8bcc4", B: "#6b4426", b: "#a8703c", w: "#f4ecd8", e: C.ink, y: "#e8a83c", r: "#c8302c", R: "#9a2024", l: "#6b4a30" },
   },
   {
     frames: [HARE, hop(HARE, "..oo.oooo...")],

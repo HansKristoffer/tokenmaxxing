@@ -1127,15 +1127,18 @@ export const FANCY_FURNITURE: readonly FancyPiece[] = [
   piece("rubber-duck-statue", "Rubber-duck statue", 1, 1, 26, 1000, "legendary", duckStatue),
 ];
 
+const ALL_PIECES: readonly FancyPiece[] = [
+  ...FANCY_FURNITURE,
+  ...HOME_FURNITURE,
+  ...CASE_FURNITURE,
+  ...NUSANTARA_FURNITURE,
+  ...RAGNAROK_FURNITURE,
+  ...JULEMARKED_FURNITURE,
+  ...PRESTIGE_TROPHIES,
+];
+
 /** A piece by id: the company's, or a personal office's or a case's (`furniture-home.ts`). */
-export const fancyPiece = (id: string): FancyPiece | undefined =>
-  FANCY_FURNITURE.find((f) => f.id === id) ??
-  HOME_FURNITURE.find((f) => f.id === id) ??
-  CASE_FURNITURE.find((f) => f.id === id) ??
-  NUSANTARA_FURNITURE.find((f) => f.id === id) ??
-  RAGNAROK_FURNITURE.find((f) => f.id === id) ??
-  JULEMARKED_FURNITURE.find((f) => f.id === id) ??
-  PRESTIGE_TROPHIES.find((f) => f.id === id);
+export const fancyPiece = (id: string): FancyPiece | undefined => ALL_PIECES.find((f) => f.id === id);
 
 /** Which frame a piece shows at time `now` (ms). */
 export const fancyFrame = (piece: FancyPiece, now: number): number =>
