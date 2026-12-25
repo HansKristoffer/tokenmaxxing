@@ -1,19 +1,17 @@
-// bun scripts/qa/tour.mjs [--tiers low,medium,high] [--out /tmp/v2-qa-shots] [--viewport 1280x800]
+// bun scripts/qa/tour.mjs [--tiers low,medium,high] [--out .data/qa/tour] [--viewport 1280x800]
 // Walks a fresh player through every room it can reach from the Tavern (taking each door and stairs once), on each
 // graphics tier (`--company`: as a member of a company, so its house, common room and Office count too). It checks
 // every room: no console errors, the canvas isn't blank, and the renderer matches the tier.
 // Exits 1 on any failure. Needs a local server (see lib.mjs).
-import { mkdirSync } from "node:fs";
-import { arg, canvasInk, launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+import { arg, canvasInk, launch, openGame, outDir, portals, ready, room, signUp, through } from "./lib.mjs";
 
 // A door's key in the edge and shut maps: its tile as "x,y".
 const keyOf = (p) => `${p.x},${p.y}`;
 const tiers = arg("tiers", "low,medium,high").split(",");
 const doorTimeout = Number(arg("door-timeout", "8000"));
 const company = process.argv.includes("--company");
-const out = arg("out", "/tmp/v2-qa-shots");
+const out = outDir("tour");
 const [vw, vh] = arg("viewport", "1280x800").split("x").map(Number);
-mkdirSync(out, { recursive: true });
 
 const browser = await launch(["--enable-unsafe-swiftshader"]);
 let failed = 0;

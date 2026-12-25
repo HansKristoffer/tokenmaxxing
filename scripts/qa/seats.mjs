@@ -1,10 +1,23 @@
-// bun scripts/qa/seats.mjs <tier> <room> <portal char> <every nth seat>: sits on seats of a room and checks the player is on the seat's tile and drawn on it (screenshots of the first ones in /tmp/v2-qa-shots).
+// bun scripts/qa/seats.mjs <tier> <room> <portal char> <every nth seat>: sits on seats of a room and checks the player is on the seat's tile and drawn on it (screenshots of the first ones in .data/qa/seats). Exits 1 if one is off.
 // Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+import {
+  check,
+  checkErrors,
+  end,
+  launch,
+  openGame,
+  outDir,
+  portals,
+  ready,
+  room,
+  signUp,
+  through,
+} from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
 const roomName = process.argv[3] ?? "inn";
+const out = outDir("seats");
 const user = await signUp("s");
 const page = await openGame(browser, user, tier);
 await ready(page);
@@ -64,11 +77,11 @@ for (const s of seats.filter((_, i) => i % step === 0)) {
   // A drawn figure more than 0.25 world units from the seat's own point counts as wrong.
   const drawnOff =
     r.drawn && (Math.abs(r.drawn[0] - r.want[0]) > 0.25 || Math.abs(r.drawn[1] - r.want[1]) > 0.25);
-  const bad = ok && (r.at[0] !== s.x || r.at[1] !== s.y || drawnOff);
-  console.log(bad ? "BAD" : ok ? "ok " : "NOSIT", s.ch, s.kind, s.x, s.y, JSON.stringify(r));
+  const onSeat = r.at[0] === s.x && r.at[1] === s.y && !drawnOff;
+  check(`sits on ${s.ch} ${s.kind} ${s.x},${s.y}`, ok && onSeat, ok ? JSON.stringify(r) : "never sat down");
   if (n++ < 60 && r.px)
     await page.screenshot({
-      path: `/tmp/v2-qa-shots/seat-${tier}-${roomName}-${n}.png`,
+      path: `${out}/seat-${tier}-${roomName}-${n}.png`,
       clip: { x: Math.max(0, r.px[0] - 150), y: Math.max(0, r.px[1] - 120), width: 300, height: 240 },
     });
   // Down stands the player up before the next seat.
@@ -78,6 +91,6 @@ for (const s of seats.filter((_, i) => i % step === 0)) {
     .catch(() => {});
   await page.waitForTimeout(500);
 }
-console.log(page.errors);
+checkErrors(page);
 await browser.close();
-process.exit(0);
+end();

@@ -180,6 +180,7 @@ const PANELS = [
   ["decor", { kind: "decor" }],
   ["desk", { kind: "desk" }],
   ["changelog", { kind: "changelog" }],
+  ["fpsBoard", { kind: "fpsBoard" }],
 ];
 /** Kinds this script leaves out, and why. A kind in neither list is new: the run says so and fails. */
 const SKIPPED = {

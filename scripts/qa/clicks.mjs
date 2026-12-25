@@ -1,6 +1,6 @@
-// bun scripts/qa/clicks.mjs [tier]: clicking a company's sign opens its card; clicking another player opens theirs.
+// bun scripts/qa/clicks.mjs [tier]: clicking a company's sign opens its card; clicking another player opens theirs. Exits 1 if not.
 // Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, ready, room, signUp, toTown } from "./lib.mjs";
+import { check, checkErrors, end, launch, openGame, ready, room, signUp, toTown } from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
@@ -45,7 +45,8 @@ const vis = links.find((l) => l.top && l.x > 0 && l.y > 0);
 if (vis) {
   await a.mouse.click(vis.x, vis.y);
   await a.waitForTimeout(500);
-  console.log("sign click ->", await a.evaluate(() => window.__tm.hud.get().panel?.kind));
+  const kind = await a.evaluate(() => window.__tm.hud.get().panel?.kind);
+  check("clicking a sign opens the company's card", kind === "companyCard", kind);
   await a.evaluate(() => window.__tm.hud.set({ panel: null }));
 }
 await b.evaluate(([x, y]) => window.__tm.walkTo(x, y), [me[0] + 2, me[1]]);
@@ -67,12 +68,15 @@ const s = await a.evaluate((id) => {
   if (!av) return null;
   return window.__r3d.screenOf(av.x, av.y, 0.7);
 }, bid);
-console.log("b on screen", s);
+check("the other player is on screen", !!s, s);
 if (s) {
   await a.mouse.click(s[0], s[1]);
   await a.waitForTimeout(500);
-  console.log("avatar click ->", JSON.stringify(await a.evaluate(() => window.__tm.hud.get().panel)));
+  const panel = await a.evaluate(() => window.__tm.hud.get().panel);
+  const isTheirs = panel?.kind === "card" && panel.userId === bid;
+  check("clicking the other player opens their card", isTheirs, JSON.stringify(panel));
 }
-console.log(a.errors, b.errors);
+checkErrors(a);
+checkErrors(b);
 await browser.close();
-process.exit(0);
+end();

@@ -1,9 +1,22 @@
-// bun scripts/qa/shops.mjs [tier]: in each shop, clicks every shelf that is on the canvas (not under the HUD) and expects the buy card.
+// bun scripts/qa/shops.mjs [tier]: in each shop, clicks every shelf that is on the canvas (not under the HUD) and expects the buy card. Exits 1 if one does not open it.
 // Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+import {
+  check,
+  checkErrors,
+  end,
+  launch,
+  openGame,
+  outDir,
+  portals,
+  ready,
+  room,
+  signUp,
+  through,
+} from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
+const out = outDir("shops");
 const user = await signUp("sh", 400_000);
 const page = await openGame(browser, user, tier);
 await ready(page);
@@ -19,9 +32,10 @@ const state = () =>
     name: document.querySelector("#shopcard .shop-name .n")?.textContent,
   }));
 await go("x");
+// The market hall and the gun shop have no shelves.
 for (const door of ["ƒ", "Ç", "Ð", "ð", "Ñ"]) {
   const r = await go(door);
-  console.log("== shop", r);
+  check(`door ${door} leads to a shop`, r?.startsWith("shop-"), r ?? "");
   const disp = await page.evaluate(() => {
     const R = window.__r3d;
     const s = R?.stage?.view.shop;
@@ -56,13 +70,17 @@ for (const door of ["ƒ", "Ç", "Ð", "ð", "Ñ"]) {
       console.log("  click no card", d.id, JSON.stringify(s), d.screen.map(Math.round));
     }
   }
-  console.log("tried", tried, "covered by hud", covered, "click failures", bad);
+  check(
+    "every shelf clicked opens its card",
+    bad === 0,
+    `tried ${tried}, covered by hud ${covered}, failed ${bad}`,
+  );
   await page.evaluate(() => {
     document.querySelector("#shopcard .x")?.click();
   });
-  await page.screenshot({ path: `/tmp/v2-qa-shots/shop-${tier}-${r}.png` });
+  await page.screenshot({ path: `${out}/shop-${tier}-${r}.png` });
   await go("x");
 }
-console.log(page.errors);
+checkErrors(page);
 await browser.close();
-process.exit(0);
+end();

@@ -9,6 +9,7 @@
 // OUT=dir keeps an overlay per room and turn (red: flickering pixels); JSON=file keeps the clusters.
 // Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
+import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM } from "../../core/src/shoprooms.ts";
 import { launch, openGame, portals, ready, reopen, room as roomOf, signUp, TIERS, through } from "./lib.mjs";
 
 const args = process.argv.slice(2);
@@ -22,11 +23,7 @@ const ALL = [
   "hq",
   "office",
   "common",
-  "shop-furniture",
-  "shop-clothes",
-  "shop-barber",
-  "shop-pets",
-  "shop-natmarked",
+  ...SHOP_IDS.map((id) => SHOP_ROOM[id]),
   "julemarked",
 ];
 const wanted = args.length ? args : ALL;
@@ -37,11 +34,7 @@ const EDGES = {
   town: {
     inn: "I",
     dungeon: "G",
-    "shop-furniture": "ƒ",
-    "shop-clothes": "Ç",
-    "shop-barber": "Ð",
-    "shop-pets": "ð",
-    "shop-natmarked": "Ñ",
+    ...Object.fromEntries(SHOP_IDS.map((id) => [SHOP_ROOM[id], SHOP_DOOR_CHAR[id]])),
     julemarked: "Ȣ",
     hq: "D",
   },
@@ -49,11 +42,7 @@ const EDGES = {
   basement: { inn: "*" },
   upstairs: { inn: "*" },
   dungeon: { town: "*" },
-  "shop-furniture": { town: "*" },
-  "shop-clothes": { town: "*" },
-  "shop-barber": { town: "*" },
-  "shop-pets": { town: "*" },
-  "shop-natmarked": { town: "*" },
+  ...Object.fromEntries(SHOP_IDS.map((id) => [SHOP_ROOM[id], { town: "*" }])),
   julemarked: { town: "*" },
   hq: { town: "x", office: "R", common: "u" },
   office: { hq: "*" },

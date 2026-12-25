@@ -1,9 +1,10 @@
 // bun scripts/qa/crowd.mjs [tiers, comma separated]: several clients on different tiers in one room, all talking at once; screenshots and bubble counts.
 // Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, ready, signUp } from "./lib.mjs";
+import { launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();
 const tiers = (process.argv[2] ?? "high,low,medium,high,medium,low").split(",");
+const out = outDir("crowd");
 const pages = [];
 for (const t of tiers) {
   const user = await signUp("m");
@@ -27,7 +28,7 @@ for (const [i, p] of pages.entries()) {
 await pages[0].waitForTimeout(1500);
 await pages[1].keyboard.press("Enter");
 for (const [i, p] of pages.entries()) {
-  await p.screenshot({ path: `/tmp/v2-qa-shots/multi-${i}-${tiers[i]}.png` });
+  await p.screenshot({ path: `${out}/multi-${i}-${tiers[i]}.png` });
 }
 console.log(
   await pages[0].evaluate(() => ({

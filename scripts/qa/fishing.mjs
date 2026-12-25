@@ -1,13 +1,11 @@
 // bun scripts/qa/fishing.mjs [tier]: walks a new player to the pond, fishes a few casts through the panel, and
-// screenshots the panel, the catch held up over the bank, and the journal. OUT=dir (default /tmp/fishing-qa).
+// screenshots the panel, the catch held up over the bank, and the journal. OUT=dir (default .data/qa/fishing).
 // WATCH=1 also brings a second player to watch, and screenshots their view of the line, the bite and the catch.
 // Needs a local server and Playwright (see lib.mjs).
-import { mkdirSync } from "node:fs";
-import { launch, openGame, ready, signUp, toTown, walkTile } from "./lib.mjs";
+import { launch, openGame, outDir, ready, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
-const out = process.env.OUT ?? "/tmp/fishing-qa";
-mkdirSync(out, { recursive: true });
+const out = outDir("fishing");
 const browser = await launch();
 const angler = await signUp("angler");
 const page = await openGame(browser, angler, tier, {

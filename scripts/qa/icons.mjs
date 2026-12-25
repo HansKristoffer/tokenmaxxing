@@ -1,10 +1,10 @@
-// bun scripts/qa/icons.mjs [--tier high] [--tag after] [--out /tmp/v2-icons/shots] [--viewport 1280x900]
+// bun scripts/qa/icons.mjs [--tier high] [--tag after] [--out .data/qa/icons] [--viewport 1280x900]
 // Opens the Shop (furniture, clothes, pets), Bag, Collection and Merchant as a player with a bag of items, and for
 // each: the time from opening the panel to its first paint, the frames while the 3D icons stream in (rAF deltas)
 // and what the icon queue says it spent (`window.__tmIcons`, absent on builds without the icon queue). Screenshots each panel.
 // Needs a local server (`bun run qa:serve`; with QA_ORIGIN, that server's ADMIN_TOKEN too) and Playwright (lib.mjs).
-import { mkdirSync, writeFileSync } from "node:fs";
-import { arg, launch, ORIGIN, openGame, ready, signUp } from "./lib.mjs";
+import { writeFileSync } from "node:fs";
+import { arg, launch, ORIGIN, openGame, outDir, ready, signUp } from "./lib.mjs";
 import { qaAdminToken } from "./server.mjs";
 
 const { createClient } = await import(
@@ -13,10 +13,9 @@ const { createClient } = await import(
 
 const tier = arg("tier", "high");
 const tag = arg("tag", "after");
-const out = arg("out", "/tmp/v2-icons/shots");
+const out = outDir("icons");
 const [vw, vh] = arg("viewport", "1280x900").split("x").map(Number);
 const admin = qaAdminToken();
-mkdirSync(out, { recursive: true });
 
 // A player in a company (merch, an office), rich, with one of most things in the bag.
 const user = await signUp("icons", 8_000_000, true);

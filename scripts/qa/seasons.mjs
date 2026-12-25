@@ -1,11 +1,9 @@
 // bun scripts/qa/seasons.mjs [tier]: screenshots of the town in each season (`?season=`), by day, in clear weather, stood
-// near a tree. OUT=dir saves them (default /tmp/seasons). Needs a local server and Playwright (see lib.mjs).
-import { mkdirSync } from "node:fs";
-import { launch, openGame, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
+// near a tree. OUT=dir saves them (default .data/qa/seasons). Needs a local server and Playwright (see lib.mjs).
+import { launch, openGame, outDir, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
-const out = process.env.OUT ?? "/tmp/seasons";
-mkdirSync(out, { recursive: true });
+const out = outDir("seasons");
 const browser = await launch();
 const user = await signUp("s");
 const page = await openGame(browser, user, tier, { viewport: { width: 1100, height: 700 } });

@@ -1,9 +1,10 @@
-// bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, Q R + - 0 keys; a chat bubble's pointer events.
+// bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, Q R + - 0 keys; a chat bubble's pointer events. Exits 1 on what is not as it should be.
 // Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, ready, signUp } from "./lib.mjs";
+import { check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();
 const tier = process.argv[2] ?? "medium";
+const out = outDir("keys");
 const user = await signUp("k");
 const page = await openGame(browser, user, tier);
 await ready(page);
@@ -23,13 +24,19 @@ const pos = () =>
       active: `${focused?.tagName}.${focusedClass}`,
     };
   });
-console.log("start", JSON.stringify(await pos()));
+const start = await pos();
+console.log("start", JSON.stringify(start));
 await page.keyboard.press("Enter");
 await page.waitForTimeout(300);
 console.log("after Enter", JSON.stringify(await pos()));
-await page.keyboard.type("wasd le qr+-0 x  hi", { delay: 30 });
+const LINE = "wasd le qr+-0 x  hi";
+await page.keyboard.type(LINE, { delay: 30 });
 await page.waitForTimeout(500);
-console.log("typed", JSON.stringify(await pos()), await page.evaluate(() => document.activeElement.value));
+const typed = await pos();
+const value = await page.evaluate(() => document.activeElement.value);
+check("what is typed goes to the chat", value === LINE, value);
+check("typing moves nobody", typed.x === start.x && typed.y === start.y, JSON.stringify(typed));
+check("typing opens nothing", typed.panel === null && !typed.dialog, JSON.stringify(typed));
 await page.keyboard.press("Escape");
 await page.waitForTimeout(300);
 console.log("esc in chat", JSON.stringify(await pos()));
@@ -40,19 +47,20 @@ await page.keyboard.down("ArrowLeft");
 await page.waitForTimeout(700);
 await page.keyboard.up("ArrowLeft");
 await page.waitForTimeout(500);
-console.log("left", JSON.stringify(await pos()));
+const left = await pos();
+check("the left arrow turns the player left", left.f === "left", JSON.stringify(left));
 // rotate/zoom keys on canvas
 for (const k of ["q", "r", "+", "-", "0"]) {
   await page.keyboard.press(k);
   await page.waitForTimeout(250);
 }
-console.log("rot/zoom keys ok", JSON.stringify(await pos()), page.errors);
+console.log("after the rotate and zoom keys", JSON.stringify(await pos()));
 // Send a chat line from the keyboard, then look for the bubble it leaves.
 await page.keyboard.press("Enter");
 await page.keyboard.type("hello");
 await page.keyboard.press("Enter");
 await page.waitForTimeout(1200);
-await page.screenshot({ path: `/tmp/v2-qa-shots/kbd-${tier}.png` });
+await page.screenshot({ path: `${out}/kbd-${tier}.png` });
 console.log(
   "bubble els",
   await page.evaluate(() =>
@@ -61,5 +69,6 @@ console.log(
       .map((e) => `${e.className}|${getComputedStyle(e).pointerEvents}`),
   ),
 );
+checkErrors(page);
 await browser.close();
-process.exit(0);
+end();

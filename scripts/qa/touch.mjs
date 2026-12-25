@@ -1,11 +1,12 @@
-// bun scripts/qa/touch.mjs [tier]: two-finger pinch and twist on a phone-sized touch viewport, and a tap to walk.
+// bun scripts/qa/touch.mjs [tier]: two-finger pinch and twist on a phone-sized touch viewport, and a tap to walk. Exits 1 if one does nothing.
 // Needs a local server and Playwright (see lib.mjs).
-import { launch, openGame, ready, signUp } from "./lib.mjs";
+import { check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const VIEW = { width: 844, height: 390 };
 
 const browser = await launch();
 const tier = process.argv[2] ?? "high";
+const out = outDir("touch");
 const user = await signUp("tc");
 const page = await openGame(browser, user, tier, {
   viewport: VIEW,
@@ -24,7 +25,8 @@ const state = () =>
       ta: getComputedStyle(document.querySelector("#stage canvas")).touchAction,
     };
   });
-console.log("start", JSON.stringify(await state()));
+const start = await state();
+console.log("start", JSON.stringify(start));
 
 const touch = (type, pts) =>
   cdp.send("Input.dispatchTouchEvent", {
@@ -45,7 +47,8 @@ for (let i = 1; i <= 8; i++) {
 }
 await touch("touchEnd", []);
 await page.waitForTimeout(500);
-console.log("after pinch out", JSON.stringify(await state()));
+const pinched = await state();
+check("pinching out zooms in", pinched.level > start.level, JSON.stringify(pinched));
 
 // twist
 await touch("touchStart", [
@@ -62,7 +65,8 @@ for (let i = 1; i <= 10; i++) {
 }
 await touch("touchEnd", []);
 await page.waitForTimeout(500);
-console.log("after twist", JSON.stringify(await state()));
+const twisted = await state();
+check("twisting turns the view", twisted.quarter !== pinched.quarter, JSON.stringify(twisted));
 
 // tap to walk still works
 const tapTarget = await page.evaluate((view) => {
@@ -87,10 +91,11 @@ console.log("tap target", JSON.stringify(tapTarget));
 if (tapTarget) {
   await page.touchscreen.tap(tapTarget.s[0], tapTarget.s[1]);
   await page.waitForTimeout(3000);
-  console.log("after tap", JSON.stringify(await state()));
+  const { me } = await state();
+  check("a tap walks", me[0] !== twisted.me[0] || me[1] !== twisted.me[1], `${twisted.me} -> ${me}`);
 }
 
-await page.screenshot({ path: `/tmp/v2-qa-shots/touch-${tier}.png` });
-console.log(page.errors);
+await page.screenshot({ path: `${out}/touch-${tier}.png` });
+checkErrors(page);
 await browser.close();
-process.exit(0);
+end();

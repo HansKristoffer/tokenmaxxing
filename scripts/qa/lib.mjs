@@ -1,6 +1,7 @@
 // Shared bits for the QA scripts: sign a throwaway player up on this checkout's QA server and open the real game
 // as them in headless Chromium. Start the server with `bun run qa:serve` (again after every change to `web/` or
 // `server/`); Playwright is a devDependency (`bunx playwright install chromium` once per machine).
+import { mkdirSync } from "node:fs";
 import { qaOrigin } from "./server.mjs";
 
 const { createClient } = await import(
@@ -81,6 +82,30 @@ export function arg(name, fallback) {
   return i > 0 ? process.argv[i + 1] : fallback;
 }
 
+/** The folder a script's pictures go in, made: `--out`, or `OUT`, or `.data/qa/<name>` in this checkout. */
+export function outDir(name) {
+  const dir = arg("out", process.env.OUT ?? `.data/qa/${name}`);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+const started = Date.now();
+let wrong = 0;
+/** Prints whether something is as it should be, and counts it for `end` when it isn't. */
+export const check = (what, is, extra = "") => {
+  if (!is) wrong++;
+  const at = ((Date.now() - started) / 1000).toFixed(1).padStart(5);
+  console.log(`${at}s ${is ? "ok  " : "FAIL"} ${what} ${extra}`);
+};
+export const checkErrors = (page) =>
+  check("no errors on the page", page.errors.length === 0, page.errors.slice(0, 10).join(" | "));
+
+/** How it went, and out: exits 1 when a check failed. */
+export function end() {
+  console.log(wrong ? `${wrong} wrong` : "all well");
+  process.exit(wrong ? 1 : 0);
+}
+
 export const graphicsKey = (choice, overrides = {}) =>
   JSON.stringify({ v: 1, choice, overrides, meter: true, detected: null });
 
@@ -150,11 +175,11 @@ export const room = (page) => page.evaluate(() => window.__tm.world.room);
 
 /**
  * Walks to tile (x, y) and waits until the player stands there. Clicking the canvas depends on the renderer,
- * so this asks the game to walk, as a click would.
+ * so this asks the game to walk, as a click would. Returns whether the player got there, and says so when not.
  */
 export async function walkTile(page, x, y, ms = 20_000) {
   await page.evaluate(([x, y]) => window.__tm.walkTo(x, y), [x, y]);
-  await page
+  const arrived = await page
     .waitForFunction(
       ([x, y]) => {
         const me = window.__tm.self();
@@ -163,7 +188,12 @@ export async function walkTile(page, x, y, ms = 20_000) {
       [x, y],
       { timeout: ms },
     )
-    .catch(() => {});
+    .then(
+      () => true,
+      () => false,
+    );
+  if (!arrived) console.log(`never arrived at ${x},${y} in ${await room(page)}`);
+  return arrived;
 }
 
 /** Every portal tile of the current room: [{ ch, x, y }]. */
