@@ -1,4 +1,5 @@
 import { PRESTIGE_TRACKS } from "@tokenmaxxing/core/prestige.ts";
+import { escapeHtml } from "hanzio";
 import { EMBLEM_SIZE, emblemPalette, emblemRows } from "../../art/prestige-emblem.ts";
 
 /**
@@ -6,8 +7,6 @@ import { EMBLEM_SIZE, emblemPalette, emblemRows } from "../../art/prestige-emble
  * by `nameTag`): the crest as an inline SVG data URL (no canvas, so it works in tests and as a plain `<img>`), the title in
  * the track's colour and the run level in the same `.lv` voice as the name's own level. All style is inline.
  */
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** The crest as an SVG of one rect per pixel, as a `data:` URL. */
 export function emblemDataUrl(rank: number): string {
@@ -34,6 +33,6 @@ export function prestigeLabelHtml(rank: number, level?: number): string {
     `padding:0 6px 0 2px;border-radius:5px;background:rgba(18,20,28,.88);border:1.5px solid ${main};` +
     `box-shadow:0 0 6px -1px ${glow};font-size:10px;font-weight:700;color:${glow}">` +
     `<img src="${emblemDataUrl(rank)}" width="14" height="14" alt="" style="image-rendering:pixelated">` +
-    `${esc(t.name)} ${esc(t.roman)}${lv}</span>`
+    `${escapeHtml(t.name)} ${escapeHtml(t.roman)}${lv}</span>`
   );
 }

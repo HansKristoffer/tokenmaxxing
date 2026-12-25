@@ -12,6 +12,7 @@ import { LOOT_FIRST } from "@tokenmaxxing/core/loot.ts";
 import { LEGENDARY_LEVEL } from "@tokenmaxxing/core/milestones.ts";
 import { RARITIES, RARITY_COLOR, type Rarity, rarityOf, TIER_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { ITEMS, type Item } from "@tokenmaxxing/core/shop.ts";
+import { escapeHtml } from "hanzio";
 import * as THREE from "three";
 import { LOOT_OUTFITS } from "../../art/loot.ts";
 import { coloursOf } from "../../art/merch.ts";
@@ -90,8 +91,6 @@ export interface Look2D {
 export interface LookOptions {
   /** Their level: 50 lights the golden aura. */
   level?: number;
-  /** A company's merch colours (`merchColours` in `art/merch.ts`); without it the world's companies, else a pair by id. */
-  company?: MerchLook;
 }
 
 type Slot = "hat" | "glasses" | "outfit" | "held" | "back" | "aura";
@@ -122,8 +121,6 @@ export const FREE_OUTFIT_NAMES = [
   "Pink tee",
   "White tee",
 ];
-export const outfitName = (i: number): string =>
-  FREE_OUTFIT_NAMES[i] ?? itemAt("outfit", i)?.name ?? `Outfit ${i}`;
 
 /** The outfits whose 3D colours are not the 2D ones (`paletteOf` in `art/characters.ts`): [main, dark, trousers]. */
 const OWN_OUTFIT_COLOURS: Record<number, [string, string, string]> = {
@@ -170,11 +167,10 @@ export function merchFor(companyId: number): MerchLook {
   return { main, shade, accent, initials, design: design?.rows ?? null };
 }
 
-/** What a 2D look is wearing, by name, for galleries and tooltips. */
+/** What a 2D look is wearing. */
 export interface Worn {
   hat?: Item;
   glasses?: Item;
-  outfit: string;
   held?: Item;
   back?: Item;
   aura?: Item;
@@ -185,7 +181,6 @@ export interface Worn {
 export function wornBy(look: Look2D): Worn {
   const bits = look.merch ? (look.merchWorn ?? 0) : 0;
   const worn: Worn = {
-    outfit: outfitName(look.outfit),
     merch: { top: (bits & 3) > 0, hoodie: (bits & 2) > 0, cap: (bits & 4) > 0, mug: (bits & 8) > 0 },
     rarity: "common",
   };
@@ -221,7 +216,7 @@ class Dress implements Gear {
     const l = this.look2d;
     const worn = wornBy(l);
     const tick = (fn: Tick) => this.ticks.push(fn);
-    const merch = l.merch ? (this.opts.company ?? merchFor(l.merch)) : undefined;
+    const merch = l.merch ? merchFor(l.merch) : undefined;
     const ctx: Ctx = { hair: this.hair, tick: (fn) => tick((t) => fn(t)) };
     const fit = VOXEL_FIT;
 
@@ -392,7 +387,7 @@ function mug(h: Model, m: MerchLook): void {
 export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
   const { outfit, pants } = outfitColours(look.outfit);
   const bits = look.merch ? (look.merchWorn ?? 0) : 0;
-  const company = look.merch ? (opts.company ?? merchFor(look.merch)) : undefined;
+  const company = look.merch ? merchFor(look.merch) : undefined;
   const wearsTop = !!company && (bits & 3) > 0;
   const colours: [string, string] = company && wearsTop ? [company.main, company.shade] : outfit;
   const hat = look.hat ?? 0;
@@ -427,7 +422,7 @@ export const avatarFor = (look: Look2D, opts?: LookOptions): Avatar => new Avata
 const SEATED_TAG_LIFT: Record<string, number> = { sleep: 0.55, sit: 0.97, type: 0.97 };
 
 /** How far over a character's head a name tag should float, in world units: higher over a halo. */
-export const tagLift = (level = 0, pose = "stand"): number =>
+export const tagLift = (level: number, pose: string): number =>
   (SEATED_TAG_LIFT[pose] ?? 1.35) + (level >= LEGENDARY_LEVEL ? 0.14 : 0);
 
 export interface BadgeChip {
@@ -471,12 +466,12 @@ function ensureStyle(): void {
 
 /**
  * The stack over a character: name and level (outlined in the colour of their rarest item), a company
- * tag, then a row of badge and trophy chips. Add it to the `#labels` layer like any label.
+ * tag, then a row of badge and trophy chips.
  */
 export function nameTag(o: TagOptions): HTMLDivElement {
   ensureStyle();
   const el = document.createElement("div");
-  el.className = "label gear-tag";
+  el.className = "gear-tag";
   const name = document.createElement("div");
   name.className = `name${o.online === false ? " off" : ""}`;
   if (o.rarity) name.style.setProperty("--rar", RARITY_COLOR[o.rarity]);
@@ -521,6 +516,3 @@ export function nameTag(o: TagOptions): HTMLDivElement {
   }
   return el;
 }
-
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);

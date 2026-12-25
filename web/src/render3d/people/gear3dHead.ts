@@ -1399,6 +1399,22 @@ function starLens(m: Model, frame: string, lens: string, tag: string): void {
   bridge(m, frame);
 }
 
+/** Paper 3D glasses: a white frame, a lens of each colour, and what `mark` adds to each. */
+function redBlue(m: Model, left: string, right: string, mark?: (e: Model, right: boolean) => void): void {
+  for (const s of [-1, 1] as const) {
+    const e = eyeAt(m, s);
+    e.box([0.135, 0.085, 0.016], "#fbf7ef", [0, -0.043, 0.005], 0.008);
+    e.box([0.11, 0.06, 0.02], see(s < 0 ? left : right, 0.75), [0, -0.031, 0.014], 0.006);
+    mark?.(e, s > 0);
+  }
+  bridge(m, "#fbf7ef");
+}
+
+/** Slides glasses `drop` down onto the nose, slowly, over `time` of a `cycle` that starts over, `speed` to the second. */
+function slideDown(g: Model, c: Ctx, drop: number, speed: number, cycle: number, time: number): void {
+  c.tick((t) => (g.position.y = drop - Math.min(1, ((t * speed) % cycle) / time) * drop));
+}
+
 function pixelShades(m: Model): void {
   for (const s of [-1, 1] as const) {
     const e = eyeAt(m, s);
@@ -1437,13 +1453,7 @@ addGear({
   },
   // 3D glasses
   "glasses.5": (m) => {
-    const cols = ["#e0302e", "#3f89e2"];
-    ([-1, 1] as const).forEach((s, i) => {
-      const e = eyeAt(m, s);
-      e.box([0.135, 0.085, 0.016], "#fbf7ef", [0, -0.043, 0.005], 0.008);
-      e.box([0.11, 0.06, 0.02], see(cols[i]!, 0.75), [0, -0.031, 0.014], 0.006);
-    });
-    bridge(m, "#fbf7ef");
+    redBlue(m, "#e0302e", "#3f89e2");
   },
   // Hygge moustache
   "glasses.6": (m, c) => {
@@ -1550,8 +1560,7 @@ addGear({
   "glasses.15": (m, c) => {
     const g = m.part([0, 0, 0]);
     pixelShades(g);
-    // They slide down onto the nose, slowly, and the cycle starts over.
-    c.tick((t) => (g.position.y = 0.06 - Math.min(1, ((t * 0.5) % 4) / 1.2) * 0.06));
+    slideDown(g, c, 0.06, 0.5, 4, 1.2);
   },
   // Context window glasses
   "glasses.16": (m) => {
@@ -1687,26 +1696,21 @@ addGear({
   "glasses.101": (m) => monocle(m, "#f5c842", "#c9971f", true),
   // 3D diff specs
   "glasses.102": (m) => {
-    const cols = ["#e8584f", "#58d3e8"];
-    ([-1, 1] as const).forEach((s, i) => {
-      const e = eyeAt(m, s);
-      e.box([0.135, 0.085, 0.016], "#fbf7ef", [0, -0.043, 0.005], 0.008);
-      e.box([0.11, 0.06, 0.02], see(cols[i]!, 0.75), [0, -0.031, 0.014], 0.006);
+    redBlue(m, "#e8584f", "#58d3e8", (e, right) =>
       sign(
         e,
         0.05,
         0.05,
-        (g, w, h) => letters(g, i ? "+" : "-", w / 2, h / 2, h * 1.1, "#fbf7ef"),
+        (g, w, h) => letters(g, right ? "+" : "-", w / 2, h / 2, h * 1.1, "#fbf7ef"),
         [0, -0.031, 0.026],
-      );
-    });
-    bridge(m, "#fbf7ef");
+      ),
+    );
   },
   // Deal-with-it pixels
   "glasses.103": (m, c) => {
     const g = m.part([0, 0, 0]);
     pixelShades(g);
-    c.tick((t) => (g.position.y = 0.05 - Math.min(1, ((t * 0.4) % 5) / 1.5) * 0.05));
+    slideDown(g, c, 0.05, 0.4, 5, 1.5);
   },
   // Five-star shades
   "glasses.104": (m) => starLens(m, "#14121a", "#f5c842", "five"),

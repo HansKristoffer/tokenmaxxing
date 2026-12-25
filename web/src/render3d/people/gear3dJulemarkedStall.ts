@@ -10,16 +10,9 @@ import type { Model } from "../kit/kit.ts";
 import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { EYE_Y, eyeAt, lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
+import { CREAM, CREAM_DARK, GOLD, PEBER, RED, RED_DARK, WHITE, WOOD } from "./julemarked-colours.ts";
 import { U, Vx, vpart } from "./voxgear.ts";
 
-const RED = "#b8302c";
-const RED_DARK = "#8f2421";
-const CREAM = "#f4ecd8";
-const CREAM_DARK = "#d9cdb0";
-const WHITE = "#ffffff";
-const GOLD = "#f2c14e";
-const WOOD = "#a06a3c";
-const PEBER = "#6b3f22";
 const KNIT_DARK = "#486577";
 const CAMEL = "#a8794a";
 const CAMEL_DARK = "#86603a";

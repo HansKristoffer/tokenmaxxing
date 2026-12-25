@@ -4,7 +4,7 @@
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
-import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, rippleRows, roll } from "./gear3dBody.ts";
 import { lit } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -190,14 +190,7 @@ const BACKS: GearTable = {
       at = next;
     }
     tick((t, walking) => {
-      steps.forEach((s, i) => {
-        // Walking, each row lags the one above it, so the cape ripples down its length.
-        const stride = Math.abs(Math.sin(t * 11)) * 0.09 * (i ? 0.7 : 1.3);
-        const ripple = Math.sin(t * 11 - i * 0.8) * 0.05 * i;
-        s.rotation.x = walking
-          ? 0.1 + stride + ripple
-          : 0.03 + (Math.sin(t * 1.6 - i * 0.6) + 1) * 0.016 * (i + 1);
-      });
+      rippleRows(steps, t, walking);
       const k = walking ? 1 : 0.35 + 0.25 * Math.sin(t * 2);
       runeMat.color.lerpColors(dim, bright, k);
       stone.scale.setScalar(0.85 + (0.5 + 0.5 * Math.sin(t * 2.4)) * 0.3);

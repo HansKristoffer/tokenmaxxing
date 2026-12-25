@@ -132,12 +132,13 @@ const IVORY = "#f5e6b8";
 
 type V3 = [number, number, number];
 type Edge = [number, number];
-interface Solid {
+/** A wireframe solid: its corners, and its edges as pairs of them. The 3D aura draws the same three. */
+export interface Solid {
   v: V3[];
   e: Edge[];
 }
 
-const CUBE: Solid = {
+export const CUBE: Solid = {
   v: [
     [-1, -1, -1],
     [1, -1, -1],
@@ -163,7 +164,7 @@ const CUBE: Solid = {
     [3, 7],
   ],
 };
-const OCTA: Solid = {
+export const OCTA: Solid = {
   v: [
     [1.3, 0, 0],
     [-1.3, 0, 0],
@@ -187,7 +188,7 @@ const OCTA: Solid = {
     [5, 2],
   ],
 };
-const TETRA: Solid = {
+export const TETRA: Solid = {
   v: [
     [1.2, 1.2, 1.2],
     [1.2, -1.2, -1.2],

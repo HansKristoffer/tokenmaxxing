@@ -6,21 +6,13 @@
  */
 import { JULEMARKED_BASE } from "@tokenmaxxing/core/case-julemarked.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { cached, place, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { CREAM, CREAM_DARK, GOLD, GREEN, RED, RED_DARK, WHITE, WOOD } from "./julemarked-colours.ts";
+import { cached, mergeParts, place, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
-const RED = "#b8302c";
-const RED_DARK = "#8f2421";
-const CREAM = "#f4ecd8";
-const CREAM_DARK = "#d9cdb0";
-const GREEN = "#2f5d3a";
-const GOLD = "#f2c14e";
-const WOOD = "#a06a3c";
 const WOOD_DARK = "#7a4e2a";
-const WHITE = "#ffffff";
 const BLACK = "#2a2226";
 const BROWN = "#6b4a2e";
 
@@ -426,9 +418,7 @@ function pixels(
   });
   for (const [color, list] of by) {
     const g = cached(`pixels${cell},${depth}:${list.join(";")}`, () =>
-      mergeGeometries(
-        list.map(([x, y]) => new THREE.BoxGeometry(cell, cell, depth).translate(x, y, 0).toNonIndexed()),
-      )!,
+      mergeParts(list.map(([x, y]) => new THREE.BoxGeometry(cell, cell, depth).translate(x, y, 0))),
     );
     place(parent, g, color);
   }

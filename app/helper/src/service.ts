@@ -1,7 +1,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { typedSwitch } from "hanzio";
+import { escapeHtml, typedSwitch } from "hanzio";
 
 /**
  * Keeps `tokenmaxxing run` going on a linked computer: a LaunchAgent on macOS, a systemd user unit on
@@ -54,13 +54,10 @@ const launchAgentPath = () => join(homedir(), "Library", "LaunchAgents", `${LABE
 
 const macLogPath = () => join(homedir(), "Library", "Logs", "Tokenmaxxing", "cli.log");
 
-const xml = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-
 export function launchAgent(program: string[], env: Record<string, string>, logPath: string): string {
-  const strings = (xs: string[]) => xs.map((x) => `    <string>${xml(x)}</string>`).join("\n");
+  const strings = (xs: string[]) => xs.map((x) => `    <string>${escapeHtml(x)}</string>`).join("\n");
   const vars = Object.entries(env)
-    .map(([k, v]) => `    <key>${xml(k)}</key>\n    <string>${xml(v)}</string>`)
+    .map(([k, v]) => `    <key>${escapeHtml(k)}</key>\n    <string>${escapeHtml(v)}</string>`)
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -88,9 +85,9 @@ ${vars}
   <key>ProcessType</key>
   <string>Background</string>
   <key>StandardOutPath</key>
-  <string>${xml(logPath)}</string>
+  <string>${escapeHtml(logPath)}</string>
   <key>StandardErrorPath</key>
-  <string>${xml(logPath)}</string>
+  <string>${escapeHtml(logPath)}</string>
 </dict>
 </plist>
 `;

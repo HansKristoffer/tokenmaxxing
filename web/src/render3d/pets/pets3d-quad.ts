@@ -48,8 +48,6 @@ interface TailSpec {
   r0: number;
   r1: number;
   pow?: number;
-  /** Where it joins, as a height fraction of the body. */
-  at?: number;
   /** Fuzz on the tail. */
   fluff?: number;
   /** Colour override by t along the tail. */
@@ -79,7 +77,6 @@ export interface QSpec {
   /** The nose: width in cells and its colour; whether it sticks out past the snout. */
   nose: string;
   noseW?: number;
-  noseH?: number;
   /** Eyes: spread from the middle, height on the head, colour rows, wide and tall. */
   eyeGap: number;
   eyeY: number;
@@ -90,7 +87,6 @@ export interface QSpec {
   /** Fuzz (0 to 1) on the body, legs and head. */
   fluff?: { body?: number; leg?: number; head?: number; seed?: number };
   tongue?: string;
-  pawH?: number;
   /** Own touches: gets the grids to paint more into. */
   extra?: (c: Extras) => void;
   /** A custom head instead of the usual skull and snout (the pumpkin). */
@@ -189,7 +185,7 @@ export function buildQuad(
   special?: Extras["lit"],
 ): { rig: Rig; body: Model; fore: Model } {
   const [ovB, ovF] = s.ov ?? [3, 3];
-  const pawH = s.pawH ?? Math.min(2, Math.max(1, Math.floor(s.lh / 3)));
+  const pawH = Math.min(2, Math.max(1, Math.floor(s.lh / 3)));
   const body = new Model();
   const fore = new Model();
   const bg = new Grid();
@@ -260,9 +256,8 @@ export function buildQuad(
   if (s.sn && !s.pumpkin) {
     const ty = Math.round(scy - s.hh / 2 + s.sn.h + 0.4 + (s.sn.up ?? 0)) - 1;
     const nw = s.noseW ?? Math.max(1, Math.round(s.sn.w / 2));
-    for (let x = -Math.floor((nw - 1) / 2); x <= Math.ceil((nw - 1) / 2); x++) {
-      for (let y = ty - (s.noseH ?? 1) + 1; y <= ty; y++) hg.set(x, y, snoutFront + 1, s.nose);
-    }
+    for (let x = -Math.floor((nw - 1) / 2); x <= Math.ceil((nw - 1) / 2); x++)
+      hg.set(x, ty, snoutFront + 1, s.nose);
     if (s.tongue) {
       const by = Math.round(scy - s.hh / 2 + 0.4 + (s.sn.up ?? 0));
       hg.set(0, by - 1, snoutFront - 1, s.tongue);
@@ -411,7 +406,7 @@ export function buildQuad(
     const m = bake(grid, { seed: 9 });
     const pivot = new THREE.Group();
     pivot.add(m);
-    pivot.position.set(0, U(cy + ry * ((t.at ?? 0.55) * 2 - 1)), U(-ovB + 1.5));
+    pivot.position.set(0, U(cy + ry * 0.1), U(-ovB + 1.5));
     body.add(pivot);
     tails.push(pivot);
   }

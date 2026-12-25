@@ -7,7 +7,7 @@
 import { CASE_BASE } from "@tokenmaxxing/core/case.ts";
 import type * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
-import { type BodyCtx, grid, hood, marks, px, roll, sleeveStripes, tails } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, hood, marks, px, roll, sleeveStripes, tails } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -43,13 +43,6 @@ function lantern(
   v.b(-w * 0.35, top - 0.5 - h, -w * 0.35, w * 0.7, 0.4, w * 0.7, INK);
   v.b(-0.1, top - 1.7 - h, -0.1, 0.2, 1.3, 0.2, GOLD);
   return pivot;
-}
-
-/** Hangs `l` swinging; walking swings it harder. */
-function swing(c: { tick: BodyCtx["tick"] }, l: VoxModel, phase = 0, axis: "x" | "z" = "z"): void {
-  c.tick((t, walking) => {
-    l.rotation[axis] = Math.sin(t * (walking ? 7 : 2) + phase) * (walking ? 0.2 : 0.07);
-  });
 }
 
 /** A wide cuff at each wrist: a coloured sleeve end with a trim band across it. */
@@ -159,10 +152,9 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     roll(c, "#39421f", 1.3, 0.35, 0);
     const v = grid(c);
     for (const s of [-1, 1]) v.b(s > 0 ? 1.0 : -3.2, 1.4, 2.0, 2.2, 1.6, 0.45, "#4d5a2a");
+    armBand(c, "#39421f", -6.4, 1.2);
     c.arms.forEach((arm, i) => {
-      const a = new Vx(vpart(arm));
-      a.b(-1.22, -6.4, -1.22, 2.44, 1.2, 2.44, "#39421f");
-      a.b(i ? 0.95 : -1.3, -3.7, -0.5, 0.35, 2.4, 1, "#f08a3c");
+      new Vx(vpart(arm)).b(i ? 0.95 : -1.3, -3.7, -0.5, 0.35, 2.4, 1, "#f08a3c");
     });
   },
   // Techwear coat: long and black with a funnel hood, neon cyan zip and buckles, a reflective stripe on the back.
@@ -249,7 +241,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     roll(c, GOLD, 1, 0.35);
     roll(c, GOLD, 1, 0.35, 0);
     sleeveStripes(c, "#2a6a78");
-    for (const arm of c.arms) new Vx(vpart(arm)).b(-1.22, -6.4, -1.22, 2.44, 1, 2.44, GOLD);
+    armBand(c, GOLD, -6.4, 1);
   },
   // Festival parade: a red happi with a gold sash and a fan crest, and a carrying pole with lanterns that swing and glow.
   5: (c) => {
@@ -538,7 +530,10 @@ const BACKS: GearTable = {
       v.b(x, -0.6, 3.9, 0.8, 0.6, 0.55, RED);
     }
     const l = lantern(b, [0, -1.4, -4.3], 4.8, "#ff6a3c", "#8a1f18");
-    swing({ tick }, l, 0, "x");
+    // Walking swings it harder.
+    tick((t, walking) => {
+      l.rotation.x = Math.sin(t * (walking ? 7 : 2)) * (walking ? 0.2 : 0.07);
+    });
   },
   // Neon rain: a small storm cloud hovering over the head, flashing, with bright pink and cyan streaks falling in a
   // column round the head that fade out before the shoulders.

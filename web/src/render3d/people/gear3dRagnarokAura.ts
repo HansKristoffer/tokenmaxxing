@@ -9,10 +9,9 @@
  * them, and none of Sowilo, Othala, Tyr or Algiz is among them. The aurora is Norse-pop, nothing Sámi.
  */
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { cube, flatMaterials, smooth } from "./voxgear.ts";
+import { cube, flatMaterials, mergeParts, smooth } from "./voxgear.ts";
 
 const basic = flatMaterials();
 
@@ -26,15 +25,12 @@ function band(r: number, sweep: number, size: number): THREE.BufferGeometry {
     const k = i / (n - 1);
     const a = -sweep / 2 + k * sweep;
     const s = size * (0.35 + 0.65 * Math.sin(k * Math.PI) ** 0.6);
-    const g = new THREE.BoxGeometry((sweep * r) / n + 0.012, s, s * 1.15).toNonIndexed();
+    const g = new THREE.BoxGeometry((sweep * r) / n + 0.012, s, s * 1.15);
     g.rotateY(-a);
     g.translate(Math.sin(a) * r, 0, Math.cos(a) * r);
     parts.push(g);
   }
-  // Every part is a non-indexed box, so their attributes match and the merge cannot come back null.
-  const out = mergeGeometries(parts)!;
-  for (const p of parts) p.dispose();
-  return out;
+  return mergeParts(parts);
 }
 
 // Bifröst: a rainbow ribbon of six bands curls round the shoulders on a tilt, turning slowly, with embers lifting off it.

@@ -11,17 +11,10 @@ import * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";
 import { EYE_Y, eyeAt, lit, see, sign } from "./gear3dHead.ts";
 import { addGear, type GearTable } from "./gearModels.ts";
+import { CREAM, CREAM_DARK, GOLD, GREEN, PEBER, RED, RED_DARK, WHITE } from "./julemarked-colours.ts";
 import { ring, roundAt } from "./voxgear.ts";
 
-const RED = "#b8302c";
-const RED_DARK = "#8f2421";
-const CREAM = "#f4ecd8";
-const CREAM_DARK = "#d9cdb0";
-const GREEN = "#2f5d3a";
 const GREEN_LIGHT = "#44794e";
-const GOLD = "#f2c14e";
-const PEBER = "#6b3f22";
-const WHITE = "#ffffff";
 
 type Ticker = { tick(fn: (t: number) => void): void };
 
@@ -370,12 +363,11 @@ function puffs(
   n: number,
   size: number,
   rise: number,
-  color = WHITE,
   a = 0.55,
 ): void {
   const list = Array.from({ length: n }, (_, i) => {
     // `see(..., true)` builds a MeshBasicMaterial, so the cast to set its opacity is safe.
-    const mat = see(color, a, true);
+    const mat = see(WHITE, a, true);
     return {
       mat: mat as THREE.MeshBasicMaterial,
       mesh: bx(g, at[0], at[1], at[2], size, size, size, mat),
@@ -512,7 +504,7 @@ const HELD: GearTable = {
     bx(g, 0.0, 0.03, 0.1, 0.05, 0.03, 0.04, "#d8283a");
     bx(g, 0.0, 0.048, 0.1, 0.034, 0.012, 0.026, "#f5555f");
     const gl = bx(g, -0.01, 0.052, 0.112, 0.01, 0.008, 0.01, lit(WHITE));
-    puffs(g, tick, [0.0, 0.11, 0.0], 3, 0.026, 0.14, WHITE, 0.5);
+    puffs(g, tick, [0.0, 0.11, 0.0], 3, 0.026, 0.14, 0.5);
     tick((t) => gl.scale.setScalar(Math.max(0.1, Math.sin(t * 2.6) ** 3 * 1.4)));
   },
   // A red tin with a heart band, its lid ajar, pepper nuts spilling out and rolling down its front.

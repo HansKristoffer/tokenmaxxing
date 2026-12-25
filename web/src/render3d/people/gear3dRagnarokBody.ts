@@ -7,7 +7,7 @@
 import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
 import type * as THREE from "three";
 import { type Model, seeded } from "../kit/kit.ts";
-import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, rippleRows, roll } from "./gear3dBody.ts";
 import { lit, sign, star } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { shaped, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -543,16 +543,7 @@ function furCape(b: VoxModel, tick: BodyCtx["tick"]): void {
     steps.push(at);
     at = next;
   }
-  tick((t, walking) => {
-    steps.forEach((s, i) => {
-      // The top row swings wider than the rows under it, and each row lags the one above.
-      const swing = i ? 0.7 : 1.3;
-      const walkSwing =
-        0.1 + Math.abs(Math.sin(t * 11)) * 0.09 * swing + Math.sin(t * 11 - i * 0.8) * 0.05 * i;
-      const idleSway = 0.03 + (Math.sin(t * 1.6 - i * 0.6) + 1) * 0.016 * (i + 1);
-      s.rotation.x = walking ? walkSwing : idleSway;
-    });
-  });
+  tick((t, walking) => rippleRows(steps, t, walking));
 }
 
 // biome-ignore format: a catalogue reads best one to a line

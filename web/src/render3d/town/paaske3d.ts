@@ -420,9 +420,8 @@ export class Paaske3d extends Seasonal<Built> {
     // The still props: placed in world space under one holder at the origin and merged together, like the flowers.
     const props = new Model();
     group.add(props);
-    const still = (model: Model, x: number, z: number, turn = 0) => {
+    const still = (model: Model, x: number, z: number) => {
       model.position.set(x, 0, z);
-      model.rotation.y = turn;
       props.add(model);
     };
     const [tx, tz] = toWorld(EASTER_TREE.x, EASTER_TREE.y);

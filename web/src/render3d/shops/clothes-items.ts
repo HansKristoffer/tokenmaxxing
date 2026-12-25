@@ -127,12 +127,9 @@ function bust(m: Model): Model {
   return m.part([0, HEAD_Y, 0]);
 }
 
-/** The colours and the ticker the avatar builders expect, for a display head or a mannequin. */
+/** The hair colour and the ticker the avatar builders expect, for a display head. */
 const previewContext = (m: Model) => ({
-  skin: MANNEQUIN.skin,
   hair: MANNEQUIN.hair,
-  outfit: ["#8aa0c8", "#6b82ad"] as [string, string],
-  pants: "#3d4a6b",
   tick: (fn: (t: number) => void) => alive(m, fn),
 });
 
@@ -248,8 +245,8 @@ export function mannequin(look: Look2D, opts?: LookOptions): Avatar {
 
 const BASE: Look2D = { style: 0, skin: 0, hair: 1, outfit: 1 };
 
-function outfitPreview(index: number, back?: number): Model {
-  return mannequin({ ...BASE, outfit: index, ...(back ? { back } : {}) }).root;
+function outfitPreview(index: number): Model {
+  return mannequin({ ...BASE, outfit: index }).root;
 }
 
 export const MERCH_COMPANIES = [

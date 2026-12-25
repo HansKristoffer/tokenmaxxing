@@ -5,7 +5,7 @@
  * The mood is daylight: teak, batik indigo and cream, saffron, hibiscus red and leaf green, nothing that glows.
  */
 import { NUSANTARA_BASE } from "@tokenmaxxing/core/case-nusantara.ts";
-import { type BodyCtx, grid, marks, px, roll, sleeveStripes } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, roll, sleeveStripes } from "./gear3dBody.ts";
 import { see, sign } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { pixelPatch, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -77,19 +77,14 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     roll(c, "#4d2f1a", 0.9, 0.3);
     const v = grid(c);
     v.b(-0.6, 6, 2.3, 1.2, 1.7, 0.3, "#4d2f1a");
-    for (const arm of c.arms) new Vx(vpart(arm)).b(-1.22, -3.1, -1.22, 2.44, 0.7, 2.44, "#4d2f1a");
+    armBand(c, "#4d2f1a", -3.1, 0.7);
   },
   // Deckhand stripes: a navy and cream striped tee, the cuffs rolled, a rope belt with a knot and two ends.
   1: (c) => {
-    marks(
-      c,
-      (g, w) => {
-        for (let y = 2; y < 42; y += 8) px(g, CREAM, 0, y, w, 4);
-      },
-      (g, w) => {
-        for (let y = 2; y < 42; y += 8) px(g, CREAM, 0, y, w, 4);
-      },
-    );
+    const stripes = (g: CanvasRenderingContext2D, w: number) => {
+      for (let y = 2; y < 42; y += 8) px(g, CREAM, 0, y, w, 4);
+    };
+    marks(c, stripes, stripes);
     roll(c, CREAM, 0.8, 0.3);
     c.arms.forEach((arm) => {
       const v = new Vx(vpart(arm));
@@ -443,8 +438,8 @@ function picture(
   height: number,
   draw: (g: CanvasRenderingContext2D, cw: number, ch: number) => void,
   at: [number, number, number],
-  cell = 0.015,
-  depth = 0.014,
+  cell: number,
+  depth: number,
   scale = 4,
 ) {
   return pixelPatch(b, {

@@ -9,6 +9,7 @@
  */
 
 import { pieceOf } from "@tokenmaxxing/core/office.ts";
+import type { MerchKind } from "@tokenmaxxing/core/shop.ts";
 import * as THREE from "three";
 import type { MerchCompany } from "../art/merch.ts";
 import { graphics } from "../settings/graphics.ts";
@@ -25,7 +26,7 @@ import { IconQueue, LruCache } from "./icon-queue.ts";
 import { blockify } from "./kit/blocky.ts";
 import { setSmoothBands, withTicks } from "./kit/kit.ts";
 import { avatarFor, type Look2D } from "./people/gear3d.ts";
-import { type MerchKind, merchProp } from "./people/merch3d.ts";
+import { merchProp } from "./people/merch3d.ts";
 import { view } from "./perf/freeze.ts";
 import { MAX_PIXEL_RATIO } from "./perf/tiers.ts";
 import { petFrom2D } from "./pets/pets3d.ts";

@@ -4,11 +4,10 @@
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { type BodyCtx, grid, marks, px, roll, tails } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { place, U, Vx, vpart } from "./voxgear.ts";
+import { mergeParts, place, U, Vx, vpart } from "./voxgear.ts";
 
 const IVORY = "#f5e6b8";
 const IVORY_DARK = "#cdb98a";
@@ -223,10 +222,8 @@ function wing(side: 1 | -1): Wing {
       new THREE.BoxGeometry(size * U, size * U, depth * U).translate(x * side * U, y * U, z * U),
     );
   const merge = (parts: THREE.BufferGeometry[]) => {
-    // Every part is a non-indexed box, so their attributes match and the merge cannot come back null.
-    const g = mergeGeometries(parts.map((p) => p.toNonIndexed()))!;
+    const g = mergeParts(parts);
     g.userData.shared = true;
-    for (const p of parts) p.dispose();
     return g;
   };
   // The membrane: a flat fan from the root out to each spar's tip, a hair behind the lattice.

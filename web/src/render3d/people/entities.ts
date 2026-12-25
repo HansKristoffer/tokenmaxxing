@@ -16,7 +16,7 @@ import { BURST_MS } from "../../game/emoji.ts";
 import { STOOL_Y, seatPose } from "../../game/gamefx.ts";
 import { LABEL_FAR } from "../../game/near.ts";
 import { followPet, prunePets, reactionOf } from "../../game/pets.ts";
-import { type Lap, racing } from "../../game/race.ts";
+import { racing } from "../../game/race.ts";
 import { RAID_SEAT_Y } from "../../game/raidfx.ts";
 import { raidPet, seatedAt } from "../../game/raidseat.ts";
 import { weatherNow } from "../../game/sky.ts";
@@ -91,8 +91,6 @@ interface Rig {
   aura: Aura | null;
   /** Officer 429 only: his light bar and notepad, and what his lines say he is doing. */
   cop: { gear: CopGear; watch: CopWatch } | null;
-  /** Where a Sprint Race has them (laps of the square) this frame, when it has. */
-  lap: Lap | null;
   pet: {
     model: Pet3D;
     root: THREE.Group;
@@ -100,7 +98,6 @@ interface Rig {
     x: number;
     z: number;
     yaw: number;
-    moving: boolean;
     placed: boolean;
   } | null;
   // Labels
@@ -186,12 +183,12 @@ export class Entities {
   private readonly tagged: Rig[] = [];
   /** Everyone drawn this frame: the room's people, and those popping out of it. */
   private readonly list: GameAvatar[] = [];
-  /** Emoji bursts on screen this frame, counted against `maxBursts`. */
   /** Who stands on each tile (`tileKey`), lowest id first; `crowded` is the tiles in use this frame. */
   private readonly crowds = new Map<number, number[]>();
   private readonly crowded: number[][] = [];
   /** Who is in an aura battle this frame (`battlers`). */
   private fights: ReadonlySet<number> = NONE;
+  /** Emoji bursts on screen this frame, counted against `maxBursts`. */
   private bursts = 0;
   /** What the cold does to people this frame: outdoors only. */
   private chill: Chill | null = null;
@@ -218,15 +215,6 @@ export class Entities {
   /** What `info` is drawn wearing: their look, or the try-on if it is the local player. */
   private lookOf(info: GameAvatar["info"]): GameAvatar["info"]["look"] {
     return this.fitting && info.id === world.selfId ? { ...info.look, ...this.fitting } : info.look;
-  }
-
-  get size(): number {
-    return this.rigs.size;
-  }
-
-  /** The player ids drawn right now. */
-  ids(): number[] {
-    return [...this.rigs.keys()];
   }
 
   /** Where someone is drawn (world x, z), if they are in the room. */
@@ -307,7 +295,6 @@ export class Entities {
       sneeze: null,
       aura: null,
       cop: a.info.id === COP_ID ? { gear: new CopGear(avatar, root), watch: new CopWatch() } : null,
-      lap: null,
       pet: null,
       stack,
       tag: null,
@@ -488,7 +475,6 @@ export class Entities {
     // Where they are: the 2D game's own step interpolation, eased so corners round off.
     // In a Sprint Race they run laps of the square instead of standing at their table.
     const lap = racing(info.id, now);
-    r.lap = lap;
     // At your own war desk in the raid dungeon (`game/raidseat.ts`) you are drawn on the seat, typing.
     const sit = !lap && info.id === world.selfId ? seatedAt() : null;
     const p = lap ?? (sit ? { x: sit[0], y: sit[1] } : drawPos(a, now));
@@ -516,11 +502,7 @@ export class Entities {
     if (moving) r.walkUntil = now + WALK_HOLD_MS;
     const seatKind = lap ? undefined : world.map.kind(a.x, a.y).seat;
     const onSeat = !lap && (a.state === "sit" || a.state === "working");
-    const placed = poseOf(
-      { state: lap ? "idle" : a.state, dozing: info.dozing && !lap },
-      onSeat ? seatKind : undefined,
-      now < r.walkUntil,
-    );
+    const placed = poseOf(lap ? "idle" : a.state, onSeat ? seatKind : undefined, now < r.walkUntil);
     const lying = placed.lying && !sit;
     // At a game table they sit on a stool, at an arena desk they type.
     const gamePose = a.state === "playing" ? seatPose(gamesOf(info.id)[0], lap !== null) : null;
@@ -677,7 +659,7 @@ export class Entities {
       model.root.scale.setScalar(PET_SCALE);
       root.add(model.root);
       this.group.add(root);
-      r.pet = { model, root, sig, x: r.x, z: r.z, yaw: 0, moving: false, placed: false };
+      r.pet = { model, root, sig, x: r.x, z: r.z, yaw: 0, placed: false };
     }
     const owner = ownerOfOffice(world.room);
     const bed = owner === a.info.id ? world.map.find("Q")[0] : undefined;
@@ -702,7 +684,6 @@ export class Entities {
     }
     const speed = Math.hypot(ddx, ddz) / Math.max(dt / 1000, 0.001);
     const pm = spot.moving && !spot.asleep;
-    pet.moving = pm;
     pet.model.moving = pm;
     if (pm && speed > 0.25) pet.yaw = turnToward(pet.yaw, Math.atan2(ddx, ddz), dt, 90);
     else if (!spot.asleep) pet.yaw = turnToward(pet.yaw, Math.atan2(r.x - pet.x, r.z - pet.z), dt, 220);
@@ -804,7 +785,6 @@ export class Entities {
         badges: pins?.chips.badges,
         trophies: pins?.chips.trophies,
       });
-      r.tag.classList.remove("label");
       r.tagMade = r.tagKey;
       r.tagShown.hide = false;
       r.tagShown.alpha = 1;

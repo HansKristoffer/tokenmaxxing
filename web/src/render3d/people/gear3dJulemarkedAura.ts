@@ -10,11 +10,10 @@
  * Mesh counts stay below ~100 each; the big sheets (wreath, dashed rings, ground glow, wind streaks) are merged to one.
  */
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import type { AuraBuilder } from "./gear3dAura.ts";
 import { addGear } from "./gearModels.ts";
-import { cube, flatMaterials, smooth } from "./voxgear.ts";
+import { cube, flatMaterials, mergeParts, smooth } from "./voxgear.ts";
 
 const basic = flatMaterials();
 
@@ -70,8 +69,7 @@ function vbox(
 }
 
 function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const out = mergeGeometries(parts)!;
-  for (const p of parts) p.dispose();
+  const out = mergeParts(parts);
   out.userData.shared = true;
   return out;
 }
@@ -370,10 +368,8 @@ const adventskrans: AuraBuilder = (m, tick) => {
     cube(flame, [0.044, 0.07, 0.044], basic("#ff8a2a", 0.9, { additive: true }), [0, 0, 0]);
     cube(flame, [0.03, 0.058, 0.03], basic("#ffd36a", 1, { additive: true }), [0, -0.004, 0]);
     cube(flame, [0.016, 0.032, 0.016], basic("#fff6d0"), [0, -0.012, 0]);
-    const halo = cube(flame, [0.15, 0.15, 0.15], basic("#ff9a3c", 0.05, { additive: true }));
-    halo.visible = false;
-    const halo2 = cube(flame, [0.08, 0.08, 0.08], basic("#ffd070", 0.14, { additive: true }));
-    return { g, flame, halo, halo2, a };
+    const halo = cube(flame, [0.08, 0.08, 0.08], basic("#ffd070", 0.14, { additive: true }));
+    return { flame, halo, a };
   });
   const rnd = seeded(802);
   const embers = Array.from({ length: 16 }, (_, i) => ({
@@ -397,7 +393,7 @@ const adventskrans: AuraBuilder = (m, tick) => {
     ring.rotation.y = t * 0.28 + walked * 0.22;
     tilt.position.y = -0.1 + Math.sin(t * 1.2) * 0.02;
     tilt.rotation.z = Math.sin(t * 0.5) * 0.05;
-    candles.forEach(({ flame, halo, halo2 }, i) => {
+    candles.forEach(({ flame, halo }, i) => {
       const f = lit[i]!;
       const flick = 1 + Math.sin(t * 11 + i * 2.3) * 0.12 + Math.sin(t * 17 + i) * 0.08;
       flame.scale.set(
@@ -407,14 +403,9 @@ const adventskrans: AuraBuilder = (m, tick) => {
       );
       flame.rotation.z = Math.sin(t * 7 + i) * 0.12;
       flame.rotation.x = Math.sin(t * 5.3 + i * 2) * 0.1;
-      halo2.visible = f > 0.02;
-      // The halo cubes are inside a scaled flame; undo the squash so they stay cubes.
+      halo.visible = f > 0.02;
+      // The halo is inside a scaled flame; undo the squash so it stays a cube.
       halo.scale.set(
-        0.22 / Math.max(0.2, flame.scale.x),
-        0.22 / Math.max(0.2, flame.scale.y),
-        0.22 / Math.max(0.2, flame.scale.z),
-      );
-      halo2.scale.set(
         0.12 / Math.max(0.2, flame.scale.x),
         0.12 / Math.max(0.2, flame.scale.y),
         0.12 / Math.max(0.2, flame.scale.z),

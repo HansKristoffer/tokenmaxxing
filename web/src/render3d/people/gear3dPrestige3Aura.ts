@@ -4,10 +4,9 @@
  * metre of a 0.95 m person), and registers a tick that moves its parts. Loaded by `gear3dPrestige3.ts`.
  */
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { CUBE, cached, flatMaterials, smooth } from "./voxgear.ts";
+import { CUBE, cached, flatMaterials, mergeParts, smooth } from "./voxgear.ts";
 
 const flat = flatMaterials();
 /** Seen-through glows that never hide what is behind them; `double` shows both faces. */
@@ -19,13 +18,9 @@ function cubeRing(r: number, n: number, size: number): THREE.BufferGeometry {
   return cached(`cubering${r},${n},${size}`, () => {
     const parts = Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2;
-      return new THREE.BoxGeometry(size, size, size)
-        .translate(Math.cos(a) * r, 0, Math.sin(a) * r)
-        .toNonIndexed();
+      return new THREE.BoxGeometry(size, size, size).translate(Math.cos(a) * r, 0, Math.sin(a) * r);
     });
-    const g = mergeGeometries(parts)!;
-    for (const p of parts) p.dispose();
-    return g;
+    return mergeParts(parts);
   });
 }
 /** A thin flat ring of light, of cubes. */

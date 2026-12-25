@@ -13,11 +13,11 @@ import { cube } from "./voxgear.ts";
 export type AuraBuilder = (m: THREE.Object3D, tick: (fn: Tick) => void) => void;
 
 /** A glowing cube with a soft see-through one round it. */
-function glowing(parent: THREE.Object3D, size: number, core: string, halo: string, haloOpacity = 0.3) {
+function glowing(parent: THREE.Object3D, size: number, core: string, halo: string) {
   const g = new THREE.Group();
   parent.add(g);
   cube(g, [size, size, size], lit(core));
-  cube(g, [size * 2.4, size * 2.4, size * 2.4], see(halo, haloOpacity, true));
+  cube(g, [size * 2.4, size * 2.4, size * 2.4], see(halo, 0.32, true));
   return g;
 }
 const BASE = -0.5; // feet, from the middle of the body
@@ -90,7 +90,7 @@ addGear({
   "aura.302": (m, tick) => {
     const rnd = seeded(31);
     const flies = Array.from({ length: 15 }, (_, i) => ({
-      g: glowing(m, 0.04, i % 3 ? "#d8ff5a" : "#ffe45e", i % 3 ? "#9be24a" : "#ffd84a", 0.32),
+      g: glowing(m, 0.04, i % 3 ? "#d8ff5a" : "#ffe45e", i % 3 ? "#9be24a" : "#ffd84a"),
       ax: 0.28 + rnd() * 0.2,
       ay: 0.3 + rnd() * 0.25,
       fx: 0.25 + rnd() * 0.35,
@@ -411,6 +411,3 @@ addGear({
     });
   },
 });
-
-// The Julemarked case's auras (look indices 800 and up) are registered here, not by an import of their own: that file
-// does not import this one back, so there is no cycle.

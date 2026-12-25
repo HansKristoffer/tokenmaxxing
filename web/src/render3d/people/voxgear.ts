@@ -19,15 +19,14 @@ export const U = 0.045;
 export const CUBE = new THREE.BoxGeometry(1, 1, 1);
 CUBE.userData.shared = true;
 
-/** A block of an aura: `CUBE` (or `geo`) scaled to `size`, flagged as already blocky. */
+/** A block of an aura: `CUBE` scaled to `size`, flagged as already blocky. */
 export function cube(
   parent: THREE.Object3D,
   size: [number, number, number],
   mat: THREE.Material,
   at?: [number, number, number],
-  geo: THREE.BufferGeometry = CUBE,
 ): THREE.Mesh {
-  const o = new THREE.Mesh(geo, mat);
+  const o = new THREE.Mesh(CUBE, mat);
   o.scale.set(...size);
   o.userData.noBlock = true;
   if (at) o.position.set(...at);
@@ -92,18 +91,22 @@ export function cached(key: string, make: () => THREE.BufferGeometry): THREE.Buf
 }
 const material = (p: Paint): THREE.Material => (typeof p === "string" ? toon(p) : p);
 
+/** Boxes as one geometry; the parts are disposed. They must all carry the same attributes. */
+export function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  // The attributes match and nothing is indexed, so the merge cannot come back null.
+  const g = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)))!;
+  for (const p of parts) p.dispose();
+  return g;
+}
+
 export type Cube = [number, number, number, number, number, number];
 /** Merged boxes: each is [centre x, y, z, width, height, depth]. */
 export function boxes(list: Cube[]): THREE.BufferGeometry {
-  const parts = list.map(([x, y, z, w, h, d]) =>
-    new THREE.BoxGeometry(Math.max(w, 0.001), Math.max(h, 0.001), Math.max(d, 0.001))
-      .translate(x, y, z)
-      .toNonIndexed(),
+  return mergeParts(
+    list.map(([x, y, z, w, h, d]) =>
+      new THREE.BoxGeometry(Math.max(w, 0.001), Math.max(h, 0.001), Math.max(d, 0.001)).translate(x, y, z),
+    ),
   );
-  // Every part is a non-indexed box, so their attributes match and the merge cannot come back null.
-  const g = mergeGeometries(parts)!;
-  for (const p of parts) p.dispose();
-  return g;
 }
 
 /** Places a mesh in `m`, flagged as already blocky. */
@@ -450,9 +453,7 @@ export function pixelPatch(
       }
     }
   }
-  // The parts are all non-indexed boxes with the same attributes, so the merge cannot come back null.
-  const geo = parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
-  for (const p of parts) p.dispose();
+  const geo = parts.length ? mergeParts(parts) : new THREE.BufferGeometry();
   const mesh = place(m, geo, o.lit ? vertexLit : vertexToon, o.at);
   mesh.castShadow = false;
   return mesh;

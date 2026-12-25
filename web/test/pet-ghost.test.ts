@@ -26,6 +26,6 @@ test("taking a person's rig away takes their pet with it: no ghost pet is left s
   internals.remove(rig);
 
   expect(entities.group.children).toEqual([]);
-  expect(entities.size).toBe(0);
+  expect(internals.rigs.size).toBe(0);
   expect(rig.pet).toBeNull();
 });

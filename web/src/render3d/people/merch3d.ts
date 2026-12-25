@@ -3,6 +3,7 @@
  * pair picked by its id: `merchColours` in web/src/art/merch.ts) with its initials, or the print its people drew.
  * `merchPrintTexture` is the print and `merchProp` the piece on its own (the bag, the shop, the floor).
  */
+import type { MerchKind } from "@tokenmaxxing/core/shop.ts";
 import * as THREE from "three";
 import { type MerchCompany, merchColours } from "../../art/merch.ts";
 import { C } from "../../art/palette.ts";
@@ -18,8 +19,6 @@ function merchPrintTexture(c: MerchCompany): THREE.CanvasTexture {
     else p.text(m.initials, Math.round(4 - (m.initials.length * 4 - 1) / 2), 0, m.accent);
   });
 }
-
-export type MerchKind = "tee" | "hoodie" | "cap" | "mug";
 
 /** A piece of merch on its own, about the size of a small prop, front towards +z. */
 export function merchProp(c: MerchCompany, kind: MerchKind): Model {

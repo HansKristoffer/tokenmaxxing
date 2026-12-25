@@ -24,30 +24,21 @@ export function turnToward(yaw: number, to: number, dtMs: number, tauMs: number)
   return yaw + angleDelta(yaw, to) * (1 - Math.exp(-dtMs / tauMs));
 }
 
-export interface Posing {
-  state: PlayerState;
-  dozing: boolean;
-}
-
-export interface PoseOut {
-  pose: Pose;
-  /** Lying down: in a bed, or on a sleeping bag. */
-  lying: boolean;
-  /** The seat (or bed) they are on, if any. */
-  seat: string | undefined;
-}
-
 /**
  * The pose for someone in the 2D game's states (`render.ts drawAvatar`): `away` and a bed lie down,
  * `working` types at the desk, a seat sits, everyone else stands or walks. `seat` is the legend's seat kind
- * under them and `walking` whether they are between tiles.
+ * under them and `walking` whether they are between tiles. `lying` is down in a bed or on a sleeping bag.
  */
-export function poseOf(p: Posing, seat: string | undefined, walking: boolean): PoseOut {
-  const lying = p.state === "away" || (p.state === "sit" && seat === "bed");
-  if (lying) return { pose: "sleep", lying: true, seat };
-  if (p.state === "working") return { pose: "type", lying: false, seat };
-  if (p.state === "sit") return { pose: "sit", lying: false, seat };
-  return { pose: walking ? "walk" : "stand", lying: false, seat };
+export function poseOf(
+  state: PlayerState,
+  seat: string | undefined,
+  walking: boolean,
+): { pose: Pose; lying: boolean } {
+  const lying = state === "away" || (state === "sit" && seat === "bed");
+  if (lying) return { pose: "sleep", lying: true };
+  if (state === "working") return { pose: "type", lying: false };
+  if (state === "sit") return { pose: "sit", lying: false };
+  return { pose: walking ? "walk" : "stand", lying: false };
 }
 
 /**
