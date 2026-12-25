@@ -104,13 +104,9 @@ body {
   pointer-events: none;
 }
 
-#hud > * {
+/* No weight: a box that says `pointer-events: none` lets a click through to the world. */
+:where(#hud > *) {
   pointer-events: auto;
-}
-
-#hud > .picnic-banner,
-#hud > .green-banner {
-  pointer-events: none;
 }
 
 button,
@@ -4547,7 +4543,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   background: rgba(40, 20, 64, 0.88);
   border: 2px solid var(--accent);
   border-radius: 999px;
-  pointer-events: auto;
   user-select: none;
 }
 
@@ -4567,7 +4562,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   background: var(--festive-toast, var(--panel));
   border: 1px solid var(--accent);
   border-radius: 999px;
-  pointer-events: auto;
 }
 
 /* Your pet: stroke, treat, trick. Over the world, above the hotbar's place, so the pet stays in sight. */
