@@ -161,15 +161,14 @@ export const sounds = {
     yaw: number,
     ghosts: ReadonlyMap<number, Ghost>,
     through: number | null,
-    _now: number,
+    dtMs: number,
   ): void {
     Object.assign(ear, { x: eye.x, z: eye.z, yaw });
     for (const id of strides.keys()) if (!ghosts.has(id)) strides.delete(id);
     for (const g of ghosts.values()) {
       if (g.id === world.selfId && fps.get().mode === "play") continue;
       if (!g.onGround || g.speed < CREEP) continue;
-      // A frame is a sixtieth of a second, near enough for feet.
-      const gone = (strides.get(g.id) ?? 0) + g.speed / 60;
+      const gone = (strides.get(g.id) ?? 0) + (g.speed * dtMs) / 1000;
       strides.set(g.id, gone % STEP_LONG);
       if (gone < STEP_LONG) continue;
       const isMe = g.id === through;

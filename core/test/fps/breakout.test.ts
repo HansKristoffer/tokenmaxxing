@@ -24,6 +24,7 @@ import {
   REEL_MS,
   SLAM_DAMAGE,
   SOFTEN_MOST,
+  shootFoe,
   waysOf,
 } from "../../src/fps/breakout.ts";
 import { BreakoutSim, type FoeTarget, gateOf, type Stepped } from "../../src/fps/breakout-sim.ts";
@@ -394,6 +395,18 @@ describe("a breakout", () => {
 });
 
 describe("what the guns do to it", () => {
+  test("a shot from inside it always hits, and none hits one that is down or gone home", () => {
+    const level = { x: 5, y: 1, z: 5, dx: 1, dy: 0, dz: 0 };
+    const inside = { kind: "boss", x: 5, z: 5 } as const;
+    const ahead = { kind: "boss", x: 9, z: 5 } as const;
+    expect(shootFoe(level, { ...inside, act: "walk" }, 50)).toEqual({ at: 0, head: false });
+    expect(shootFoe(level, { ...ahead, act: "flee" }, 50)?.at).toBeLessThan(4);
+    for (const act of ["fall", "home"] as const) {
+      expect(shootFoe(level, { ...inside, act }, 50)).toBeNull();
+      expect(shootFoe(level, { ...ahead, act }, 50)).toBeNull();
+    }
+  });
+
   test("a hit is hundreds of thousands, or a million and something, whatever you hit it with", () => {
     for (const id of GUN_IDS)
       for (const head of [false, true])
