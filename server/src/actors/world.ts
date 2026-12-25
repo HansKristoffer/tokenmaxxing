@@ -1875,9 +1875,14 @@ export const world = actor({
     setCompany: (c, company: CompanyInfo): number[] => {
       requireInternal(callerOf(c));
       const before = c.vars.state.companies[company.id];
-      // Every member's sync sends it: most often only its tokens today moved, or nothing did.
       if (before && JSON.stringify(before) === JSON.stringify(company)) return [];
       c.vars.state.companies[company.id] = company;
+      // Every member's sync sends it: most often only its tokens moved, which shows on the sign in town alone.
+      // Whoever comes into town later has it from the snapshot.
+      if (before && onlyTokensMoved(before, company)) {
+        sendToRoom(c, "town", "companyToday", { id: company.id, todayTokens: company.todayTokens });
+        return [];
+      }
       c.broadcast("companies", Object.values(c.vars.state.companies));
       // The town's map is its plots: only a new company or a moved one rebuilds it.
       if (before?.plot === company.plot) return [];
@@ -3091,10 +3096,21 @@ function sendFpsCount(c: { vars: Vars; broadcast(name: string, ...args: unknown[
   c.broadcast("fps", n);
 }
 
+const tierOf = (co: CompanyInfo): number => houseTier(co.topTokens30d ?? co.tokens30d, co.members);
+
+/** Whether `b` is `a` with other token counts, and not enough of them for another house. */
+function onlyTokensMoved(a: CompanyInfo, b: CompanyInfo): boolean {
+  const { todayTokens, tokens30d, topTokens30d } = b;
+  return (
+    tierOf(a) === tierOf(b) &&
+    JSON.stringify({ ...a, todayTokens, tokens30d, topTokens30d }) === JSON.stringify(b)
+  );
+}
+
 /** Every company's house as the shooter knows it: where, and how grand. */
 const housesNow = (s: WorldState): HouseAt[] =>
   Object.values(s.companies)
-    .map((co) => ({ plot: co.plot, tier: houseTier(co.topTokens30d ?? co.tokens30d, co.members) }))
+    .map((co) => ({ plot: co.plot, tier: tierOf(co) }))
     .sort((a, b) => a.plot - b.plot);
 
 /** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall. */

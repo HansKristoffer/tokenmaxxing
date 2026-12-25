@@ -173,6 +173,12 @@ export function setCompanies(list: CompanyInfo[]): void {
   hud.set({ companies: list });
 }
 
+/** Only a company's tokens today moved: its sign in town reads them, and nothing is worked out again. */
+export function setCompanyToday({ id, todayTokens }: Pick<CompanyInfo, "id" | "todayTokens">): void {
+  const company = world.companies.get(id);
+  if (company) company.todayTokens = todayTokens;
+}
+
 export function roomName(room: RoomId): string {
   if (room === "town") return "Town square";
   if (room === "inn") return "The Tavern";

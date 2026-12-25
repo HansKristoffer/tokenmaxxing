@@ -62,6 +62,7 @@ import {
   applyPickup,
   loadSnapshot,
   setCompanies,
+  setCompanyToday,
   world,
 } from "./game/world.ts";
 import { toastLoot, toastMention, toastNotice, toastSales } from "./hud/Toasts.tsx";
@@ -187,6 +188,7 @@ export function connect(token: string): void {
     if (info.id === world.selfId) void refreshStats();
   });
   conn.on("companies", (list: CompanyInfo[]) => setCompanies(list));
+  conn.on("companyToday", (c: Pick<CompanyInfo, "id" | "todayTokens">) => setCompanyToday(c));
   conn.on("houses", (h: Houses) => {
     world.houses = h;
   });
