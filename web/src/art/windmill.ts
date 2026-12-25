@@ -32,7 +32,7 @@ export const millTower = once(() =>
     p.rect(5, 43, 3, 16, BRICK_LIGHT);
     p.rect(23, 43, 4, 16, BRICK_DARK);
     for (let y = 46; y < 58; y += 3) {
-      for (let x = 6 + ((y / 3) % 2) * 2; x < 26; x += 4) p.px(x, y, BRICK_DARK);
+      for (let x = 6 + (Math.floor(y / 3) % 2) * 2; x < 26; x += 4) p.px(x, y, BRICK_DARK);
     }
     p.rect(13, 49, 6, 10, C.ink);
     p.rect(14, 50, 4, 9, C.woodDark);

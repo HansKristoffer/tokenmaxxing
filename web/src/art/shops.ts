@@ -147,7 +147,7 @@ export const storefront = cached(
       p.text(s.text, Math.round((W - textW) / 2), 12, C.white);
       // The awning: stripes with a scalloped edge.
       for (let x = 2; x < W - 2; x += 4) {
-        const stripe = s.awning[(x / 4) % 2 === 0 ? 0 : 1];
+        const stripe = s.awning[Math.floor(x / 4) % 2 === 0 ? 0 : 1];
         p.rect(x, 21, 4, 4, stripe);
         p.rect(x + 1, 25, 2, 1, stripe);
       }

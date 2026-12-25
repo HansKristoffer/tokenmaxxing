@@ -68,7 +68,7 @@ export const marketFront = once(() =>
     p.px(63, 7, GOLD);
     // The awning along the wall: green and cream stripes with a scalloped edge.
     for (let x = 2; x < W - 2; x += 4) {
-      const stripe = (x / 4) % 2 === 0 ? GREEN : CREAM;
+      const stripe = Math.floor(x / 4) % 2 === 0 ? GREEN : CREAM;
       p.rect(x, 21, 4, 4, stripe);
       p.rect(x + 1, 25, 2, 1, stripe);
     }

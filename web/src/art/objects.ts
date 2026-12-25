@@ -789,11 +789,11 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       return map.at(x, y - 1) === "W"
         ? at(marketShelf(x))
         : at(marketCase(casePart(map.at(x - 1, y) === ch, map.at(x + 1, y) === ch)));
+    case "Ŧ":
+      return at(natShelf(x));
     case "¤":
     case "§":
     case "¶":
-    case "Ŧ":
-      return at(natShelf(x));
     case "¥": {
       const shop = SHOP_IDS.find((id) => SHOP_DISPLAY_CHAR[id] === ch)!;
       const wall = x === map.x0 || y <= 1;

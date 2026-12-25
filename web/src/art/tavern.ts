@@ -219,7 +219,7 @@ export const hallWall = cached(
         // A scroll of names.
         p.rect(4, 4, 8, 12, PAPER);
         p.rect(4, 4, 8, 1, C.stoneLight);
-        for (let y = 6; y < 15; y += 2) p.rect(5, y, 4 + ((y * 3) % 3), 1, C.stoneDark);
+        for (let y = 6; y < 15; y += 2) p.rect(5, y, 4 + ((y * 5) % 3), 1, C.stoneDark);
       }
     }),
 );
@@ -421,10 +421,10 @@ const rouletteBody = once(() =>
     // The betting grid: 3 rows of 4 red and black cells, a green zero strip on its left.
     const gx = 28;
     const gy = 9;
-    p.rect(gx - 1, gy - 1, 16, 14, C.white);
+    p.rect(gx - 1, gy - 1, 17, 14, C.white);
     p.rect(gx, gy, 3, 12, FELT_DARK);
     for (let r = 0; r < 3; r++) {
-      for (let c = 0; c < 3; c++) {
+      for (let c = 0; c < 4; c++) {
         p.rect(gx + 3 + c * 3, gy + r * 4, 3, 3, (r + c) % 2 ? ROULETTE_BLACK : ROULETTE_RED);
       }
     }
