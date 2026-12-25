@@ -387,6 +387,8 @@ export const town = actor({
     /** Who synced since their badges were last looked at (`awardStep`), and when each last was. */
     dirty: new Set<number>(),
     swept: new Map<number, number>(),
+    /** The world day `world` last got every company's tokens for (`sweep`). */
+    companiesDay: "",
     /** Who synced since their trophies were last read (`trophyStep`). */
     trophyDirty: new Set<number>(),
     /**
@@ -1151,7 +1153,8 @@ export const town = actor({
     /**
      * The alarm, every 10 minutes: drops nobody took in an hour go back to whoever dropped them, and
      * trade offers past their week go. And the raid is worked out, so a kill's loot is handed out even
-     * while nobody's watching (`raidsOf`).
+     * while nobody's watching (`raidsOf`). Once a day `world` gets every company: a day passing changes the
+     * tokens of one whose people don't sync, and nothing else sends it.
      */
     sweep: async (c): Promise<void> => {
       // The alarm calls with no connection; anyone else has one, and has to be inside.
@@ -1197,6 +1200,17 @@ export const town = actor({
         );
       } catch (err) {
         console.warn(`[sweep] trophies: ${String(err)}`);
+      }
+      try {
+        const day = dayKey(Date.now());
+        if (c.vars.companiesDay !== day) {
+          const companies = await all<{ id: number }>(c.db, "SELECT id FROM companies");
+          const everyone = { companies: companies.map((co) => co.id), users: [] };
+          await push(c.db, c.client<typeof registry>(), everyone);
+          c.vars.companiesDay = day;
+        }
+      } catch (err) {
+        console.warn(`[sweep] companies: ${String(err)}`);
       }
       const ids = await unclaimed(c.db, Date.now() - DROP_TTL);
       if (ids.length === 0) return;

@@ -595,17 +595,11 @@ export const world = actor({
     const seed = await main(c.client()).town.seed();
     // First start (or a wiped world): everyone too, put to bed.
     if (!v.state.seeded) {
-      for (const co of seed.companies) v.state.companies[co.id] = co;
       for (const p of seed.players) upsert(v.state, p, v);
       v.state.seeded = true;
     }
-    // Where each company stands is `town`'s too: a release that moves the houses moves them there (`movePlots`).
-    const sites = new Map(seed.companies.map((co) => [String(co.id), co.plot]));
-    for (const [id, co] of Object.entries(v.state.companies)) {
-      const site = sites.get(id);
-      if (site === undefined) delete v.state.companies[id];
-      else co.plot = site;
-    }
+    // The companies are `town`'s whole: where each stands (`movePlots`), and what its people used by now.
+    v.state.companies = Object.fromEntries(seed.companies.map((co) => [co.id, co]));
     v.state.offices = seed.offices;
     v.plots = await loadPlots(c.db);
     v.graves = stonesOf(v.plots);

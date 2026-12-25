@@ -142,6 +142,23 @@ describe("drops", () => {
     for (const room of ["inn", "office:7"] as const) setDrops(room, []);
   });
 
+  test("the sweeper sends the world every company once a day, so a quiet one's house keeps up", async () => {
+    const { sql } = await townDb();
+    await sql.execute(
+      "INSERT INTO companies (id, name, owner_id, plot, created_at) VALUES (1, 'Quiet', 7, 1, 0)",
+    );
+    const sent: number[] = [];
+    const setCompany = async (company: { id: number }) => {
+      sent.push(company.id);
+      return [];
+    };
+    const client = fakeClient({ world: { setCompany } });
+    const c = { db: sql, vars: await townVars(), client: () => client } as never;
+    await town.config.actions!.sweep(c);
+    await town.config.actions!.sweep(c);
+    expect(sent).toEqual([1]);
+  });
+
   test("the sweeper takes an hour-old drop off the world's floor and back to its dropper", async () => {
     // In this process, like the one above: the sweeper's alarm is every 10 minutes.
     const { sql } = await townDb();
