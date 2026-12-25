@@ -6,6 +6,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 const { buildTown3d } = await import("../src/render3d/town/town3d.ts");
+const { windmill } = await import("../src/render3d/town/windmill3d.ts");
 const { withTicks } = await import("../src/render3d/kit/kit.ts");
 const { hubOffset } = await import("../src/art/windmill.ts");
 
@@ -49,7 +50,7 @@ test("the sails face where the wind comes from, the same way round in 3D as in 2
   const front = new THREE.Vector3();
   for (const windDir of [0, 45, 90, 180, 250, 270]) {
     // A mill seeing its first wind faces straight into it.
-    const mill = buildTown3d([]).windmills.values().next().value!;
+    const mill = windmill();
     mill.update(0, { windMs: CALM.windMs, windDir });
     mill.updateMatrixWorld(true);
     rotorOf(mill).getWorldDirection(front);
@@ -64,5 +65,4 @@ test("the sails face where the wind comes from, the same way round in 3D as in 2
     if (Math.abs(front.z) > 0.2) expect(Math.sign(hy)).toBe(Math.sign(front.z));
     else expect(Math.abs(hy)).toBeLessThanOrEqual(1);
   }
-  // Builds a town of its own, which takes a few seconds on a busy machine.
-}, 30_000);
+});

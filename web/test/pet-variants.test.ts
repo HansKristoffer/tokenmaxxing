@@ -13,10 +13,9 @@ describe("pet variation art", () => {
 
   for (const [pet, ids] of Object.entries(PET_VARIANTS)) {
     ids.forEach((id, i) => {
-      const art = variantArt(Number(pet), i + 1);
+      const art = variantArt(Number(pet), i + 1)!;
       test(`${pet}:${id}`, () => {
-        // Missing art is reported by the test above, once.
-        if (!art) return;
+        expect(art).not.toBeNull();
         expect(art.id).toBe(id);
         expect(art.frames).toHaveLength(2);
         for (const rows of art.frames) {

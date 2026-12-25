@@ -1,6 +1,14 @@
 import { expect, test } from "bun:test";
 import { LEGEND, MAPS, townMap } from "@tokenmaxxing/core/maps.ts";
-import { CASE_BOARD_AT, CASE_BOARD_TILE, SHOP_IDS, SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
+import {
+  CASE_BOARD_AT,
+  CASE_BOARD_TILE,
+  SHOP_DOOR_CHAR,
+  SHOP_IDS,
+  SHOP_ROOM,
+  SHOPS,
+  type ShopId,
+} from "@tokenmaxxing/core/shoprooms.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { recordingDocument } from "./support.ts";
 
@@ -8,6 +16,9 @@ import { recordingDocument } from "./support.ts";
 const canvases = recordingDocument();
 
 const { objectAt } = await import("../src/art/objects.ts");
+const { gunFront } = await import("../src/art/arsenalet.ts");
+const { marketFront } = await import("../src/art/market.ts");
+const { natmarkedFront } = await import("../src/art/natmarked.ts");
 const { barTabSide } = await import("../src/art/tavern.ts");
 
 test("every tile of every shop, and of the Tavern, draws on whole pixels inside its sprite", () => {
@@ -39,14 +50,18 @@ test("Torvehallen: every display slot draws a case or a shelf, and the price tag
 
 test("the storefronts are five tiles wide and four deep, with a door tile in the middle", () => {
   const town = townMap([]);
+  // These are drawn on a canvas of their own and copied onto the front, which the recorder doesn't see.
+  const copied: Partial<Record<ShopId, () => HTMLCanvasElement>> = {
+    natmarked: natmarkedFront,
+    market: marketFront,
+    guns: gunFront,
+  };
   for (const id of SHOP_IDS) {
-    const [dx, dy] = town.find(
-      { furniture: "ƒ", clothes: "Ç", barber: "Ð", pets: "ð", natmarked: "Ñ", market: "Ƭ", guns: "Ĝ" }[id],
-    )[0]!;
-    const front = objectAt(town, dx - 2, dy - 3);
-    expect(front?.canvas).toBeDefined();
-    const rec = canvases.find((c) => c.width === 5 * TILE && c.height === 4 * TILE && c.paints.length > 40);
-    expect(rec).toBeDefined();
+    const [dx, dy] = town.find(SHOP_DOOR_CHAR[id])[0]!;
+    const front = objectAt(town, dx - 2, dy - 3)!.canvas as unknown as (typeof canvases)[number];
+    expect([front.width, front.height], id).toEqual([5 * TILE, 4 * TILE]);
+    const drawn = (copied[id]?.() ?? front) as unknown as typeof front;
+    expect(drawn.paints.length, id).toBeGreaterThan(40);
     // Only the top-left tile of the front draws it.
     expect(objectAt(town, dx - 1, dy - 3)).toBeNull();
     expect(objectAt(town, dx, dy)).toBeNull();
@@ -63,10 +78,16 @@ test("each shop's counter and displays draw, and the shopkeeper's spot is open f
 });
 
 test("the bar tab on the west wall fits its four tiles and crowns last week's winner", () => {
-  const tab = barTabSide(["ADA", "BOB", "CYD"], 1);
+  const names = ["ADA", "BOB", "CYD"];
+  const tab = barTabSide(names, 1);
   expect(tab.width).toBe(TILE);
   expect(tab.height).toBe(4 * TILE);
   expect(MAPS.inn.find("J")).toHaveLength(4);
+  const paints = (crown: number) =>
+    (barTabSide(names, crown) as unknown as (typeof canvases)[number]).paints.join("|");
+  const none = paints(-1);
+  expect(paints(1).length).toBeGreaterThan(none.length);
+  expect(paints(0)).not.toBe(paints(1));
 });
 
 test("Natmarked's entrance board is drawn, reachable and separate from the case shelves", async () => {

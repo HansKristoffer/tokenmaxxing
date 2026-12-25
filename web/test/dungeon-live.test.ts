@@ -15,9 +15,7 @@ let live: Live;
 let fx: Fx;
 let raidState: Raid;
 let store: Store;
-let THREE: typeof import("three");
 beforeAll(async () => {
-  THREE = await import("three");
   live = await import("../src/render3d/dungeon/dungeon-live.ts");
   fx = await import("../src/game/raidfx.ts");
   raidState = await import("../src/game/raid.ts");
@@ -147,7 +145,21 @@ test("a kill makes the boss fall and the next rung arrive, with a plaque for the
   l.dispose();
 });
 
+/** What is in the air: private, as nobody but the room needs it. */
+const missilesOf = (l: InstanceType<typeof live.DungeonLive>) =>
+  (l as unknown as { flying: { by: string }[] }).flying;
+
 test("when the week is over nobody fires, and before the first raid the room is dark", () => {
+  store.hud.set({ raid: raid() });
+  raidState.setRaiders(crowd(5));
+  const open = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  let fired = 0;
+  for (let t = 0; t < 2; t += 0.016) {
+    open.update(t);
+    fired = Math.max(fired, missilesOf(open).length);
+  }
+  expect(fired).toBeGreaterThan(0);
+  open.dispose();
   store.hud.set({
     raid: raid({
       closed: true,
@@ -157,19 +169,7 @@ test("when the week is over nobody fires, and before the first raid the room is 
   raidState.setRaiders(crowd(5));
   const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
   run(l, 2);
-  let missiles = 0;
-  l.group.traverse((o) => {
-    const m = o as import("three").InstancedMesh;
-    if (
-      m.isInstancedMesh &&
-      m.userData.nobatch &&
-      m.count > 0 &&
-      m.material instanceof THREE.MeshBasicMaterial &&
-      (m.geometry as { parameters?: { width?: number } }).parameters?.width === 0.08
-    )
-      missiles++;
-  });
-  expect(missiles).toBe(0);
+  expect(missilesOf(l)).toHaveLength(0);
   l.dispose();
   store.hud.set({ raid: raid({ prelaunch: true, closed: true, launchAt: Date.now() + 36e5 }) });
   const lair = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
