@@ -88,7 +88,7 @@ export function Leaderboard() {
   const models = tab === "models";
   const chart = !games && !models && view === "chart";
   // The games tab has a board of its own, and the chart its own numbers.
-  const { data: board } = useLoad(
+  const { data: board, error } = useLoad(
     () => (games || models || chart ? null : town.leaderboard(range, sort)),
     [range, sort, games, models, chart],
     30_000,
@@ -133,7 +133,7 @@ export function Leaderboard() {
             <ViewPills value={view} onChange={setView} />
           </div>
           {!board ? (
-            <p className="muted">Loading…</p>
+            <p className="muted">{error ?? "Loading…"}</p>
           ) : rows.length === 0 || top === 0 ? (
             <p className="lb-empty">
               {tab === "players" ? "Nobody has run an agent" : "No company has anything to show"}{" "}
@@ -220,7 +220,7 @@ function TrendView({
   onBoard: () => void;
 }) {
   const [mode, setMode] = useState<TrendMode>("daily");
-  const { data: trend } = useLoad(() => town.trend(), [], 60_000);
+  const { data: trend, error } = useLoad(() => town.trend(), [], 60_000);
 
   const series = trend ? trendSeries(trend, companies, me) : [];
   const empty = series.every((s) => s.daily.every((d) => d === 0));
@@ -233,7 +233,7 @@ function TrendView({
         <ViewPills value="chart" onChange={(v) => v === "board" && onBoard()} />
       </div>
       {!trend ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{error ?? "Loading…"}</p>
       ) : empty ? (
         <p className="lb-empty">
           {companies ? "No company has used any tokens" : "Nobody has run an agent"} this month.
@@ -269,7 +269,7 @@ const gameShown = (sort: GameSort, p: GamePlayer) =>
 /** Who's best at the arcade: most coins won, best win rate, biggest pots. */
 function GamesBoard({ range, me }: { range: RangeKey; me: number | undefined }) {
   const [sort, setSort] = useState<GameSort>("net");
-  const { data: all } = useLoad(() => town.gameBoard(range), [range]);
+  const { data: all, error } = useLoad(() => town.gameBoard(range), [range]);
   // A win rate counts only from MIN_GAMES games; the other sorts only list players who have something to show.
   const eligible = (all ?? []).filter((p) =>
     sort === "rate" ? p.played >= MIN_GAMES : gameValue(sort, p) > 0,
@@ -284,7 +284,7 @@ function GamesBoard({ range, me }: { range: RangeKey; me: number | undefined }) 
         <Pills value={sort} options={GAME_SORTS} onChange={setSort} />
       </div>
       {!all ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{error ?? "Loading…"}</p>
       ) : rows.length === 0 ? (
         <p className="lb-empty">
           {sort === "rate" ? `Nobody has played ${MIN_GAMES} games` : "Nobody has won a game"} {EMPTY[range]}.
@@ -489,7 +489,7 @@ function ModelTile({ name, size }: { name: string; size: number }) {
 /** Which models the town runs: the town's totals, then every model ranked by tokens, users or cost. */
 function ModelsBoard({ range }: { range: RangeKey }) {
   const [sort, setSort] = useState<ModelSort>("tokens");
-  const { data } = useLoad(() => town.modelBoard(range), [range]);
+  const { data, error } = useLoad(() => town.modelBoard(range), [range]);
   const rows = [...(data?.models ?? [])].sort((a, b) => modelValue(sort, b) - modelValue(sort, a));
   const top = rows[0] ? modelValue(sort, rows[0]) : 0;
   const t = data?.totals;
@@ -528,7 +528,7 @@ function ModelsBoard({ range }: { range: RangeKey }) {
         <Pills value={sort} options={MODEL_SORTS} onChange={setSort} />
       </div>
       {!data ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{error ?? "Loading…"}</p>
       ) : rows.length === 0 || top === 0 ? (
         <p className="lb-empty">
           No model has run {EMPTY[range]}.

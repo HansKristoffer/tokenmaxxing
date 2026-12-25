@@ -1,7 +1,7 @@
 import { DECORS, type DecorKind } from "@tokenmaxxing/core/decor.ts";
 import { DESKS, effectiveDesk, nextFleet } from "@tokenmaxxing/core/desks.ts";
 import { OFFICE_SIZES } from "@tokenmaxxing/core/office.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { deskFrame } from "../art/desks.ts";
 import { decorSwatch } from "../art/tiles.ts";
 import { world } from "../game/world.ts";
@@ -56,8 +56,9 @@ function nextSizeText(buy: boolean, tier: number, next: { w: number; h: number; 
 /** How big my office is, and the next size up: bought once each, in order, and the room grows at once. */
 function OfficeSpace({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
-  const { data: tier, setData: setTier } = useLoad(() => town.officeSize(), []);
+  const { data: tier, error: loadError, setData: setTier } = useLoad(() => town.officeSize(), []);
   const { error, run } = useRun();
+  if (tier === null && loadError) return <p className="error">{loadError}</p>;
   if (!wallet || tier === null) return null;
   const next = OFFICE_SIZES[tier + 1];
   const size = OFFICE_SIZES[tier]!;
@@ -85,18 +86,17 @@ function OfficeSpace({ buy }: { buy: boolean }) {
 export function DecorGoods({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
   const [kind, setKind] = useState<DecorKind>("wall");
-  const { data: owned, setData: setOwned } = useLoad(() => town.decorOwned(), []);
+  const { data: owned, error: ownedError, setData: setOwned } = useLoad(() => town.decorOwned(), []);
   const [now, setNow] = useState(() => ({ wall: wearing("wall"), floor: wearing("floor") }));
   const { error, run } = useRun();
-  useEffect(() => {
-    void refreshWallet();
-    void town.decorNow().then((d) => {
-      applied.wall = d.wall;
-      applied.floor = d.floor;
-      setNow(d);
-    });
+  const { error: walletError } = useLoad(refreshWallet, []);
+  const { error: nowError } = useLoad(async () => {
+    const d = await town.decorNow();
+    applied.wall = d.wall;
+    applied.floor = d.floor;
+    setNow(d);
   }, []);
-  if (!wallet || !owned) return <p className="muted">Loading…</p>;
+  if (!wallet || !owned) return <p className="muted">{ownedError ?? walletError ?? "Loading…"}</p>;
 
   const plain = DECORS[kind][0]!.id;
   const set = (v: string | null) => {
@@ -161,7 +161,7 @@ export function DecorGoods({ buy }: { buy: boolean }) {
           );
         })}
       </ul>
-      {error && <p className="error">{error}</p>}
+      {(error ?? nowError) && <p className="error">{error ?? nowError}</p>}
       {!buy && (
         <>
           <OfficeSpace buy={false} />
@@ -175,12 +175,10 @@ export function DecorGoods({ buy }: { buy: boolean }) {
 /** My desk setups, all looks and no edge: bought once with my coins (or earned by level), then switched for free. */
 export function DeskGoods({ buy }: { buy: boolean }) {
   const wallet = useHud((s) => s.wallet);
-  const { data: mine, setData: setMine } = useLoad(() => town.deskOwned(), []);
+  const { data: mine, error: mineError, setData: setMine } = useLoad(() => town.deskOwned(), []);
   const { error, run } = useRun();
-  useEffect(() => {
-    void refreshWallet();
-  }, []);
-  if (!wallet || !mine) return <p className="muted">Loading…</p>;
+  const { error: walletError } = useLoad(refreshWallet, []);
+  if (!wallet || !mine) return <p className="muted">{mineError ?? walletError ?? "Loading…"}</p>;
 
   const reload = async () => setMine(await town.deskOwned());
   const use = (id: string) =>
