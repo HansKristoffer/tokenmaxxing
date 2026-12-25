@@ -2,8 +2,8 @@ import type { Trophy } from "@tokenmaxxing/core/trophies.ts";
 
 /**
  * What is on the shelf in an office, for both renderers, from the real data (`town.trophies`, a player's earned
- * trophies). The 3D shelf is built from a set of ids, so a change is a new picture: `signature` is part of the room's key, and the
- * renderer builds the office again when it changes (rarely: a trophy is earned once).
+ * trophies). The 3D shelf is built from a set of ids, so a change is a new picture: `signature` is part of the
+ * room's key, and the renderer builds the office again when it changes (rarely: a trophy is earned once).
  */
 
 /** How often the shelf of the office you are in is asked for again (new syncs, new trophies). */

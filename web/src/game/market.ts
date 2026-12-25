@@ -13,7 +13,10 @@ import { type Frame, inView } from "./frame.ts";
 import { pill } from "./labels.ts";
 import { self, world } from "./world.ts";
 
-/** The listings are read again every `MARKET_POLL_MS` (`net.ts`) while in the hall; older than this and the shelves are left bare. */
+/**
+ * The listings are read again every `MARKET_POLL_MS` (`net.ts`) while in the hall; older than this and the shelves
+ * are left bare.
+ */
 const STALE_MS = 30_000;
 
 /** What a listing says about itself in a line, for the one you face. */

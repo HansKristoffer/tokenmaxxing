@@ -8,8 +8,6 @@ import { Model } from "../kit/kit.ts";
 import { type Pet3D, petFrom2D } from "../pets/pets3d.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 
-/** A rarity's step up from common, which sets how wide its beam is. */
-
 interface Shown {
   drop: Drop;
   root: THREE.Group;
