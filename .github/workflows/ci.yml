@@ -13,6 +13,7 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -26,6 +27,7 @@ jobs:
   # shards finish together; a file it doesn't know still runs (docs/development.md, "Test shards").
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -44,13 +46,14 @@ jobs:
           sudo ip route change local 127.0.0.0/8 dev lo proto kernel scope host src 127.0.0.1 quickack 1 &&
           sudo ip route change local 127.0.0.1 dev lo proto kernel scope host src 127.0.0.1 quickack 1 ||
           echo "::warning::couldn't turn on quick ACKs on loopback; the tests will be slower"
-      # `bun run test`'s 12 workers each start a server and an engine. On the runner, more than two at
+      # Each test worker starts a server and an engine. On the runner, more than two at
       # once stall the engines (an actor's creation or a room's events wait 30 s), so two here.
       - run: bun test --parallel=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --timings=.github/test-timings.json
 
   # What Railway builds and deploys on a merge: the compiled server has to build, start and answer.
   image:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t tokenmaxxing .
@@ -64,6 +67,7 @@ jobs:
   # info: it is most of the build cache, and a panic still names its file and line.
   desktop-lint:
     runs-on: macos-15
+    timeout-minutes: 30
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
     steps:
@@ -87,6 +91,7 @@ jobs:
 
   desktop-test:
     runs-on: macos-15
+    timeout-minutes: 30
     env:
       CARGO_PROFILE_DEV_DEBUG: 0
     steps:
@@ -110,6 +115,7 @@ jobs:
   pr-title:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       # release-please reads conventional commits to pick the version bump.
       - uses: amannn/action-semantic-pull-request@v5
