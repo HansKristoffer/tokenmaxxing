@@ -20,9 +20,9 @@ export function lootLine(item: Item | undefined): string | null {
 }
 
 type Drop = NonNullable<Raid["loot"]>["drops"][number];
-const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 const rarityOf = (d: Drop): Rarity => itemById(d.item)?.loot?.rarity ?? "common";
-const bestRank = (drops: Drop[]) => Math.max(...drops.map((d) => RARITY_RANK[rarityOf(d)]));
+const rankOf = (d: Drop): number => RARITIES[rarityOf(d)].rank;
+const bestRank = (drops: Drop[]) => Math.max(...drops.map((d) => rankOf(d)));
 
 /** Who got what this week, one accordion row per player (most drops first, me on top); a row opens into their drops. */
 function DropsByPlayer({ drops }: { drops: Drop[] }) {
@@ -39,7 +39,7 @@ function DropsByPlayer({ drops }: { drops: Drop[] }) {
       {rows.map((mine) => {
         const first = mine[0]!;
         const isOpen = open === first.userId;
-        const best = [...mine].sort((a, b) => RARITY_RANK[rarityOf(b)] - RARITY_RANK[rarityOf(a)]);
+        const best = [...mine].sort((a, b) => rankOf(b) - rankOf(a));
         return (
           <li key={first.userId} className={isOpen ? "open" : ""}>
             <button

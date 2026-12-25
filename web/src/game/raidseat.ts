@@ -1,8 +1,8 @@
 import { canSit, ownSeatAt } from "@tokenmaxxing/core/raid.ts";
-import type { Facing, StepResult } from "@tokenmaxxing/core/world.ts";
+import type { Facing } from "@tokenmaxxing/core/world.ts";
 import { conn } from "../net.ts";
-import { hud } from "../store.ts";
 import { seatTile } from "./raid.ts";
+import { send } from "./send.ts";
 import { self, world } from "./world.ts";
 
 /** The pet's location for its raid shots, in 3D world coordinates. */
@@ -21,24 +21,8 @@ export function seatedAt(): [number, number] | null {
   return seated() && me ? [me.x, me.y] : null;
 }
 
-/** Said when a request never reached the server. */
-export const UNHEARD = "That didn't get through. Try again.";
-
-/** Apply the server's correction; the same state is broadcast to the rest of the room. */
-function apply(result: Promise<StepResult>): void {
-  void result
-    .then((r) => {
-      if (!r) return;
-      if ("notice" in r) return void hud.set({ dialog: r.notice });
-      const me = self();
-      if (me && r.room === world.room)
-        Object.assign(me, { x: r.x, y: r.y, facing: r.facing, state: r.state, from: null });
-    })
-    .catch(() => hud.set({ dialog: UNHEARD }));
-}
-
 export function standUp(): void {
-  if (seated()) apply(conn.step("up"));
+  if (seated()) send(conn.step("up"));
 }
 
 export function sitsAt(x: number, y: number): boolean {
@@ -63,6 +47,6 @@ export function sit(x: number, y: number): boolean {
   if (dx < 0) dir = "left";
   else if (dx > 0) dir = "right";
   else if (dy < 0) dir = "up";
-  apply(conn.sit(dir));
+  send(conn.sit(dir));
   return true;
 }

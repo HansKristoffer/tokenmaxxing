@@ -24,7 +24,6 @@ import {
   ownPieceAt,
   RUN_STEP_MS,
   route,
-  type StepResult,
   stepTarget,
   WALK_STEP_MS,
 } from "@tokenmaxxing/core/world.ts";
@@ -46,7 +45,8 @@ import { merchantAt, openCart } from "./merchant.ts";
 import { setHover } from "./near.ts";
 import { myPetTile } from "./pets.ts";
 import { picnicSeat } from "./picnic.ts";
-import { seated, sit, standUp, UNHEARD } from "./raidseat.ts";
+import { seated, sit, standUp } from "./raidseat.ts";
+import { send } from "./send.ts";
 import { pickTile } from "./stage.ts";
 import { statueText } from "./statue.ts";
 import { blocksStep, streetInteract } from "./street.ts";
@@ -58,6 +58,8 @@ import { type Turning, turnStep } from "./turn.ts";
 import { windmillInteract } from "./windmill.ts";
 import { avatarAt, beginStep, dropAt, self, serverNow, showMyDance, stepping, world } from "./world.ts";
 import { tossLanded } from "./world-logic.ts";
+
+export { send };
 
 const KEYS: Record<string, Facing> = {
   ArrowUp: "up",
@@ -78,10 +80,10 @@ let tapped: Facing | null = null;
 /** Click-to-walk: the remaining steps, and whether to interact, or take what's there, on arrival. */
 let path: Facing[] = [];
 let interactOnArrival = false;
+let takeOnArrival = false;
 /** The room the last frame was in, and the keys held through a change of room (see `updateSelf`). */
 let lastRoom = "";
 const carried = new Set<Facing>();
-let takeOnArrival = false;
 /** A held key's direction I've turned to and not yet walked (see `turnStep`). */
 let turning: Turning | null = null;
 /** "Take me there": the shop the auto-walk is heading for, replanned in each room it passes through. */
@@ -285,32 +287,6 @@ export function walkTo(x: number, y: number): void {
   if (!me || (x === me.x && y === me.y)) return;
   path = route(world.map, [me.x, me.y], [x, y], avoidOnClick) ?? [];
   interactOnArrival = path.length > 0 && !world.map.walkable(x, y) && !world.map.kind(x, y).portal;
-}
-
-/** The server's answer to a move: a notice, a correction, or another room (its snapshot follows). */
-export function send(result: Promise<StepResult>): void {
-  result
-    .then((r) => {
-      if (!r) {
-        world.portalPending = false;
-        return;
-      }
-      if ("notice" in r) {
-        world.portalPending = false;
-        hud.set({ dialog: r.notice });
-        return;
-      }
-      const me = self();
-      // Same room: the server disagreed (too fast, a seat); take its word. Another room: a snapshot follows.
-      if (me && r.room === world.room) {
-        Object.assign(me, { x: r.x, y: r.y, facing: r.facing, state: r.state, from: null });
-        world.portalPending = false;
-      }
-    })
-    .catch(() => {
-      world.portalPending = false;
-      hud.set({ dialog: UNHEARD });
-    });
 }
 
 /** Whether tile (x, y) is where my pet stands, or where I stand (the pet menu opens on either). */

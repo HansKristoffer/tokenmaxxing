@@ -109,10 +109,12 @@ export function gateState(r: Pick<Raid, "prelaunch" | "closed"> | null): GateSta
 export const opensAt = (r: Pick<Raid, "rules">): string => `${String(r.rules.opensHour).padStart(2, "0")}:00`;
 
 /** The words over the gate, or null when there is no raid yet. A shut week reads as shut even when cleared. */
-export function gateText(r: Raid | null, now = Date.now()): string | null {
+export function gateText(r: Raid | null): string | null {
   if (!r) return null;
   if (r.prelaunch)
-    return now < r.launchAt ? `⚠️ Something is coming… ${countdown(r.launchAt)}` : "⚔️ The gate is opening…";
+    return Date.now() < r.launchAt
+      ? `⚠️ Something is coming… ${countdown(r.launchAt)}`
+      : "⚔️ The gate is opening…";
   if (r.closed) return `⚔️ Raid Dungeon · shut · opens ${opensAt(r)}`;
   if (r.cleared) return `⚔️ Raid Dungeon · cleared · back Monday ${opensAt(r)}`;
   const pct = r.hp > 0 ? Math.ceil((hpLeft(r) / r.hp) * 100) : 0;
@@ -127,6 +129,10 @@ export function weekOverText(
     ? `🏁 ${r.cleared ? "Ladder cleared" : "Week over"} · ${r.kills.length} fell · opens ${opensAt(r)} Mon`
     : null;
 }
+
+/** How long a killed boss takes to fall, and how long the next one's banner stays up, in seconds. */
+export const FALL_S = 2.2;
+export const BANNER_S = 3.5;
 
 /** Loot animation phases, in seconds: the beam's pop, the flight, then the landing (`dungeon-live.ts`). */
 export const LOOT_POP_S = 0.7;
