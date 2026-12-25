@@ -12,6 +12,7 @@ import {
   isSpecimen,
   type Luck,
   lengthOf,
+  MEDALS,
   MISSED_LINES,
   medalOf,
   type PondRecord,
@@ -72,7 +73,6 @@ export function Fishing() {
   const live = useRef(true);
   // This clock minus the server's, read when a cast starts, so the bite window runs on the server's time.
   const [skew, setSkew] = useState(0);
-  useTicker(80, cast !== null);
   useEffect(() => {
     live.current = true;
     return () => {
@@ -84,6 +84,7 @@ export function Fishing() {
   const now = Date.now() - skew;
   const phase = cast ? fishingPhase(cast, now) : null;
   const biting = phase === "bite";
+  useTicker(80, phase === "waiting" || biting);
   const casting = cast !== null;
   const pond = state ?? data;
   const castLine = run(async () => {
@@ -285,7 +286,10 @@ function Journal({ journal, records }: { journal: readonly FishingEntry[]; recor
         })}
       </ul>
       <p className="muted small">
-        🥉 first catch · 🥈 10 caught · 🥇 50 caught · ⭐ caught at its longest · 🏆 pond record
+        {MEDALS.map((m) => `${MEDAL_EMOJI[m.medal]} ${m.at === 1 ? "first catch" : `${m.at} caught`}`).join(
+          " · ",
+        )}{" "}
+        · ⭐ caught at its longest · 🏆 pond record
       </p>
     </>
   );
