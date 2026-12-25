@@ -438,6 +438,25 @@
   padding: 8px 16px;
   font-size: 1rem;
 }
+@media (max-width: 700px), (max-height: 500px) {
+  .rl-dock {
+    width: min(640px, calc(100vw - 16px));
+    min-width: 0;
+  }
+}
+/* Upright: the wheel stands over the board, which needs the whole width. */
+@media (max-width: 700px) {
+  .rl-dock-main {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .rl-dock .rl-board {
+    flex: none;
+  }
+  .rl-dock .rl-chips {
+    flex-wrap: wrap;
+  }
+}
 .rl-players {
   list-style: none;
   margin: 0;

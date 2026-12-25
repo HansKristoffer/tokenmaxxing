@@ -3405,6 +3405,27 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
     bottom: 60px;
   }
 
+  .piece-hint,
+  .hotbar {
+    bottom: 60px;
+  }
+
+  /* More slots than fit across: the bar scrolls sideways. */
+  .hotbar {
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+  }
+
+  .hotbar .slot {
+    flex: none;
+  }
+
+  .hotbar ~ .dialog,
+  .hotbar ~ .piece-hint {
+    bottom: 140px;
+  }
+
   .banner,
   .toast,
   #hud > .toasts {
@@ -3683,6 +3704,17 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 @media (max-width: 1150px) {
   .poker {
     bottom: 230px;
+  }
+}
+
+/* The chat and the map are folded into the tray: the dock stands on it, and scrolls when it is too tall. */
+@media (max-width: 700px), (max-height: 500px) {
+  .poker {
+    bottom: 60px;
+    width: min(560px, calc(100vw - 16px));
+    min-width: 0;
+    max-height: calc(100vh - 68px);
+    overflow-y: auto;
   }
 }
 
