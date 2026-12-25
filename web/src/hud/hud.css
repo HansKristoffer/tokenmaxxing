@@ -379,7 +379,7 @@ input:is([type="range"], [type="checkbox"]):focus-visible {
   margin-left: 6px;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -535,7 +535,7 @@ input:is([type="range"], [type="checkbox"]):focus-visible {
 }
 
 .hotbar .slot.on {
-  background: rgba(255, 211, 92, 0.25);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
@@ -1096,7 +1096,7 @@ button.plaque:hover {
 }
 
 .pills button[aria-pressed="true"] {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -1205,7 +1205,7 @@ button.plaque:hover {
 
 .primary {
   align-self: flex-start;
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -1478,7 +1478,7 @@ button.plaque:hover {
 }
 
 .suggestions li button[aria-pressed="true"] {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -1495,7 +1495,7 @@ button.plaque:hover {
 }
 
 .chat li.mentions-me {
-  background: rgba(255, 211, 92, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-radius: 4px;
 }
 
@@ -1659,7 +1659,7 @@ button.plaque:hover {
   display: grid;
   gap: 1px;
   padding: 4px;
-  border: 1px solid var(--border, #444);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
@@ -1800,7 +1800,7 @@ button.plaque:hover {
 
 .wardrobe-choices .cell.wearing {
   border-color: var(--accent);
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
@@ -1883,7 +1883,7 @@ button.plaque:hover {
 }
 
 .bag .cell[aria-pressed="true"] {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .bag .cell.wearing {
@@ -3529,7 +3529,7 @@ html[data-tier]:not([data-tier="low"]) .dance-bar button[aria-pressed="true"] {
 }
 
 html[data-tier]:not([data-tier="low"]) .suggestions li button[aria-pressed="true"] {
-  background: rgba(233, 183, 61, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 /* What is picked, and what is yours, stands out as the base rules have it: the button rule above would hide it. */
@@ -3903,7 +3903,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 
 .pk-seat.turn .pk-plate {
   border-color: var(--accent);
-  box-shadow: 0 0 10px rgba(255, 211, 92, 0.45);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .pk-seat.won .pk-plate {
@@ -4051,7 +4051,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 }
 
 .pk-moves .go {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   border-color: var(--accent);
 }
 
@@ -4423,7 +4423,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   margin-right: 6px;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgba(143, 227, 255, 0.15);
+  background: color-mix(in srgb, var(--good) 15%, transparent);
   color: var(--good);
   font-size: 11px;
 }
@@ -4706,7 +4706,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   gap: 12px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid var(--border, #66566d);
+  border-bottom: 1px solid var(--line);
 }
 .fishing-journal li .fishing-entry {
   flex: 1;

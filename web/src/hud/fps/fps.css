@@ -889,7 +889,7 @@ html.fps-fight .fps-hud * {
   width: 7px;
   height: 7px;
   border-radius: 1px;
-  background: #8fe3ff;
+  background: var(--good);
   animation: fps-agent-beat 1.2s steps(2, jump-none) infinite;
 }
 @keyframes fps-agent-beat {
