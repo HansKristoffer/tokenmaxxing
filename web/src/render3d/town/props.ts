@@ -212,9 +212,8 @@ const CANOPY: Record<Exclude<TreeKind, "pine">, string[]> = {
 };
 
 /**
- * A few millimetres, different for every lobe of a canopy. The Voxel style draws each lobe as a block, and two
- * lobes whose blocks share a face (equal sizes, or centres a block apart) fought over it as the camera moved:
- * leaves flickering.
+ * A few millimetres, different for every lobe of a canopy, so that no two lobes share a face and flicker as the
+ * camera moves.
  */
 const nudge = (i: number): [number, number, number] => [
   ((i * 5) % 7) * 0.002 - 0.006,

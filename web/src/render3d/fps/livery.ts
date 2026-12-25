@@ -673,6 +673,7 @@ export function decorate(id: FinishId, p: Part, view: View, w: number, h: number
   if (m === "#4d5562") {
     box(f);
     if (side && id === "cop") {
+      // "429", three glyphs of five rows, three bits to a row.
       const digits = [5, 5, 7, 1, 1, 7, 1, 7, 4, 7, 7, 5, 7, 1, 7];
       for (let i = 0; i < 15; i++)
         for (let j = 0; j < 3; j++)
