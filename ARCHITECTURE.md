@@ -10,7 +10,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 ├─ menu bar: ⚡ tokens today, menu                   server/src/start.ts: runs the Rivet engine, then main.ts
 ├─ sidecar: TS helper ◄─ NDJSON ─► Rust             Bun.serve (server/src/main.ts)
 │    reads logs, player.ingest() ──────────────────► ├─ /               the marketing site (site/, built in the image)
-├─ game window: the live /play page ◄─ WebSocket ──► ├─ /play, /admin   the game and the admin page (bundled at boot)
+├─ game window: the live /play page ◄─ WebSocket ──► ├─ /play, /admin   the game and the admin page
 └─ credential store, login item, updater             ├─ /logos/:file    company logos (sandboxed)
                                                      ├─ /health, /metrics, /install.sh
                                                      └─ /api/rivet/*    the engine's client gateway only
@@ -25,7 +25,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
   (`games/`), holidays and festive themes, sky and seasons, and the sync engine (`sync/`, which runs the
   `llm-usage-extraction` package plus GitHub PRs from `sources/github.ts`). `protocol.ts` is the app ↔ helper
   protocol.
-- `server/src/`: `start.ts` and `main.ts` (serving), `proxy.ts` (the gateway), `headers.ts` (CSP), `config.ts`,
+- `server/src/`: `compiled.ts`, `start.ts`, `main.ts` and `game.ts` (serving), `proxy.ts` (the gateway), `headers.ts` (CSP), `config.ts`,
   `watchdog.ts` and `health.ts`, `validate.ts` (what clients may send), `pricing.ts`, `brand.ts` (websites to house
   colours), `feeds.ts` and one module per external feed. `actors/` holds the five actors, `kept.ts` and `shared.ts`
   (auth, SQL helpers, `serial`, `Memo`); `town/` holds what the `town` actor does, as plain functions over SQL.
@@ -38,13 +38,18 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 
 ## Serving
 
-- **Production starts in `start.ts`** (the Dockerfile's command). It runs the Rivet engine itself, with the
+- **Production runs a compiled server.** `server/scripts/build.ts` (`bun run server:build`, in the Dockerfile) turns
+  `compiled.ts` into one executable with `bun compile`: machine code, no JIT, so it starts sooner and holds less
+  memory. It runs `start.ts`, or `main.ts` when called as `server main`. An executable holds only the code it
+  imports, so the game, the site and the engine are files beside it (`game.ts`, `RIVET_ENGINE_BINARY_PATH`): code
+  that reads a file next to its source needs the same care. Dev, tests and QA run the source.
+- **Production starts in `start.ts`.** It runs the Rivet engine itself, with the
   environment and config RivetKit would give it plus longer storage deadlines, then runs `main.ts`, and runs
   `main.ts` again if it exits while the engine is up. Why: RivetKit gives the engine a fixed time to answer
   (`ENVOY_START_TIMEOUT`), and an engine opening a large store after a restart can take longer; a warm engine that
   survives `main.ts` restarts answers the next attempt. Dev and tests let `registry.start()` spawn the engine
   instead (`startEngine: true` in `actors/registry.ts`).
-- **`main.ts` bundles the game before it starts the registry**: once RivetKit's native runtime is up, Bun's HTML
+- **From source, `main.ts` bundles the game before it starts the registry**: once RivetKit's native runtime is up, Bun's HTML
   bundler fails in the same process. So there is no hot reload: `bun run dev` (`bun --watch`) restarts on server
   edits; after a web edit, restart it. The 3D renderer is a split chunk, fetched only on the 3D tiers.
 - **Only the client gateway is exposed.** `proxy.ts` forwards `/api/rivet/gateway/*` and `/metadata` (HTTP and

@@ -22,6 +22,16 @@ bun run format                         # Biome's fixes, then bun fmt
 The game is bundled when the server starts and there is no hot reload: `bun run dev` restarts on server edits;
 restart it after a web edit. Tests start their own servers.
 
+### Test shards
+
+CI splits the test files over several runners (the `test` job's matrix in `.github/workflows/ci.yml`). Bun cuts the
+shards by how long each file took, from `.github/test-timings.json`. A new file needs no entry: it runs anyway, and
+counts as an average one. When one shard takes much longer than the rest, measure again and commit the file:
+
+```sh
+bun test --parallel=2 --timings=.github/test-timings.json --update-timings && bun run fmt
+```
+
 Dev builds of the desktop app run the helper from source (a TypeScript change needs only an app restart), with
 their own credential-store entry and state dir, so they never touch the installed app's account. Point one at
 another server with `TOKENMAXXING_SERVER_URL=… bun run desktop:dev`.
@@ -132,9 +142,18 @@ no window is open, and otherwise show an "Update" button in the game.
 
 ## Production
 
-Railway builds the `Dockerfile` and deploys every push to `main`, a merged Release PR included. The image runs
-`bun server/src/start.ts`, which starts the Rivet engine and then `main.ts` (ARCHITECTURE.md, _Serving_). The site
+Railway builds the `Dockerfile` and deploys every push to `main`, a merged Release PR included. The image runs the
+server compiled ahead of time with [`bun compile`](https://bun.com/docs/compiler/aot): `start.ts`, which starts the
+Rivet engine and then `main.ts` (ARCHITECTURE.md, _Serving_). The site
 and the game are at <https://tokenmaxxing.dk>; `/health` answers `{"ok":true,"version":"…"}`.
+
+**The compiled server differs from the source in [a few ways](https://bun.com/docs/compiler/compatibility)**, and a
+type error stops its build. CI builds the image and starts it. To run the whole suite against it:
+
+```sh
+bun run site:build && bun run server:build     # server/dist/
+COMPILED_SERVER=server/dist/server bun run test
+```
 
 **One deploy at a time.** A new deploy replaces the one before it, also while that one is still starting, so a
 merge that lands during a deploy can stop a release mid-start. Before merging into `main`, wait until the last

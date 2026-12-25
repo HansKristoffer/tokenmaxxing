@@ -1,10 +1,4 @@
-import { join } from "node:path";
-
-/**
- * `/install.sh`: installs the CLI on a linked computer (ARCHITECTURE.md, "Linked computers"), pointing
- * it at this server. The app hands out `curl -fsSL <server>/install.sh | sh -s -- link <code>`.
- */
-const TEMPLATE = await Bun.file(join(import.meta.dir, "install.sh")).text();
+import TEMPLATE from "./install.sh" with { type: "text" };
 
 /** An origin that's safe to put inside a shell string. */
 const ORIGIN = /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/;
@@ -17,6 +11,10 @@ export function publicOrigin(req: Request): string | null {
   return ORIGIN.test(origin) ? origin : null;
 }
 
+/**
+ * `/install.sh`: installs the CLI on a linked computer (ARCHITECTURE.md, "Linked computers"), pointing
+ * it at this server. The app hands out `curl -fsSL <server>/install.sh | sh -s -- link <code>`.
+ */
 export function installScript(req: Request): Response {
   const origin = publicOrigin(req);
   if (!origin) return new Response("Bad host", { status: 400 });

@@ -1,7 +1,7 @@
 {
   "name": "tokenmaxxing",
   "version": "1.25.0",
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.5.0",
   "private": true,
   "description": "A tiny pixel town for people who run AI coding agents, with a macOS menu bar app that syncs your token usage",
   "license": "MIT",
@@ -36,7 +36,7 @@
     "desktop:dev": "cd app/desktop && tauri dev",
     "desktop:build": "cd app/desktop && tauri build",
     "helper:once": "bun app/helper/src/main.ts --once",
-    "test": "bun test --parallel=12",
+    "test": "bun test --parallel=${TEST_WORKERS:-4}",
     "typecheck": "bun check --no-script -p core && bun check --no-script -p server && bun check --no-script -p web && bun check --no-script -p app/helper",
     "lint": "biome ci . && bun fmt --no-script --check '**/*.{ts,tsx,mjs,json,css}'",
     "fmt": "bun fmt --no-script '**/*.{ts,tsx,mjs,json,css}'",
@@ -45,6 +45,7 @@
     "vendor:pricing": "bun server/scripts/vendor-pricing.ts",
     "site:dev": "bun run --cwd site dev",
     "site:build": "bun run --cwd site build",
+    "server:build": "bun server/scripts/build.ts",
     "qa:serve": "bun scripts/qa/serve.mjs",
     "qa:stop": "bun scripts/qa/stop.mjs",
     "qa:modals": "bun scripts/qa/modals.mjs"

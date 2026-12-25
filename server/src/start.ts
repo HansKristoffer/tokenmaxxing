@@ -1,5 +1,5 @@
 /**
- * The production entry point (Dockerfile): starts the Rivet engine itself, then `main.ts`, and
+ * The production entry point (compiled.ts, Dockerfile): starts the Rivet engine itself, then `main.ts`, and
  * starts `main.ts` again when it exits while the engine is still up.
  *
  * Why: RivetKit gives its envoy 30 s to be answered by the engine (`ENVOY_START_TIMEOUT`, not
@@ -18,7 +18,7 @@
  * The engine's output goes to this process's, so it shows in Railway's logs.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 // As in actors/registry.ts, which this doesn't import: that would load RivetKit and every actor here.
 const ENGINE_PORT = Number(process.env.RIVET_RUN_ENGINE_PORT ?? 6420);
@@ -29,18 +29,15 @@ const MAX_ATTEMPTS = 30;
 const storage = process.env.RIVETKIT_STORAGE_PATH;
 if (!storage) throw new Error("set RIVETKIT_STORAGE_PATH to the data volume");
 
+// RivetKit's own setting for where the engine is. The image sets it to the one next to the compiled server.
+const enginePath = process.env.RIVET_ENGINE_BINARY_PATH;
+if (!enginePath) throw new Error("set RIVET_ENGINE_BINARY_PATH to the engine (server/scripts/build.ts)");
+
 const root = join(storage, ".rivetkit");
 const engineDir = join(root, "var/engine");
 const depot = join(engineDir, "depot");
 const endpoint = `http://127.0.0.1:${ENGINE_PORT}`;
 const log = (msg: string) => console.log(`[start] ${msg}`);
-
-/** The engine binary RivetKit would run: `@rivetkit/engine-cli` resolves the platform package. */
-async function enginePath(): Promise<string> {
-  const rivetkit = Bun.resolveSync("rivetkit", import.meta.dir);
-  const cli = await import(Bun.resolveSync("@rivetkit/engine-cli", dirname(rivetkit)));
-  return cli.getEnginePath();
-}
 
 function startEngine(binary: string) {
   mkdirSync(join(depot, "log"), { recursive: true });
@@ -109,9 +106,8 @@ async function waitFor(url: string, alive: () => boolean, headers: Record<string
 let stopping = false;
 let server: Bun.Subprocess | null = null;
 
-const binary = await enginePath();
 const started = performance.now();
-const engine = startEngine(binary);
+const engine = startEngine(enginePath);
 let engineUp = true;
 void engine.exited.then((code) => {
   engineUp = false;
@@ -146,10 +142,11 @@ async function shutdown(signal: NodeJS.Signals, code = 0) {
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
-const main = join(import.meta.dir, "main.ts");
+// This same program, as `main.ts` (compiled.ts). From source, Bun needs its file named.
+const main = [process.execPath, ...(Bun.isStandaloneExecutable ? [] : [Bun.main]), "main"];
 for (let attempt = 1; !stopping && engineUp; attempt++) {
   const at = performance.now();
-  server = Bun.spawn([process.execPath, main], { stdio: ["ignore", "inherit", "inherit"] });
+  server = Bun.spawn(main, { stdio: ["ignore", "inherit", "inherit"] });
   const code = await server.exited;
   if (stopping || !engineUp) break;
   // A server that ran a while and then crashed starts over with a fresh count.

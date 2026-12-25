@@ -3,6 +3,7 @@ node_modules
 .git
 .data
 site/dist
+server/dist
 site/.astro
 app/desktop/src-tauri/target
 *.sqlite*
