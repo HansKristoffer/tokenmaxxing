@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { lineup } from "@tokenmaxxing/core/merchant.ts";
 import { raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { bag, setBalance, settleTrade, type Trade, takeOut, wallet } from "../src/town/coins.ts";
+import { bag, setBalance, settleTrade, takeOut, wallet } from "../src/town/coins.ts";
 import { buyEdition, cart, copiesOf } from "../src/town/merchant.ts";
-import { addUser, townDb } from "./memory-sql.ts";
+import { addTrade, addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 /** Saturday 24 October 2026, noon in Copenhagen: the cart is in. */
@@ -12,19 +12,6 @@ const SAT = Date.UTC(2026, 9, 24, 10);
 /** The Wednesday before: it isn't. */
 const WED = Date.UTC(2026, 9, 21, 10);
 const first = lineup(raidWeekAt(SAT))[0]!;
-
-/** Puts `t` in the trades table, as an offer waiting to be settled. */
-async function offer(t: Trade) {
-  await sql.execute(
-    "INSERT INTO trades (from_id, to_id, give, want, at) VALUES (?, ?, ?, ?, ?)",
-    t.fromId,
-    t.toId,
-    JSON.stringify(t.give),
-    JSON.stringify(t.want),
-    t.at,
-  );
-  return t;
-}
 
 beforeEach(async () => {
   sql = (await townDb()).sql;
@@ -69,7 +56,7 @@ describe("the traveling merchant", () => {
 
   test("a copy's number goes with it in a trade", async () => {
     await buyEdition(sql, 1, first.id, SAT);
-    const t = await offer({
+    const t = await addTrade(sql, {
       fromId: 1,
       from: "u1",
       toId: 2,
@@ -87,7 +74,7 @@ describe("the traveling merchant", () => {
 
   test("a trade, or a drop, moves the newest copy of a kind and the first one stays", async () => {
     for (let i = 0; i < 3; i++) await buyEdition(sql, 1, first.id, SAT);
-    const t = await offer({
+    const t = await addTrade(sql, {
       fromId: 1,
       from: "u1",
       toId: 2,

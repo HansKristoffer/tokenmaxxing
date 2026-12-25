@@ -4,15 +4,9 @@ import { stubFetch } from "./stub-fetch.ts";
 
 const KNOWN_MODEL = "claude-haiku-4-5-20251001";
 
-describe("the vendored snapshot", () => {
-  test("has a known model, normalized into ModelPrice", () => {
-    const entry = new PricingCache().lookup(KNOWN_MODEL)!;
-    expect(entry.input).toBeGreaterThan(0);
-    expect(entry.output).toBeGreaterThan(0);
-    expect(typeof entry.cacheCreation).toBe("number");
-    expect(typeof entry.cacheRead).toBe("number");
-  });
+afterEach(() => mock.restore());
 
+describe("the vendored snapshot", () => {
   test("filters out the sample_spec entry", () => {
     expect(new PricingCache().lookup("sample_spec")).toBeNull();
   });
@@ -38,10 +32,6 @@ describe("computeRowCostUsd", () => {
     };
     expect(computeRowCostUsd(row, price)).toBe(0);
   });
-
-  test("unknown model: lookup returns null", () => {
-    expect(new PricingCache().lookup("totally-made-up-2099")).toBeNull();
-  });
 });
 
 describe("roundUsd", () => {
@@ -58,12 +48,6 @@ describe("PricingCache.lookup", () => {
 
   beforeEach(() => {
     cache = new PricingCache();
-  });
-
-  test("exact match returns price", () => {
-    const p = cache.lookup(KNOWN_MODEL);
-    expect(p).not.toBeNull();
-    expect(p!.input).toBeGreaterThan(0);
   });
 
   test("case-insensitive match", () => {
@@ -105,74 +89,41 @@ describe("PricingCache.lookup", () => {
   });
 
   test("normalization preserves separately priced variants and fast or max tiers", async () => {
-    const original = globalThis.fetch;
-    try {
-      globalThis.fetch = (async () =>
-        Response.json({
-          "grok-example": { input_cost_per_token: 1, output_cost_per_token: 2 },
-          "grok-example-fast": { input_cost_per_token: 3, output_cost_per_token: 4 },
-          "grok-example-high": { input_cost_per_token: 5, output_cost_per_token: 6 },
-        })) as unknown as typeof fetch;
-      await cache.refreshFromUpstream();
-      expect(cache.lookup("grok-example-high")!.input).toBe(5);
-      expect(cache.lookup("grok-example-medium-fast")!.input).toBe(3);
-      expect(cache.lookup("grok-example-max")).toBeNull();
-      expect(cache.lookup("grok-example-thinking-max")).toBeNull();
-      expect(cache.lookup("missing-medium-fast")).toBeNull();
-    } finally {
-      globalThis.fetch = original;
-    }
+    stubFetch(() => ({
+      "grok-example": { input_cost_per_token: 1, output_cost_per_token: 2 },
+      "grok-example-fast": { input_cost_per_token: 3, output_cost_per_token: 4 },
+      "grok-example-high": { input_cost_per_token: 5, output_cost_per_token: 6 },
+    }));
+    await cache.refreshFromUpstream();
+    expect(cache.lookup("grok-example-high")!.input).toBe(5);
+    expect(cache.lookup("grok-example-medium-fast")!.input).toBe(3);
+    expect(cache.lookup("grok-example-max")).toBeNull();
+    expect(cache.lookup("grok-example-thinking-max")).toBeNull();
+    expect(cache.lookup("missing-medium-fast")).toBeNull();
   });
 
   test("unknown model returns null", () => {
     expect(cache.lookup("totally-fake-model-xyz")).toBeNull();
   });
-
-  test("real target models from local data are all resolvable", () => {
-    const targets = [
-      "claude-opus-4-7",
-      "claude-opus-4-6",
-      "claude-haiku-4-5-20251001",
-      "claude-sonnet-4-5",
-      "claude-sonnet-4-6",
-      "gpt-5.5",
-      "gpt-5.3-codex",
-      "gpt-5-codex",
-    ];
-    const missing: string[] = [];
-    for (const t of targets) {
-      if (cache.lookup(t) === null) missing.push(t);
-    }
-    expect(missing).toEqual([]);
-  });
 });
 
 describe("PricingCache.refreshFromUpstream", () => {
-  const realFetch = globalThis.fetch;
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
   test("falls back gracefully when fetch fails", async () => {
-    let attempted = false;
-    globalThis.fetch = (async () => {
-      attempted = true;
-      throw new Error("simulated network failure");
-    }) as unknown as typeof fetch;
+    const fetched = stubFetch(() => new Error("simulated network failure"));
 
     const cache = new PricingCache();
     const baselinePrice = cache.lookup(KNOWN_MODEL);
     expect(baselinePrice).not.toBeNull();
 
     const result = await cache.refreshFromUpstream();
-    expect(attempted).toBe(true);
+    expect(fetched).toHaveBeenCalled();
     expect(result.failed).toBe(true);
     // Existing data stays usable.
     expect(cache.lookup(KNOWN_MODEL)).toEqual(baselinePrice!);
   });
 
   test("falls back gracefully when fetch returns non-OK", async () => {
-    globalThis.fetch = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    stubFetch(() => ({}), false);
 
     const cache = new PricingCache();
     const result = await cache.refreshFromUpstream();
@@ -180,27 +131,20 @@ describe("PricingCache.refreshFromUpstream", () => {
   });
 
   test("swaps map when fetch succeeds with valid JSON", async () => {
-    let urlSeen = "";
-    globalThis.fetch = (async (url: string) => {
-      urlSeen = url;
-      return new Response(
-        JSON.stringify({
-          "fake-test-model-9000": {
-            input_cost_per_token: 1,
-            output_cost_per_token: 2,
-            cache_creation_input_token_cost: 0.5,
-            cache_read_input_token_cost: 0.1,
-          },
-        }),
-        { status: 200, headers: { "content-type": "application/json" } },
-      );
-    }) as unknown as typeof fetch;
+    const fetched = stubFetch(() => ({
+      "fake-test-model-9000": {
+        input_cost_per_token: 1,
+        output_cost_per_token: 2,
+        cache_creation_input_token_cost: 0.5,
+        cache_read_input_token_cost: 0.1,
+      },
+    }));
 
     const cache = new PricingCache();
     const result = await cache.refreshFromUpstream();
     expect(result.failed).toBe(false);
     expect(result.updated).toBe(1);
-    expect(urlSeen).toContain("BerriAI/litellm");
+    expect(fetched.mock.lastCall![0]).toContain("BerriAI/litellm");
     const p = cache.lookup("fake-test-model-9000");
     expect(p).toEqual({
       input: 1,
@@ -213,11 +157,7 @@ describe("PricingCache.refreshFromUpstream", () => {
   });
 
   test("keeps old map if upstream returns empty", async () => {
-    globalThis.fetch = (async () =>
-      new Response("{}", {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      })) as unknown as typeof fetch;
+    stubFetch(() => ({}));
 
     const cache = new PricingCache();
     const result = await cache.refreshFromUpstream();
@@ -227,8 +167,6 @@ describe("PricingCache.refreshFromUpstream", () => {
 });
 
 describe("price aliases for models LiteLLM does not publish", () => {
-  afterEach(() => mock.restore());
-
   test("codex-auto-review prices as gpt-5-codex instead of silently $0", () => {
     const cache = new PricingCache();
     const target = cache.lookup("gpt-5-codex");

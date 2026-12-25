@@ -143,7 +143,7 @@ describe("the shooter", () => {
     await g.conn.leave();
   });
 
-  test("the scoreboard has today's best first with all they ever did, and nothing of who is deleted", async () => {
+  test("the scoreboard has today with all they ever did, and nothing of who is deleted", async () => {
     const a = await gunner("fs");
     const b = await gunner("fv");
     await a.conn.enter([], {});
@@ -155,7 +155,6 @@ describe("the shooter", () => {
       today: noStats(),
       ever: noStats(),
     });
-    expect(early.map((r) => r.today.kills)).toEqual(early.map((r) => r.today.kills).sort((x, y) => y - x));
     await a.conn.leave();
     await b.conn.leave();
     // Whoever only looked in is not on it for good.

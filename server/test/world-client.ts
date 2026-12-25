@@ -1,6 +1,7 @@
 /** A tab on the world for the world tests: its events, and steps at the pace the world allows. */
 import { expect } from "bun:test";
 import { GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
+import { SHOP_DOOR_CHAR, SHOP_ROOM, type ShopId } from "@tokenmaxxing/core/shoprooms.ts";
 import { isCart } from "@tokenmaxxing/core/street.ts";
 import {
   type ChatLine,
@@ -9,8 +10,10 @@ import {
   type Moves,
   outsideDoor,
   type PlayerInfo,
+  type RoomId,
   RUN_STEP_MS,
   readMoves,
+  roomEntry,
   route,
   type Snapshot,
   STEP_BURST,
@@ -97,23 +100,48 @@ export function streetsWithoutCart() {
   return new GameMap("town", "Town", rows, MAPS.town.x0, MAPS.town.y0);
 }
 
-/** Walks `c`'s player out of the Tavern, out of its door and along the streets to `door`; returns the steps. */
-export async function walkToDoor(
-  c: Awaited<ReturnType<typeof connect>>,
-  userId: number,
-  door: [number, number],
-) {
-  const me = c.snap.players.find((p) => p.id === userId)!;
+type Tab = Awaited<ReturnType<typeof connect>>;
+
+/** The newest snapshot `c` has, once it is of `room`. */
+export const arrivedIn = (c: Tab, room: RoomId) =>
+  eventually(() => {
+    const snap = c.events.snapshots.at(-1)!;
+    expect(snap.room).toBe(room);
+    return snap;
+  });
+
+async function leaveTavern(c: Tab) {
+  const me = c.snap.players.find((p) => p.id === c.snap.selfId)!;
   await walk(c.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
+}
+
+/** Walks `c`'s player out of the Tavern, and returns the town they come out in. */
+export async function toTown(c: Tab): Promise<Snapshot> {
+  await leaveTavern(c);
+  return arrivedIn(c, "town");
+}
+
+/** Walks `c`'s player out of the Tavern, out of its door and along the streets to `door`; returns the steps. */
+export async function walkToDoor(c: Tab, door: [number, number]) {
+  await leaveTavern(c);
   const out = outsideDoor("inn");
   return walk(c.conn, route(streetsWithoutCart(), [out.x, out.y], door)!);
+}
+
+/** Connects with `token` and walks from the Tavern into `shop`. */
+export async function toShop(token: string, shop: ShopId): Promise<Tab> {
+  const c = await connect(token);
+  const steps = await walkToDoor(c, MAPS.town.find(SHOP_DOOR_CHAR[shop])[0]!);
+  expect(steps.at(-1)).toEqual({ ...roomEntry(SHOP_ROOM[shop]), state: "idle" });
+  await arrivedIn(c, SHOP_ROOM[shop]);
+  return c;
 }
 
 /**
  * Closes `c`'s tab, and waits until `watcher` (in their room: `info` goes there) hears they're offline:
  * in bed, remembering where they were.
  */
-export async function asleep(c: Awaited<ReturnType<typeof connect>>, watcher: typeof c, userId: number) {
+export async function asleep(c: Tab, watcher: Tab, userId: number) {
   await c.conn.dispose();
   await eventually(() => expect(watcher.events.infos.findLast((i) => i.id === userId)?.online).toBe(false));
 }

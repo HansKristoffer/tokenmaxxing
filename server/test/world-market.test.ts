@@ -1,24 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { MAPS } from "@tokenmaxxing/core/maps.ts";
-import { SHOP_DOOR_CHAR, SHOP_ROOM, SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import { eventually } from "./eventually.ts";
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { admin, rich, veteran } from "./rivet.ts";
-import { connect, walkToDoor } from "./world-client.ts";
+import { toShop } from "./world-client.ts";
 
 describe("Torvehallen", () => {
-  /** From the Tavern's landing out through its door and along the streets to the hall's door. */
-  async function toHall(user: { token: string; userId: number }) {
-    const c = await connect(user.token);
-    const door = MAPS.town.find(SHOP_DOOR_CHAR.market)[0]!;
-    const steps = await walkToDoor(c, user.userId, door);
-    expect(steps.at(-1)).toMatchObject({ room: SHOP_ROOM.market });
-    await eventually(() => expect(c.events.snapshots.at(-1)!.room).toBe(SHOP_ROOM.market));
-    return c;
-  }
-
   test("the hall is a room of forty slots, with its keeper at the counter", async () => {
     const u = await rich("seller", 500);
-    const c = await toHall(u);
+    const c = await toShop(u.token, "market");
     const snap = c.events.snapshots.at(-1)!;
     expect(snap.players.find((p) => p.name === "Torvald")).toMatchObject({
       x: SHOPS.market.keeper[0],
@@ -39,7 +27,7 @@ describe("Torvehallen", () => {
 
     // Not in the hall: refused, and it stays in the bag.
     await expect(seller.town.marketList(want)).rejects.toMatchObject({ code: "not_in_shop" });
-    const sc = await toHall(seller);
+    const sc = await toShop(seller.token, "market");
     const listing = await seller.town.marketList(want);
     expect(listing).toMatchObject({ slot: 3, item: "hat.1", price: 90, seller: expect.any(String) });
     expect((await seller.town.marketListings()).map((l) => l.id)).toEqual([listing.id]);
@@ -48,7 +36,7 @@ describe("Torvehallen", () => {
     // The buyer sees it from anywhere but can't buy from the street.
     expect((await buyer.town.marketListings()).map((l) => l.id)).toEqual([listing.id]);
     await expect(buyer.town.marketBuy(listing.id, 90)).rejects.toMatchObject({ code: "not_in_shop" });
-    const bc = await toHall(buyer);
+    const bc = await toShop(buyer.token, "market");
     const before = (await buyer.town.wallet()).balance;
     await expect(buyer.town.marketBuy(listing.id, 91)).rejects.toMatchObject({ code: "price_changed" });
     const after = await buyer.town.marketBuy(listing.id, 90);

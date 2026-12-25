@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { PAYS } from "@tokenmaxxing/core/roulette.ts";
-import { UserError } from "rivetkit";
 import { wallet } from "../src/town/coins.ts";
 import { rouletteBet, rouletteRefund, rouletteResolve } from "../src/town/roulette.ts";
 import { addUser, townDb } from "./memory-sql.ts";
@@ -9,18 +8,8 @@ const now = Date.now();
 
 async function setup(coins: Record<number, number>) {
   const { sql } = await townDb();
-  const look = JSON.stringify({
-    style: 0,
-    skin: 0,
-    hair: 0,
-    outfit: 0,
-    glasses: 0,
-    hat: 0,
-    pet: 0,
-    petVariant: 0,
-  });
   for (const [id, n] of Object.entries(coins)) {
-    await addUser(sql, Number(id), { look, createdAt: now });
+    await addUser(sql, Number(id), { createdAt: now });
     await sql.execute(
       "INSERT INTO ledger (user_id, amount, kind, ref, at) VALUES (?, ?, 'admin', 'admin', 0)",
       Number(id),
@@ -35,14 +24,6 @@ const rows = async (sql: Db) =>
   (await sql.execute("SELECT COUNT(*) AS n FROM roulette_bets"))[0] as { n: number };
 /** A rand that lands on `pocket`. */
 const landing = (pocket: number) => () => (pocket + 0.5) / 37;
-const rejects = async (p: Promise<unknown>, code: string) => {
-  const e = await p.then(
-    () => null,
-    (err) => err,
-  );
-  expect(e).toBeInstanceOf(UserError);
-  expect((e as UserError).code).toBe(code);
-};
 
 describe("roulette rounds", () => {
   test("two players, one pocket: each is paid by their own bets", async () => {
@@ -95,11 +76,15 @@ describe("roulette rounds", () => {
 
   test("too poor: refused, nothing written", async () => {
     const sql = await setup({ 7: 50 });
-    await rejects(rouletteBet(sql, 7, 1, [{ on: "red", stake: 51 }], now), "too_poor");
+    await expect(rouletteBet(sql, 7, 1, [{ on: "red", stake: 51 }], now)).rejects.toMatchObject({
+      code: "too_poor",
+    });
     expect(await balance(sql)).toBe(50);
     expect((await rows(sql)).n).toBe(0);
     await rouletteBet(sql, 7, 1, [{ on: "red", stake: 50 }], now);
-    await rejects(rouletteBet(sql, 7, 1, [{ on: "red", stake: 51 }], now), "too_poor");
+    await expect(rouletteBet(sql, 7, 1, [{ on: "red", stake: 51 }], now)).rejects.toMatchObject({
+      code: "too_poor",
+    });
     expect(await balance(sql)).toBe(0);
   });
 
@@ -117,7 +102,7 @@ describe("roulette rounds", () => {
         { on: "black", stake: 600 },
       ],
     ])
-      await rejects(rouletteBet(sql, 7, 1, bad, now), "bad_bet");
+      await expect(rouletteBet(sql, 7, 1, bad, now)).rejects.toMatchObject({ code: "bad_bet" });
     expect(await balance(sql)).toBe(5000);
   });
 
