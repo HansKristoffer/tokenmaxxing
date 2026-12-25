@@ -5,8 +5,9 @@
  */
 
 import { onSale } from "@tokenmaxxing/core/costumes.ts";
+import { editionById } from "@tokenmaxxing/core/editions.ts";
 import { RARITIES, type Rarity, rarityOf } from "@tokenmaxxing/core/rarity.ts";
-import { FREE_OUTFITS, ITEMS, itemById, MERCH, shopOf } from "@tokenmaxxing/core/shop.ts";
+import { FREE_OUTFITS, ITEMS, itemById, MERCH, merchId, shopOf } from "@tokenmaxxing/core/shop.ts";
 import { type Model, ticks } from "../kit/kit.ts";
 import { Avatar, type Look } from "../people/avatar.ts";
 import {
@@ -18,10 +19,11 @@ import {
   type Look2D,
   type LookOptions,
   lookFrom2D,
+  VOXEL_FIT,
   voxelHatLift,
 } from "../people/gear3d.ts";
 import { band } from "../people/gear3dHead.ts";
-import { merchProp } from "../people/merch3d.ts";
+import { type MerchCompany, merchProp } from "../people/merch3d.ts";
 import { VoxModel } from "../people/voxgear.ts";
 
 type ClothesSlot = "outfit" | "hat" | "glasses" | "held" | "back";
@@ -41,12 +43,13 @@ interface ClothesRow {
   boss?: string;
 }
 
-/** The rails: every wearable but the free tees, the ones earned elsewhere and what a case, a stall or another shop sells. */
+/** The rails: every wearable but the free tees, the ones earned elsewhere and what a case, a stall, the traveling merchant or another shop sells. */
 export const CLOTHES: readonly ClothesRow[] = ITEMS.filter(
   (item) =>
     SLOTS.has(item.slot) &&
     !item.case &&
     !item.stall &&
+    !editionById(item.id) &&
     shopOf(item) === "clothes" &&
     !item.earned &&
     !(item.slot === "outfit" && item.index < FREE_OUTFITS),
@@ -179,11 +182,11 @@ export function hatPreview(index: number): Model {
   const m = new VoxModel();
   const head = bust(m);
   // Match the worn voxel hat's position relative to the top of the head. The mannequin head is larger than an
-  // avatar head and the builder frame here is unscaled. The constants are the voxel head fit in `headFit`
-  // (gear3d.ts): 0.1575 plus 0.025, the top at 0.36 and a scale of 0.63.
+  // avatar head and the builder frame here is unscaled, so the gap comes from the voxel head's own fit.
+  const { y, lift: clear, top, scale } = VOXEL_FIT;
   const lift = voxelHatLift(index);
   const santaRoom = index === SANTA_HAT ? 0.025 : 0;
-  const previewLift = lift ? Math.max(0, 0.239 + (0.1825 + lift - 0.36) / 0.63) + santaRoom : 0;
+  const previewLift = lift ? Math.max(0, 0.239 + (y + clear + lift - top) / scale) + santaRoom : 0;
   const hat = head.part([0, previewLift, 0]);
   hat.name = "hat-preview-gear";
   (OWN_HATS[index] ?? hatModel(index)?.build)?.(hat, previewContext(m));
@@ -252,13 +255,6 @@ function outfitPreview(index: number, back?: number): Model {
   return mannequin({ ...BASE, outfit: index, ...(back ? { back } : {}) }).root;
 }
 
-export const MERCH_COMPANIES = [
-  { id: 1, name: "Token Co", brand: { roof: "#3a6fb8", plaque: "#f5d14a" } },
-  { id: 2, name: "Ruby Labs", brand: { roof: "#c4544b", plaque: "#fbf7ef" } },
-  { id: 3, name: "Fern AI", brand: { roof: "#3f8c50", plaque: "#f4efe4" } },
-  { id: 4, name: "Nordlys", brand: { roof: "#5b3fbf", plaque: "#3ddc84" } },
-] as const;
-
 const GROUP: Record<string, string> = {
   outfit: "Outfits",
   hat: "Hats",
@@ -319,11 +315,12 @@ function freeOutfits(): ShopItem[] {
   });
 }
 
-function merchItems(): ShopItem[] {
+/** One of each merch piece, the town's `companies` taking them in turn; none in a town without companies. */
+export function merchItems(companies: readonly MerchCompany[]): ShopItem[] {
+  if (!companies.length) return [];
   return MERCH.map((piece, index) => {
-    // The companies take the pieces in turn: piece `index` is sold by company `index` mod the company count.
-    const company = MERCH_COMPANIES[index % MERCH_COMPANIES.length]!;
-    const id = `merch.${company.id}.${piece.kind}`;
+    const company = companies[index % companies.length]!;
+    const id = merchId(company.id, piece.kind);
     metaOf.set(id, { slot: "merch", index: piece.bit, rarity: "common" });
     return {
       id,
@@ -342,7 +339,6 @@ export function buildClothesItems(): {
   faces: ShopItem[];
   held: ShopItem[];
   backs: ShopItem[];
-  merch: ShopItem[];
 } {
   metaOf.clear();
   const outfits = [...freeOutfits(), ...slotRows("outfit").map(fromRow)];
@@ -352,7 +348,6 @@ export function buildClothesItems(): {
     faces: slotRows("glasses").sort(bySale).map(fromRow),
     held: slotRows("held").sort(bySale).map(fromRow),
     backs: slotRows("back").sort(bySale).map(fromRow),
-    merch: merchItems(),
   };
 }
 

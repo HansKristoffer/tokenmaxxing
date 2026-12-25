@@ -368,7 +368,7 @@ class Dress implements Gear {
 }
 
 /** Where the voxel head is, for the builders' round head (0.5 across, centred on the origin). */
-const VOXEL_FIT = {
+export const VOXEL_FIT = {
   /** Head-local height of its centre, and of its top. */
   y: 0.1575,
   top: 0.36,

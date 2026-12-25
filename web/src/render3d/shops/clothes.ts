@@ -14,6 +14,7 @@
  */
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import * as THREE from "three";
+import { hud } from "../../store.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import { canvasTexture, glass, glow, Model, painted, ticks, tint } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
@@ -21,7 +22,14 @@ import { avatarFor, type Look2D } from "../people/gear3d.ts";
 import { exitDoorway } from "../rooms/exits3d.ts";
 import { Room, type Turn } from "../rooms/room.ts";
 import { clothesExterior } from "./clothes-exterior.ts";
-import { buildClothesItems, isLocked, mannequin, metaOf, type ShopItem } from "./clothes-items.ts";
+import {
+  buildClothesItems,
+  isLocked,
+  mannequin,
+  merchItems,
+  metaOf,
+  type ShopItem,
+} from "./clothes-items.ts";
 import { CREAM, GOLD, lockFor, PINK, PLUM, priceTag, signBoard } from "./clothes-parts.ts";
 
 export type { ShopItem } from "./clothes-items.ts";
@@ -102,7 +110,6 @@ interface Placement {
 interface ShelfOpts {
   w: number;
   tiers: number[];
-  per: number;
   maxH: number;
   cap: number;
   tagH?: number;
@@ -110,7 +117,7 @@ interface ShelfOpts {
 
 /**
  * A pegboard wall with shelves, `w` tiles long and one deep (its back on `z = -0.5`). Items stand on the
- * boards in rows of `per`, a price tag on each board's lip and a padlock on what can't be bought.
+ * boards in even rows, however many there are, a price tag on each board's lip and a padlock on what can't be bought.
  */
 function shelfWall(
   items: ShopItem[],
@@ -142,18 +149,19 @@ function shelfWall(
   dots.repeat.set(shelf.w * 3, 8);
   m.plane(shelf.w, 2.45, painted(dots), [0, 1.25, back + 0.036]);
 
-  const gap = shelf.w / shelf.per;
+  const per = Math.ceil(items.length / shelf.tiers.length);
+  const gap = shelf.w / per;
   const tagH = shelf.tagH ?? 0.22;
   shelf.tiers.forEach((y, tierIndex) => {
     m.box([shelf.w, 0.05, 0.38], wood, [0, y - 0.05, back + 0.2], 0.01);
     m.box([shelf.w, 0.03, 0.02], GOLD, [0, y - 0.04, back + 0.4], 0.004);
     // A bracket every third slot along the board.
-    for (let post = 0; post <= shelf.per; post += 3) {
+    for (let post = 0; post <= per; post += 3) {
       m.box([0.04, 0.12, 0.3], woodDark, [-shelf.w / 2 + post * gap, y - 0.17, back + 0.2], 0.008);
     }
 
-    for (let slot = 0; slot < shelf.per; slot++) {
-      const item = items[tierIndex * shelf.per + slot];
+    for (let slot = 0; slot < per; slot++) {
+      const item = items[tierIndex * per + slot];
       if (!item) continue;
 
       const x = -shelf.w / 2 + (slot + 0.5) * gap;
@@ -431,7 +439,9 @@ function makeShopkeeper(): { avatar: Avatar; update: (dt: number, t: number) => 
   };
 }
 
-function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
+function buildClothesInterior(
+  items: ReturnType<typeof buildClothesItems> & { merch: ShopItem[] },
+): ClothesInterior {
   const room = new Room(W, D, { floor: FLOOR, wall: WALL, stripe: STRIPE, bare: true });
   const placements: Placement[] = [];
   const put = (piece: Asset, x: number, z: number, turn: Turn = 0, model?: Model) =>
@@ -460,7 +470,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
   const hats = shelfWall(items.hats, {
     w: 13,
     tiers: [0.42, 1.2, 1.98],
-    per: 15,
     maxH: 0.62,
     cap: 0.72,
     tagH: 0.2,
@@ -475,7 +484,6 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
   const faces = shelfWall(items.faces, {
     w: 7,
     tiers: [0.42, 1.2, 1.98],
-    per: 10,
     maxH: 0.58,
     cap: 0.66,
     tagH: 0.2,
@@ -487,7 +495,7 @@ function buildClothesInterior(items = buildClothesItems()): ClothesInterior {
     1,
     faces.model,
   );
-  const held = shelfWall(items.held, { w: 7, tiers: [0.6, 1.5], per: 5, maxH: 0.7, cap: 1, tagH: 0.26 });
+  const held = shelfWall(items.held, { w: 7, tiers: [0.6, 1.5], maxH: 0.7, cap: 1, tagH: 0.26 });
   put(
     asset("held-wall", 7, 1, () => held.model),
     0,
@@ -670,7 +678,6 @@ const clothesItems: ShopItem[] = [
   ...catalogue.faces,
   ...catalogue.held,
   ...catalogue.backs,
-  ...catalogue.merch,
 ];
 
 export const SHOP_CLOTHES: ShopSpec = {
@@ -679,5 +686,6 @@ export const SHOP_CLOTHES: ShopSpec = {
   items: clothesItems,
   exterior: clothesExterior,
   footprint: { w: 5, d: 4 },
-  buildInterior: () => buildClothesInterior(catalogue),
+  // The merch is the town's real companies', as they are when you walk in.
+  buildInterior: () => buildClothesInterior({ ...catalogue, merch: merchItems(hud.get().companies) }),
 };

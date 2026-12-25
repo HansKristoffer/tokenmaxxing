@@ -8,10 +8,11 @@
 import { onSale } from "@tokenmaxxing/core/costumes.ts";
 import { type DecorKind, FLOORS, WALLPAPERS } from "@tokenmaxxing/core/decor.ts";
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
+import { editionById } from "@tokenmaxxing/core/editions.ts";
 import { PET_VARIANTS, wearPet } from "@tokenmaxxing/core/pets.ts";
-import { itemById, MERCH } from "@tokenmaxxing/core/shop.ts";
+import { FREE_OUTFITS, itemById, MERCH } from "@tokenmaxxing/core/shop.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
-import { isWorn, withItem } from "../../hud/lookOps.ts";
+import { isWorn, withItem, withoutMerchTop } from "../../hud/lookOps.ts";
 
 /** How an item is paid for, or why it cannot be. */
 export type Purchase =
@@ -61,8 +62,15 @@ const decorOf = (id: string) => {
   return d ? { kind, d } : null;
 };
 
+/** The free looks, which core has no items for: the creator's numbers and the outfits below `FREE_OUTFITS`. */
+function restyleOf(id: string): { slot: "style" | "skin" | "hair" | "outfit"; index: number } | null {
+  const m = /^(style|skin|hair|outfit)\.(\d+)$/.exec(id);
+  if (!m || (m[1] === "outfit" && Number(m[2]) >= FREE_OUTFITS)) return null;
+  return { slot: m[1] as "style", index: Number(m[2]) };
+}
+
 export function purchaseOf(id: string, now = Date.now()): Purchase {
-  if (/^(style|skin|hair)\.\d+$/.test(id)) return { kind: "free" };
+  if (restyleOf(id)) return { kind: "free" };
   const variant = petVariantOf(id);
   if (variant) return { kind: "variant", ...variant };
   if (id.startsWith("merch.")) {
@@ -84,6 +92,7 @@ export function purchaseOf(id: string, now = Date.now()): Purchase {
   const item = itemById(id);
   if (!item) return { kind: "unknown" };
   if (item.company) return { kind: "piece", id };
+  if (editionById(id)) return { kind: "unsold", why: "edition" };
   if (item.case) return { kind: "unsold", why: "case" };
   if (item.loot) return { kind: "unsold", why: "loot" };
   if (item.level !== undefined) return { kind: "unsold", why: "level" };
@@ -96,7 +105,7 @@ export function purchaseOf(id: string, now = Date.now()): Purchase {
 /** What owning an item lets you do with it. */
 export type Equip =
   | { kind: "wear"; id: string }
-  | { kind: "restyle"; slot: "style" | "skin" | "hair"; index: number }
+  | { kind: "restyle"; slot: "style" | "skin" | "hair" | "outfit"; index: number }
   | { kind: "pet"; pet: number; variant: number }
   | { kind: "petwear"; index: number }
   | { kind: "decor"; decor: DecorKind; id: string }
@@ -105,8 +114,8 @@ export type Equip =
   | { kind: "none" };
 
 export function equipOf(id: string): Equip {
-  const r = /^(style|skin|hair)\.(\d+)$/.exec(id);
-  if (r) return { kind: "restyle", slot: r[1] as "style", index: Number(r[2]) };
+  const r = restyleOf(id);
+  if (r) return { kind: "restyle", ...r };
   const v = petVariantOf(id);
   if (v) return { kind: "pet", ...v };
   if (id.startsWith("merch.")) {
@@ -129,7 +138,9 @@ export function equipOf(id: string): Equip {
 export function lookWith(look: Look, eq: Equip, on = true): Look {
   switch (eq.kind) {
     case "restyle":
-      return { ...look, [eq.slot]: eq.index };
+      return eq.slot === "outfit"
+        ? withoutMerchTop({ ...look, outfit: eq.index })
+        : { ...look, [eq.slot]: eq.index };
     case "pet":
       return {
         ...wearPet(look, eq.pet),

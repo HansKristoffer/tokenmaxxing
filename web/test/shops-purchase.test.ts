@@ -73,6 +73,7 @@ test("what is free, earned or looted is never bought", () => {
   expect(purchaseOf("pet.6")).toEqual({ kind: "unsold", why: "level" });
   expect(purchaseOf("furn.g")).toEqual({ kind: "unsold", why: "earned" });
   expect(purchaseOf(LOOT[0]!.id)).toEqual({ kind: "unsold", why: "loot" });
+  expect(purchaseOf("hat.100")).toEqual({ kind: "unsold", why: "edition" });
   expect(purchaseOf("nothing.1").kind).toBe("unknown");
 });
 
@@ -88,6 +89,11 @@ test("wearing maps onto a look the server accepts", () => {
   const on = (id: string) => lookWith(LOOK, equipOf(id));
   expect(on("outfit.9").outfit).toBe(9);
   expect(on("style.2").style).toBe(2);
+  // A free tee replaces the merch one, as it does from the bag.
+  expect(lookWith(lookWith(LOOK, equipOf("merch.7.tee")), equipOf("outfit.3"))).toEqual({
+    ...LOOK,
+    outfit: 3,
+  });
   expect(on("petwear.3").petwear).toBe(3);
   const cat = on("pet.2.tuxedo");
   expect([cat.pet, cat.petVariant]).toEqual([2, 2]);
