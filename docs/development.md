@@ -22,6 +22,16 @@ bun run format                         # Biome's fixes, then bun fmt
 The game is bundled when the server starts and there is no hot reload: `bun run dev` restarts on server edits;
 restart it after a web edit. Tests start their own servers.
 
+### Test shards
+
+CI splits the test files over several runners (the `test` job's matrix in `.github/workflows/ci.yml`). Bun cuts the
+shards by how long each file took, from `.github/test-timings.json`. A new file needs no entry: it runs anyway, and
+counts as an average one. When one shard takes much longer than the rest, measure again and commit the file:
+
+```sh
+bun test --parallel=2 --timings=.github/test-timings.json --update-timings && bun run fmt
+```
+
 Dev builds of the desktop app run the helper from source (a TypeScript change needs only an app restart), with
 their own credential-store entry and state dir, so they never touch the installed app's account. Point one at
 another server with `TOKENMAXXING_SERVER_URL=… bun run desktop:dev`.

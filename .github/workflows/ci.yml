@@ -11,8 +11,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ts:
+  lint:
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run typecheck
+      - run: bun run lint
+
+  # Every test file runs in exactly one shard. .github/test-timings.json says how long each takes, so the
+  # shards finish together; a file it doesn't know still runs (docs/development.md, "Test shards").
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -27,11 +44,9 @@ jobs:
           sudo ip route change local 127.0.0.0/8 dev lo proto kernel scope host src 127.0.0.1 quickack 1 &&
           sudo ip route change local 127.0.0.1 dev lo proto kernel scope host src 127.0.0.1 quickack 1 ||
           echo "::warning::couldn't turn on quick ACKs on loopback; the tests will be slower"
-      - run: bun run typecheck
-      - run: bun run lint
       # `bun run test`'s 12 workers each start a server and an engine. On the runner, more than two at
       # once stall the engines (an actor's creation or a room's events wait 30 s), so two here.
-      - run: bun test --parallel=2
+      - run: bun test --parallel=2 --shard=${{ matrix.shard }}/${{ strategy.job-total }} --timings=.github/test-timings.json
 
   # What Railway builds and deploys on a merge: the compiled server has to build, start and answer.
   image:
