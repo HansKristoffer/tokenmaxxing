@@ -316,10 +316,10 @@ export function Pills<T extends string>({
 }
 
 /** The rules of a panel, folded away under one line until asked for. */
-export function HowItWorks({ title = "How it works", children }: { title?: string; children: ReactNode }) {
+export function HowItWorks({ children }: { children: ReactNode }) {
   return (
     <details className="how-it-works">
-      <summary>{title}</summary>
+      <summary>How it works</summary>
       <div className="muted small">{children}</div>
     </details>
   );

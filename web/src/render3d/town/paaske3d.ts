@@ -303,7 +303,6 @@ interface Built {
   group: THREE.Group;
   waves: { from: number; model: Model }[];
   total: number;
-  buntingLong: THREE.Object3D;
   buntingShort: THREE.Object3D;
   eggs: { day: string; root: THREE.Group; items: Map<string, THREE.Object3D> } | null;
   walkers: Walker[];
@@ -420,9 +419,8 @@ export class Paaske3d extends Seasonal<Built> {
     // The still props: placed in world space under one holder at the origin and merged together, like the flowers.
     const props = new Model();
     group.add(props);
-    const still = (model: Model, x: number, z: number, turn = 0) => {
+    const still = (model: Model, x: number, z: number) => {
       model.position.set(x, 0, z);
-      model.rotation.y = turn;
       props.add(model);
     };
     const [tx, tz] = toWorld(EASTER_TREE.x, EASTER_TREE.y);
@@ -463,7 +461,6 @@ export class Paaske3d extends Seasonal<Built> {
       group,
       waves,
       total: flowers.length,
-      buntingLong,
       buntingShort,
       eggs: null,
       walkers,

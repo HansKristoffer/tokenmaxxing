@@ -181,7 +181,6 @@ interface CapeLook {
   colour: (step: number, col: number) => string;
   /** Where the top edge hangs from: cubes above the belt, and how far behind the torso's back. */
   y: number;
-  thick?: number;
 }
 
 /**
@@ -189,7 +188,7 @@ interface CapeLook {
  * lower steps swing out later than the upper ones and the cape ripples.
  */
 function steppedCape(parent: VoxModel, o: CapeLook, tick: BodyCtx["tick"], z: number): VoxModel {
-  const thick = o.thick ?? 0.7;
+  const thick = 0.7;
   const top = vpart(parent, [0, o.y * U, z * U]);
   let at: VoxModel = top;
   const steps: VoxModel[] = [];
@@ -680,7 +679,6 @@ addGear({
         steps: 6,
         h: 1.5,
         y: 7.6,
-        thick: 0.7,
         colour: (i, col) => (rnd() > 0.88 ? "#ffd35c" : tint(grad[i]!, col === 1 ? 0 : -0.12)),
       },
       c.tick,
@@ -964,7 +962,6 @@ addGear({
         steps: 6,
         h: 1.55,
         y: -0.25,
-        thick: 0.7,
         colour: (i, col) => (col === 1 ? "#962626" : i % 2 ? "#c23535" : "#d23c3c"),
       },
       tick,

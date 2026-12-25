@@ -1665,11 +1665,11 @@ function strap(m: Model, color: string, y = EYE_Y, w = 0.03): void {
 /** A flat panel across both eyes, bent round the face. */
 function visor(
   m: Model,
-  p: { color: string | THREE.Material; w: number; h: number; y?: number; depth?: number },
+  p: { color: string | THREE.Material; w: number; h: number; y: number; depth: number },
 ): THREE.Mesh {
   if (isVox(m)) {
     // A flat panel across the face with a short return at each temple.
-    const t = 0.03 + (p.depth ?? 0) * 0.5;
+    const t = 0.03 + p.depth * 0.5;
     const wrap = p.w >= 0.38;
     const g = cached(`vvisor${p.w},${p.h},${t}`, () => {
       const parts = [
@@ -1685,7 +1685,7 @@ function visor(
       for (const b of ng) b.dispose();
       return out;
     });
-    const o = place(m, g, p.color, [0, p.y ?? EYE_Y, 0]);
+    const o = place(m, g, p.color, [0, p.y, 0]);
     if (typeof p.color !== "string") (o.material as THREE.Material).side = THREE.DoubleSide;
     return o;
   }
@@ -1696,9 +1696,9 @@ function visor(
   );
   const o = new THREE.Mesh(geom, typeof p.color === "string" ? toon(p.color) : p.color);
   (o.material as THREE.Material).side = THREE.DoubleSide;
-  o.position.set(0, p.y ?? EYE_Y, 0);
+  o.position.set(0, p.y, 0);
   o.rotation.y = Math.PI; // The cylinder's seam is at +z; turn its slice to the face.
-  o.scale.set(1.02, 1, 0.99 + (p.depth ?? 0));
+  o.scale.set(1.02, 1, 0.99 + p.depth);
   o.castShadow = true;
   m.add(o);
   return o;
@@ -1719,12 +1719,12 @@ const gradientLens = (stops: [number, string][], w = 256, h = 64): THREE.Materia
   return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 });
 };
 
-function shades(m: Model, frame: string, lens: string, glint = true): void {
+function shades(m: Model, frame: string, lens: string): void {
   for (const s of [-1, 1] as const) {
     const e = eyeAt(m, s);
     e.box([0.135, 0.085, 0.02], frame, [0, -0.043, 0.005], 0.014);
     e.box([0.115, 0.065, 0.02], lens, [0, -0.033, 0.012], 0.01);
-    if (glint) e.box([0.03, 0.008, 0.01], "#ffffff", [-0.03 * s, 0.0, 0.025], 0.003).rotation.z = 0.5;
+    e.box([0.03, 0.008, 0.01], "#ffffff", [-0.03 * s, 0.0, 0.025], 0.003).rotation.z = 0.5;
   }
   m.box([0.05, 0.016, 0.02], frame, [0, EYE_Y, 0.245], 0.006);
   bridge(m, frame);

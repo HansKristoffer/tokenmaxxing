@@ -55,11 +55,11 @@ function lie(
  */
 export function ravenProfile(
   parent: THREE.Object3D,
-  o: { color: string; sheen?: string; eye?: string; z?: number; scale?: number },
+  o: { color: string; sheen?: string; eye?: string; z: number; scale: number },
 ): Model {
   const g = new Model();
-  const z = o.z ?? 0;
-  g.scale.setScalar(o.scale ?? 1);
+  const { z } = o;
+  g.scale.setScalar(o.scale);
   parent.add(g);
   // The body and the tail.
   g.box([0.34, 0.15, 0.04], o.color, [0.02, -0.085, z], 0.04).rotation.z = -0.08;

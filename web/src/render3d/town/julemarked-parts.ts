@@ -120,7 +120,7 @@ export function wreath3(m: Model, at: V3, r = 0.3): void {
  * A red pitched hut roof in tiers: snow white with a red stripe at the eave, from `y`, `w` x `d` at its base.
  * Returns the height the stack reaches, where a post or finial can sit on it.
  */
-export function snowRoof(m: Model, at: V3, w: number, d: number, tiers = 3, stripe = true): number {
+export function snowRoof(m: Model, at: V3, w: number, d: number, tiers = 3): number {
   const x = at[0];
   const z = at[2];
   const tierH = 0.28;
@@ -130,7 +130,7 @@ export function snowRoof(m: Model, at: V3, w: number, d: number, tiers = 3, stri
 
   for (let i = 0; i < tiers; i++) {
     m.box([tierW, tierH, tierD], SNOW, [x, y, z], 0.03);
-    if (i === 0 && stripe) {
+    if (i === 0) {
       m.box([tierW + 0.02, 0.09, tierD + 0.02], DANNEBROG, [x, y + 0.02, z], 0.01);
       m.box([tierW + 0.02, 0.03, tierD + 0.02], SNOW_SHADE, [x, y + 0.1, z], 0.005);
     }

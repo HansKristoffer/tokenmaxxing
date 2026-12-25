@@ -23,15 +23,15 @@ import { Balance, Modal, Pixels, useRun } from "./ui.tsx";
 
 const LOOK = defaultLook(1);
 
-/** The case `caseId`, drawn from its pixel art (`art/case-box.ts`), closed, scaled up. */
-function CaseSprite({ caseId, scale = 4 }: { caseId: string; scale?: number }) {
+/** The case `caseId`, drawn from its pixel art (`art/case-box.ts`), closed, 4× its size. */
+function CaseSprite({ caseId }: { caseId: string }) {
   const { w, h } = CASE_BOX_SIZE.closed;
   return (
     <span aria-hidden="true" className="cshop-art-wrap">
       <Pixels
         sprite={caseBoxSprite("closed", 0, caseId)}
-        width={w * scale}
-        height={h * scale}
+        width={w * 4}
+        height={h * 4}
         className="cshop-art"
       />
     </span>

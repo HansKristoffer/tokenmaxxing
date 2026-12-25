@@ -37,9 +37,9 @@ const DecorSample = ({ kind, id }: { kind: DecorKind; id: string }) => (
 );
 
 /** A setup's desk with its screens on, 4× in a box. */
-const DeskPreview = ({ tier, mode = "lit" }: { tier: number; mode?: "lit" | "off" }) => (
+const DeskPreview = ({ tier }: { tier: number }) => (
   <ItemIcon spec={{ kind: "desk", tier }} size={88} className="avatar">
-    <Pixels sprite={deskFrame(tier, mode)} width={64} height={88} scale={4} stand className="avatar" />
+    <Pixels sprite={deskFrame(tier, "lit")} width={64} height={88} scale={4} stand className="avatar" />
   </ItemIcon>
 );
 

@@ -77,12 +77,11 @@ const looks = (v: string) => VARIANT_NAME[v] ?? cap(v);
 function petPreview(
   species: string,
   variant: string,
-  opts: { wear?: number; crown?: boolean; pose?: "stand" | "sit" } = {},
+  opts: { wear?: number; pose?: "stand" | "sit" } = {},
 ): Model {
   const m = new Model();
   const p = petFrom2D(species, variant);
   p.wear = opts.wear ?? 0;
-  p.crown = !!opts.crown;
   p.pose = opts.pose ?? "stand";
   m.add(p.root);
   animate(p, 3, opts.pose ?? "lively", true);
@@ -179,12 +178,9 @@ ITEMS.push({
 
 const item = (id: string): ShopItem => ITEMS.find((i) => i.id === id)!;
 
-/** The entries of `prefix` and every look under it (`pet.2` and `pet.2.*`), or of the one id when `exact`. */
-const entries = (prefix: string, exact = false): Entry[] => {
-  const matches = (i: ShopItem) =>
-    exact ? i.id === prefix : i.id === prefix || i.id.startsWith(`${prefix}.`);
-  return ITEMS.filter(matches).map((i) => ENTRY.get(i.id)!);
-};
+/** The entries of `prefix` and every look under it (`pet.2` and `pet.2.*`). */
+const entries = (prefix: string): Entry[] =>
+  ITEMS.filter((i) => i.id === prefix || i.id.startsWith(`${prefix}.`)).map((i) => ENTRY.get(i.id)!);
 
 const TEAL = "#3fa7a0";
 

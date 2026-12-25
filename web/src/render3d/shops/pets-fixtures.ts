@@ -43,7 +43,6 @@ export interface Entry {
   kind: TagKind;
   mood?: Mood;
   wear?: number;
-  crown?: boolean;
 }
 /** Files item `id` at (`x`, `z`) on the fixture, and the model that shows it, for the pointer to find. */
 export type Reg = (id: string, x: number, z: number, shows?: THREE.Object3D) => void;
@@ -82,7 +81,6 @@ function stand(
 ): THREE.Object3D {
   const p = pool.get(poolKey(e))?.pop() ?? petFrom2D(e.species, e.variant);
   p.wear = e.wear ?? 0;
-  p.crown = !!e.crown;
   p.root.position.set(x, y, z);
   p.root.rotation.y = turn;
   p.root.scale.setScalar(scale);

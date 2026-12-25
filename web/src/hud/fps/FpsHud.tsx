@@ -145,12 +145,12 @@ function Name({ id }: { id: number | null }) {
 }
 
 /** A gun's outline; with `skin`, in its paint. */
-function GunShape({ id, skin, className = "" }: { id: GunId; skin?: number | null; className?: string }) {
+function GunShape({ id, skin }: { id: GunId; skin?: number | null }) {
   const picture = useGunPicture(id, skin);
   const worn = skinAt(skin);
   const name = worn ? skinName(worn) : GUNS[id].name;
   return picture ? (
-    <img className={`gun-shape ${className}`} src={worn ? picture.color : picture.shape} alt={name} />
+    <img className="gun-shape" src={worn ? picture.color : picture.shape} alt={name} />
   ) : (
     <span>{name}</span>
   );

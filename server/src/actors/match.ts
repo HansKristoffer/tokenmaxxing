@@ -267,7 +267,7 @@ async function turn(c: MatchCtx, signal: AbortSignal): Promise<boolean> {
     if (signal.aborted) return false;
     return c.vars.state.reported || (await waitForTick(signal, REPORT_RETRY_MS));
   }
-  if (!(await waitForTick(signal, def.tickMs ?? 1000))) return false;
+  if (!(await waitForTick(signal, def.tickMs))) return false;
   const now = Date.now();
   const current = plain(c.vars.state);
   let next = current.state;
