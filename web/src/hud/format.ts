@@ -1,3 +1,5 @@
+import { dayKey } from "@tokenmaxxing/core/range.ts";
+
 /** "🪙 1,234". */
 export const coins = (n: number): string => `🪙 ${n.toLocaleString()}`;
 
@@ -19,6 +21,9 @@ export const dayText = (
   opts: Intl.DateTimeFormatOptions,
   locale: Intl.LocalesArgument = "en-GB",
 ): string => new Date(`${day}T12:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", ...opts });
+
+/** The world day of a moment (ms) in words: the town's date, whatever the browser's clock says. */
+export const dateText = (at: number, opts: Intl.DateTimeFormatOptions): string => dayText(dayKey(at), opts);
 
 /** The range pills, "Today" to `all` (the cards say "All", the leaderboard "All time"). */
 export const ranges = (all: string) =>
