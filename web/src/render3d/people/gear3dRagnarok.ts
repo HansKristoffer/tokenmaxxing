@@ -4,12 +4,12 @@
  * frame has its origin at the skull's centre, +z is the face and +y up; a voxel head draws every ball as a cube.
  * Sensitivity: the real helmet has NO horns (only the Opera horns joke has them), and nothing here carries a rune.
  */
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";
 import { seeded, tint } from "../kit/kit.ts";
-import { type Ctx, dome, EYE_Y, eyeAt, lit, ring, see } from "./gear3dHead.ts";
+import { type Ctx, EYE_Y, eyeAt, lit, roundLens, strap } from "./gear3dHead.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox, place, roundAt, squarePane } from "./voxgear.ts";
+import { ring, roundAt } from "./voxgear.ts";
 
 const FUR = "#9aa3ad";
 const FUR_LIGHT = "#cfd5db";
@@ -31,15 +31,8 @@ function path(m: Model, p: Paint, pts: [number, number, number][]): void {
   for (const [x, y, sz] of pts) m.box([sz, sz, sz], p, [x, y - sz / 2, 0], 0.004);
 }
 
-/**
- * A crown over the head: on a blocky head (which ignores a thin dome: its hair block pokes through) two stacked
- * slabs that cover the whole skull, on a smooth one a dome.
- */
+/** A crown over the head: two stacked slabs that cover the whole skull (the hair would poke through a thin dome). */
 function crown(m: Model, color: string, o: { y: number; h: number; top: string }): void {
-  if (!isVox(m)) {
-    dome(m, color, 0.285, o.y + 0.02, 0.56);
-    return;
-  }
   m.box([0.55, o.h, 0.55], color, [0, o.y, 0], 0.01);
   m.box([0.47, 0.06, 0.47], o.top, [0, o.y + o.h, 0], 0.01);
 }
@@ -52,7 +45,7 @@ function furHood(m: Model): void {
   const n = 20;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const [x, z] = roundAt(m, a, 0.3);
+    const [x, z] = roundAt(a, 0.3);
     const front = Math.max(0, Math.cos(a));
     const h = 0.085 + front * 0.025 + rnd() * 0.02;
     m.box([0.095, h, 0.095], i % 2 ? "#b8c0c9" : FUR, [x, 0.14 - h, z], 0.012);
@@ -91,7 +84,7 @@ function nasalHelm(m: Model): void {
   m.box([0.58, 0.07, 0.58], STEEL_DARK, [0, 0.04, 0], 0.008);
   m.box([0.585, 0.014, 0.585], STEEL_LIGHT, [0, 0.11, 0], 0.003);
   for (let i = 0; i < 12; i++) {
-    const [x, z] = roundAt(m, (i / 12) * Math.PI * 2, 0.31);
+    const [x, z] = roundAt((i / 12) * Math.PI * 2, 0.31);
     m.box([0.034, 0.034, 0.034], STEEL_LIGHT, [x, 0.06, z], 0.006);
   }
   // A ridge over the crown, and the nasal bar down the face.
@@ -174,38 +167,9 @@ addGear({
   "hat.503": { coversHair: true, build: operaHorns },
 });
 
-/** A round lens (a square pane on a blocky face) in a rim. */
-function roundLens(e: Model, frame: string, glass: string, r = 0.062, opacity = 0.5): THREE.Mesh {
-  ring(e, frame, r, 0.009, [0, 0, 0], false);
-  if (isVox(e)) return squarePane(e, r * 0.95, see(glass, opacity), [0, 0, 0.002]);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 20), see(glass, opacity));
-  disc.position.z = 0.002;
-  e.add(disc);
-  return disc;
-}
-
 /** Arms back round the head from the lens rims. */
-function arms(m: Model, color: string, y = EYE_Y): void {
-  const x = isVox(m) ? 0.2 : 0.255;
-  for (const s of [-1, 1]) {
-    const o = m.box([0.012, 0.012, 0.18], color, [s * x, y + 0.005, 0.1], 0.004);
-    if (!isVox(m)) o.rotation.y = s * -0.12;
-  }
-}
-
-/** A band round the head at eye height (a leather strap). */
-function strap(m: Model, color: string, y = EYE_Y, w = 0.03): void {
-  if (isVox(m)) {
-    const front = new THREE.BoxGeometry(0.44, w, 0.03).translate(0, 0, 0.21);
-    const back = new THREE.BoxGeometry(0.44, w, 0.03).translate(0, 0, -0.32);
-    const left = new THREE.BoxGeometry(0.03, w, 0.5).translate(-0.215, 0, -0.055);
-    const right = new THREE.BoxGeometry(0.03, w, 0.5).translate(0.215, 0, -0.055);
-    for (const b of [front, back, left, right]) place(m, b, color, [0, y - w / 2, 0]);
-    return;
-  }
-  const band = m.cyl(0.262, w, color, [0, y - w / 2, 0], 0.262, 24);
-  band.scale.set(1, 1, 0.97);
-  (band.material as THREE.Material).side = THREE.DoubleSide;
+function arms(m: Model, color: string): void {
+  for (const s of [-1, 1]) m.box([0.012, 0.012, 0.18], color, [s * 0.2, EYE_Y + 0.005, 0.1], 0.004);
 }
 
 addGear({

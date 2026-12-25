@@ -1,6 +1,6 @@
-import { lit, ring } from "./gear3dHead.ts";
+import { lit } from "./gear3dHead.ts";
 import { addGear, type GearTable } from "./gearModels.ts";
-import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { ring, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const GOLD = "#f2c230";
 const GOLD_LIGHT = "#ffe27a";

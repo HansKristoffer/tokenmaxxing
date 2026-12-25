@@ -8,7 +8,7 @@ import { type Model, seeded } from "../kit/kit.ts";
 import { armBand, type BodyCtx, grid, roll } from "./gear3dBody.ts";
 import { EYE_Y } from "./gear3dHead.ts";
 import { addGear, outfitsFrom } from "./gearModels.ts";
-import { isVox, Vx, vpart } from "./voxgear.ts";
+import { Vx, vpart } from "./voxgear.ts";
 
 const CORNER = 0.004;
 /** How far a blotch stands off the cloth, in cubes: enough to be drawn over it, not to be seen from the side. */
@@ -76,9 +76,8 @@ const [LEAF_DARK, EARTH, LEAF_LIGHT] = GREEN.blotches as [string, string, string
 
 /** A wide soft brim that dips at the front, a low crown with a cloth band, two leaves stuck in it. */
 function boonie(m: Model): void {
-  const vox = isVox(m);
-  const top = vox ? 0.33 : 0.25;
-  const w = vox ? 0.5 : 0.46;
+  const top = 0.33;
+  const w = 0.5;
   m.box([w, 0.13, w], GREEN.main, [0, top, 0], CORNER);
   m.box([w - 0.08, 0.03, w - 0.08], GREEN.dark, [0, top + 0.075, 0], CORNER);
   m.box([w + 0.015, 0.035, w + 0.015], GREEN.dark, [0, top - 0.04, 0], CORNER);
@@ -115,9 +114,8 @@ function boonie(m: Model): void {
 
 /** A cloth-covered shell with a rim, low at the back, and goggles pushed up on its brow. */
 function helmet(m: Model): void {
-  const vox = isVox(m);
-  const top = vox ? 0.33 : 0.25;
-  const w = vox ? 0.58 : 0.55;
+  const top = 0.33;
+  const w = 0.58;
   m.box([w, 0.17, w], GREEN.main, [0, top - 0.02, 0], CORNER);
   m.box([w - 0.1, 0.05, w - 0.1], GREEN.main, [0, top + 0.09, 0], CORNER);
   m.box([w + 0.03, 0.03, w + 0.03], GREEN.dark, [0, top - 0.105, 0], CORNER);
@@ -143,7 +141,7 @@ function helmet(m: Model): void {
 
 /** Two stripes on each cheek, right under the eyes. */
 function warPaint(m: Model): void {
-  const z = isVox(m) ? 0.244 : 0.236;
+  const z = 0.244;
   for (const s of [-1, 1]) {
     m.box([0.1, 0.02, 0.012], LEAF_DARK, [s * 0.1, EYE_Y - 0.052, z], 0.001);
     m.box([0.084, 0.018, 0.012], GREEN.main, [s * 0.1, EYE_Y - 0.08, z], 0.001);

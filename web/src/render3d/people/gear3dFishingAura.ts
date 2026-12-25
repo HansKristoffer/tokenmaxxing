@@ -7,28 +7,25 @@
 import * as THREE from "three";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { CUBE, flatMaterials, isVox, smooth } from "./voxgear.ts";
+import { CUBE, flatMaterials, smooth } from "./voxgear.ts";
 
 const flat = flatMaterials();
 /** Water and glints: always see-through, never hiding what is behind. */
 const basic = (color: string, opacity: number) =>
   flat(color, opacity, { transparent: true, depthWrite: false });
 
-const SPHERE = new THREE.SphereGeometry(0.5, 12, 8);
-
 // Bubble stream: translucent bubbles lift off the feet and rise round the wearer, wobbling, each with a bright glint.
 // At the top of the climb a bubble swells and pops in a few droplets, and a new one is born small at the feet.
 addGear({
   "aura.600": (m, tick) => {
-    const geo = isVox(m) ? CUBE : SPHERE;
     const rnd = seeded(600);
     const N = 14;
     const bubbles = Array.from({ length: N }, (_, i) => {
-      const o = new THREE.Mesh(geo, basic(i % 3 ? "#bfeeff" : "#d8f6ff", 0.3));
+      const o = new THREE.Mesh(CUBE, basic(i % 3 ? "#bfeeff" : "#d8f6ff", 0.3));
       o.userData.noBlock = true;
       m.add(o);
       // The glint sits on the upper-left of the bubble, in the bubble's own units, so it wobbles with it.
-      const glint = new THREE.Mesh(geo, basic("#ffffff", 0.9));
+      const glint = new THREE.Mesh(CUBE, basic("#ffffff", 0.9));
       glint.userData.noBlock = true;
       glint.position.set(-0.2, 0.22, 0.3);
       glint.scale.setScalar(0.2);
@@ -52,7 +49,6 @@ addGear({
         s: 0.9 + rnd() * 0.3,
       };
     });
-    const cubes = isVox(m) ? 0.85 : 1;
     tick((t, _walking, walked) => {
       const run = t + walked * 0.4;
       for (let i = 0; i < bubbles.length; i++) {
@@ -69,7 +65,7 @@ addGear({
         const born = smooth(0, 0.06, k);
         const pop = smooth(0.94, 0.965, k);
         const swell = 1 + smooth(0.9, 0.96, k) * 0.35;
-        const size = b.d * Math.min(born, 1 - pop) * swell * cubes;
+        const size = b.d * Math.min(born, 1 - pop) * swell * 0.85;
         const wob = Math.sin(t * 5 + b.w) * 0.09;
         b.o.scale.set(size * (1 + wob), size * (1 - wob), size);
         b.o.visible = size > 0.002;

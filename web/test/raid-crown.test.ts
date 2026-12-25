@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
 import { lootById } from "@tokenmaxxing/core/loot.ts";
 import { LOOT_HATS as pixelHats } from "../src/art/loot.ts";
-import { Model } from "../src/render3d/kit/kit.ts";
 import { hatModel } from "../src/render3d/people/gear3d.ts";
-import { vpart } from "../src/render3d/people/voxgear.ts";
+import { VoxModel } from "../src/render3d/people/voxgear.ts";
 import { CLOTHES } from "../src/render3d/shops/clothes-items.ts";
 
 test("the Hallucination legendary keeps its owned item ID and agrees across displays", () => {
@@ -30,26 +29,18 @@ test("the Hallucination legendary keeps its owned item ID and agrees across disp
   }
 });
 
-test("the crown fits smooth and voxel heads and its golden sparks orbit", () => {
-  for (const voxel of [false, true]) {
-    const root = voxel ? vpart(new Model()) : new Model();
-    const ticks: ((t: number) => void)[] = [];
-    hatModel(lootById("hat.31")!.index)!.build!(root, {
-      skin: "#f0c49c",
-      hair: "#754b34",
-      outfit: ["#fff", "#ddd"],
-      pants: "#333",
-      tick: (fn) => ticks.push(fn),
-    });
-    const orbit = root.getObjectByName("mirage-orbit")!;
-    const crest = root.getObjectByName("mirage-crest")!;
-    expect(orbit.children).toHaveLength(4);
-    expect(crest.children.length).toBeGreaterThan(0);
-    expect(ticks).toHaveLength(1);
-    const start = orbit.position.y;
-    ticks[0]!(1);
-    expect(orbit.rotation.y).not.toBe(0);
-    expect(orbit.position.y).not.toBe(start);
-    expect(crest.scale.x).not.toBe(1);
-  }
+test("the crown's golden sparks orbit", () => {
+  const root = new VoxModel();
+  const ticks: ((t: number) => void)[] = [];
+  hatModel(lootById("hat.31")!.index)!.build!(root, { hair: "#754b34", tick: (fn) => ticks.push(fn) });
+  const orbit = root.getObjectByName("mirage-orbit")!;
+  const crest = root.getObjectByName("mirage-crest")!;
+  expect(orbit.children).toHaveLength(4);
+  expect(crest.children.length).toBeGreaterThan(0);
+  expect(ticks).toHaveLength(1);
+  const start = orbit.position.y;
+  ticks[0]!(1);
+  expect(orbit.rotation.y).not.toBe(0);
+  expect(orbit.position.y).not.toBe(start);
+  expect(crest.scale.x).not.toBe(1);
 });

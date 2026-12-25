@@ -10,9 +10,9 @@
  */
 import * as THREE from "three";
 import { glow, type Model, seeded, tint } from "../kit/kit.ts";
-import { dome, lit, ring, see, shaped, sign } from "./gear3dHead.ts";
+import { lit, see, sign } from "./gear3dHead.ts";
 import { addGear, type Tick } from "./gearModels.ts";
-import { isVox, pixelPatch, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { dome, pixelPatch, ring, shaped, squarePane, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const CHEST_COLS = 19;
 const CHEST_ROWS = 14;
@@ -29,7 +29,6 @@ export interface BodyCtx {
   /** The outfit's colours and trousers. */
   main: string;
   dark: string;
-  pants: string;
   /** Registers something that moves. */
   tick(fn: Tick): void;
 }
@@ -795,7 +794,6 @@ export function merchCap(h: Model, m: MerchLook): void {
       g.fillText(m.initials.slice(0, 2), w / 2, height / 2 + 1);
     },
     [0, 0.19, 0.262],
-    80,
   );
 }
 
@@ -906,7 +904,6 @@ addGear({
         g.fill();
       },
       [0, 0.055, 0.0925],
-      80,
     );
   },
   // Magnifying glass
@@ -915,12 +912,7 @@ addGear({
     g.rotation.x = -0.35;
     g.cyl(0.011, 0.1, "#7a4f2c", [0, -0.04, 0.0], 0.011, 6);
     ring(g, "#5a3a1e", 0.055, 0.01, [0, 0.12, 0], false);
-    if (isVox(h)) squarePane(g, 0.05, see("#a8d8f0", 0.5), [0, 0.12, 0.002]);
-    else {
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.052, 18), see("#a8d8f0", 0.5));
-      lens.position.set(0, 0.12, 0.002);
-      g.add(lens);
-    }
+    squarePane(g, 0.05, see("#a8d8f0", 0.5), [0, 0.12, 0.002]);
   },
   // Fire extinguisher
   "held.9": (h) => {

@@ -1,12 +1,9 @@
-import * as THREE from "three";
-import { type Model, toon } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox } from "./voxgear.ts";
 
 /**
  * Påske's three costumes in 3D (`core/src/costumes.ts`, indices 60-62; the 2D art is `art/paaske-hats.ts`), added to
  * `GEAR` by item id. They draw in the head frame (origin at the skull's centre, +z the
- * face, +y up, the skull about .25 across); the voxel people's heads are a tenth taller, so their parts sit higher.
+ * face, +y up, the skull about .25 across).
  */
 
 const WHITE = "#f6f1e7";
@@ -15,40 +12,20 @@ const YELLOW = "#f7d23a";
 const ORANGE = "#e8902a";
 const GREEN = "#4f9b3d";
 
-/** A voxel head is a tenth taller than the round one these are drawn for, so its parts sit this much higher. */
-const VOXEL_HEAD_LIFT = 0.1;
-
-/** A thin ring, tilted a little: a headband or a vine. */
-function ring(m: Model, colour: string, r: number, thick: number, y: number, tiltX: number): void {
-  const t = new THREE.Mesh(new THREE.TorusGeometry(r, thick, 6, 22), toon(colour));
-  t.rotation.x = Math.PI / 2 + tiltX;
-  t.position.set(0, y, 0);
-  t.castShadow = true;
-  m.add(t);
-}
+/** The head is a tenth taller than the round one these are drawn for, so its parts sit this much higher. */
+const UP = 0.1;
 
 addGear({
-  // Bunny ears: a pink band and two long white ears with pink insides; one stands, one flops.
+  // Bunny ears: a pink band and two long white ears with pink insides.
   // Bunny ears
   "hat.260": {
     coversHair: true,
     build: (m) => {
-      const vox = isVox(m);
-      const up = vox ? VOXEL_HEAD_LIFT : 0;
-      if (vox) m.box([0.52, 0.045, 0.52], PINK, [0, 0.1 + up, 0], 0.01);
-      else ring(m, PINK, 0.25, 0.016, 0.07, -0.42);
+      m.box([0.52, 0.045, 0.52], PINK, [0, 0.1 + UP, 0], 0.01);
       for (const s of [-1, 1]) {
-        const ear = m.part([s * 0.11, 0.17 + up, -0.02]);
-        if (vox) {
-          ear.box([0.1, 0.46, 0.07], WHITE, [0, 0, 0], 0.01);
-          ear.box([0.05, 0.34, 0.02], PINK, [0, 0.05, 0.045], 0.004);
-          continue;
-        }
-        // The right one folds over at the middle.
-        ear.rotation.z = s === 1 ? -0.9 : 0.12;
-        ear.rotation.x = -0.12;
-        ear.ball(0.055, WHITE, [0, 0.2, 0], [0.8, 4, 0.5], 8);
-        ear.ball(0.032, PINK, [0, 0.2, 0.02], [0.7, 3.5, 0.4], 6);
+        const ear = m.part([s * 0.11, 0.17 + UP, -0.02]);
+        ear.box([0.1, 0.46, 0.07], WHITE, [0, 0, 0], 0.01);
+        ear.box([0.05, 0.34, 0.02], PINK, [0, 0.05, 0.045], 0.004);
       }
     },
   },
@@ -57,8 +34,7 @@ addGear({
   "hat.261": {
     coversHair: true,
     build: (m) => {
-      const up = isVox(m) ? VOXEL_HEAD_LIFT : 0;
-      const y = 0.3 + up;
+      const y = 0.3 + UP;
       m.ball(0.21, "#ffe36a", [0, y, 0], [1.05, 0.85, 1.05], 12);
       m.ball(0.15, "#ffe36a", [0, y + 0.16, 0.08], [1, 1, 1], 10);
       m.ball(0.09, "#f2c230", [-0.18, y, -0.02], [0.4, 1, 1.5], 6);
@@ -74,10 +50,8 @@ addGear({
   "hat.262": {
     coversHair: true,
     build: (m) => {
-      const up = isVox(m) ? VOXEL_HEAD_LIFT : 0;
-      const y = 0.1 + up;
-      if (isVox(m)) m.box([0.52, 0.04, 0.52], GREEN, [0, y, 0], 0.008);
-      else ring(m, GREEN, 0.26, 0.018, y + 0.02, 0.1);
+      const y = 0.1 + UP;
+      m.box([0.52, 0.04, 0.52], GREEN, [0, y, 0], 0.008);
       const n = 8;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;

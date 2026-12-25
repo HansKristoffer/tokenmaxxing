@@ -387,7 +387,7 @@ const HELD: GearTable = {
       g.lineTo(w, cy);
       g.stroke();
     };
-    sign(body, 0.24, 0.34, sheet, [0, 0, 0], 120);
+    sign(body, 0.24, 0.34, sheet, [0, 0, 0]);
     // The tail: bows of red and yellow paper down a long string, swaying with the wind.
     const tail = kite.part([0, -0.2, -0.005]);
     const bows = [0, 1, 2, 3, 4, 5].map((i) => {

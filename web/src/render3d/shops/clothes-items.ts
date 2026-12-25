@@ -20,9 +20,9 @@ import {
   lookFrom2D,
   voxelHatLift,
 } from "../people/gear3d.ts";
-import { band } from "../people/gear3dHead.ts";
+
 import { merchProp } from "../people/merch3d.ts";
-import { VoxModel } from "../people/voxgear.ts";
+import { band, VoxModel } from "../people/voxgear.ts";
 
 type ClothesSlot = "outfit" | "hat" | "glasses" | "held" | "back";
 const SLOTS: ReadonlySet<string> = new Set<ClothesSlot>(["outfit", "hat", "glasses", "held", "back"]);

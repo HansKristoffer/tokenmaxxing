@@ -6,11 +6,9 @@
  */
 import * as THREE from "three";
 import { addGear } from "./gearModels.ts";
-import { CUBE, cube, flatMaterials, isVox, smooth } from "./voxgear.ts";
+import { cube, flatMaterials, smooth } from "./voxgear.ts";
 
 const basic = flatMaterials();
-
-const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, true);
 
 /** The spectrum, as the 2D art spells it (`art/prestige-5.ts`): red, orange, yellow, green, cyan, blue, violet, pink. */
 const SPECTRUM = ["#ff5d73", "#ff9a4d", "#ffe066", "#5df0a0", "#5fe0ff", "#6f9bff", "#a78bfa", "#ff7ad9"];
@@ -25,17 +23,10 @@ export const shimmer = (mat: THREE.Material, at: number, t: number, light = 0.68
 // into its own ray, so the column splits to a rainbow at the top. A pearl glint flies up the column now and then.
 addGear({
   "aura.704": (m, tick) => {
-    const vox = isVox(m);
     const FEET = -0.5;
     const TOP = 0.62;
-    // The column: a see-through pearl shell (a prism of cubes for the blocky avatar), and the pool of light under it.
-    cube(
-      m,
-      [0.7, 1.05, 0.7],
-      basic("#f4f0ff", 0.05, { side: THREE.BackSide }),
-      [0, 0.02, 0],
-      vox ? CUBE : CYL,
-    );
+    // The column: a see-through pearl box, and the pool of light under it.
+    cube(m, [0.7, 1.05, 0.7], basic("#f4f0ff", 0.05, { side: THREE.BackSide }), [0, 0.02, 0]);
     const pool = Array.from({ length: 12 }, (_, i) => {
       const a = (i / 12) * Math.PI * 2;
       const color = i % 2 ? "#f4f0ff" : "#9fe8ff";
@@ -72,7 +63,7 @@ addGear({
         const r = 0.27 + open * 0.3;
         const a = (sp.colorIndex / SPECTRUM.length) * Math.PI * 2 + k * 5.5 + t * 0.5;
         sp.o.position.set(Math.sin(a) * r, y + open * 0.06, Math.cos(a) * r);
-        const size = 0.026 * smooth(0, 0.08, k) * (1 - smooth(0.92, 1, k)) * (vox ? 0.85 : 1);
+        const size = 0.026 * smooth(0, 0.08, k) * (1 - smooth(0.92, 1, k)) * 0.85;
         // A scale of 0 can break the mesh's matrix, so each axis keeps a tiny floor above it.
         sp.o.scale.set(Math.max(size, 0.0001), Math.max(size * 2.2, 0.0001), Math.max(size, 0.0001));
       }

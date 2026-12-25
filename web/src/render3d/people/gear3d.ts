@@ -20,7 +20,7 @@ import { wardrobePalette } from "../../art/wardrobe.ts";
 import type { Model } from "../kit/kit.ts";
 import { Avatar, type Gear, type Look } from "./avatar.ts";
 import { type BodyCtx, type MerchLook, merchCap, merchTop } from "./gear3dBody.ts";
-import { type Ctx, lit, ring, see } from "./gear3dHead.ts";
+import { type Ctx, lit, see } from "./gear3dHead.ts";
 import { GEAR, type HatModel, type Tick } from "./gearModels.ts";
 // Every file that adds models to `GEAR` (`addGear`), so a look finds them all.
 import "./gear3dAura.ts";
@@ -57,7 +57,7 @@ import "./midsommerHats.ts";
 import "./paaske-hats3d.ts";
 import { prestigeLabelHtml } from "./prestige-label.ts";
 import type { Hat, Look as VLook } from "./voxel.ts";
-import { U, vpart } from "./voxgear.ts";
+import { ring, U, vpart } from "./voxgear.ts";
 
 /** A worn item's 3D model, by its slot's index (`GEAR` in `gearModels.ts`). A hat's bare builder is a `HatModel`. */
 export const hatModel = (index: number): HatModel | undefined => {
@@ -213,8 +213,6 @@ class Dress implements Gear {
   constructor(
     private readonly look2d: Look2D,
     private readonly outfit: [string, string],
-    private readonly pants: string,
-    private readonly skin: string,
     private readonly hair: string,
     private readonly opts: LookOptions,
   ) {}
@@ -224,13 +222,7 @@ class Dress implements Gear {
     const worn = wornBy(l);
     const tick = (fn: Tick) => this.ticks.push(fn);
     const merch = l.merch ? (this.opts.company ?? merchFor(l.merch)) : undefined;
-    const ctx: Ctx = {
-      skin: this.skin,
-      hair: this.hair,
-      outfit: this.outfit,
-      pants: this.pants,
-      tick: (fn) => tick((t) => fn(t)),
-    };
+    const ctx: Ctx = { hair: this.hair, tick: (fn) => tick((t) => fn(t)) };
     const fit = VOXEL_FIT;
 
     // The head: a hat (or the company cap), then the face piece. Builders draw for a round head 0.5 across
@@ -261,7 +253,6 @@ class Dress implements Gear {
         arms: a.arms as [Model, Model],
         main: this.outfit[0],
         dark: this.outfit[1],
-        pants: this.pants,
         tick,
       };
       if (merch && worn.merch.top) merchTop(body, merch, worn.merch.hoodie);
@@ -425,7 +416,7 @@ export function lookFrom2D(look: Look2D, opts: LookOptions = {}): Look {
   };
   const own = worn.glasses ? VOXEL_FACE[worn.glasses.name] : undefined;
   if (own) Object.assign(out, own);
-  out.gear = new Dress(look, colours, pants, out.skin, out.hair, opts);
+  out.gear = new Dress(look, colours, out.hair, opts);
   return out;
 }
 

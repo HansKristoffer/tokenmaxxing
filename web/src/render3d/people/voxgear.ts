@@ -92,9 +92,9 @@ export function cached(key: string, make: () => THREE.BufferGeometry): THREE.Buf
 }
 const material = (p: Paint): THREE.Material => (typeof p === "string" ? toon(p) : p);
 
-type Cube = [number, number, number, number, number, number];
+export type Cube = [number, number, number, number, number, number];
 /** Merged boxes: each is [centre x, y, z, width, height, depth]. */
-function boxes(list: Cube[]): THREE.BufferGeometry {
+export function boxes(list: Cube[]): THREE.BufferGeometry {
   const parts = list.map(([x, y, z, w, h, d]) =>
     new THREE.BoxGeometry(Math.max(w, 0.001), Math.max(h, 0.001), Math.max(d, 0.001))
       .translate(x, y, z)
@@ -194,21 +194,12 @@ export function vpart(parent: THREE.Object3D, at: V3 = [0, 0, 0]): VoxModel {
   return m;
 }
 
-export const isVox = (m: THREE.Object3D): m is VoxModel => m instanceof VoxModel;
-
-/** A point at angle `a` round a head: on a circle for smooth models, on the square band for blocky ones. */
-export function roundAt(m: THREE.Object3D, a: number, r: number): [number, number] {
+/** A point at angle `a` round a head, on the square band `r` out. */
+export function roundAt(a: number, r: number): [number, number] {
   const x = Math.sin(a);
   const z = Math.cos(a);
-  if (!isVox(m)) return [x * r, z * r];
   const k = (r * 0.92) / Math.max(Math.abs(x), Math.abs(z));
   return [x * k, z * k];
-}
-
-/** Applies a tilt only to smooth models: blocks stay square to the grid. */
-export function tilt<T extends THREE.Object3D>(m: THREE.Object3D, o: T, x = 0, y = 0, z = 0): T {
-  if (!isVox(m)) o.rotation.set(x, y, z);
-  return o;
 }
 
 function prismOrSteps(radius: number, top: number, h: number): THREE.BufferGeometry {
@@ -229,7 +220,7 @@ function prismOrSteps(radius: number, top: number, h: number): THREE.BufferGeome
 }
 
 /** A square ring of blocks, flat (a halo, a brim) or standing up, `radius` to its centre line. */
-export function boxRing(
+export function ring(
   m: THREE.Object3D,
   p: Paint,
   radius: number,
@@ -255,7 +246,7 @@ export function boxRing(
 }
 
 /** A hollow square tube of blocks from `y` up `h`, `r` out to the wall's middle. */
-export function boxBand(m: THREE.Object3D, p: Paint, r: number, h: number, y: number): THREE.Mesh {
+export function band(m: THREE.Object3D, p: Paint, r: number, h: number, y: number): THREE.Mesh {
   const t = Math.max(0.025, h * 0.5);
   const q = r * 0.92;
   const g = cached(`vband${q},${h},${t}`, () =>
@@ -270,12 +261,12 @@ export function boxBand(m: THREE.Object3D, p: Paint, r: number, h: number, y: nu
 }
 
 /** A dome as stacked slabs, `cut` of a ball's height, narrowing upwards. A quadrant when `from`..`to` is given. */
-export function stepDome(
+export function dome(
   m: THREE.Object3D,
   p: Paint,
   r: number,
-  y: number,
-  cut: number,
+  y = 0,
+  cut = 0.5,
   from = 0,
   to = Math.PI * 2,
 ): THREE.Mesh {
@@ -308,7 +299,7 @@ export function squarePane(m: THREE.Object3D, r: number, p: Paint, at: V3): THRE
 }
 
 /** A flat shape (heart, star, wedge) rebuilt from cubes about `cell` wide, its depth along z. */
-export function voxShape(
+export function shaped(
   m: THREE.Object3D,
   key: string,
   shape: THREE.Shape,

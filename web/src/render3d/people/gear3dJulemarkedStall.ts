@@ -10,7 +10,7 @@ import type { Model } from "../kit/kit.ts";
 import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { EYE_Y, eyeAt, lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { isVox, U, Vx, vpart } from "./voxgear.ts";
+import { U, Vx, vpart } from "./voxgear.ts";
 
 const RED = "#b8302c";
 const RED_DARK = "#8f2421";
@@ -35,21 +35,19 @@ const RAIN_LIGHT = "#ffe27a";
 const INK = "#1d1a1c";
 const STEEL = "#b9c2ca";
 const STEEL_DARK = "#8893a0";
-const CORNER = 0.004; // The corner radius of a "sharp" box, the rounding each block gets.
 
 /** Wool earmuffs: a stepped band over the crown, a cream fluffy cup over each ear with a red heart-of-wool centre. */
 function oreVaermere(m: Model): void {
-  // The grown head is a little shorter than the blocky one: the band sits lower on it.
-  const top = isVox(m) ? 0.31 : 0.225;
-  m.box([0.56, 0.045, 0.1], RED_DARK, [0, top, 0], CORNER);
+  const top = 0.31;
+  m.box([0.56, 0.045, 0.1], RED_DARK, [0, top, 0]);
   for (const s of [-1, 1]) {
-    m.box([0.045, top - 0.09, 0.1], RED_DARK, [s * 0.275, (top + 0.09) / 2, 0], CORNER);
-    m.box([0.045, 0.12, 0.1], RED_DARK, [s * 0.275, 0.09, 0], CORNER);
+    m.box([0.045, top - 0.09, 0.1], RED_DARK, [s * 0.275, (top + 0.09) / 2, 0]);
+    m.box([0.045, 0.12, 0.1], RED_DARK, [s * 0.275, 0.09, 0]);
     // The cup: a cream block, a darker rim, a red wool centre on the outside.
-    m.box([0.06, 0.18, 0.18], CREAM, [s * 0.29, -0.03, 0], CORNER);
-    m.box([0.064, 0.15, 0.15], CREAM_DARK, [s * 0.288, -0.03, 0], CORNER);
-    m.box([0.066, 0.12, 0.12], CREAM, [s * 0.296, -0.03, 0], CORNER);
-    m.box([0.07, 0.06, 0.06], RED, [s * 0.299, -0.03, 0], CORNER);
+    m.box([0.06, 0.18, 0.18], CREAM, [s * 0.29, -0.03, 0]);
+    m.box([0.064, 0.15, 0.15], CREAM_DARK, [s * 0.288, -0.03, 0]);
+    m.box([0.066, 0.12, 0.12], CREAM, [s * 0.296, -0.03, 0]);
+    m.box([0.07, 0.06, 0.06], RED, [s * 0.299, -0.03, 0]);
   }
 }
 
@@ -58,18 +56,17 @@ function oreVaermere(m: Model): void {
  * a few darker tufts on the tips, tied loosely under the chin with two cords.
  */
 function pelshue(m: Model): void {
-  const vox = isVox(m);
-  const top = vox ? 0.325 : 0.24;
-  const w = vox ? 0.6 : 0.56;
-  const d = vox ? 0.58 : 0.56;
+  const top = 0.325;
+  const w = 0.6;
+  const d = 0.58;
   // The crown: two steps and a flat top.
-  m.box([w - 0.04, 0.1, d - 0.04], FUR, [0, top - 0.03, 0], CORNER);
-  m.box([w - 0.14, 0.04, d - 0.14], FUR_LIGHT, [0, top + 0.04, 0], CORNER);
-  m.box([w - 0.26, 0.03, d - 0.26], FUR, [0, top + 0.075, 0], CORNER);
+  m.box([w - 0.04, 0.1, d - 0.04], FUR, [0, top - 0.03, 0]);
+  m.box([w - 0.14, 0.04, d - 0.14], FUR_LIGHT, [0, top + 0.04, 0]);
+  m.box([w - 0.26, 0.03, d - 0.26], FUR, [0, top + 0.075, 0]);
   // The brow band, front and back thicker, with tufts that stick up a little.
   const by = top - 0.115;
-  m.box([w, 0.075, d], FUR_DARK, [0, by, 0], CORNER);
-  m.box([w + 0.01, 0.03, d + 0.01], FUR, [0, by + 0.03, 0], CORNER);
+  m.box([w, 0.075, d], FUR_DARK, [0, by, 0]);
+  m.box([w + 0.01, 0.03, d + 0.01], FUR, [0, by + 0.03, 0]);
   for (const [x, z] of [
     [-0.2, 1],
     [-0.07, 1],
@@ -82,9 +79,9 @@ function pelshue(m: Model): void {
   // The flaps over the ears: a thick slab hanging down each side from the band, a darker lining inside, tufty tips.
   for (const s of [-1, 1]) {
     const x = s * (w / 2 - 0.03);
-    m.box([0.1, 0.3, 0.34], FUR, [x, by - 0.15, 0.0], CORNER);
-    m.box([0.012, 0.25, 0.28], FUR_DARK, [x - s * 0.052, by - 0.15, 0.0], CORNER);
-    m.box([0.11, 0.05, 0.3], FUR_LIGHT, [x + s * 0.004, by - 0.04, 0.0], CORNER);
+    m.box([0.1, 0.3, 0.34], FUR, [x, by - 0.15, 0.0]);
+    m.box([0.012, 0.25, 0.28], FUR_DARK, [x - s * 0.052, by - 0.15, 0.0]);
+    m.box([0.11, 0.05, 0.3], FUR_LIGHT, [x + s * 0.004, by - 0.04, 0.0]);
     for (const z of [-0.11, 0.0, 0.11]) m.box([0.1, 0.06, 0.07], FUR_DARK, [x, by - 0.31, z], 0.002);
     // The cord, hanging from the flap tip.
     m.box([0.02, 0.1, 0.02], RED_DARK, [x - s * 0.02, by - 0.37, 0.14], 0.002);
@@ -97,15 +94,14 @@ function pelshue(m: Model): void {
  * short stiff peak in front. A faint tweed fleck of lighter and darker blocks.
  */
 function sixpence(m: Model): void {
-  const vox = isVox(m);
-  const top = vox ? 0.32 : 0.25;
-  const w = vox ? 0.58 : 0.55;
-  const d = vox ? 0.58 : 0.55;
-  m.box([w, 0.07, d], TWEED_DARK, [0, top - 0.1, 0], CORNER);
+  const top = 0.32;
+  const w = 0.58;
+  const d = 0.58;
+  m.box([w, 0.07, d], TWEED_DARK, [0, top - 0.1, 0]);
   // The soft crown, wider than the band, sloping forward.
-  m.box([w + 0.04, 0.06, d + 0.02], TWEED, [0, top - 0.04, 0.01], CORNER);
-  m.box([w + 0.01, 0.045, d - 0.02], TWEED, [0, top + 0.015, 0.04], CORNER);
-  m.box([w - 0.1, 0.03, d - 0.1], TWEED_LIGHT, [0, top + 0.05, 0.05], CORNER);
+  m.box([w + 0.04, 0.06, d + 0.02], TWEED, [0, top - 0.04, 0.01]);
+  m.box([w + 0.01, 0.045, d - 0.02], TWEED, [0, top + 0.015, 0.04]);
+  m.box([w - 0.1, 0.03, d - 0.1], TWEED_LIGHT, [0, top + 0.05, 0.05]);
   m.box([0.045, 0.03, 0.045], TWEED_DARK, [0, top + 0.08, 0.04], 0.002);
   // The tweed: scattered flecks on the crown.
   for (const [x, z, c] of [
@@ -119,9 +115,8 @@ function sixpence(m: Model): void {
     [-0.22, 0.17, TWEED_LIGHT],
   ] as const)
     m.box([0.04, 0.008, 0.04], c, [x, top + 0.02 + (Math.abs(x) < 0.12 ? 0.015 : 0), z + 0.04], 0.001);
-  // The peak: a short stiff slab, dipped a little, over the brow.
-  const peak = m.box([0.4, 0.02, 0.17], TWEED_DARK, [0, top - 0.115, d / 2 + 0.07], CORNER);
-  peak.rotation.x = 0.12;
+  // The peak: a short stiff slab over the brow.
+  m.box([0.4, 0.02, 0.17], TWEED_DARK, [0, top - 0.115, d / 2 + 0.07]);
   m.box([0.4, 0.014, 0.02], "#2e343b", [0, top - 0.128, d / 2 + 0.14], 0.002);
   // A stitched seam on the band.
   m.box([w + 0.005, 0.008, d + 0.005], TWEED_LIGHT, [0, top - 0.07, 0], 0.001);
@@ -149,15 +144,10 @@ function strap(m: Model, h: number, color: string): void {
   const wide = (m.scale.x || 1) / sc;
   const x = 0.262 / wide;
   const zb = -0.262 - m.position.z / sc;
-  const vox = isVox(m);
   for (const s of [-1, 1]) {
     m.box([0.026 / wide, h, 0.26], color, [s * x, EYE_Y, 0.0], 0.004);
     m.box([0.026 / wide, h, -zb - 0.1 - 0.02], color, [s * x, EYE_Y, (zb - 0.1) / 2 - 0.02], 0.004);
-    if (vox) m.box([0.026 / wide, h, 0.026], color, [s * x, EYE_Y, zb], 0.004);
-    else {
-      const d = m.box([0.15, h, 0.026], color, [(s * 0.19) / wide, EYE_Y, zb + 0.02], 0.004);
-      d.rotation.y = s * 0.7;
-    }
+    m.box([0.026 / wide, h, 0.026], color, [s * x, EYE_Y, zb], 0.004);
   }
   m.box([0.34 / wide, h, 0.026], color, [0, EYE_Y, zb], 0.004);
 }
@@ -178,8 +168,7 @@ function skibriller(m: Model): void {
     // The foam under the frame.
     e.box([w + 0.01, 0.014, 0.02], RAIN, [0, -h / 2 - 0.003, -0.008], 0.003);
   }
-  const bar = isVox(m) ? 0.254 : 0.24;
-  m.box([0.06, 0.07, 0.03], INK, [0, EYE_Y, bar], 0.006);
+  m.box([0.06, 0.07, 0.03], INK, [0, EYE_Y, 0.254], 0.006);
   strap(m, 0.07, "#2b3a52");
 }
 
@@ -205,13 +194,8 @@ function shellRim(e: Model): void {
 /** Hyggebriller: round tortoiseshell specs, blocky, with a keyhole bridge and thin arms. */
 function hyggebriller(m: Model): void {
   for (const s of [-1, 1] as const) shellRim(eyeAt(m, s));
-  const bar = isVox(m) ? 0.25 : 0.238;
-  m.box([0.06, 0.016, 0.016], SHELL_DARK, [0, EYE_Y + 0.02, bar], 0.003);
-  const x = isVox(m) ? 0.2 : 0.255;
-  for (const s of [-1, 1]) {
-    const o = m.box([0.016, 0.02, 0.2], SHELL, [s * x, EYE_Y + 0.02, 0.1], 0.004);
-    if (!isVox(m)) o.rotation.y = s * -0.12;
-  }
+  m.box([0.06, 0.016, 0.016], SHELL_DARK, [0, EYE_Y + 0.02, 0.25], 0.003);
+  for (const s of [-1, 1]) m.box([0.016, 0.02, 0.2], SHELL, [s * 0.2, EYE_Y + 0.02, 0.1], 0.004);
 }
 
 addGear({
@@ -227,12 +211,12 @@ const HELD: GearTable = {
   // Varm kakao
   "held.900": (h, tick) => {
     const z = 0.06;
-    h.box([0.085, 0.09, 0.085], RED, [0, 0.0, z], CORNER);
-    h.box([0.088, 0.022, 0.088], CREAM, [0, 0.028, z], CORNER);
-    h.box([0.07, 0.006, 0.07], PEBER, [0, 0.046, z], CORNER);
-    h.box([0.06, 0.02, 0.06], WHITE, [0, 0.058, z], CORNER);
-    h.box([0.04, 0.02, 0.04], WHITE, [0, 0.076, z], CORNER);
-    h.box([0.02, 0.016, 0.02], WHITE, [0, 0.092, z], CORNER);
+    h.box([0.085, 0.09, 0.085], RED, [0, 0.0, z]);
+    h.box([0.088, 0.022, 0.088], CREAM, [0, 0.028, z]);
+    h.box([0.07, 0.006, 0.07], PEBER, [0, 0.046, z]);
+    h.box([0.06, 0.02, 0.06], WHITE, [0, 0.058, z]);
+    h.box([0.04, 0.02, 0.04], WHITE, [0, 0.076, z]);
+    h.box([0.02, 0.016, 0.02], WHITE, [0, 0.092, z]);
     for (const [x, zz] of [
       [-0.016, 0.014],
       [0.02, -0.01],
@@ -240,9 +224,9 @@ const HELD: GearTable = {
     ] as const)
       h.box([0.008, 0.004, 0.008], PEBER, [x, 0.069, z + zz], 0.001);
     // The handle, a square C on the right.
-    h.box([0.024, 0.014, 0.02], CREAM, [0.054, 0.025, z], CORNER);
-    h.box([0.024, 0.014, 0.02], CREAM, [0.054, -0.022, z], CORNER);
-    h.box([0.014, 0.06, 0.02], CREAM, [0.065, 0.002, z], CORNER);
+    h.box([0.024, 0.014, 0.02], CREAM, [0.054, 0.025, z]);
+    h.box([0.024, 0.014, 0.02], CREAM, [0.054, -0.022, z]);
+    h.box([0.014, 0.06, 0.02], CREAM, [0.065, 0.002, z]);
     const puffs = [0, 1].map(() => h.box([0.02, 0.02, 0.02], lit(WHITE), [0, 0.11, z], 0.002));
     tick((t) =>
       puffs.forEach((p, i) => {
@@ -256,8 +240,8 @@ const HELD: GearTable = {
   // Klejner
   "held.901": (h) => {
     const z = 0.08;
-    h.box([0.16, 0.012, 0.13], CREAM, [0, 0.0, z], CORNER);
-    h.box([0.16, 0.014, 0.012], RED, [0, 0.002, z + 0.062], CORNER);
+    h.box([0.16, 0.012, 0.13], CREAM, [0, 0.0, z]);
+    h.box([0.16, 0.014, 0.012], RED, [0, 0.002, z + 0.062]);
     for (const cx of [-0.036, 0.04]) {
       const k = h.part([cx, 0.012, z + (cx < 0 ? 0.008 : -0.006)]);
       const u = 0.014;
@@ -291,14 +275,14 @@ const HELD: GearTable = {
   // Risengrød med smør
   "held.902": (h, tick) => {
     const z = 0.06;
-    h.box([0.06, 0.012, 0.06], CREAM_DARK, [0, -0.04, z], CORNER);
-    h.box([0.09, 0.04, 0.09], CREAM, [0, -0.016, z], CORNER);
-    h.box([0.108, 0.032, 0.108], CREAM, [0, 0.02, z], CORNER);
-    h.box([0.112, 0.014, 0.112], RED, [0, 0.016, z], CORNER);
-    h.box([0.1, 0.012, 0.1], "#fbf6ea", [0, 0.044, z], CORNER);
-    h.box([0.072, 0.014, 0.072], "#fbf6ea", [0, 0.056, z], CORNER);
-    h.box([0.04, 0.012, 0.04], WHITE, [0, 0.067, z], CORNER);
-    h.box([0.03, 0.014, 0.024], GOLD, [0.004, 0.077, z + 0.002], CORNER);
+    h.box([0.06, 0.012, 0.06], CREAM_DARK, [0, -0.04, z]);
+    h.box([0.09, 0.04, 0.09], CREAM, [0, -0.016, z]);
+    h.box([0.108, 0.032, 0.108], CREAM, [0, 0.02, z]);
+    h.box([0.112, 0.014, 0.112], RED, [0, 0.016, z]);
+    h.box([0.1, 0.012, 0.1], "#fbf6ea", [0, 0.044, z]);
+    h.box([0.072, 0.014, 0.072], "#fbf6ea", [0, 0.056, z]);
+    h.box([0.04, 0.012, 0.04], WHITE, [0, 0.067, z]);
+    h.box([0.03, 0.014, 0.024], GOLD, [0.004, 0.077, z + 0.002]);
     for (const [x, zz] of [
       [-0.03, 0.02],
       [0.02, -0.03],
@@ -309,8 +293,8 @@ const HELD: GearTable = {
       h.box([0.007, 0.004, 0.007], "#8a4a26", [x, 0.064, z + zz], 0.001);
     const sp = h.part([0.03, 0.06, z + 0.012]);
     sp.rotation.z = -0.5;
-    sp.box([0.012, 0.1, 0.012], WOOD, [0, 0.03, 0], CORNER);
-    sp.box([0.03, 0.018, 0.012], WOOD, [0, 0.085, 0], CORNER);
+    sp.box([0.012, 0.1, 0.012], WOOD, [0, 0.03, 0]);
+    sp.box([0.03, 0.018, 0.012], WOOD, [0, 0.085, 0]);
     const puff = h.box([0.016, 0.016, 0.016], lit(WHITE), [-0.02, 0.1, z], 0.002);
     tick((t) => {
       const k = (t * 0.6) % 1;
@@ -322,14 +306,14 @@ const HELD: GearTable = {
   // Marcipanbrød
   "held.903": (h) => {
     const z = 0.07;
-    h.box([0.15, 0.052, 0.07], "#e6c9a0", [0, 0.0, z], CORNER);
-    h.box([0.154, 0.024, 0.074], "#4a2a1a", [0, 0.036, z], CORNER);
-    h.box([0.154, 0.004, 0.074], "#6b3f22", [0, 0.05, z], CORNER);
+    h.box([0.15, 0.052, 0.07], "#e6c9a0", [0, 0.0, z]);
+    h.box([0.154, 0.024, 0.074], "#4a2a1a", [0, 0.036, z]);
+    h.box([0.154, 0.004, 0.074], "#6b3f22", [0, 0.05, z]);
     for (const x of [-0.04, 0.02, 0.06]) h.box([0.012, 0.004, 0.076], "#6b3f22", [x, 0.052, z], 0.001);
     h.box([0.154, 0.01, 0.01], GOLD, [0, 0.012, z + 0.037], 0.002);
     // The cut slice, leaning against the end.
-    h.box([0.012, 0.05, 0.07], "#f0d8b4", [0.086, 0.0, z], CORNER);
-    h.box([0.014, 0.022, 0.074], "#4a2a1a", [0.086, 0.036, z], CORNER);
+    h.box([0.012, 0.05, 0.07], "#f0d8b4", [0.086, 0.0, z]);
+    h.box([0.014, 0.022, 0.074], "#4a2a1a", [0.086, 0.036, z]);
   },
   // A candy cane: a straight shaft of red and white bands and a squared hook at the top.
   // Sukkerstang
@@ -348,21 +332,21 @@ const HELD: GearTable = {
   // Termokande
   "held.905": (h, tick) => {
     const z = 0.06;
-    h.box([0.07, 0.17, 0.07], STEEL, [0, 0.0, z], CORNER);
-    h.box([0.074, 0.012, 0.074], STEEL_DARK, [0, -0.06, z], CORNER);
-    h.box([0.074, 0.012, 0.074], STEEL_DARK, [0, 0.01, z], CORNER);
-    h.box([0.074, 0.03, 0.074], INK, [0, -0.085, z], CORNER);
+    h.box([0.07, 0.17, 0.07], STEEL, [0, 0.0, z]);
+    h.box([0.074, 0.012, 0.074], STEEL_DARK, [0, -0.06, z]);
+    h.box([0.074, 0.012, 0.074], STEEL_DARK, [0, 0.01, z]);
+    h.box([0.074, 0.03, 0.074], INK, [0, -0.085, z]);
     // The lid cup and collar.
-    h.box([0.075, 0.016, 0.075], STEEL_DARK, [0, 0.092, z], CORNER);
-    h.box([0.066, 0.04, 0.066], RED, [0, 0.118, z], CORNER);
-    h.box([0.05, 0.012, 0.05], RED_DARK, [0, 0.142, z], CORNER);
+    h.box([0.075, 0.016, 0.075], STEEL_DARK, [0, 0.092, z]);
+    h.box([0.066, 0.04, 0.066], RED, [0, 0.118, z]);
+    h.box([0.05, 0.012, 0.05], RED_DARK, [0, 0.142, z]);
     // A bright edge and a dent on the side.
     h.box([0.012, 0.15, 0.012], "#e4eaef", [-0.026, 0.0, z + 0.03], 0.002);
     h.box([0.05, 0.026, 0.01], STEEL_DARK, [0.01, 0.03, z + 0.038], 0.002);
     // The handle, a squared loop on the right.
-    h.box([0.022, 0.014, 0.02], INK, [0.05, 0.06, z], CORNER);
-    h.box([0.022, 0.014, 0.02], INK, [0.05, -0.04, z], CORNER);
-    h.box([0.014, 0.1, 0.02], INK, [0.062, 0.01, z], CORNER);
+    h.box([0.022, 0.014, 0.02], INK, [0.05, 0.06, z]);
+    h.box([0.022, 0.014, 0.02], INK, [0.05, -0.04, z]);
+    h.box([0.014, 0.1, 0.02], INK, [0.062, 0.01, z]);
     const puffs = [0, 1].map(() => h.box([0.016, 0.016, 0.016], lit(WHITE), [0, 0.16, z], 0.002));
     tick((t) =>
       puffs.forEach((p, i) => {
@@ -377,10 +361,10 @@ const HELD: GearTable = {
   "held.906": (h, tick) => {
     const z = 0.06;
     const glass = see("#cfe6f0", 0.38);
-    h.box([0.078, 0.01, 0.078], "#9fb8c4", [0, -0.012, z], CORNER);
-    h.box([0.08, 0.07, 0.08], glass, [0, 0.024, z], CORNER);
-    h.box([0.056, 0.036, 0.056], "#f7f1e0", [0, 0.01, z], CORNER);
-    h.box([0.046, 0.006, 0.046], "#fff8dc", [0, 0.03, z], CORNER);
+    h.box([0.078, 0.01, 0.078], "#9fb8c4", [0, -0.012, z]);
+    h.box([0.08, 0.07, 0.08], glass, [0, 0.024, z]);
+    h.box([0.056, 0.036, 0.056], "#f7f1e0", [0, 0.01, z]);
+    h.box([0.046, 0.006, 0.046], "#fff8dc", [0, 0.03, z]);
     h.box([0.006, 0.014, 0.006], INK, [0, 0.036, z], 0.001);
     const glow = h.box([0.07, 0.07, 0.07], lit("#ffb94a"), [0, 0.06, z], 0.002);
     (glow.material as THREE.Material).transparent = true;

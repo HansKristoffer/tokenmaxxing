@@ -7,16 +7,12 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seeded } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
-import { CUBE, cached, flatMaterials, isVox, smooth } from "./voxgear.ts";
+import { CUBE, cached, flatMaterials, smooth } from "./voxgear.ts";
 
 const flat = flatMaterials();
 /** Seen-through glows that never hide what is behind them; `double` shows both faces. */
 const basic = (color: string, opacity: number, double = false) =>
   flat(color, opacity, { depthWrite: false, side: double ? THREE.DoubleSide : THREE.FrontSide });
-
-const SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
-const DISC = new THREE.CylinderGeometry(0.5, 0.5, 1, 28);
-const BAND = new THREE.RingGeometry(0.3, 0.62, 40).rotateX(-Math.PI / 2);
 
 /** A ring of `n` cubes of `size` metres on a circle of radius `r`, lying flat, as one geometry. */
 function cubeRing(r: number, n: number, size: number): THREE.BufferGeometry {
@@ -32,12 +28,9 @@ function cubeRing(r: number, n: number, size: number): THREE.BufferGeometry {
     return g;
   });
 }
-/** A thin flat ring of light: a torus when smooth, a ring of cubes when blocky. */
-function thinRing(vox: boolean, r: number, tube: number, material: THREE.Material): THREE.Mesh {
-  const g = vox
-    ? cubeRing(r, Math.round(r * 110), Math.max(0.02, tube * 2.6))
-    : cached(`torus${r},${tube}`, () => new THREE.TorusGeometry(r, tube, 5, 56).rotateX(Math.PI / 2));
-  const o = new THREE.Mesh(g, material);
+/** A thin flat ring of light, of cubes. */
+function thinRing(r: number, tube: number, material: THREE.Material): THREE.Mesh {
+  const o = new THREE.Mesh(cubeRing(r, Math.round(r * 110), Math.max(0.02, tube * 2.6)), material);
   o.userData.noBlock = true;
   return o;
 }
@@ -51,8 +44,6 @@ const WHITE = "#ffeafd";
 // turn slowly against each other; and motes that spiral in from the dark, brightening as they fall, gone at the middle.
 addGear({
   "aura.702": (m, tick) => {
-    const vox = isVox(m);
-    const geo = vox ? CUBE : SPHERE;
     const rnd = seeded(703);
     const add = <T extends THREE.Object3D>(o: T, parent: THREE.Object3D = m): T => {
       o.userData.noBlock = true;
@@ -63,10 +54,10 @@ addGear({
       add(new THREE.Mesh(g, mat), parent);
 
     // The pool of dark underfoot, a ring of light at its edge, and a faint dark halo round the body.
-    const pool = mesh(vox ? CUBE : DISC, basic("#07030f", 0.55));
+    const pool = mesh(CUBE, basic("#07030f", 0.55));
     pool.position.y = -0.49;
     pool.scale.set(0.9, 0.006, 0.9);
-    const poolEdge = thinRing(vox, 0.45, 0.006, basic(MAGENTA, 0.55));
+    const poolEdge = thinRing(0.45, 0.006, basic(MAGENTA, 0.55));
     poolEdge.position.y = -0.485;
     add(poolEdge);
 
@@ -74,21 +65,20 @@ addGear({
     const disc = new THREE.Group();
     disc.position.y = -0.02;
     add(disc);
-    const haze = mesh(vox ? cubeRing(0.5, 36, 0.03) : BAND, basic(MAGENTA, vox ? 0.35 : 0.2, true), disc);
-    haze.scale.setScalar(1);
-    add(thinRing(vox, 0.46, 0.012, basic(PINK, 0.95)), disc);
-    add(thinRing(vox, 0.58, 0.006, basic(MAGENTA, 0.6)), disc);
-    add(thinRing(vox, 0.34, 0.005, basic(WHITE, 0.55)), disc);
+    const haze = mesh(cubeRing(0.5, 36, 0.03), basic(MAGENTA, 0.35, true), disc);
+    add(thinRing(0.46, 0.012, basic(PINK, 0.95)), disc);
+    add(thinRing(0.58, 0.006, basic(MAGENTA, 0.6)), disc);
+    add(thinRing(0.34, 0.005, basic(WHITE, 0.55)), disc);
     // Each spot has its own orbit radius and speed on the disc.
     const spots = [
       { r: 0.46, s: 1.5 },
       { r: 0.58, s: 1.05 },
       { r: 0.34, s: 2.1 },
     ].map(({ r, s }, i) => {
-      const head = mesh(geo, basic(i === 0 ? WHITE : PINK, 1), disc);
+      const head = mesh(CUBE, basic(i === 0 ? WHITE : PINK, 1), disc);
       head.scale.setScalar(i === 0 ? 0.05 : 0.036);
       const trail = [1, 2, 3, 4].map((j) => {
-        const o = mesh(geo, basic(j < 3 ? PINK : MAGENTA, 0.8 - j * 0.14), disc);
+        const o = mesh(CUBE, basic(j < 3 ? PINK : MAGENTA, 0.8 - j * 0.14), disc);
         o.scale.setScalar(0.03 - j * 0.004);
         return o;
       });
@@ -102,17 +92,17 @@ addGear({
       const holder = new THREE.Group();
       holder.rotation.set(Math.PI / 2 + (i ? 0.5 : -0.5), 0, i ? 0.4 : -0.3);
       gyro.add(holder);
-      const r = thinRing(vox, 0.63 + i * 0.03, 0.006, basic(i ? PINK : MAGENTA, 0.5));
+      const r = thinRing(0.63 + i * 0.03, 0.006, basic(i ? PINK : MAGENTA, 0.5));
       holder.add(r);
       // A bright knot on each, riding round it.
-      const knot = mesh(geo, basic(WHITE, 0.95), holder);
+      const knot = mesh(CUBE, basic(WHITE, 0.95), holder);
       knot.scale.setScalar(0.03);
       return { holder, knot, r: 0.63 + i * 0.03, a: i * 2 };
     });
 
     // Motes spiralling in toward the dark.
     const motes = Array.from({ length: 16 }, (_, i) => {
-      const o = mesh(geo, basic(i % 3 ? MAGENTA : PINK, 0.9));
+      const o = mesh(CUBE, basic(i % 3 ? MAGENTA : PINK, 0.9));
       return {
         o,
         p: i / 16 + rnd() * 0.03,
@@ -121,7 +111,6 @@ addGear({
         s: 0.8 + rnd() * 0.4,
       };
     });
-    const cubes = vox ? 0.85 : 1;
 
     tick((t, _walking, walked) => {
       const run = t + walked * 0.5;
@@ -149,7 +138,7 @@ addGear({
         const r = 0.72 * (1 - k) ** 1.2 + 0.05;
         const a = mt.a + t * 0.3 + k * k * 9;
         mt.o.position.set(Math.cos(a) * r, mt.y * (1 - k * 0.7), Math.sin(a) * r);
-        const size = 0.032 * smooth(0, 0.08, k) * (1 - smooth(0.9, 1, k)) * cubes;
+        const size = 0.032 * smooth(0, 0.08, k) * (1 - smooth(0.9, 1, k)) * 0.85;
         mt.o.scale.setScalar(Math.max(0.0005, size));
         mt.o.visible = size > 0.002;
       }

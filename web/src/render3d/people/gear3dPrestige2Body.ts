@@ -5,9 +5,9 @@
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import { type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
-import { lit, ring, see } from "./gear3dHead.ts";
+import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { U, Vx, vpart } from "./voxgear.ts";
+import { ring, U, Vx, vpart } from "./voxgear.ts";
 
 /** Prestige II's look index. */
 const COSMIC = PRESTIGE_BASE + 1;

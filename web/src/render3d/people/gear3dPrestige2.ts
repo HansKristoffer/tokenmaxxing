@@ -6,9 +6,9 @@
  * head draws every ball as a cube.
  */
 import type { Model } from "../kit/kit.ts";
-import { band, type Ctx, lit, shaped, star } from "./gear3dHead.ts";
+import { type Ctx, lit, star } from "./gear3dHead.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox, roundAt } from "./voxgear.ts";
+import { band, roundAt, shaped } from "./voxgear.ts";
 
 const MID = "#1b2a6b";
 const MID_L = "#3550c0";
@@ -22,16 +22,15 @@ const VIOLET = "#7a5cff";
  * the front, tiny white stars sewn across the band, and three small lights that orbit it (cyan, white and violet).
  */
 function starfieldCrown(m: Model, c: Ctx): void {
-  // Clear the voxel character's taller hair, as with the cases' crowns.
-  const up = isVox(m) ? 0.1 : 0;
-  const y = 0.16 + up;
-  band(m, MID, 0.245, 0.07, y, 0.25);
+  // Clear of the hair, as with the cases' crowns.
+  const y = 0.26;
+  band(m, MID, 0.25, 0.07, y);
   band(m, lit(CYAN), 0.252, 0.012, y);
   band(m, lit(CYAN), 0.252, 0.012, y + 0.06);
   // Five points, the front one tallest, each with a star on its tip.
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
-    const [x, z] = roundAt(m, a, 0.235);
+    const [x, z] = roundAt(a, 0.235);
     const h = i === 0 ? 0.15 : 0.1;
     m.cyl(0.045, h, i === 0 ? MID_L : MID, [x, y + 0.06, z], 0.006, 5);
     m.ball(0.02, lit(i === 0 ? PALE : GLOW), [x, y + 0.06 + h + 0.008, z], [1, 1, 1], 6);
@@ -44,7 +43,7 @@ function starfieldCrown(m: Model, c: Ctx): void {
   // Stars sewn on the band.
   for (let i = 0; i < 11; i++) {
     const a = ((i + 0.5) / 11) * Math.PI * 2 + 0.2;
-    const [x, z] = roundAt(m, a, 0.256);
+    const [x, z] = roundAt(a, 0.256);
     m.box([0.014, 0.014, 0.014], lit(PALE), [x, y + 0.02 + (i % 3) * 0.014, z], 0);
   }
   // Three lights going round above it.

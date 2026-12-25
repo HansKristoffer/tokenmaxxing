@@ -8,9 +8,9 @@ import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
 import type * as THREE from "three";
 import { type Model, seeded } from "../kit/kit.ts";
 import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
-import { lit, shaped, sign, star } from "./gear3dHead.ts";
+import { lit, sign, star } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { shaped, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
 const OAK = "#6b4a2e";
 const OAK_DARK = "#3f2a1a";
@@ -397,7 +397,6 @@ const HELD: GearTable = {
         disc(radius * 0.26, "#8d97a8");
       },
       [0, 0, 0],
-      120,
     );
     s.box([0.07, 0.07, 0.03], "#8d97a8", [-0.035, -0.035, 0.012], 0.01);
     s.box([0.04, 0.04, 0.012], STEEL_LIGHT, [-0.02, -0.02, 0.04], 0.004);
@@ -460,7 +459,6 @@ const HELD: GearTable = {
         dot(3, 3, GOLD, 0.4);
       },
       [0, 0, 0],
-      130,
     );
   },
   // Bearded axe: an oak shaft with leather grips and an iron head whose lower edge hangs in a beard.

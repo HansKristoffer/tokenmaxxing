@@ -7,35 +7,29 @@
  * centre, +z the face, +y up, the skull about .25 across) and may register animations on the `Ctx`.
  */
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { glow, type Model, type Paint, tint, toon } from "../kit/kit.ts";
+import { glow, type Model, type Paint, tint } from "../kit/kit.ts";
 import { addGear } from "./gearModels.ts";
 import {
-  boxBand,
-  boxRing,
+  band,
+  boxes,
+  type Cube,
   cached,
-  isVox,
+  dome,
   pixelPatch,
   place,
+  ring,
   roundAt,
+  shaped,
   squarePane,
-  stepDome,
-  tilt,
-  voxShape,
 } from "./voxgear.ts";
 
 export interface Ctx {
-  skin: string;
   /** The wearer's hair colour: beards and moustaches match it. */
   hair: string;
-  outfit: [string, string];
-  pants: string;
   /** Registers something that moves; called every frame with the clock in seconds. */
   tick(fn: (t: number) => void): void;
 }
 export type Build = (m: Model, c: Ctx) => void;
-
-const mat = (p: Paint): THREE.Material => (typeof p === "string" ? toon(p) : p);
 
 /** A see-through lit material (lenses, ribbons, glows). It's hidden from the outline pass. */
 export function see(color: string, opacity = 0.5, lit = false): THREE.Material {
@@ -45,87 +39,6 @@ export function see(color: string, opacity = 0.5, lit = false): THREE.Material {
 }
 /** An emissive material that ignores lights. */
 export const lit = (color: string): THREE.Material => glow(color);
-
-function mesh(
-  m: THREE.Object3D,
-  g: THREE.BufferGeometry,
-  p: Paint,
-  at: [number, number, number] = [0, 0, 0],
-): THREE.Mesh {
-  const o = new THREE.Mesh(g, mat(p));
-  o.position.set(...at);
-  o.castShadow = true;
-  m.add(o);
-  return o;
-}
-
-/** A cap of a ball: the top `cut` (0..1) of its height, open underneath. */
-export function dome(m: THREE.Object3D, p: Paint, r: number, y = 0, cut = 0.5, seg = 18): THREE.Mesh {
-  if (isVox(m)) return stepDome(m, p, r, y, cut);
-  const o = mesh(
-    m,
-    cached(
-      `dome${r},${cut},${seg}`,
-      () => new THREE.SphereGeometry(r, seg, 12, 0, Math.PI * 2, 0, Math.PI * cut),
-    ),
-    p,
-    [0, y, 0],
-  );
-  (o.material as THREE.Material).side = THREE.DoubleSide;
-  return o;
-}
-/** A slice of a dome, `from`..`to` radians round (for panels). */
-function wedge(
-  m: THREE.Object3D,
-  p: Paint,
-  r: number,
-  y: number,
-  cut: number,
-  from: number,
-  to: number,
-): THREE.Mesh {
-  if (isVox(m)) return stepDome(m, p, r, y, cut, from, to);
-  const o = mesh(
-    m,
-    cached(
-      `wedge${r},${cut},${from},${to}`,
-      () => new THREE.SphereGeometry(r, 16, 12, from, to - from, 0, Math.PI * cut),
-    ),
-    p,
-    [0, y, 0],
-  );
-  (o.material as THREE.Material).side = THREE.DoubleSide;
-  return o;
-}
-/** A ring (a torus), flat by default (a halo, a brim); `flat = false` stands it up. */
-export function ring(
-  m: THREE.Object3D,
-  p: Paint,
-  R: number,
-  tube: number,
-  at: [number, number, number] = [0, 0, 0],
-  flat = true,
-): THREE.Mesh {
-  if (isVox(m)) return boxRing(m, p, R, tube, at, flat);
-  const o = mesh(
-    m,
-    cached(`ring${R},${tube}`, () => new THREE.TorusGeometry(R, tube, 8, 28)),
-    p,
-    at,
-  );
-  if (flat) o.rotation.x = Math.PI / 2;
-  return o;
-}
-const shapeGeo = (key: string, shape: THREE.Shape, depth: number) =>
-  cached(key, () =>
-    new THREE.ExtrudeGeometry(shape, {
-      depth,
-      bevelEnabled: true,
-      bevelSize: depth * 0.25,
-      bevelThickness: depth * 0.25,
-      bevelSegments: 1,
-    }).center(),
-  );
 
 function heart(s: number): THREE.Shape {
   const h = new THREE.Shape();
@@ -145,106 +58,41 @@ export function star(r: number, n = 5, inner = 0.45): THREE.Shape {
   s.closePath();
   return s;
 }
-export const shaped = (
-  m: THREE.Object3D,
-  key: string,
-  shape: THREE.Shape,
-  depth: number,
-  p: Paint,
-  at: [number, number, number],
-) => (isVox(m) ? voxShape(m, key, shape, depth, p, at) : mesh(m, shapeGeo(key, shape, depth), p, at));
-
-/** A little canvas drawing on a flat plane, facing +z. */
+/** One painted pixel on a head: 1.25 cm. */
+const CELL = 0.0125;
+/** A little canvas drawing as raised pixels, facing +z. */
 export function sign(
   m: THREE.Object3D,
   w: number,
   h: number,
   draw: (g: CanvasRenderingContext2D, cw: number, ch: number) => void,
   at: [number, number, number],
-  px = 64,
   lightIt = false,
 ): THREE.Mesh {
-  if (isVox(m)) {
-    // One sign pixel on a blocky head is 1.25 cm.
-    const cell = 0.0125;
-    return pixelPatch(m, {
-      cols: Math.max(2, Math.round(w / cell)),
-      rows: Math.max(2, Math.round(h / cell)),
-      cell,
-      depth: cell * 0.8,
-      draw,
-      at,
-      lit: lightIt,
-      fill: 0.3,
-    });
-  }
-  const cw = Math.round(w * px);
-  const ch = Math.round(h * px);
-  const c = document.createElement("canvas");
-  c.width = cw;
-  c.height = ch;
-  draw(c.getContext("2d")!, cw, ch);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  const material = lightIt
-    ? new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4 })
-    : new THREE.MeshToonMaterial({
-        map: t,
-        transparent: true,
-        alphaTest: 0.4,
-        gradientMap: toon("#fff").gradientMap,
-      });
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-  o.position.set(...at);
-  m.add(o);
-  return o;
+  return pixelPatch(m, {
+    cols: Math.max(2, Math.round(w / CELL)),
+    rows: Math.max(2, Math.round(h / CELL)),
+    cell: CELL,
+    depth: CELL * 0.8,
+    draw,
+    at,
+    lit: lightIt,
+    fill: 0.3,
+  });
 }
 
-/** The point on the skull's front where an eye is, with the plane there tipped to follow the curve. */
+/** The point on the skull's front where an eye is. */
 const EYE_X = 0.092;
 export const EYE_Y = -0.062;
 const EYE_Z = 0.222;
-export function eyeAt(m: Model, side: -1 | 1): Model {
-  const e = m.part([side * EYE_X, EYE_Y, EYE_Z]);
-  if (!isVox(m)) e.rotation.y = side * 0.36;
-  return e;
-}
+export const eyeAt = (m: Model, side: -1 | 1): Model => m.part([side * EYE_X, EYE_Y, EYE_Z]);
 /** The middle of the face, between the eyes. */
 const mid = (m: Model, y = EYE_Y, z = 0.236) => m.part([0, y, z]);
-
-/** An open band (no top or bottom), so a crown is a ring you can see the hair through. */
-export function band(m: THREE.Object3D, p: Paint, r: number, h: number, y: number, top = r): THREE.Mesh {
-  if (isVox(m)) return boxBand(m, p, Math.max(r, top), h, y);
-  const o = mesh(
-    m,
-    cached(`band${r},${h},${top}`, () =>
-      new THREE.CylinderGeometry(top, r, h, 20, 1, true).translate(0, h / 2, 0),
-    ),
-    p,
-    [0, y, 0],
-  );
-  (o.material as THREE.Material).side = THREE.DoubleSide;
-  return o;
-}
 
 /** Blocks on a path, as [centre x, centre y, size] (a bent tip, a horn, a curl). */
 function path(m: Model, p: Paint, pts: [number, number, number][], z = 0, deep = 1): void {
   for (const [x, y, sz] of pts) m.box([sz, sz, sz * deep], p, [x, y - sz / 2, z]);
 }
-
-/** A cone-shaped hat part: base radius `r`, height `h`, resting at `y`. */
-const cone = (
-  m: Model,
-  p: Paint,
-  r: number,
-  h: number,
-  y: number,
-  at: [number, number] = [0, 0],
-  seg = 14,
-  top = 0.004,
-) => m.cyl(r, h, p, [at[0], y, at[1]], top, seg);
 
 /** A flat brim ring of radius `r`. */
 const brim = (m: Model, p: Paint, r: number, y: number, t = 0.03) => m.cyl(r, t, p, [0, y, 0], r, 24);
@@ -252,28 +100,15 @@ const brim = (m: Model, p: Paint, r: number, y: number, t = 0.03) => m.cyl(r, t,
 /** A wizard hat: a cone with a bent tip, a band, and stars on the tip. */
 function wizard(m: Model, c: { cone: string; dark: string; star: string; band: string }): void {
   brim(m, c.dark, 0.36, 0.12, 0.03);
-  cone(m, c.cone, 0.21, 0.3, 0.14, [0, 0], 16, 0.1);
+  m.cyl(0.21, 0.3, c.cone, [0, 0.14, 0], 0.1, 16);
   m.cyl(0.215, 0.046, c.band, [0, 0.153, 0], 0.21, 16);
-  if (isVox(m))
-    path(
-      m,
-      c.cone,
-      [
-        [0.04, 0.5, 0.17],
-        [0.09, 0.56, 0.13],
-        [0.15, 0.6, 0.1],
-        [0.21, 0.6, 0.075],
-        [0.25, 0.55, 0.05],
-      ],
-      0,
-      1,
-    );
-  else {
-    const tip = m.part([0, 0.43, 0]);
-    tip.cyl(0.1, 0.24, c.cone, [0, 0, 0], 0.012, 12);
-    tip.rotation.z = -0.55;
-    tip.rotation.x = 0.1;
-  }
+  path(m, c.cone, [
+    [0.04, 0.5, 0.17],
+    [0.09, 0.56, 0.13],
+    [0.15, 0.6, 0.1],
+    [0.21, 0.6, 0.075],
+    [0.25, 0.55, 0.05],
+  ]);
   const stars: [number, number, number][] = [
     [0.12, 0.26, 0.13],
     [-0.1, 0.34, 0.08],
@@ -281,11 +116,9 @@ function wizard(m: Model, c: { cone: string; dark: string; star: string; band: s
     [-0.14, 0.2, 0.1],
   ];
   for (const [x, y, z] of stars) {
-    const s = m.ball(0.022, c.star, [x, y, z], [1, 1, 0.5], 5);
-    s.rotation.z = 0.8;
+    m.ball(0.022, c.star, [x, y, z], [1, 1, 0.5], 5);
   }
-  if (isVox(m)) m.ball(0.024, c.star, [0.25, 0.53, 0.0], [1, 1, 1], 5);
-  else m.ball(0.024, c.star, [0.0, 0.5, 0.01], [1, 1, 1], 5);
+  m.ball(0.024, c.star, [0.25, 0.53, 0.0], [1, 1, 1], 5);
 }
 
 /** A toque: pleated puffs on a band. */
@@ -299,13 +132,7 @@ function toque(m: Model, extra?: (m: Model) => void): void {
   m.ball(0.13, "#fbf7ef", [0, 0.31, 0]);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.3;
-    tilt(
-      m,
-      m.box([0.02, 0.09, 0.02], "#d9d3c6", [Math.sin(a) * 0.195, 0.12, Math.cos(a) * 0.195], 0.004),
-      0,
-      a,
-      0,
-    );
+    m.box([0.02, 0.09, 0.02], "#d9d3c6", [Math.sin(a) * 0.195, 0.12, Math.cos(a) * 0.195], 0.004);
   }
   extra?.(m);
 }
@@ -315,13 +142,8 @@ function stetson(m: Model, p: { main: string; dark: string; band: string; dent?:
   const b = brim(m, p.main, 0.36, 0.13, 0.025);
   b.scale.set(1.05, 1, 0.95);
   for (const s of [-1, 1]) {
-    if (isVox(m)) {
-      m.box([0.1, 0.04, 0.34], p.main, [s * 0.36, 0.15, 0]);
-      m.box([0.07, 0.04, 0.3], p.main, [s * 0.43, 0.18, 0]);
-    } else {
-      const flap = m.box([0.14, 0.03, 0.32], p.main, [s * 0.34, 0.145, 0], 0.01);
-      flap.rotation.z = -s * 0.5;
-    }
+    m.box([0.1, 0.04, 0.34], p.main, [s * 0.36, 0.15, 0]);
+    m.box([0.07, 0.04, 0.3], p.main, [s * 0.43, 0.18, 0]);
   }
   m.cyl(0.19, 0.17, p.main, [0, 0.14, 0], 0.15, 18);
   m.cyl(0.192, 0.04, p.band, [0, 0.15, 0], 0.192, 18);
@@ -337,88 +159,51 @@ function horned(
   dome(m, p.steel, 0.265, 0.02, 0.5);
   m.cyl(0.265, 0.04, p.rim, [0, 0.03, 0], 0.265, 20);
   if (p.guard) m.box([0.04, 0.14, 0.03], p.rim, [0, -0.12, 0.25], 0.012);
-  if (isVox(m)) {
-    for (const s of [-1, 1]) {
-      path(m, p.horn, [
-        [s * 0.28, 0.12, 0.11],
-        [s * 0.34, 0.15, 0.1],
-        [s * 0.37, 0.22, 0.09],
-        [s * 0.37, 0.3, 0.075],
-        [s * 0.34, 0.37, 0.06],
-        [s * 0.31, 0.42, 0.045],
-      ]);
-      m.box([0.03, 0.03, 0.03], p.tip, [s * 0.31, 0.42, -0.015]);
-    }
-    return;
-  }
   for (const s of [-1, 1]) {
-    const h = m.part([s * 0.25, 0.1, 0]);
-    h.rotation.z = -s * 0.5;
-    h.cyl(0.055, 0.11, p.horn, [0, 0, 0], 0.045, 8);
-    const up = h.part([0, 0.11, 0]);
-    up.rotation.z = s * 0.7;
-    up.cyl(0.045, 0.14, p.horn, [0, 0, 0], 0.012, 8);
+    path(m, p.horn, [
+      [s * 0.28, 0.12, 0.11],
+      [s * 0.34, 0.15, 0.1],
+      [s * 0.37, 0.22, 0.09],
+      [s * 0.37, 0.3, 0.075],
+      [s * 0.34, 0.37, 0.06],
+      [s * 0.31, 0.42, 0.045],
+    ]);
+    m.box([0.03, 0.03, 0.03], p.tip, [s * 0.31, 0.42, -0.015]);
   }
 }
 
 /** A tricorn: a dark crown and three folded-up brims. */
 function tricorn(m: Model, p: { main: string; trim: string; emblem: "skull" | "coin" }): void {
   dome(m, p.main, 0.255, 0.04, 0.45);
-  if (isVox(m)) {
-    // Three brims folded up: a front slab and one over each ear, each with a lip and a gold edge.
-    m.box([0.46, 0.04, 0.16], p.main, [0, 0.1, 0.27]);
-    m.box([0.46, 0.05, 0.04], p.main, [0, 0.14, 0.34]);
-    m.box([0.46, 0.015, 0.02], p.trim, [0, 0.19, 0.34]);
-    for (const s of [-1, 1]) {
-      m.box([0.16, 0.04, 0.4], p.main, [s * 0.29, 0.1, 0]);
-      m.box([0.04, 0.05, 0.4], p.main, [s * 0.36, 0.14, 0]);
-      m.box([0.02, 0.015, 0.4], p.trim, [s * 0.36, 0.19, 0]);
-    }
-    m.box([0.4, 0.05, 0.12], p.main, [0, 0.1, -0.26]);
-    m.box([0.4, 0.05, 0.04], p.main, [0, 0.14, -0.31]);
-    if (p.emblem === "skull") {
-      m.box([0.08, 0.07, 0.02], "#fbf7ef", [0, 0.12, 0.355]);
-      m.box([0.02, 0.02, 0.01], "#1c1a24", [-0.02, 0.145, 0.366]);
-      m.box([0.02, 0.02, 0.01], "#1c1a24", [0.02, 0.145, 0.366]);
-      m.box([0.1, 0.015, 0.02], "#fbf7ef", [0, 0.1, 0.355]);
-    } else m.box([0.07, 0.07, 0.02], "#f5c842", [0, 0.12, 0.355]);
-    return;
+  // Three brims folded up: a front slab and one over each ear, each with a lip and a gold edge.
+  m.box([0.46, 0.04, 0.16], p.main, [0, 0.1, 0.27]);
+  m.box([0.46, 0.05, 0.04], p.main, [0, 0.14, 0.34]);
+  m.box([0.46, 0.015, 0.02], p.trim, [0, 0.19, 0.34]);
+  for (const s of [-1, 1]) {
+    m.box([0.16, 0.04, 0.4], p.main, [s * 0.29, 0.1, 0]);
+    m.box([0.04, 0.05, 0.4], p.main, [s * 0.36, 0.14, 0]);
+    m.box([0.02, 0.015, 0.4], p.trim, [s * 0.36, 0.19, 0]);
   }
-  const wing = (rot: number, w: number) => {
-    const part = m.part([0, 0.1, 0], rot);
-    const b = part.box([w, 0.03, 0.17], p.main, [0, 0, 0.22], 0.012);
-    b.rotation.x = -0.45;
-    part.box([w + 0.02, 0.012, 0.02], p.trim, [0, 0.07, 0.3], 0.004).rotation.x = -0.45;
-  };
-  wing(0, 0.36);
-  wing(Math.PI * 0.66, 0.34);
-  wing(-Math.PI * 0.66, 0.34);
+  m.box([0.4, 0.05, 0.12], p.main, [0, 0.1, -0.26]);
+  m.box([0.4, 0.05, 0.04], p.main, [0, 0.14, -0.31]);
   if (p.emblem === "skull") {
-    m.ball(0.032, "#fbf7ef", [0, 0.16, 0.32], [1, 1, 0.5], 8);
-    m.box([0.03, 0.014, 0.012], "#fbf7ef", [0, 0.118, 0.325], 0.004);
-    m.box([0.07, 0.01, 0.012], "#fbf7ef", [0, 0.105, 0.322], 0.003).rotation.z = 0.5;
-  } else {
-    m.cyl(0.035, 0.01, "#f5c842", [0, 0.14, 0.325], 0.035, 12).rotation.x = Math.PI / 2;
-  }
+    m.box([0.08, 0.07, 0.02], "#fbf7ef", [0, 0.12, 0.355]);
+    m.box([0.02, 0.02, 0.01], "#1c1a24", [-0.02, 0.145, 0.366]);
+    m.box([0.02, 0.02, 0.01], "#1c1a24", [0.02, 0.145, 0.366]);
+    m.box([0.1, 0.015, 0.02], "#fbf7ef", [0, 0.1, 0.355]);
+  } else m.box([0.07, 0.07, 0.02], "#f5c842", [0, 0.12, 0.355]);
 }
 
 /** A headband with two springy stalks that end in glowing bobbles. */
 function antennae(m: Model, p: { band: string; bobble: string; stalk: string }, c: Ctx): void {
-  if (isVox(m)) band(m, p.band, 0.255, 0.045, 0.1);
-  else ring(m, p.band, 0.255, 0.014, [0, 0.06, 0], false).rotation.x = Math.PI / 2.6;
+  band(m, p.band, 0.255, 0.045, 0.1);
   const bobbles: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
     const stalk = m.part([s * 0.12, 0.2, -0.03]);
-    if (isVox(m)) {
-      stalk.box([0.03, 0.12, 0.03], p.stalk, [0, -0.08, 0]);
-      stalk.box([0.03, 0.12, 0.03], p.stalk, [s * 0.03, 0.04, 0]);
-      stalk.box([0.03, 0.1, 0.03], p.stalk, [s * 0.06, 0.16, 0]);
-      bobbles.push(stalk.ball(0.04, lit(p.bobble), [s * 0.06, 0.3, 0], [1, 1, 1], 10));
-    } else {
-      stalk.rotation.z = -s * 0.28;
-      stalk.cyl(0.01, 0.22, p.stalk, [0, 0, 0], 0.008, 6);
-      bobbles.push(stalk.ball(0.04, lit(p.bobble), [0, 0.24, 0], [1, 1, 1], 10));
-    }
+    stalk.box([0.03, 0.12, 0.03], p.stalk, [0, -0.08, 0]);
+    stalk.box([0.03, 0.12, 0.03], p.stalk, [s * 0.03, 0.04, 0]);
+    stalk.box([0.03, 0.1, 0.03], p.stalk, [s * 0.06, 0.16, 0]);
+    bobbles.push(stalk.ball(0.04, lit(p.bobble), [s * 0.06, 0.3, 0], [1, 1, 1], 10));
   }
   c.tick((t) =>
     bobbles.forEach((b, i) => {
@@ -429,25 +214,15 @@ function antennae(m: Model, p: { band: string; bobble: string; stalk: string }, 
 
 /** Cat ears on a headband. */
 function ears(m: Model, p: { out: string; inner: string; band: string }): void {
-  if (isVox(m)) band(m, p.band, 0.25, 0.045, 0.1);
-  else ring(m, p.band, 0.25, 0.014, [0, 0.07, 0], false).rotation.x = Math.PI / 2.4;
-  if (isVox(m)) {
-    for (const s of [-1, 1]) {
-      const e = m.part([s * 0.14, 0.14, 0]);
-      e.box([0.14, 0.06, 0.07], p.out, [0, 0, 0]);
-      e.box([0.11, 0.06, 0.07], p.out, [0, 0.06, 0]);
-      e.box([0.07, 0.06, 0.07], p.out, [0, 0.12, 0]);
-      e.box([0.035, 0.05, 0.07], p.out, [0, 0.18, 0]);
-      e.box([0.07, 0.07, 0.02], p.inner, [0, 0.01, 0.045]);
-      e.box([0.04, 0.06, 0.02], p.inner, [0, 0.08, 0.045]);
-    }
-    return;
-  }
+  band(m, p.band, 0.25, 0.045, 0.1);
   for (const s of [-1, 1]) {
-    const e = m.part([s * 0.14, 0.2, 0.0]);
-    e.rotation.z = -s * 0.28;
-    e.cyl(0.085, 0.16, p.out, [0, 0, 0], 0.005, 4).rotation.y = Math.PI / 4;
-    e.cyl(0.05, 0.1, p.inner, [0, 0, 0.04], 0.004, 4).rotation.y = Math.PI / 4;
+    const e = m.part([s * 0.14, 0.14, 0]);
+    e.box([0.14, 0.06, 0.07], p.out, [0, 0, 0]);
+    e.box([0.11, 0.06, 0.07], p.out, [0, 0.06, 0]);
+    e.box([0.07, 0.06, 0.07], p.out, [0, 0.12, 0]);
+    e.box([0.035, 0.05, 0.07], p.out, [0, 0.18, 0]);
+    e.box([0.07, 0.07, 0.02], p.inner, [0, 0.01, 0.045]);
+    e.box([0.04, 0.06, 0.02], p.inner, [0, 0.08, 0.045]);
   }
 }
 
@@ -457,10 +232,10 @@ function whirly(
   c: Ctx,
   p: { a: string; b: string; brim: string; blade: string; hub: string },
 ): void {
-  wedge(m, p.a, 0.265, 0.03, 0.5, 0, Math.PI / 2);
-  wedge(m, p.b, 0.265, 0.03, 0.5, Math.PI / 2, Math.PI);
-  wedge(m, p.a, 0.265, 0.03, 0.5, Math.PI, Math.PI * 1.5);
-  wedge(m, p.b, 0.265, 0.03, 0.5, Math.PI * 1.5, Math.PI * 2);
+  dome(m, p.a, 0.265, 0.03, 0.5, 0, Math.PI / 2);
+  dome(m, p.b, 0.265, 0.03, 0.5, Math.PI / 2, Math.PI);
+  dome(m, p.a, 0.265, 0.03, 0.5, Math.PI, Math.PI * 1.5);
+  dome(m, p.b, 0.265, 0.03, 0.5, Math.PI * 1.5, Math.PI * 2);
   m.cyl(0.27, 0.045, p.brim, [0, 0.03, 0], 0.27, 20);
   m.cyl(0.012, 0.06, p.hub, [0, 0.28, 0], 0.012, 6);
   const rotor = m.part([0, 0.34, 0]);
@@ -473,7 +248,6 @@ function whirly(
 /** A party hat: a striped cone with a pompom. */
 function party(m: Model, p: { a: string; b: string; pom: string }): void {
   const h = m.part([0, 0.1, 0]);
-  if (!isVox(m)) h.rotation.z = -0.12;
   const radius = 0.2;
   const height = 0.46;
   h.cyl(radius, height, p.a, [0, 0, 0], 0.008, 16);
@@ -487,9 +261,8 @@ function party(m: Model, p: { a: string; b: string; pom: string }): void {
 }
 
 /** The halo: a ring that floats a little and turns. */
-function halo(m: Model, c: Ctx, p: { ring: string; glowC: string; tilt: number }): void {
+function halo(m: Model, c: Ctx, p: { ring: string; glowC: string }): void {
   const h = m.part([0, 0.36, 0]);
-  if (!isVox(m)) h.rotation.x = p.tilt;
   ring(h, lit(p.ring), 0.17, 0.022);
   ring(h, see(p.glowC, 0.25, true), 0.17, 0.05);
   c.tick((t) => {
@@ -505,31 +278,21 @@ function wreath(m: Model): void {
     const a = (i / 18) * Math.PI * 2;
     // No leaves at the back, where the gold ribbon ties the wreath.
     if (Math.abs(a - Math.PI) < 0.35) continue;
-    const [lx, lz] = roundAt(m, a, 0.268);
-    const leaf = m.ball(
-      0.032,
-      i % 2 ? "#72bf52" : "#4f9b3d",
-      [lx, 0.07 + (i % 2 ? 0.02 : -0.02), lz],
-      [0.5, 0.9, 1.5],
-      6,
-    );
-    tilt(m, leaf, 0, a, 0);
+    const [lx, lz] = roundAt(a, 0.268);
+    m.ball(0.032, i % 2 ? "#72bf52" : "#4f9b3d", [lx, 0.07 + (i % 2 ? 0.02 : -0.02), lz], [0.5, 0.9, 1.5], 6);
   }
   m.ball(0.035, "#f5c842", [0, 0.06, -0.27]);
-  m.box([0.03, 0.12, 0.012], "#f5c842", [-0.03, -0.08, -0.265], 0.004).rotation.z = 0.2;
-  m.box([0.03, 0.12, 0.012], "#f5c842", [0.03, -0.08, -0.265], 0.004).rotation.z = -0.2;
+  m.box([0.03, 0.12, 0.012], "#f5c842", [-0.03, -0.08, -0.265], 0.004);
+  m.box([0.03, 0.12, 0.012], "#f5c842", [0.03, -0.08, -0.265], 0.004);
 }
 
 /** A crown with `n` points. */
-function spikes(
-  m: Model,
-  p: { base: string; tip: string; n: number; h: number; r: number; y: number },
-): void {
-  band(m, p.base, p.r, 0.07, p.y, p.r * 1.05);
+function spikes(m: Model, p: { color: string; n: number; h: number; r: number; y: number }): void {
+  band(m, p.color, p.r * 1.05, 0.07, p.y);
   for (let i = 0; i < p.n; i++) {
     const a = (i / p.n) * Math.PI * 2;
-    const [x, z] = roundAt(m, a, p.r);
-    m.cyl(0.035, p.h, p.tip, [x, p.y + 0.06, z], 0.004, 5);
+    const [x, z] = roundAt(a, p.r);
+    m.cyl(0.035, p.h, p.color, [x, p.y + 0.06, z], 0.004, 5);
   }
 }
 
@@ -573,7 +336,7 @@ addGear({
       cone.cyl(0.19, 0.3, "#c9ced6", [0, 0, 0], 0.012, 7);
       for (let i = 0; i < 5; i++) {
         const a = i * 1.26;
-        const f = m.cyl(
+        m.cyl(
           0.055,
           0.22,
           i % 2 ? "#eef2f6" : "#8d95a3",
@@ -581,7 +344,6 @@ addGear({
           0.004,
           4,
         );
-        f.rotation.set(Math.cos(a) * 0.3, a, Math.sin(a) * 0.3);
       }
       m.ball(0.02, "#ffffff", [0.06, 0.34, 0.03], [1, 1, 1], 6);
       c.tick((t) => (cone.rotation.z = Math.sin(t * 40) * 0.03));
@@ -599,7 +361,7 @@ addGear({
     lift: 0.12,
     build: (m) => {
       dome(m, "#d8283a", 0.275, 0.03, 0.42);
-      m.box([0.34, 0.025, 0.2], "#a81d2c", [0, 0.11, 0.24], 0.01).rotation.x = -0.12;
+      m.box([0.34, 0.025, 0.2], "#a81d2c", [0, 0.11, 0.24], 0.01);
       // The white cross, set toward the back.
       m.box([0.2, 0.012, 0.03], "#fbf7ef", [0, 0.295, -0.04], 0.004);
       m.box([0.03, 0.012, 0.2], "#fbf7ef", [-0.04, 0.294, -0.03], 0.004);
@@ -614,14 +376,9 @@ addGear({
       m.cyl(0.28, 0.03, "#2a8b7f", [0, 0.045, 0], 0.28, 20);
       for (let i = 0; i < 4; i++) {
         const a = -0.55 + i * 0.37;
-        m.box(
-          [0.045, 0.02, 0.22],
-          "#1c3b3a",
-          [Math.sin(a) * 0.12, 0.26, Math.cos(a) * 0.04],
-          0.008,
-        ).rotation.y = a * 0.4;
+        m.box([0.045, 0.02, 0.22], "#1c3b3a", [Math.sin(a) * 0.12, 0.26, Math.cos(a) * 0.04], 0.008);
       }
-      m.box([0.3, 0.02, 0.14], "#2a8b7f", [0, 0.1, 0.25], 0.01).rotation.x = -0.1;
+      m.box([0.3, 0.02, 0.14], "#2a8b7f", [0, 0.1, 0.25], 0.01);
       for (const s of [-1, 1]) {
         m.box([0.012, 0.2, 0.02], "#2b2433", [s * 0.255, -0.15, 0.04], 0.004);
       }
@@ -639,7 +396,7 @@ addGear({
       dome(m, "#f5c842", 0.275, 0.03, 0.5);
       m.cyl(0.285, 0.035, "#c9971f", [0, 0.045, 0], 0.285, 20);
       m.box([0.06, 0.03, 0.46], "#c9971f", [0, 0.29, 0], 0.012);
-      m.box([0.3, 0.025, 0.11], "#f5c842", [0, 0.07, 0.29], 0.01).rotation.x = -0.15;
+      m.box([0.3, 0.025, 0.11], "#f5c842", [0, 0.07, 0.29], 0.01);
       m.ball(0.016, "#fff0a8", [0.1, 0.22, 0.2]);
     },
   },
@@ -649,25 +406,15 @@ addGear({
     lift: 0.19,
     build: (m) => {
       m.cyl(0.27, 0.3, "#d8283a", [0, 0.0, 0], 0.13, 18);
-      if (isVox(m)) {
-        path(m, "#d8283a", [
-          [0.04, 0.34, 0.2],
-          [0.12, 0.4, 0.17],
-          [0.2, 0.4, 0.14],
-          [0.27, 0.34, 0.11],
-          [0.31, 0.26, 0.09],
-        ]);
-        m.ball(0.05, "#fbf7ef", [0.32, 0.18, 0]);
-      } else {
-        const tip = m.part([0, 0.29, 0]);
-        tip.rotation.z = -0.85;
-        tip.cyl(0.13, 0.2, "#d8283a", [0, 0, 0], 0.07, 14);
-        const end = tip.part([0, 0.19, 0]);
-        end.rotation.z = -1.0;
-        end.cyl(0.07, 0.16, "#d8283a", [0, 0, 0], 0.012, 10);
-        end.ball(0.05, "#fbf7ef", [0, 0.17, 0]);
-      }
-      band(m, "#fbf7ef", 0.285, 0.075, -0.015, 0.285);
+      path(m, "#d8283a", [
+        [0.04, 0.34, 0.2],
+        [0.12, 0.4, 0.17],
+        [0.2, 0.4, 0.14],
+        [0.27, 0.34, 0.11],
+        [0.31, 0.26, 0.09],
+      ]);
+      m.ball(0.05, "#fbf7ef", [0.32, 0.18, 0]);
+      band(m, "#fbf7ef", 0.285, 0.075, -0.015);
       m.cyl(0.285, 0.012, "#fbf7ef", [0, 0.06, 0], 0.285, 18);
     },
   },
@@ -705,7 +452,7 @@ addGear({
         [0.0, -0.1],
         [-0.1, 0.11],
       ] as const)
-        m.box([0.012, 0.03, 0.012], "#4f9b3d", [x, 0.27, z], 0.004).rotation.z = 0.5;
+        m.box([0.012, 0.03, 0.012], "#4f9b3d", [x, 0.27, z], 0.004);
     },
   },
   // PhD mortarboard
@@ -714,11 +461,10 @@ addGear({
     lift: 0.06,
     build: (m) => {
       m.cyl(0.2, 0.09, "#1c1a24", [0, 0.1, 0], 0.2, 16);
-      const board = m.box([0.5, 0.03, 0.5], "#2e2e3a", [0, 0.19, 0], 0.01);
-      board.rotation.y = Math.PI / 4;
+      m.box([0.5, 0.03, 0.5], "#2e2e3a", [0, 0.19, 0], 0.01);
       m.ball(0.02, "#f5c842", [0, 0.225, 0]);
       // A tassel hangs from the middle over one corner.
-      m.box([0.01, 0.01, 0.18], "#f5c842", [0.04, 0.23, 0.1], 0.003).rotation.y = -0.4;
+      m.box([0.01, 0.01, 0.18], "#f5c842", [0.04, 0.23, 0.1], 0.003);
       const t = m.part([0.12, 0.23, 0.2]);
       t.cyl(0.004, 0.14, "#f5c842", [0, -0.14, 0], 0.004, 4);
       t.cyl(0.02, 0.07, "#f5c842", [0, -0.21, 0], 0.016, 8);
@@ -739,34 +485,25 @@ addGear({
   // Jailbreak horns
   "hat.20": (m) => {
     for (const s of [-1, 1]) {
-      if (isVox(m)) {
-        path(
-          m,
-          "#d8283a",
-          [
-            [s * 0.16, 0.24, 0.1],
-            [s * 0.2, 0.3, 0.085],
-            [s * 0.2, 0.37, 0.07],
-          ],
-          0.02,
-        );
-        path(
-          m,
-          "#ff6b5e",
-          [
-            [s * 0.17, 0.43, 0.055],
-            [s * 0.14, 0.48, 0.04],
-          ],
-          0.02,
-        );
-        continue;
-      }
-      const h = m.part([s * 0.12, 0.2, 0.02]);
-      h.rotation.z = -s * 0.35;
-      h.cyl(0.05, 0.12, "#d8283a", [0, 0, 0], 0.03, 8);
-      const up = h.part([0, 0.12, 0]);
-      up.rotation.z = s * 0.55;
-      up.cyl(0.03, 0.1, "#ff6b5e", [0, 0, 0], 0.004, 8);
+      path(
+        m,
+        "#d8283a",
+        [
+          [s * 0.16, 0.24, 0.1],
+          [s * 0.2, 0.3, 0.085],
+          [s * 0.2, 0.37, 0.07],
+        ],
+        0.02,
+      );
+      path(
+        m,
+        "#ff6b5e",
+        [
+          [s * 0.17, 0.43, 0.055],
+          [s * 0.14, 0.48, 0.04],
+        ],
+        0.02,
+      );
     }
   },
   // Thinking cloud
@@ -794,19 +531,19 @@ addGear({
     build: (m) => wizard(m, { cone: "#5b4fc2", dark: "#3e3590", star: "#f5d14a", band: "#3e3590" }),
   },
   // Aligned halo
-  "hat.23": (m, c) => halo(m, c, { ring: "#f5d14a", glowC: "#fff3a8", tilt: 0 }),
+  "hat.23": (m, c) => halo(m, c, { ring: "#f5d14a", glowC: "#fff3a8" }),
   // GPU crown
   "hat.24": (m, c) => {
-    band(m, "#1f6b45", 0.215, 0.08, 0.17, 0.22);
+    band(m, "#1f6b45", 0.22, 0.08, 0.17);
     band(m, "#f5c842", 0.222, 0.012, 0.19);
     const tips: THREE.Mesh[] = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const [px, pz] = roundAt(m, a, 0.205);
+      const [px, pz] = roundAt(a, 0.205);
       const p = [px, 0.24, pz] as [number, number, number];
       m.cyl(0.03, 0.12, "#3ddc84", p, 0.005, 5);
       tips.push(m.ball(0.03, lit("#b6ffd4"), [p[0], 0.37, p[2]], [1, 1, 1], 8));
-      const [gx, gz] = roundAt(m, a + 0.5, 0.219);
+      const [gx, gz] = roundAt(a + 0.5, 0.219);
       m.box([0.02, 0.02, 0.012], "#f5c842", [gx, 0.2, gz], 0.004).rotation.y = a + 0.5;
     }
     m.box([0.1, 0.05, 0.02], "#2b2433", [0, 0.2, 0.22], 0.01);
@@ -840,35 +577,31 @@ addGear({
   },
   // Aurora crown
   "hat.27": (m, c) => {
-    band(m, "#f5c842", 0.22, 0.06, 0.17, 0.225);
+    band(m, "#f5c842", 0.225, 0.06, 0.17);
     band(m, "#c9971f", 0.226, 0.012, 0.17);
     const ribbons: THREE.Mesh[] = [];
     const cols = ["#57e3a1", "#5fd8e8", "#b28cff"];
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
       const r = new THREE.Mesh(
-        isVox(m)
-          ? cached("vribbon", () => new THREE.BoxGeometry(0.07, 0.3, 0.03).translate(0, 0.15, 0))
-          : cached("ribbon", () => new THREE.PlaneGeometry(0.1, 0.3, 1, 4).translate(0, 0.15, 0)),
+        cached("vribbon", () => new THREE.BoxGeometry(0.07, 0.3, 0.03).translate(0, 0.15, 0)),
         see(cols[i % 3]!, 0.7, true),
       );
       r.userData.noBlock = true;
       (r.material as THREE.Material).side = THREE.DoubleSide;
-      const [rx, rz] = roundAt(m, a, 0.2);
+      const [rx, rz] = roundAt(a, 0.2);
       r.position.set(rx, 0.22, rz);
-      r.rotation.y = isVox(m) ? 0 : a;
       m.add(r);
       ribbons.push(r);
     }
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.3;
-      const [cx, cz] = roundAt(m, a, 0.222);
+      const [cx, cz] = roundAt(a, 0.222);
       m.cyl(0.025, 0.06, "#f5c842", [cx, 0.2, cz], 0.004, 5);
     }
     c.tick((t) =>
       ribbons.forEach((r, i) => {
         r.scale.y = 0.85 + Math.sin(t * 2.2 + i * 1.3) * 0.2;
-        r.rotation.z = isVox(m) ? 0 : Math.sin(t * 1.7 + i) * 0.15;
       }),
     );
   },
@@ -899,14 +632,14 @@ addGear({
   },
   // Infinite Context Crown
   "hat.29": (m, c) => {
-    spikes(m, { base: "#f5c842", tip: "#f5c842", n: 7, h: 0.1, r: 0.24, y: 0.16 });
+    spikes(m, { color: "#f5c842", n: 7, h: 0.1, r: 0.24, y: 0.16 });
     band(m, "#c9971f", 0.246, 0.014, 0.17);
     const inf = m.part([0, 0.2, 0.248]);
     ring(inf, lit("#5ff0ff"), 0.022, 0.006, [-0.022, 0, 0], false);
     ring(inf, lit("#5ff0ff"), 0.022, 0.006, [0.022, 0, 0], false);
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2 + Math.PI / 7;
-      const [x, z] = roundAt(m, a, 0.24);
+      const [x, z] = roundAt(a, 0.24);
       m.ball(0.018, "#5ff0ff", [x, 0.31, z], [1, 1, 1], 6);
     }
     c.tick((t) => inf.scale.setScalar(1 + Math.sin(t * 3) * 0.1));
@@ -914,23 +647,15 @@ addGear({
   // <<<<<<< HEAD band
   "hat.30": (m) => {
     ring(m, "#e0584f", 0.262, 0.03, [0, 0.1, 0]).scale.set(1.03, 1.03, 1.0);
-    sign(
-      m,
-      0.2,
-      0.06,
-      (g, w, h) => letters(g, "<<<<<<<", w / 2, h / 2, h * 1.1, "#fbf7ef"),
-      [0, 0.1, 0.285],
-      80,
-    );
+    sign(m, 0.2, 0.06, (g, w, h) => letters(g, "<<<<<<<", w / 2, h / 2, h * 1.1, "#fbf7ef"), [0, 0.1, 0.285]);
     const knot = m.part([0, 0.1, -0.27]);
     knot.ball(0.04, "#e0584f", [0, 0, 0]);
-    for (const s of [-1, 1])
-      knot.box([0.035, 0.16, 0.012], "#b8443f", [s * 0.03, -0.15, -0.02], 0.004).rotation.z = s * 0.2;
+    for (const s of [-1, 1]) knot.box([0.035, 0.16, 0.012], "#b8443f", [s * 0.03, -0.15, -0.02], 0.004);
   },
   // Mirage Crown
   "hat.31": (m, c) => {
-    // Clear the voxel character's taller hair, as with the other raid crowns.
-    const up = isVox(m) ? 0.1 : 0;
+    // Clear of the hair, as with the other raid crowns.
+    const up = 0.1;
     const violet = "#9b6fd6";
     const pale = "#d9c2f5";
     const dark = "#4a2a73";
@@ -940,7 +665,7 @@ addGear({
     band(m, gold, 0.25, 0.012, 0.22 + up);
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2;
-      const [x, z] = roundAt(m, a, 0.24);
+      const [x, z] = roundAt(a, 0.24);
       const h = i === 0 ? 0.21 : 0.13 + (i % 2) * 0.045;
       m.cyl(0.045, h, violet, [x, 0.215 + up, z], 0.006, 5);
       m.ball(0.018, gold, [x, 0.215 + up + h, z], [1, 1, 1], 6);
@@ -948,7 +673,7 @@ addGear({
     // The boss's lavender swirl wraps the band; its two eyes watch from the front.
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * Math.PI * 2;
-      const [x, z] = roundAt(m, a, 0.253);
+      const [x, z] = roundAt(a, 0.253);
       m.box([0.038, 0.018, 0.038], pale, [x, 0.178 + up + (i % 3) * 0.014, z], 0);
     }
     for (const x of [-0.085, 0.085]) {
@@ -981,10 +706,9 @@ addGear({
   "hat.32": {
     coversHair: true,
     build: (m) => {
-      // The blocky head's hair stands higher than the round head these builders are drawn for, so the crown
-      // is lifted clear of it.
-      const up = isVox(m) ? 0.1 : 0;
-      spikes(m, { base: "#f5c842", tip: "#f5c842", n: 5, h: 0.1, r: 0.24, y: 0.16 + up });
+      // The hair stands higher than the round head these builders are drawn for, so the crown is lifted clear of it.
+      const up = 0.1;
+      spikes(m, { color: "#f5c842", n: 5, h: 0.1, r: 0.24, y: 0.16 + up });
       band(m, "#c9971f", 0.246, 0.014, 0.158 + up);
       band(m, "#3fae5a", 0.262, 0.04, 0.178 + up);
       sign(
@@ -1003,7 +727,6 @@ addGear({
           g.stroke();
         },
         [0, 0.198 + up, 0.268],
-        80,
       );
     },
   },
@@ -1015,7 +738,7 @@ addGear({
     build: (m) => wizard(m, { cone: "#6a4bc4", dark: "#3b2a78", star: "#f5d14a", band: "#4d3596" }),
   },
   // Green-CI halo
-  "hat.101": (m, c) => halo(m, c, { ring: "#3ddc84", glowC: "#b6ffc6", tilt: 0.28 }),
+  "hat.101": (m, c) => halo(m, c, { ring: "#3ddc84", glowC: "#b6ffc6" }),
   // Release party hat
   "hat.102": {
     coversHair: true,
@@ -1034,8 +757,6 @@ addGear({
     lift: 0.11,
     build: (m) =>
       toque(m, (hat) => {
-        const noodle = hat.cyl(0.012, 0.0001, "#f0c45a", [0, 0, 0]);
-        noodle.visible = false;
         for (let i = 0; i < 8; i++)
           hat.ball(
             0.015,
@@ -1068,7 +789,7 @@ addGear({
   "hat.109": {
     coversHair: true,
     build: (m) => {
-      dome(m, "#d9574a", 0.34, 0.0, 0.46, 20);
+      dome(m, "#d9574a", 0.34, 0.0, 0.46);
       m.cyl(0.3, 0.03, "#b0443a", [0, 0.1, 0], 0.3, 20);
       for (const [x, y, z, r] of [
         [0, 0.33, 0, 0.05],
@@ -1097,7 +818,7 @@ addGear({
         const a = Math.PI / 4 + (i * Math.PI) / 2;
         m.ball(0.2, "#c25a1c", [Math.cos(a) * 0.14, 0.12, Math.sin(a) * 0.13], [1, 1.02, 1], 12);
       }
-      m.cyl(0.035, 0.1, "#5a8a2a", [0, 0.3, 0], 0.025, 6).rotation.z = 0.25;
+      m.cyl(0.035, 0.1, "#5a8a2a", [0, 0.3, 0], 0.025, 6);
       for (const x of [-0.1, 0.1]) m.box([0.07, 0.06, 0.03], lit("#ffd04a"), [x, 0.17, 0.3], 0.005);
       m.box([0.2, 0.045, 0.03], lit("#ffd04a"), [0, 0.07, 0.3], 0.005);
     },
@@ -1107,8 +828,8 @@ addGear({
   "hat.201": {
     coversHair: true,
     build: (m) => {
-      const up = isVox(m) ? 0.1 : 0;
-      spikes(m, { base: "#f5c842", tip: "#f5c842", n: 4, h: 0.1, r: 0.24, y: 0.16 + up });
+      const up = 0.1;
+      spikes(m, { color: "#f5c842", n: 4, h: 0.1, r: 0.24, y: 0.16 + up });
       band(m, "#c9971f", 0.246, 0.014, 0.158 + up);
       band(m, "#f5c842", 0.252, 0.05, 0.172 + up);
       for (const x of [-0.07, 0.07]) m.cyl(0.04, 0.08, "#2b2433", [x, 0.27 + up, 0.12], 0.004, 4);
@@ -1122,30 +843,20 @@ addGear({
     lift: 0.17,
     build: (m) => {
       m.cyl(0.27, 0.3, "#d8283a", [0, 0.02, 0], 0.11, 18);
-      if (isVox(m)) {
-        path(
-          m,
-          "#d8283a",
-          [
-            [0.0, 0.4, 0.2],
-            [-0.06, 0.46, 0.17],
-            [-0.13, 0.47, 0.15],
-            [-0.2, 0.42, 0.14],
-            [-0.25, 0.34, 0.13],
-          ],
-          0,
-          1.2,
-        );
-        m.ball(0.085, "#fbf7ef", [-0.27, 0.2, 0]);
-      } else {
-        const tip = m.part([0, 0.3, -0.01]);
-        tip.rotation.x = -0.95;
-        tip.cyl(0.11, 0.22, "#d8283a", [0, 0, 0], 0.06, 12);
-        const end = tip.part([0, 0.21, 0]);
-        end.rotation.x = -0.9;
-        end.cyl(0.06, 0.15, "#d8283a", [0, 0, 0], 0.012, 10);
-        end.ball(0.065, "#fbf7ef", [0, 0.17, 0]);
-      }
+      path(
+        m,
+        "#d8283a",
+        [
+          [0.0, 0.4, 0.2],
+          [-0.06, 0.46, 0.17],
+          [-0.13, 0.47, 0.15],
+          [-0.2, 0.42, 0.14],
+          [-0.25, 0.34, 0.13],
+        ],
+        0,
+        1.2,
+      );
+      m.ball(0.085, "#fbf7ef", [-0.27, 0.2, 0]);
       m.cyl(0.29, 0.1, "#fbf7ef", [0, -0.015, 0], 0.29, 18);
     },
   },
@@ -1153,7 +864,7 @@ addGear({
   "hat.241": {
     coversHair: true,
     build: (m) => {
-      band(m, "#5a3a1e", 0.265, 0.05, 0.03, 0.27);
+      band(m, "#5a3a1e", 0.27, 0.05, 0.03);
       for (const s of [-1, 1]) {
         const horn = m.part([s * 0.17, 0.08, -0.02]);
         horn.rotation.z = -s * 0.3;
@@ -1187,8 +898,8 @@ addGear({
         [0.0, 0.5, 0.08],
       ] as const)
         m.ball(0.03, "#3a1f2a", [x, y, z], [1, 0.5, 1], 6);
-      m.box([0.06, 0.26, 0.03], see("#ffffff", 0.45), [-0.03, 0.52, 0.0], 0.006).rotation.z = 0.2;
-      m.box([0.05, 0.22, 0.03], see("#ffffff", 0.35), [0.07, 0.6, 0.02], 0.006).rotation.z = -0.25;
+      m.box([0.06, 0.26, 0.03], see("#ffffff", 0.45), [-0.03, 0.52, 0.0], 0.006);
+      m.box([0.05, 0.22, 0.03], see("#ffffff", 0.35), [0.07, 0.6, 0.02], 0.006);
     },
   },
   // New Year's (`core/src/costumes.ts`, `nytar.ts`): a midnight-blue party cone with gold bands and streamers.
@@ -1200,9 +911,8 @@ addGear({
       party(m, { a: "#26356b", b: "#f4c95d", pom: "#fbf7ef" });
       for (const [i, color] of ["#ff5d73", "#5ee0ff", "#f4c95d"].entries()) {
         const a = (i / 3) * Math.PI * 2 + 0.6;
-        const [x, z] = roundAt(m, a, 0.06);
-        const r = m.box([0.02, 0.2, 0.012], color, [x, 0.46, z], 0.004);
-        r.rotation.set(Math.cos(a) * 0.7, 0, -Math.sin(a) * 0.7);
+        const [x, z] = roundAt(a, 0.06);
+        m.box([0.02, 0.2, 0.012], color, [x, 0.46, z], 0.004);
       }
     },
   },
@@ -1245,10 +955,10 @@ addGear({
   "hat.265": {
     coversHair: true,
     build: (m) => {
-      const up = isVox(m) ? 0.06 : 0;
+      const up = 0.06;
       dome(m, "#7b7f88", 0.29, 0.02 + up, 0.36);
       band(m, "#3f4249", 0.285, 0.05, 0.02 + up);
-      m.box([0.3, 0.025, 0.17], "#3f4249", [0, 0.05 + up, 0.26], 0.01).rotation.x = -0.1;
+      m.box([0.3, 0.025, 0.17], "#3f4249", [0, 0.05 + up, 0.26], 0.01);
       m.ball(0.02, "#5d616a", [0, 0.2 + up, 0]);
     },
   },
@@ -1257,7 +967,7 @@ addGear({
   "hat.266": {
     coversHair: true,
     build: (m, c) => {
-      const up = isVox(m) ? 0.08 : 0;
+      const up = 0.08;
       m.cyl(0.18, 0.03, "#cfd9ee", [0, 0.27 + up, 0], 0.13, 16);
       m.cyl(0.05, 0.2, "#f4efe4", [0, 0.3 + up, 0], 0.05, 10);
       const flame = m.ball(0.045, lit("#ffd45a"), [0, 0.56 + up, 0], [0.8, 1.5, 0.8], 8);
@@ -1281,7 +991,6 @@ addGear({
         0.05,
         (g, w, h) => letters(g, "429", w / 2, h / 2, h * 0.9, "#fbf7ef"),
         [0.2, 0.16, 0.122],
-        80,
       ).rotation.y = 0.9;
     },
   },
@@ -1293,8 +1002,7 @@ addGear({
     build: (m) => {
       dome(m, "#6b4a34", 0.285, 0.0, 0.5);
       m.cyl(0.285, 0.1, "#c9a27a", [0, 0.02, 0], 0.285, 20);
-      for (const s of [-1, 1])
-        m.box([0.07, 0.2, 0.13], "#6b4a34", [s * 0.275, -0.17, 0.0], 0.03).rotation.z = -s * 0.1;
+      for (const s of [-1, 1]) m.box([0.07, 0.2, 0.13], "#6b4a34", [s * 0.275, -0.17, 0.0], 0.03);
       m.box([0.07, 0.05, 0.012], "#c8102e", [0, 0.1, 0.287], 0.004);
       m.box([0.012, 0.07, 0.012], "#fbf7ef", [-0.012, 0.1, 0.29], 0.002);
       m.box([0.07, 0.012, 0.012], "#fbf7ef", [0, 0.1, 0.29], 0.002);
@@ -1305,17 +1013,10 @@ addGear({
   "hat.270": {
     coversHair: true,
     build: (m) => {
-      if (isVox(m)) {
-        // The blocky head is taller: a black box on the crown, a sheen on its flat top, a darker band round the base.
-        m.box([0.54, 0.2, 0.52], "#24222d", [0, 0.1, 0], 0.03);
-        m.box([0.48, 0.03, 0.46], "#2e2c3a", [0, 0.3, 0], 0.01);
-        band(m, "#15131c", 0.27, 0.05, 0.1);
-        return;
-      }
-      const body = m.cyl(0.285, 0.2, "#24222d", [0, -0.01, 0], 0.255, 22);
-      body.rotation.x = -0.05;
-      m.cyl(0.255, 0.02, "#2e2c3a", [0, 0.185, 0.005], 0.255, 22);
-      band(m, "#15131c", 0.287, 0.04, 0, 0.287);
+      // A black box on the crown, a sheen on its flat top, a darker band round the base.
+      m.box([0.54, 0.2, 0.52], "#24222d", [0, 0.1, 0], 0.03);
+      m.box([0.48, 0.03, 0.46], "#2e2c3a", [0, 0.3, 0], 0.01);
+      band(m, "#15131c", 0.27, 0.05, 0.1);
     },
   },
   // The ikat kepala: a red and a white band twisted round the forehead, knotted at the side, two tails hanging.
@@ -1323,11 +1024,11 @@ addGear({
   "hat.271": {
     coversHair: true,
     build: (m) => {
-      band(m, "#d8283a", 0.285, 0.05, 0.02, 0.285);
-      band(m, "#fbf7ef", 0.285, 0.05, 0.07, 0.285);
+      band(m, "#d8283a", 0.285, 0.05, 0.02);
+      band(m, "#fbf7ef", 0.285, 0.05, 0.07);
       m.ball(0.05, "#d8283a", [0.28, 0.07, -0.02]);
-      m.box([0.035, 0.17, 0.02], "#d8283a", [0.29, -0.1, -0.03], 0.005).rotation.z = 0.15;
-      m.box([0.035, 0.15, 0.02], "#fbf7ef", [0.3, -0.08, 0.01], 0.005).rotation.z = -0.1;
+      m.box([0.035, 0.17, 0.02], "#d8283a", [0.29, -0.1, -0.03], 0.005);
+      m.box([0.035, 0.15, 0.02], "#fbf7ef", [0.3, -0.08, 0.01], 0.005);
     },
   },
   // The Night Market case.
@@ -1337,7 +1038,7 @@ addGear({
     lift: 0.09,
     build: (m) => {
       // A wide woven cone, ringed with darker straw, and a cord down each cheek.
-      cone(m, "#e8cd7e", 0.4, 0.22, 0.14, [0, 0], 24, 0.02);
+      m.cyl(0.4, 0.22, "#e8cd7e", [0, 0.14, 0], 0.02, 24);
       m.cyl(0.4, 0.014, "#c29a46", [0, 0.14, 0], 0.4, 24);
       for (const [r, y] of [
         [0.31, 0.19],
@@ -1356,11 +1057,7 @@ addGear({
     band(m, "#d9d3c6", 0.266, 0.014, 0.05);
     m.ball(0.034, "#d9323a", [0, 0.066, 0.262], [1, 1, 0.25], 12);
     m.ball(0.032, "#fbf7ef", [0.255, 0.065, -0.09], [1, 1, 1], 8);
-    for (const [z, lean] of [
-      [-0.13, 0.25],
-      [-0.17, -0.1],
-    ] as const)
-      tilt(m, m.box([0.014, 0.16, 0.034], "#fbf7ef", [0.27, -0.09, z], 0.004), lean, 0, 0.12);
+    for (const z of [-0.13, -0.17]) m.box([0.014, 0.16, 0.034], "#fbf7ef", [0.27, -0.09, z], 0.004);
   },
   // Paper fan visor
   "hat.302": (m) => {
@@ -1479,14 +1176,10 @@ addGear({
       });
       band(m, "#d9323a", 0.262, 0.026, 0.07);
       m.ball(0.03, "#d9323a", [0.262, 0.08, -0.07], [1, 1, 1], 8);
-      for (const [z, lean] of [
-        [-0.1, 0.25],
-        [-0.14, -0.1],
-      ] as const)
-        tilt(m, m.box([0.014, 0.15, 0.03], "#d9323a", [0.27, -0.06, z], 0.004), lean, 0, 0.12);
+      for (const z of [-0.1, -0.14]) m.box([0.014, 0.15, 0.03], "#d9323a", [0.27, -0.06, z], 0.004);
     },
   },
-  // The Nusantara case (`core/src/case-nusantara.ts`). A blocky head is taller than the round one these
+  // The Nusantara case (`core/src/case-nusantara.ts`). The head is taller than the round one these
   // builders are drawn for, so these ride `up` higher.
   // Blangkon
   "hat.400": {
@@ -1494,7 +1187,7 @@ addGear({
     build: (m) => {
       // A folded batik headcloth: a brown dome with a lattice of cream and indigo diamonds, a tan band and the little
       // knot (the mondolan) at the back.
-      const up = isVox(m) ? 0.08 : 0;
+      const up = 0.08;
       const BROWN = "#6b4226";
       const INDIGO = "#243a73";
       const CREAM = "#f1e3c2";
@@ -1503,7 +1196,7 @@ addGear({
       band(m, "#8a5a2b", 0.272, 0.014, 0.055 + up);
       // Diamonds: two rings of studs, cream set between indigo, on the cloth.
       const stud = (a: number, y: number, c: string, r: number, k = 0.026) => {
-        const [x, z] = roundAt(m, a, isVox(m) ? r + 0.045 : r);
+        const [x, z] = roundAt(a, r + 0.045);
         m.box([k, k, k * 0.6], c, [x, y, z], 0.004).rotation.y = a;
       };
       for (const [y, r, n, k] of [
@@ -1522,10 +1215,9 @@ addGear({
     coversHair: true,
     build: (m) => {
       // Black velvet, flat-topped, worn straight and a touch forward: a short cylinder, a little wider at the top.
-      const up = isVox(m) ? 0.09 : 0;
-      const R = isVox(m) ? 0.285 : 0.222;
-      const o = m.cyl(R, 0.2, "#17151c", [0, 0.06 + up, 0.01], R + 0.016, 22);
-      if (!isVox(m)) o.rotation.x = 0.07;
+      const up = 0.09;
+      const R = 0.285;
+      m.cyl(R, 0.2, "#17151c", [0, 0.06 + up, 0.01], R + 0.016, 22);
       m.cyl(R + 0.004, 0.034, "#2a2832", [0, 0.09 + up, 0.01], R + 0.01, 22);
       m.cyl(R + 0.018, 0.012, "#25232c", [0, 0.248 + up, 0.012], R + 0.018, 22);
       m.box([0.06, 0.012, 0.012], "#3a3744", [0.09, 0.19 + up, R * 0.95], 0.003);
@@ -1536,14 +1228,13 @@ addGear({
     coversHair: true,
     build: (m) => {
       // An open-face half-shell in pale green, a smoked visor flipped up on the brow, stickers on the side.
-      const up = isVox(m) ? 0.07 : 0;
+      const up = 0.07;
       const SHELL = "#aee0a2";
       dome(m, SHELL, 0.29, 0.02 + up, 0.5);
       band(m, "#86c07c", 0.29, 0.045, up);
       m.box([0.07, 0.014, 0.4], "#8fcb85", [0, 0.31 + up, -0.02], 0.004);
       // The visor, up: a tinted pane on two little hinges.
-      const v = m.box([0.36, 0.13, 0.014], see("#2c4045", 0.72), [0, 0.2 + up, 0.27], 0.004);
-      if (!isVox(m)) v.rotation.x = -0.65;
+      m.box([0.36, 0.13, 0.014], see("#2c4045", 0.72), [0, 0.2 + up, 0.27], 0.004);
       for (const s of [-1, 1]) m.box([0.02, 0.03, 0.02], "#5d8f58", [s * 0.18, 0.19 + up, 0.275], 0.004);
       // The peak's edge on the brow.
       m.box([0.34, 0.02, 0.06], "#7ab870", [0, 0.08 + up, 0.275], 0.008);
@@ -1563,12 +1254,12 @@ addGear({
     build: (m, c) => {
       // A smoking volcano for a hat: a grey-brown cone, ridged, a red-hot rim round the crater and grey puffs that
       // rise and thin out.
-      const up = isVox(m) ? 0.09 : 0;
+      const up = 0.09;
       m.cyl(0.29, 0.3, "#6e6458", [0, 0.1 + up, 0], 0.11, 22);
       m.cyl(0.255, 0.05, "#5a5148", [0, 0.1 + up, 0], 0.286, 22);
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2 + 0.4;
-        const [x, z] = roundAt(m, a, 0.2);
+        const [x, z] = roundAt(a, 0.2);
         m.box([0.034, 0.18, 0.034], "#4a4239", [x, 0.14 + up, z], 0.01);
       }
       m.cyl(0.12, 0.03, "#e0422a", [0, 0.395 + up, 0], 0.11, 18);
@@ -1591,28 +1282,18 @@ addGear({
   },
 });
 
-/** One round lens: a ring and a see-through disc. */
-function roundLens(e: Model, frame: string, glass: string, r = 0.062, opacity = 0.5): void {
+/** One lens: a ring and a see-through pane, which it returns. */
+export function roundLens(e: Model, frame: string, glass: string, r: number, opacity: number): THREE.Mesh {
   ring(e, frame, r, 0.009, [0, 0, 0], false);
-  if (isVox(e)) {
-    squarePane(e, r * 0.95, see(glass, opacity), [0, 0, 0.002]);
-    return;
-  }
-  const disc = new THREE.Mesh(
-    cached(`disc${r}`, () => new THREE.CircleGeometry(r, 20)),
-    see(glass, opacity),
-  );
-  disc.position.z = 0.002;
-  e.add(disc);
+  return squarePane(e, r * 0.95, see(glass, opacity), [0, 0, 0.002]);
 }
 
 /** A bridge between the two lenses and arms back round the head. */
-function bridge(m: Model, color: string, y = EYE_Y, width = 0.2): void {
-  m.box([width * 0.35, 0.012, 0.012], color, [0, y, 0.246], 0.004);
-  for (const s of [-1, 1])
-    m.box([0.012, 0.012, 0.18], color, [s * 0.255, y + 0.005, 0.1], 0.004).rotation.y = s * -0.12;
+function bridge(m: Model, color: string): void {
+  m.box([0.07, 0.012, 0.012], color, [0, EYE_Y, 0.246], 0.004);
+  for (const s of [-1, 1]) m.box([0.012, 0.012, 0.18], color, [s * 0.255, EYE_Y + 0.005, 0.1], 0.004);
 }
-/** A flat painted plate facing front, `depth` thick: raised cubes on a blocky model, a plane on a smooth one. */
+/** A flat painted plate facing front, as raised cubes `depth` thick. */
 function flat(
   m: Model,
   w: number,
@@ -1621,12 +1302,10 @@ function flat(
   depth: number,
   draw: (g: CanvasRenderingContext2D, cw: number, ch: number) => void,
 ): THREE.Mesh {
-  if (!isVox(m)) return sign(m, w, h, draw, at);
-  const cell = 0.0125;
   return pixelPatch(m, {
-    cols: Math.round(w / cell),
-    rows: Math.round(h / cell),
-    cell,
+    cols: Math.round(w / CELL),
+    rows: Math.round(h / CELL),
+    cell: CELL,
     depth,
     draw,
     at,
@@ -1634,90 +1313,57 @@ function flat(
   });
 }
 /** A band round the head at eye height. */
-function strap(m: Model, color: string, y = EYE_Y, w = 0.03): void {
-  if (isVox(m)) {
-    // A square band round the block head: x is stretched 1.25 on the face frame, so it is 0.2 to each side.
-    const g = cached(`vstrap${w}`, () => {
-      const parts = [
-        new THREE.BoxGeometry(0.44, w, 0.03).translate(0, 0, 0.21),
-        new THREE.BoxGeometry(0.44, w, 0.03).translate(0, 0, -0.32),
-        new THREE.BoxGeometry(0.03, w, 0.5).translate(-0.215, 0, -0.055),
-        new THREE.BoxGeometry(0.03, w, 0.5).translate(0.215, 0, -0.055),
-      ].map((b) => b.toNonIndexed());
-      const out = mergeGeometries(parts)!;
-      for (const b of parts) b.dispose();
-      return out;
-    });
-    place(m, g, color, [0, y - w / 2, 0]);
-    return;
-  }
-  const r = m.cyl(0.262, w, color, [0, y - w / 2, 0], 0.262, 24);
-  r.scale.set(1.0, 1, 0.97);
-  (r.material as THREE.Material).side = THREE.DoubleSide;
+export function strap(m: Model, color: string, y: number, w: number): void {
+  // A square band round the block head: x is stretched 1.25 on the face frame, so it is 0.2 to each side.
+  const g = cached(`vstrap${w}`, () =>
+    boxes([
+      [0, 0, 0.21, 0.44, w, 0.03],
+      [0, 0, -0.32, 0.44, w, 0.03],
+      [-0.215, 0, -0.055, 0.03, w, 0.5],
+      [0.215, 0, -0.055, 0.03, w, 0.5],
+    ]),
+  );
+  place(m, g, color, [0, y - w / 2, 0]);
 }
-/** A flat panel across both eyes, bent round the face. */
+/** A flat panel across both eyes. */
 function visor(
   m: Model,
-  p: { color: string | THREE.Material; w: number; h: number; y?: number; depth?: number },
-): THREE.Mesh {
-  if (isVox(m)) {
-    // A flat panel across the face with a short return at each temple.
-    const t = 0.03 + (p.depth ?? 0) * 0.5;
-    const wrap = p.w >= 0.38;
-    const g = cached(`vvisor${p.w},${p.h},${t}`, () => {
-      const parts = [
-        new THREE.BoxGeometry(wrap ? 0.45 : Math.min(p.w, 0.4), p.h, t).translate(0, 0, 0.2 + t / 2),
-      ];
-      if (wrap)
-        for (const s of [-1, 1])
-          parts.push(
-            new THREE.BoxGeometry(t, p.h, 0.24).translate(s * (0.2 + t / 2 + 0.005), 0, 0.2 + t - 0.12),
-          );
-      const ng = parts.map((b) => b.toNonIndexed());
-      const out = mergeGeometries(ng)!;
-      for (const b of ng) b.dispose();
-      return out;
-    });
-    const o = place(m, g, p.color, [0, p.y ?? EYE_Y, 0]);
-    if (typeof p.color !== "string") (o.material as THREE.Material).side = THREE.DoubleSide;
-    return o;
-  }
-  // The slice is `p.w` wide, centred on the back of the cylinder and turned to the face below.
-  const geom = cached(
-    `visor${p.w},${p.h}`,
-    () => new THREE.CylinderGeometry(0.262, 0.262, p.h, 16, 1, true, Math.PI - p.w / 0.262 / 2, p.w / 0.262),
-  );
-  const o = new THREE.Mesh(geom, typeof p.color === "string" ? toon(p.color) : p.color);
-  (o.material as THREE.Material).side = THREE.DoubleSide;
-  o.position.set(0, p.y ?? EYE_Y, 0);
-  o.rotation.y = Math.PI; // The cylinder's seam is at +z; turn its slice to the face.
-  o.scale.set(1.02, 1, 0.99 + (p.depth ?? 0));
-  o.castShadow = true;
-  m.add(o);
-  return o;
+  p: { color: string | THREE.Material; w: number; h: number; y: number; depth: number },
+): void {
+  // A flat panel across the face with a short return at each temple.
+  const t = 0.03 + p.depth * 0.5;
+  const wrap = p.w >= 0.38;
+  const g = cached(`vvisor${p.w},${p.h},${t}`, () => {
+    const list: Cube[] = [[0, 0, 0.2 + t / 2, wrap ? 0.45 : Math.min(p.w, 0.4), p.h, t]];
+    if (wrap)
+      for (const s of [-1, 1]) list.push([s * (0.2 + t / 2 + 0.005), 0, 0.2 + t - 0.12, t, p.h, 0.24]);
+    return boxes(list);
+  });
+  const o = place(m, g, p.color, [0, p.y, 0]);
+  if (typeof p.color !== "string") (o.material as THREE.Material).side = THREE.DoubleSide;
 }
 
-const gradientLens = (stops: [number, string][], w = 256, h = 64): THREE.Material => {
+const gradientLens = (stops: [number, string][]): THREE.Material => {
   const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
+  c.width = 256;
+  c.height = 64;
   const g = c.getContext("2d")!;
-  const grd = g.createLinearGradient(0, 0, w, 0);
+  const grd = g.createLinearGradient(0, 0, c.width, 0);
   for (const [t, col] of stops) grd.addColorStop(t, col);
   g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
+  g.fillRect(0, 0, c.width, c.height);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.ClampToEdgeWrapping;
   return new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.92 });
 };
 
-function shades(m: Model, frame: string, lens: string, glint = true): void {
+function shades(m: Model, frame: string, lens: string): void {
   for (const s of [-1, 1] as const) {
     const e = eyeAt(m, s);
     e.box([0.135, 0.085, 0.02], frame, [0, -0.043, 0.005], 0.014);
     e.box([0.115, 0.065, 0.02], lens, [0, -0.033, 0.012], 0.01);
-    if (glint) e.box([0.03, 0.008, 0.01], "#ffffff", [-0.03 * s, 0.0, 0.025], 0.003).rotation.z = 0.5;
+    e.box([0.03, 0.008, 0.01], "#ffffff", [-0.03 * s, 0.0, 0.025], 0.003);
   }
   m.box([0.05, 0.016, 0.02], frame, [0, EYE_Y, 0.245], 0.006);
   bridge(m, frame);
@@ -1726,12 +1372,7 @@ function shades(m: Model, frame: string, lens: string, glint = true): void {
 function monocle(m: Model, frame: string, chain: string, tag = false): void {
   const e = eyeAt(m, 1);
   ring(e, frame, 0.058, 0.008, [0, 0, 0.002], false);
-  if (isVox(e)) squarePane(e, 0.054, see("#cde9f6", 0.35), [0, 0, 0.004]);
-  else {
-    const d = new THREE.Mesh(new THREE.CircleGeometry(0.056, 20), see("#cde9f6", 0.35));
-    d.position.z = 0.004;
-    e.add(d);
-  }
+  squarePane(e, 0.054, see("#cde9f6", 0.35), [0, 0, 0.004]);
   for (let i = 0; i < 5; i++)
     e.ball(0.008, chain, [0.02 - i * 0.005, -0.075 - i * 0.05, -0.005 - i * 0.01], [1, 1, 1], 5);
   if (tag)
@@ -1745,7 +1386,6 @@ function monocle(m: Model, frame: string, chain: string, tag = false): void {
         letters(g, "$$$", w / 2, h / 2, h * 0.8, "#e0584f");
       },
       [-0.01, -0.34, -0.03],
-      70,
     );
   else e.box([0.07, 0.035, 0.012], "#cde9f6", [0.0, -0.31, -0.03], 0.004);
 }
@@ -1808,19 +1448,14 @@ addGear({
   // Hygge moustache
   "glasses.6": (m, c) => {
     // A handlebar under the nose, over the top of the mouth: a bar wider than the mouth, its wings drooping
-    // to curled tips that climb the cheeks. A voxel head's front is flat; a round one's falls away to the sides.
-    const vox = isVox(m);
-    const bar = mid(m, -0.13, vox ? 0.25 : 0.236);
+    // to curled tips that climb the cheeks.
+    const bar = mid(m, -0.13, 0.25);
     const dark = tint(c.hair, -0.18);
-    const back = (x: number) => (vox ? 0 : -2.4 * x * x);
     bar.box([0.17, 0.036, 0.05], c.hair, [0, 0, 0], 0.006);
     for (const s of [-1, 1]) {
-      const wing = 0.1225;
-      const out = 0.1825;
-      const tip = 0.2;
-      bar.box([0.075, 0.034, 0.045], c.hair, [s * wing, -0.012, back(wing)], 0.006);
-      bar.box([0.045, 0.034, 0.04], dark, [s * out, -0.02, back(out) - 0.004], 0.006);
-      bar.box([0.032, 0.07, 0.036], dark, [s * tip, -0.012, back(tip) - 0.008], 0.006);
+      bar.box([0.075, 0.034, 0.045], c.hair, [s * 0.1225, -0.012, 0], 0.006);
+      bar.box([0.045, 0.034, 0.04], dark, [s * 0.1825, -0.02, -0.004], 0.006);
+      bar.box([0.032, 0.07, 0.036], dark, [s * 0.2, -0.012, -0.008], 0.006);
     }
   },
   // Eyepatch
@@ -1828,25 +1463,14 @@ addGear({
     const e = eyeAt(m, -1);
     e.ball(0.07, "#1c1a24", [0, -0.003, 0.0], [1, 0.9, 0.4], 14);
     // The strap runs up from the patch across the forehead and round the back.
-    if (isVox(m)) {
-      strap(m, "#1c1a24", EYE_Y + 0.045, 0.024);
-      return;
-    }
-    const headband = band(m, "#1c1a24", 0.262, 0.022, 0.0);
-    headband.rotation.z = 0.36;
-    headband.scale.set(1, 1, 0.97);
+    strap(m, "#1c1a24", EYE_Y + 0.045, 0.024);
   },
   // Harbour swim goggles
   "glasses.8": (m) => {
     for (const s of [-1, 1] as const) {
       const e = eyeAt(m, s);
       ring(e, "#1c1a24", 0.066, 0.014, [0, 0, 0.004], false);
-      if (isVox(e)) squarePane(e, 0.058, see("#2fb5c9", 0.75), [0, 0, 0.008]);
-      else {
-        const d = new THREE.Mesh(new THREE.CircleGeometry(0.06, 20), see("#2fb5c9", 0.75));
-        d.position.z = 0.008;
-        e.add(d);
-      }
+      squarePane(e, 0.058, see("#2fb5c9", 0.75), [0, 0, 0.008]);
     }
     m.box([0.05, 0.014, 0.02], "#1c1a24", [0, EYE_Y, 0.246], 0.005);
     strap(m, "#1c1a24", EYE_Y + 0.02, 0.026);
@@ -1858,40 +1482,18 @@ addGear({
   // Prompt bandit bandana
   "glasses.11": (m) => {
     // Over the nose and mouth, tied at the back.
-    if (isVox(m)) {
-      m.box([0.42, 0.11, 0.03], "#c23a3a", [0, -0.19, 0.205]);
-      for (const s of [-1, 1]) m.box([0.03, 0.11, 0.3], "#c23a3a", [s * 0.215, -0.19, 0.05]);
-      m.box([0.42, 0.035, 0.03], "#a82a2a", [0, -0.092, 0.205]);
-      for (const [x, y] of [
-        [-0.09, -0.15],
-        [0.03, -0.19],
-        [0.12, -0.14],
-        [-0.14, -0.2],
-      ] as const)
-        m.box([0.025, 0.025, 0.01], "#fbf7ef", [x, y, 0.222]);
-      m.box([0.04, 0.04, 0.04], "#c23a3a", [0.22, -0.13, -0.1]);
-      m.box([0.03, 0.1, 0.03], "#a82a2a", [0.22, -0.26, -0.1]);
-      return;
-    }
-    const b = new THREE.Mesh(
-      cached("bandana", () => new THREE.CylinderGeometry(0.262, 0.232, 0.13, 20, 1, true, -1.25, 2.5)),
-      toon("#c23a3a"),
-    );
-    (b.material as THREE.Material).side = THREE.DoubleSide;
-    b.position.y = -0.13;
-    b.scale.set(1.0, 1, 0.99);
-    b.castShadow = true;
-    m.add(b);
-    for (const [x, y, z] of [
-      [-0.07, -0.11, 0.222],
-      [0.05, -0.15, 0.22],
-      [0.11, -0.1, 0.2],
-      [-0.12, -0.15, 0.19],
-      [0.0, -0.09, 0.232],
+    m.box([0.42, 0.11, 0.03], "#c23a3a", [0, -0.19, 0.205]);
+    for (const s of [-1, 1]) m.box([0.03, 0.11, 0.3], "#c23a3a", [s * 0.215, -0.19, 0.05]);
+    m.box([0.42, 0.035, 0.03], "#a82a2a", [0, -0.092, 0.205]);
+    for (const [x, y] of [
+      [-0.09, -0.15],
+      [0.03, -0.19],
+      [0.12, -0.14],
+      [-0.14, -0.2],
     ] as const)
-      m.ball(0.011, "#fbf7ef", [x, y, z], [1, 1, 0.4], 6);
-    m.ball(0.04, "#c23a3a", [0.19, -0.13, -0.1], [1, 1, 1], 8);
-    m.box([0.04, 0.12, 0.012], "#a82a2a", [0.19, -0.25, -0.11], 0.004).rotation.z = 0.2;
+      m.box([0.025, 0.025, 0.01], "#fbf7ef", [x, y, 0.222]);
+    m.box([0.04, 0.04, 0.04], "#c23a3a", [0.22, -0.13, -0.1]);
+    m.box([0.03, 0.1, 0.03], "#a82a2a", [0.22, -0.26, -0.1]);
   },
   // CopenHill ski goggles
   "glasses.12": (m) => {
@@ -1923,7 +1525,6 @@ addGear({
         [Math.sin(a) * 0.272, EYE_Y - 0.013, Math.cos(a) * 0.262],
         0.004,
       );
-      led.rotation.y = a;
       leds.push(led);
     }
     strap(m, "#2e2e3a", EYE_Y + 0.02, 0.05);
@@ -1968,7 +1569,7 @@ addGear({
   "glasses.17": (m) => {
     visor(m, { color: "#1c1a24", w: 0.4, h: 0.12, y: EYE_Y, depth: 0.05 });
     visor(m, { color: see("#8fe3ff", 0.18, true), w: 0.36, h: 0.09, y: EYE_Y, depth: 0.075 });
-    m.box([0.14, 0.012, 0.01], "#ffffff", [-0.08, EYE_Y + 0.04, 0.3], 0.003).rotation.z = 0.2;
+    m.box([0.14, 0.012, 0.01], "#ffffff", [-0.08, EYE_Y + 0.04, 0.3], 0.003);
     strap(m, "#2e2e3a", EYE_Y + 0.02, 0.05);
   },
   // Bot mask
@@ -2022,7 +1623,6 @@ addGear({
     visor(m, { color: "#3b2a8f", w: 0.44, h: 0.014, y: EYE_Y + 0.052, depth: 0.05 });
     visor(m, { color: "#3b2a8f", w: 0.44, h: 0.014, y: EYE_Y - 0.052, depth: 0.05 });
     const glint = m.box([0.026, 0.07, 0.01], lit("#ffffff"), [0, EYE_Y - 0.004, 0.31], 0.003);
-    glint.rotation.z = 0.5;
     c.tick((t) => {
       const k = (t * 0.45) % 1.6;
       glint.position.x = -0.18 + k * 0.36;
@@ -2080,7 +1680,7 @@ addGear({
   "glasses.100": (m) => {
     visor(m, { color: "#3a3546", w: 0.42, h: 0.13, y: EYE_Y, depth: 0.05 });
     visor(m, { color: "#5b3fbf", w: 0.4, h: 0.012, y: EYE_Y + 0.05, depth: 0.052 });
-    m.box([0.1, 0.012, 0.01], lit("#8fe3ff"), [-0.1, EYE_Y + 0.02, 0.305], 0.003).rotation.z = 0.2;
+    m.box([0.1, 0.012, 0.01], lit("#8fe3ff"), [-0.1, EYE_Y + 0.02, 0.305], 0.003);
     strap(m, "#2b2433", EYE_Y + 0.02, 0.06);
   },
   // Pricing-page monocle
@@ -2098,7 +1698,6 @@ addGear({
         0.05,
         (g, w, h) => letters(g, i ? "+" : "-", w / 2, h / 2, h * 1.1, "#fbf7ef"),
         [0, -0.031, 0.026],
-        60,
       );
     });
     bridge(m, "#fbf7ef");
@@ -2123,7 +1722,6 @@ addGear({
       for (const o of [beam, trail]) {
         o.position.x = Math.sin(a) * 0.272;
         o.position.z = Math.cos(a) * 0.262;
-        o.rotation.y = a;
       }
     });
   },
@@ -2133,7 +1731,7 @@ addGear({
     visor(m, { color: "#1b1826", w: 0.36, h: 0.11, y: EYE_Y, depth: 0.04 });
     strap(m, "#1b1826", EYE_Y + 0.02, 0.06);
     // A 24 by 6 dot screen, a grin and a wink taking turns.
-    const z = isVox(m) ? 0.256 : 0.277;
+    const z = 0.256;
     const dots = (eye: boolean) => (g: CanvasRenderingContext2D, w: number) => {
       const cell = w / 24;
       const dot = (x: number, y: number, col: string) => {
@@ -2147,7 +1745,7 @@ addGear({
       dot(16, 3, "#ff4fd8");
     };
     const frames = [true, false].map((e) => {
-      const s = sign(m, 0.3, 0.075, dots(e), [0, EYE_Y, z], 80, true);
+      const s = sign(m, 0.3, 0.075, dots(e), [0, EYE_Y, z], true);
       s.visible = e;
       return s;
     });
@@ -2185,7 +1783,7 @@ addGear({
         const k = (i - 1) * s * -1;
         lenses.push(e.box([0.04, 0.076, 0.016], see(col, 0.88, true), [k * 0.046, -0.043, 0.012], 0.004));
       });
-      tilt(e, e.box([0.012, 0.07, 0.01], "#ffffff", [-0.02 * s, -0.045, 0.024], 0.002), 0, 0, 0.5);
+      e.box([0.012, 0.07, 0.01], "#ffffff", [-0.02 * s, -0.045, 0.024], 0.002);
     }
     m.box([0.05, 0.014, 0.02], "#1b1826", [0, EYE_Y, 0.245], 0.006);
     bridge(m, "#1b1826");
@@ -2222,7 +1820,7 @@ addGear({
       const e = eyeAt(m, s);
       const d = e.part([0, 0, 0.004]);
       d.rotation.x = Math.PI / 2;
-      dome(d, "#6a4423", 0.086, 0, 0.5, 12);
+      dome(d, "#6a4423", 0.086);
       ring(e, "#f1e3c2", 0.082, 0.011, [0, 0, 0.006], false);
       e.box([0.1, 0.015, 0.012], "#15110d", [0, -0.008, 0.09], 0.003);
       // Fibres.
@@ -2268,7 +1866,6 @@ addGear({
           g.fill();
         },
         [0, -0.012, 0.012],
-        120,
       );
     }
     m.box([0.05, 0.014, 0.02], "#0e0c10", [0, EYE_Y, 0.246], 0.005);
