@@ -79,6 +79,9 @@ function projectedTo(p: THREE.Vector3, r: DOMRect): [number, number] {
   return [((p.x + 1) / 2) * r.width + r.left, ((1 - p.y) / 2) * r.height + r.top];
 }
 
+/** The piece being placed, as the game last asked for it (`viewHooks.ghost`). */
+type GhostShown = { item: string; tile: Tile | null; fits: boolean; rot: Rot };
+
 let mapIds = 0;
 const mapKeys = new WeakMap<object, number>();
 const mapKey = (m: object): number => {
@@ -155,6 +158,7 @@ export class Renderer3D implements Renderer {
   private detail: 0 | 1 | null = null;
   private shops: InstalledShops | null = null;
   private readonly placer = new Placer();
+  private ghostShown: GhostShown | null = null;
   private last = 0;
   private settings: GraphicsSettings | null = null;
   private labelsAll = false;
@@ -360,6 +364,9 @@ export class Renderer3D implements Renderer {
     const old = this.stage;
     this.entities.group.removeFromParent();
     this.drops.group.removeFromParent();
+    // The shooter's own things and the ghost of a piece being placed go on in the next stage too.
+    this.eyes.unmount();
+    this.placer.cancel();
     if (roomChanged) this.entities.clear();
     this.drops.clear();
     let next: RoomStage;
@@ -384,7 +391,6 @@ export class Renderer3D implements Renderer {
     }
     next.scene.add(this.entities.group, this.drops.group);
     if (world.room === "town") this.eyes.mount(next.scene);
-    else this.eyes.unmount();
     this.stage = next;
     this.key = key;
     this.room = world.room;
@@ -400,13 +406,12 @@ export class Renderer3D implements Renderer {
     if (roomChanged) {
       this.shops?.panel.close();
       this.shops?.panel.tip(null);
-      this.placer.cancel();
 
       const calm = this.settings?.reduceMotion ?? false;
       this.overlay.snapFade(calm ? 0 : 1);
       if (calm || this.drawn.has(next)) this.overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
       else this.hold(next, now);
-    }
+    } else this.showGhost(this.ghostShown);
     this.stats.builds++;
     this.stats.lastBuildMs = performance.now() - t0;
     if (roomChanged) {
@@ -421,12 +426,12 @@ export class Renderer3D implements Renderer {
 
   /** Disposes the kept town, unless it is the stage on screen, and forgets it. */
   private forgetTown(): void {
+    if (this.warming?.stage === this.town?.stage) this.warming = null;
     if (this.town && this.town.stage !== this.stage) this.town.stage.dispose();
     this.town = null;
   }
 
   /** Builds the town for `key` in place of the one kept. */
-    if (this.warming?.stage === this.town?.stage) this.warming = null;
   private newTown(key: string): RoomStage {
     const stage = new RoomStage(buildRoom("town", { ...this.ctx(), map: mapOf("town") }), this.hooks);
     this.forgetTown();
@@ -484,12 +489,12 @@ export class Renderer3D implements Renderer {
   }
 
   private dropAhead(): void {
+    if (this.warming?.stage === this.ahead?.stage) this.warming = null;
     this.ahead?.stage.dispose();
     this.ahead = null;
   }
 
   /**
-    if (this.warming?.stage === this.ahead?.stage) this.warming = null;
    * In a quiet moment after arriving, builds the room one door away that is worth it (the town, the Tavern) and
    * starts its shaders compiling in parallel with the page, so taking the door doesn't build and compile on the
    * frame it opens. One step a frame, once per room.
@@ -845,14 +850,14 @@ export class Renderer3D implements Renderer {
       this.detail = detail;
       if (changed) {
         this.forgetTown();
+        this.dropAhead();
+        dropWarmedShops();
+        this.warmed = "";
         this.key = "";
       }
     }
     this.stage?.applySettings(s);
     this.town?.stage.applySettings(s);
-        this.dropAhead();
-        dropWarmedShops();
-        this.warmed = "";
   }
 
   // MARK: Shops
@@ -935,7 +940,8 @@ export class Renderer3D implements Renderer {
   }
 
   /** The furniture ghost (`game/furniture.ts` decides, this shows): the piece over its tile, green where it fits. */
-  private showGhost(g: { item: string; tile: Tile | null; fits: boolean; rot: Rot } | null): void {
+  private showGhost(g: GhostShown | null): void {
+    this.ghostShown = g;
     const stage = this.stage;
     if (!g || !stage) return void this.placer.cancel();
     if (this.placer.itemId !== g.item && !this.placer.begin(g.item, stage.scene)) return;
