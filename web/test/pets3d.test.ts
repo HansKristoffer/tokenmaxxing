@@ -86,3 +86,17 @@ test("a pet a few pixels tall, or past the crowd size, is drawn as a few meshes"
     view.pxPerUnit = near;
   }
 });
+
+test("a pet past the crowd size sits all the way down before it is drawn frozen", () => {
+  const pet = petFrom2D("koi");
+  new THREE.Scene().add(pet.root);
+  pet.root.userData.lod = 1;
+  // It sits just before it would freeze standing, on a screen too fast for the rest to cover the way down.
+  view.sees = () => true;
+  for (let i = 0; i < 400; i++) {
+    pet.pose = i < 20 ? "stand" : "sit";
+    pet.update(i / 144);
+  }
+  expect(partsOf(pet).body.position.y).toBeCloseTo(-0.07, 2);
+  pet.dispose();
+});

@@ -281,7 +281,11 @@ export class Pet3D {
       return;
     }
     this.posed(t);
-    this.freezer.settle(key);
+    // The frozen copy is kept for the pose: never one of a pet still on its way into it.
+    const down =
+      Math.abs(this.sit - (this.pose === "sit" ? 1 : 0)) +
+      Math.abs(this.sleep - (this.pose === "sleep" ? 1 : 0));
+    this.freezer.settle(down < 0.02 ? key : null);
   }
 
   dispose(): void {
