@@ -211,7 +211,12 @@ async function owned() {
   check(true, "the passenger takes the wheel");
 
   // The driver's tab shuts with somebody beside them.
-  await beside(rider, priors.id, "Ride with");
+  const lift = await beside(rider, priors.id, "Ride with");
+  check(
+    lift.some((p) => p.includes("Ride with")),
+    "and offers the other a ride",
+    JSON.stringify(lift),
+  );
   await rider.keyboard.press("f");
   await until(rider, "passenger");
   await driver.keyboard.down("w");
@@ -456,6 +461,13 @@ try {
   failed++;
   console.log("FAIL", e.stack);
   await shot(driver, "failed").catch(() => {});
+  await shot(rider, "failed-rider").catch(() => {});
+  const { x, y } = await rider.evaluate(() => window.__tm.self());
+  const says = await rider.evaluate(() => window.__tm.hud.get().dialog);
+  console.log(
+    "     the rider:",
+    JSON.stringify({ x, y, mode: await mode(rider), says, offers: await prompts(rider) }),
+  );
 }
 for (const [who, page] of [
   ["driver", driver],
