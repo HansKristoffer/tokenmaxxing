@@ -143,7 +143,7 @@ describe("the shooter", () => {
     await g.conn.leave();
   });
 
-  test("the scoreboard has today with all they ever did, and nothing of who is deleted", async () => {
+  test("the scoreboard has today and all they ever did, and nothing of who is deleted", async () => {
     const a = await gunner("fs");
     const b = await gunner("fv");
     await a.conn.enter([], {});
