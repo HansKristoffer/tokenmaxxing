@@ -156,7 +156,7 @@ interface HudState {
   /** The town is seen from behind me (`game/follow.ts`). */
   followView: boolean;
   /** The mouse in the follow view (`game/mouse.ts`): caught (a dot in the middle), or the line asking for it. */
-  mouseLook: "caught" | "click" | "hold" | null;
+  mouseLook: "caught" | "freed" | null;
   /** The thing in town I stand at whose ways have keys (an instrument), and the last line it said (`game/things.ts`). */
   thingKeys: string | null;
   thingLine: { text: string; at: number } | null;

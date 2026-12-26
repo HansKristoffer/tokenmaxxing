@@ -59,6 +59,8 @@ try {
 
   // A curve: walking on while the mouse turns.
   const a = await me();
+  const yaw = () => page.evaluate(() => window.__tm.viewHooks.freeYaw());
+  const faced = await yaw();
   await hold(["w"], 200, async () => {
     for (let i = 0; i < 12; i++) {
       await mouse(26);
@@ -69,6 +71,7 @@ try {
   const off = [b.x - Math.round(b.x), b.y - Math.round(b.y)].map(Math.abs);
   check(b.free && Math.hypot(b.x - a.x, b.y - a.y) > 1.5, "walks", JSON.stringify([a, b]));
   check(Math.max(...off) > 0.03, "between the tiles");
+  check(Math.abs((await yaw()) - faced) > 0.3, "and the mouse turned the view", `${faced} to ${await yaw()}`);
   await page.waitForTimeout(400);
   await shot("1b-turned");
   const known = await page.evaluate(() => [window.__tm.self().x, window.__tm.self().y]);

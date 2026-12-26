@@ -902,8 +902,10 @@ export function startFps(host: HTMLElement): void {
     },
   });
   document.addEventListener("pointerlockchange", () => {
+    // In the town the mouse is the view's from behind, which also gives back a yes that comes too late (`game/mouse.ts`).
+    if (fps.get().mode === "off") return;
     if (document.pointerLockElement === host) {
-      // A yes can come late: to a loose mouse, or to somebody typing or back in the town, who needs theirs.
+      // A yes can come late: to a loose mouse, or to somebody typing, who needs theirs.
       if (fps.get().mode !== "play" || fps.get().chatting) return document.exitPointerLock();
       hasCaught = true;
       dropMouse();

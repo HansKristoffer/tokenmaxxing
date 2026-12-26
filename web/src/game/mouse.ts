@@ -1,7 +1,9 @@
 /**
  * The mouse as a way of looking: catching it (pointer lock, shared with the shooter), and who holds it in the follow
- * view. There it turns the camera all the time, as in such games, unless something that needs a pointer is open; where
- * a window refuses, holding the right button looks round instead.
+ * view. There it turns the camera all the time, as in such games, unless something that needs a pointer is open. A
+ * browser gives it away only for a click or a key, so the first step taken catches it; until then, and in a window that
+ * never gives it, the free pointer turns the camera as it moves over the picture. Escape sets it free for the HUD, and
+ * walking on takes it back.
  */
 import { fps } from "../fps/store.ts";
 import { storage } from "../storage.ts";
@@ -53,17 +55,25 @@ export interface Hold {
   wanted: boolean;
   /** This window said no to a click or a key. */
   refused: boolean;
+  /** The player let go of it, for a pointer to click with: it turns nothing until they walk on. */
+  freed: boolean;
 }
 
 export type HoldEvent =
   | { is: "allowed"; allowed: boolean }
-  /** A click on the picture, or the key or button that switches the view. */
+  /** A click on the picture, a walking key, or the key or button that switches the view. */
   | { is: "gesture" }
-  /** The browser's word on who has it. */
-  | { is: "lock"; caught: boolean }
+  /** The browser's word on who has it. `left`: it was lost with the window, not let go of. */
+  | { is: "lock"; caught: boolean; left?: boolean }
   | { is: "refused" };
 
-export const NOBODY: Hold = { allowed: false, caught: false, wanted: false, refused: false };
+export const NOBODY: Hold = {
+  allowed: false,
+  caught: false,
+  wanted: false,
+  refused: false,
+  freed: false,
+};
 
 /** What becomes of the mouse, and whether to ask for it or give it back. */
 export function holdNext(h: Hold, e: HoldEvent): [Hold, "catch" | "drop" | null] {
@@ -76,20 +86,20 @@ export function holdNext(h: Hold, e: HoldEvent): [Hold, "catch" | "drop" | null]
     }
     case "gesture":
       // Never without the player doing something, and never where it has no business.
-      return h.allowed && !h.caught ? [{ ...h, wanted: true }, "catch"] : [h, null];
+      return h.allowed && !h.caught ? [{ ...h, wanted: true, freed: false }, "catch"] : [h, null];
     case "lock": {
       if (e.caught) return [{ ...h, caught: true, refused: false }, h.allowed ? null : "drop"];
-      // Lost while it was allowed: Escape, or the window left. It stays free until a click.
-      return [{ ...h, caught: false, wanted: h.wanted && !h.allowed }, null];
+      // Lost while it was allowed: Escape. It stays free until they walk on or click.
+      const isFreed = h.allowed && !e.left;
+      return [{ ...h, caught: false, wanted: h.wanted && !isFreed, freed: isFreed }, null];
     }
     case "refused":
       return [{ ...h, refused: true }, null];
   }
 }
 
-/** The line to show while the mouse is free and could be looking. */
-export const lineOf = (h: Hold): "click" | "hold" | null =>
-  !h.allowed || h.caught ? null : h.refused ? "hold" : "click";
+/** Whether the free pointer turns the camera as it moves: it could be caught, and nobody has asked for it back. */
+export const isLoose = (h: Hold): boolean => h.allowed && !h.caught && !h.freed;
 
 // MARK: Settings
 
@@ -128,24 +138,45 @@ let hooks: LookHooks | null = null;
 /** Set while a click is made at the middle of the picture: it is for what is there, and walks nowhere. */
 export const aimed = { on: false };
 let hoveredAt = 0;
+/** When it was last let go of. For a moment after an Escape a browser says no to everybody. */
+let freedAt = Number.NEGATIVE_INFINITY;
+const AGAIN_MS = 1400;
+/** Where the free pointer is, while it is over the picture; and when `lookFrame` last ran. */
+let loose: { x: number } | null = null;
+let framedAt = 0;
+/** In a window that never gives the mouse away, a pointer this near the side of it (CSS pixels) goes on turning, so fast. */
+const EDGE = 28;
+const EDGE_SPEED = 900;
 
 function on(e: HoldEvent): void {
   const [next, ask] = holdNext(held, e);
   held = next;
   if (ask === "drop" && document.pointerLockElement === stage) document.exitPointerLock();
   if (ask === "catch" && stage) {
-    const byHand = e.is === "gesture";
-    // A refusal without a click or a key is only the browser's rule: the line asks for one.
-    void catchMouse(stage).then((got) => !got && byHand && on({ is: "refused" }));
+    // A refusal without a click or a key is only the browser's rule: the next step taken asks again.
+    if (e.is === "gesture") void catchMouse(stage).then((got) => got || saidNo());
+    else void catchMouse(stage);
   }
-  const look = held.caught ? "caught" : lineOf(held);
+  const look = held.caught ? "caught" : held.allowed && held.freed ? "freed" : null;
   if (hud.get().mouseLook !== look) hud.set({ mouseLook: look });
+}
+
+/** The browser gave it to nobody: too soon after an Escape, which is asked once more, or never in this window. */
+function saidNo(): void {
+  if (performance.now() - freedAt > AGAIN_MS) on({ is: "refused" });
+  else setTimeout(() => held.wanted && lookGesture(), AGAIN_MS);
 }
 
 /** Once a frame: whether the mouse may be held just now. */
 export function lookFrame(now: number): void {
   if (!hooks) return;
+  const dt = Math.min(100, now - framedAt);
+  framedAt = now;
   on({ is: "allowed", allowed: hooks.allowed() });
+  if (loose && held.refused && isLoose(held)) {
+    const side = loose.x < EDGE ? -1 : loose.x > window.innerWidth - EDGE ? 1 : 0;
+    if (side) hooks.turn((side * EDGE_SPEED * dt) / 1000, 0);
+  }
   // What is under the dot is hovered, as under a pointer: names and price tags come up.
   if (held.caught && now - hoveredAt > 150) {
     hoveredAt = now;
@@ -158,6 +189,11 @@ export function lookGesture(): void {
   if (!hooks) return;
   on({ is: "allowed", allowed: hooks.allowed() });
   on({ is: "gesture" });
+}
+
+/** A step was taken by key: that is asking for the mouse, too. */
+export function walkGesture(): void {
+  if (!held.caught && !held.refused) lookGesture();
 }
 
 /** Lets go, when it is held: Escape, where the window leaves that to the page. */
@@ -182,7 +218,24 @@ export function bindLook(el: HTMLElement, h: LookHooks): void {
       held = NOBODY;
       return hud.set({ mouseLook: null });
     }
-    on({ is: "lock", caught: document.pointerLockElement === el });
+    const caught = document.pointerLockElement === el;
+    const left = !document.hasFocus();
+    if (held.caught && !caught && !left) freedAt = performance.now();
+    on({ is: "lock", caught, left });
+  });
+  // Free, it turns the camera while it moves over the picture, and not on its way across the HUD.
+  window.addEventListener(
+    "pointermove",
+    (e) => {
+      const isOver =
+        e.pointerType === "mouse" && e.target instanceof HTMLCanvasElement && el.contains(e.target);
+      loose = isOver && isLoose(held) ? { x: e.clientX } : null;
+      if (loose && e.buttons === 0) h.turn(e.movementX, e.movementY);
+    },
+    { passive: true },
+  );
+  document.documentElement.addEventListener("pointerleave", () => {
+    loose = null;
   });
   window.addEventListener("mousemove", (e) => {
     // Some mice, now and then, claim to have leapt across the desk.

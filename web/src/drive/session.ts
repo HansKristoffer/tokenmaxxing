@@ -24,6 +24,7 @@ import { viewHooks } from "../game/camera.ts";
 import { driver, follow } from "../game/follow.ts";
 import { type Pad, readPad } from "../game/gamepad.ts";
 import { send } from "../game/input.ts";
+import { walkGesture } from "../game/mouse.ts";
 import { lightsNow } from "../game/sky.ts";
 import { pickTile } from "../game/stage.ts";
 import { self, world } from "../game/world.ts";
@@ -610,6 +611,8 @@ export function bindDrive(host: HTMLElement): void {
       else if (action === "help") showKeys();
       else if (action === "lights") lights = !lightsOn();
       else if (action === "reset") unstick();
+      // Driving asks for the mouse as walking does, in whichever view the key has just left it.
+      walkGesture();
     },
     true,
   );

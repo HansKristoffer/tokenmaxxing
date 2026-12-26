@@ -477,7 +477,7 @@ function MouseLook() {
   if (look === "caught") return <div className="aim-dot" aria-hidden="true" />;
   return (
     <div className="panel look-line" role="status">
-      {look === "click" ? "Click to look around" : "Hold the right button to look around"}
+      Walk on to look around again
     </div>
   );
 }

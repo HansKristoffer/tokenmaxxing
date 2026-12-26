@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { type Hold, type HoldEvent, holdNext, lineOf, NOBODY } from "../src/game/mouse.ts";
+import { type Hold, type HoldEvent, holdNext, isLoose, NOBODY } from "../src/game/mouse.ts";
 
 /** Plays `events` from nobody holding; returns the end and what was asked of the browser along the way. */
 function play(...events: HoldEvent[]) {
@@ -20,34 +20,46 @@ const caught = { is: "lock", caught: true } as const;
 const lost = { is: "lock", caught: false } as const;
 
 describe("who holds the mouse", () => {
-  test("never without the player doing something", () => {
+  test("never without the player doing something; until then the free pointer turns the view", () => {
     const { hold, asked } = play(allowed);
     expect(asked).toEqual([]);
-    expect(lineOf(hold)).toBe("click");
+    expect(isLoose(hold)).toBe(true);
     expect(play(blocked, gesture).asked).toEqual([]);
+    expect(isLoose(play(allowed, blocked).hold)).toBe(false);
   });
 
-  test("a click catches it", () => {
+  test("a click or a step catches it", () => {
     const { hold, asked } = play(allowed, gesture, caught);
     expect(asked).toEqual(["catch"]);
-    expect(lineOf(hold)).toBeNull();
+    expect(hold.caught).toBe(true);
+    expect(isLoose(hold)).toBe(false);
   });
 
   test("something opening lets go of it, and closing takes it back", () => {
     expect(play(allowed, gesture, caught, blocked, lost, allowed).asked).toEqual(["catch", "drop", "catch"]);
   });
 
-  test("let go by the player (Escape, another window), it stays free until a click", () => {
+  test("let go by the player it is a pointer and turns nothing, until they walk on", () => {
     const { hold, asked } = play(allowed, gesture, caught, lost, blocked, allowed);
     expect(asked).toEqual(["catch"]);
-    expect(lineOf(hold)).toBe("click");
+    expect(hold.freed).toBe(true);
+    expect(isLoose(hold)).toBe(false);
+    expect(play(allowed, gesture, caught, lost, gesture).asked).toEqual(["catch", "catch"]);
+  });
+
+  test("lost with the window it is wanted back with it", () => {
+    const { hold, asked } = play(allowed, gesture, caught, { ...lost, left: true }, blocked, allowed);
+    expect(asked).toEqual(["catch", "catch"]);
+    expect(isLoose(hold)).toBe(true);
   });
 
   test("an answer that comes once something is open is given back", () => {
     expect(play(allowed, gesture, blocked, caught).asked).toEqual(["catch", "drop"]);
   });
 
-  test("a window that refuses is said to", () => {
-    expect(lineOf(play(allowed, gesture, { is: "refused" }).hold)).toBe("hold");
+  test("in a window that refuses the free pointer goes on turning the view", () => {
+    const { hold } = play(allowed, gesture, { is: "refused" });
+    expect(hold.refused).toBe(true);
+    expect(isLoose(hold)).toBe(true);
   });
 });

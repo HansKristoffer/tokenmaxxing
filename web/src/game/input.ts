@@ -56,7 +56,16 @@ import { keynoteInteract } from "./keynote.ts";
 import { chipHits, signHits } from "./labels.ts";
 import { blocksLaunch, launchInteract } from "./launch.ts";
 import { merchantAt, openCart } from "./merchant.ts";
-import { aimed, bindLook, freeMouse, lookBy, lookFrame, lookGesture, mouseMode } from "./mouse.ts";
+import {
+  aimed,
+  bindLook,
+  freeMouse,
+  lookBy,
+  lookFrame,
+  lookGesture,
+  mouseMode,
+  walkGesture,
+} from "./mouse.ts";
 import { setHover } from "./near.ts";
 import { myPetTile } from "./pets.ts";
 import { picnicSeat } from "./picnic.ts";
@@ -261,6 +270,8 @@ export function bindInput(canvas: HTMLElement): void {
     if (e.ctrlKey && live.mode === "off" && SNEAKY_KEYS.has(key)) e.preventDefault();
     const driving = isDriving();
     const dir = KEYS[e.key] ?? KEYS[key];
+    // Not a key's repeats: Escape in the middle of a walk is meant.
+    if ((dir || key === " ") && !e.repeat) walkGesture();
     if (dir) {
       if (driving) return;
       e.preventDefault();
