@@ -1,4 +1,5 @@
 /** What `town` does for street life (`core/src/street.ts`): the morning paper's facts. */
+import { streakOf } from "@tokenmaxxing/core/badges.ts";
 import { gameOf } from "@tokenmaxxing/core/games/index.ts";
 import { random } from "@tokenmaxxing/core/games/random.ts";
 import type { PaperFacts } from "@tokenmaxxing/core/paper.ts";
@@ -11,13 +12,6 @@ import { lookOf, TOKENS, USER_COLS, type UserRow } from "./users.ts";
 
 /** How many days back the paper looks for streaks and comebacks, and for the month before the month. */
 const LOOKBACK = 59;
-
-/** How many days in a row, counting back from `day` itself, are in `days` (a set of day keys). */
-function streakOf(days: Set<string>, day: string): number {
-  let n = 0;
-  while (days.has(addDays(day, -n))) n++;
-  return n;
-}
 
 /** Everything the paper can write about world day `day`, from usage, activity, looks and games. */
 export async function paperFacts(sql: Sql, day: string): Promise<PaperFacts> {
@@ -67,9 +61,9 @@ export async function paperFacts(sql: Sql, day: string): Promise<PaperFacts> {
   const seed = Number(day.replaceAll("-", ""));
   const owner = owners[Math.floor(random(seed)() * owners.length)];
   const shipper = activity[0];
-  // A pet is at its owner's company when they have one, else at the Inn.
+  // A pet is at its owner's company when they have one, else at the Tavern.
   const ownerCompany = owner?.companyId ?? null;
-  const petPlace = (ownerCompany === null ? undefined : names.get(ownerCompany)) ?? "the Inn";
+  const petPlace = (ownerCompany === null ? undefined : names.get(ownerCompany)) ?? "the Tavern";
 
   // The days before: one query for the last two months, then every comparison is arithmetic.
   const from = addDays(day, -LOOKBACK);

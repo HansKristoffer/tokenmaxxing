@@ -7,17 +7,13 @@ import {
   report,
   USAGE_MINUTE_CAP,
 } from "../src/actors/player.ts";
-import { type Sql, serial } from "../src/actors/shared.ts";
+import { serial } from "../src/actors/shared.ts";
 import type { ActivityDay, UsageDay } from "../src/actors/town.ts";
 import { RateLimiter } from "../src/rate-limit.ts";
 import { migrate as migrateTown } from "../src/town/schema.ts";
 import { coalesceBattleUpdates, drainUsageReports } from "../src/usage-reports.ts";
 import { connOf, fakeClient, unsaved } from "./fake-actor.ts";
-import { memorySql } from "./memory-sql.ts";
-
-/** Every pending day reported, in one go (`drainUsageReports` without a lock or an abort). */
-const flushUsageReports = (sql: Sql, report: (days: string[]) => Promise<void>) =>
-  drainUsageReports(sql, (fn) => fn(), new AbortController().signal, report);
+import { addEvent, flushUsageReports, memorySql } from "./memory-sql.ts";
 
 test("a stuck battle cannot delay ingest acknowledgements or the next batch", async () => {
   const ingest = player.config.actions!.ingest;
@@ -108,9 +104,7 @@ test("upgrading an existing database repairs historic days once and preserves it
   const { db, sql } = memorySql();
   try {
     await migrateEvents(sql);
-    db.run(`INSERT INTO events (source, session_id, message_id, timestamp, day, model, message_type,
-      input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-      VALUES ('claude_code', 's', 'm1', 1, '2026-09-29', 'a', 'assistant', 100, 50, 0, 0)`);
+    addEvent(db, { message: "m1", day: "2026-09-29", input: 100 });
     // An older installation has no repair marker or partial index.
     db.run("DROP TABLE usage_report_migrations");
     db.run("DROP INDEX events_assistant_time");
@@ -136,19 +130,9 @@ test("expanded bot cleanup upgrades earlier exclusions and preserves regular Cur
       ["default", "grok-bot-default"],
       ["cua", "grok-bot-cua"],
       ["keep", "grok-4.7-high"],
-    ]) {
-      db.run(
-        `INSERT INTO events (source, session_id, message_id, timestamp, day, model, message_type,
-        input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-        VALUES ('cursor_local', 's', ?, 1, '2026-09-29', ?, 'assistant', 100, 50, 0, 0)`,
-        [id!, model!],
-      );
-    }
-    db.run(
-      `INSERT INTO events (source, session_id, message_id, timestamp, day, model, message_type,
-      input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-      VALUES ('grok_bot', 's', 'kept-bot', 1, '2026-09-29', 'grok-bot-default', 'assistant', 100, 50, 0, 0)`,
-    );
+    ] as const)
+      addEvent(db, { source: "cursor_local", message: id, day: "2026-09-29", model });
+    addEvent(db, { source: "grok_bot", message: "kept-bot", day: "2026-09-29", model: "grok-bot-default" });
     await migrateEvents(sql);
     // Startup leaves them alone: the cleanup runs in the background, in batches.
     expect(db.query("SELECT COUNT(*) AS n FROM events").get()).toEqual({ n: 5 });
@@ -173,13 +157,12 @@ test("a finished exact-list cleanup scans again so leftover Cursor-tagged Grok B
     await migrateEvents(sql);
     db.run("INSERT OR IGNORE INTO usage_report_migrations VALUES (3)");
     db.run("INSERT INTO excluded_cleanup VALUES (100)");
-    const insert = db.prepare(`INSERT INTO events (id, source, session_id, message_id, timestamp, day, model,
-      message_type, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-      VALUES (?, ?, 's', ?, 1, '2026-09-29', ?, 'assistant', 1, 0, 0, 0)`);
+    const add = (id: number, source: string, message: string, model: string) =>
+      addEvent(db, { id, source, message, day: "2026-09-29", model });
     // Below the old cursor, so a resume without a reset would leave the bot row in place.
-    insert.run(50, "cursor_local", "old", "grok-bot-future");
-    insert.run(60, "cursor_local", "keep", "grok-4.7-high");
-    insert.run(70, "grok_bot", "new", "grok-bot-future");
+    add(50, "cursor_local", "old", "grok-bot-future");
+    add(60, "cursor_local", "keep", "grok-4.7-high");
+    add(70, "grok_bot", "new", "grok-bot-future");
     await cleanExcludedEvents(sql);
     expect(db.query("SELECT id, source FROM events ORDER BY id").all()).toEqual([
       { id: 60, source: "cursor_local" },
@@ -198,13 +181,12 @@ test("the bot cleanup resumes where it stopped, a batch at a time", async () => 
   try {
     await migrateEvents(sql);
     db.run("DELETE FROM usage_report_migrations WHERE version = 3");
-    const insert = db.prepare(`INSERT INTO events (id, source, session_id, message_id, timestamp, day, model,
-      message_type, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens)
-      VALUES (?, 'cursor_local', 's', ?, 1, ?, ?, 'assistant', 1, 0, 0, 0)`);
+    const add = (id: number, message: string, day: string, model: string) =>
+      addEvent(db, { id, source: "cursor_local", message, day, model });
     // Two bot events far apart, so they land in different batches, and one to keep.
-    insert.run(10, "a", "2026-09-28", "grok-bot-cua");
-    insert.run(5_000, "b", "2026-09-29", "grok-4.7-high");
-    insert.run(9_000, "c", "2026-09-30", "grok-bot-default");
+    add(10, "a", "2026-09-28", "grok-bot-cua");
+    add(5_000, "b", "2026-09-29", "grok-4.7-high");
+    add(9_000, "c", "2026-09-30", "grok-bot-default");
     // Stopped after its first batch: only the first bot event is gone.
     const stop = new AbortController();
     const once = {

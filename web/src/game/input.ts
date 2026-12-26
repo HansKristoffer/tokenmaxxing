@@ -29,7 +29,6 @@ import {
   RUN_STEP_MS,
   route,
   SNEAK_STEP_MS,
-  type StepResult,
   stepCost,
   stepTarget,
   WALK_STEP_MS,
@@ -40,6 +39,8 @@ import { live } from "../fps/live.ts";
 import { conn, refreshWallet } from "../net.ts";
 import { storage } from "../storage.ts";
 import { chatBeside, hud, type Panel, type ShopPageTab } from "../store.ts";
+import { typing } from "../typing.ts";
+import { watchRace } from "./agustusan.ts";
 import { basementInteract } from "./basement.ts";
 import { bindWheel, camera, viewHooks, zoom } from "./camera.ts";
 import { chalkboardText } from "./chalkboard.ts";
@@ -61,6 +62,7 @@ import { myPetTile } from "./pets.ts";
 import { picnicSeat } from "./picnic.ts";
 import { act, labelOf } from "./prompt.ts";
 import { seated, sit, standUp } from "./raidseat.ts";
+import { corrected, send } from "./send.ts";
 import { pickTile } from "./stage.ts";
 import { statueText } from "./statue.ts";
 import { blocksStep, streetInteract } from "./street.ts";
@@ -86,8 +88,20 @@ import { leave } from "./trail.ts";
 import { openTrophies } from "./trophies.ts";
 import { type Turning, turnStep } from "./turn.ts";
 import { windmillInteract } from "./windmill.ts";
-import { type Avatar, avatarAt, beginStep, dropAt, self, showMyDance, stepping, world } from "./world.ts";
+import {
+  type Avatar,
+  avatarAt,
+  beginStep,
+  dropAt,
+  self,
+  serverNow,
+  showMyDance,
+  stepping,
+  world,
+} from "./world.ts";
 import { tossLanded } from "./world-logic.ts";
+
+export { send };
 
 const KEYS: Record<string, Facing> = {
   ArrowUp: "up",
@@ -168,17 +182,15 @@ function checkModifiers(e: KeyboardEvent | PointerEvent): void {
 /** Click-to-walk: the remaining steps, and whether to interact, or take what's there, on arrival. */
 let path: Way[] = [];
 let interactOnArrival = false;
+let takeOnArrival = false;
 /** The room the last frame was in, and the keys held through a change of room (see `updateSelf`). */
 let lastRoom = "";
 const carried = new Set<Facing>();
-let takeOnArrival = false;
 /** A held key's direction I've turned to and not yet walked (see `turnStep`). */
 let turning: Turning | null = null;
 /** "Take me there": the shop the auto-walk is heading for, replanned in each room it passes through. */
 let heading: ShopId | null = null;
 let greetings = 0;
-
-const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 /** V, and the button by the minimap: the other view, and the mouse with it. */
 export function swapView(): void {
@@ -210,7 +222,6 @@ const mayLook = (): boolean => {
     document.hasFocus()
   );
 };
-
 export function bindInput(canvas: HTMLElement): void {
   bindLook(canvas, {
     allowed: mayLook,
@@ -473,6 +484,9 @@ const REPLANS = 4;
 function replan(me: Avatar): void {
   path = goal && goal.tries-- > 0 ? wayTo(me, goal.x, goal.y) : [];
 }
+corrected.by = (me) => {
+  if (path.length > 0) replan(me);
+};
 
 /** The quickest way to (x, y); when that is the middle of a thing (a long table), to whichever side of it is nearest. */
 function wayTo(me: Avatar, x: number, y: number): Way[] {
@@ -501,32 +515,6 @@ export function walkTo(x: number, y: number): void {
   path = wayTo(me, x, y);
   goal = { x, y, tries: REPLANS };
   interactOnArrival = path.length > 0 && !world.map.walkable(x, y) && !world.map.kind(x, y).portal;
-}
-
-/** The server's answer to a move: a notice, a correction, or another room (its snapshot follows). */
-export function send(result: Promise<StepResult>): void {
-  result
-    .then((r) => {
-      if (!r) {
-        world.portalPending = false;
-        return;
-      }
-      if ("notice" in r) {
-        world.portalPending = false;
-        hud.set({ dialog: r.notice });
-        return;
-      }
-      const me = self();
-      // Same room: the server disagreed (too fast, a seat); take its word. Another room: a snapshot follows.
-      if (me && r.room === world.room) {
-        Object.assign(me, { x: r.x, y: r.y, facing: r.facing, state: r.state, from: null });
-        if (path.length > 0) replan(me);
-        world.portalPending = false;
-      }
-    })
-    .catch(() => {
-      world.portalPending = false;
-    });
 }
 
 /** Whether tile (x, y) is where my pet stands, or where I stand (the pet menu opens on either). */
@@ -640,7 +628,7 @@ function strollFrame(me: Avatar, now: number, yaw: number, x: number, y: number)
   const push = Math.min(1, Math.hypot(x, y));
   const pace =
     (running() ? SPEED.run : squatting() ? SPEED.sneak : SPEED.walk) /
-    stepPace(me.info.polseUntil, Date.now());
+    stepPace(me.info.polseUntil, serverNow());
   if (path.length > 0) {
     s.points = pointsAlong([me.x, me.y], path);
     path = [];
@@ -720,6 +708,7 @@ export function updateSelf(now: number): void {
   updatePrompt(me, now);
   tickGhost();
   lookFrame(now);
+  watchRace(now);
   if (isDriving()) {
     endStroll(now, false);
     // A walk under way is dropped, or it would go on after getting out.
@@ -847,7 +836,7 @@ export function updateSelf(now: number): void {
   me.state = "idle";
   if (step.kind === "portal") world.portalPending = true;
   else if (step.kind === "move") {
-    const base = paceNow() * stepPace(me.info.polseUntil, Date.now());
+    const base = paceNow() * stepPace(me.info.polseUntil, serverNow());
     beginStep(me, step.x, step.y, base * stepCost(dir));
     stride = { base, from: me.from };
     stepEnd = me.from!.at + me.from!.ms;
@@ -893,7 +882,7 @@ function canStep(me: Avatar, way: Way): boolean {
 function updateStance(me: Avatar | undefined, now: number): void {
   if (!me) return;
   if (stride && me.from === stride.from && stepping(me, now)) {
-    const base = paceNow() * stepPace(me.info.polseUntil, Date.now());
+    const base = paceNow() * stepPace(me.info.polseUntil, serverNow());
     if (base !== stride.base) {
       const from = me.from!;
       const done = (now - from.at) / from.ms;
@@ -1137,7 +1126,7 @@ function answerE(me: Avatar): void {
     return void act("Toss a coin", () =>
       send(
         conn.toss(me.facing).then((r) => {
-          if (r && "notice" in r && tossLanded(r.notice)) viewHooks.toss?.(x, y);
+          if (r && "notice" in r && (r.tossed || tossLanded(r.notice))) viewHooks.toss?.(x, y);
           return r;
         }),
       ),
@@ -1172,12 +1161,11 @@ function answerE(me: Avatar): void {
   if (basementInteract(x, y)) return;
   if (ch === "K") return void say("Read the chalkboard", chalkboardText());
   if (ch === STATUE_TILE) return void say("Look at the statue", statueText());
-  if (ch === "w") return void open("See the open offices", { kind: "openOffices" });
   if (ch === "ς") return void open("Read the directory", { kind: "directory" });
   if (ch === "U") return void act("Look at the trophies", openTrophies);
   if (ch === "H") {
     const b = buildingAt(x, y);
-    const company = b?.plot ? companyOnPlot(b.plot) : null;
+    const company = b && b.plot !== null ? companyOnPlot(b.plot) : null;
     // A company's house opens its page.
     if (company) return void open(`Visit ${company.name}`, { kind: "companyCard", companyId: company.id });
     if (b?.plot === null) say("Look at the house", "The Tavern. Beds for anyone without a company.");

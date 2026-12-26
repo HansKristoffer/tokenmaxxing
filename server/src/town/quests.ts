@@ -170,7 +170,7 @@ export function questPay(d: QuestData): QuestPay {
 }
 
 /** The medians for the 30 days before `day` (not counting it). */
-export async function baselineFor(sql: Sql, userId: number, day: string) {
+async function baselineFor(sql: Sql, userId: number, day: string) {
   const from = addDays(day, -BASELINE_DAYS);
   const data = (await loadQuestData(sql, { [userId]: from }, day)).get(userId);
   return baselineOf([...(data?.facts.values() ?? [])]);
@@ -272,7 +272,6 @@ export async function questBoard(sql: Sql, userId: number, now: number): Promise
     days.push(tallyOf(df, data.picks.get(d), data.counts.get(d) ?? EMPTY_COUNTS));
   }
   return {
-    day: today,
     daily: picks.map((q) => questProgress(q, f, c, today)),
     weekly: weeklyProgress(week, days),
     paid: questCoins(picks, f, c, today),

@@ -59,9 +59,8 @@ import { type Frame, inView } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { flagsFly } from "./oldtown.ts";
 import { seasonalCanvas, seasonLookNow } from "./seasons.ts";
-import { type LitWindow, skyNow } from "./sky.ts";
+import { type LitWindow, skyNow, townNow } from "./sky.ts";
 import { snowLayers } from "./snow.ts";
-import { tavernNow } from "./tavern-clock.ts";
 import { drawShows, hallRings, lightShows, shakeOf, wayOf } from "./thing-shows.ts";
 import { drawPos, self, world } from "./world.ts";
 
@@ -276,7 +275,7 @@ export function drawTownscape(f: Frame, map: GameMap, snow: number, lights: Ligh
   const season = seasonLookNow();
   const growing = growingIn(season.look);
   const paint: Paint = (canvas, x, y, { alpha = 1, grows = false } = {}) => {
-    const src = grows ? seasonalCanvas(canvas, "bush", season) : canvas;
+    const src = grows ? seasonalCanvas(canvas, "bush", season, 0) : canvas;
     for (const [layer, a] of snowLayers(src, snow, false, canvas, grows ? LEAF_DUST : 0)) {
       g.globalAlpha = a * alpha;
       g.drawImage(layer, x, y);
@@ -419,7 +418,7 @@ function drawThing(f: Frame, thing: Thing, art: ThingArt, hand: Hand, isRoof = f
 
 /** The town hall's hands, on the town's own time. */
 function drawHands(g: CanvasRenderingContext2D, cx: number, cy: number, alpha: number): void {
-  const minutes = clockMinutes(tavernNow());
+  const minutes = clockMinutes(townNow());
   g.globalAlpha = alpha;
   g.fillStyle = C.ink;
   for (const [turn, long] of [

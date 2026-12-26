@@ -111,7 +111,7 @@ const PRS: Story = [
   ["{prs} PRs opened in town", "Reviewers update LinkedIn to 'open to work'."],
   ["{name} opens {n} PRs in a day", "Approves own vibes. 'LGTM' remains the town's most-typed phrase."],
   [
-    "Merge queue reaches the Inn: {prs} PRs yesterday",
+    "Merge queue reaches the Tavern: {prs} PRs yesterday",
     "{name} alone sent {n}. Nobody read the descriptions.",
   ],
 ];
@@ -283,12 +283,12 @@ const WEEKDAYS = [
   "Saturday edition: 'just a quick fix' enters its fourth hour.",
 ];
 
-/** In brief: `{turns}`, `{tokens}`, `{people}`, `{prompts}`, `{prs}`. Some only run when they're true. */
+/** In brief: the lines that are always true. */
 const BRIEF_RANDOM = [
   "The fountain is 'between refills'. Pigeons remain optimistic.",
   "Lost: one sprint goal. Last seen near the backlog. Answers to 'scope'.",
   "Found: a TODO from 2024. Owner unknown. Still relevant.",
-  "The Inn reports the wifi password is still 'correct horse'.",
+  "The Tavern reports the wifi password is still 'correct horse'.",
   "A sausage was dropped. Nobody has stepped forward.",
   "Pigeon mistakes the build snail for a deploy. The snail is unbothered.",
   "Weekly reminder: 'sudo' is not a personality.",
@@ -299,7 +299,7 @@ const BRIEF_RANDOM = [
   "Cache invalidation: still one of the two hard things. Naming remains the other.",
 ];
 
-/** Weather for token traffic. `{pct}` is the day-on-day change. */
+/** Weather for token traffic. */
 const FORECAST_UP = [
   "Rising: scattered rate limits by afternoon, clearing by Thursday.",
   "Heavy token fall expected. Bring a context window.",

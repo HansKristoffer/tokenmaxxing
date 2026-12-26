@@ -12,19 +12,27 @@ test("a game session can pair a phone once, without granting usage-import permis
   const phone = await client.player.get([String(u.userId)]).redeemLoginCode(code);
   expect(phone).not.toBe(desktop);
   expect((await as(phone).town.me()).name).toBe(u.name);
-  await expect(client.player.get([String(u.userId)]).redeemLoginCode(code)).rejects.toThrow();
-  await expect(as(phone).player(u.userId).ingest([event()])).rejects.toThrow();
-  await expect(as(phone).player(u.userId).mintLinkCode()).rejects.toThrow();
+  await expect(client.player.get([String(u.userId)]).redeemLoginCode(code)).rejects.toMatchObject({
+    code: "expired",
+  });
+  await expect(as(phone).player(u.userId).ingest([event()])).rejects.toMatchObject({ code: "unauthorized" });
+  await expect(as(phone).player(u.userId).mintLinkCode()).rejects.toMatchObject({ code: "unauthorized" });
 });
 
 test("anonymous users, other players and sync-only computers cannot make phone codes", async () => {
   const u = await signUp("phoneowner");
   const other = await signUp("phoneother");
-  await expect(client.player.get([String(u.userId)]).mintPhoneLoginCode()).rejects.toThrow();
-  await expect(as(other.token).player(u.userId).mintPhoneLoginCode()).rejects.toThrow();
+  await expect(client.player.get([String(u.userId)]).mintPhoneLoginCode()).rejects.toMatchObject({
+    code: "unauthorized",
+  });
+  await expect(as(other.token).player(u.userId).mintPhoneLoginCode()).rejects.toMatchObject({
+    code: "unauthorized",
+  });
   const link = await as(u.token).player(u.userId).mintLinkCode();
   const device = await client.player.get([String(u.userId)]).redeemLinkCode(link, "sync box", "linux");
-  await expect(as(device.token).player(u.userId).mintPhoneLoginCode()).rejects.toThrow();
+  await expect(as(device.token).player(u.userId).mintPhoneLoginCode()).rejects.toMatchObject({
+    code: "unauthorized",
+  });
 });
 
 test("phone pairing is rate limited and codes remain bounded", async () => {
@@ -34,7 +42,9 @@ test("phone pairing is rate limited and codes remain bounded", async () => {
   for (let i = 0; i < 4; i++) await p.mintPhoneLoginCode();
   await expect(p.mintPhoneLoginCode()).rejects.toThrow("Too many pairing codes");
   await p.mintLoginCode();
-  await expect(client.player.get([String(u.userId)]).redeemLoginCode(first.code)).rejects.toThrow();
+  await expect(client.player.get([String(u.userId)]).redeemLoginCode(first.code)).rejects.toMatchObject({
+    code: "expired",
+  });
 });
 
 test("a phone code is short enough to type, and reads however it was typed", async () => {

@@ -128,7 +128,6 @@ export async function announceLoot(
     userId: d.userId,
     name: names[d.userId] ?? "Someone",
     item: d.item,
-    rung: d.rung,
     odds: d.odds,
   }));
   await main(client)
@@ -154,7 +153,7 @@ export async function raidLoot(
   userId: number,
   week: string,
   boss: RungBoss,
-  boost = lootBoost(),
+  boost: number,
 ): Promise<RaidLoot> {
   const ownedRows = await all<{ item: string }>(
     sql,

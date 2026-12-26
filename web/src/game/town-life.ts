@@ -40,25 +40,17 @@ export function townAnimals(): { cat: [number, number]; birds: [number, number][
 
 let petUntil = 0;
 let birdMotion = [new PigeonMotion(), new PigeonMotion(), new PigeonMotion()];
-function animalAt(x: number, y: number): "cat" | "bird" | null {
-  const animals = townAnimals();
-  if (!animals) return null;
-  if (animals.cat[0] === x && animals.cat[1] === y) return "cat";
-  return animals.birds.some(([bx, by]) => bx === x && by === y) ? "bird" : null;
-}
 export function interactAnimal(x: number, y: number): boolean {
-  const animal = animalAt(x, y);
-  if (!animal) return false;
-  if (animal === "cat")
+  const animals = townAnimals();
+  if (!animals) return false;
+  if (animals.cat[0] === x && animals.cat[1] === y)
     return act("Pet the cat", () => {
       petUntil = performance.now() + 2500;
       hud.set({ dialog: "The town cat purrs and leans into your hand. 🐈" });
     });
-  return act("Shoo the pigeon", () => {
-    const animals = townAnimals()!;
-    const index = animals.birds.findIndex(([bx, by]) => bx === x && by === y);
-    if (index >= 0) birdMotion[index]!.scare(performance.now());
-  });
+  const index = animals.birds.findIndex(([bx, by]) => bx === x && by === y);
+  if (index < 0) return false;
+  return act("Shoo the pigeon", () => birdMotion[index]!.scare(performance.now()));
 }
 export function animalMotion(index: number, x: number, y: number, now: number): PigeonPose {
   const me = self();

@@ -29,7 +29,6 @@ export function addFireworks(source: Source): () => void {
   return () => sources.delete(source);
 }
 
-// New Year's at midnight (`newYearShow`, `core/src/nytar.ts`).
 addFireworks(newYearShow);
 
 if (typeof location !== "undefined" && new URLSearchParams(location.search).has("fireworks")) {

@@ -5,6 +5,7 @@ import { C } from "../art/palette.ts";
 import { bake, cached, hash } from "../art/pixels.ts";
 import type { Frame } from "./frame.ts";
 import { bubble } from "./labels.ts";
+import { perMinute } from "./sky.ts";
 import { self, world } from "./world.ts";
 
 /**
@@ -23,15 +24,12 @@ const board = cached(
   (day: number) =>
     bake(16, 22, (p) => {
       // Legs, splayed: the front pair, and the back pair peeking out behind.
-      for (const [x, wood] of [
-        [2, C.woodDark],
-        [12, C.woodDark],
-      ] as const) {
+      for (const x of [2, 12]) {
         const out = x < 8 ? -1 : 1;
         p.rect(x, 16, 2, 3, C.ink);
         p.rect(x + out, 19, 2, 3, C.ink);
-        p.px(x + (out < 0 ? 1 : 0), 17, wood);
-        p.px(x + out + (out < 0 ? 1 : 0), 20, wood);
+        p.px(x + (out < 0 ? 1 : 0), 17, C.woodDark);
+        p.px(x + out + (out < 0 ? 1 : 0), 20, C.woodDark);
       }
       p.rect(4, 17, 1, 4, C.ink);
       p.rect(11, 17, 1, 4, C.ink);
@@ -76,13 +74,7 @@ export function chalkboardText(): string {
 }
 
 /** Today in Copenhagen and its special, read once a minute (the day turns on one). */
-let today = { minute: Number.NaN, day: 0, special: "" };
-function todayNow() {
-  const at = new Date();
-  const minute = Math.floor(at.getTime() / 60_000);
-  if (minute !== today.minute) today = { minute, day: worldDayNumber(at.getTime()), special: specialOn(at) };
-  return today;
-}
+const todayNow = perMinute((at) => ({ day: worldDayNumber(at), special: specialOn(new Date(at)) }), Date.now);
 
 /** Queues the boards on the map, and the special over any you're standing by. */
 export function drawChalkboards({ g, items, labels, toScreen, now, dpr }: Frame): void {

@@ -13,7 +13,17 @@ import { world } from "./world.ts";
 
 const BADGE_MS = 8000;
 const FLOAT_MS = 2200;
-const PLAYER = ["#e9b73d", "#4aa3ff", "#c46bff", "#ff8a4a", "#4ade80", "#f472b6", "#22d3ee", "#a3e635"];
+/** One colour per seat, for its player's chips and name: the same in the panel and at the 3D table. */
+export const PLAYER_COLORS = [
+  "#e9b73d",
+  "#4aa3ff",
+  "#c46bff",
+  "#ff8a4a",
+  "#4ade80",
+  "#f472b6",
+  "#22d3ee",
+  "#a3e635",
+];
 const DISC = { red: "#c0392b", black: "#1d1b26", green: "#1f8f4e" } as const;
 
 function netColor(net: number): string {
@@ -66,7 +76,7 @@ export function drawRoulette(f: Frame): void {
       const [sx, sy] = f.toScreen(spot.x * TILE + TILE - 1, spot.y * TILE + TILE - 2);
       const chips = state.players.find((p) => p.userId === seat.userId)?.bets.length ? 3 : 1;
       for (let i = 0; i < chips; i++) {
-        g.fillStyle = PLAYER[seat.spot % PLAYER.length]!;
+        g.fillStyle = PLAYER_COLORS[seat.spot % PLAYER_COLORS.length]!;
         g.strokeStyle = "#1d1b26";
         g.lineWidth = 1;
         g.beginPath();

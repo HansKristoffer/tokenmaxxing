@@ -11,6 +11,8 @@ import { LOOT_GLASSES, LOOT_HATS, LOOT_OUTFITS } from "../../art/loot.ts";
 import { C } from "../../art/palette.ts";
 import type { Palette } from "../../art/pixels.ts";
 import { TROPHY_ART } from "../../art/trophy-art.ts";
+import { BOSS_HP, hpTone, TERMINAL_HP } from "../../game/raidfx.ts";
+import { disposeObject } from "../engine/dispose.ts";
 import { type Asset, light } from "../furniture/furniture.ts";
 import { fireCard } from "../kit/fire.ts";
 import {
@@ -50,17 +52,9 @@ const GOLD_LIGHT = "#fff1a8";
 
 // MARK: Pixel grids to 3D
 
-interface Cell {
-  mesh: THREE.Mesh;
-  ch: string;
-  mat: THREE.Material;
-}
-
 interface Voxels {
   model: Model;
-  cells: Cell[];
-  /** Width and height in world units. */
-  w: number;
+  /** Height in world units. */
   h: number;
 }
 
@@ -69,10 +63,6 @@ interface VoxelOpts {
   depth?: number | ((ch: string) => number);
   /** Keys that glow (eyes, flames, gems). */
   glows?: string;
-  /** Rows start this far up (default 0). */
-  y?: number;
-  /** Flip left to right. */
-  flip?: boolean;
   /** A key to colour as a ghost (translucent). */
   ghost?: boolean;
   /** A ghost drawn in dark opaque paint instead, so many of them can share a draw call (the game's shelf). */
@@ -85,20 +75,16 @@ interface VoxelOpts {
  */
 function voxels(rows: readonly string[], pal: Palette, px: number, opts: VoxelOpts = {}): Voxels {
   const m = new Model();
-  const cells: Cell[] = [];
   const width = Math.max(...rows.map((r) => r.length));
   const H = rows.length;
   const depthOf = (ch: string) => (typeof opts.depth === "function" ? opts.depth(ch) : (opts.depth ?? 0.2));
   // A "." is empty space unless the palette gives it a colour.
-  const isDrawn = (ch: string): boolean => pal[ch] !== undefined && !(ch === "." && !(ch in pal));
+  const isDrawn = (ch: string): boolean => pal[ch] !== undefined;
 
   if (opts.ghost && opts.solidGhost) {
     // One dark paint, so only the shape and depth matter: the biggest boxes that cover it, not one per colour.
     const paint = toon(tint("#14101c", -0.2));
-    const grid = rows.map((row) => {
-      const line = opts.flip ? [...row].reverse().join("") : row;
-      return [...line].map((ch) => (isDrawn(ch) ? depthOf(ch) : null));
-    });
+    const grid = rows.map((row) => [...row].map((ch) => (isDrawn(ch) ? depthOf(ch) : null)));
     const used = grid.map((row) => row.map(() => false));
     grid.forEach((row, r) => {
       for (let x = 0; x < row.length; x++) {
@@ -116,16 +102,15 @@ function voxels(rows: readonly string[], pal: Palette, px: number, opts: VoxelOp
         for (let dy = 0; dy < h; dy++) {
           for (let dx = 0; dx < n; dx++) used[r + dy]![x + dx] = true;
         }
-        const mesh = m.box(
+        m.box(
           [n * px, h * px, d],
           paint,
-          [(x + n / 2 - width / 2) * px, (H - r - h / 2) * px + (opts.y ?? 0) - px / 2, 0],
+          [(x + n / 2 - width / 2) * px, (H - r - h / 2) * px - px / 2, 0],
           0,
         );
-        cells.push({ mesh, ch: ".", mat: mesh.material as THREE.Material });
       }
     });
-    return { model: m, cells, w: width * px, h: H * px };
+    return { model: m, h: H * px };
   }
 
   // A ghost is glass; a glowing key is lit; anything else is toon-shaded paint.
@@ -134,28 +119,21 @@ function voxels(rows: readonly string[], pal: Palette, px: number, opts: VoxelOp
     if (opts.glows?.includes(ch)) return glow(colour);
     return toon(colour);
   };
-  rows.forEach((row, r) => {
-    const line = opts.flip ? [...row].reverse().join("") : row;
+  rows.forEach((line, r) => {
     let x = 0;
     while (x < line.length) {
       const ch = line[x]!;
       let n = 1;
       while (x + n < line.length && line[x + n] === ch) n++;
       const colour = pal[ch];
-      if (colour !== undefined && isDrawn(ch)) {
+      if (colour !== undefined) {
         const d = depthOf(ch);
-        const mesh = m.box(
-          [n * px, px, d],
-          paintOf(ch, colour),
-          [(x + n / 2 - width / 2) * px, (H - 1 - r) * px + (opts.y ?? 0), 0],
-          0,
-        );
-        cells.push({ mesh, ch, mat: mesh.material as THREE.Material });
+        m.box([n * px, px, d], paintOf(ch, colour), [(x + n / 2 - width / 2) * px, (H - 1 - r) * px, 0], 0);
       }
       x += n;
     }
   });
-  return { model: m, cells, w: width * px, h: H * px };
+  return { model: m, h: H * px };
 }
 
 /** Runs `fn` every frame while the model hangs in a scene. */
@@ -210,13 +188,7 @@ export const bossIndexOf = (bossId: string): number =>
     BOSSES.findIndex((b) => b.id === bossId),
   );
 
-const hpColour = (share: number): string => {
-  if (share > 0.5) return "#72bf52";
-  if (share > 0.2) return "#e9b73d";
-  return "#e06c5f";
-};
-
-/** A boss on its dais: hovering, with its name and HP over it. `hit`, `kill` and `spawn` drive a fight. */
+/** A boss on its dais: hovering, with its name and HP over it. `flinch`, `kill` and `spawn` drive a fight. */
 export class BossActor {
   readonly root = liveModel();
   private readonly body = new Model();
@@ -239,12 +211,10 @@ export class BossActor {
   private banner: string | null = null;
   private taunts: readonly string[] | null = null;
   private quiet = false;
-  private bar = true;
   private veil: THREE.Mesh | null = null;
   hp = 1;
   maxHp = 1;
   rung = 1;
-  silhouette: boolean;
   /** The 2D constants: a hit flashes for 450 ms, a fall takes 1.6 s, an arrival 0.7 s. */
   static HURT = 0.45;
   static FALL = 1.6;
@@ -253,25 +223,21 @@ export class BossActor {
   constructor(
     bossId = "rate-limit",
     opts: {
-      silhouette?: boolean;
       hp?: number;
       maxHp?: number;
       rung?: number;
-      taunts?: boolean;
-      plate?: boolean;
     } = {},
   ) {
-    this.silhouette = opts.silhouette ?? false;
     this.bossIndex = bossIndexOf(bossId);
     this.maxHp = opts.maxHp ?? 2e9;
     this.hp = opts.hp ?? this.maxHp * 0.8;
     this.rung = opts.rung ?? this.bossIndex + 1;
     this.root.add(this.body);
     this.root.cyl(0.85, 0.02, "#15121b", [0, 0, 0], 0.85, 24).castShadow = false;
-    this.sc = buildBoss(this.bossId, this.silhouette);
+    this.sc = buildBoss(this.bossId);
     this.body.add(this.sc.root);
     this.trophy = new Model();
-    this.trophy.add(bossTrophy());
+    this.trophy.add(buildTrophy());
     this.trophy.visible = false;
     this.root.add(this.trophy);
 
@@ -279,12 +245,9 @@ export class BossActor {
     this.plate.position.y = this.sc.height + 0.55;
     this.plateTex = canvasTexture(320, 76, () => {}, true);
     const face = this.plate.plane(2.8, 0.665, glow("#fff", this.plateTex), [0, 0, 0]);
-    this.plate.visible = opts.plate !== false;
     this.root.add(this.plate);
     billboard(this.plate, face);
     this.draw();
-    if (opts.taunts === false) this.nextTaunt = Infinity;
-    this.root.userData.boss = this;
     ticks.push((t) => this.update(t));
   }
 
@@ -310,9 +273,8 @@ export class BossActor {
     rung: number;
     hp: number;
     maxHp: number;
-    banner?: string | null;
-    taunts?: readonly string[];
-    bar?: boolean;
+    banner: string | null;
+    taunts: readonly string[];
   }): void {
     const same =
       this.info?.name === o.name &&
@@ -320,15 +282,13 @@ export class BossActor {
       this.rung === o.rung &&
       this.hp === o.hp &&
       this.maxHp === o.maxHp &&
-      this.banner === (o.banner ?? null) &&
-      this.bar === (o.bar ?? true);
+      this.banner === o.banner;
     this.info = { name: o.name, emoji: o.emoji };
     this.rung = o.rung;
     this.hp = o.hp;
     this.maxHp = o.maxHp;
-    this.banner = o.banner ?? null;
-    this.bar = o.bar ?? true;
-    this.taunts = o.taunts ?? null;
+    this.banner = o.banner;
+    this.taunts = o.taunts;
     if (!same) this.draw();
   }
 
@@ -354,20 +314,9 @@ export class BossActor {
 
   /** A hit that landed: the boss flashes and shakes, and `text` floats off it (`gold` for the viewer's own). */
   flinch(text?: string, gold = false): void {
-    if (this.fallen) return;
-    this.hitAt = this.now;
+    // The killing blow's numbers float over the falling boss.
     if (text) this.float(text, gold ? "#ffd35c" : "#ff8a7a");
-  }
-
-  /** A real hit: the boss flashes white, shakes, and `dmg` floats off it. */
-  hit(dmg = 0): void {
-    if (this.fallen) return;
-    this.hitAt = this.now;
-    if (dmg > 0) {
-      this.hp = Math.max(0, this.hp - dmg);
-      this.float(`-${compact(dmg)}`);
-      this.draw();
-    }
+    if (!this.fallen) this.hitAt = this.now;
   }
 
   /** The boss falls: it slumps, shrinks away, and the town's trophy rises where it stood. */
@@ -390,7 +339,10 @@ export class BossActor {
     this.arriveAt = this.now;
     this.trophy.visible = false;
     this.body.remove(this.sc.root);
-    this.sc = buildBoss(this.bossId, this.silhouette);
+    // Out of its white flash first, or its own materials would be missed.
+    this.flash(false);
+    disposeObject(this.sc.root);
+    this.sc = buildBoss(this.bossId);
     this.body.add(this.sc.root);
     this.plate.position.y = this.sc.height + 0.55;
     this.body.scale.set(1, 1, 1);
@@ -409,7 +361,7 @@ export class BossActor {
     return this.maxHp > 0 ? this.hp / this.maxHp : 0;
   }
 
-  private float(text: string, colour = "#ff8a7a"): void {
+  private float(text: string, colour: string): void {
     const tex = canvasTexture(
       128,
       40,
@@ -455,16 +407,14 @@ export class BossActor {
     if (this.banner) title = this.banner;
     if (fell) title = `🏆 ${who.name} fell!`;
     g.fillText(title, W / 2, 22, W - 16);
-    if (this.bar) {
-      g.fillStyle = "#5b1f1a";
-      g.fillRect(16, 44, W - 32, 18);
-      const share = fell ? 0 : this.share;
-      g.fillStyle = hpColour(share);
-      g.fillRect(16, 44, Math.max(0, (W - 32) * share), 18);
-      g.font = "700 15px system-ui, sans-serif";
-      g.fillStyle = "#ffffff";
-      g.fillText(fell ? "0 HP" : `${compact(this.hp)} / ${compact(this.maxHp)}`, W / 2, 54);
-    }
+    g.fillStyle = "#5b1f1a";
+    g.fillRect(16, 44, W - 32, 18);
+    const share = fell ? 0 : this.share;
+    g.fillStyle = BOSS_HP[hpTone(share)];
+    g.fillRect(16, 44, Math.max(0, (W - 32) * share), 18);
+    g.font = "700 15px system-ui, sans-serif";
+    g.fillStyle = "#ffffff";
+    g.fillText(fell ? "0 HP" : `${compact(this.hp)} / ${compact(this.maxHp)}`, W / 2, 54);
     this.plateTex.needsUpdate = true;
   }
 
@@ -512,6 +462,7 @@ export class BossActor {
       const k = (t - f.at) / 1.8;
       if (k >= 1) {
         this.root.remove(f.m);
+        disposeObject(f.m);
         this.floats.splice(i, 1);
         continue;
       }
@@ -528,12 +479,6 @@ export class BossActor {
       this.draw();
     }
   }
-}
-
-function bossTrophy(): Model {
-  const m = new Model();
-  m.add(buildTrophy());
-  return m;
 }
 
 // MARK: Room props
@@ -667,7 +612,6 @@ function dungeonExit(): Model {
   const m = new Model();
   const stairs = buildStairs({
     dir: "up",
-    wall: STONE.wallTop,
     wood: STONE.wallTop,
     tread: tint(C.stone, 0.4),
     plate: "OUT",
@@ -681,12 +625,6 @@ function dungeonExit(): Model {
 export interface Terminal extends Model {
   set: (share: number | null) => void;
 }
-/** The boss HP bar's colour on the wall terminal: green above half, amber above a fifth, else red. */
-const terminalColour = (share: number): string => {
-  if (share > 0.5) return "#3ddc84";
-  if (share > 0.2) return "#f5d14a";
-  return "#e8584f";
-};
 
 function terminal(): Terminal {
   const m = new Model() as Terminal;
@@ -704,7 +642,7 @@ function terminal(): Terminal {
     g.fillStyle = "#12301f";
     g.fillRect(4, 14, W - 8, 12);
     if (share !== null) {
-      g.fillStyle = terminalColour(share);
+      g.fillStyle = TERMINAL_HP[hpTone(share)];
       g.fillRect(4, 14, Math.max(1, Math.round((W - 8) * share)), 12);
       g.fillStyle = "#e4f5fd";
       g.fillText(`${Math.round(share * 100)}%`, 4, 35);
@@ -948,27 +886,24 @@ export function trophyShelf(earned: ReadonlySet<string>, solidGhost = false): Mo
 }
 
 export const DUNGEON_ASSETS: readonly Asset[] = [
-  { id: "tile:Z", name: "Boss dais", price: 0, w: 5, d: 3, build: dais },
-  { id: "tile:j", name: "Torch", price: 0, w: 1, d: 1, build: torch },
-  { id: "tile:l", name: "War desk", price: 0, w: 1, d: 1, build: warDesk },
+  { id: "tile:Z", w: 5, d: 3, build: dais },
+  { id: "tile:j", w: 1, d: 1, build: torch },
+  { id: "tile:l", w: 1, d: 1, build: warDesk },
   {
     id: "tile:r",
-    name: "Raider's seat",
-    price: 0,
     w: 1,
     d: 1,
     build: raiderSeat,
     seat: { at: [0, 0.35, 0], turn: Math.PI },
   },
-  { id: "tile:R", name: "Office door", price: 0, w: 1, d: 1, build: officeDoor },
-  { id: "dungeon:exit", name: "Dungeon exit", price: 0, w: 1, d: 1, build: dungeonExit },
-  { id: "tile:M", name: "Wall terminal (boss HP)", price: 0, w: 1, d: 1, build: terminal },
-  { id: "tile:Y", name: "Golden Hourglass", price: 0, w: 1, d: 1, build: hourglass },
-  { id: "tile:V", name: "Golden Rebase", price: 0, w: 1, d: 1, build: rebase },
+  { id: "tile:R", w: 1, d: 1, build: officeDoor },
+  { id: "dungeon:exit", w: 1, d: 1, build: dungeonExit },
+  // The wall terminal with the boss's HP.
+  { id: "tile:M", w: 1, d: 1, build: terminal },
+  { id: "tile:Y", w: 1, d: 1, build: hourglass },
+  { id: "tile:V", w: 1, d: 1, build: rebase },
   {
     id: "tile:U",
-    name: "Trophy shelf",
-    price: 0,
     w: 4,
     d: 1,
     build: () => trophyShelf(new Set(TROPHIES.filter((_, i) => i % 4 !== 3).map((t) => t.id))),

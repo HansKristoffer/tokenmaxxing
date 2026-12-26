@@ -108,16 +108,16 @@ function drawTag(
 }
 
 /** A price placard leaning back on a little stand, to stand on the floor in front of a piece. */
-export function priceTag(row: Pick<FurnRow, "name" | "price" | "level" | "earned">, scale = 1): Model {
+export function priceTag(row: Pick<FurnRow, "name" | "price" | "level" | "earned">): Model {
   const m = new Model();
-  const [w, h] = [1.0 * scale, 0.4 * scale];
+  const [w, h] = [1.0, 0.4];
   const tex = canvasTexture(256, 102, (ctx) => drawTag(ctx, 256, 102, row), true);
 
-  const lean = m.part([0, 0.03 * scale, 0]);
+  const lean = m.part([0, 0.03, 0]);
   lean.rotation.x = -0.5;
-  lean.box([w + 0.06, h + 0.06, 0.04 * scale], INK, [0, 0, 0], 0.01);
-  lean.plane(w, h, glow("#fff", tex), [0, (h + 0.06) / 2, 0.025 * scale]);
-  m.box([w * 0.3, 0.06 * scale, 0.12 * scale], C.woodDark, [0, 0, -0.05 * scale], 0.01);
+  lean.box([w + 0.06, h + 0.06, 0.04], INK, [0, 0, 0], 0.01);
+  lean.plane(w, h, glow("#fff", tex), [0, (h + 0.06) / 2, 0.025]);
+  m.box([w * 0.3, 0.06, 0.12], C.woodDark, [0, 0, -0.05], 0.01);
   return m;
 }
 
@@ -233,7 +233,6 @@ export function setSign(title: string, sub: string): Model {
 }
 
 export interface BankSlot {
-  id: string;
   model: Model;
   row: Pick<FurnRow, "name" | "price" | "level" | "earned">;
 }
@@ -284,7 +283,6 @@ export function shelfBank(w: number, slots: readonly BankSlot[]): { model: Model
     const column = index % perLevel;
     const x = -w / 2 + 0.15 + pitch * (column + 0.5);
 
-    slot.model.updateMatrixWorld(true);
     fitTo(slot.model, 0.66, pitch - 0.2);
     const holder = m.part([x, levels[level]!, -0.06]);
     holder.add(slot.model);

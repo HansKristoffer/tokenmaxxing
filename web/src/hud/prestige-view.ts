@@ -8,7 +8,8 @@ import {
   prestigeTag,
   REWARD_LEVEL,
   RUN_LEVELS,
-  runLevelCoins,
+  RUN_MILESTONE_COINS,
+  TOKENS_PER_LEVEL,
 } from "@tokenmaxxing/core/prestige.ts";
 import { claimableBetween, type PrestigeBadge, type RunReward } from "@tokenmaxxing/core/prestige-run.ts";
 
@@ -76,7 +77,7 @@ export const rewardPlan = (t: PrestigeTrack): PlanRow[] =>
 
 /** The coin milestones of a run: the ordinary level pays and the five bonus levels. */
 export const coinSchedule = (): { level: number; coins: number }[] =>
-  [10, 20, 30, 40, 50].map((level) => ({ level, coins: runLevelCoins(level) }));
+  Object.entries(RUN_MILESTONE_COINS).map(([level, coins]) => ({ level: Number(level), coins }));
 
 export const KEEP = [
   "Every item you own, including earlier prestige wearables",
@@ -84,7 +85,7 @@ export const KEEP = [
   "Your past prestige tags",
 ] as const;
 export const RESTART = [
-  "A new run of 50 levels (50 billion tokens), with tokens past the previous cap carried over",
+  `A new run of ${RUN_LEVELS} levels (${(RUN_LEVELS * TOKENS_PER_LEVEL) / 1e9} billion tokens), with tokens past the previous cap carried over`,
 ] as const;
 
 export interface RunToast {

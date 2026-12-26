@@ -70,8 +70,6 @@ export function iconKey(s: IconSpec): string {
       return `trophy:${s.id}.${s.earned === false ? 0 : 1}`;
     case "desk":
       return `desk:${s.tier}`;
-    case "boss":
-      return `boss:${s.id}`;
     case "case":
       // The Night Market, the first case, keeps the shorter key it had before cases had ids.
       return s.caseId && s.caseId !== "night-market" ? `case:${s.caseId}:${s.what}` : `case:${s.what}`;

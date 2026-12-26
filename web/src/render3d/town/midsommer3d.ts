@@ -1,4 +1,3 @@
-import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import { frontOf } from "@tokenmaxxing/core/maps.ts";
 import { blanketCount, flagCount, wormAt, wormCount } from "@tokenmaxxing/core/midsommer.ts";
 import { BONFIRE } from "@tokenmaxxing/core/sankthans.ts";
@@ -10,7 +9,7 @@ import { bonfireNow } from "../../game/sankthans.ts";
 import { lightsNow } from "../../game/sky.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, geometryDetail, Model, painted } from "../kit/kit.ts";
+import { canvasTexture, geometryDetail, Model, painted, stepped } from "../kit/kit.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
@@ -35,18 +34,16 @@ let clothTexture: THREE.CanvasTexture | null = null;
 /** The Dannebrog as a 37 x 28 picture (the cross set toward the pole), crisp like the rest of the town. */
 function dannebrog(): THREE.CanvasTexture {
   if (clothTexture) return clothTexture;
-  const c = document.createElement("canvas");
-  c.width = 37;
-  c.height = 28;
-  const g = c.getContext("2d")!;
-  g.fillStyle = RED;
-  g.fillRect(0, 0, 37, 28);
-  g.fillStyle = WHITE;
-  g.fillRect(12, 0, 5, 28);
-  g.fillRect(0, 11, 37, 5);
-  clothTexture = new THREE.CanvasTexture(c);
-  clothTexture.magFilter = THREE.NearestFilter;
-  clothTexture.colorSpace = THREE.SRGBColorSpace;
+  clothTexture = canvasTexture(37, 28, (g) => {
+    g.fillStyle = RED;
+    g.fillRect(0, 0, 37, 28);
+    g.fillStyle = WHITE;
+    g.fillRect(12, 0, 5, 28);
+    g.fillRect(0, 11, 37, 5);
+  });
+  // Smooth when it is small on screen.
+  clothTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  clothTexture.generateMipmaps = true;
   return clothTexture;
 }
 
@@ -222,10 +219,6 @@ export class Midsommer3d extends Seasonal<true> {
     this.group.add(this.heks);
     const [fx, fz] = this.toWorld(BONFIRE.x, BONFIRE.y);
     this.fire = [fx + (BONFIRE.w - 1) / 2, 0.8, fz];
-    this.group.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     return true;
   }
 
@@ -291,7 +284,7 @@ export class Midsommer3d extends Seasonal<true> {
 }
 
 /** Birgit, the båltaler: a long-haired woman in a long dress with a flower wreath, a sheet of speech in her hand. */
-export function baltalerModel(_npc: FestiveNpc): THREE.Object3D {
+export function baltalerModel(): THREE.Object3D {
   const root = new THREE.Group();
   const av = new Avatar(lookFrom2D(BALTALER_LOOK));
   av.expression = "happy";
@@ -304,12 +297,9 @@ export function baltalerModel(_npc: FestiveNpc): THREE.Object3D {
   stump.box([0.26, 0.012, 0.34], WHITE, [0.7, 0.48, 0.1], 0.004).rotation.y = 0.4;
   root.add(stump);
   mergeStill(stump);
-  let last = 0;
-  root.userData.tick = (t: number) => {
+  root.userData.tick = stepped((dt, t) => {
     av.talking = Math.floor(t / 4) % 3 === 0;
-    const dt = Math.min(0.1, Math.max(0, t - last));
     av.update(dt, t);
-    last = t;
-  };
+  });
   return root;
 }

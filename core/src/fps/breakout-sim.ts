@@ -14,7 +14,6 @@ import {
   type BossTally,
   BURST_GAP_MS,
   bossHp,
-  castFoe,
   damageTotal,
   EMERGE_MS,
   FLEE_MS,
@@ -34,7 +33,7 @@ import {
   SLAM_DAMAGE,
   SLAM_MS,
   STRIKE_AT,
-  shapeOf,
+  shootFoe,
   VOLLEY_MS,
   waysOf,
 } from "./breakout.ts";
@@ -323,13 +322,8 @@ export class BreakoutSim {
   meet(ray: Ray, seenAt: number, limit: number): FoeMet | null {
     let best: FoeMet | null = null;
     for (const f of this.foes()) {
-      if (f.act === "fall" || f.act === "home") continue;
-      const was = { kind: f.kind, ...rewound(f, seenAt) };
-      // From inside it (nothing keeps one out) there is no missing it.
       const within: number = best?.at ?? limit;
-      const hit: { at: number; head: boolean } | null = isInside(ray, was)
-        ? { at: 0, head: false }
-        : castFoe(ray, was, within);
+      const hit = shootFoe(ray, { kind: f.kind, act: f.act, ...rewound(f, seenAt) }, within);
       if (hit && hit.at < within) best = { id: f.id, kind: f.kind, yaw: f.yaw, ...hit };
     }
     return best;
@@ -650,12 +644,6 @@ function rewound(f: Foe, t: number): Spot {
     return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
   }
   return past[0] ?? { x: f.x, z: f.z };
-}
-
-/** Whether a ray starts within the foe's trunk. */
-function isInside(ray: Ray, foe: { kind: FoeKind; x: number; z: number }): boolean {
-  const trunk = shapeOf(foe.kind).posts[0]!;
-  return Math.hypot(ray.x - foe.x, ray.z - foe.z) < trunk.r && ray.y >= trunk.y0 && ray.y <= trunk.y1;
 }
 
 const whereIs = (o: SeenOrb, t: number): { x: number; y: number; z: number } => {

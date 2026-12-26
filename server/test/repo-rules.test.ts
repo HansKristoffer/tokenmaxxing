@@ -20,6 +20,10 @@ test("the Docker image runs the Bun the repo pins", async () => {
   expect(`bun@${dockerBun}`).toBe(rootPkg.packageManager);
 });
 
+test("the types are those of the Bun the repo pins", () => {
+  expect(`bun@${rootPkg.devDependencies["@types/bun"]}`).toBe(rootPkg.packageManager);
+});
+
 test("start.ts mirrors the RivetKit the server runs: re-check its engine env and config on an upgrade", async () => {
   const mirrored = (await read("server/src/start.ts")).match(/RivetKit (\d+\.\d+\.\d+) passes/)?.[1];
   expect(mirrored).toBe(serverPkg.dependencies.rivetkit);

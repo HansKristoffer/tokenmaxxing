@@ -104,7 +104,7 @@ export const HOUR = 60 * MIN;
 let seq = 0;
 
 /** An hour ago, but never on yesterday: just after midnight in the world, today's boards would miss it. */
-const anHourAgoToday = () => Math.max(Date.now() - HOUR, dayStart(dayKey(Date.now())));
+export const anHourAgoToday = () => Math.max(Date.now() - HOUR, dayStart(dayKey(Date.now())));
 
 /**
  * Lifetime tokens past level 10 (`OFFICE_LEVEL`) and short of level 40 (the second office size): ~38B over

@@ -5,6 +5,7 @@
  * brings its own paint), and height in alpha, which gives the light something to catch on.
  */
 import * as THREE from "three";
+import { QUAD_VERTEX } from "./quad.ts";
 
 /** The layers, in order. */
 export const LAYER = {
@@ -27,10 +28,6 @@ const LAYERS = Object.keys(LAYER).length;
 /** Edge of a layer in pixels, and how many world units it covers before it repeats. */
 const SIZE = 512;
 export const SURFACE_SPAN = 4;
-
-const VERT = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 const FRAG = /* glsl */ `
 varying vec2 vUv;
@@ -208,7 +205,7 @@ void main() {
     float w = fbm(uv, vec2(3.0, 9.0), 121.0);
     float ring = sin((uv.y * 26.0 + w * 2.6 + fbm(uv, vec2(2.0, 4.0), 122.0) * 3.0) * 6.28318) * 0.5 + 0.5;
     float fibre = fbm(uv, vec2(9.0, 170.0), 123.0);
-    vec4 s = stones(vec2(uv.x, uv.y), vec2(5.0, 11.0), 0.9, 124.0);
+    vec4 s = stones(uv, vec2(5.0, 11.0), 0.9, 124.0);
     float knot = smoothstep(0.20, 0.05, s.x) * step(0.80, h1(s.zw, 125.0));
     c = vec3(GREY) * (0.86 + 0.13 * ring + (fibre - 0.5) * 0.42) * (1.0 - knot * 0.42);
     h = 0.5 + 0.18 * ring + (fibre - 0.5) * 0.45 - knot * 0.2;
@@ -223,7 +220,7 @@ void main() {
     float row = floor(uv.y * rows);
     float v = fract(uv.y * rows);
     float r = h1(vec2(row, 5.0), 141.0);
-    float g = fbm(vec2(uv.x, uv.y), vec2(7.0, 130.0), 142.0);
+    float g = fbm(uv, vec2(7.0, 130.0), 142.0);
     c = vec3(GREY) * (0.965 + 0.05 * (r - 0.5) + 0.10 * (g - 0.5));
     // Each board's foot stands proud and shades the top of the one below.
     c *= mix(0.72, 1.0, smoothstep(1.0, 0.80, v)) * (1.0 + 0.05 * smoothstep(0.12, 0.0, v));
@@ -274,7 +271,7 @@ export function bindSurfaces(r: THREE.WebGLRenderer): void {
     t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping;
     t.texture.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy());
     const mat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
+      vertexShader: QUAD_VERTEX,
       fragmentShader: FRAG,
       uniforms: { uLayer: { value: 0 } },
       depthTest: false,

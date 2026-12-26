@@ -5,7 +5,7 @@
 
 import { envInt } from "./config.ts";
 
-export type WatchdogConfig = {
+type WatchdogConfig = {
   /** Time between probes. */
   intervalMs: number;
   /** How long one probe may take before it counts as failed. */
@@ -17,15 +17,8 @@ export type WatchdogConfig = {
 };
 
 /**
- * Defaults are for production: a probe gets 20 s (an actor call is ~10 ms when the machine is idle),
- * and it takes 5 failed probes spanning at least 2 minutes to give up.
- *
- * | Var | Default | |
- * |---|---|---|
- * | `HEALTH_INTERVAL_MS` | 30000 | time between probes |
- * | `HEALTH_TIMEOUT_MS` | 20000 | one probe's patience |
- * | `HEALTH_FAILURES` | 5 | failed probes in a row before exiting |
- * | `HEALTH_WINDOW_MS` | 120000 | ...which must also span this long |
+ * Defaults are for production, and patient: an actor call takes milliseconds, but a busy machine can
+ * hold one up for many seconds, and a restart then only makes it worse.
  */
 export function watchdogConfig(env: Record<string, string | undefined>): WatchdogConfig {
   return {

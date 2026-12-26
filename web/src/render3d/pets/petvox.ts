@@ -92,20 +92,21 @@ export class Grid {
     this.cells.delete(key(x, y, z));
     return this;
   }
-  get size(): number {
-    return this.cells.size;
-  }
 
   /** Every cell as [x, y, z, colour]. */
   each(fn: (x: number, y: number, z: number, c: Rgb) => void): void {
     for (const [k, c] of this.cells) fn((k >> 16) - 128, ((k >> 8) & 255) - 128, (k & 255) - 128, c);
   }
 
-  /** A solid box, corners inclusive. */
+  /** A solid box, corners inclusive and in either order (a mirrored part's x range runs backwards). */
   box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, p: Paint): this {
-    for (let x = Math.round(x0); x <= Math.round(x1); x++) {
-      for (let y = Math.round(y0); y <= Math.round(y1); y++) {
-        for (let z = Math.round(z0); z <= Math.round(z1); z++) this.fill(x, y, z, p);
+    const range = (a: number, b: number) => [Math.round(Math.min(a, b)), Math.round(Math.max(a, b))] as const;
+    const [left, right] = range(x0, x1);
+    const [bottom, top] = range(y0, y1);
+    const [back, front] = range(z0, z1);
+    for (let x = left; x <= right; x++) {
+      for (let y = bottom; y <= top; y++) {
+        for (let z = back; z <= front; z++) this.fill(x, y, z, p);
       }
     }
     return this;
@@ -253,27 +254,6 @@ export class Grid {
     return g;
   }
 }
-
-/** `Grid.box` with its corners in either order, for a mirrored limb whose x range runs backwards. */
-export const slab = (
-  g: Grid,
-  x0: number,
-  x1: number,
-  y0: number,
-  y1: number,
-  z0: number,
-  z1: number,
-  p: string,
-) =>
-  g.box(
-    Math.min(x0, x1),
-    Math.max(x0, x1),
-    Math.min(y0, y1),
-    Math.max(y0, y1),
-    Math.min(z0, z1),
-    Math.max(z0, z1),
-    p,
-  );
 
 // MARK: Baking
 
@@ -466,23 +446,26 @@ export interface Rig {
   head: THREE.Group;
   /** Squashed shut when asleep. */
   eyes: THREE.Mesh[];
-  fore: THREE.Mesh[];
-  hind: THREE.Mesh[];
-  tails: THREE.Object3D[];
+  fore?: THREE.Mesh[];
+  hind?: THREE.Mesh[];
+  tails?: THREE.Object3D[];
   /** Gear anchors, in the head's own space: the neck's middle (and its radius) and the top of the head. */
   neck: V3;
   neckR: number;
   top: V3;
   /** Quadrupeds sit back on their haunches; the rest just settle. */
-  tilt: boolean;
+  tilt?: boolean;
   /** How much its fore legs stretch to reach the ground when it sits back (about 0.6 x zF / leg height). */
   sitStretch?: number;
   /** Hover height for the ones that float. */
   float?: number;
   /** Hip-to-nose length, to centre the pet on its tile. */
   span: number;
-  /** Own animation (flames, fins, props). */
-  fx?: (t: number, moving: boolean) => void;
+  /**
+   * Own animation (flames, fins, props). It may set the body's height and squash and the head's nod outright: the
+   * sit and sleep pose goes on top. `rest` runs from 0 on its feet to 1 sitting or asleep, for what must stop then.
+   */
+  fx?: (t: number, moving: boolean, rest: number) => void;
 }
 
 /** A small eye mesh from rows of colours (top row first, "" is empty); pivots on its middle so it squashes shut. */
@@ -497,7 +480,6 @@ export function eye(rows: string[][]): THREE.Mesh {
   });
   const m = bake(g, { origin: [(w - 1) / 2, (h - 1) / 2, 0], flat: true, jitter: 0 });
   m.scale.z = 0.4;
-  m.userData.sy = 1;
   m.castShadow = false;
   return m;
 }
@@ -508,9 +490,15 @@ export const SIDES = [-1, 1] as const;
 export const U = (n: number) => n * VOX;
 export const DARK = "#14101c";
 export const GLINT = "#f4f6ff";
-export type Built = { rig: Rig; body: Model; fore: Model };
+/** Two dark eye rows with a glint at the bottom right. */
+export const DARK_EYES = [
+  [DARK, DARK],
+  [DARK, GLINT],
+];
+/** `fore` holds the fore legs, which stay level when the body tilts back to sit. */
+export type Built = { rig: Rig; body: Model; fore?: Model };
 
-/** A mesh from a grid, placed at `at` (cells). Its origin is the grid's own (0, 0, 0). */
+/** A mesh from a grid, placed at `at` (cells). Its origin is the grid's own (0, 0, 0) unless `origin` (cells) moves it. */
 export function put(
   parent: THREE.Object3D,
   g: Grid,
@@ -518,8 +506,9 @@ export function put(
   seed = 0,
   opacity = 1,
   flat = false,
+  origin?: V3,
 ): THREE.Mesh {
-  const m = bake(g, { seed, opacity, flat });
+  const m = bake(g, { origin, seed, opacity, flat });
   m.position.set(U(at[0]), U(at[1]), U(at[2]));
   parent.add(m);
   return m;
@@ -534,7 +523,8 @@ export function joint(parent: THREE.Object3D, at: V3, rotY = 0): Model {
   return m;
 }
 
-export const speckle = (c: Cell, a: string, b: string, seed: number, k = 0.3) =>
+/** `a` with flecks of `b` mixed into it: a coarse fur or feather texture. */
+export const speckle = (c: Pick<Cell, "x" | "y" | "z">, a: string, b: string, seed: number, k = 0.3) =>
   hash(c.x, c.y, c.z, seed) < k * 0.8 ? mix(a, b, 0.55) : a;
 
 /** Two eyes on `head`, mirrored across x at (±x, y, z) cells, each turned `turn` out to its side. */
@@ -544,7 +534,7 @@ export function eyePair(
   y: number,
   z: number,
   rows: string[][],
-  turn: number,
+  turn = 0,
 ): THREE.Mesh[] {
   return SIDES.map((s) => {
     const e = eye(rows);
@@ -553,4 +543,47 @@ export function eyePair(
     head.add(e);
     return e;
   });
+}
+
+/**
+ * A leg that hangs from its hip joint (cells), `len` long and `w` wide, on a foot of its own colour: a `hoof` as wide
+ * as the leg, a `toe` a cell longer on the ground, or a `foot` a cell longer all the way up.
+ */
+export function leg(
+  parent: THREE.Object3D,
+  at: V3,
+  len: number,
+  w: number,
+  coat: (c: Cell) => string,
+  foot: string,
+  shape: "hoof" | "toe" | "foot",
+  seed = 5,
+): Model {
+  const j = joint(parent, at);
+  const g = new Grid();
+  const lo = -Math.floor(w / 2);
+  const hi = lo + w - 1;
+  g.box(lo, hi, -len + 2, -1, lo, hi, (c) => coat({ ...c, t: (c.y + len) / len }));
+  g.box(lo, hi, -len, -len + 1, lo, shape === "foot" ? hi + 1 : hi, foot);
+  if (shape === "toe") g.box(lo, hi, -len, -len, hi + 1, hi + 1, foot);
+  put(j, g, [0, 0, 0], seed);
+  return j;
+}
+
+/** Strides a set of legs: `phase` each, `amp` radians, a trot when moving and (optionally) a fidget at rest. */
+export function stride(
+  legs: { j: Model; phase: number }[],
+  t: number,
+  moving: boolean,
+  amp = 0.7,
+  fidget = 0,
+): void {
+  for (const l of legs) {
+    l.j.rotation.x = moving ? Math.sin(t * 13 + l.phase) * amp : Math.sin(t * 9 + l.phase) * fidget;
+  }
+}
+
+/** Swings a limb joint about x as a trot: `i` picks its phase (diagonal pairs move together). */
+export function trot(l: THREE.Object3D, t: number, moving: boolean, i: number, amp = 0.7, rate = 13): void {
+  l.rotation.x = moving ? Math.sin(t * rate + (i % 2 ? Math.PI : 0) + (i > 1 ? 1.5 : 0)) * amp : 0;
 }

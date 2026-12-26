@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { frameAt, frontView, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -16,7 +16,6 @@ const GLOW = "#c4a8ff";
 
 // Ascendant visor: a violet crown with a silver band round the brow and a dark violet lens set in under it, a bright
 // rune stone at the top, and two swept-back wings of light rising off the temples. It stops above the eyes.
-// prettier-ignore
 const HAT: Art = {
   down: [
     "..w....gg....w..",
@@ -114,7 +113,6 @@ const capeUp = (rune: string): string[] =>
     8,
   );
 
-// prettier-ignore
 const BACK: Back = {
   views: {
     down: { behind: CAPE_DOWN, front: frameAt(["....S......S...."], 9) },
@@ -125,7 +123,6 @@ const BACK: Back = {
   pal: { o, S: SILVER, V: VIOLET, v: "#6d3fd0", r: "#7f66c9", g: "#f0e6ff" },
 };
 
-const TAU = Math.PI * 2;
 const SPARKS = 16;
 /** Feathers of light climbing alongside the sparks, each a short leaning silver diagonal on a violet quill. */
 const FEATHERS = 3;

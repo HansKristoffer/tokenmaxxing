@@ -55,8 +55,6 @@ export function firstWeekday(year: number, month: number, weekday: number): numb
   return 1 + ((weekday - first + 7) % 7);
 }
 
-// A calendar reads best one day to a line.
-// prettier-ignore
 export const HOLIDAYS: Record<HolidayId, Holiday> = {
   /** Seven weeks before Easter Sunday. */
   fastelavn: { name: "Fastelavn", emoji: "🎭", date: (y) => shift(y, easter(y), -49) },
@@ -85,25 +83,24 @@ const holidayDay = (id: HolidayId, year: number): number => dayNumber(year, ...H
 
 /**
  * Whether the world day `ms` is in is from `before` days before `id` to `after` days after it, both included:
- * `near("halloween", ms, 0, 0)` is Halloween itself. Windows may cross New Year.
+ * `near("halloween", ms, 0, 0)` is Halloween itself. Windows may cross New Year, and are shorter than half a year.
  */
 export function near(id: HolidayId, ms: number, before: number, after: number): boolean {
+  const k = daysFrom(id, ms);
+  return k >= -before && k <= after;
+}
+
+/** The year whose `id` is nearest the world day `ms` is in. */
+function nearestYear(id: HolidayId, ms: number): number {
   const today = worldDayNumber(ms);
   const { y } = worldWall(ms);
-  return [y - 1, y, y + 1].some((year) => {
-    const k = today - holidayDay(id, year);
-    return k >= -before && k <= after;
-  });
+  const off = (year: number) => Math.abs(holidayDay(id, year) - today);
+  return [y - 1, y, y + 1].reduce((a, b) => (off(b) < off(a) ? b : a));
 }
 
 /** Days from `id` to the world day `ms` is in (0 on it, negative before it), for its nearest occurrence. */
-export function daysFrom(id: HolidayId, ms: number): number {
-  const today = worldDayNumber(ms);
-  const { y } = worldWall(ms);
-  return [y - 1, y, y + 1]
-    .map((year) => today - holidayDay(id, year))
-    .reduce((a, b) => (Math.abs(b) < Math.abs(a) ? b : a));
-}
+export const daysFrom = (id: HolidayId, ms: number): number =>
+  worldDayNumber(ms) - holidayDay(id, nearestYear(id, ms));
 
 /**
  * Minutes from `id`'s midnight (Copenhagen) to `ms`, for its nearest occurrence: negative before it, past
@@ -116,11 +113,7 @@ export function minutesFrom(id: HolidayId, ms: number): number {
 
 /** `D. month` of `id`'s day `n` days from it, the one nearest `ms` (for "until 2 November"). */
 export function dateLabel(id: HolidayId, ms: number, n = 0): string {
-  const today = worldDayNumber(ms);
-  const { y } = worldWall(ms);
-  const year = [y - 1, y, y + 1].reduce((a, b) =>
-    Math.abs(holidayDay(id, b) - today) < Math.abs(holidayDay(id, a) - today) ? b : a,
-  );
+  const year = nearestYear(id, ms);
   const [m, d] = shift(year, HOLIDAYS[id].date(year), n);
   return `${d} ${MONTHS[m - 1]}`;
 }

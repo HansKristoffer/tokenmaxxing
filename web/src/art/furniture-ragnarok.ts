@@ -4,7 +4,7 @@
  * looks these up through `fancyPiece`. Cold oak, iron, fur and gold leaf; nothing here is a hate symbol and the
  * runestone's marks are the safe set only (the glyphs `render3d/furniture/norse3d.ts` names).
  */
-import type { FancyPiece } from "./furniture-fancy.ts";
+import { type FancyPiece, piece } from "./furniture-base.ts";
 import { C } from "./palette.ts";
 import { blob, box, dots, oval, type Pen, shadow } from "./pixels.ts";
 
@@ -16,7 +16,6 @@ const N = {
   steel: "#7a8394",
   bone: "#e8dfc8",
   boneDark: "#b8a98a",
-  fur: "#9aa3ad",
   frost: "#cfe8f2",
   red: "#a8322e",
   redDark: "#7a2220",
@@ -25,7 +24,6 @@ const N = {
   gold: "#e9b73d",
   goldDark: "#b8860b",
   goldLight: "#ffd36a",
-  ember: "#ff9a3c",
   raven: "#252a3a",
   sheen: "#4a4366",
   bear: "#5a3c26",
@@ -41,7 +39,6 @@ const N = {
 } as const;
 
 // The raven on the cloth, in profile with its wings folded: 12×8.
-// prettier-ignore
 const BANNER_RAVEN = [
   "......kkk...",
   ".....kkkwbb.",
@@ -70,8 +67,7 @@ const RAVEN_COLOURS: Partial<Record<string, string>> = {
 
 function ravenBanner(p: Pen, frame: number): void {
   // The pole across the top, a gold knob at each end.
-  p.rect(2, 1, 28, 3, C.ink);
-  p.rect(3, 2, 26, 1, N.oakLight);
+  box(p, 2, 1, 28, 3, N.oakLight);
   p.rect(3, 3, 26, 1, N.oakDark);
   for (const x of [0, 29]) {
     const inset = x === 0 ? 0 : 1;
@@ -220,8 +216,7 @@ function meadStump(p: Pen): void {
   );
 
   // The horn lying across it: curved bone, a gold cap, spilled foam.
-  p.rect(4, 3, 7, 3, C.ink);
-  p.rect(5, 4, 5, 1, N.bone);
+  box(p, 4, 3, 7, 3, N.bone);
   p.rect(5, 3, 3, 1, N.boneDark);
   p.px(10, 3, N.goldLight);
   p.rect(11, 3, 2, 2, C.ink);
@@ -333,7 +328,6 @@ function feastTable(p: Pen, frame: number): void {
 }
 
 // Three safe glyphs, one over the other (Gebo, Raidho, Mannaz): 3×5 each, painted red.
-// prettier-ignore
 const STONE_GLYPHS = [
   ["X.X", "X.X", ".X.", "X.X", "X.X"],
   ["XX.", "X.X", "XX.", "X.X", "X.X"],
@@ -368,11 +362,7 @@ function runestone(p: Pen): void {
 
   // The inscription, painted in loud colours: three glyphs, red with a woad dot between.
   for (const [i, glyph] of STONE_GLYPHS.entries()) {
-    for (const [dy, row] of glyph.entries()) {
-      for (const [dx, c] of [...row].entries()) {
-        if (c === "X") p.px(6 + dx, 7 + i * 6 + dy, N.red);
-      }
-    }
+    p.grid(glyph, { X: N.red }, 6, 7 + i * 6);
   }
   p.px(8, 12, N.woad);
   p.px(8, 18, N.woad);
@@ -494,48 +484,16 @@ function yggdrasil(p: Pen, frame: number): void {
   p.rect(32, sy - 2, 1, 3, "#c0592a");
 }
 
-const piece = (
-  id: string,
-  name: string,
-  w: number,
-  height: number,
-  draw: FancyPiece["draw"],
-  extra: Partial<Pick<FancyPiece, "frames" | "frameMs" | "placement" | "rarity">>,
-): FancyPiece => ({
-  id,
-  name,
-  w,
-  h: 1,
-  height,
-  price: 0,
-  rarity: "common",
-  frames: 1,
-  frameMs: 500,
-  tint: null,
-  placement: "floor",
-  draw,
-  ...extra,
-});
-
 /** The Ragnarok Eve case's pieces (`RAGNAROK_PIECES` in core/src/case-ragnarok.ts). */
 export const RAGNAROK_FURNITURE: readonly FancyPiece[] = [
-  piece("norse-raven-banner", "Raven banner", 2, 16, ravenBanner, {
+  piece("norse-raven-banner", 2, 16, ravenBanner, {
     frames: 2,
     frameMs: 600,
     placement: "wall",
-    rarity: "common",
   }),
-  piece("norse-bearskin-rug", "Bearskin rug", 2, 24, bearskinRug, { placement: "flat", rarity: "common" }),
-  piece("norse-mead-stump", "Mead stump", 1, 18, meadStump, { rarity: "common" }),
-  piece("norse-feast-table", "Feast table", 2, 28, feastTable, {
-    frames: 2,
-    frameMs: 500,
-    rarity: "uncommon",
-  }),
-  piece("norse-runestone", "Painted runestone", 1, 32, runestone, { rarity: "uncommon" }),
-  piece("norse-yggdrasil", "Yggdrasil sapling", 3, 56, yggdrasil, {
-    frames: 4,
-    frameMs: 450,
-    rarity: "rare",
-  }),
+  piece("norse-bearskin-rug", 2, 24, bearskinRug, { placement: "flat" }),
+  piece("norse-mead-stump", 1, 18, meadStump),
+  piece("norse-feast-table", 2, 28, feastTable, { frames: 2, frameMs: 500 }),
+  piece("norse-runestone", 1, 32, runestone),
+  piece("norse-yggdrasil", 3, 56, yggdrasil, { frames: 4, frameMs: 450 }),
 ];

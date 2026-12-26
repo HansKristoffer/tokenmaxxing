@@ -3,6 +3,7 @@
  * with a few flat bands (toon), the way the 2D sprites are drawn from string grids. Textures (planks,
  * wallpaper, screens) are painted on small canvases. Surface texel edges are antialiased while pixel interiors stay sharp.
  */
+import { random as seeded } from "@tokenmaxxing/core/games/random.ts";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { addPatch } from "./patches.ts";
@@ -431,29 +432,62 @@ export function canvasTexture(
   return t;
 }
 
-/** A small deterministic noise, so painted textures look the same every load. */
-export function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/** Letters `text` centred on (`x`, `y`), squeezed to fit `room`. What is lettered next is centred too. */
+export function centred(
+  g: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  font: string,
+  color: string,
+  room?: number,
+): void {
+  g.fillStyle = color;
+  g.font = font;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, x, y, room);
 }
+
+let softGlow: THREE.CanvasTexture | undefined;
+/** A soft round glow, white in the middle. One texture serves everything that glows, on the ground or in the air. */
+export function glowTexture(): THREE.CanvasTexture {
+  softGlow ??= canvasTexture(
+    64,
+    64,
+    (g) => {
+      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(0.4, "rgba(255,255,255,0.4)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    },
+    true,
+  );
+  softGlow.userData.shared = true;
+  return softGlow;
+}
+
+/** A small deterministic noise, so painted textures look the same every load. */
+export { seeded };
 
 const tintA = new THREE.Color();
 const tintWhite = new THREE.Color("#ffffff");
 const tintBlack = new THREE.Color("#000000");
 const tintCache = new Map<string, string>();
 
+/** `tint` straight into a colour: for an `f` that is new every frame, which would only fill `tint`'s cache. */
+export function tintInto(out: THREE.Color, hex: string, f: number): void {
+  out.set(hex).lerp(f > 0 ? tintWhite : tintBlack, Math.abs(f));
+}
+
 /** Moves `#rrggbb` towards white (`f` > 0) or black (`f` < 0). */
 export function tint(hex: string, f: number): string {
   const key = `${hex}|${f}`;
   const hit = tintCache.get(key);
   if (hit !== undefined) return hit;
-  tintA.set(hex).lerp(f > 0 ? tintWhite : tintBlack, Math.abs(f));
+  tintInto(tintA, hex, f);
   const out = `#${tintA.getHexString()}`;
   if (tintCache.size >= 4096) tintCache.clear();
   tintCache.set(key, out);
@@ -554,6 +588,51 @@ export function withTicks<T>(make: () => T): { value: T; ticks: Tick[] } {
   return { value, ticks: ticks.splice(before) };
 }
 
+/** A tick that also gets the seconds since its last run, capped so a long frame makes nobody jump. */
+export function stepped(fn: (dt: number, t: number) => void): Tick {
+  let last = 0;
+  return (t) => {
+    const dt = Math.min(0.1, Math.max(0, t - last));
+    last = t;
+    fn(dt, t);
+  };
+}
+
+/** Registers `fn` to run while `obj` is in a scene. */
+export function whileInScene(obj: THREE.Object3D, fn: (dt: number, t: number) => void): void {
+  const step = stepped(fn);
+  ticks.push((t) => {
+    let top = obj;
+    while (top.parent) top = top.parent;
+    if ((top as THREE.Scene).isScene) step(t);
+  });
+}
+
+/** Takes off `root` what marks its parts as moving, so a figure that is posed once can be baked into the room. */
+export function letBake(root: THREE.Object3D): void {
+  root.traverse((node) => {
+    delete node.userData.rigid;
+    const { material } = node as THREE.Mesh;
+    if (material && !Array.isArray(material)) delete material.userData.dynamic;
+  });
+}
+
+/** The words of `text` in lines no wider than `max` px in the canvas's current font. */
+export function wrapText(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > max && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  return [...lines, line];
+}
+
 const CODE_COLOURS = ["#ff7ab6", "#8fe3ff", "#ffe28a", "#a5d977", "#c9b6ff", "#e4f5fd"];
 /** A monitor showing an agent writing code, scrolling a line at a time. */
 export function codeScreen(seed: number, bg = "#1b1f2a"): THREE.CanvasTexture {
@@ -566,14 +645,11 @@ export function codeScreen(seed: number, bg = "#1b1f2a"): THREE.CanvasTexture {
     }));
     return { indent, words };
   });
-  const canvas = document.createElement("canvas");
-  canvas.width = 32;
-  canvas.height = 20;
-  const g = canvas.getContext("2d")!;
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+  // Painted over and over: the context is kept.
+  let g!: CanvasRenderingContext2D;
+  const t = canvasTexture(32, 20, (ctx) => {
+    g = ctx;
+  });
   let shown = -1;
   const speed = 2 + rnd() * 3;
   const draw = (top: number) => {

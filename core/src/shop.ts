@@ -206,11 +206,8 @@ ITEMS.forEach((item, at) => {
 });
 
 /**
- * The item a look's `slot` holds at `index`, if any. Each catalog has its own range of indices, so none ever
- * meets another: the shop's, the head pack's, the wardrobe's and the raid's loot below 100 (`LOOK_OPTIONS`), the
- * merchant's editions from 100, the holiday costumes from 200, the cases from 300 (Night Market), 400
- * (Nusantara), 500 (Ragnarok Eve) and 800 (Julemarked), the pond's treasures from 600, prestige from 700 and the
- * Julemarked's stalls from 900 and the gun shop's camouflage from 1000.
+ * The item a look's `slot` holds at `index`, if any. Each catalog has its own range of indices (`LOOK_OPTIONS`,
+ * then one from each `*_BASE`), so none ever meets another.
  */
 export const itemAt = (slot: string, index: number): Item | undefined =>
   BY_SLOT.get(slot as Slot)?.get(index)?.item;

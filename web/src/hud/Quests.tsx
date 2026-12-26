@@ -1,11 +1,10 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
 import type { Progress } from "@tokenmaxxing/core/quests.ts";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { refreshQuests } from "../net.ts";
 import { useHud } from "../store.ts";
-import { Modal, Pills } from "./ui.tsx";
+import { Modal, Pills, useLoad } from "./ui.tsx";
 
-/** A bar for `value` of `target`. */
 function Bar({ value, target, done }: { value: number; target: number; done: boolean }) {
   return (
     <span className={`quest-bar${done ? " done" : ""}`} aria-hidden>
@@ -29,10 +28,10 @@ export function Quests() {
   const board = useHud((s) => s.questBoard);
   // Fresh on open, and with every wallet poll (the counters move as you play).
   const quests = useHud((s) => s.wallet?.quests);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new `quests` is the cue to ask again
-  useEffect(() => void refreshQuests(), [quests]);
+  const { error } = useLoad(refreshQuests, [quests]);
   const [tab, setTab] = useState<(typeof TABS)[number][0]>("today");
-  if (!board) return <Modal title="🧾 Quests">Reading the board…</Modal>;
+  if (!board)
+    return <Modal title="🧾 Quests">{error ? <p className="error">{error}</p> : "Reading the board…"}</Modal>;
   const w = board.weekly;
   return (
     <Modal title="🧾 Quests">

@@ -4,10 +4,9 @@ import { CALM } from "@tokenmaxxing/core/sky.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { countMeshes, record2D } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { drawJulefrokost } = await import("../src/game/december.ts");
 const { weatherNow } = await import("../src/game/sky.ts");
@@ -21,14 +20,7 @@ const SUNDAY = new Date("2026-12-13T19:00:00Z");
 
 afterEach(() => setSystemTime());
 
-function drawn2D(): [number, number][] {
-  const items: { y: number; draw: () => void }[] = [];
-  const at: [number, number][] = [];
-  const g = { drawImage: (_s: unknown, x: number, y: number) => at.push([x / TILE, y / TILE]) };
-  drawJulefrokost({ g, items } as never);
-  for (const i of items) i.draw();
-  return at;
-}
+const drawn2D = () => record2D(drawJulefrokost).images.map(({ x, y }) => [x / TILE, y / TILE]);
 
 test("julefrokost lays every Tavern table in 2D, and the 3D spread shows on the same evenings", () => {
   Object.assign(world, { room: "inn", map: MAPS.inn });
@@ -42,11 +34,7 @@ test("julefrokost lays every Tavern table in 2D, and the 3D spread shows on the 
   const room = { group: new THREE.Group() };
   room.group.add(...tables);
   const spread = new JulefrokostSpread(room as never, tables);
-  let meshes = 0;
-  spread.group.traverse((o) => {
-    if ((o as { isMesh?: boolean }).isMesh) meshes++;
-  });
-  expect(meshes).toBeLessThanOrEqual(8);
+  expect(countMeshes(spread.group)).toBeLessThanOrEqual(8);
 
   setSystemTime(FRIDAY);
   expect(drawn2D().sort()).toEqual([...MAPS.inn.find("n")].sort());

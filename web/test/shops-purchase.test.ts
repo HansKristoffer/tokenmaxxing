@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { LOOT } from "@tokenmaxxing/core/loot.ts";
 import { parseLook } from "@tokenmaxxing/core/world.ts";
+import { CLOTHES } from "../src/render3d/shops/clothes-items.ts";
 import { FACE_ROWS } from "../src/render3d/shops/data/barber.ts";
 import { FURNITURE_SHOP_ROWS } from "../src/render3d/shops/data/furniture.ts";
 import { CATALOG_PETS, SHOP_PETWEAR } from "../src/render3d/shops/data/pets.ts";
@@ -10,28 +11,13 @@ import {
   lookWith,
   petVariantOf,
   purchaseOf,
-  realMerchId,
   wornIn,
 } from "../src/render3d/shops/purchase.ts";
-
-const LOOK = {
-  style: 0,
-  skin: 0,
-  hair: 0,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+import { BARE_LOOK } from "./support.ts";
 
 test("every shelf id maps onto a core item, decor or desk", () => {
   const ids = [
+    ...CLOTHES.map((c) => c.id),
     ...FACE_ROWS.map((r) => r.id),
     ...CATALOG_PETS.map((p) => p.id),
     ...SHOP_PETWEAR.map((p) => p.id),
@@ -73,47 +59,53 @@ test("what is free, earned or looted is never bought", () => {
   expect(purchaseOf("pet.6")).toEqual({ kind: "unsold", why: "level" });
   expect(purchaseOf("furn.g")).toEqual({ kind: "unsold", why: "earned" });
   expect(purchaseOf(LOOT[0]!.id)).toEqual({ kind: "unsold", why: "loot" });
+  expect(purchaseOf("hat.100")).toEqual({ kind: "unsold", why: "edition" });
   expect(purchaseOf("nothing.1").kind).toBe("unknown");
 });
 
 test("merch is a real company's, or nothing", () => {
-  expect(realMerchId("merch.7.cap")).toBe("merch.7.cap");
-  expect(realMerchId("merch.acmecorp.tee")).toBeNull();
-  expect(realMerchId("merch.7.sock")).toBeNull();
+  for (const id of ["merch.acmecorp.tee", "merch.7.sock"]) {
+    expect(purchaseOf(id).kind, id).toBe("unknown");
+    expect(equipOf(id).kind, id).toBe("none");
+  }
   expect(purchaseOf("merch.7.mug")).toEqual({ kind: "merch", id: "merch.7.mug", companyId: 7 });
   expect(purchaseOf("merch.globex.mug").kind).toBe("unknown");
 });
 
 test("wearing maps onto a look the server accepts", () => {
-  const on = (id: string) => lookWith(LOOK, equipOf(id));
+  const on = (id: string) => lookWith(BARE_LOOK, equipOf(id));
   expect(on("outfit.9").outfit).toBe(9);
   expect(on("style.2").style).toBe(2);
+  // A free tee replaces the merch one, as it does from the bag.
+  expect(lookWith(lookWith(BARE_LOOK, equipOf("merch.7.tee")), equipOf("outfit.3"))).toEqual({
+    ...BARE_LOOK,
+    outfit: 3,
+  });
   expect(on("petwear.3").petwear).toBe(3);
   const cat = on("pet.2.tuxedo");
   expect([cat.pet, cat.petVariant]).toEqual([2, 2]);
   expect(on("pet.4").petVariant).toBe(0);
   expect(lookWith(on("petwear.3"), equipOf("petwear.3"), false).petwear).toBe(0);
-  const merch = lookWith(LOOK, equipOf("merch.7.hoodie"));
+  const merch = lookWith(BARE_LOOK, equipOf("merch.7.hoodie"));
   expect([merch.merch, merch.merchWorn]).toEqual([7, 2]);
   expect(parseLook(on("pet.2.tuxedo"))).not.toBeNull();
   expect(wornIn(on("outfit.9"), "outfit.9")).toBe(true);
-  expect(wornIn(LOOK, "outfit.9")).toBe(false);
+  expect(wornIn(BARE_LOOK, "outfit.9")).toBe(false);
   expect(wornIn(cat, "pet.2.tuxedo")).toBe(true);
   expect(equipOf("desk.dual")).toEqual({ kind: "desk", id: "dual" });
   expect(equipOf("decor.floor.checker")).toEqual({ kind: "decor", decor: "floor", id: "checker" });
   expect(equipOf("furn.p")).toEqual({ kind: "place", id: "furn.p" });
 });
 
-test("a refusal says why", () => {
-  expect(failOf({ code: "too_poor", message: "Rejected: Not enough coins yet." })).toEqual({
+test("a refusal says why, in the server's words", () => {
+  expect(failOf({ code: "too_poor", message: "Not enough coins: it costs 80." })).toEqual({
     ok: false,
-    reason: "coins",
-    message: "Not enough coins yet.",
+    message: "Not enough coins: it costs 80.",
   });
-  expect(failOf({ code: "owned", message: "You have that already." }).reason).toBe("owned");
-  expect(failOf({ code: "not_member", message: "Join a company first." }).reason).toBe("company");
-  expect(failOf({ code: "not_owned", message: "Buy that one first." }).reason).toBe("unowned");
-  expect(failOf({ code: "rate_limited", message: "x" }).reason).toBe("slow");
-  expect(failOf(new Error("boom"))).toMatchObject({ reason: "other" });
+  expect(failOf(new Error("boom"))).toEqual({ ok: false, message: "boom" });
+  expect(failOf(new Error("Sold out: all 100 are gone."))).toEqual({
+    ok: false,
+    message: "Sold out: all 100 are gone.",
+  });
   expect(failOf(null).message).toBe("Something went wrong.");
 });

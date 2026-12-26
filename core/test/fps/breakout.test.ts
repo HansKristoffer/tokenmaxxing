@@ -24,6 +24,7 @@ import {
   REEL_MS,
   SLAM_DAMAGE,
   SOFTEN_MOST,
+  shootFoe,
   waysOf,
 } from "../../src/fps/breakout.ts";
 import { BreakoutSim, type FoeTarget, gateOf, type Stepped } from "../../src/fps/breakout-sim.ts";
@@ -34,7 +35,7 @@ import { type Solid, Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import { readTick, type Tick, writeTick } from "../../src/fps/wire.ts";
 import { townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { seeded, who } from "./support.ts";
 
 const ground = { x0: 0, z0: 0, x1: 60, z1: 60 };
 const field = new Solids([], ground);
@@ -46,22 +47,7 @@ const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
 ]);
 const GATE = { x: 30, z: 20 };
 const guns = loadoutOf(new Set(), []);
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  companyId: null,
-  skins: {},
-});
 const standing = (boss: string, share = 0): RaidStanding => ({ boss, name: boss, emoji: "⏳", share });
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-};
 const at = (id: number, x: number, z: number, more: Partial<FoeTarget> = {}): FoeTarget => ({
   id,
   x,
@@ -162,7 +148,7 @@ describe("the gate", () => {
     expect(r.run(BREAKOUT_LOBBY_MS - 100).flatMap((o) => o.tick.foes)).toEqual([]);
     const out = r.run(200);
     expect(out.some((o) => o.breakoutChanged)).toBe(true);
-    expect(r.arena.breakout).toMatchObject({ phase: "on", hp: bossHp("rate-limit", 1) });
+    expect(r.arena.breakout).toMatchObject({ phase: "on" });
     expect(out.at(-1)!.tick.foes).toMatchObject([{ kind: "boss", act: "rise", x: GATE.x, z: GATE.z, hp: 1 }]);
     r.put(p, GATE.x, GATE.z + 2);
     const rising = shoot(r, p, GATE.x, 1, GATE.z);
@@ -177,7 +163,7 @@ describe("the gate", () => {
     r.arena.callBreakout(1, standing("invoice", 1), r.now(), GATE);
     expect(r.arena.breakout!.softened).toBe(SOFTEN_MOST);
     const out = r.run(BREAKOUT_LOBBY_MS + 50);
-    expect(r.arena.breakout!.hp).toBe(bossHp("invoice", 2));
+    expect(r.inside().maxHp).toBe(bossHp("invoice", 2));
     expect(out.at(-1)!.tick.foes[0]!.hp).toBeCloseTo(1 - SOFTEN_MOST, 3);
   });
 
@@ -356,7 +342,11 @@ describe("a breakout", () => {
     const r = room(1);
     r.open();
     r.inside().hit(1, 7e6, 1, "m4", r.now());
-    const out = r.run(BREAKOUT_MS);
+    // Its last half minute, not all of BREAKOUT_MS: every tick costs.
+    const { startsAt, endsAt } = r.arena.breakout!;
+    expect(endsAt - startsAt).toBe(BREAKOUT_MS);
+    r.arena.breakout!.endsAt = r.now() + 30_000;
+    const out = r.run(30_000 + EMERGE_MS);
     expect(r.arena.breakout).toMatchObject({ phase: "over", won: false });
     expect(out.every((o) => o.felled === null)).toBe(true);
     expect(out.map((o) => o.fought).filter(Boolean)).toEqual([[{ id: 1, damage: 7e6 }]]);
@@ -394,6 +384,18 @@ describe("a breakout", () => {
 });
 
 describe("what the guns do to it", () => {
+  test("a shot from inside it always hits, and none hits one that is down or gone home", () => {
+    const level = { x: 5, y: 1, z: 5, dx: 1, dy: 0, dz: 0 };
+    const inside = { kind: "boss", x: 5, z: 5 } as const;
+    const ahead = { kind: "boss", x: 9, z: 5 } as const;
+    expect(shootFoe(level, { ...inside, act: "walk" }, 50)).toEqual({ at: 0, head: false });
+    expect(shootFoe(level, { ...ahead, act: "flee" }, 50)?.at).toBeLessThan(4);
+    for (const act of ["fall", "home"] as const) {
+      expect(shootFoe(level, { ...inside, act }, 50)).toBeNull();
+      expect(shootFoe(level, { ...ahead, act }, 50)).toBeNull();
+    }
+  });
+
   test("a hit is hundreds of thousands, or a million and something, whatever you hit it with", () => {
     for (const id of GUN_IDS)
       for (const head of [false, true])

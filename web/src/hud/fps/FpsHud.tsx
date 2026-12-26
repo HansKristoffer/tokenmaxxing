@@ -4,16 +4,19 @@ import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import { type KillNews, TEAM_NAMES, TEAMS } from "@tokenmaxxing/core/fps/wire.ts";
 import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { skinAt, skinName } from "@tokenmaxxing/core/skins.ts";
+import { CHAT_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { errorText } from "../../errors.ts";
 import { enter, FEED_MS, leave, shutChat } from "../../fps/session.ts";
 import { type FeedLine, useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { conn } from "../../net.ts";
-import { useHud } from "../../store.ts";
+import { hud, useHud } from "../../store.ts";
 import { FpsMeter } from "../Graphics.tsx";
 import { useTicker } from "../ui.tsx";
 import { AgentsHud } from "./AgentsHud.tsx";
 import { BreakoutBar, BreakoutOver, BreakoutSoon, lastWords } from "./BreakoutHud.tsx";
+import { clock } from "./clock.ts";
 import { FpsBoard } from "./FpsBoard.tsx";
 import { FpsMenu } from "./FpsMenu.tsx";
 import { useGunPicture } from "./pictures.ts";
@@ -93,11 +96,6 @@ function Edges() {
   );
 }
 
-const clock = (ms: number): string => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
-
 /** Both sides' kills and what is left of the round, top and centre. */
 function Scores() {
   const score = useFps((s) => s.score);
@@ -145,12 +143,12 @@ function Name({ id }: { id: number | null }) {
 }
 
 /** A gun's outline; with `skin`, in its paint. */
-function GunShape({ id, skin, className = "" }: { id: GunId; skin?: number | null; className?: string }) {
+function GunShape({ id, skin }: { id: GunId; skin?: number | null }) {
   const picture = useGunPicture(id, skin);
   const worn = skinAt(skin);
   const name = worn ? skinName(worn) : GUNS[id].name;
   return picture ? (
-    <img className={`gun-shape ${className}`} src={worn ? picture.color : picture.shape} alt={name} />
+    <img className="gun-shape" src={worn ? picture.color : picture.shape} alt={name} />
   ) : (
     <span>{name}</span>
   );
@@ -162,7 +160,7 @@ function Weapon({ of: k }: { of: KillNews }) {
   if (k.gun === "circle") return <span title="The circle">🌀</span>;
   if (k.gun === "boss") return <span title="The boss">{boss}</span>;
   if (k.gun === "minion") return <span title="A robot">🤖</span>;
-  return <GunShape id={k.gun} skin={k.skin ?? null} />;
+  return <GunShape id={k.gun} skin={k.skin} />;
 }
 
 /** Who got whom, and with what. */
@@ -224,7 +222,7 @@ function Mine() {
               // biome-ignore lint/suspicious/noArrayIndexKey: a slot is its place
               <li key={i} className={id === gun ? "on" : ""}>
                 <kbd>{i + 1}</kbd>
-                <GunShape id={id} skin={skins[id] ?? null} />
+                <GunShape id={id} skin={skins[id]} />
               </li>
             ) : null,
           )}
@@ -271,7 +269,7 @@ function Down() {
       {by.gun === "boss" && breakout && <p className="muted">“{lastWords(breakout.boss)}”</p>}
       {by.gun !== "circle" && by.gun !== "boss" && by.gun !== "minion" && (
         <p className="muted">
-          <GunShape id={by.gun} skin={by.skin ?? null} /> <With gun={by.gun} skin={by.skin} />
+          <GunShape id={by.gun} skin={by.skin} /> <With gun={by.gun} skin={by.skin} />
         </p>
       )}
       {royale === "soon" && (
@@ -381,14 +379,14 @@ const SAID_MS = 9000;
 function Say() {
   const chat = useHud((s) => s.chat);
   const isOpen = useFps((s) => s.chatting);
-  const last = useRef(chat.at(-1)?.id);
-  const heard = useRef(new Map<number | string, number>());
+  const recent = chat.slice(-5);
+  // When each was heard. Only what is said from now on counts: what was said before you came in is old news.
+  const [heard, setHeard] = useState(() => new Map(recent.map((l) => [l.id, 0])));
   useTicker(1000);
   const now = Date.now();
-  // Only what is said from now on: what was said before you came in is old news.
-  for (const l of chat.slice(-5))
-    if (!heard.current.has(l.id)) heard.current.set(l.id, l.id === last.current ? 0 : now);
-  const lines = chat.slice(-5).filter((l) => isOpen || now - (heard.current.get(l.id) ?? 0) < SAID_MS);
+  if (recent.some((l) => !heard.has(l.id)))
+    setHeard(new Map(recent.map((l) => [l.id, heard.get(l.id) ?? now])));
+  const lines = recent.filter((l) => isOpen || now - (heard.get(l.id) ?? now) < SAID_MS);
   return (
     <div className="fps-say">
       <ol>
@@ -412,7 +410,7 @@ function Typing() {
       onSubmit={(e) => {
         e.preventDefault();
         const t = text.trim();
-        if (t) void conn.say(t).catch(() => {});
+        if (t) void conn.say(t).catch((err) => hud.set({ dialog: errorText(err) }));
         shut();
       }}
     >
@@ -420,7 +418,7 @@ function Typing() {
         ref={input}
         aria-label="Chat"
         value={text}
-        maxLength={200}
+        maxLength={CHAT_MAX_LENGTH}
         placeholder="Say something nice"
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

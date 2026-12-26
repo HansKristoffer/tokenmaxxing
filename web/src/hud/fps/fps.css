@@ -17,7 +17,7 @@ html.fps-fight .fps-hud * {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  pointer-events: none !important;
+  pointer-events: none;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
   user-select: none;
 }
@@ -726,7 +726,7 @@ html.fps-fight .fps-hud * {
   flex: 1;
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fps-edges {
     transition: none;
   }
@@ -735,9 +735,6 @@ html.fps-fight .fps-hud * {
   .fps-radar {
     scale: 0.75;
     transform-origin: 0 0;
-  }
-  .fps-agents {
-    top: 150px;
   }
 }
 
@@ -858,7 +855,7 @@ html.fps-fight .fps-hud * {
     outline-color: var(--accent);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fps-box.calling {
     animation: none;
   }
@@ -874,6 +871,11 @@ html.fps-fight .fps-hud * {
   justify-items: start;
   gap: 8px;
 }
+@media (max-height: 640px) {
+  .fps-agents {
+    top: 150px;
+  }
+}
 .fps-agents-run {
   display: flex;
   align-items: center;
@@ -887,7 +889,7 @@ html.fps-fight .fps-hud * {
   width: 7px;
   height: 7px;
   border-radius: 1px;
-  background: #8fe3ff;
+  background: var(--good);
   animation: fps-agent-beat 1.2s steps(2, jump-none) infinite;
 }
 @keyframes fps-agent-beat {
@@ -1113,7 +1115,7 @@ html.fps-fight .fps-hud * {
   box-shadow: inset 0 0 0 1px var(--rarity);
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fps-agents-run i,
   .fps-box.loose {
     animation: none;

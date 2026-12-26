@@ -1,6 +1,6 @@
 /**
  * Befrielsen in 2D (`core/src/befrielsen.ts`): the memorial and flagpoles on the lawns, a candle in every window
- * (lit once the lamps are), and E at the memorial lights one of your own candles (up to four a year: a counter in
+ * (lit once the lamps are), and E at the memorial lights one of your own candles (up to `MAX_MINE` a year: a counter in
  * `localStorage`, nothing on the server). Henning, who tells the story, is the framework's NPC
  * (`game/festive-npc.ts`). The 3D town is `render3d/town/befrielsen3d.ts`; both ask `befrielsenOn` and
  * `memorialCandles`, so the setting and the `?theme=` pin reach them.
@@ -98,13 +98,12 @@ function candleWindows(
   }
   const burning = candlesLit(f.now);
   const flame = windowCandle(burning);
-  const dark = windowCandle(false);
   const spots = panes.map((p) => [at.left + p.x + Math.floor(p.w / 2) - 1, at.top + p.y + p.h - 7] as const);
   for (const [x, y] of spots) if (burning) lit.push({ x: x + 1, y: y + 2 });
   f.items.push({
     y: at.bottom - 0.5,
     draw: () => {
-      for (const [x, y] of spots) f.g.drawImage(burning ? flame : dark, x, y);
+      for (const [x, y] of spots) f.g.drawImage(flame, x, y);
     },
   });
 }

@@ -1,22 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { PET_NAMED, PET_VARIANTS } from "@tokenmaxxing/core/pets.ts";
-import { missingArt, outfitArt, variantArt } from "../src/art/pet-variants/index.ts";
+import { outfitArt, variantArt } from "../src/art/pet-variants/index.ts";
 import { PETS } from "../src/art/pets.ts";
 
 const WIDTH = 12;
 const HEIGHT = 10;
 
 describe("pet variation art", () => {
-  test("every id in PET_VARIANTS has art", () => {
-    expect(missingArt()).toEqual([]);
-  });
-
   for (const [pet, ids] of Object.entries(PET_VARIANTS)) {
     ids.forEach((id, i) => {
-      const art = variantArt(Number(pet), i + 1);
       test(`${pet}:${id}`, () => {
-        // Missing art is reported by the test above, once.
-        if (!art) return;
+        const art = variantArt(Number(pet), i + 1)!;
+        expect(art).not.toBeNull();
         expect(art.id).toBe(id);
         expect(art.frames).toHaveLength(2);
         for (const rows of art.frames) {

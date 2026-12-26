@@ -44,7 +44,6 @@ export function Merchant() {
   return (
     <Modal title="🛒 The traveling merchant" wide aside={<Balance balance={wallet.balance} />}>
       <div className="merchant-hello">
-        {/* The merchant himself, at 4×. */}
         <Pixels sprite={merchantFrame("down")} width={64} height={64} className="avatar" />
         <p>
           {cart.open ? (

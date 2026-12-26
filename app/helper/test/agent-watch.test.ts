@@ -38,7 +38,7 @@ const watch = (files?: AgentFiles) =>
     onChange: (r) => reports.push(r),
     now: () => now,
     folders,
-    ...(files ? { files } : {}),
+    files,
   });
 
 /** Puts text at the end of a log, changed as of the fake clock. */

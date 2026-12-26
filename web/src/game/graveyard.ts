@@ -16,10 +16,9 @@ import {
   stoneInFront,
 } from "@tokenmaxxing/core/graveyard.ts";
 import { providerOf } from "@tokenmaxxing/core/launch.ts";
-import type { Facing } from "@tokenmaxxing/core/world.ts";
-import { TILE } from "@tokenmaxxing/core/world.ts";
+import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
 import { STONE_H, STONE_W, stoneSprite } from "../art/graveyard.ts";
-import { storage } from "../storage.ts";
+import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { pill } from "./labels.ts";
@@ -42,16 +41,7 @@ export const stoneById = (id: string): Stone | undefined => currentStones().find
 
 /** Stones this browser has read (their ids). */
 const READ = "tokenmaxxing.graves";
-const read = new Set<string>(readIds());
-
-/** The ids saved from earlier visits. A corrupt entry reads as none, so the epitaphs open again. */
-function readIds(): string[] {
-  try {
-    return JSON.parse(storage.getItem(READ) ?? "[]") as string[];
-  } catch {
-    return [];
-  }
-}
+const read = new Set(readList(READ));
 
 const open = (s: Stone): void => hud.set({ panel: { kind: "tombstone", id: s.id } });
 
@@ -65,7 +55,7 @@ export function readStones(): void {
   const s = stoneInFront(currentStones(), me.x, me.y);
   if (!s || read.has(s.id)) return;
   read.add(s.id);
-  // Only the latest 50 ids are kept, so the saved list stays small.
+  // Only the latest ones, so the saved list stays small.
   storage.setItem(READ, JSON.stringify([...read].slice(-50)));
   open(s);
 }

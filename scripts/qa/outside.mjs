@@ -3,9 +3,8 @@
 // opening the game indoors). "warm": out, back in, stand still a while, then out again (the town kept).
 // Prints the server's round trip (door taken → room changed), every frame over 50 ms after it, the build, the shader
 // programs compiled meanwhile, and WebGL errors. OUT=file.json saves the raw frame times; CAST=dir saves the frames.
-// Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync, writeFileSync } from "node:fs";
-import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+import { enter, launch, openGame, ready, room, signUp } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
 const mode = process.argv[3] ?? "cold";
@@ -17,16 +16,11 @@ page.on("console", (m) => m.text().includes("GL_INVALID") && glErrors++);
 await ready(page);
 
 /** Out of the Tavern's front door (`x`; `S` and `u` are its stairs). */
-async function walkOut() {
-  const door = (await portals(page)).find((p) => p.ch === "x");
-  return door ? through(page, door.x, door.y) : null;
-}
+const walkOut = () => enter(page, "x");
 async function walkIn() {
-  const inn = (await portals(page)).find((p) => p.ch === "I");
-  if (!inn || (await through(page, inn.x, inn.y)) !== "inn")
-    throw new Error("could not walk into the Tavern");
+  if ((await enter(page, "I")) !== "inn") throw new Error("could not walk into the Tavern");
 }
-// New players wake up in the dorm or in town, depending on their agents: into the Tavern either way.
+// New players get up in the Tavern or in town, depending on their agents: into the Tavern either way.
 if ((await room(page)) !== "inn") await walkIn();
 if (mode === "cold") {
   // Straight for the door once the world is in, as someone who opened the game to go outside would.

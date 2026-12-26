@@ -16,7 +16,7 @@ import {
 import { Solids, townSolids } from "../../src/fps/solids.ts";
 import { spawnSpots } from "../../src/fps/spots.ts";
 import { townMap } from "../../src/maps.ts";
-import { defaultLook } from "../../src/world.ts";
+import { seeded, who } from "./support.ts";
 
 const field = new Solids([], { x0: 0, z0: 0, x1: 60, z1: 60 });
 const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
@@ -24,21 +24,6 @@ const spots = Array.from({ length: 144 }, (_, i): [number, number] => [
   3 + Math.floor(i / 12) * 5,
 ]);
 const guns = loadoutOf(new Set(["m4"]), ["m4"]);
-const who = (id: number) => ({
-  id,
-  name: `p${id}`,
-  look: defaultLook(id),
-  level: 3,
-  companyId: null,
-  skins: {},
-});
-const seeded = (seed: number) => {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return s / 2147483647;
-  };
-};
 
 /** A battle of `n` on a clock that is wound by hand, called for and not begun. */
 function called(n: number) {
@@ -150,7 +135,6 @@ describe("a Battle Royale", () => {
     const shooting = new Map([[a, { keys: KEY.fire, yaw: 0 }]]);
     const first = run(2500, shooting);
     expect(b.alive).toBe(false);
-    expect(b.place).toBe(3);
     expect(first.flatMap((o) => o.kills)).toMatchObject([{ killer: 1, victim: 2, gun: "m4" }]);
     // Nobody gets up again, and what they had on them lies there.
     run(6000);
@@ -161,7 +145,7 @@ describe("a Battle Royale", () => {
     const last = run(8000, shooting);
     expect(last.map((o) => o.crowned).filter((id) => id !== null)).toEqual([1]);
     expect(arena.royale).toMatchObject({ phase: "over", winner: 1 });
-    expect([a.place, c.place]).toEqual([1, 2]);
+    expect(last.flatMap((o) => o.kills)).toMatchObject([{ killer: 1, victim: 3, gun: "m4" }]);
     // A breath, and the two sides are at it again.
     run(ROYALE_PAUSE_MS + 200);
     expect(arena.royale).toBeNull();
@@ -208,8 +192,9 @@ describe("a Battle Royale", () => {
     const { arena, players, run } = begun(4);
     const news = run(ROYALE_MS + 25_000);
     expect(news.map((o) => o.crowned).filter((id) => id !== null)).toHaveLength(1);
-    expect(players.map((p) => p.place).sort()).toEqual([1, 2, 3, 4]);
-    expect(news.flatMap((o) => o.kills).every((k) => k.killer === null && k.gun === "circle")).toBe(true);
+    const kills = news.flatMap((o) => o.kills);
+    expect(new Set(kills.map((k) => k.victim)).size).toBeGreaterThanOrEqual(players.length - 1);
+    expect(kills.every((k) => k.killer === null && k.gun === "circle")).toBe(true);
     // Long over by now, and everybody is back.
     run(ROYALE_PAUSE_MS);
     expect(arena.isRoyale).toBe(false);

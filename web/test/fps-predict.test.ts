@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Arena, type Player, SHIELD_MS } from "@tokenmaxxing/core/fps/arena.ts";
+import { Arena, type Player } from "@tokenmaxxing/core/fps/arena.ts";
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import type { Command } from "@tokenmaxxing/core/fps/fighter.ts";
 import { loadoutOf } from "@tokenmaxxing/core/fps/guns.ts";
@@ -18,11 +18,7 @@ const TICK_MS = 1000 / 60;
 function play(lag: number, n: number, keys: (i: number) => number, shove?: { at: number; by: number }) {
   let now = 1_000_000;
   const arena = new Arena(solids, [[50, 50]], now, () => 0.5);
-  const p: Player = arena.join(
-    { id: 1, name: "a", look: defaultLook(1), level: 1, companyId: null, skins: {} },
-    guns,
-    now,
-  );
+  const p: Player = arena.join({ id: 1, name: "a", look: defaultLook(1), level: 1, skins: {} }, guns, now);
   const mine = new Predictor(solids, guns);
   const up: { at: number; cmd: Command }[] = [];
   const down: { at: number; truth: Truth }[] = [];
@@ -133,11 +129,7 @@ describe("the others", () => {
     let now = 5_000_000;
     const skew = 777;
     const arena = new Arena(solids, [[50, 20]], now, () => 0.5);
-    const p = arena.join(
-      { id: 2, name: "b", look: defaultLook(2), level: 1, companyId: null, skins: {} },
-      guns,
-      now,
-    );
+    const p = arena.join({ id: 2, name: "b", look: defaultLook(2), level: 1, skins: {} }, guns, now);
     const others = new Others();
     const up: { at: number; commands: Command[] }[] = [];
     const down: { at: number; wire: string }[] = [];
@@ -192,6 +184,5 @@ describe("the others", () => {
     others.hear({ t: 1200, seen: [], shots: [], foes: [], orbs: [], popped: [] }, 200);
     others.hear({ t: 1300, seen: [], shots: [], foes: [], orbs: [], popped: [] }, 300);
     expect(others.update(700).has(2)).toBe(false);
-    expect(SHIELD_MS).toBeGreaterThan(0);
   });
 });

@@ -1,4 +1,4 @@
-import type { Sql } from "./actors/shared.ts";
+import { all, type Sql } from "./actors/shared.ts";
 
 /** One battle update in flight, with at most one newer update waiting behind it. */
 export function coalesceBattleUpdates() {
@@ -36,9 +36,7 @@ export async function reportUsageDays(
 
 /** Reports the oldest pending days, a week at most; false once none are left. */
 async function flushUsageBatch(sql: Sql, report: (days: string[]) => Promise<void>): Promise<boolean> {
-  const rows = (await sql.execute("SELECT day FROM pending_usage_days ORDER BY day LIMIT 7")) as {
-    day: string;
-  }[];
+  const rows = await all<{ day: string }>(sql, "SELECT day FROM pending_usage_days ORDER BY day LIMIT 7");
   if (!rows.length) return false;
 
   const days = rows.map((r) => r.day);

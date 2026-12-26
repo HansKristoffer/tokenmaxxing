@@ -1,7 +1,12 @@
 import { expect, test } from "bun:test";
+import type * as THREE from "three";
 import { coloursOf, merchKey, setMerchCompanies } from "../src/art/merch.ts";
 import { iconKey } from "../src/render3d/icon-key.ts";
 import { lookFrom2D, merchFor } from "../src/render3d/people/gear3d.ts";
+import { merchProp } from "../src/render3d/people/merch3d.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+
+installHeadlessGlobals();
 
 const brand = { roof: "#1d3557", wall: "#f1faee", trim: "#457b9d", plaque: "#e63946", logo: null };
 const rows = ["aaaaaaaa", "a......a", "a.wwww.a", "a.wwww.a", "a......a", "aaaaaaaa"];
@@ -31,11 +36,23 @@ test("a company the world doesn't have is dressed the same in 2D, in 3D and in t
   setMerchCompanies([]);
   for (const id of [3, 99, 1000]) {
     const gone = merchFor(id);
-    expect(coloursOf(id)).toMatchObject({ main: gone.main, accent: gone.accent, initials: gone.initials });
+    const { main, shade, accent, initials } = coloursOf(id);
+    expect(gone).toEqual({ main, shade, accent, initials, design: null });
   }
   // It keeps a pair by its id, not a grey one, and no two ids of one pair share a cache key by accident.
   expect(coloursOf(99).main).not.toBe(coloursOf(0).main);
   expect(merchKey(99)).not.toBe(merchKey(98));
+});
+
+test("a piece on its own has the trim the same piece has when worn", () => {
+  const company = { id: 3, name: "Serpier", brand };
+  setMerchCompanies([company]);
+  const paints = new Set<string>();
+  merchProp(company, "hoodie").traverse((o) => {
+    const { material } = o as THREE.Mesh;
+    if (material) paints.add(`#${(material as THREE.MeshToonMaterial).color.getHexString()}`);
+  });
+  expect(paints).toContain(merchFor(3).shade);
 });
 
 test("a character in merch is another icon when the company redraws it, or closes", () => {

@@ -24,8 +24,8 @@ import {
   TOWNHOUSE,
 } from "./old-town.ts";
 import { POSTERS } from "./posters.ts";
-import { CASE_BOARD_TILE, SHOP_DOOR_CHAR, SHOPS, type ShopId } from "./shoprooms.ts";
-import { doorstep, type Front, fixedLot, type Lot, siteAtDoor, siteLot } from "./town-plan.ts";
+import { CASE_BOARD_TILE, SHOP_DOOR_CHAR, SHOPS, type ShopId, type ShopRoomId } from "./shoprooms.ts";
+import { doorstep, type Front, fixedLot, type Lot, plotAt, siteLot } from "./town-plan.ts";
 import {
   BOULDER,
   CAMPFIRE,
@@ -47,13 +47,7 @@ export type MapId =
   | "basement"
   | "office"
   | "dungeon"
-  | "shop-furniture"
-  | "shop-clothes"
-  | "shop-barber"
-  | "shop-pets"
-  | "shop-natmarked"
-  | "shop-market"
-  | "shop-guns"
+  | ShopRoomId
   | "julemarked";
 export type SeatKind = "bench" | "sofa" | "bed" | "chair";
 
@@ -215,7 +209,7 @@ export const LEGEND: Record<string, TileKind> = {
   "◷": { name: "world clocks" },
   // The request pile (`requests.ts`), on the Tavern's north wall; E opens it.
   "?": { name: "request pile", text: "The request pile. What people would like in the game." },
-  // The four shops on the town's streets: a 5×4 front (`Ħ`) with its door in the middle (`shoprooms.ts`).
+  // The shops on the town's streets: a 5×4 front (`Ħ`) with its door in the middle (`shoprooms.ts`).
   ƒ: { name: "furniture shop door", portal: true },
   Ç: { name: "clothes shop door", portal: true },
   Ð: { name: "barber shop door", portal: true },
@@ -315,7 +309,6 @@ export const LEGEND: Record<string, TileKind> = {
   ω: { name: "gong", text: "Strike it when you ship to prod. Everyone will know." },
   λ: { name: "chandelier", walk: true, text: "Crystal chandelier. Series A money." },
   Γ: { name: "duck statue", text: "A golden rubber duck. It has heard every bug explained to it." },
-  w: { name: "open offices", text: "Offices that are open for visitors." },
   // The company house's directory (`MAPS.hq`): E lists the building's offices, and walks you to a door.
   ς: { name: "office directory", text: "The office directory." },
   // The company's common room upstairs (`MAPS.common`): its own pieces, so nothing clashes.
@@ -437,8 +430,7 @@ export function tileBounds(
  */
 export const doorOf = (plot: number): readonly [number, number] => siteLot(plot).door;
 
-/** The plot whose front door is on (x, y), or null. */
-export const plotAt = (x: number, y: number): number | null => siteAtDoor(x, y);
+export { plotAt };
 
 /** Where a new company builds: the lowest site nobody has, so a clearing somebody left is filled before the town grows. */
 export function freePlot(plots: readonly number[]): number {
@@ -625,7 +617,7 @@ export const MAPS: Record<MapId, GameMap> = {
   // keep them in step). Bigger ones are bought, per owner (`officeMap`, office.ts). A pet bed (`Q`, a prop:
   // nothing can be dropped on it) sits in the bottom right corner.
   office: new GameMap("office", "Office", officeRows(14, 11)),
-  // The four shops (`shoprooms.ts`): the 3D shops' interiors, tile for tile.
+  // The shops (`shoprooms.ts`): the 3D shops' interiors, tile for tile.
   "shop-furniture": new GameMap("shop-furniture", SHOPS.furniture.name, SHOPS.furniture.rows),
   "shop-clothes": new GameMap("shop-clothes", SHOPS.clothes.name, SHOPS.clothes.rows),
   "shop-barber": new GameMap("shop-barber", SHOPS.barber.name, SHOPS.barber.rows),

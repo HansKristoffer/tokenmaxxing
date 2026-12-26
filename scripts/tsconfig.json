@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    // The root doesn't depend on RivetKit: its types are the server workspace's.
+    "paths": { "rivetkit/client": ["../server/node_modules/rivetkit/dist/tsup/client/mod.d.ts"] }
+  },
+  "include": ["perf", "../app/desktop/scripts"]
+}

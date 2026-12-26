@@ -4,10 +4,9 @@ import { FESTIVE } from "@tokenmaxxing/core/festive.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { record2D } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { OWN_HEARTS, ornamentPx, TREE_PX } = await import("../src/art/christmas.ts");
 const { blocksChristmas, christmasInteract, drawChristmas } = await import("../src/game/christmas.ts");
@@ -60,24 +59,11 @@ test("the tree and Knud block, and E on the tree and the gifts speaks; only in t
 
 test("the 2D tree is drawn in the window, and nothing is the rest of the year", () => {
   Object.assign(world, { room: "town", map });
-  const items: { y: number; draw: () => void }[] = [];
-  const frame = {
-    g: { drawImage: () => {}, fillRect: () => {}, fillStyle: "" },
-    items,
-    labels: [],
-    now: 0,
-    dpr: 1,
-    scale: 1,
-    view: { x0: -1e6, y0: -1e6, x1: 1e6, y1: 1e6 },
-    toScreen: () => [0, 0],
-  } as never;
   setSystemTime(JUNE);
-  drawChristmas(frame);
-  expect(items).toHaveLength(0);
+  expect(record2D(drawChristmas).items).toHaveLength(0);
   setSystemTime(DEC22);
-  drawChristmas(frame);
+  const { items } = record2D(drawChristmas);
   expect(items.length).toBeGreaterThan(10);
-  for (const i of items) i.draw();
   // The tree's own item stands on its tile's bottom edge.
   expect(items.some((i) => Math.abs(i.y - ((TREE.y + 1) * TILE - 2)) < 1)).toBe(true);
 });

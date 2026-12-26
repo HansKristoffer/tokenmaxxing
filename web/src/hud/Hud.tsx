@@ -364,7 +364,7 @@ function Stats() {
         {wallet && wallet.streak > 1 && (
           <span
             className="chip"
-            title={`Streak: today's token and quest coins pay ×${wallet.streak}. A day without tokens costs two steps.`}
+            title={`Streak: today's token and quest coins pay ×${wallet.streak}. A day without tokens starts it again at ×1.`}
           >
             🔥 <strong>×{wallet.streak}</strong>
           </span>
@@ -523,7 +523,8 @@ function panelOf(panel: PanelState | null, inMyOffice: boolean) {
     company: () => <CompanyPanel />,
     companyShop: () => <CompanyShop />,
     merch: (p) => <MerchShop companyId={p.companyId} />,
-    shop: (p) => <Shop tab={p.tab} stall={p.stall} />,
+    // As the market: E on another display while the page is up opens it again on that tab.
+    shop: (p) => <Shop key={`${p.stall ?? ""}:${p.tab ?? ""}`} tab={p.tab} stall={p.stall} />,
     shops: () => <ShopDirectory />,
     merchant: () => <Merchant />,
     julekalender: () => <Julekalender />,

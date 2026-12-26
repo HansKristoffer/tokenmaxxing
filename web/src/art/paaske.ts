@@ -1,5 +1,5 @@
 import { type CritterKind, EGG_COLOURS, type FlowerKind } from "@tokenmaxxing/core/paaske.ts";
-import type { Facing } from "@tokenmaxxing/core/world.ts";
+import { type Facing, lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import { C } from "./palette.ts";
 import { bake, cached, once, type Pen } from "./pixels.ts";
@@ -139,7 +139,6 @@ const PALS: Record<CritterKind, Record<string, string>> = {
   lamb: { w: "#fbf7ef", s: "#d8d2c6", d: "#4a3f48", K: "#ffffff", e: "#6a5a64" },
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const CRITTER: Record<CritterKind, string[][]> = {
   chick: [
@@ -397,23 +396,8 @@ export const buntingSprite = cached(
 );
 
 /** What she is under the hat: a grey bun, a green cardigan. Looks index the palettes (`art/palette.ts`). */
-const GUDRUN_LOOK = {
-  style: 3,
-  skin: 0,
-  hair: 2,
-  outfit: 3,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+const GUDRUN_LOOK = lookWith({ style: 3, skin: 0, hair: 2, outfit: 3 });
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const STRAW = {
   down: ["................", "................", "....sSSSSSSs....", "...sSssssssSs...", "..sSSSSSSSSSSs..", "...oooooooooo..."],

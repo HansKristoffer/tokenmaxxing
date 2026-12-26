@@ -109,10 +109,6 @@ const cubeTone = (x: number, y: number, z: number): number => {
 class Voxels {
   private readonly cells = new Map<number, THREE.Color>();
 
-  has(x: number, y: number, z: number): boolean {
-    return this.cells.has(voxKey(x, y, z));
-  }
-
   /** Fills the `w`×`h`×`d` box from (x, y, z). */
   fill(x: number, y: number, z: number, w: number, h: number, d: number, color: string): this {
     const c = new THREE.Color(color);
@@ -246,6 +242,7 @@ class Voxels {
 
 /** The 7×7 front of a head, for a pixel face. */
 const FACE = new THREE.PlaneGeometry(HEAD * V, HEAD * V).translate(0, (HEAD * V) / 2, 0);
+FACE.userData.shared = true;
 
 function face(head: Model, faces: Rig["faces"]): void {
   const material = new THREE.MeshToonMaterial({

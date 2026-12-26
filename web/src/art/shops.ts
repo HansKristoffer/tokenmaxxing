@@ -4,12 +4,12 @@ import { gunFront } from "./arsenalet.ts";
 import { marketFront } from "./market.ts";
 import { natmarkedFront } from "./natmarked.ts";
 import { C } from "./palette.ts";
-import { bake, cached, hash, once, type Pen, textWidth } from "./pixels.ts";
+import { bake, box, cached, hash, once, type Pen, textWidth } from "./pixels.ts";
 
 /**
- * The four shops' art: the storefront for the town (5×4 tiles), and the tiles inside (the counter, each
- * shop's display and the plain fixtures). Small and flat on purpose, so the Low tier has the shops as
- * well as the 3D game does. Baked once; `objects.ts` places them.
+ * The art of the shops without a file of their own (furniture, clothes, barber, pets): the storefront for the
+ * town (5×4 tiles), and the tiles inside (the counter, each shop's display and the plain fixtures). Small and flat
+ * on purpose, so the Low tier has the shops as well as the 3D game does. Baked once; `objects.ts` places them.
  */
 
 interface Skin {
@@ -18,17 +18,18 @@ interface Skin {
   awning: [string, string];
   sign: string;
   text: string;
-  name: string;
 }
 
-const SKINS: Record<ShopId, Skin> = {
+/** The shops drawn in this file; the rest have their own fronts and displays. */
+export type PlainShop = Exclude<ShopId, "natmarked" | "market" | "guns">;
+
+const SKINS: Record<PlainShop, Skin> = {
   furniture: {
     wall: "#e8dcc4",
     wallDark: "#cdbf9f",
     awning: ["#3f8f8a", "#f1e6d2"],
     sign: "#2f5f5c",
     text: "MØBELHUSET",
-    name: "furniture",
   },
   clothes: {
     wall: "#f1d9e4",
@@ -36,7 +37,6 @@ const SKINS: Record<ShopId, Skin> = {
     awning: ["#9b4f8f", "#f4efe4"],
     sign: "#6b3563",
     text: "THREAD & TOKEN",
-    name: "clothes",
   },
   barber: {
     wall: "#e4e9ef",
@@ -44,31 +44,6 @@ const SKINS: Record<ShopId, Skin> = {
     awning: ["#c8483f", "#fbf7ef"],
     sign: "#2f4468",
     text: "BARBER",
-    name: "barber",
-  },
-  natmarked: {
-    wall: "#4a3226",
-    wallDark: "#33231b",
-    awning: ["#d8402f", "#f4efe4"],
-    sign: "#14101c",
-    text: "NATMARKED",
-    name: "natmarked",
-  },
-  market: {
-    wall: "#9c5a45",
-    wallDark: "#7e4636",
-    awning: ["#2f6b4f", "#f4efe4"],
-    sign: "#1f4a38",
-    text: "TORVEHALLEN",
-    name: "market",
-  },
-  guns: {
-    wall: "#5f6b45",
-    wallDark: "#4a5436",
-    awning: ["#7d868c", "#5c656c"],
-    sign: "#343a44",
-    text: "ARSENALET",
-    name: "guns",
   },
   pets: {
     wall: "#e3efd3",
@@ -76,7 +51,6 @@ const SKINS: Record<ShopId, Skin> = {
     awning: ["#58a04a", "#fbf7ef"],
     sign: "#3a6a30",
     text: "PET SHOP",
-    name: "pets",
   },
 };
 
@@ -84,7 +58,7 @@ const W = 5 * TILE;
 const H = 4 * TILE;
 
 /** A shop window: dark frame, glass with a glint, and a small thing displayed behind it. */
-function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: ShopId): void {
+function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: PlainShop): void {
   p.rect(x - 1, y - 1, w + 2, h + 2, C.ink);
   p.rect(x, y, w, h, "#9fd3ef");
   p.rect(x, y, w, 2, C.white);
@@ -119,20 +93,12 @@ function shopWindow(p: Pen, x: number, y: number, w: number, h: number, shop: Sh
  */
 export const storefront = cached(
   (shop: ShopId) => shop,
-  (shop: ShopId) =>
-    bake(W, H, (p) => {
-      if (shop === "natmarked") {
-        p.g.drawImage(natmarkedFront(), 0, 0);
-        return;
-      }
-      if (shop === "market") {
-        p.g.drawImage(marketFront(), 0, 0);
-        return;
-      }
-      if (shop === "guns") {
-        p.g.drawImage(gunFront(), 0, 0);
-        return;
-      }
+  (shop: ShopId) => {
+    if (shop === "natmarked") return natmarkedFront();
+    if (shop === "market") return marketFront();
+    if (shop === "guns") return gunFront();
+
+    return bake(W, H, (p) => {
       const s = SKINS[shop];
       p.rect(1, H - 2, W - 2, 2, C.shadow);
       // Walls, with a plinth and a roofline.
@@ -149,7 +115,7 @@ export const storefront = cached(
       p.text(s.text, Math.round((W - textWidth(s.text)) / 2), 12, C.white);
       // The awning: stripes with a scalloped edge.
       for (let x = 2; x < W - 2; x += 4) {
-        const stripe = s.awning[(x / 4) % 2 === 0 ? 0 : 1];
+        const stripe = s.awning[Math.floor(x / 4) % 2 === 0 ? 0 : 1];
         p.rect(x, 21, 4, 4, stripe);
         p.rect(x + 1, 25, 2, 1, stripe);
       }
@@ -173,7 +139,8 @@ export const storefront = cached(
         p.px(x + 1, H - 12, C.flowerRed);
         p.px(x + 3, H - 12, C.flowerYellow);
       }
-    }),
+    });
+  },
 );
 
 /** The shop counter, one tile of a run: pale top over a wooden front; every third tile has a till and a bell. */
@@ -202,18 +169,15 @@ export const shopCounter = cached(
 );
 
 /** The four colours each shop's sample board draws from. The barber's and pets' colours also dress their displays. */
-const SAMPLE_COLORS: Record<ShopId, string[]> = {
+const SAMPLE_COLORS: Record<PlainShop, string[]> = {
   furniture: ["#d9b36a", "#7f9a8e", "#c97b6b", "#8c5c36"],
   clothes: ["#4f8fe0", "#e25d5d", "#58b36a", "#f0b53c"],
   barber: ["#3b2a22", "#c9853a", "#e8cf7a", "#b2463d"],
   pets: ["#c9853a", "#f4efe4", "#6b4226", "#8d5a3c"],
-  natmarked: ["#d8402f", "#e9b73d", "#243a73", "#f4efe4"],
-  market: ["#2f6b4f", "#e9b73d", "#9c5a45", "#f4efe4"],
-  guns: ["#5f6b45", "#c2a878", "#343a44", "#f0a93c"],
 };
 
 /** On a wall (the top wall's face, or the west wall): a framed sample board in the shop's colours. */
-function sample(p: Pen, shop: ShopId, x: number, y: number): void {
+function sample(p: Pen, shop: PlainShop, x: number, y: number): void {
   p.rect(0, 0, TILE, TILE, C.wall);
   p.rect(0, 0, TILE, 2, C.wallTopLight);
   p.rect(2, 3, 12, 10, C.ink);
@@ -234,8 +198,8 @@ const SHIRTS = ["#e25d5d", "#4f8fe0", "#58b36a", "#f0b53c", "#9b6fd6", "#f28bb2"
  */
 export const shopDisplay = cached(
   // Every tile draws its own art from its position, so the key is the position too.
-  (shop: ShopId, wall: boolean, x: number, y: number) => `${shop}${wall}${x},${y}`,
-  (shop: ShopId, wall: boolean, x: number, y: number) => {
+  (shop: PlainShop, wall: boolean, x: number, y: number) => `${shop}${wall}${x},${y}`,
+  (shop: PlainShop, wall: boolean, x: number, y: number) => {
     if (wall) return bake(TILE, TILE, (p) => sample(p, shop, x, y));
     return bake(TILE, 20, (p) => {
       p.rect(1, 18, 14, 2, C.shadow);
@@ -244,8 +208,7 @@ export const shopDisplay = cached(
         list[Math.floor(hash(x, y, salt) * list.length)]!;
       if (shop === "furniture") {
         // A three-shelf unit: a lamp and a framed picture on top, a plant and books in the middle, cushions below.
-        p.rect(1, 1, 14, 17, C.ink);
-        p.rect(2, 2, 12, 15, C.woodDark);
+        box(p, 1, 1, 14, 17, C.woodDark);
         p.rect(2, 7, 12, 1, C.ink);
         p.rect(2, 12, 12, 1, C.ink);
         p.rect(2, 7, 12, 1, C.woodLight);
@@ -253,8 +216,7 @@ export const shopDisplay = cached(
         // Top: a lamp with a shade, and a picture in a gold frame.
         p.rect(4, 5, 1, 2, C.metal);
         p.rect(3, 3, 3, 2, C.lamp);
-        p.rect(8, 3, 5, 4, C.ink);
-        p.rect(9, 4, 3, 2, pick([C.leaf, C.fabric, C.flowerRed], 3));
+        box(p, 8, 3, 5, 4, pick([C.leaf, C.fabric, C.flowerRed], 3));
         p.px(10, 4, C.flowerYellow);
         // Middle: a potted plant and a row of books.
         p.rect(3, 10, 3, 2, C.rug);
@@ -312,16 +274,14 @@ export const shopDisplay = cached(
         p.rect(9, 14, 3, 1, C.ink);
       } else if (shop === "barber") {
         // A mirror with a head reflected in it, a tray of scissors and a comb, and a row of bottles.
-        p.rect(2, 0, 12, 13, C.ink);
-        p.rect(3, 1, 10, 11, C.woodLight);
+        box(p, 2, 0, 12, 13, C.woodLight);
         p.rect(4, 2, 8, 9, "#b5dff0");
         p.rect(4, 2, 8, 2, C.white);
         p.rect(5, 4, 1, 3, C.white);
         p.disc(8, 7, 2, "#f0c8a0");
         p.rect(6, 5, 5, 2, pick(SAMPLE_COLORS.barber, 15));
         p.rect(6, 10, 5, 1, C.fabric);
-        p.rect(1, 13, 14, 6, C.ink);
-        p.rect(2, 14, 12, 4, C.woodDark);
+        box(p, 1, 13, 14, 6, C.woodDark);
         p.rect(2, 14, 12, 1, C.woodLight);
         for (const [i, bx] of [3, 5, 7].entries()) {
           p.rect(bx, 11, 2, 3, [C.flowerRed, C.leaf, C.flowerYellow][i]!);
@@ -335,14 +295,12 @@ export const shopDisplay = cached(
         p.rect(3, 16, 8, 1, C.ink);
       } else {
         // A pen on straw: a cat, a dog or a rabbit, with a food bowl and a ball.
-        p.rect(1, 10, 14, 9, C.ink);
-        p.rect(2, 11, 12, 7, "#e6cc98");
+        box(p, 1, 10, 14, 9, "#e6cc98");
         const fur = pick(SAMPLE_COLORS.pets, 16);
         const kind = Math.floor(k * 3);
         if (kind === 0) {
           // Cat: pointed ears, whiskers.
-          p.rect(5, 7, 6, 6, C.ink);
-          p.rect(6, 8, 4, 4, fur);
+          box(p, 5, 7, 6, 6, fur);
           p.rect(5, 5, 2, 2, C.ink);
           p.rect(9, 5, 2, 2, C.ink);
           p.px(5, 6, fur);
@@ -352,8 +310,7 @@ export const shopDisplay = cached(
           p.px(8, 10, C.flowerRed);
         } else if (kind === 1) {
           // Dog: floppy ears, a nose.
-          p.rect(5, 6, 6, 7, C.ink);
-          p.rect(6, 7, 4, 5, fur);
+          box(p, 5, 6, 6, 7, fur);
           p.rect(4, 7, 2, 4, C.ink);
           p.rect(10, 7, 2, 4, C.ink);
           p.rect(5, 8, 1, 2, C.woodDark);
@@ -367,8 +324,7 @@ export const shopDisplay = cached(
           p.rect(9, 3, 2, 5, C.ink);
           p.px(5, 4, C.flowerWhite);
           p.px(10, 4, C.flowerWhite);
-          p.rect(5, 7, 6, 6, C.ink);
-          p.rect(6, 8, 4, 4, C.flowerWhite);
+          box(p, 5, 7, 6, 6, C.flowerWhite);
           p.px(7, 9, C.ink);
           p.px(9, 9, C.ink);
           p.px(8, 10, C.flowerRed);
@@ -388,8 +344,7 @@ export const shopDisplay = cached(
 export const fixture = once(() =>
   bake(TILE, 14, (p) => {
     p.rect(1, 12, 14, 2, C.shadow);
-    p.rect(1, 3, 14, 10, C.ink);
-    p.rect(2, 4, 12, 8, C.wood);
+    box(p, 1, 3, 14, 10, C.wood);
     p.rect(2, 4, 12, 1, C.woodLight);
     p.rect(2, 8, 12, 1, C.woodDark);
     p.rect(5, 4, 1, 8, C.woodDark);
@@ -411,11 +366,9 @@ export const coatStand = once(() =>
     p.rect(3, 5, 2, 2, C.ink);
     p.rect(11, 5, 2, 2, C.ink);
     // A coat on one hook, a scarf on the other.
-    p.rect(2, 6, 5, 11, C.ink);
-    p.rect(3, 7, 3, 9, "#5b3fbf");
+    box(p, 2, 6, 5, 11, "#5b3fbf");
     p.rect(3, 7, 1, 9, "#7852ad");
-    p.rect(11, 6, 3, 8, C.ink);
-    p.rect(12, 7, 1, 6, C.flowerRed);
+    box(p, 11, 6, 3, 8, C.flowerRed);
     p.rect(12, 7, 1, 1, C.flowerYellow);
     p.rect(12, 9, 1, 1, C.flowerYellow);
   }),

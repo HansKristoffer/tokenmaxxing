@@ -1,16 +1,11 @@
 import { FISHING_BASE } from "@tokenmaxxing/core/fishing-loot.ts";
 import type { Pen } from "./pixels.ts";
+import { type AuraDraw, CX, FRAMES, TAU } from "./prestige-types.ts";
 
 /**
  * The pond treasures' legendary aura in 2D (`core/src/fishing-loot.ts`, slot "aura"): the draw that `case-aura.ts`
  * registers under `FISHING_BASE + n`, on the same 28×28 frame with the 16×16 character at (6, 6), eight frames to a loop.
  */
-
-const CX = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
-
-type Draw = (p: Pen, f: number) => void;
 
 const RIM = "rgba(200, 240, 255, 0.95)";
 const FILL = "rgba(140, 205, 255, 0.3)";
@@ -63,7 +58,7 @@ function pop(p: Pen, x: number, y: number, size: number): void {
 const SIZES = [3, 2, 4, 2, 3, 4, 2, 3, 2];
 // A bubble rises for the first 7/8 of its lap and pops in the last 1/8.
 const POP_AT = 0.875;
-const stream: Draw = (p, f) => {
+const stream: AuraDraw = (p, f) => {
   for (const [i, size] of SIZES.entries()) {
     const k = (f / FRAMES + i / SIZES.length) % 1;
     const side = i % 2 ? 1 : -1;
@@ -80,6 +75,6 @@ const stream: Draw = (p, f) => {
 };
 
 /** The draws by look index, for `case-aura.ts` to file with the cases'. */
-export const FISHING_AURAS: Record<number, Draw> = {
+export const FISHING_AURAS: Record<number, AuraDraw> = {
   [FISHING_BASE + 0]: stream,
 };

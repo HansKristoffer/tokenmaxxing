@@ -2,10 +2,9 @@ import { beforeAll, expect, test } from "bun:test";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { bossAt } from "@tokenmaxxing/core/raid.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
+import { BARE_LOOK } from "./support.ts";
 
 installHeadlessGlobals();
-// Modules that reach the network client read the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Live = typeof import("../src/render3d/dungeon/dungeon-live.ts");
 type Fx = typeof import("../src/game/raidfx.ts");
@@ -15,9 +14,7 @@ let live: Live;
 let fx: Fx;
 let raidState: Raid;
 let store: Store;
-let THREE: typeof import("three");
 beforeAll(async () => {
-  THREE = await import("three");
   live = await import("../src/render3d/dungeon/dungeon-live.ts");
   fx = await import("../src/game/raidfx.ts");
   raidState = await import("../src/game/raid.ts");
@@ -26,9 +23,8 @@ beforeAll(async () => {
 
 const raid = (o: Record<string, unknown> = {}) =>
   ({
-    prelaunch: false,
-    launchAt: 0,
     week: "2026-10-19",
+    prelaunch: false,
     closed: false,
     boss: bossAt(2),
     hp: 3e9,
@@ -40,28 +36,14 @@ const raid = (o: Record<string, unknown> = {}) =>
     ...o,
   }) as never;
 
-const look = {
-  style: 0,
-  skin: 0,
-  hair: 0,
-  outfit: 0,
-  glasses: 0,
-  hat: 0,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merchWorn: 0,
-  merch: 0,
-};
 const crowd = (n: number) => ({
   top: Array.from({ length: n }, (_, i) => ({
     id: i + 1,
     name: `r${i}`,
-    look: { ...look, hair: i % 8, outfit: i % 12 },
+    look: { ...BARE_LOOK, hair: i % 8, outfit: i % 12 },
     agents: 1 + (i % 6),
     burn: 1e5 * (1 + (i % 7)),
+    desk: 0,
   })),
   more: 0,
 });
@@ -147,7 +129,21 @@ test("a kill makes the boss fall and the next rung arrive, with a plaque for the
   l.dispose();
 });
 
-test("when the week is over nobody fires, and before the first raid the room is dark", () => {
+/** What is in the air: private, as nobody but the room needs it. */
+const missilesOf = (l: InstanceType<typeof live.DungeonLive>) =>
+  (l as unknown as { flying: { by: string }[] }).flying;
+
+test("when the week is over nobody fires", () => {
+  store.hud.set({ raid: raid() });
+  raidState.setRaiders(crowd(5));
+  const open = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  let fired = 0;
+  for (let t = 0; t < 2; t += 0.016) {
+    open.update(t);
+    fired = Math.max(fired, missilesOf(open).length);
+  }
+  expect(fired).toBeGreaterThan(0);
+  open.dispose();
   store.hud.set({
     raid: raid({
       closed: true,
@@ -157,32 +153,8 @@ test("when the week is over nobody fires, and before the first raid the room is 
   raidState.setRaiders(crowd(5));
   const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
   run(l, 2);
-  let missiles = 0;
-  l.group.traverse((o) => {
-    const m = o as import("three").InstancedMesh;
-    if (
-      m.isInstancedMesh &&
-      m.userData.nobatch &&
-      m.count > 0 &&
-      m.material instanceof THREE.MeshBasicMaterial &&
-      (m.geometry as { parameters?: { width?: number } }).parameters?.width === 0.08
-    )
-      missiles++;
-  });
-  expect(missiles).toBe(0);
+  expect(missilesOf(l)).toHaveLength(0);
   l.dispose();
-  store.hud.set({ raid: raid({ prelaunch: true, closed: true, launchAt: Date.now() + 36e5 }) });
-  const lair = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
-  run(lair, 1);
-  const dark = lair.group.children.find(
-    (c) =>
-      (c as import("three").Mesh).isMesh &&
-      (c as import("three").Mesh).geometry.type === "PlaneGeometry" &&
-      c.visible,
-  );
-  expect(dark).toBeDefined();
-  expect(lair.boss.silhouette).toBe(true);
-  lair.dispose();
   raidState.setRaiders(null);
 });
 
@@ -196,7 +168,7 @@ test("server seating hides the clone, updates the prompt, and lets a pet fire wh
   w.room = "dungeon";
   w.selfId = me;
   const avatar = (pet: number, x: number, y: number) =>
-    ({ info: { id: me, look: { ...look, pet } }, x, y, facing: "up", state: "idle" }) as never;
+    ({ info: { id: me, look: { ...BARE_LOOK, pet } }, x, y, facing: "up", state: "idle" }) as never;
   // Standing adjacent to my seat, with a pet.
   w.avatars.set(me, avatar(1, seat[0], seat[1] + 1));
   const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
@@ -267,4 +239,125 @@ test("server seating hides the clone, updates the prompt, and lets a pet fire wh
   w.avatars.clear();
   w.room = "town";
   w.selfId = 0;
+});
+
+const killed = (rung: number) => ({
+  rung,
+  boss: bossAt(rung),
+  day: "2026-10-20",
+  coins: 10,
+  raiders: 3,
+  paid: true,
+});
+
+test("the boss on the dais is the raid's, also when no kill says it changed", () => {
+  raidState.setRaiders(null);
+  // The room is built before the first answer about the raid.
+  store.hud.set({ raid: null });
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  l.update(0.1);
+  store.hud.set({ raid: raid({ boss: bossAt(3) }) });
+  l.update(0.2);
+  expect(l.boss.bossId).toBe(bossAt(3).id);
+  // The same raid polled again leaves the sculpture alone.
+  const sculpture = l.boss.root.children[0]!.children[0];
+  store.hud.set({ raid: raid({ boss: bossAt(3) }) });
+  l.update(0.25);
+  expect(l.boss.root.children[0]!.children[0]).toBe(sculpture);
+  // A new week starts while somebody stands there.
+  store.hud.set({ raid: raid({ week: "2026-10-26", boss: bossAt(1) }) });
+  l.update(0.3);
+  expect(l.boss.bossId).toBe(bossAt(1).id);
+  l.dispose();
+});
+
+test("a second kill during the fall brings the boss that is up now", () => {
+  raidState.setRaiders(null);
+  store.hud.set({ raid: raid({ boss: bossAt(1) }) });
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  l.update(0.1);
+  store.hud.set({ raid: raid({ boss: bossAt(2), kills: [killed(1)] }) });
+  l.update(0.2);
+  store.hud.set({ raid: raid({ boss: bossAt(3), kills: [killed(1), killed(2)] }) });
+  l.update(1.2);
+  l.update(3);
+  expect(l.boss.bossId).toBe(bossAt(3).id);
+  expect(l.boss.rung).toBe(3);
+  l.dispose();
+});
+
+test("the killing blow's numbers float over the fall, and are freed once they have faded", async () => {
+  const { withTicks } = await import("../src/render3d/kit/kit.ts");
+  raidState.setRaiders(null);
+  store.hud.set({ raid: raid({ boss: bossAt(1), totalDamage: 1e9 }) });
+  const made = withTicks(() => new live.DungeonLive(MAPS.dungeon, fx.CAPS.full));
+  const l = made.value;
+  const step = (t: number) => {
+    for (const tick of made.ticks) tick(t);
+    l.update(t);
+  };
+  step(0.1);
+  const old = new Set(l.boss.root.children);
+  store.hud.set({
+    raid: raid({ boss: bossAt(2), kills: [killed(1)], totalDamage: 2e9, me: { damage: 5e8 } }),
+  });
+  step(0.2);
+  step(0.5);
+  expect(l.boss.fallen).toBe(true);
+  const floats = l.boss.root.children.filter((c) => !old.has(c));
+  expect(floats).toHaveLength(2);
+  let freed = 0;
+  for (const float of floats) {
+    float.traverse((o) => {
+      const map = ((o as import("three").Mesh).material as import("three").MeshBasicMaterial | undefined)
+        ?.map;
+      map?.addEventListener("dispose", () => freed++);
+    });
+  }
+  step(2.4);
+  expect(freed).toBe(2);
+  l.dispose();
+});
+
+test("a raider's monitors move, new clothes show, and only minions that aren't drawn are counted", async () => {
+  const { ticks } = await import("../src/render3d/kit/kit.ts");
+  store.hud.set({ raid: raid() });
+  const one = (o: Record<string, unknown>) => ({ top: [{ ...crowd(1).top[0]!, ...o }], more: 0 }) as never;
+  raidState.setRaiders(one({ agents: 5, desk: 1 }));
+  const l = new live.DungeonLive(MAPS.dungeon, fx.CAPS.full);
+  const leaked = ticks.length;
+  l.update(0.1);
+  l.signs();
+  const seat = () =>
+    [
+      ...(
+        l as unknown as {
+          seated: Map<number, { avatar: object | null; setup: { model: import("three").Object3D } }>;
+        }
+      ).seated.values(),
+    ][0]!;
+  const versions = () => {
+    const out: number[] = [];
+    seat().setup.model.traverse((o) => {
+      const map = ((o as import("three").Mesh).material as import("three").MeshBasicMaterial | undefined)
+        ?.map;
+      if (map) out.push(map.version);
+    });
+    return out;
+  };
+  const before = versions();
+  l.update(1.1);
+  l.update(1.2);
+  expect(before).toHaveLength(2);
+  expect(versions().every((version, i) => version > before[i]!)).toBe(true);
+  expect(ticks.length).toBe(leaked);
+  expect(l.signs().filter((s) => s.key.startsWith("extra:"))).toHaveLength(0);
+
+  const dressed = seat().avatar;
+  raidState.setRaiders(one({ agents: 5, desk: 1, look: { ...BARE_LOOK, hat: 3 } }));
+  l.update(1.3);
+  expect(seat().avatar).not.toBeNull();
+  expect(seat().avatar).not.toBe(dressed);
+  l.dispose();
+  raidState.setRaiders(null);
 });

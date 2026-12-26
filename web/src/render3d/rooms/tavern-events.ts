@@ -18,9 +18,18 @@ const scratch = new THREE.Vector3();
 /**
  * The Tavern's live bits on top of its boards (`live.ts`): a sign over the jukebox with the track, who put it on and
  * the skip votes (a click opens the jukebox), a sign over the world clocks while the launch window is open, and the
+<<<<<<< HEAD
+ * tip jar's coin, thrown when the server says a toss landed: a coin in it is always somebody's. Also the keynote
+ * watch party's screen on the west wall (`keynote3d.ts`), and the tables laid for julefrokost on December's Friday
+ * and Saturday evenings (`julefrokost3d.ts`).
+||||||| 30a43952
  * tip jar's coin, thrown when the server says a toss landed. The jar no longer tosses by itself: a coin in it is
  * somebody's. Also the keynote watch party's screen on the west wall (`keynote3d.ts`), and the tables laid for
  * julefrokost on December's Friday and Saturday evenings (`julefrokost3d.ts`).
+=======
+ * tip jar's coin, thrown when the server says a toss landed. Also the keynote watch party's screen on the west wall (`keynote3d.ts`), and the tables laid for
+ * julefrokost on December's Friday and Saturday evenings (`julefrokost3d.ts`).
+>>>>>>> slop/3d-rooms
  */
 export class TavernEvents {
   private readonly band = new TavernBand();
@@ -42,7 +51,6 @@ export class TavernEvents {
 
   constructor(private readonly inn: TavernRoom) {
     inn.room.group.add(this.band.group);
-    if (inn.fountain) inn.fountain.auto = false;
     this.keynote = new KeynoteScreen(inn.room);
     this.julefrokost = new JulefrokostSpread(inn.room, inn.by.get("tavern:table-long") ?? []);
   }
@@ -90,7 +98,7 @@ export class TavernEvents {
 
   /** A coin into the tip jar. */
   toss(): void {
-    this.inn.fountain?.toss();
+    this.inn.fountain.toss();
   }
 
   update(f: LiveFrame): void {
@@ -159,7 +167,7 @@ export class TavernEvents {
   }
 
   dispose(): void {
-    setTavernNight(null);
+    setTavernNight(false);
     this.band.dispose();
     this.bandSign?.remove();
     this.bandSign = null;

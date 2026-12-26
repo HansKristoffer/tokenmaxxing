@@ -79,7 +79,6 @@ const skyTexture = (night: boolean) =>
   });
 const DAY_SKY = glow("#fff", skyTexture(false));
 const NIGHT_SKY = glow("#fff", skyTexture(true));
-const windows: THREE.Mesh[] = [];
 
 /** A window's sill height, and its glass. */
 const SILL = 1.2;
@@ -149,7 +148,6 @@ function windowOn(wall: Model, x: number): void {
   const frame = wall.part([x, SILL, WALL_T / 2 + 0.01]);
   const pane = frame.plane(PANE_W, PANE_H, DAY_SKY, [0, 0.45, 0]);
   pane.userData.nightGlow = { mesh: pane, day: DAY_SKY, night: NIGHT_SKY };
-  windows.push(pane);
   frame.box([1.02, 0.07, 0.07], C.white, [0, -0.04, 0], 0.015);
   frame.box([1.02, 0.07, 0.05], C.white, [0, 0.86, 0], 0.015);
   for (const s of [-1, 0, 1]) frame.box([0.06, 0.88, 0.05], C.white, [s * 0.48, 0.01, 0], 0.012);
@@ -163,15 +161,6 @@ function windowOn(wall: Model, x: number): void {
   });
 }
 
-/** A door on a wall's inner face, `x` along the wall from its centre. */
-function doorOn(wall: Model, x: number): void {
-  const door = wall.part([x, 0, WALL_T / 2 + 0.01]);
-  door.box([0.95, 2.05, 0.06], C.white, [0, 0, 0], 0.02);
-  door.box([0.8, 1.95, 0.05], C.woodDark, [0, 0, 0.02], 0.02);
-  for (const y of [0.2, 1.1]) door.box([0.6, 0.7, 0.02], C.wood, [0, y, 0.045], 0.02);
-  door.ball(0.04, "#e9b73d", [0.3, 1.0, 0.09]);
-}
-
 export class Room {
   readonly group = new THREE.Group();
   readonly placed: Placed[] = [];
@@ -179,7 +168,6 @@ export class Room {
   private walls: { model: Model; normal: THREE.Vector3; low?: boolean }[] = [];
   /** The floor slab and walls, rebuilt whenever the size or the decor changes. */
   private shell = new THREE.Group();
-  private shellWindows: THREE.Mesh[] = [];
   private look: {
     floor: THREE.Texture;
     floorSpan: number;
@@ -192,13 +180,11 @@ export class Room {
     public W: number,
     public D: number,
     private readonly opts: {
-      bare?: boolean;
       floor?: string;
       wall?: string;
       stripe?: string;
-      /** Window x on the north wall, its door's x (null: no door), and window z on the west wall. */
+      /** Window x on the north wall, and window z on the west wall. */
       north?: number[];
-      door?: number | null;
       west?: number[];
       /** An opening in the north wall, from x to x + width (a passage through to somewhere else). */
       gap?: [number, number];
@@ -242,11 +228,6 @@ export class Room {
     this.shell.traverse((o) => {
       if (o instanceof THREE.Mesh && o.geometry instanceof THREE.BoxGeometry) o.geometry.dispose();
     });
-    for (const w of this.shellWindows) {
-      const i = windows.indexOf(w);
-      if (i >= 0) windows.splice(i, 1);
-    }
-    this.shellWindows = [];
     this.shell = new THREE.Group();
     this.group.add(this.shell);
     this.walls = [];
@@ -292,17 +273,12 @@ export class Room {
     wall(W + WALL_T * 2, [W / 2, D + WALL_T / 2], Math.PI, [0, -1]);
     wall(D, [W + WALL_T / 2, D / 2], -Math.PI / 2, [-1, 0]);
 
-    // Windows and the door, in each wall's own coordinates (x along it, from its centre).
-    if (this.opts.bare) return;
-    const before = windows.length;
-    const opts = this.opts;
-    for (const x of opts.north ?? [3, 10.5]) windowOn(north, x - W / 2);
-    if (opts.door !== null) doorOn(north, (opts.door ?? 7.5) - W / 2);
-    for (const z of opts.west ?? [5.5, 8.5]) {
+    // The windows, in each wall's own coordinates (x along it, from its centre).
+    for (const x of this.opts.north ?? []) windowOn(north, x - W / 2);
+    for (const z of this.opts.west ?? []) {
       windowOn(west, D / 2 - z);
       this.shell.add(sunOnFloor(z));
     }
-    this.shellWindows = windows.slice(before);
   }
 
   /** Lowers the walls between the camera and the room; `view` points from the room to the camera. */

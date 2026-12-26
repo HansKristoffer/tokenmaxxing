@@ -117,6 +117,7 @@ export function CompanyShop() {
   const { act, notice, error } = useAct();
   if (!me || !co) return <Modal title="🛋 Company furniture">Join a company first.</Modal>;
 
+  const hasStored = co.stored.length > 0;
   const putAway = act(async () => {
     const result = await conn.putAway();
     await refreshWallet();
@@ -135,49 +136,40 @@ export function CompanyShop() {
       </p>
       {notice && <p className="muted">{notice}</p>}
       {error && <p className="error">{error}</p>}
-      {co.stored.length > 0 ? (
-        <>
-          <h3>📦 Storeroom</h3>
-          <p className="muted small">
+      {hasStored ? <h3>📦 Storeroom</h3> : <p className="muted">The storeroom is empty.</p>}
+      {(hasStored || inside) && (
+        <p className="muted small">
+          {hasStored && (
             <button type="button" disabled={!inside} onClick={act(() => town.placeAll())}>
               Place all
-            </button>{" "}
-            <button type="button" disabled={!inside} onClick={putAway}>
-              Put everything in this room away
             </button>
-          </p>
-          <ul className="shop">
-            {co.stored.map((s) => (
-              <li key={s.item}>
-                <PieceImage ch={glyphOf(s.item)} />
-                <span>
-                  {itemById(s.item)?.name}
-                  {s.count > 1 && <span className="muted"> ×{s.count}</span>}
-                </span>
-                {/* Put out with a ghost to aim (`startPlace`): the piece stays in the storeroom until it is put down. */}
-                <button type="button" disabled={!inside} onClick={() => startPlace(s.item, true)}>
-                  Put out…
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <>
-          <p className="muted">The storeroom is empty.</p>
-          {inside && (
-            <p className="muted small">
-              <button type="button" onClick={putAway}>
-                Put everything in this room away
+          )}{" "}
+          <button type="button" disabled={!inside} onClick={putAway}>
+            Put everything in this room away
+          </button>
+        </p>
+      )}
+      {hasStored && (
+        <ul className="shop">
+          {co.stored.map((s) => (
+            <li key={s.item}>
+              <PieceImage ch={glyphOf(s.item)} />
+              <span>
+                {itemById(s.item)?.name}
+                {s.count > 1 && <span className="muted"> ×{s.count}</span>}
+              </span>
+              {/* Put out with a ghost to aim (`startPlace`): the piece stays in the storeroom until it is put down. */}
+              <button type="button" disabled={!inside} onClick={() => startPlace(s.item, true)}>
+                Put out…
               </button>
-            </p>
-          )}
-        </>
+            </li>
+          ))}
+        </ul>
       )}
       {co.isOwner ? (
         <p>
           <TakeMeThere shop="furniture" label="Order at Møbelhuset" />
-          <span className="muted small"> The owner orders in the shop, under "Company".</span>
+          <span className="muted small"> It's in the shop, under "Company".</span>
         </p>
       ) : (
         <p className="muted small">Your company's owner orders furniture at Møbelhuset.</p>

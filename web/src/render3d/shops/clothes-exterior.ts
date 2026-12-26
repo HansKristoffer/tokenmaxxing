@@ -13,7 +13,6 @@ import { mannequin } from "./clothes-items.ts";
 import { GOLD, INK, PINK, PLUM, signBoard } from "./clothes-parts.ts";
 
 const WALL = "#f4d7de";
-const CORNICE = PLUM;
 
 /** One bay window: a box that stands out of the wall, glass at its front, a mannequin or two inside. */
 function bay(m: Model, x: number, outfit: number, hat: number, flip: boolean): void {
@@ -139,7 +138,7 @@ export function clothesExterior(): Model {
 
   // Vertical pilasters and the plum cornice.
   for (const x of [-w / 2 + 0.06, w / 2 - 0.06]) m.box([0.14, h - 0.18, 0.1], PLUM, [x, 0.18, 0.04], 0.01);
-  m.box([w + 0.2, 0.2, d + 0.2], CORNICE, [0, h - 0.08, -d / 2], 0.02);
+  m.box([w + 0.2, 0.2, d + 0.2], PLUM, [0, h - 0.08, -d / 2], 0.02);
   m.box([w + 0.26, 0.05, d + 0.26], GOLD, [0, h + 0.12, -d / 2], 0.01);
 
   // The flat roof, a lighter deck behind a parapet, a vent and a skylight.

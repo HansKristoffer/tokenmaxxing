@@ -18,31 +18,22 @@ import {
   TREE,
   wreathSpots,
 } from "@tokenmaxxing/core/christmas.ts";
-import type { FestiveNpc } from "@tokenmaxxing/core/festive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
+import { BULBS, CREAM, GOLD, GREEN, GREEN_LIGHT, RED, RED_DARK, SILVER, SNOW } from "../../art/christmas.ts";
 import { ownHearts } from "../../game/christmas.ts";
 import { festiveInTown } from "../../game/festive.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
 import { disposeObject } from "../engine/dispose.ts";
-import { mergeStill } from "../engine/merge3d.ts";
+import { mergeCentred, mergeStill } from "../engine/merge3d.ts";
 import { geometryDetail, glow, liveModel, Model, toon } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
 import { cordGeometry } from "./bunting3d.ts";
 import { growPlants, plant } from "./foliage3d.ts";
-import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
+import { type LayerCtx, markScenery, Seasonal } from "./seasonal3d.ts";
 
-const RED = "#b3262e";
-const RED_DARK = "#8c1d24";
-const CREAM = "#fbf7ef";
-const GREEN = "#2f6b3a";
-const GREEN_LIGHT = "#3f8a4c";
-const GOLD = "#e8c44a";
-const SILVER = "#c9d3dc";
-const SNOW = "#f4f8ff";
 const GREY = "#a9b1bb";
 const INK = "#2b2433";
-const BULB_HEX = ["#ff5a5a", "#f5d14a", "#5fd38a", "#6fb4ff"];
 
 let heartGeo: THREE.BufferGeometry | null = null;
 /** A julehjerte: a heart, 0.1 across, a little thick, facing +z. */
@@ -176,7 +167,7 @@ function wreath(m: Model, r: number): void {
   }
 }
 
-/** A candle in a window: a cream stick and a flame, `s` big, at `at`. */
+/** A candle in a window: a cream stick and a flame, at `at`. */
 function candle(m: Model, flame: THREE.Material, at: [number, number, number]): void {
   m.cyl(0.025, 0.14, CREAM, at, 0.025, 8);
   m.ball(0.022, flame, [at[0], at[1] + 0.17, at[2]], [1, 1.7, 1], 6);
@@ -184,9 +175,9 @@ function candle(m: Model, flame: THREE.Material, at: [number, number, number]): 
 
 /**
  * A nisse, `h` tall: a grey coat, a white beard to the belt, a red pointed cap over his eyes and a pompom. Facing +z,
- * feet at the origin. `bowl` puts a bowl of risalamande in his hands. The static parts of Knud and of the doorstep ones.
+ * feet at the origin, a bowl of risalamande in his hands. The static parts of Knud and of the doorstep ones.
  */
-function nisse(m: Model, h: number, bowl: boolean): void {
+function nisse(m: Model, h: number): void {
   const k = h / 1.2;
   m.box([0.12 * k, 0.1 * k, 0.17 * k], INK, [-0.09 * k, 0, 0.02 * k], 0.02 * k);
   m.box([0.12 * k, 0.1 * k, 0.17 * k], INK, [0.09 * k, 0, 0.02 * k], 0.02 * k);
@@ -213,22 +204,17 @@ function nisse(m: Model, h: number, bowl: boolean): void {
   tip.rotation.x = -0.7;
   tip.cyl(0.085 * k, 0.24 * k, RED, [0, 0, 0], 0.01 * k, 10);
   tip.ball(0.05 * k, CREAM, [0, 0.25 * k, 0], [1, 1, 1], 8);
-  if (bowl) {
-    m.cyl(0.1 * k, 0.07 * k, CREAM, [0.0, 0.34 * k, 0.32 * k], 0.07 * k, 10);
-    m.ball(0.04 * k, CREAM, [0, 0.42 * k, 0.32 * k], [1.6, 0.7, 1.6], 8);
-    m.ball(0.022 * k, RED, [0.01, 0.46 * k, 0.32 * k], [1, 1, 1], 6);
-  }
+  m.cyl(0.1 * k, 0.07 * k, CREAM, [0.0, 0.34 * k, 0.32 * k], 0.07 * k, 10);
+  m.ball(0.04 * k, CREAM, [0, 0.42 * k, 0.32 * k], [1.6, 0.7, 1.6], 8);
+  m.ball(0.022 * k, RED, [0.01, 0.46 * k, 0.32 * k], [1, 1, 1], 6);
 }
 
 /** Nisse Knud (`NPC_MODELS.christmas`): a grey nisse about 1 tall, holding his bowl; he sways a little. */
-export function knudModel(_npc: FestiveNpc): THREE.Object3D {
+export function knudModel(): THREE.Object3D {
   const root = new THREE.Group();
   const still = new Model();
-  // Merged off the origin, so it lies in one patch of floor (the batching splits at multiples of 100).
-  still.position.set(50, 0, 50);
-  nisse(still, 1.1, true);
-  mergeStill(still);
-  still.position.set(0, 0, 0);
+  nisse(still, 1.1);
+  mergeCentred(still);
   // The whole nisse sways about his boots.
   const body = new THREE.Group();
   body.add(still);
@@ -257,12 +243,6 @@ const CANDLES: Record<DoorSpot["kind"], { dx: number[]; y: number; dz: number }>
   shop: { dx: [-0.62, 0.62], y: 0.55, dz: 0.05 },
 };
 
-/** Decoration: a click passes through it, and it blocks no tile. */
-const markScenery = (o: THREE.Object3D): void => {
-  o.userData.nopick = true;
-  o.userData.noBlock = true;
-};
-
 type Keys = { orn: string; gifts: number; snow: number; lights: string };
 
 /**
@@ -275,7 +255,7 @@ type Keys = { orn: string; gifts: number; snow: number; lights: string };
 export class Christmas3d extends Seasonal<true> {
   private parts = new Map<string, Model>();
   private keys: Keys = { orn: "", gifts: -1, snow: -1, lights: "" };
-  private readonly bulbs = BULB_HEX.map((c) => ({ mat: glow(c), base: new THREE.Color(c) }));
+  private readonly bulbs = BULBS.map((c) => ({ mat: glow(c), base: new THREE.Color(c) }));
   private readonly starMat = glow("#ffd45a");
   private readonly flameMat = glow("#ffd45a");
   private star: Model | null = null;
@@ -333,7 +313,7 @@ export class Christmas3d extends Seasonal<true> {
       const spruce = plant("spruce", 5, 1.04);
       spruce.position.set(tx, 0.14, tz);
       mark.add(spruce);
-      const { group } = growPlants(mark, seasonLookNow().look);
+      const group = growPlants(mark, seasonLookNow().look);
       // It came after the town was batched: with what moves, or the still shadows would not have it.
       for (const c of group.children) if (c.name.startsWith("plants")) c.layers.set(0);
       this.group.add(group);
@@ -371,7 +351,7 @@ export class Christmas3d extends Seasonal<true> {
     for (const n of this.spots.nisser) {
       const [x, z] = this.toWorld(n.x, n.y);
       const nisseAt = props.part([x, 0, z + 0.05], n.facing === "left" ? -0.5 : 0.5);
-      nisse(nisseAt, 0.55, true);
+      nisse(nisseAt, 0.55);
     }
 
     this.group.add(props);
@@ -381,11 +361,10 @@ export class Christmas3d extends Seasonal<true> {
     this.star = starModel(this.starMat);
     this.star.position.set(tx, 2.4, tz);
     this.group.add(this.star);
-    this.group.traverse(markScenery);
     return true;
   }
 
-  /** Replaces the part called `name` with a freshly built one (merged), or removes it when `make` returns null. */
+  /** Replaces the part called `name` with a freshly built one (merged). */
   private swap(name: string, make: (m: Model) => void): void {
     const old = this.parts.get(name);
     if (old) {

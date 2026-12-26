@@ -1,9 +1,8 @@
 import { beforeEach, expect, test } from "bun:test";
 import { COSTUMES } from "@tokenmaxxing/core/costumes.ts";
-import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
-import { bag, buy, wallet } from "../src/town/coins.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { bag, buy, setBalance, wallet } from "../src/town/coins.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 let sql: TxSql;
 const hat = COSTUMES[0]!;
@@ -15,8 +14,7 @@ const AFTER = Date.UTC(2026, 11, 1, 11);
 beforeEach(async () => {
   sql = (await townDb()).sql;
   await addUser(sql, 1, { createdAt: Date.UTC(2026, 0, 1) });
-  // 10B tokens a day for 400 days: plenty of coins.
-  for (let d = 0; d < 400; d++) await addUsage(sql, 1, addDays("2026-01-02", d), 1e10);
+  await setBalance(sql, 1, 1_000_000, IN_SEASON);
 });
 
 test("a costume is sold round its holiday and refused the rest of the year, for no coins", async () => {

@@ -21,7 +21,6 @@ export interface Hands {
   reload: number | null;
   /** Aiming, 0 to 1. */
   aim: number;
-  firedAt: number;
   /** Shots fired in all, so a frame that missed one still kicks. */
   shots: number;
   speed: number;

@@ -5,6 +5,7 @@ import { ghost, startPlace } from "../game/furniture.ts";
 import { world } from "../game/world.ts";
 import { refreshWallet } from "../net.ts";
 import { hud, useHud } from "../store.ts";
+import { typing } from "../typing.ts";
 import { merchName } from "./Merch.tsx";
 import { ItemImage } from "./Shop.tsx";
 
@@ -42,12 +43,11 @@ export function Hotbar() {
     if (!mine) return;
     const key = (e: KeyboardEvent) => {
       const n = Number(e.key);
-      const target = e.target as HTMLElement | null;
       const slots = rows.slice(0, SLOTS);
       const isSlotKey = Number.isInteger(n) && n >= 1 && n <= slots.length;
       const hasModifier = e.metaKey || e.ctrlKey || e.altKey;
       if (!isSlotKey || hasModifier) return;
-      if (hud.get().panel || target?.closest("input, textarea, [contenteditable]")) return;
+      if (hud.get().panel || typing(e)) return;
 
       const slot = slots[n - 1];
       if (!slot) return;

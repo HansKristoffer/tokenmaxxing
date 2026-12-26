@@ -135,13 +135,17 @@ export type Skins = Partial<Record<GunId, number>>;
 export const skinAt = (index: number | null | undefined): Skin | undefined =>
   index === null || index === undefined ? undefined : SKINS[index];
 
-/** The skins worn, from what is owned and what is wished for: one a gun, on the gun it is made for. */
-export function skinsOf(owned: ReadonlySet<number>, wish: unknown): Skins {
+/**
+ * The skins worn, from what is owned and what is wished for: one a gun, on the gun it is made for. `owned` null takes
+ * any skin, for reading a wish before the server says what is owned.
+ */
+export function skinsOf(owned: ReadonlySet<number> | null, wish: unknown): Skins {
   const out: Skins = {};
   if (typeof wish !== "object" || wish === null) return out;
   for (const id of GUN_IDS) {
     const index = (wish as Record<string, unknown>)[id];
-    if (typeof index === "number" && owned.has(index) && skinAt(index)?.gun === id) out[id] = index;
+    if (typeof index === "number" && (owned === null || owned.has(index)) && skinAt(index)?.gun === id)
+      out[id] = index;
   }
   return out;
 }

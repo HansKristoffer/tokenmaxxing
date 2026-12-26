@@ -14,7 +14,6 @@ import { RARITIES, RARITY_COLOR, type Rarity, rarityOf } from "@tokenmaxxing/cor
 import { type Item, itemById } from "@tokenmaxxing/core/shop.ts";
 import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
-import type { Copy } from "@tokenmaxxing/server/registry";
 import { type CSSProperties, useEffect, useState } from "react";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
@@ -76,9 +75,6 @@ const placeText = (slot: number): string => {
 const minutes = (ms: number): string => durationText(Math.max(ms, 60_000));
 
 const DAYS = MARKET_TTL / 86_400_000;
-
-/** A numbered copy as the server lists it; `id` is its row, which is what `marketList`'s `copy` takes. */
-type NumberedCopy = Copy & { id?: number };
 
 /**
  * The hall as the store has it, read again as the panel opens (which also tells me of sales I missed) and every
@@ -197,15 +193,12 @@ function PutUp({ slot, mine }: { slot: number; mine: MyMarket | null }) {
   const me = useHud((s) => s.me);
   const level = useHud((s) => s.stats?.level);
   const bag = useHud((s) => s.wallet?.bag);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { error: failed } = useLoad(refreshWallet, []);
   const [picked, setPicked] = useState<string | null>(null);
   const [copy, setCopy] = useState<number | undefined>(undefined);
   const [price, setPrice] = useState("");
   const { error, busy, run } = useRun();
-  useEffect(() => {
-    void refreshWallet().catch((e) => setFailed(errorText(e)));
-  }, []);
-  const copies: NumberedCopy[] = useLoad(() => town.copies(), []).data ?? [];
+  const copies = useLoad(() => town.copies(), []).data ?? [];
   if (level === undefined || !mine || !me || !bag) return <p className="muted">{failed ?? "Loading…"}</p>;
   const stopped = refusal(level, mine);
   if (stopped) return <p role="status">{stopped}</p>;
@@ -222,7 +215,7 @@ function PutUp({ slot, mine }: { slot: number; mine: MyMarket | null }) {
     item !== undefined && price.trim() !== "" && Number.isInteger(amount) && amount >= 1 && amount <= cap;
   const choose = (it: Item) => {
     setPicked(it.id);
-    setCopy(copies.find((c) => c.item === it.id && c.id !== undefined)?.id);
+    setCopy(copies.find((c) => c.item === it.id)?.id);
   };
   const submit = run(async () => {
     if (!item || !canPut) return;
@@ -253,21 +246,18 @@ function PutUp({ slot, mine }: { slot: number; mine: MyMarket | null }) {
       </ul>
       {item && (
         <>
-          {numbered.length > 0 &&
-            (numbered.some((c) => c.id !== undefined) ? (
-              <label className="mk-field">
-                Which copy
-                <select value={copy ?? ""} onChange={(e) => setCopy(Number(e.target.value))}>
-                  {numbered.map((c) => (
-                    <option key={c.id ?? `${c.week}.${c.n}`} value={c.id}>
-                      {editionLabel(c.n, c)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <p className="muted small">It's a numbered copy: your newest one goes up.</p>
-            ))}
+          {numbered.length > 0 && (
+            <label className="mk-field">
+              Which copy
+              <select value={copy ?? ""} onChange={(e) => setCopy(Number(e.target.value))}>
+                {numbered.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {editionLabel(c.n, c)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="mk-field">
             Price (🪙 1 to {cap.toLocaleString()} for a {rarityOf(item)} thing)
             <input

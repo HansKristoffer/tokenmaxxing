@@ -27,6 +27,9 @@ const GIT_PATHS = [
 const SEARCH_CAP = 1000;
 const PER_PAGE = 100;
 
+/** How long `gh` or git's credential helper may take before it is stopped. */
+const HANG_MS = 10_000;
+
 /** A signed-in GitHub account whose PRs we count. `host` is github.com or an Enterprise server. */
 export interface GithubAccount {
   host: string;
@@ -60,14 +63,17 @@ function ghPath(): string | null {
   return shellGh;
 }
 
-function ghRunner(gh: string): GhRunner {
+/** Throws when `gh` hangs: it must not hold up the sync, and it is not the same as being signed out. */
+export function ghRunner(gh: string, timeout = HANG_MS): GhRunner {
   return async (args) => {
     const p = Bun.spawn([gh, ...args], {
       stdout: "pipe",
       stderr: "ignore",
+      timeout,
       env: { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" },
     });
     const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
+    if (p.signalCode) throw new Error("gh took too long");
     return { ok: code === 0, out };
   };
 }
@@ -120,8 +126,8 @@ const gitAccount = once(async (): Promise<GithubAccount | null> => {
         SSH_ASKPASS: "",
       },
     });
-    // A helper that hangs must not hold up the sync, so it is stopped after 10 seconds.
-    const timer = setTimeout(() => p.kill(), 10_000);
+    // A helper that hangs must not hold up the sync, so it is stopped.
+    const timer = setTimeout(() => p.kill(), HANG_MS);
     const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
     clearTimeout(timer);
     if (code !== 0) return null;

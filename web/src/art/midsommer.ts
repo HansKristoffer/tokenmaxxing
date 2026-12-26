@@ -1,4 +1,4 @@
-import type { Look } from "@tokenmaxxing/core/world.ts";
+import { lookWith } from "@tokenmaxxing/core/world.ts";
 import { characterFrame } from "./characters.ts";
 import type { NpcSprite } from "./festive-npc.ts";
 import { DANNEBROG } from "./midsommer-hats.ts";
@@ -130,21 +130,7 @@ export const heksSprite = cached(
 );
 
 /** Birgit's look: a woman in her fifties with a flower wreath in her blonde-grey bun, a long green dress. */
-export const BALTALER_LOOK: Look = {
-  style: 3,
-  skin: 0,
-  hair: 3,
-  outfit: 6,
-  glasses: 0,
-  hat: 250,
-  pet: 0,
-  held: 0,
-  back: 0,
-  petwear: 0,
-  petVariant: 0,
-  merch: 0,
-  merchWorn: 0,
-};
+export const BALTALER_LOOK = lookWith({ style: 3, skin: 0, hair: 3, outfit: 6, hat: 250 });
 
 export const baltalerSprite: NpcSprite = cached(
   (facing, breath) => `${facing}${breath}`,

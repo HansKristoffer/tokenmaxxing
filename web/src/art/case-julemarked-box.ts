@@ -1,4 +1,5 @@
-import type { CaseBoxKind } from "./case-box.ts";
+import type { CaseBoxArt } from "./case-box.ts";
+import { coin, cordLoop } from "./case-key.ts";
 import { C } from "./palette.ts";
 import { bake, once, type Pen } from "./pixels.ts";
 
@@ -6,7 +7,7 @@ import { bake, once, type Pen } from "./pixels.ts";
  * The Julemarked case and its key in 2D pixel art (`case-box.ts` picks these by case id): a warm wooden market-stall
  * chest with cream panels and woven paper hearts, a red-and-cream striped awning lid dusted with snow, a green
  * ribbon and bow with a spruce sprig, and a small candle on the lid; a gold coin on a red-and-white twisted cord
- * with a woven heart stamped on it. Same canvases as the others: 24x28 closed/open (open has two frames), 16x24 key.
+ * with a woven heart stamped on it. Same canvases as the others: 24x28 closed/open (open has four frames), 16x24 key.
  */
 
 const J = {
@@ -37,7 +38,16 @@ const HEART = [
   ".rwr.",
   "..r..",
 ];
-const HEART_PAL = { r: J.red, w: J.cream };
+
+// The same heart, 4x4, to fit inside a chest panel's border; its weave is light red, as white is lost on the cream.
+// prettier-ignore
+const PANEL_HEART = [
+  "r..r",
+  "rlrr",
+  "rrlr",
+  ".rr.",
+];
+const PANEL_HEART_PAL = { r: J.red, l: J.redLight };
 
 /** The chest body: planks, cream panels with woven hearts, the green ribbon. `y0` is the top of its ink outline. */
 function body(p: Pen, y0: number): void {
@@ -53,12 +63,8 @@ function body(p: Pen, y0: number): void {
     p.rect(x + 1, y0 + 4, 4, 4, J.cream);
     p.rect(x + 1, y0 + 7, 4, 1, J.creamDark);
   }
-  p.grid(HEART, HEART_PAL, 3, y0 + 4);
-  p.grid(HEART, HEART_PAL, 15, y0 + 4);
-
-  // Clip the hearts back into their panels: a 5x4 heart on a 4x4 panel would spill, so redraw the edge.
-  p.rect(2, y0 + 4, 1, 4, J.wood);
-  p.rect(20, y0 + 4, 1, 4, J.wood);
+  p.grid(PANEL_HEART, PANEL_HEART_PAL, 4, y0 + 4);
+  p.grid(PANEL_HEART, PANEL_HEART_PAL, 16, y0 + 4);
 
   // The green ribbon straight down the middle.
   p.rect(10, y0 + 1, 4, 9, J.green);
@@ -263,19 +269,13 @@ function drawOpen(p: Pen, frame: number): void {
 
 function drawKey(p: Pen): void {
   // The twisted cord through the hole, up top: red and white, a stripe a pixel.
-  p.rect(6, 0, 4, 1, C.ink);
-  p.rect(5, 1, 1, 3, C.ink);
-  p.rect(10, 1, 1, 3, C.ink);
+  cordLoop(p);
   for (const x of [6, 9]) {
     for (let y = 1; y < 4; y++) p.px(x, y, (y + x) % 2 ? J.red : J.cream);
   }
 
-  // The coin: ink ring, gold face, a darker inner ring, a highlight and a shaded edge.
-  p.disc(8, 9, 7, C.ink);
-  p.disc(8, 9, 6, J.gold);
-  p.disc(8, 9, 5, J.goldDark);
-  p.disc(8, 9, 4, J.gold);
-  p.px(4, 6, J.goldLight);
+  // The coin, with a glint of snow on it and gold sparks round it.
+  coin(p, { face: J.gold, dark: J.goldDark, light: J.goldLight });
   p.px(5, 5, J.snow);
   p.px(2, 3, J.goldLight);
   p.px(1, 3, "rgba(255, 243, 192, 0.6)");
@@ -283,13 +283,6 @@ function drawKey(p: Pen): void {
   p.px(2, 2, "rgba(255, 243, 192, 0.6)");
   p.px(2, 4, "rgba(255, 243, 192, 0.6)");
   p.px(14, 13, J.goldLight);
-  p.px(6, 4, J.goldLight);
-  p.px(3, 8, J.goldLight);
-  p.px(12, 13, J.goldDark);
-  p.px(11, 14, J.goldDark);
-
-  // The hole it hangs by.
-  p.rect(7, 5, 2, 2, C.ink);
 
   // The woven heart stamp.
   p.grid(HEART, { r: J.red, w: J.goldLight }, 6, 8);
@@ -305,15 +298,10 @@ function drawKey(p: Pen): void {
     p.px(9, y, y % 2 ? J.cream : J.red);
     p.px(10, y, y % 2 ? J.red : J.cream);
   }
-  p.rect(7, 19, 2, 5, C.ink);
 }
 
-/** Draws the Julemarked case's `kind` into `p` (the same canvas sizes as the other cases'). */
-export function drawJulemarkedBox(p: Pen, kind: CaseBoxKind, frame: number): void {
-  if (kind === "closed") drawClosed(p);
-  else if (kind === "open") drawOpen(p, frame);
-  else drawKey(p);
-}
+/** The Julemarked case's art (the same canvas sizes as the other cases'). */
+export const JULEMARKED_BOX: CaseBoxArt = { closed: drawClosed, open: drawOpen, key: drawKey };
 
 // The opening screen's pointer: a tiny nisse in a red cap, white beard, facing right. 6x6.
 // prettier-ignore

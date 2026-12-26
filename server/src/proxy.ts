@@ -40,7 +40,8 @@ export function gatewayAllowed(path: string, params: URLSearchParams): boolean {
   // No method names an actor by its id, which takes no key and no input.
   if (methods.length === 0) return !params.has("rvt-key") && !params.has("rvt-input");
   if (methods.length > 1) return false;
-  const name = decodeURIComponent(m[1]!);
+  // Compared as sent: every actor's name is plain ASCII, and decoding a malformed one throws.
+  const name = m[1]!;
   if (!ACTORS.has(name)) return false;
   if (methods[0] === "get") return !params.has("rvt-input");
   const keys = params.getAll("rvt-key");

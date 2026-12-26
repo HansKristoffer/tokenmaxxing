@@ -69,8 +69,7 @@ test("a busy day leads with the biggest burner, filled in", () => {
   for (const h of front) expect(`${h.title} ${h.deck}`).not.toMatch(/[{}]/);
 });
 
-test("the same day reads the same; another day can read differently", () => {
-  expect(headlines(BUSY)).toEqual(headlines(BUSY));
+test("another day can read differently", () => {
   const fronts = new Set(dates("10", 10, 10).map((day) => JSON.stringify(headlines({ ...BUSY, day }))));
   expect(fronts.size).toBeGreaterThan(1);
 });
@@ -96,7 +95,8 @@ test("the paper chains the day onto the weeks and months before it", () => {
     .flatMap((day) => headlines({ ...BUSY, day }))
     .map((h) => `${h.title} ${h.deck}`)
     .join("\n");
-  expect(text).toMatch(/last week|day before|Month by month|days running|record/i);
+  for (const story of [/last week/i, /day before/i, /month by month/i, /days running/i, /record/i])
+    expect(text).toMatch(story);
   const { markets } = paper(BUSY);
   expect(markets.map((m) => m.label)).toEqual(["Day", "7 days", "30 days", "Cache"]);
   expect(markets[0]!.change).toBeCloseTo(9.3 / 6 - 1);

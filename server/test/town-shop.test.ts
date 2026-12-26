@@ -7,7 +7,7 @@ import type { Notice } from "@tokenmaxxing/core/world.ts";
 import { unwear } from "../src/town/coins.ts";
 import { eventually } from "./eventually.ts";
 import { addUser, townDb } from "./memory-sql.ts";
-import { admin, as, event, MIN, questCoins, rich, signUp } from "./rivet.ts";
+import { admin, anHourAgoToday, as, event, MIN, questCoins, rich, signUp } from "./rivet.ts";
 
 describe("coins and the shop", () => {
   test("usage earns coins on a curve per day, not per token", async () => {
@@ -19,17 +19,17 @@ describe("coins and the shop", () => {
     };
     // 100M today pays 2.5 × 100^0.6 = 39. 400M more the same day makes it 500M's 104, not 39 + 4 × 39.
     // A minute counts for at most 200M, so the 400M comes over the next two.
-    const now = Date.now();
+    const at = anHourAgoToday();
     await as(a.token)
       .player(a.userId)
-      .ingest([event({ inputTokens: 100e6, timestamp: now })]);
+      .ingest([event({ inputTokens: 100e6, timestamp: at })]);
     // The level it reaches (5 at 100M tokens) pays too.
     expect(await earned()).toBe(coinsForTokens(100e6) + levelUpCoins(5));
     await as(a.token)
       .player(a.userId)
       .ingest([
-        event({ inputTokens: 200e6, timestamp: now + 60_000 }),
-        event({ inputTokens: 200e6, timestamp: now + 120_000 }),
+        event({ inputTokens: 200e6, timestamp: at + MIN }),
+        event({ inputTokens: 200e6, timestamp: at + 2 * MIN }),
       ]);
     expect(await earned()).toBe(coinsForTokens(500e6) + levelUpCoins(6));
     // Logs from before signing up (a first sync's backfill) pay nothing.

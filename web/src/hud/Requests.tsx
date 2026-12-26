@@ -13,8 +13,13 @@ import { Modal, useLoad, useRun } from "./ui.tsx";
 
 /** The Tavern's request pile: write what you'd like in the game, 👍 what others wrote. The builders read it here. */
 export function Requests() {
-  const { data: pile, setData: setPile } = useLoad(() => town.requests(), [], 15_000);
-  const load = async () => setPile(await town.requests().catch(() => null));
+  const { data: pile, error: loadError, setData: setPile } = useLoad(() => town.requests(), [], 15_000);
+  // After a change that went through: when this read fails, the pile stays as it was until the next one.
+  const load = async () => {
+    const next = await town.requests().catch(() => null);
+    if (!next) throw new Error("That went through, but the board couldn't be read again just now.");
+    setPile(next);
+  };
   const { error, busy, run } = useRun();
   const [text, setText] = useState("");
   // The ones I have on the pile that are still waiting, which the cap counts.
@@ -66,7 +71,7 @@ export function Requests() {
       </p>
       {error && <p className="error">{error}</p>}
       {!pile ? (
-        <p className="muted">Reading the board…</p>
+        <p className="muted">{loadError ?? "Reading the board…"}</p>
       ) : pile.length === 0 ? (
         <p className="muted">Nothing pinned yet. Be the first.</p>
       ) : (

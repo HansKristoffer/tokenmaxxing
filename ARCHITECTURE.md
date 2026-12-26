@@ -22,16 +22,16 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 
 - `core/`: the rules client and server share, all pure: the maps (`maps.ts`), the world's rules and wire types
   (`world.ts`), the catalogue (`shop.ts` and the catalogs it gathers), coins and quests, the raid, games
-  (`games/`), holidays and festive themes, sky and seasons, and the sync engine (`sync/`, which runs the
-  `llm-usage-extraction` package plus GitHub PRs from `sources/github.ts`). `protocol.ts` is the app ↔ helper
-  protocol.
+  (`games/`), the shooter (`fps/`), holidays and festive themes, sky and seasons, and the sync engine (`sync/`,
+  which runs the `llm-usage-extraction` package plus GitHub PRs from `sources/github.ts` and Capy's usage from
+  `sources/capy.ts`). `protocol.ts` is the app ↔ helper protocol.
 - `server/src/`: `compiled.ts`, `start.ts`, `main.ts` and `game.ts` (serving), `proxy.ts` (the gateway), `headers.ts` (CSP), `config.ts`,
   `watchdog.ts` and `health.ts`, `validate.ts` (what clients may send), `pricing.ts`, `brand.ts` (websites to house
-  colours), `feeds.ts` and one module per external feed. `actors/` holds the five actors, `kept.ts` and `shared.ts`
+  colours), `feeds.ts` and one module per external feed. `actors/` holds the six actors, `kept.ts` and `shared.ts`
   (auth, SQL helpers, `serial`, `Memo`); `town/` holds what the `town` actor does, as plain functions over SQL.
 - `web/src/`: the game. `game/` (loop, input, the client's world state, the 2D renderer `render.ts`), `art/`
   (every 2D sprite, drawn in code), `render3d/` (the Three.js renderer), `hud/` (React panels), `games/` (each
-  mini-game's panel), `settings/` (graphics tiers), `net.ts` (connections), `store.ts` (the HUD's store).
+  mini-game's panel), `fps/` (the shooter), `admin/` (the `/admin` page), `settings/` (graphics tiers), `net.ts` (connections), `store.ts` (the HUD's store).
 - `app/helper/`: the sync helper (the app's sidecar) and the CLI for linked computers. `app/desktop/`: the Tauri app.
   `app/android/`: the Android companion (a WebView of `/play`).
 - `site/`: the marketing site (Astro, static). `scripts/qa/`, `scripts/perf/`: drive and measure the real game.
@@ -55,7 +55,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 - **Only the client gateway is exposed.** `proxy.ts` forwards `/api/rivet/gateway/*` and `/metadata` (HTTP and
   WebSocket) and nothing of the engine's admin API, so nobody outside lists actors, learns an id or forks one. The
   gateway would let a browser create any actor with any key and input, so `gatewayAllowed` lets through only
-  existing actors and `getOrCreate(["main"])` of `town`, `world` and `arcade`, without input. The actors check
+  existing actors and `getOrCreate(["main"])` of `town`, `world`, `arcade` and `arena`, without input. The actors check
   too: `player` and `match` refuse to be created without `INTERNAL_KEY` (`fromInside`), and the singletons refuse
   any key but `main` (`requireMain`). Otherwise anyone could create `player[<the next id>]` and own the next account.
 - Per client IP the proxy limits gateway requests and new WebSockets (`GATEWAY_REQUESTS_PER_MIN`,
@@ -68,8 +68,6 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
   waits ~40 ms on a delayed ACK. It, `RIVETKIT_STORAGE_PATH` and `RIVET_LOG_LEVEL` are read by RivetKit's native
   side, which ignores `process.env` changes made at runtime: they must be real environment (the Dockerfile,
   `bun run dev`, the test and QA spawners set them).
-- `main.ts` refuses a volume that still holds a RivetKit 2 store nobody moved: RivetKit 3 would start an empty town
-  beside it.
 - `/health` asks `town` (the healthcheck means the actors run). `watchdog.ts` probes an actor on a timer and exits
   after repeated failures over a window, because a dead engine leaves this process up and Railway would never
   restart it. `/metrics` is RivetKit's Prometheus output for a bearer `ADMIN_TOKEN`, a 404 for anyone else.
@@ -101,13 +99,14 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 | `town` | `main` | Everything cold, joined in SQL: accounts, companies, daily rollups, the bag (`items`), the `ledger`, trades, the market, quests' frozen picks, awards, offices, the admin log |
 | `world` | `main` | Everything live: who is where, rooms, rest spots, drops on floors, chat, the tick, the weather and other feeds, the jukebox, the poker table |
 | `arcade` | `main` | Mini-game tables, invites, side bets, and settling the pot |
+| `arena` | `main` | The shooter: who fights, the rounds, and the scoreboard's numbers |
 | `match` | match id | One game being played: its rules, clock and each player's view |
 
 **What RivetKit 3 deprecates, the actors do themselves:**
 
 - **State** is one plain object in `c.vars.state`, kept by `Kept` (`actors/kept.ts`) in the actor's own SQLite as
   JSON, a row per top-level key (and for `world`, a row per player). A save writes the rows whose JSON changed, so
-  nothing that changes the object has to say so. The exception is `world`'s players (`trackDirty`): they are marked
+  nothing that changes the object has to say so. The exception is `world`'s players (`markDirty`): they are marked
   as they change, so a save serializes those, not every player. The object holds only what JSON does. Why not
   `c.state`: RivetKit's state was a write-through proxy that made every read in a tick a trap. A kept world from
   before a field existed gets it filled from `freshWorld()` on load.
@@ -165,10 +164,10 @@ nothing has to be migrated when a rule's number changes:
   hundred connections), and polls the feeds on their own timers. Someone's `info` goes only to their own tabs and
   whoever is in their room: the game reads it for nobody else.
 - **What a tick costs.** `c.vars`, `c.conns` and `conn.id` are each a call into RivetKit's native side, so the world
-  keeps its joined connections itself (`vars.tabs`, filled by `join`, emptied by `onDisconnect`) and builds its room
-  and tab indexes once on wake. When a player last did anything is memory only, or it would be a row written on
-  every step. `server/test/world-tick.test.ts` holds the tick to a fixed number of context reads however full the
-  room is.
+  keeps its joined connections itself (`vars.tabs`, filled by `join`, emptied by `onDisconnect`) with an index of
+  them, and an index of players by room, built on wake. When a player last did anything is memory only, or it would
+  be a row written on every step. `server/test/world-tick.test.ts` holds the tick to a fixed number of context reads
+  however full the room is.
 - **`moves` is text** (`writeMoves`/`readMoves` in `core/src/world.ts`): written once per room and tick, because
   an event object is encoded again for every connection it goes to, and in a busy room that was most of the tick.
 - **The limit is this process's one core.** On RivetKit 3 the engine is cheap; what runs out first is the world's
@@ -246,10 +245,10 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   updating. `userData.live` opts out, `userData.rigid` marks things that move as a whole (one draw each). Code that
   changes a room's shape after batching calls `invalidateBaked`. Small painted textures share an atlas
   (`perf/atlas.ts`).
-- **Freezing** (`perf/freeze.ts`): a person or pet standing, sitting or asleep is merged in that pose; past the
-  tier's crowd size, distant walkers are drawn frozen too.
-- **Shadows** on High and Ultra bake static casters once into a big map and draw moving ones into a small one each
-  frame; Medium draws a disc under each person instead.
+- **Freezing** (`perf/freeze.ts`): a person standing, sitting or asleep is merged in that pose; past the tier's
+  crowd size, or a few pixels tall, walkers and pets are drawn frozen too.
+- **Shadows** on High and Ultra bake static casters once into a big map and draw moving ones into a small one every
+  `shadowEvery` frames; Medium draws a disc under each person instead.
 - **The full look** (High and Ultra; `setLook` in `engine/shade.ts`) is a patch on every toon material's prototype, so
   an asset never asks for it. Medium keeps three's own toon bands. What it adds:
   - **The light script** (`engine/lightscript.ts`): outdoors the sun, sky, ground and exposure come from a mood per hour
@@ -280,14 +279,14 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   draws the player and their pet as a layer of their own (`Pipeline.followed`).
 - **What is drawn when** saves the most on a slow GPU: slips first, because they are cheap and hide a lot, then
   everything solid, the ground after that and the sky last (`renderOrder`), so what is hidden is never shaded.
-- **People, pets and what they wear are the only blocks** (`kit/blocky.ts`): the world round them keeps the shapes it
+- **People, pets and what they wear are the only blocks** (voxel gear, and `kit/blocky.ts` for the rest of them): the world round them keeps the shapes it
   was modelled in. Something else that should be blocky sets `userData.voxel`.
 - **Tiers** (`perf/tiers.ts`, `applyGraphics`): Medium is plain geometry, no AO, smaller textures and the painted slab;
   High has the full look; Ultra, opt-in, adds tilt-shift, more samples and every blade of grass. A tier change rebuilds
   the rooms.
 - **Budgets:** `render3d/perf/budgets.ts` holds draw calls, triangles, materials and texture memory per room and
   tier; `web/test/perf-budget.test.ts` builds every room headlessly and fails above them, and
-  `bun scripts/perf/counts.ts medium --check` checks Medium. Raise a number only with a reason in the commit.
+  `bun scripts/perf/counts.ts medium --check` checks Medium (CI runs both). Raise a number only with a reason in the commit.
   `bun scripts/perf/game.mjs` measures the real game in Chromium.
 
 ## The desktop app and the helper
@@ -415,7 +414,7 @@ they are not in the arena at all.
   (`render3d/fps/foes3d.ts`): its size there and its shape in `breakout.ts` go together.
 - **Bots make up the numbers** (`core/src/fps/bots.ts`): a bot is a player in the arena whose commands are thought up on
   the server instead of sent by a client, so every rule above holds for it, and nothing on the wire is new. It knows
-  what it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`nav.ts`). They fill each side up to
+  what it sees, hears and feels, and finds its way on a grid made from `solids.ts` (`paths.ts`). They fill each side up to
   `BOTS_A_SIDE` and make the sides even, and leave one by one, unseen, as people come; when the last person goes, so do
   they. A breakout is for people: they sit it out. How good they are is `skillOf`, who they are is `cast.ts`: negative
   ids, below the town characters'. Nothing between a person and a bot reaches the scoreboard. `FPS_BOTS=off` turns them
@@ -451,6 +450,9 @@ they are not in the arena at all.
 - **Rate limits are in memory** (`server/src/rate-limit.ts`); each refusal is a `UserError` with a `code` the client
   can read.
 - **Docs name constants, never their values.** Values move; the constant's header says what it is now.
+- **A one-time pass over stored data says so where it is, and is deleted once it has run.** One in `town` or `world`
+  can go after the deploy that ran it. One in `player` can go only when its completion marker is in every player's own
+  database: a sweep that wakes the players skips the ones it can't reach.
 - `ponytail:` in a comment marks a deliberate limit with the condition that would lift it.
 
 ## Where to make a common change
@@ -550,7 +552,8 @@ Deliberate, and marked `ponytail:` where they live:
 
 ## Tests
 
-`bun run check` is typecheck, lint and every test (what CI runs). Actor tests start a real server per test process,
+`bun run check` is typecheck, lint and every test; CI also builds and starts the server image and lints and tests the
+Rust app. Actor tests start a real server per test process,
 with its own engine, ports and data directory (`server/test/rivet.ts`), so they exercise the production code paths;
 pure rules are tested in `core/test/` and `web/test/`, and town functions against in-memory SQLite
 (`server/test/memory-sql.ts`). `server/test/repo-rules.test.ts` holds the repository's own rules.

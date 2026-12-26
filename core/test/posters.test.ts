@@ -26,8 +26,7 @@ describe("poster catalog", () => {
     expect(new Set(all).size).toBe(all.length);
     expect(COMPANY_FURNITURE.filter((f) => f.wall)).toEqual([...POSTERS]);
     // Appended after the floor pieces, so those keep their place in the shop.
-    expect(COMPANY_FURNITURE.slice(0, 29).some((f) => f.wall)).toBe(false);
-    expect(COMPANY_FURNITURE.slice(29)).toEqual([...POSTERS]);
+    expect(COMPANY_FURNITURE.slice(-POSTERS.length)).toEqual([...POSTERS]);
   });
 
   test("every poster char is in the legend with a joke line", () => {

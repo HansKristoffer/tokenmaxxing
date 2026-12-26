@@ -14,23 +14,13 @@ bun run dev                            # http://localhost:8787: the site, the ga
 bun run site:dev                       # the marketing site alone, with hot reload
 bun run dev:seed                       # a few people, two companies, and a link that signs you in
 bun run desktop:dev                    # the desktop app against localhost:8787
-bun run check                          # typecheck, lint (Biome, bun fmt --check) and tests: what CI runs
+bun run check                          # typecheck, lint (Biome, bun fmt --check) and tests; CI also builds the image and the Rust app
 bun run format                         # Biome's fixes, then bun fmt
 (cd app/desktop/src-tauri && cargo test)   # the Rust side, including the protocol contract test
 ```
 
 The game is bundled when the server starts and there is no hot reload: `bun run dev` restarts on server edits;
 restart it after a web edit. Tests start their own servers.
-
-### Test shards
-
-CI splits the test files over several runners (the `test` job's matrix in `.github/workflows/ci.yml`). Bun cuts the
-shards by how long each file took, from `.github/test-timings.json`. A new file needs no entry: it runs anyway, and
-counts as an average one. When one shard takes much longer than the rest, measure again and commit the file:
-
-```sh
-bun test --parallel=2 --timings=.github/test-timings.json --update-timings && bun run fmt
-```
 
 Dev builds of the desktop app run the helper from source (a TypeScript change needs only an app restart), with
 their own credential-store entry and state dir, so they never touch the installed app's account. Point one at
@@ -49,6 +39,16 @@ it off your real config with `TOKENMAXXING_CLI_DIR` and off your real service wi
 export TOKENMAXXING_CLI_DIR=.data/cli TOKENMAXXING_NO_SERVICE=1
 bun app/helper/src/cli.ts link <code> --server http://localhost:8787 --no-service
 bash app/helper/scripts/cli.sh dist/cli    # the release binaries, for every platform
+```
+
+### Test shards
+
+CI splits the test files over several runners (the `test` job's matrix in `.github/workflows/ci.yml`). Bun cuts the
+shards by how long each file took, from `.github/test-timings.json`. A new file needs no entry: it runs anyway, and
+counts as an average one. When one shard takes much longer than the rest, measure again and commit the file:
+
+```sh
+bun test --parallel=2 --timings=.github/test-timings.json --update-timings && bun run fmt
 ```
 
 ### Linux and Windows
@@ -114,9 +114,8 @@ budgets) and `bun scripts/perf/game.mjs` (the real game under load).
 ## Server config
 
 [`.env.example`](../.env.example) lists every variable the server reads and what it does;
-`server/test/repo-rules.test.ts` fails when the code reads one it doesn't list. The `RIVET*` ones are read by
-RivetKit's native side, so they must be in the environment before the process starts (the Dockerfile and
-`bun run dev` set them).
+`server/test/repo-rules.test.ts` fails when the code reads one it doesn't list. The file itself says why
+the `RIVET*` ones must be real environment.
 
 To keep a local server up on its own (for a tailnet game, say), `scripts/supervise.sh` runs
 `bun server/src/main.ts` and restarts it when it exits. The environment is passed through; `SUPERVISE_LOG=path`

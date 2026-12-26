@@ -3,9 +3,9 @@
  * of `headless.ts`, and counted on its own (no people or effects) after its stage's batching, freezing the people and
  * pets who stand about, and atlasing the small pictures: that is what
  * `web/test/perf-budget.test.ts` checks (Ultra draws what High does) and what `bun scripts/perf/counts.ts medium
- * --check` checks for Medium's plainer geometry. `triangles` is one pass over the room's smooth variant (the Voxel
- * style's blocks are fewer); `textureMB` is the room's canvas textures, uncompressed with mipmaps. Raise a number
- * only with a reason in the commit.
+ * --check` checks for Medium's plainer geometry. `triangles` is one pass over the room as the classic look batches it
+ * (the full look's people differ by a handful); `textureMB` is the room's canvas textures, uncompressed with mipmaps.
+ * Raise a number only with a reason in the commit.
  */
 interface RoomBudget {
   drawCalls: number;
@@ -42,12 +42,12 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     basement: room(104, 24_000, 55, 1),
     dungeon: room(71, 42_500, 34, 1),
     "shop-furniture": room(245, 36_000, 180, 13),
-    "shop-clothes": room(470, 126_000, 300, 8),
+    "shop-clothes": room(300, 126_000, 160, 8),
     "shop-barber": room(290, 76_000, 150, 2),
     "shop-pets": room(318, 362_000, 145, 2),
     "shop-natmarked": room(125, 30_500, 64, 1),
     "shop-market": room(58, 11_000, 22, 1),
-    "shop-guns": room(120, 40_000, 64, 1),
+    "shop-guns": room(70, 40_000, 40, 1),
     julemarked: room(50, 20_000, 16, 1),
   },
   // Chamfered boxes: High, and Ultra, which only differs in post and shadows.
@@ -68,14 +68,12 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     basement: room(104, 50_000, 55, 1),
     dungeon: room(71, 69_000, 34, 1),
     "shop-furniture": room(245, 76_000, 180, 13),
-    "shop-clothes": room(470, 142_000, 300, 8),
+    "shop-clothes": room(300, 142_000, 160, 8),
     "shop-barber": room(290, 90_000, 150, 2),
     "shop-pets": room(318, 387_000, 145, 2),
     "shop-natmarked": room(125, 45_000, 64, 1),
     "shop-market": room(58, 18_500, 22, 1),
-    "shop-guns": room(120, 60_000, 64, 1),
+    "shop-guns": room(70, 60_000, 40, 1),
     julemarked: room(50, 34_000, 16, 1),
   },
 };
-
-export const budgetFor = (roomId: string, tier: BudgetTier = "high"): RoomBudget => BUDGETS[tier][roomId]!;

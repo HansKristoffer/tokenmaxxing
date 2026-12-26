@@ -6,7 +6,7 @@
 import { type Brand, MERCH_PRINT_H, MERCH_PRINT_W, type MerchDesign } from "@tokenmaxxing/core/world.ts";
 import { typedSwitch } from "hanzio";
 import { C, shade } from "./palette.ts";
-import { bake, cached, initialsOf, type Palette, type Pen } from "./pixels.ts";
+import { bake, box, cached, initialsOf, type Palette, type Pen } from "./pixels.ts";
 
 interface MerchColours {
   main: string;
@@ -57,7 +57,12 @@ export function merchColours(c: MerchCompany): MerchColours {
   };
 }
 
-export type MerchCompany = { id: number; name: string; brand: Brand | null; merch?: MerchDesign | null };
+export interface MerchCompany {
+  id: number;
+  name: string;
+  brand: Pick<Brand, "roof" | "plaque"> | null;
+  merch?: MerchDesign | null;
+}
 
 /**
  * A company the world doesn't have (it closed, or its list hasn't come yet): the pair its id picks, with
@@ -93,19 +98,15 @@ export function setMerchCompanies(list: readonly MerchCompany[]): void {
 /** Goes up whenever the companies change: for caches of anything wearing merch. */
 export const merchVersion = (): number => version;
 
+/** A company's merch colours, or the pair of one the world doesn't have (the 3D avatars dress from these too). */
 export const coloursOf = (companyId: number): MerchColours =>
   COMPANIES.get(companyId)?.colours ?? goneColours(companyId);
-
-/** A company's merch colours, if the world has that company (the 3D avatars dress from these too). */
-export const knownColours = (companyId: number): MerchColours | undefined =>
-  COMPANIES.get(companyId)?.colours;
 
 /** A key for caches: what the merch of `companyId` looks like right now. */
 export const merchKey = (companyId: number): string =>
   COMPANIES.get(companyId)?.key ?? keyOf(goneColours(companyId));
 
 /** The cap over the head, from row 0: `c` crown, `C` brim, `L` the badge. */
-// Pixel art reads as a grid.
 // prettier-ignore
 export const CAP: Record<"down" | "side" | "up", string[]> = {
   down: ["................", ".....oooooo.....", "....occLLcco....", "...occcLLcccco..", "..oCCCCCCCCCCo.."],
@@ -247,8 +248,7 @@ function cap(p: Pen, m: MerchColours) {
   p.rect(2, 7, 12, 5, C.ink);
   p.rect(4, 6, 8, 5, m.main);
   p.rect(3, 8, 10, 3, m.main);
-  p.rect(1, 11, 15, 3, C.ink);
-  p.rect(2, 12, 13, 1, m.shade);
+  box(p, 1, 11, 15, 3, m.shade);
   p.px(7, 4, C.ink);
   p.px(8, 4, C.ink);
   print(p, m, 8, 5, m.accent, true);
@@ -256,11 +256,9 @@ function cap(p: Pen, m: MerchColours) {
 
 function mug(p: Pen, m: MerchColours) {
   p.rect(2, 14, 11, 2, C.shadow);
-  p.rect(2, 3, 11, 12, C.ink);
-  p.rect(3, 4, 9, 10, m.main);
+  box(p, 2, 3, 11, 12, m.main);
   p.rect(3, 4, 9, 1, shade(m.main, 0.3));
-  p.rect(12, 6, 3, 6, C.ink);
-  p.rect(13, 7, 1, 4, m.shade);
+  box(p, 12, 6, 3, 6, m.shade);
   p.rect(12, 7, 1, 4, m.main);
   print(p, m, 7, 6, m.accent, true);
 

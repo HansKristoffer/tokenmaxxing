@@ -11,7 +11,6 @@ interface BossArt {
   pal: Palette;
 }
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const ART: Record<string, BossArt> = {
   // An hourglass with a grudge.
@@ -170,18 +169,6 @@ export const bossSprite = cached(
   },
 );
 
-/** A boss before it's out: all shadow, with only its eyes lit (the teaser's "???"). */
-export const bossSilhouette = cached(
-  (id: string) => `silhouette ${id}`,
-  (id: string) => {
-    const art = artOf(id);
-    const pal = recolour(art.pal, (k) => (k === "e" ? "#c9a2ff" : "#0b0a10"));
-    return bake(BOSS_SIZE, BOSS_SIZE, (p) => p.grid(art.rows, pal));
-  },
-);
-
-// Pixel art reads as a grid.
-// prettier-ignore
 /** The town's trophy, on the dais by a fallen boss. */
 const TROPHY = [
   ".oooooooooo.",

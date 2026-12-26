@@ -12,6 +12,7 @@
  * Pure geometry: `maps.ts` turns it into tiles.
  */
 import { DISTRICTS } from "./district.ts";
+import { random } from "./games/random.ts";
 import {
   type Box,
   CAR_PARKS,
@@ -88,7 +89,7 @@ const at = (x: number, y: number): number => (y + MID) * SPAN + x + MID;
 /** The town's seed. Changing it moves every house in town: tried and looked at, not picked blind. */
 const SEED = 7;
 
-/** A whole-number point's own number in 0..1, the same on every machine. */
+/** A whole-number point's own number in 0..1, the same on every machine. Called by the hundred thousand: no closures. */
 export function speck(x: number, y: number, k: number): number {
   let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(k, 1274126177)) | 0;
   h = Math.imul(h ^ (h >>> 13), 1103515245);
@@ -107,17 +108,6 @@ export function drift(x: number, y: number, k: number): number {
   const top = speck(i, j, k) * (1 - a) + speck(i + 1, j, k) * a;
   const low = speck(i, j + 1, k) * (1 - a) + speck(i + 1, j + 1, k) * a;
   return top * (1 - b) + low * b;
-}
-
-/** A run of numbers in 0..1 from a seed (mulberry32). */
-function dice(seed: number): () => number {
-  let a = seed | 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 const doorIn = (x: number, y: number, w: number, h: number, front: Front): [number, number] =>
@@ -143,7 +133,7 @@ export function doorstep(
     : { out: [x + 1, y], left: [x + 1, y + 1], right: [x + 1, y - 1] };
 }
 
-const SIDES = [
+export const SIDES = [
   [1, 0],
   [-1, 0],
   [0, 1],
@@ -249,17 +239,16 @@ class Plan {
   grow(n: number): void {
     while (this.companies.length < n) {
       const k = this.companies.length;
-      const rnd = dice(SEED * 15485863 + k * 32452843 + 5);
+      const rnd = random(SEED * 15485863 + k * 32452843 + 5);
       const front: Front = rnd() < 0.5 ? "right" : "down";
-      const size: [number, number, Front] =
-        front === "down" ? [PLOT_W, PLOT_H, front] : [PLOT_H, PLOT_W, front];
-      this.companies.push(this.build(size, rnd));
+      const [w, h] = front === "down" ? [PLOT_W, PLOT_H] : [PLOT_H, PLOT_W];
+      this.companies.push(this.build(w, h, front, rnd));
       this.lanes.push(this.laneTiles.length);
     }
   }
 
   /** Finds a building its ground, stands it there and treads its lanes. */
-  private build([w, h, front]: readonly [number, number, Front], rnd: () => number): Lot {
+  private build(w: number, h: number, front: Front, rnd: () => number): Lot {
     const lot = this.place(w, h, front, rnd);
     for (let y = lot.y; y < lot.y + h; y++)
       for (let x = lot.x; x < lot.x + w; x++) this.ground[at(x, y)] = BUILT;
@@ -331,8 +320,8 @@ class Plan {
     return cost;
   }
 
-  /** Treads the easiest way from `from` to the first tile `to` says yes to. Returns whether there was one. */
-  private walk(from: readonly [number, number], to: (x: number, y: number) => boolean): boolean {
+  /** Treads the easiest way from `from` to the first tile `to` says yes to, if there is one. */
+  private walk(from: readonly [number, number], to: (x: number, y: number) => boolean): void {
     const [sx, sy] = from;
     const cost = new Map<number, number>([[at(sx, sy), 0]]);
     const prev = new Map<number, number>();
@@ -348,9 +337,9 @@ class Plan {
         const way: number[] = [];
         for (let k: number | undefined = i; k !== undefined; k = prev.get(k)) way.push(k);
         for (const k of way.reverse()) this.tread((k % SPAN) - MID, Math.floor(k / SPAN) - MID);
-        return true;
+        return;
       }
-      if (done.size > 9000) return false;
+      if (done.size > 9000) return;
       const here = cost.get(i)!;
       for (const [dx, dy] of SIDES) {
         const n = at(x + dx, y + dy);
@@ -362,7 +351,6 @@ class Plan {
         }
       }
     }
-    return false;
   }
 
   /**
@@ -461,7 +449,7 @@ const planFor = (n: number): Plan => {
 /** The ground company site `n` stands on. */
 export const siteLot = (n: number): Lot => planFor(n + 1).companies[n]!;
 /** The site whose door is on (x, y), among those the town has grown to. */
-export function siteAtDoor(x: number, y: number): number | null {
+export function plotAt(x: number, y: number): number | null {
   const n = planFor(0).companies.findIndex((l) => l.door[0] === x && l.door[1] === y);
   return n < 0 ? null : n;
 }

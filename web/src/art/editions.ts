@@ -37,7 +37,6 @@ export interface Art {
 
 const o = C.ink;
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const HATS: Record<string, Art> = {
   ...CASE_HATS,
@@ -146,7 +145,6 @@ export const HATS: Record<string, Art> = {
   "hat.240": {
     down: ["........oooo.oo.", "......oorrrroowo", "....oorrrrrrrrwo", "...orrRrrrrrrro.", "..owwwwwwwwwwwwo", "...oooooooooooo."],
     side: ["..........oooo..", "........oorrroo.", "......oorrrrrrwo", "....oorrRrrrrrro", "...owwwwwwwwwwo.", "....oooooooooo.."],
-    up: ["........oooo.oo.", "......oorrrroowo", "....oorrrrrrrrwo", "...orrRrrrrrrro.", "..owwwwwwwwwwwwo", "...oooooooooooo."],
     pal: { o, r: "#d8283a", R: "#a81c2c", w: "#fbf7ef" },
   },
   // Reindeer antlers: two branching horns on a leather band, a bell on each.
@@ -190,13 +188,10 @@ export const HATS: Record<string, Art> = {
   "hat.271": {
     down: ["................", "................", "...orrwrrwrrwo..", "...owwrwwrwwro..", "....oooooooo...."],
     side: ["................", "................", "...orrwrrwrrr...", "...owwrwwrwww.rr", "....ooooooo.rw.."],
-    up: ["................", "................", "...orrwrrwrrwo..", "...owwrwwrwwro..", "....oooooooo...."],
     pal: { o, r: "#d8283a", w: "#fbf7ef" },
   },
 };
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const GLASSES: Record<string, Art> = {
   ...CASE_GLASSES,
   ...RAGNAROK_GLASSES,

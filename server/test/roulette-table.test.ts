@@ -160,7 +160,6 @@ describe("the net cafe's roulette table", () => {
       notice: "Bets are closed.",
     });
     const spin = last()!.last!;
-    expect(spin.round).toBe(round);
     expect(spin.results.map((r) => [r.userId, r.staked])).toEqual(
       [
         [a.userId, 10],

@@ -8,7 +8,7 @@ export interface RetroScore {
   level: number;
 }
 
-export function retroGame(value: unknown): number {
+function retroGame(value: unknown): number {
   if (!Number.isInteger(value) || typeof value !== "number" || value < 0 || value > 3)
     throw new UserError("Unknown cabinet.", { code: "invalid_game" });
   return value;

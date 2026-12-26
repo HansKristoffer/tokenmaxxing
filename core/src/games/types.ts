@@ -42,8 +42,8 @@ export interface GameDef<State = unknown, View = unknown> {
   /** One line for the lobby. */
   blurb: string;
   players: { min: number; max: number };
-  /** Real-time games get `tick` this often. Every game with a time limit needs it. */
-  tickMs?: number;
+  /** How often `tick` runs, in ms. */
+  tickMs: number;
   /** The host's choices and their allowed values; the first is the default. */
   options?: Record<string, readonly (string | number)[]>;
   /**

@@ -11,6 +11,7 @@
   /* The world's labels: a name tag over a head, a sign, what someone says. */
   --paper: #fbf7ef;
   --font: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --serif: Georgia, "Times New Roman", serif;
   /* Motion: things arrive fast and settle (`--ease-out`); a reward lands a little past its place (`--ease-pop`). */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-pop: cubic-bezier(0.2, 0.9, 0.3, 1.3);
@@ -21,11 +22,9 @@
 }
 
 /* Less motion asked for: things fade in where they stand. */
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --rise: 0px;
-    --shrink: 1;
-  }
+:root[data-calm] {
+  --rise: 0px;
+  --shrink: 1;
 }
 
 /* A bar that fills, as a number the browser can count to rather than jump to. */
@@ -103,13 +102,9 @@ body {
   pointer-events: none;
 }
 
-#hud > * {
+/* No weight: a box that says `pointer-events: none` lets a click through to the world. */
+:where(#hud > *) {
   pointer-events: auto;
-}
-
-#hud > .picnic-banner,
-#hud > .green-banner {
-  pointer-events: none;
 }
 
 button,
@@ -127,8 +122,13 @@ button {
   padding: 4px 10px;
 }
 
-button:hover {
+button:where(:not(:disabled)):hover {
   background: rgba(255, 255, 255, 0.16);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 input,
@@ -143,6 +143,12 @@ textarea {
 input:focus,
 textarea:focus {
   border-color: var(--accent);
+}
+
+/* A border says nothing on a slider or a tick box. */
+input:is([type="range"], [type="checkbox"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .panel {
@@ -204,7 +210,8 @@ textarea:focus {
   background: rgba(255, 255, 255, 0.12);
 }
 
-.avatar {
+.avatar,
+.house-img {
   image-rendering: pixelated;
   flex-shrink: 0;
 }
@@ -300,8 +307,7 @@ textarea:focus {
 }
 
 /* The headline, a name tag lying in the strip: what I've burned today, my rank and level. */
-.bar > .hero,
-html[data-tier]:not([data-tier="low"]) .bar > .hero {
+.bar > .hero {
   align-self: center;
   margin: 2px 4px 2px 2px;
   padding: 1px 8px;
@@ -313,8 +319,7 @@ html[data-tier]:not([data-tier="low"]) .bar > .hero {
   box-shadow: none;
 }
 
-.bar > .hero:hover,
-html[data-tier]:not([data-tier="low"]) .bar > .hero:hover {
+.bar > .hero:hover {
   background: #fff;
 }
 
@@ -372,17 +377,15 @@ html[data-tier]:not([data-tier="low"]) .bar > .hero:hover {
   margin-left: 6px;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
 .badge.lv {
-  background: rgba(143, 227, 255, 0.15);
   color: var(--good);
 }
 
-.hero .badge,
-.hero .badge.lv {
+.hero .badge {
   background: var(--ink);
 }
 
@@ -665,7 +668,7 @@ html[data-tier] .thing-keys .row button.struck {
 }
 
 .hotbar .slot.on {
-  background: rgba(255, 211, 92, 0.25);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
@@ -713,8 +716,7 @@ html[data-tier] .thing-keys .row button.struck {
  * A HUD box wears a name tag, as the people in town do: a paper plaque that stands on its top edge. A note in it
  * (how many are online, how long is left) is its dark end.
  */
-.plaque,
-html[data-tier]:not([data-tier="low"]) button.plaque {
+.plaque {
   position: absolute;
   top: -14px;
   left: 8px;
@@ -733,8 +735,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque {
   box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
 }
 
-button.plaque:hover,
-html[data-tier]:not([data-tier="low"]) button.plaque:hover {
+button.plaque:hover {
   background: var(--accent);
 }
 
@@ -787,12 +788,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   gap: 6px;
 }
 
-.chat-fold {
-  padding: 0 8px;
-  line-height: 1.2;
-  border-radius: 6px;
-}
-
 .chat-tab {
   position: relative;
   padding: 6px 10px;
@@ -823,7 +818,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   background: none;
   font-size: 18px;
   line-height: 1.2;
-  border-radius: 6px;
 }
 
 .dance-bar button:hover {
@@ -846,7 +840,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .dance-bar button[aria-pressed="true"] {
     animation: none;
   }
@@ -873,7 +867,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   background: none;
   font-size: 18px;
   line-height: 1.2;
-  border-radius: 6px;
 }
 
 .quick-emojis button:hover,
@@ -907,9 +900,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 6px;
-  font-size: 11px;
-  color: var(--muted);
 }
 
 .online-dot {
@@ -1239,7 +1229,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 }
 
 .pills button[aria-pressed="true"] {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -1348,7 +1338,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 
 .primary {
   align-self: flex-start;
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -1391,13 +1381,9 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   gap: 2px;
 }
 
-.menu > a,
 .menu > button {
   text-align: left;
   padding: 7px 10px;
-  border-radius: 6px;
-  color: inherit;
-  text-decoration: none;
 }
 
 /* Top right, under the stats: today's board, the games, the rooms and the raid, a box each with its tag. */
@@ -1630,7 +1616,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 }
 
 .suggestions li button[aria-pressed="true"] {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
 }
 
@@ -1647,7 +1633,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 }
 
 .chat li.mentions-me {
-  background: rgba(255, 211, 92, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-radius: 4px;
 }
 
@@ -1678,7 +1664,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 }
 
 .wallet {
-  margin: 0 0 4px;
   font-size: 15px;
 }
 
@@ -1791,8 +1776,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 }
 
 .h3-note {
-  text-transform: none;
-  letter-spacing: 0;
   font-weight: 400;
 }
 
@@ -1814,7 +1797,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   display: grid;
   gap: 1px;
   padding: 4px;
-  border: 1px solid var(--border, #444);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
@@ -1955,7 +1938,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 
 .wardrobe-choices .cell.wearing {
   border-color: var(--accent);
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
@@ -2038,7 +2021,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 }
 
 .bag .cell[aria-pressed="true"] {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .bag .cell.wearing {
@@ -2091,7 +2074,7 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   :is(.bar, .chat-tab) .count {
     animation-name: fade-in;
   }
@@ -2139,10 +2122,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
   overscroll-behavior: contain;
 }
 
-.applied {
-  margin: 0 0 6px;
-}
-
 /* The leaderboard: a podium for the top three, then rows with a bar to the leader. */
 .lb-controls,
 .lb-sort {
@@ -2186,7 +2165,6 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 
 .step .avatar,
 .step .house-img {
-  image-rendering: pixelated;
   margin-bottom: 2px;
 }
 
@@ -2200,6 +2178,12 @@ html[data-tier]:not([data-tier="low"]) button.plaque:hover {
 @keyframes bob {
   50% {
     transform: translateY(-3px);
+  }
+}
+
+:where(:root[data-calm]) {
+  .step .crown {
+    animation: none;
   }
 }
 
@@ -2361,11 +2345,6 @@ button.lb-item:hover {
 }
 
 /* A company's page: its house and logo up top, then its numbers and people. */
-.company-head .house-img {
-  image-rendering: pixelated;
-  flex-shrink: 0;
-}
-
 .company-logo {
   display: block;
   max-width: 120px;
@@ -2396,23 +2375,27 @@ button.lb-item:hover {
   user-select: all;
 }
 
-/* The outage picnic: a gingham-edged banner at the top while an AI API is down. */
-.picnic-banner {
+/* What is on in town, on a sign at the top: the picnic, a keynote (keynote.css), a green hour. */
+:is(.picnic-banner, .keynote-banner, .green-banner) {
   position: absolute;
-  top: 12px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 8px 16px 7px;
   background: var(--panel);
   border-radius: 10px;
-  border-top: 5px solid transparent;
-  border-image: repeating-linear-gradient(90deg, #d9574a 0 6px, var(--paper) 6px 12px) 5 0 0 0;
   text-align: center;
   white-space: nowrap;
+}
+
+/* The outage picnic: a gingham-edged banner at the top while an AI API is down. */
+.picnic-banner {
+  top: 12px;
+  padding: 8px 16px 7px;
+  border-top: 5px solid transparent;
+  border-image: repeating-linear-gradient(90deg, #d9574a 0 6px, var(--paper) 6px 12px) 5 0 0 0;
   pointer-events: none;
 }
 
@@ -2426,20 +2409,9 @@ button.lb-item:hover {
  * rather than over it like the picnic's and the keynote's, and under theirs when they're up.
  */
 .green-banner {
-  position: absolute;
   top: 60px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
   padding: 7px 14px 6px;
-  background: var(--panel);
-  border-radius: 10px;
   border-top: 4px solid #3f9b5a;
-  text-align: center;
-  white-space: nowrap;
   pointer-events: none;
 }
 
@@ -2535,7 +2507,6 @@ button.lb-item:hover {
 }
 
 .merchant-got {
-  margin: 8px 0 0;
   color: var(--accent);
 }
 
@@ -2596,7 +2567,6 @@ button.lb-item:hover {
 /* Milestones: every tenth level's title on the player card, and its gold level-up toast. */
 .milestone-title {
   display: inline-block;
-  margin: 0 0 4px;
   padding: 1px 8px;
   border: 1px solid rgba(255, 211, 92, 0.5);
   border-radius: 999px;
@@ -2640,7 +2610,7 @@ button.lb-item:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .toasts > .milestone-toast {
     animation-name: fade-in;
   }
@@ -2780,93 +2750,6 @@ button.lb-item:hover {
   opacity: 0.45;
 }
 
-/* Before the first raid: the teaser. */
-.raid-clock {
-  padding: 0 4px 2px;
-  text-align: center;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  font-variant-numeric: tabular-nums;
-  color: #f5d14a;
-}
-
-/* A warning sign's yellow. */
-.raid-teaser-box .plaque,
-html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
-  background: #f5d14a;
-}
-
-.raid-when {
-  margin: 0;
-  text-align: center;
-}
-
-.raid-teaser {
-  text-align: center;
-}
-
-.raid-teaser ul {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 4px;
-  text-align: left;
-}
-
-.raid-shadow {
-  position: relative;
-  width: 132px;
-  height: 132px;
-  margin: 4px auto 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(143, 95, 224, 0.45), rgba(143, 95, 224, 0) 70%);
-}
-
-.raid-silhouette {
-  image-rendering: pixelated;
-  animation: raid-lurk 2.4s ease-in-out infinite;
-}
-
-.raid-qqq {
-  position: absolute;
-  right: -8px;
-  top: 2px;
-  font-weight: 800;
-  font-size: 22px;
-  color: #c9a2ff;
-}
-
-.raid-hint {
-  margin: 2px 0 0;
-  font-style: italic;
-}
-
-.raid-countdown {
-  margin: 6px 0 4px;
-  font-size: 34px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  font-variant-numeric: tabular-nums;
-  color: #f5d14a;
-}
-
-@keyframes raid-lurk {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-3px) scale(1.02);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .raid-silhouette {
-    animation: none;
-  }
-}
-
 /* In the dungeon the boss's name and HP are at the top: toasts go to the bottom instead. */
 #hud > .toasts.low {
   top: auto;
@@ -2910,17 +2793,21 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
   }
 }
 
-.rarity-text-common {
-  color: #7fcf6a;
+:where(:root[data-calm]) {
+  .bag .cell.rarity-legendary,
+  .shop li.rarity-legendary,
+  .loot-table li.rarity-legendary {
+    animation: none;
+  }
 }
-.rarity-text-rare {
-  color: #5aa8ff;
+
+.rarity-text {
+  color: var(--rarity);
 }
-.rarity-text-epic {
+.rarity-text.rarity-epic {
   color: #c79bff;
 }
-.rarity-text-legendary {
-  color: #ffc93c;
+.rarity-text.rarity-legendary {
   font-weight: 700;
 }
 
@@ -3020,19 +2907,7 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
   width: 8px;
   height: 8px;
   border-radius: 2px;
-}
-
-.rarity-pip-common {
-  background: #7fcf6a;
-}
-.rarity-pip-rare {
-  background: #5aa8ff;
-}
-.rarity-pip-epic {
-  background: #b57cff;
-}
-.rarity-pip-legendary {
-  background: #ffc93c;
+  background: var(--rarity);
 }
 
 .loot-drop-list {
@@ -3169,9 +3044,6 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
 .hall-lines li {
   margin: 2px 0;
 }
-.tourney-champ {
-  margin: 4px 0 8px;
-}
 .tourney-players {
   list-style: none;
   margin: 6px 0;
@@ -3272,9 +3144,6 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
 }
 
 /* Player card v2: bio, showcase shelf and "how they work". */
-.bio {
-  margin: 2px 0;
-}
 .bio-edit {
   display: flex;
   flex-wrap: wrap;
@@ -3286,7 +3155,6 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
 .bio-edit textarea {
   flex: 1 0 100%;
   resize: none;
-  font: inherit;
 }
 .bio-edit .count {
   margin-right: auto;
@@ -3526,6 +3394,27 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
     bottom: 60px;
   }
 
+  .piece-hint,
+  .hotbar {
+    bottom: 60px;
+  }
+
+  /* More slots than fit across: the bar scrolls sideways. */
+  .hotbar {
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+  }
+
+  .hotbar .slot {
+    flex: none;
+  }
+
+  .hotbar ~ .dialog,
+  .hotbar ~ .piece-hint {
+    bottom: 140px;
+  }
+
   .banner,
   .toast,
   #hud > .toasts {
@@ -3541,9 +3430,9 @@ html[data-tier]:not([data-tier="low"]) .raid-teaser-box button.plaque {
 /*
  * Block Hood skin. On the 3D tiers (`stage.ts` sets `data-tier` on <html>) the panels read like the voxel
  * world's labels: cream on ink, gold accents, chunky bevelled borders and flat blocky shadows. Low keeps the
- * classic look above untouched.
+ * classic look above untouched. The tokens weigh as little as `:root`, so a festive theme's accent wins over them.
  */
-html[data-tier]:not([data-tier="low"]) {
+:root:where([data-tier]:not([data-tier="low"])) {
   --ink: #2b2433;
   --panel: rgba(43, 36, 51, 0.94);
   --panel-solid: #2b2433;
@@ -3551,9 +3440,13 @@ html[data-tier]:not([data-tier="low"]) {
   --text: #fbf7ef;
   --muted: #c4b9cf;
   --accent: #e9b73d;
+  --accent-lit: #f2c653;
+  --accent-edge: #6b4f0e;
   --edge: #16121f;
   --bevel-light: rgba(251, 247, 239, 0.18);
   --bevel-dark: rgba(0, 0, 0, 0.45);
+  --bevel:
+    inset 1px 1px 0 var(--bevel-light), inset -1px -1px 0 var(--bevel-dark), 2px 2px 0 rgba(0, 0, 0, 0.35);
   --block: 0 0 0 2px var(--edge);
 }
 
@@ -3574,38 +3467,39 @@ html[data-tier]:not([data-tier="low"]) .modal-head {
     inset -2px 0 0 var(--bevel-dark);
 }
 
-html[data-tier]:not([data-tier="low"]) button {
+/* These have a look of their own in every tier: the generic button rules below pass them by. */
+html[data-tier]:not([data-tier="low"])
+  button:where(:not(.link, .hero, .plaque, .rl-spot, .rl-chip, .prestige-btn, .prestige-callout *)) {
   border: 2px solid var(--edge);
   border-radius: 3px;
   background: #3b3249;
-  box-shadow:
-    inset 1px 1px 0 var(--bevel-light),
-    inset -1px -1px 0 var(--bevel-dark),
-    2px 2px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: var(--bevel);
 }
 
-html[data-tier]:not([data-tier="low"]) button:hover {
+html[data-tier]:not([data-tier="low"])
+  button:where(
+    :not(:disabled, .link, .hero, .plaque, .rl-spot, .rl-chip, .prestige-btn, .prestige-callout *)
+  ):hover {
   background: #4a405c;
 }
 
-html[data-tier]:not([data-tier="low"]) button:active:not(:disabled) {
+html[data-tier]:not([data-tier="low"]) button:active:not(:disabled, .link) {
   transform: translate(1px, 1px);
   box-shadow:
     inset 1px 1px 0 var(--bevel-dark),
     1px 1px 0 rgba(0, 0, 0, 0.35);
 }
 
-html[data-tier]:not([data-tier="low"]) button.primary {
+html[data-tier]:not([data-tier="low"]) button:is(.primary, .chip.update) {
   background: var(--accent);
   color: var(--ink);
-  border-color: #6b4f0e;
+  border-color: var(--accent-edge);
 }
 
-html[data-tier]:not([data-tier="low"]) button.primary:hover {
-  background: #f2c653;
+html[data-tier]:not([data-tier="low"]) button:is(.primary, .chip.update):where(:not(:disabled)):hover {
+  background: var(--accent-lit);
 }
 
-html[data-tier]:not([data-tier="low"]) button.link,
 html[data-tier]:not([data-tier="low"]) button.backdrop,
 html[data-tier]:not([data-tier="low"]) .pills button,
 html[data-tier]:not([data-tier="low"]) .merch-grid button {
@@ -3689,7 +3583,55 @@ html[data-tier]:not([data-tier="low"]) .dance-bar button[aria-pressed="true"] {
 }
 
 html[data-tier]:not([data-tier="low"]) .suggestions li button[aria-pressed="true"] {
-  background: rgba(233, 183, 61, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* What is picked, and what is yours, stands out as the base rules have it: the button rule above would hide it. */
+html[data-tier]:not([data-tier="low"])
+  :is(
+    .fps-guns .on,
+    .cs-count .on,
+    .graphics-tiers > button[aria-pressed="true"],
+    .choice[aria-pressed="true"],
+    .pk-moves .go,
+    .mine > .lb-item,
+    .trend-legend .mine button
+  ) {
+  border-color: var(--accent);
+}
+
+html[data-tier]:not([data-tier="low"]) :is(.fps-guns, .cs-count) .on {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+html[data-tier]:not([data-tier="low"]) .mine > .lb-item {
+  background: #3a3526;
+}
+
+html[data-tier]:not([data-tier="low"]) .trend-legend button[aria-pressed="false"] {
+  background: none;
+}
+
+html[data-tier]:not([data-tier="low"]) .cshop-dot[aria-current="true"] {
+  border-color: #ffb347;
+  background: #ffb347;
+}
+
+html[data-tier]:not([data-tier="low"]) .mk-things button {
+  border-bottom: 3px solid var(--r, var(--line));
+}
+
+html[data-tier]:not([data-tier="low"]) .mk-things button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+html[data-tier]:not([data-tier="low"]) .fps-skins button {
+  border-bottom: 3px solid var(--rarity);
+}
+
+html[data-tier]:not([data-tier="low"]) .fps-skins button.on {
+  border-color: var(--rarity);
+  box-shadow: inset 0 0 0 1px var(--rarity);
 }
 
 html[data-tier]:not([data-tier="low"]) input,
@@ -3697,6 +3639,10 @@ html[data-tier]:not([data-tier="low"]) textarea {
   border: 2px solid var(--edge);
   border-radius: 3px;
   box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+html[data-tier]:not([data-tier="low"]) :is(input, textarea):focus {
+  border-color: var(--accent);
 }
 
 /* Item tiles: a little larger, bevelled, each icon standing on an isometric floor tile. */
@@ -3736,6 +3682,14 @@ html[data-tier]:not([data-tier="low"]) .hall li {
   border-radius: 3px;
   background: #352c41;
   box-shadow: inset 1px 1px 0 var(--bevel-light);
+}
+
+/* Raid loot keeps its rarity's frame: the same as on Low. */
+html[data-tier]:not([data-tier="low"]) :is(.bag .cell, .shop li, .loot-table li).rarity:not(.wearing) {
+  border-color: var(--rarity);
+  box-shadow:
+    0 0 6px color-mix(in srgb, var(--rarity) 55%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--rarity) 25%, transparent);
 }
 
 html[data-tier]:not([data-tier="low"]) .shop li.wearing,
@@ -3804,6 +3758,17 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 @media (max-width: 1150px) {
   .poker {
     bottom: 230px;
+  }
+}
+
+/* The chat and the map are folded into the tray: the dock stands on it, and scrolls when it is too tall. */
+@media (max-width: 700px), (max-height: 500px) {
+  .poker {
+    bottom: 60px;
+    width: min(560px, calc(100vw - 16px));
+    min-width: 0;
+    max-height: calc(100vh - 68px);
+    overflow-y: auto;
   }
 }
 
@@ -3992,7 +3957,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 
 .pk-seat.turn .pk-plate {
   border-color: var(--accent);
-  box-shadow: 0 0 10px rgba(255, 211, 92, 0.45);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .pk-seat.won .pk-plate {
@@ -4140,7 +4105,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 }
 
 .pk-moves .go {
-  background: rgba(255, 211, 92, 0.2);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   border-color: var(--accent);
 }
 
@@ -4233,19 +4198,11 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   margin-bottom: 2px;
 }
 
-.card-tags > p {
-  margin: 0;
-}
-
 /* Under the bar: what the next level takes on the left, today's tokens on the right. */
 .card-xp {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-}
-
-.card-who .link {
-  padding: 0;
 }
 
 .phone-pairing {
@@ -4286,9 +4243,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   width: 100%;
   min-width: 0;
 }
-.phone-signin button {
-  align-self: flex-start;
-}
 
 /* The Tavern's request pile. */
 .request-new {
@@ -4299,7 +4253,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 .request-new textarea {
   flex: 1;
   resize: none;
-  font: inherit;
 }
 .requests {
   list-style: none;
@@ -4326,7 +4279,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 .request .vote {
   min-width: 52px;
   padding: 4px 6px;
-  border-radius: 6px;
   white-space: nowrap;
 }
 .request .vote.on {
@@ -4432,7 +4384,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   gap: 8px;
   padding: 8px 12px;
   border-radius: 6px;
-  border: 1px solid #6b4f0e;
+  border: 1px solid var(--accent-edge, #6b4f0e);
   background: var(--accent);
   color: var(--ink);
   font-weight: 700;
@@ -4440,14 +4392,12 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 }
 
 .star-button:hover {
-  background: #f2c653;
+  background: var(--accent-lit, #f2c653);
 }
 
-.menu > a.star-button {
+.menu > .star-button {
   margin-top: 6px;
-  background: var(--accent);
-  color: var(--ink);
-  border-color: #6b4f0e;
+  padding: 7px 10px;
 }
 
 .star-button-count {
@@ -4502,8 +4452,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   margin: 0;
   font-size: 14px;
   color: var(--accent);
-  text-transform: none;
-  letter-spacing: 0;
 }
 
 .release h3 .muted {
@@ -4529,7 +4477,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   margin-right: 6px;
   padding: 0 5px;
   border-radius: 4px;
-  background: rgba(143, 227, 255, 0.15);
+  background: color-mix(in srgb, var(--good) 15%, transparent);
   color: var(--good);
   font-size: 11px;
 }
@@ -4597,6 +4545,11 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 }
 
 /* A festive theme (`game/festive.ts`) puts its id on the page root: the accent colour follows. Append a block per theme. */
+[data-festive] {
+  --accent-lit: color-mix(in srgb, var(--accent) 80%, white);
+  --accent-edge: color-mix(in srgb, var(--accent) 45%, black);
+}
+
 [data-festive="halloween"] {
   --accent: #ff9a3c;
   --line: rgba(190, 140, 255, 0.22);
@@ -4654,7 +4607,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   background: rgba(40, 20, 64, 0.88);
   border: 2px solid var(--accent);
   border-radius: 999px;
-  pointer-events: auto;
   user-select: none;
 }
 
@@ -4674,7 +4626,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   background: var(--festive-toast, var(--panel));
   border: 1px solid var(--accent);
   border-radius: 999px;
-  pointer-events: auto;
 }
 
 /* Your pet: stroke, treat, trick. Over the world, above the hotbar's place, so the pet stays in sight. */
@@ -4768,7 +4719,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   font-size: 0.95em;
 }
 .fishing-record {
-  margin: 0 0 10px;
   padding: 6px 10px;
   border: 2px solid #ffd75e;
   background: rgba(255, 215, 94, 0.12);
@@ -4791,9 +4741,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   gap: 2px;
   min-width: 0;
 }
-.fishing-luck {
-  margin: 4px 0 10px;
-}
 .fishing-timer {
   display: block;
   width: 100%;
@@ -4813,7 +4760,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   gap: 12px;
   align-items: center;
   padding: 8px 0;
-  border-bottom: 1px solid var(--border, #66566d);
+  border-bottom: 1px solid var(--line);
 }
 .fishing-journal li .fishing-entry {
   flex: 1;
@@ -4884,7 +4831,7 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
     transform: translateY(5px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
+:where(:root[data-calm]) {
   .fishing-bobber.cast,
   .biting .fishing-bobber,
   .fishing-catch.leap,
@@ -4970,7 +4917,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
 
 .trend-end .avatar,
 .trend-end .house-img {
-  image-rendering: pixelated;
   filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
 }
 
@@ -5046,7 +4992,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   inset: 0 0 24px 46px;
   display: grid;
   place-items: center;
-  margin: 0;
   pointer-events: none;
 }
 
@@ -5138,12 +5083,6 @@ html[data-tier]:not([data-tier="low"]) .loot-table li .avatar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.trend-legend .avatar,
-.trend-legend .house-img {
-  image-rendering: pixelated;
-  flex-shrink: 0;
 }
 
 .trend-key {

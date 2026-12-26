@@ -13,7 +13,6 @@ import { type Gait, gaitSettled, newGait, stepGait, walkPose } from "./motion.ts
 import { newStance, type Stance, standArmed } from "./stance.ts";
 import { type Look, type Rig, voxel } from "./voxel.ts";
 
-export type { Expression } from "./faces.ts";
 export type { Gear, Look } from "./voxel.ts";
 
 /** A person from the basics: an adult human in a tee unless said otherwise. */

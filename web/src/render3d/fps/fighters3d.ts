@@ -3,7 +3,7 @@
  * colour and somewhere to be. They are drawn from the arena's word (`fps/live.ts`), not the world's, to those who play,
  * those who watch and whoever happens to be crossing the square.
  */
-import { GUN_IDS, GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import { GUNS, type GunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { FighterInfo, Team } from "@tokenmaxxing/core/fps/wire.ts";
 import { skinAt } from "@tokenmaxxing/core/skins.ts";
 import * as THREE from "three";
@@ -404,7 +404,7 @@ export class Fighters3D {
     const isFriend = live.mode === "play" && isMine && g.id !== world.selfId;
     // Whoever is out of it, or never was in it, may know who is who.
     const looksOn = live.mode !== "play" || (!fps.get().alive && live.through !== world.selfId);
-    const isShown = root(r).visible && (isFriend || looksOn);
+    const isShown = r.root.visible && (isFriend || looksOn);
     if (!isShown || (!eye && this.farFromMe(g))) {
       if (r.tag.style.display !== "none") r.tag.style.display = "none";
       return;
@@ -423,11 +423,4 @@ export class Fighters3D {
     const me = world.avatars.get(world.selfId);
     return !!me && Math.hypot(me.x - g.x, me.y - g.z) > NAME_FAR;
   }
-}
-
-const root = (r: Rig): THREE.Object3D => r.root;
-
-/** Every gun made ready, so the first one drawn is not a hitch. */
-export function warmGuns(): void {
-  for (const id of GUN_IDS) shapeOf(id);
 }

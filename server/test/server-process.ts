@@ -7,35 +7,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createClient } from "rivetkit/client";
+import { freeEnginePort, freePort } from "../scripts/free-port.ts";
 import type { registry as Registry } from "../src/actors/registry.ts";
 import { stopEngine } from "../src/engine.ts";
 import { atExit } from "./cleanup.ts";
 
 /** The admin page's token on the test server. */
 export const ADMIN_TOKEN = "test-admin-token-0123456789abcdef";
-
-const canListen = (port: number) => {
-  try {
-    Bun.listen({ hostname: "127.0.0.1", port, socket: { data() {} } }).stop(true);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-/**
- * A port free right now, `port + offset` too for each offset. Below the ephemeral ranges (Linux
- * from 32768, macOS from 49152), so an outgoing connection can't take it before the server does.
- */
-function freePort(offsets = [0]): number {
-  for (;;) {
-    const port = 10_000 + Math.floor(Math.random() * 20_000);
-    if (offsets.every((o) => canListen(port + o))) return port;
-  }
-}
-
-/** A free port for an engine: RivetKit puts its peer API on +1 and its metrics on +10. */
-export const enginePort = (): number => freePort([0, 1, 10]);
 
 /** A data dir of its own, removed once the test process is done with its servers. */
 export function scratch(): string {
@@ -67,7 +45,7 @@ const output = (path: string) =>
  * would, `crash` as a machine that lost power; a start that fails within `ms` crashes it and throws the end of
  * its log. Whatever is still running when the test process is done is crashed then.
  */
-export async function spawnServer(storage: string, engine = enginePort(), ms = 60_000) {
+export async function spawnServer(storage: string, engine = freeEnginePort(), ms = 60_000) {
   const port = freePort();
   const log = `${storage}.log`;
   // `COMPILED_SERVER=server/dist/server bun run test` runs the suite against what production runs.

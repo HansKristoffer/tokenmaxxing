@@ -1,6 +1,6 @@
 /**
  * The Ragnarok Eve case's furniture in 3D (`RAGNAROK_PIECES` in core/src/case-ragnarok.ts), the same
- * pieces as `furniture-home.ts` draws in 2D: a raven banner, a bearskin rug, a mead stump, a feast table, a
+ * pieces as `furniture-ragnarok.ts` draws in 2D: a raven banner, a bearskin rug, a mead stump, a feast table, a
  * painted runestone and an Yggdrasil sapling. Built like `night3d.ts`: bottom centre at the origin, front along
  * +z; the banner hangs on a wall, so it is built against y = 0 facing +z (its cloth hangs from a pole near 2.1).
  *
@@ -10,7 +10,7 @@
  */
 import type * as THREE from "three";
 import { canvasTexture, glow, Model, painted, seeded, ticks, tint } from "../kit/kit.ts";
-import { light } from "./furniture.ts";
+import { type Asset, disc, light } from "./furniture.ts";
 
 const OAK = "#6b4a2e";
 const OAK_DARK = "#3f2a1a";
@@ -25,12 +25,6 @@ const RED = "#b3382f";
 const WOAD = "#3b6fb8";
 const STONE = "#8d949c";
 
-/** A flat elliptic disc lying on the floor. */
-function disc(m: Model, rx: number, rz: number, y: number, h: number, color: string, x = 0, z = 0): void {
-  const d = m.cyl(rx, h, color, [x, y, z], rx, 24);
-  d.scale.z = rz / rx;
-}
-
 /** A segment of a thing that curves, `len` long from `at` (bottom to top radius), lying along `turn` about y. */
 function lie(
   m: Model,
@@ -40,10 +34,8 @@ function lie(
   r0: number,
   r1: number,
   c: string,
-) {
-  const s = m.part(at, turn);
-  s.cyl(r0, len, c, [0, 0, 0], r1, 8).rotation.z = -Math.PI / 2;
-  return s;
+): void {
+  m.part(at, turn).cyl(r0, len, c, [0, 0, 0], r1, 8).rotation.z = -Math.PI / 2;
 }
 
 // MARK: Raven banner
@@ -55,11 +47,11 @@ function lie(
  */
 export function ravenProfile(
   parent: THREE.Object3D,
-  o: { color: string; sheen?: string; eye?: string; z?: number; scale?: number },
+  o: { color: string; sheen?: string; eye?: string; z: number; scale: number },
 ): Model {
   const g = new Model();
-  const z = o.z ?? 0;
-  g.scale.setScalar(o.scale ?? 1);
+  const { z } = o;
+  g.scale.setScalar(o.scale);
   parent.add(g);
   // The body and the tail.
   g.box([0.34, 0.15, 0.04], o.color, [0.02, -0.085, z], 0.04).rotation.z = -0.08;
@@ -161,10 +153,10 @@ const bearRug = (): Model => {
   const LIGHT = "#8a5d38";
   const TAN = "#c9a47a";
   // The pelt: a dark rim, the brown body, a lighter saddle of fur on top, and four splayed legs.
-  disc(m, 0.7, 0.46, 0, 0.034, DARK, -0.22);
-  disc(m, 0.67, 0.43, 0.0, 0.05, BROWN, -0.22);
-  disc(m, 0.45, 0.26, 0.05, 0.012, LIGHT, -0.26);
-  disc(m, 0.28, 0.14, 0.062, 0.01, tint(LIGHT, 0.12), -0.3);
+  disc(m, 0.7, 0.46, 0, 0.034, DARK, -0.22, 0, 24);
+  disc(m, 0.67, 0.43, 0.0, 0.05, BROWN, -0.22, 0, 24);
+  disc(m, 0.45, 0.26, 0.05, 0.012, LIGHT, -0.26, 0, 24);
+  disc(m, 0.28, 0.14, 0.062, 0.01, tint(LIGHT, 0.12), -0.3, 0, 24);
   for (const [x, z, a] of [
     [0.34, 0.4, 0.5],
     [0.34, -0.4, -0.5],
@@ -464,8 +456,7 @@ const runestone = (): Model => {
       g.fillRect(x, 13 + ((x / 6) % 2) * 2, 3, 2);
       g.fillRect(x, 96 - ((x / 6) % 2) * 2, 3, 2);
     }
-    const rows = INSCRIPTION;
-    rows.forEach((row, ri) => {
+    INSCRIPTION.forEach((row, ri) => {
       const y0 = 24 + ri * 25;
       const total = row.length * 9 + (row.length - 1) * 3;
       let x = 32 - total / 2 + 1;
@@ -509,8 +500,8 @@ const yggdrasil = (): Model => {
   const m = new Model();
   const trunkR = (y: number) => 0.21 - 0.1 * Math.min(1, y / 1.9);
   // A mossy mound and a pool of gold light under the leaves.
-  disc(m, 1.0, 0.7, 0, 0.012, "#4f6b3a");
-  disc(m, 0.75, 0.52, 0.012, 0.01, "#5a7d3e");
+  disc(m, 1.0, 0.7, 0, 0.012, "#4f6b3a", 0, 0, 24);
+  disc(m, 0.75, 0.52, 0.012, 0.01, "#5a7d3e", 0, 0, 24);
   const poolMaterial = glow("#ffd36a");
   poolMaterial.transparent = true;
   poolMaterial.opacity = 0.2;
@@ -560,7 +551,7 @@ const yggdrasil = (): Model => {
     m.box([0.03, 0.012, 0.015], "#d9c19a", [x, 0.014, z], 0.004).rotation.y = x * 5;
   // The boughs, each ending in a cluster of gold leaves.
   const rnd = seeded(33);
-  const leaves: { o: THREE.Mesh; base: number; p: number }[] = [];
+  const leaves: { o: THREE.Mesh; p: number }[] = [];
   const GOLDS = ["#f5c842", "#e9b73d", "#ffe27a", "#f0a830"];
   const cluster = (parent: Model, at: [number, number, number], size: number, n: number) => {
     const g = parent.part(at);
@@ -575,7 +566,7 @@ const yggdrasil = (): Model => {
         [1, 0.8, 1],
         6,
       );
-      leaves.push({ o, base: 1, p: rnd() * 6 });
+      leaves.push({ o, p: rnd() * 6 });
     }
   };
   const bough = (y: number, a: number, len: number, lean: number, size: number) => {
@@ -673,12 +664,11 @@ const yggdrasil = (): Model => {
   return m;
 };
 
-export const NORSE_ASSETS: readonly { id: string; name: string; w: number; d: number; build: () => Model }[] =
-  [
-    { id: "norse-raven-banner", name: "Raven banner", w: 2, d: 1, build: ravenBanner },
-    { id: "norse-bearskin-rug", name: "Bearskin rug", w: 2, d: 1, build: bearRug },
-    { id: "norse-mead-stump", name: "Mead stump", w: 1, d: 1, build: meadStump },
-    { id: "norse-feast-table", name: "Feast table", w: 2, d: 1, build: feastTable },
-    { id: "norse-runestone", name: "Painted runestone", w: 1, d: 1, build: runestone },
-    { id: "norse-yggdrasil", name: "Yggdrasil sapling", w: 3, d: 1, build: yggdrasil },
-  ];
+export const NORSE_ASSETS: readonly Asset[] = [
+  { id: "norse-raven-banner", w: 2, d: 1, build: ravenBanner },
+  { id: "norse-bearskin-rug", w: 2, d: 1, build: bearRug },
+  { id: "norse-mead-stump", w: 1, d: 1, build: meadStump },
+  { id: "norse-feast-table", w: 2, d: 1, build: feastTable },
+  { id: "norse-runestone", w: 1, d: 1, build: runestone },
+  { id: "norse-yggdrasil", w: 3, d: 1, build: yggdrasil },
+];

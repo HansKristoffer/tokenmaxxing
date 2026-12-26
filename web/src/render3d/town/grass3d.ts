@@ -344,15 +344,13 @@ export function sow(
   const rnd = seeded(4177);
   const [lawn, tall, flowers] = [new Seedbed(), new Seedbed(), new Seedbed()];
   const edge = 7;
-  const surface = (i: number, j: number) =>
-    i < 0 || j < 0 || i >= W || j >= D ? "." : map.at(i - MARGIN + map.x0, j - MARGIN + map.y0);
   const built = takenBy(footprints);
   const inTown = (i: number, j: number) => i >= MARGIN && j >= MARGIN && i < W - MARGIN && j < D - MARGIN;
   // Not on the beach, nor out where only the harbour is.
   const lawns = island.beach - (BEACH_ENDS + 1 - COAST);
   for (let j = -edge; j < lawns; j++)
     for (let i = -edge; i < W + edge; i++) {
-      const ch = inTown(i, j) ? surface(i, j) : ".";
+      const ch = inTown(i, j) ? map.at(i - MARGIN + map.x0, j - MARGIN + map.y0) : ".";
       if (BUILT.has(ch) || ch === ":") continue;
       const wild = !inTown(i, j);
       const meadow = ch === '"' && pathAt(i + 0.5, j + 0.5) < 0.2;
@@ -449,7 +447,6 @@ export function sow(
     tuftGeometry(9, 0.1, 0.0125, 6, true),
     flowerGeometry(),
   ];
-  const own: THREE.BufferGeometry[] = [];
   const lay = (sown: Seedbed, base: THREE.BufferGeometry, mat: THREE.Material, name: string) => {
     for (const p of sown.patches.values()) {
       const n = p.length / EACH;
@@ -503,18 +500,12 @@ export function sow(
       m.castShadow = false;
       m.renderOrder = -4;
       m.matrixAutoUpdate = false;
-      own.push(g);
       group.add(m);
     }
   };
   lay(lawn, bases[0]!, blades, "grass:lawn");
   lay(tall, bases[1]!, blades, "grass:tall");
   lay(flowers, bases[2]!, heads, "grass:flowers");
-  group.userData.onDispose = () => {
-    for (const g of [...own, ...bases]) g.dispose();
-    blades.dispose();
-    heads.dispose();
-  };
   return group;
 }
 

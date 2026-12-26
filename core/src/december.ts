@@ -6,7 +6,7 @@
  */
 
 import { daysFrom, near } from "./holidays.ts";
-import { worldWall } from "./range.ts";
+import { pad2, worldWall } from "./range.ts";
 
 // MARK: The julekalender
 
@@ -40,8 +40,7 @@ export function doorOn(ms: number): number | null {
 }
 
 /** The date door `n` belongs to in the December `ms` is in (the key a claim is kept under). */
-export const doorDay = (n: number, ms: number): string =>
-  `${worldWall(ms).y}-12-${String(n).padStart(2, "0")}`;
+export const doorDay = (n: number, ms: number): string => `${worldWall(ms).y}-12-${pad2(n)}`;
 
 /** What a gift says, for the calendar and the notice: "🪙 12" or the item's name. */
 export const giftLabel = (g: Gift): string => ("coins" in g ? `🪙 ${g.coins}` : g.name);
@@ -52,7 +51,7 @@ export const calendarOn = (ms: number): boolean => doorOn(ms) !== null;
 // MARK: Julefrokost
 
 /** Friday and Saturday evenings in December up to Christmas, from this hour to midnight. */
-export const JULEFROKOST = { from: 18, until: 24 } as const;
+const JULEFROKOST_FROM = 18;
 
 /** What the tap serves at a julefrokost: one dish an evening, by the date. */
 export const JULEFROKOST_MENU = [
@@ -69,7 +68,7 @@ export function julefrokostOn(ms: number): boolean {
   const { m, d, weekday, hour } = worldWall(ms);
   const beforeChristmas = m === 12 && d < 24;
   const fridayOrSaturday = weekday === 5 || weekday === 6;
-  return beforeChristmas && fridayOrSaturday && hour >= JULEFROKOST.from;
+  return beforeChristmas && fridayOrSaturday && hour >= JULEFROKOST_FROM;
 }
 
 /** Tonight's dish: the menu walked by the day of the month. */

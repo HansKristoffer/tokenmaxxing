@@ -1,6 +1,6 @@
 /** The outage picnic: gingham blankets, a wicker basket and bunting between the square's lamps. */
 import { C } from "./palette.ts";
-import { bake, cached, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, once, type Pen } from "./pixels.ts";
 
 /** Gingham: [main, where a main stripe crosses white, white]. Red for the first blanket, blue for the next. */
 const GINGHAM: [string, string, string][] = [
@@ -91,8 +91,7 @@ export const basket = once(() =>
     p.px(4, 8, C.roofRed);
     p.px(8, 6, C.roofRed);
     // The wicker body: woven rows.
-    p.rect(1, 8, 14, 8, C.ink);
-    p.rect(2, 9, 12, 6, C.woodLight);
+    box(p, 1, 8, 14, 8, C.woodLight);
     for (let y = 9; y < 15; y++) {
       for (let x = 2 + (y % 2); x < 14; x += 2) p.px(x, y, C.wood);
     }

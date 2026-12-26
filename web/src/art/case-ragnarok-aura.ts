@@ -1,5 +1,5 @@
 import { RAGNAROK_BASE } from "@tokenmaxxing/core/case-ragnarok.ts";
-import type { Pen } from "./pixels.ts";
+import { type AuraDraw, CX, CY, FRAMES, TAU } from "./prestige-types.ts";
 
 /**
  * The Ragnarok Eve case's four legendary auras in 2D (`core/src/case-ragnarok.ts`, slot "aura"): the draws that
@@ -7,16 +7,9 @@ import type { Pen } from "./pixels.ts";
  * eight frames to a loop.
  */
 
-const CX = 14;
-const CY = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
-
-type Draw = (p: Pen, f: number) => void;
-
 // Bifröst: a rainbow ribbon on a tilted ring, a bright head and a trailing tail, curled round the shoulders.
 const BIFROST = ["#ff5a5a", "#ff9a3c", "#ffe45e", "#5af0a0", "#5ac8ff", "#9a7cff"];
-const bifrost: Draw = (p, f) => {
+const bifrost: AuraDraw = (p, f) => {
   const N = 64;
   for (let i = 0; i < N; i++) {
     const a = (f / FRAMES) * TAU - (i / N) * 4.6;
@@ -32,7 +25,7 @@ const bifrost: Draw = (p, f) => {
 };
 
 // Valkyrie Lights: curtains of green and violet, rippling up behind and around.
-const lights: Draw = (p, f) => {
+const lights: AuraDraw = (p, f) => {
   const t = (f / FRAMES) * TAU;
   for (let x = 2; x < 26; x++) {
     const wave = Math.sin(x * 0.55 + t) * 2.2 + Math.sin(x * 0.23 - t * 2) * 1.6;
@@ -57,7 +50,6 @@ const lights: Draw = (p, f) => {
 
 // Rune Gale: single glyphs (the safe set only: Fehu, Uruz, Raidho, Gebo, Mannaz) carried round the body by an amber
 // and white wind. Never a wheel or a ring: the glyphs are loose, at their own heights, and no two are alike.
-// prettier-ignore
 const GLYPHS: string[][] = [
   ["..X", "XX.", "X.X", "XX.", "X.."], // Fehu
   ["XX.", "X.X", "X.X", "X.X", "X.X"], // Uruz
@@ -65,7 +57,7 @@ const GLYPHS: string[][] = [
   ["X.X", "X.X", ".X.", "X.X", "X.X"], // Gebo
   ["X.X", "XXX", "X.X", "X.X", "X.X"], // Mannaz
 ];
-const gale: Draw = (p, f) => {
+const gale: AuraDraw = (p, f) => {
   // The wind: short streaks of amber and white sweeping round the body.
   for (let i = 0; i < 14; i++) {
     const a = (f / FRAMES) * TAU * 1.5 + i * 1.7;
@@ -94,7 +86,7 @@ const gale: Draw = (p, f) => {
 };
 
 // Ginnungagap: snow drifting down on the left, embers rising on the right, and the two curling together over the head.
-const gap: Draw = (p, f) => {
+const gap: AuraDraw = (p, f) => {
   for (let i = 0; i < 9; i++) {
     const y = (i * 5 + f * 3) % 24;
     const x = 2 + ((i * 7) % 11) + (Math.sin((y + i) * 0.7) > 0 ? 1 : 0);
@@ -123,7 +115,7 @@ const gap: Draw = (p, f) => {
 };
 
 /** The draws by look index, for `case-aura.ts` to file with the Night Market's. */
-export const RAGNAROK_AURAS: Record<number, Draw> = {
+export const RAGNAROK_AURAS: Record<number, AuraDraw> = {
   [RAGNAROK_BASE + 0]: bifrost,
   [RAGNAROK_BASE + 1]: lights,
   [RAGNAROK_BASE + 2]: gale,

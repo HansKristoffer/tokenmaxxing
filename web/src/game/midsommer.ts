@@ -49,7 +49,7 @@ export const spotsNow = () => spotsOf(world.map);
 const fireHeart = (): [number, number] => [(BONFIRE.x + BONFIRE.w / 2) * TILE, (BONFIRE.y + 1) * TILE - 18];
 
 let flight: { at: number } | null = null;
-/** How long her flight takes: 9 s, or `?heksms=` (QA on a slow machine). */
+/** How long her flight takes: `FLIGHT_MS`, or `?heksms=` (QA on a slow machine). */
 const FLIGHT = Number(new URLSearchParams(location.search).get("heksms")) || FLIGHT_MS;
 /** `?heksat=0.3` holds her at that point in her flight (QA stills). */
 const FROZEN = Number(new URLSearchParams(location.search).get("heksat")) || 0;

@@ -13,7 +13,7 @@ import { house } from "../art/buildings.ts";
 import { characterFrame } from "../art/characters.ts";
 import { errorText } from "../errors.ts";
 import { world } from "../game/world.ts";
-import { prefersReducedMotion } from "../settings/graphics.ts";
+import { graphics } from "../settings/graphics.ts";
 import { hud, type Panel } from "../store.ts";
 import { coins } from "./format.ts";
 
@@ -66,30 +66,32 @@ export function useTicker(ms: number, on = true): void {
   }, [ms, on]);
 }
 
+const COUNT_MS = 450;
+
 /**
- * `value`, counted to from the last one over `ms` when it changes, not jumped to: coins landing or being spent.
+ * `value`, counted to from the last one over `COUNT_MS` when it changes, not jumped to: coins landing or being spent.
  * A change mid-count carries on from the number showing.
  */
-function useCounted(value: number, ms = 450): number {
+function useCounted(value: number): number {
   const [shown, setShown] = useState(value);
   const at = useRef(value);
   useEffect(() => {
     const from = at.current;
     if (from === value) return;
-    if (prefersReducedMotion()) {
+    if (graphics.effective().reduceMotion) {
       at.current = value;
       setShown(value);
       return;
     }
     const start = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const t = Math.min(1, (now - start) / ms);
+      const t = Math.min(1, (now - start) / COUNT_MS);
       at.current = Math.round(from + (value - from) * (1 - (1 - t) ** 3));
       setShown(at.current);
       if (t < 1) frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [value, ms]);
+  }, [value]);
   return shown;
 }
 
@@ -323,10 +325,10 @@ export function Pills<T extends string>({
 }
 
 /** The rules of a panel, folded away under one line until asked for. */
-export function HowItWorks({ title = "How it works", children }: { title?: string; children: ReactNode }) {
+export function HowItWorks({ children }: { children: ReactNode }) {
   return (
     <details className="how-it-works">
-      <summary>{title}</summary>
+      <summary>How it works</summary>
       <div className="muted small">{children}</div>
     </details>
   );
@@ -402,9 +404,8 @@ const NARROW = "(max-width: 700px), (max-height: 500px)";
 
 /** A phone or other small screen: the HUD folds its side panels into a row of icons. */
 export function useNarrow(): boolean {
-  const [narrow, setNarrow] = useState(() => typeof matchMedia === "function" && matchMedia(NARROW).matches);
+  const [narrow, setNarrow] = useState(() => matchMedia(NARROW).matches);
   useEffect(() => {
-    if (typeof matchMedia !== "function") return;
     const q = matchMedia(NARROW);
     const on = () => setNarrow(q.matches);
     on();

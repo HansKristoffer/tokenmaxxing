@@ -1,4 +1,5 @@
 /** The player card's small texts: pure, so they're tested without a browser. */
+import type { Source } from "@tokenmaxxing/core/types.ts";
 
 const DAY_MS = 86_400_000;
 
@@ -28,6 +29,6 @@ const SOURCE_NAMES: Record<string, string> = {
   omniroute: "OmniRoute",
   "9router": "9Router",
   github: "GitHub",
-};
+} satisfies Record<Source, string>;
 
 export const sourceName = (source: string): string => SOURCE_NAMES[source] ?? source;

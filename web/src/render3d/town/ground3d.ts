@@ -7,7 +7,7 @@
 import { isPond } from "@tokenmaxxing/core/district.ts";
 
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { PLAZA } from "@tokenmaxxing/core/maps.ts";
+import { type GameMap, PLAZA } from "@tokenmaxxing/core/maps.ts";
 import {
   BEACH_ENDS,
   COAST,
@@ -29,7 +29,6 @@ import { bakedLook } from "@tokenmaxxing/core/seasons.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
 import { seasonGrass, seasonLitter, seasonLookNow } from "../../game/seasons.ts";
-import type { TownMap } from "../data/town.ts";
 import { canvasTexture, seeded } from "../kit/kit.ts";
 import { SHOP_DOOR_CHAR } from "../shops/catalog.ts";
 
@@ -72,7 +71,7 @@ const GROUND: Record<string, Ground> = {
 const DOORS = new Set(["I", "D", "A", JULE_GATE_DOOR, ...Object.values(SHOP_DOOR_CHAR)]);
 
 /** What a tile's ground is made of: its own, or for a prop or a building what most of its neighbours are. */
-function groundAt(map: TownMap, x: number, y: number): Ground {
+function groundAt(map: GameMap, x: number, y: number): Ground {
   const ch = map.at(x, y);
   if (ch === "," && isPavement(x, y)) return "pavement";
   const own = GROUND[ch];
@@ -113,9 +112,9 @@ const SIDES = [
   [1, 0],
 ] as const;
 
-const known = new WeakMap<TownMap, (Surface | undefined)[]>();
+const known = new WeakMap<GameMap, (Surface | undefined)[]>();
 /** What is painted on tile (x, y). Worked out once for a map: the ground, the grass and the props all ask. */
-export function surfaceAt(map: TownMap, x: number, y: number): Surface {
+export function surfaceAt(map: GameMap, x: number, y: number): Surface {
   if (!map.contains(x, y)) return workedOut(map, x, y);
   const all = known.get(map) ?? [];
   if (!all.length) known.set(map, all);
@@ -125,7 +124,7 @@ export function surfaceAt(map: TownMap, x: number, y: number): Surface {
   return surface;
 }
 
-function workedOut(map: TownMap, x: number, y: number): Surface {
+function workedOut(map: GameMap, x: number, y: number): Surface {
   // Past the map's edge the lawns go on, and the beach, and the sea.
   if (!map.contains(x, y)) return y < COAST ? "grass" : y <= BEACH_ENDS ? "sand" : "sea";
   // A quarter's pond runs on under its bridges.
@@ -154,11 +153,11 @@ function workedOut(map: TownMap, x: number, y: number): Surface {
 }
 
 /** Whether a jetty tile's boards run north to south (the pond is east and west of it). */
-export const jettyRunsNorth = (map: TownMap, x: number, y: number): boolean =>
+export const jettyRunsNorth = (map: GameMap, x: number, y: number): boolean =>
   map.at(x - 1, y) === "~" && map.at(x + 1, y) === "~";
 
 /** Every pond's tiles, jetties and what runs under a quarter's bridges with them: the square's own first. */
-export function pondsOf(map: TownMap): [number, number][][] {
+export function pondsOf(map: GameMap): [number, number][][] {
   const wet = new Map<string, [number, number]>();
   for (let y = map.y0; y < map.y0 + map.height; y++)
     for (let x = map.x0; x < map.x0 + map.width; x++) {
@@ -199,6 +198,26 @@ const FLAG_JOINT = "#9d9483";
 const ASPHALT = "#5b5d64";
 const SANDY = ["#e6cf9f", "#dcc391", "#efdab0"];
 
+/**
+ * A strip `wide` across along a side of the tile at (`ox`, `oy`), `inset` in from its edge: `side` as in `SIDES`. It
+ * runs the whole side, or `len` of it from `start`.
+ */
+function edge(
+  g: CanvasRenderingContext2D,
+  px: number,
+  ox: number,
+  oy: number,
+  side: number,
+  inset: number,
+  wide: number,
+  start = 0,
+  len = px,
+): void {
+  const across = side % 2 ? px - inset - wide : inset;
+  if (side < 2) g.fillRect(ox + start, oy + across, len, wide);
+  else g.fillRect(ox + across, oy + start, wide, len);
+}
+
 /** Medium's ground, cut into sheets on the edges of tiles so that none is bigger than a texture may be. */
 export interface GroundSheet {
   texture: THREE.CanvasTexture;
@@ -218,7 +237,7 @@ const GUTTER = 8;
 
 /** The land in sheets, none with an edge longer than `cap`; and what paints soft shade on it under permanent props. */
 export function groundSheets(
-  map: TownMap,
+  map: GameMap,
   cap: number,
 ): { sheets: GroundSheet[]; shade: (x: number, z: number, rx: number, rz?: number) => void } {
   const W = map.width + MARGIN * 2;
@@ -293,7 +312,7 @@ export function seaTexture(rows: number): THREE.CanvasTexture {
 
 /** What paints the tiles from (x0, z0) up to (x1, z1), at their places on the whole, `px` pixels to the tile. */
 function groundPainter(
-  map: TownMap,
+  map: GameMap,
   W: number,
   D: number,
   px: number,
@@ -368,12 +387,8 @@ function groundPainter(
       }
     };
     /** A strip along one side of a tile: `side` 0 north, 1 south, 2 west, 3 east; `inset` in from the edge. */
-    const strip = (ox: number, oy: number, side: number, inset: number, wide: number) => {
-      if (side === 0) g.fillRect(ox, oy + inset, px, wide);
-      else if (side === 1) g.fillRect(ox, oy + px - inset - wide, px, wide);
-      else if (side === 2) g.fillRect(ox + inset, oy, wide, px);
-      else g.fillRect(ox + px - inset - wide, oy, wide, px);
-    };
+    const strip = (ox: number, oy: number, side: number, inset: number, wide: number) =>
+      edge(g, px, ox, oy, side, inset, wide);
     /** Kerb stones along one side of a tile, a light one and a darker one in turn. */
     const kerb = (ox: number, oy: number, side: number, wide: number) => {
       const n = 4;
@@ -381,10 +396,7 @@ function groundPainter(
         g.fillStyle = KERB[i % 2]!;
         const a = Math.round((i * px) / n);
         const len = Math.round(((i + 1) * px) / n) - a;
-        if (side === 0) g.fillRect(ox + a, oy, len, wide);
-        else if (side === 1) g.fillRect(ox + a, oy + px - wide, len, wide);
-        else if (side === 2) g.fillRect(ox, oy + a, wide, len);
-        else g.fillRect(ox + px - wide, oy + a, wide, len);
+        edge(g, px, ox, oy, side, 0, wide, a, len);
       }
     };
 
@@ -395,10 +407,7 @@ function groundPainter(
         const deep = Math.round(hash(tx * 4 + side, ty * 8 + i, 46) ** 1.6 * px * 0.42);
         g.fillStyle = i % 3 ? grassColors[i % 2]! : blades[i % 2]!;
         const [a, long] = [(i * px) / n, px / n];
-        if (side === 0) g.fillRect(ox + a, oy, long, deep);
-        else if (side === 1) g.fillRect(ox + a, oy + px - deep, long, deep);
-        else if (side === 2) g.fillRect(ox, oy + a, deep, long);
-        else g.fillRect(ox + px - deep, oy + a, deep, long);
+        edge(g, px, ox, oy, side, 0, deep, a, long);
       }
     };
 
@@ -570,7 +579,7 @@ function shadeAt(g: CanvasRenderingContext2D, x: number, y: number, rx: number, 
  */
 function paveSquare(
   g: CanvasRenderingContext2D,
-  map: TownMap,
+  map: GameMap,
   px: number,
   at: (cx: number, cy: number) => Surface,
   paved: (s: Surface) => boolean,
@@ -706,16 +715,10 @@ function paveSquare(
           g.fillStyle = BRICK[Math.floor(hash(tx * 2 + i, ty * 2 + side, 53) * BRICK.length)]!;
           const a = Math.round((i * px) / n);
           const len = Math.round(((i + 1) * px) / n) - a - 1;
-          if (side === 0) g.fillRect(ox + a, oy, len, band);
-          else if (side === 1) g.fillRect(ox + a, oy + px - band, len, band);
-          else if (side === 2) g.fillRect(ox, oy + a, band, len);
-          else g.fillRect(ox + px - band, oy + a, band, len);
+          edge(g, px, ox, oy, side, 0, band, a, len);
         }
         g.fillStyle = SLAB[0]!;
-        if (side === 0) g.fillRect(ox, oy + band, px, u(1));
-        else if (side === 1) g.fillRect(ox, oy + px - band - u(1), px, u(1));
-        else if (side === 2) g.fillRect(ox + band, oy, u(1), px);
-        else g.fillRect(ox + px - band - u(1), oy, u(1), px);
+        edge(g, px, ox, oy, side, band, u(1));
       });
     }
   }

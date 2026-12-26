@@ -42,6 +42,7 @@ describe("what the gateway lets through", () => {
     expect(allowed(q("get", "town", "main", "&rvt-method=getOrCreate"))).toBe(false);
     expect(allowed(q("create", "town", "main"))).toBe(false);
     expect(allowed(q("get", "nope", "1"))).toBe(false);
+    expect(allowed(q("get", "%zz", "1"))).toBe(false); // malformed: refused, not thrown
     expect(allowed("/actors")).toBe(false);
     expect(allowed("/gateway/abc123actorid/connect?rvt-key=x")).toBe(false);
     // RivetKit 3 copies an actor with its data (a fork): the engine's own API, not the gateway's.

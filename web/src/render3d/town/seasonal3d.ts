@@ -19,6 +19,12 @@ export interface TownLayer {
   dispose?(): void;
 }
 
+/** Marks a piece of scenery: clicks and the see-through probe pass it by, and the Voxel style leaves its shape. */
+export const markScenery = (o: THREE.Object3D): void => {
+  o.userData.nopick = true;
+  o.userData.noBlock = true;
+};
+
 /**
  * A layer that is there only part of the year: built the first frame `on()` says so, shown while it does, and
  * taken down (geometry and all) when it stops. Built after the town is batched and baked: `nobatch` keeps it out
@@ -38,7 +44,7 @@ export abstract class Seasonal<Built> implements TownLayer {
 
   /** Whether it is there now. */
   protected abstract on(): boolean;
-  /** Builds it into `group`, the first frame it is on. */
+  /** Builds it into `group`, the first frame it is on. What it builds is marked as scenery (`markScenery`). */
   protected abstract build(): Built;
   /** Moves it, each frame it is on. */
   protected abstract show(built: Built, f: LiveFrame): void;
@@ -51,7 +57,11 @@ export abstract class Seasonal<Built> implements TownLayer {
     const on = this.on();
     if (!on || (this.built && this.stale(this.built))) this.clear();
     if (!on) return;
-    this.built ??= this.build();
+    if (!this.built) {
+      this.built = this.build();
+      // After its merges: the batching skips what is marked.
+      this.group.traverse(markScenery);
+    }
     this.group.visible = true;
     this.show(this.built, f);
   }

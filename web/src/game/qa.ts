@@ -10,12 +10,10 @@ import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { camera, viewHooks } from "./camera.ts";
 import { festiveNow } from "./festive.ts";
-import { ghost, undoStack } from "./furniture.ts";
 import { walkTo } from "./input.ts";
-import { myPetTile } from "./pets.ts";
-import { holdStill, perf, pickTile } from "./stage.ts";
+import { holdStill, perf } from "./stage.ts";
 import { wayNow } from "./things.ts";
-import { self, showMyDance, world } from "./world.ts";
+import { self, world } from "./world.ts";
 
 /**
  * A handle for the QA scripts (`scripts/qa`) to drive the real game: `localStorage["tokenmaxxing.qa"] = "1"`
@@ -33,14 +31,9 @@ export function exposeForQa(): void {
     viewHooks,
     perf,
     still: holdStill,
-    pickTile,
-    petTile: myPetTile,
     walkTo,
     route,
-    ghost,
-    undoStack,
     dances: DANCES,
-    showMyDance,
     conn: () => conn,
     wayNow,
     fps: { enter, leave, watch, live, controls, store: fps, state: fpsState },

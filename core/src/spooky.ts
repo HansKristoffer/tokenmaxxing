@@ -9,6 +9,7 @@
 import { COSTUME_BASE } from "./costumes.ts";
 import type { FestiveMusic, FestiveNpc } from "./festive.ts";
 import { PATCH } from "./halloween.ts";
+import { SHOPS } from "./shoprooms.ts";
 
 /**
  * Gerda's tile: on the lawn below the pond, at the foot of the path down from the square, so both cameras see her
@@ -194,7 +195,6 @@ export const STIR_LINES = [
 
 /** The Halloween NPC (`FESTIVE.halloween.npc`): the keeper of the model graveyard, in her good cloak. */
 export const GERDA: FestiveNpc = {
-  id: "gerda",
   name: "Gerda, gravekeeper",
   x: GERDA_TILE.x,
   y: GERDA_TILE.y,
@@ -209,7 +209,7 @@ export const GERDA: FestiveNpc = {
     "That green bubbling cauldron on the grass by the Tavern? Face it and press E to give it a stir. I wouldn't drink it. Jens did, and now he's very green. Not really. We checked.",
     "The graveyard is for retired AI models: deprecated, never forgotten. I carve the epitaphs myself. The stones in my corner of the lawn here are for the ones nobody has retired yet.",
     "The ghosts drift near the graveyard, the pond and the Tavern. The bats come at dusk, and they get thicker the closer it gets to the 31st. All friendly. The bats, anyway.",
-    "The Clothes shop has the Witch hat, the Ghost sheet and the Bat ears, and the Jack-o'-lantern too, until two days after Halloween. Pick one and the whole town will know you meant it.",
+    `${SHOPS.clothes.name} has the Witch hat, the Ghost sheet and the Bat ears, and the Jack-o'-lantern too, until two days after Halloween. Pick one and the whole town will know you meant it.`,
     "It all ends at midnight on the 31st. Poof. The pumpkins stay till November, but the ghosts don't. Happy Halloween!",
   ],
 };
@@ -222,7 +222,6 @@ export const GERDA: FestiveNpc = {
  */
 export const HALLOWEEN_MUSIC: FestiveMusic = {
   // A: the haunted music box up the triad and down; B: the answer, climbing to the G sharp and not quite resolving.
-  // biome-ignore format: a score reads best eight steps a bar
   town: {
     name: "Trick or Treat.exe",
     emoji: "🎃",
@@ -232,7 +231,6 @@ export const HALLOWEEN_MUSIC: FestiveMusic = {
     bass: "a2 . e3 . a2 . e3 . | a2 . e3 . a2 . c3 . | f2 . c3 . f2 . c3 . | e2 . b2 . e2 . g#2 . | a2 . e3 . a2 . e3 . | d3 . a2 . d3 . a2 . | e2 . b2 . e2 . g#2 . | a2 . e3 . a2 _ . .",
     drums: "k...h... | k...h..h | k...h... | k..hs..h | k...h.h. | k..hs.h. | k...h.hh | k.h.s.hs",
   },
-  // biome-ignore format: a score reads best eight steps a bar
   tavern: {
     name: "Skeleton Jig",
     emoji: "💀",

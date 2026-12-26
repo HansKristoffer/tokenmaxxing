@@ -4,7 +4,7 @@
  */
 import { PRESTIGE_BASE } from "@tokenmaxxing/core/prestige.ts";
 import * as THREE from "three";
-import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
+import { armBand, type BodyCtx, grid, marks, px, rippleRows, roll } from "./gear3dBody.ts";
 import { lit } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
 import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
@@ -34,7 +34,6 @@ const rune = (g: CanvasRenderingContext2D, color: string, x: number, y: number, 
   }
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 const ROBES = (c: BodyCtx): void => {
   // The chest: a silver stripe down the middle with a violet collar either side, a line of runes in light on each
   // breast. The back carries one big rune and a chevron rising over it.
@@ -124,7 +123,6 @@ const ROBES = (c: BodyCtx): void => {
 addGear(outfitsFrom(PRESTIGE_BASE, { 0: ROBES }));
 
 /** A rune on the cape's outer face: bars as [x, y, w, h] from its centre line, in cubes, three shapes. */
-// biome-ignore format: a catalogue reads best one to a line
 const RUNES: readonly (readonly (readonly [number, number, number, number])[])[] = [
   [
     [-0.15, 0.2, 0.3, 1.1],
@@ -142,12 +140,10 @@ const RUNES: readonly (readonly (readonly [number, number, number, number])[])[]
   ],
 ];
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Runic cape: a long violet cape hung from silver shoulder clasps, each row of it hanging off the one above so it
   // ripples; a silver lining shows down both edges and a silver hem finishes it. A rune sits on each lower row and
   // glows brighter the faster the wearer goes.
-  // Runic cape
   "back.700": (b, tick) => {
     const v = new Vx(b);
     // The clasps on the shoulders, a silver chain across the chest and a stone at its middle.
@@ -190,14 +186,7 @@ const BACKS: GearTable = {
       at = next;
     }
     tick((t, walking) => {
-      steps.forEach((s, i) => {
-        // Walking, each row lags the one above it, so the cape ripples down its length.
-        const stride = Math.abs(Math.sin(t * 11)) * 0.09 * (i ? 0.7 : 1.3);
-        const ripple = Math.sin(t * 11 - i * 0.8) * 0.05 * i;
-        s.rotation.x = walking
-          ? 0.1 + stride + ripple
-          : 0.03 + (Math.sin(t * 1.6 - i * 0.6) + 1) * 0.016 * (i + 1);
-      });
+      rippleRows(steps, t, walking);
       const k = walking ? 1 : 0.35 + 0.25 * Math.sin(t * 2);
       runeMat.color.lerpColors(dim, bright, k);
       stone.scale.setScalar(0.85 + (0.5 + 0.5 * Math.sin(t * 2.4)) * 0.3);

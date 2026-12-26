@@ -1,4 +1,4 @@
-import { CASE_SHOP_ID, type CaseDef, caseById } from "@tokenmaxxing/core/cases.ts";
+import { type CaseDef, caseById } from "@tokenmaxxing/core/cases.ts";
 import {
   type CollectionState,
   ownedPins,
@@ -14,6 +14,7 @@ import type { FishCatch, FishingState } from "@tokenmaxxing/core/fishing.ts";
 import type { Player } from "@tokenmaxxing/core/fps/arena.ts";
 import type { BossTally, RaidDent, RaidStanding } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { GunId } from "@tokenmaxxing/core/fps/guns.ts";
+import { HOUR_MS } from "@tokenmaxxing/core/grid.ts";
 import { stallOfItem } from "@tokenmaxxing/core/julemarked-shop.ts";
 import { dateAt, type Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
@@ -51,6 +52,7 @@ import {
   defaultLook,
   dropName,
   type Look,
+  NAME_MAX,
   parseLook,
 } from "@tokenmaxxing/core/world.ts";
 import { chunkArray, must } from "hanzio";
@@ -229,6 +231,7 @@ import {
   clientIpOf,
   INTERNAL_KEY,
   internal,
+  limit,
   Memo,
   main,
   makeToken,
@@ -246,23 +249,12 @@ import {
 } from "./shared.ts";
 
 export type { AdminCompany, AdminLogEntry, AdminOverview, AdminUser } from "../town/admin.ts";
-export type {
-  BoardCompany,
-  BoardPlayer,
-  CompanyProfile,
-  Leaderboard,
-  Profile,
-  Today,
-  Trend,
-  TrendCompany,
-  TrendPlayer,
-} from "../town/boards.ts";
+export type { BoardCompany, BoardPlayer, Leaderboard, Profile, Today, Trend } from "../town/boards.ts";
 export type { BagRow, Office, Trade, Wallet } from "../town/coins.ts";
-export type { Listing, MyCompany, WalletLine } from "../town/companies.ts";
+export type { MyCompany, WalletLine } from "../town/companies.ts";
 export type { GamePlayer } from "../town/games.ts";
-export type { Calendar } from "../town/julekalender.ts";
-export type { Cart, Copy } from "../town/merchant.ts";
-export type { BoardModel, ModelBoard, Spender } from "../town/models.ts";
+export type { Copy } from "../town/merchant.ts";
+export type { BoardModel, Spender } from "../town/models.ts";
 export type { Raid } from "../town/raid.ts";
 export type { PlayerCore } from "../town/users.ts";
 
@@ -323,9 +315,8 @@ const BIO_EDITS_PER_HOUR = 5;
 const BIO_REPORTS_PER_HOUR = 5;
 const REGULARS_TTL = 60_000;
 const MIN = 60_000;
-const HOUR = 3_600_000;
 /** Drops nobody took go back to their droppers after this; the sweeper looks every `SWEEP_MS`. */
-const DROP_TTL = HOUR;
+const DROP_TTL = HOUR_MS;
 const SWEEP_MS = 10 * 60_000;
 
 /** Many rows in few statements (a first sync can report years of days). */
@@ -341,19 +332,16 @@ type TownConn = Caller & { ip: string | null };
 function userName(raw: unknown): string {
   const name = parseUserName(raw);
   if (!name)
-    throw new UserError("Use 2–32 characters: a–z, 0–9, dot, dash or underscore.", { code: "invalid_name" });
+    throw new UserError(`Use 2–${NAME_MAX} characters: a–z, 0–9, dot, dash or underscore.`, {
+      code: "invalid_name",
+    });
   return name;
 }
 
 function companyName(raw: unknown): string {
   const name = parseCompanyName(raw);
-  if (!name) throw new UserError("Use 1–32 characters.", { code: "invalid_name" });
+  if (!name) throw new UserError(`Use 1–${NAME_MAX} characters.`, { code: "invalid_name" });
   return name;
-}
-
-/** Takes one from `limiter` for `key`, or refuses with `message`. */
-function limit(limiter: RateLimiter, key: string | number, message: string, now = Date.now()): void {
-  if (!limiter.take(String(key), now)) throw new UserError(message, { code: "rate_limited" });
 }
 
 export const town = actor({
@@ -362,13 +350,13 @@ export const town = actor({
     serial: serial(),
     /** The newest roulette round whose betting has closed: later bets for it are refused. */
     rouletteClosed: 0,
-    signups: new RateLimiter(SIGNUPS_PER_HOUR, HOUR),
-    signupsPerIp: new RateLimiter(SIGNUPS_PER_IP_PER_HOUR, HOUR),
-    brandings: new RateLimiter(BRANDINGS_PER_HOUR, HOUR),
-    applications: new RateLimiter(APPLICATIONS_PER_HOUR, HOUR),
-    trades: new RateLimiter(TRADES_PER_HOUR, HOUR),
-    listings: new RateLimiter(LISTINGS_PER_HOUR, HOUR),
-    marketBuys: new RateLimiter(MARKET_BUYS_PER_HOUR, HOUR),
+    signups: new RateLimiter(SIGNUPS_PER_HOUR, HOUR_MS),
+    signupsPerIp: new RateLimiter(SIGNUPS_PER_IP_PER_HOUR, HOUR_MS),
+    brandings: new RateLimiter(BRANDINGS_PER_HOUR, HOUR_MS),
+    applications: new RateLimiter(APPLICATIONS_PER_HOUR, HOUR_MS),
+    trades: new RateLimiter(TRADES_PER_HOUR, HOUR_MS),
+    listings: new RateLimiter(LISTINGS_PER_HOUR, HOUR_MS),
+    marketBuys: new RateLimiter(MARKET_BUYS_PER_HOUR, HOUR_MS),
     offices: new RateLimiter(ROOM_CHANGES_PER_MIN, MIN),
     desks: new RateLimiter(ROOM_CHANGES_PER_MIN, MIN),
     drops: new RateLimiter(ROOM_CHANGES_PER_MIN, MIN),
@@ -376,9 +364,9 @@ export const town = actor({
     strictShops: new Set<number>(),
     /** The open offices, read by everyone for a few seconds. */
     openOffices: new Memo<null, OpenOfficeRow[]>({ ttlMs: OPEN_OFFICES_TTL }),
-    renames: new RateLimiter(RENAMES_PER_HOUR, HOUR),
-    bioEdits: new RateLimiter(BIO_EDITS_PER_HOUR, HOUR),
-    bioReports: new RateLimiter(BIO_REPORTS_PER_HOUR, HOUR),
+    renames: new RateLimiter(RENAMES_PER_HOUR, HOUR_MS),
+    bioEdits: new RateLimiter(BIO_EDITS_PER_HOUR, HOUR_MS),
+    bioReports: new RateLimiter(BIO_REPORTS_PER_HOUR, HOUR_MS),
     /** The weekly plaques, a minute at most (the Monday boundary is the decay: no cron). */
     regulars: new Memo<null, Pick<Regulars, "top" | "last">>({ ttlMs: REGULARS_TTL }),
     /** `podiums` for a world day, for wallets and cards; a late sync or a wiped account drops it. */
@@ -390,6 +378,8 @@ export const town = actor({
     /** Who synced since their badges were last looked at (`awardStep`), and when each last was. */
     dirty: new Set<number>(),
     swept: new Map<number, number>(),
+    /** The world day `world` last got every company's tokens for (`sweep`). */
+    companiesDay: "",
     /** Who synced since their trophies were last read (`trophyStep`). */
     trophyDirty: new Set<number>(),
     /**
@@ -416,7 +406,7 @@ export const town = actor({
     c.vars.callers.delete(conn.id);
   },
   // The sweeper's alarm. Set once: it outlives restarts, and wakes the town when it's asleep.
-  // And the raid's launch, the first time: next Monday 08:00 (`raidStart`).
+  // And the week of the first raid, the first time (`raidStart`).
   onWake: async (c) => {
     if (!(await c.cron.get("sweep")))
       await c.cron.every({ name: "sweep", interval: SWEEP_MS, action: "sweep" });
@@ -699,9 +689,8 @@ export const town = actor({
       // in its own shop.
       if (item.slot === "car") await atGarage(c, userId);
       else await inShop(c, userId, stallOfItem(item.id) ? "julemarked" : shopOf(item));
-      const k = await kept(c, Date.now());
-      if (item.slot === "merch") return c.vars.serial(() => buyMerch(c.db, userId, item, Date.now(), k));
-      return c.vars.serial(() => buy(c.db, userId, item, Date.now(), k));
+      const pay = item.slot === "merch" ? buyMerch : buy;
+      return spending(c, (k, now) => pay(c.db, userId, item, now, k));
     },
 
     /** Natmarked's all-time case spending and opening counts. */
@@ -718,8 +707,7 @@ export const town = actor({
       const def = caseById(caseId);
       if (!def) throw new UserError("There's no such case.", { code: "not_found" });
       await inCaseShop(c, userId, def);
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => openCases(c.db, userId, caseId, count, Date.now(), k));
+      return spending(c, (k, now) => openCases(c.db, userId, caseId, count, now, k));
     },
 
     /** From `world`: sets `userId`'s bets for `round` (stakes out of the wallet now). Refused once the round is closed. */
@@ -730,10 +718,9 @@ export const town = actor({
       bets: unknown,
     ): Promise<{ bets: Bet[]; total: number }> => {
       requireInternal(callerOf(c));
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => {
+      return spending(c, (k, now) => {
         if (round <= c.vars.rouletteClosed) throw new UserError("Bets are closed.", { code: "closed" });
-        return rouletteBet(c.db, userId, round, bets, Date.now(), k);
+        return rouletteBet(c.db, userId, round, bets, now, k);
       });
     },
 
@@ -758,8 +745,7 @@ export const town = actor({
     /** Every copy past the first of each item of `caseId`, sold. */
     sellDuplicates: async (c, caseId: unknown): Promise<{ wallet: Wallet; sold: number }> => {
       const userId = requireUser(callerOf(c));
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => sellDuplicates(c.db, userId, caseId, Date.now(), k));
+      return spending(c, (k, now) => sellDuplicates(c.db, userId, caseId, now, k));
     },
 
     /**
@@ -842,12 +828,8 @@ export const town = actor({
             company.id,
           );
           if (took.length === 0) continue;
-          const put = await main(c.client())
-            .world.placeDrop({ id: row.id, item: row.item, by: userId, co: company.id })
-            .catch((err) => {
-              console.warn(`[placeAll] ${row.id}: ${String(err)}`);
-              return { notice: "That didn't work. Try again." };
-            });
+          const what = { id: row.id, item: row.item, by: userId, co: company.id };
+          const put = await putDown(c.client(), what, "placeAll");
           if ("notice" in put) first ??= put.notice;
           else {
             await placed(c.db, put);
@@ -877,8 +859,7 @@ export const town = actor({
     /** The next numbered copy of one off the cart. */
     buyEdition: async (c, itemId: unknown): Promise<{ wallet: Wallet; n: number }> => {
       const userId = requireUser(callerOf(c));
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => buyEdition(c.db, userId, itemId, Date.now(), k));
+      return spending(c, (k, now) => buyEdition(c.db, userId, itemId, now, k));
     },
 
     /** The numbered copies in my bag. */
@@ -958,8 +939,7 @@ export const town = actor({
     /** Opens today's door: its coins or its item, once. */
     openDoor: async (c): Promise<{ door: number; gift: Gift; notice: string; wallet: Wallet }> => {
       const userId = requireUser(callerOf(c));
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => openDoor(c.db, userId, Date.now(), k));
+      return spending(c, (k, now) => openDoor(c.db, userId, now, k));
     },
 
     /**
@@ -977,12 +957,8 @@ export const town = actor({
       // someone took it already, `giveBack` finds nothing to give.
       // ponytail: one that landed but timed out stays on the floor with its row back here: taking it
       // gets nothing (`pickUp` is false). `removeDrops` it here if that ever shows up.
-      const put = await main(client)
-        .world.placeDrop({ id, item: itemId as string, by: userId, ...(at && { onto: at }) })
-        .catch((err) => {
-          console.warn(`[drop] ${id}: ${String(err)}`);
-          return { notice: "That didn't work. Try again." };
-        });
+      const what = { id, item: itemId as string, by: userId, ...(at && { onto: at }) };
+      const put = await putDown(client, what, "drop");
       let off = false;
       const out = await c.vars.serial(async () => {
         if ("notice" in put) {
@@ -1038,17 +1014,19 @@ export const town = actor({
     /** Opens a bracket (a game, 4 or 8 players) with me signed up. */
     tournamentOpen: (c, game: unknown, size: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      return c.vars.serial(async () =>
-        tellTown(c, (await tourney.open(c.db, userId, game, size, Date.now())).lines),
-      );
+      return c.vars.serial(async () => {
+        await tellTown(c, (await tourney.catchUp(c.db, Date.now())).lines);
+        await tellTown(c, (await tourney.open(c.db, userId, game, size, Date.now())).lines);
+      });
     },
 
     /** Signs me up for the open bracket, or out of it. */
     tournamentJoin: (c, join: unknown): Promise<void> => {
       const userId = requireUser(callerOf(c));
-      return c.vars.serial(async () =>
-        tellTown(c, (await tourney.signup(c.db, userId, join !== false, Date.now())).lines),
-      );
+      return c.vars.serial(async () => {
+        await tellTown(c, (await tourney.catchUp(c.db, Date.now())).lines);
+        await tellTown(c, (await tourney.signup(c.db, userId, join !== false, Date.now())).lines);
+      });
     },
 
     /** From `arcade`: a match ended. Counts if it was a waiting match of the running bracket. */
@@ -1133,17 +1111,13 @@ export const town = actor({
     /** From `world`: a coin in the fountain (1 coin out, and the day's fountain quest). */
     toss: async (c, userId: number): Promise<void> => {
       requireInternal(callerOf(c));
-      const now = Date.now();
-      const k = await kept(c, now);
-      await c.vars.serial(() => tossCoin(c.db, userId, now, k));
+      await spending(c, (k, now) => tossCoin(c.db, userId, now, k));
     },
 
     /** From `world`: a treat for `userId`'s pet (`TREAT_COST` coins, `TREATS_PER_DAY` a day); the treats left today. */
     treat: async (c, userId: number): Promise<number> => {
       requireInternal(callerOf(c));
-      const now = Date.now();
-      const k = await kept(c, now);
-      return c.vars.serial(() => treatPet(c.db, userId, now, k));
+      return spending(c, (k, now) => treatPet(c.db, userId, now, k));
     },
 
     /** From `world.dance`: whether `userId` has learned the dance `item` (`dance.<index>`). */
@@ -1177,55 +1151,46 @@ export const town = actor({
     },
 
     /**
-     * The alarm, every 10 minutes: drops nobody took in an hour go back to whoever dropped them, and
-     * trade offers past their week go. And the raid is worked out, so a kill's loot is handed out even
-     * while nobody's watching (`raidsOf`).
+     * The alarm, every `SWEEP_MS`: drops nobody took for `DROP_TTL` go back to whoever dropped them, and
+     * trade offers past `TRADE_TTL` go. And the raid is worked out, so a kill's loot is handed out even
+     * while nobody's watching (`raidsOf`). Once a day `world` gets every company: a day passing changes the
+     * tokens of one whose people don't sync, and nothing else sends it.
      */
     sweep: async (c): Promise<void> => {
       // The alarm calls with no connection; anyone else has one, and has to be inside.
       if (c.conn) requireInternal(callerOf(c));
-      // Never in the way of the drops below.
-      try {
-        await raidsOf(c, Date.now());
-      } catch (err) {
-        console.warn(`[sweep] raid: ${String(err)}`);
-      }
-      try {
-        await c.db.execute("DELETE FROM trades WHERE at < ?", Date.now() - TRADE_TTL);
-      } catch (err) {
-        console.warn(`[sweep] trades: ${String(err)}`);
-      }
-      try {
-        await expireListings(c.db, Date.now());
-      } catch (err) {
-        console.warn(`[sweep] market: ${String(err)}`);
-      }
-      try {
+      // One failing is never in the way of the next, or of the drops below.
+      const step = (name: string, run: () => Promise<unknown>) =>
+        run().catch((err) => console.warn(`[sweep] ${name}: ${String(err)}`));
+      await step("raid", async () => raidsOf(c, Date.now()));
+      await step("trades", async () =>
+        c.db.execute("DELETE FROM trades WHERE at < ?", Date.now() - TRADE_TTL),
+      );
+      await step("market", async () => expireListings(c.db, Date.now()));
+      await step("awards", async () => {
         const now = Date.now();
-        const { awards, backfilled } = await awardStep(
-          c.db,
-          c.vars.dirty,
-          c.vars.swept,
-          now,
-          await kept(c, now),
-        );
+        const k = await kept(c, now);
+        const { awards, backfilled } = await awardStep(c.db, c.vars.dirty, c.vars.swept, now, k);
         if (backfilled) c.vars.hall.clear();
         await told(c, awards);
-      } catch (err) {
-        console.warn(`[sweep] awards: ${String(err)}`);
-      }
-      try {
-        const now = Date.now();
-        // Trophies are the player's own events, kept in their actor: the town records them to pay them.
-        await trophyStep(c.db, c.vars.trophyDirty, now, (id) =>
+      });
+      // Trophies are the player's own events, kept in their actor: the town records them to pay them.
+      await step("trophies", async () =>
+        trophyStep(c.db, c.vars.trophyDirty, Date.now(), (id) =>
           c
             .client<typeof registry>()
             .player.get([String(id)], internal)
             .trophies(),
-        );
-      } catch (err) {
-        console.warn(`[sweep] trophies: ${String(err)}`);
-      }
+        ),
+      );
+      await step("companies", async () => {
+        const day = dayKey(Date.now());
+        if (c.vars.companiesDay === day) return;
+        const companies = await all<{ id: number }>(c.db, "SELECT id FROM companies");
+        const everyone = { companies: companies.map((co) => co.id), users: [] };
+        await push(c.db, c.client<typeof registry>(), everyone);
+        c.vars.companiesDay = day;
+      });
       const ids = await unclaimed(c.db, Date.now() - DROP_TTL);
       if (ids.length === 0) return;
       // Off the floor first: if `world` is down, nothing changed and the next sweep tries again.
@@ -1329,9 +1294,7 @@ export const town = actor({
     buyDecor: async (c, kind: unknown, id: unknown): Promise<Wallet> => {
       const userId = requireUser(callerOf(c));
       await inShop(c, userId, "furniture");
-      const now = Date.now();
-      const k = await kept(c, now);
-      return c.vars.serial(() => buyDecor(c.db, userId, kind, id, now, k));
+      return spending(c, (k, now) => buyDecor(c.db, userId, kind, id, now, k));
     },
 
     /** My office's size now, 0 to 3 (`officeTier`). */
@@ -1341,9 +1304,7 @@ export const town = actor({
     buyOfficeSize: async (c): Promise<Wallet> => {
       const userId = requireUser(callerOf(c));
       await inShop(c, userId, "furniture");
-      const now = Date.now();
-      const k = await kept(c, now);
-      const { wallet } = await c.vars.serial(() => buyOfficeSize(c.db, userId, now, k));
+      const { wallet } = await spending(c, (k, now) => buyOfficeSize(c.db, userId, now, k));
       await pushOffice(c.db, c.client<typeof registry>(), userId);
       return wallet;
     },
@@ -1393,7 +1354,7 @@ export const town = actor({
       return myCompany(c.db, company.id, userId);
     },
 
-    /** The open offices, busiest first. Everyone reads the same list for 5 seconds. */
+    /** The open offices, busiest first. Everyone reads the same list for `OPEN_OFFICES_TTL`. */
     openOffices: (c): Promise<OpenOfficeRow[]> => {
       requireUser(callerOf(c));
       const now = Date.now();
@@ -1656,8 +1617,7 @@ export const town = actor({
         c.db,
         entries.map((e) => e.userId),
       );
-      const k = await kept(c, Date.now());
-      await c.vars.serial(() => hold(c.db, ref, kind, entries, names, Date.now(), k));
+      await spending(c, (k, now) => hold(c.db, ref, kind, entries, names, now, k));
     },
 
     pay: async (c, ref: string, kind: PayKind, entries: Entry[]): Promise<void> => {
@@ -1959,7 +1919,6 @@ export const town = actor({
       return c.vars.serial(() => giveTicket(c.db, userId, t));
     },
 
-    /** For `world` starting up: everyone, every company, every office and everything on a floor. */
     /**
      * What the shooter (`arena`) needs to know of somebody coming in: who they are, and the guns and skins that
      * are theirs. Which skins they wear is the arena's to say.
@@ -1970,12 +1929,12 @@ export const town = actor({
     ): Promise<{ info: Omit<Player["info"], "skins">; guns: GunId[]; skins: number[] }> => {
       requireInternal(callerOf(c));
       const [core] = await playerCores(c.db, [userId]);
-      const { id, name, look, level, companyId } = must(
+      const { id, name, look, level } = must(
         core,
         () => new UserError("Unknown player.", { code: "not_found" }),
       );
       return {
-        info: { id, name, look, level, companyId },
+        info: { id, name, look, level },
         guns: await gunsOf(c.db, userId),
         skins: await skinsHeld(c.db, userId),
       };
@@ -1983,7 +1942,6 @@ export const town = actor({
 
     /**
      * From `arena`: the raid's boss up now, for a breakout to bring out, and how much of it the town has already hit.
-     * Before the raid has launched that is the first one, untouched.
      */
     fpsRaid: async (c): Promise<RaidStanding> => {
       requireInternal(callerOf(c));
@@ -2003,7 +1961,7 @@ export const town = actor({
       requireInternal(callerOf(c));
       const now = Date.now();
       // As in `kept`: before `serial`, never under it.
-      const { prelaunch, closed, cleared, boss } = await raid(c.db, 0, await raidsOf(c, now), now);
+      const { closed, cleared, boss } = await raid(c.db, 0, await raidsOf(c, now), now);
       const off = await c.vars.serial(() =>
         c.db.transaction(async (tx) => {
           await payBreakout(tx, felled, day, now);
@@ -2011,7 +1969,7 @@ export const town = actor({
         }),
       );
       c.vars.raids.clear();
-      if (off === 0 || prelaunch || closed || cleared) return null;
+      if (off === 0 || closed || cleared) return null;
       const after = await raid(c.db, 0, await raidsOf(c, now), now);
       const isStanding = !after.cleared && after.boss.rung === boss.rung;
       return { off, left: isStanding ? Math.max(0, after.hp - after.damage) : 0 };
@@ -2029,8 +1987,7 @@ export const town = actor({
       const item = itemById(itemId);
       if (!item || shopOf(item) !== "guns")
         throw new UserError("They don't have that at the hatch.", { code: "not_for_sale" });
-      const k = await kept(c, Date.now());
-      return c.vars.serial(() => buy(c.db, userId, item, Date.now(), k));
+      return spending(c, (k, now) => buy(c.db, userId, item, now, k));
     },
 
     /** Drops the town has no ground for any more (`world`, on waking), back to whoever dropped them. */
@@ -2039,6 +1996,7 @@ export const town = actor({
       await c.vars.serial(() => giveBack(c.db, ids));
     },
 
+    /** For `world` starting up: everyone, every company, every office and everything on a floor. */
     seed: async (
       c,
     ): Promise<{
@@ -2136,6 +2094,15 @@ async function kept(
   return { top, raids };
 }
 
+/** One wallet write under `serial`, with `kept` read before it, as it has to be. `now` is when the write runs. */
+async function spending<T>(
+  c: Parameters<typeof kept>[0],
+  run: (k: WalletCache, now: number) => T | Promise<T>,
+): Promise<T> {
+  const k = await kept(c, Date.now());
+  return c.vars.serial(async () => run(k, Date.now()));
+}
+
 const RAID_TTL = 15_000;
 const HALL_TTL = 60_000;
 const COLLECTION_TTL = 60_000;
@@ -2203,7 +2170,7 @@ async function told(
 
 /**
  * Every raid so far, worked out at most every few seconds however many people are watching. A new
- * week's gate opening (the launch too) throws the old one away, so 08:00 never shows a ladder without it.
+ * week's gate opening throws the old one away, so 08:00 never shows a ladder without it.
  * Each time, the loot its kills dropped is handed out (`grantLoot`, once per drop), before anyone sees the kill.
  */
 function raidsOf(
@@ -2241,16 +2208,27 @@ async function placeStarter(client: Client, drops: Drop[]): Promise<void> {
     .catch((err) => console.warn(`[office] ${String(err)}`));
 }
 
+type WorldHandle = ReturnType<typeof main>["world"];
+
+/** `what` onto the floor by `world`; when that fails, a notice, and `tag` in the log. */
+const putDown = (client: Client, what: Parameters<WorldHandle["placeDrop"]>[0], tag: string) =>
+  main(client)
+    .world.placeDrop(what)
+    .catch((err) => {
+      console.warn(`[${tag}] ${what.id}: ${String(err)}`);
+      return { notice: "That didn't work. Try again." };
+    });
+
 type ShopCtx = { client: () => Client; vars: { strictShops: Set<number> } };
 
 /** Test servers sell anywhere (`SHOPS_ANYWHERE`), except to the players held to the shop rule. */
 const sellsAnywhere = (c: ShopCtx, userId: number): boolean =>
   process.env.SHOPS_ANYWHERE === "1" && !c.vars.strictShops.has(userId);
 
-/** A shop's door rule: refused with `message` unless `userId` stands in `room` (none: nowhere yet). */
-async function inRoom(c: ShopCtx, userId: number, room: string | undefined, message: string): Promise<void> {
+/** A shop's door rule: refused with `message` unless `userId` stands in `room`. */
+async function inRoom(c: ShopCtx, userId: number, room: string, message: string): Promise<void> {
   if (sellsAnywhere(c, userId)) return;
-  if (room === undefined || (await main(c.client()).world.roomOfPlayer(userId)) !== room)
+  if ((await main(c.client()).world.roomOfPlayer(userId)) !== room)
     throw new UserError(message, { code: "not_in_shop" });
 }
 
@@ -2276,20 +2254,13 @@ const inMarket = (c: ShopCtx, userId: number): Promise<void> =>
 
 /**
  * A case opens only where it is sold: the Julemarked case at the market's Nissens bod, the one with paint for
- * guns at Arsenalet, the rest in the case shop. `CASE_SHOP_ID` has to be a `ShopId` with a `SHOP_ROOM` entry
- * (`shoprooms.ts`); until it is, only `SHOPS_ANYWHERE` lets anyone open a case.
+ * guns at Arsenalet, the rest in the Night Market.
  */
 function inCaseShop(c: ShopCtx, userId: number, def: CaseDef): Promise<void> {
   if (def.shop === "julemarked")
     return inRoom(c, userId, "julemarked", "Go to the Julemarked to open this case.");
   if (def.shop === "guns") return inRoom(c, userId, SHOP_ROOM.guns, "Go to Arsenalet to open this case.");
-  const room = (SHOP_ROOM as Record<string, string | undefined>)[CASE_SHOP_ID];
-  return inRoom(
-    c,
-    userId,
-    room,
-    room ? "Go to the Night Market to open a case." : "The Night Market isn't open yet.",
-  );
+  return inRoom(c, userId, SHOP_ROOM.natmarked, "Go to the Night Market to open a case.");
 }
 
 /**
@@ -2317,12 +2288,8 @@ async function furnish(
       () => new Error(`furnish: item ${id} is missing right after it was taken`),
     );
     const item = row.item;
-    const put = await main(c.client())
-      .world.placeDrop({ id, item, by: userId, co: company.id, ...(onto && { onto }) })
-      .catch((err) => {
-        console.warn(`[furnish] ${id}: ${String(err)}`);
-        return { notice: "That didn't work. Try again." };
-      });
+    const what = { id, item, by: userId, co: company.id, ...(onto && { onto }) };
+    const put = await putDown(c.client(), what, "furnish");
     const name = itemById(item)?.name ?? "piece";
     if ("notice" in put)
       return action === "buy" ? `${put.notice} The ${name} is in the storeroom.` : put.notice;

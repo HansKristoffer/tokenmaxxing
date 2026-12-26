@@ -14,7 +14,7 @@ import { hud } from "../store.ts";
 async function askForMouse(stage: HTMLElement, options?: { unadjustedMovement: boolean }): Promise<boolean> {
   const isCaught = () => document.pointerLockElement === stage;
   try {
-    const asked = stage.requestPointerLock(options) as unknown as Promise<void> | undefined;
+    const asked = stage.requestPointerLock(options) as Promise<void> | undefined;
     if (asked) {
       await asked;
       return isCaught();

@@ -1,14 +1,13 @@
 import { editionLabel } from "@tokenmaxxing/core/merchant.ts";
 import { cleanPetName, PET_NAME_MAX, PET_VARIANTS, petLooks, petOutfit } from "@tokenmaxxing/core/pets.ts";
-import { FREE_OUTFITS, type Item, itemById, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
+import { coinsForTokens, FREE_OUTFITS, type Item, itemById, PODIUM_COINS } from "@tokenmaxxing/core/shop.ts";
 import { shopForSlot } from "@tokenmaxxing/core/shoprooms.ts";
-import { LOOK_OPTIONS, type Look, pieceOfDrop, STYLE_NAMES } from "@tokenmaxxing/core/world.ts";
+import { LOOK_OPTIONS, type Look, NAME_MAX, pieceOfDrop, STYLE_NAMES } from "@tokenmaxxing/core/world.ts";
 import type { BagRow, Copy, Wallet } from "@tokenmaxxing/server/registry";
 import { omit } from "hanzio";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { variantArt } from "../art/pet-variants/index.ts";
 import { PET_H, PET_W, petFrame } from "../art/pets.ts";
-import { errorText } from "../errors.ts";
 import { startPlace } from "../game/furniture.ts";
 import { world } from "../game/world.ts";
 import { conn, refreshMe, refreshWallet, town } from "../net.ts";
@@ -45,16 +44,13 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   const wallet = useHud((s) => s.wallet);
   const notice = useHud((s) => s.notice);
   const bag = wallet?.bag;
-  const [failed, setFailed] = useState<string | null>(null);
+  const { error: failed } = useLoad(refreshWallet, []);
   const [tab, setTab] = useState<BagTab>(wanted ?? "you");
   // What's being tried on, and the name typed: null while it's still what's saved.
   const [draft, setDraft] = useState<Look | null>(null);
   const [name, setName] = useState<string | null>(null);
   const [petName, setPetName] = useState<string | null>(null);
   const { error, run } = useRun();
-  useEffect(() => {
-    void refreshWallet().catch((e) => setFailed(errorText(e)));
-  }, []);
   // Merchant editions' numbers (`Merchant.tsx`), again when a trade settles (a notice) or the bag changes.
   const { data: copies } = useLoad(() => town.copies(), [wallet, notice]);
   useEffect(() => {
@@ -85,7 +81,7 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   };
   const save = run(async () => {
     if (lookChanged) await town.setLook(next);
-    if (nameChanged && name !== null) await town.rename(name.trim());
+    if (nameChanged) await town.rename(name.trim());
     await refreshMe();
     undo();
   });
@@ -97,13 +93,13 @@ export function Bag({ tab: wanted }: { tab?: BagTab }) {
   const owned = (slot: Item["slot"]) => held.filter((h) => h.item.slot === slot).map((h) => h.item);
 
   return (
-    <Modal title="🎒 Bag" wide="xl" aside={wallet && <Earned wallet={wallet} />}>
+    <Modal title="🎒 Bag" wide="xl" aside={<Earned wallet={wallet} />}>
       <div className="wardrobe">
         <div className="wardrobe-me">
           <Preview look={next} />
           <label className="field">
             Name
-            <input value={name ?? me.name} onChange={(e) => setName(e.target.value)} maxLength={32} />
+            <input value={name ?? me.name} onChange={(e) => setName(e.target.value)} maxLength={NAME_MAX} />
           </label>
         </div>
         <div className="wardrobe-side">
@@ -352,27 +348,23 @@ function Pet(props: {
         <>
           {petLooks(look.pet) > 1 && (
             <Row label="Look" wearing={variantName(look.pet, look.petVariant)}>
-              {Array.from({ length: petLooks(look.pet) }, (_, v) => {
-                const soon = v > 0 && variantArt(look.pet, v) === null;
-                const label = `${variantName(look.pet, v)}${soon ? " (coming soon)" : ""}`;
-                return (
-                  <Choice
-                    key={PET_VARIANTS[look.pet]?.[v - 1] ?? "original"}
-                    on={look.petVariant === v}
-                    label={label}
-                    onClick={() => tryOn({ ...look, petVariant: v })}
-                  >
-                    <ItemIcon spec={{ kind: "pet", pet: look.pet, variant: v }} size={52} className="avatar">
-                      <Pixels
-                        sprite={petFrame(look.pet, false, false, v, null)}
-                        width={PET_W * 2}
-                        height={PET_H * 2}
-                        className="avatar"
-                      />
-                    </ItemIcon>
-                  </Choice>
-                );
-              })}
+              {Array.from({ length: petLooks(look.pet) }, (_, v) => (
+                <Choice
+                  key={PET_VARIANTS[look.pet]?.[v - 1] ?? "original"}
+                  on={look.petVariant === v}
+                  label={variantName(look.pet, v)}
+                  onClick={() => tryOn({ ...look, petVariant: v })}
+                >
+                  <ItemIcon spec={{ kind: "pet", pet: look.pet, variant: v }} size={52} className="avatar">
+                    <Pixels
+                      sprite={petFrame(look.pet, false, false, v, null)}
+                      width={PET_W * 2}
+                      height={PET_H * 2}
+                      className="avatar"
+                    />
+                  </ItemIcon>
+                </Choice>
+              ))}
             </Row>
           )}
           <Row label="Gear" wearing={worn(owned("petwear"), look)}>
@@ -451,7 +443,7 @@ function Things(props: {
             {merchName(item)}
             <Numbers copies={copies} item={item.id} />
             {item.loot && (
-              <span className={`small rarity-text-${item.loot.rarity}`}> · {lootLine(item)}</span>
+              <span className={`small rarity-text rarity-${item.loot.rarity}`}> · {lootLine(item)}</span>
             )}
             <ItemTag item={item} />
           </strong>
@@ -565,26 +557,22 @@ function Items(props: { items: Item[]; look: Look; tryOn: (l: Look) => void; tog
   });
 }
 
-/** Where to find one for a slot you hold none of. */
-function More({ slot }: { slot: Item["slot"] }) {
+/** Where to find one for a slot you hold none of; with an `icon`, one of the hints under the bag. */
+function More({ slot, icon }: { slot: Item["slot"]; icon?: string }) {
   const shop = shopForSlot(slot);
   const noun = SLOT_NOUN[slot] ?? slot;
   return shop ? (
     <TakeMeThere
       shop={shop}
-      className="link small"
+      className={icon ? "" : "link small"}
       title={buyHint(slot, noun) ?? undefined}
-      label={`Find ${noun} ›`}
+      label={icon ? `${icon} ${noun.charAt(0).toUpperCase()}${noun.slice(1)}` : `Find ${noun} ›`}
     />
   ) : null;
 }
 
-/** A look's name: "Original", the art's name, or (while the art is missing) its id. */
-function variantName(pet: number, variant: number): string {
-  if (variant === 0) return "Original";
-  const id = PET_VARIANTS[pet]?.[variant - 1] ?? "";
-  return variantArt(pet, variant)?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
-}
+/** A pet look's name: its art's, or "Original". */
+const variantName = (pet: number, variant: number): string => variantArt(pet, variant)?.name ?? "Original";
 
 /** The slots the bag hints at, when it holds nothing of them. */
 const HINT_SLOTS = ["hat", "outfit", "pet", "furniture"] as const;
@@ -602,21 +590,9 @@ function ShopHints({ missing }: { missing: readonly (typeof HINT_SLOTS)[number][
   return (
     <p className="bag-more muted small">
       Find more:
-      {missing.map((slot) => {
-        const shop = shopForSlot(slot);
-        const noun = SLOT_NOUN[slot] ?? slot;
-        return (
-          shop && (
-            <TakeMeThere
-              key={slot}
-              shop={shop}
-              className=""
-              title={buyHint(slot, noun) ?? undefined}
-              label={`${HINT_ICON[slot]} ${noun.charAt(0).toUpperCase()}${noun.slice(1)}`}
-            />
-          )
-        );
-      })}
+      {missing.map((slot) => (
+        <More key={slot} slot={slot} icon={HINT_ICON[slot]} />
+      ))}
     </p>
   );
 }
@@ -625,7 +601,7 @@ function ShopHints({ missing }: { missing: readonly (typeof HINT_SLOTS)[number][
 function Earned({ wallet }: { wallet: Wallet }) {
   return (
     <span
-      title={`Every day you earn √(tokens ÷ 1M) coins: 100M tokens is 10, 1B is 31. Finish a day 1st, 2nd or 3rd for ${PODIUM_COINS.join(", ")} more.`}
+      title={`Every day your tokens pay coins: 100M tokens is ${coinsForTokens(100e6)}, 1B is ${coinsForTokens(1e9)}. Finish a day 1st, 2nd or 3rd for ${PODIUM_COINS.join(", ")} more.`}
     >
       <strong>{coins(wallet.balance)}</strong> <span className="muted small">+{wallet.today} today</span>
     </span>

@@ -36,6 +36,8 @@ interface Tracer {
   gone: number;
   on: boolean;
 }
+/** Where a chip comes to rest: just off the ground. */
+const FLOOR = 0.01;
 interface Chip {
   at: THREE.Vector3;
   v: THREE.Vector3;
@@ -43,7 +45,6 @@ interface Chip {
   size: number;
   left: number;
   life: number;
-  floor: number;
 }
 interface Puff {
   at: THREE.Vector3;
@@ -119,7 +120,7 @@ export class Shots3D {
     for (let i = 0; i < TRACERS; i++)
       this.tracer.push({ from: zero(), dir: zero(), long: 0, gone: 0, on: false });
     for (let i = 0; i < CHIPS; i++)
-      this.chip.push({ at: zero(), v: zero(), spin: 0, size: 0, left: 0, life: 1, floor: 0 });
+      this.chip.push({ at: zero(), v: zero(), spin: 0, size: 0, left: 0, life: 1 });
     for (let i = 0; i < PUFFS; i++) this.puff.push({ at: zero(), v: zero(), left: 0, life: 1, size: 0 });
     for (let i = 0; i < MARKS; i++)
       this.markAt.push({ born: Number.NEGATIVE_INFINITY, m: new THREE.Matrix4() });
@@ -156,7 +157,6 @@ export class Shots3D {
       c.spin = Math.random() * 12;
       c.size = 0.012 + Math.random() * 0.02;
       c.life = c.left = 0.35 + Math.random() * 0.45;
-      c.floor = 0.01;
       this.chips.setColorAt(n, tone.set(kind.colors[i % kind.colors.length]!));
     }
     if (this.chips.instanceColor) this.chips.instanceColor.needsUpdate = true;
@@ -184,7 +184,6 @@ export class Shots3D {
       c.spin = Math.random() * 12;
       c.size = size * (0.5 + Math.random());
       c.life = c.left = 0.6 + Math.random() * 0.8;
-      c.floor = 0.01;
       this.chips.setColorAt(k, tone.set(colors[i % colors.length]!));
     }
     if (this.chips.instanceColor) this.chips.instanceColor.needsUpdate = true;
@@ -192,10 +191,9 @@ export class Shots3D {
 
   /** A dark spot on what was hit. Which way that faces isn't known exactly: the nearest of six ways will do in a town of boxes. */
   private mark(at: THREE.Vector3, dir: THREE.Vector3, now: number): void {
-    const x = at.x - Math.round(at.x * 1000) / 1000;
     const out = b.set(0, 0, 0);
     if (at.y < 0.012) out.set(0, 1, 0);
-    else if (Math.abs(dir.x) > Math.abs(dir.z) + x) out.set(-Math.sign(dir.x), 0, 0);
+    else if (Math.abs(dir.x) > Math.abs(dir.z)) out.set(-Math.sign(dir.x), 0, 0);
     else out.set(0, 0, -Math.sign(dir.z));
     q.setFromUnitVectors(Z, out);
     const m = this.markAt[this.nextMark++ % MARKS]!;
@@ -240,8 +238,8 @@ export class Shots3D {
       c.left -= dt;
       c.v.y -= 11 * dt;
       c.at.addScaledVector(c.v, dt);
-      if (c.at.y < c.floor) {
-        c.at.y = c.floor;
+      if (c.at.y < FLOOR) {
+        c.at.y = FLOOR;
         c.v.set(c.v.x * 0.45, -c.v.y * 0.3, c.v.z * 0.45);
       }
       const size = c.size * Math.min(1, (c.left / c.life) * 2.5);

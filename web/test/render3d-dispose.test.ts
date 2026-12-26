@@ -95,6 +95,18 @@ test("batching merges what shows and leaves what is kept, hidden or see-through"
   expect(first.material).toBe(stone);
 });
 
+test("a batch folded from the kit's shared materials is freed with its room", () => {
+  const root = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const paint = new THREE.MeshToonMaterial({ color: i % 2 ? "#888888" : "#aa4444" });
+    paint.userData.shared = true;
+    root.add(box(i, 0, paint));
+  }
+  batchStatic(root, () => false);
+  expect(root.children.length).toBe(1);
+  expect(disposeObject(root).materials).toBe(1);
+});
+
 test("room disposal retires nested batches, pending probes, frozen actors and night subscriptions", async () => {
   const { bakePending, batchWithoutWarmup, frozenCount, freezeLayer, syncBaked, trackAdditions } =
     await import("../src/render3d/perf/bake.ts");
@@ -116,7 +128,7 @@ test("room disposal retires nested batches, pending probes, frozen actors and ni
   scene.add(root);
   batchWithoutWarmup(root);
   batchWithoutWarmup(rigid);
-  const layers = syncBaked(scene, "smooth");
+  const layers = syncBaked(scene);
   expect(layers.length).toBe(2);
   const before = frozenCount();
   const frozen = freezeLayer(actor)!;
@@ -127,7 +139,7 @@ test("room disposal retires nested batches, pending probes, frozen actors and ni
   pending.userData.bake = true;
   pending.add(box(0, 0, stone), box(1, 0, stone));
   scene.add(pending);
-  syncBaked(scene, "smooth");
+  syncBaked(scene);
   expect(bakePending(scene)).toBe(true);
   disposeObject(scene);
   expect(bakePending(scene)).toBe(false);

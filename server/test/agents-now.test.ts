@@ -105,19 +105,32 @@ describe("agentsNow", () => {
     const other = await signUp("agentnot");
     const code = await as(me.token).player(me.userId).mintLoginCode();
     const session = await client.player.get([String(me.userId)]).redeemLoginCode(code);
-    await expect(client.player.get([String(me.userId)]).agentsNow(report(1))).rejects.toThrow();
-    await expect(as(other.token).player(me.userId).agentsNow(report(1))).rejects.toThrow();
-    await expect(as(session).player(me.userId).agentsNow(report(1))).rejects.toThrow();
+    await expect(client.player.get([String(me.userId)]).agentsNow(report(1))).rejects.toMatchObject({
+      code: "unauthorized",
+    });
+    await expect(as(other.token).player(me.userId).agentsNow(report(1))).rejects.toMatchObject({
+      code: "unauthorized",
+    });
+    await expect(as(session).player(me.userId).agentsNow(report(1))).rejects.toMatchObject({
+      code: "unauthorized",
+    });
     // Nor past the player, straight to the world.
-    await expect(as(me.token).world.agentsNow(me.userId, 1, report(1))).rejects.toThrow();
-    await expect(client.world.getOrCreate(["main"]).agentsNow(me.userId, 1, report(1))).rejects.toThrow();
+    await expect(as(me.token).world.agentsNow(me.userId, 1, report(1))).rejects.toMatchObject({
+      code: "forbidden",
+    });
+    await expect(client.world.getOrCreate(["main"]).agentsNow(me.userId, 1, report(1))).rejects.toMatchObject(
+      { code: "forbidden" },
+    );
   });
 
   test("a computer that keeps on saying it is slowed down", async () => {
     const me = await signUp("agentchatty");
     const app = as(me.token).player(me.userId);
     const results = await Promise.allSettled(Array.from({ length: 40 }, () => app.agentsNow(report(1))));
-    expect(results.filter((r) => r.status === "rejected")).not.toHaveLength(0);
+    const refused = results.filter((r) => r.status === "rejected");
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.length).toBeLessThan(results.length);
+    for (const r of refused) expect(r.reason).toMatchObject({ code: "rate_limited" });
     // Its own count only: another computer of mine is still heard.
     await (await linked(me)).agentsNow(report(1));
   });

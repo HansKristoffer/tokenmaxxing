@@ -1,30 +1,12 @@
 import { expect, test } from "bun:test";
 import { readMoves } from "@tokenmaxxing/core/world.ts";
-import type { TxSql } from "../src/actors/shared.ts";
 import { world } from "../src/actors/world.ts";
 import { eventually } from "./eventually.ts";
-import { wakingTown } from "./fake-actor.ts";
+import { EMPTY, wakingTown, worldVars } from "./fake-actor.ts";
 
-/** A database with nothing in it, and `town` with nobody: what a fake world wakes on. */
-const db: TxSql = {
-  execute: async () => [],
-  transaction: (fn) => fn(db),
-};
-const client = () => wakingTown();
-const createVars = (
-  world.config as unknown as { createVars: (c: object) => Promise<Record<string, unknown>> }
-).createVars;
-
-/**
- * What a tick costs must not grow with the room faster than the room does. `c.vars`, `c.conns` and
- * `conn.id` are each a call into RivetKit's native side (`c.conns` builds a handle for every connection),
- * and an event is encoded for each connection it is sent to: asked per connection and sent as an object,
- * a full town is most of a tick. This wakes the world over a full room, in this process, and counts what
- * its loop asks for in a tick.
- */
-test("a tick asks RivetKit a fixed number of things, and writes a room's moves once for everyone", async () => {
-  const PEOPLE = 80;
-  const ids = Array.from({ length: PEOPLE }, (_, i) => i + 1);
+/** `n` people in a row in town: their ids, and the world's record of them. */
+function crowd(n: number) {
+  const ids = Array.from({ length: n }, (_, i) => i + 1);
   const players = Object.fromEntries(
     ids.map((id) => [
       id,
@@ -37,18 +19,27 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
         todayTokens: 0,
         liveAgents: 0,
         lastAgentAt: 0,
+        room: "town",
+        x: 10 + id,
+        y: 20,
+        facing: "down",
+        state: "idle",
       },
     ]),
-  ) as Record<number, Record<string, unknown>>;
-  for (const id of ids)
-    Object.assign(players[id]!, { room: "town", x: 10 + id, y: 20, facing: "down", state: "idle" });
-  const state = {
-    ...((await createVars({ db })).state as object),
-    seeded: true,
-    players,
-    companies: {},
-    statue: { nextAt: Number.POSITIVE_INFINITY },
-  };
+  );
+  return { ids, players };
+}
+
+/**
+ * What a tick costs must not grow with the room faster than the room does. `c.vars`, `c.conns` and
+ * `conn.id` are each a call into RivetKit's native side (`c.conns` builds a handle for every connection),
+ * and an event is encoded for each connection it is sent to: asked per connection and sent as an object,
+ * a full town is most of a tick. This wakes the world over a full room, in this process, and counts what
+ * its loop asks for in a tick.
+ */
+test("a tick asks RivetKit a fixed number of things, and writes a room's moves once for everyone", async () => {
+  const PEOPLE = 80;
+  const { ids, players } = crowd(PEOPLE);
 
   // Everyone has one tab.
   const heard = new Map<number, unknown[]>(ids.map((id) => [id, []]));
@@ -61,24 +52,29 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
       if (event === "moves") heard.get(id)!.push(payload);
     },
   }));
+  const tabs = conns.map((conn, i) => ({ conn, userId: ids[i]! }));
   const asked = { conns: 0, ids: 0, vars: 0 };
   const never = Number.POSITIVE_INFINITY;
   const vars = {
-    ...(await createVars({ db })),
-    state,
+    ...(await worldVars({
+      seeded: true,
+      players,
+      companies: {},
+      statue: { nextAt: Number.POSITIVE_INFINITY },
+    })),
     online: new Map(ids.map((id) => [id, 1])),
     // As `join` leaves them.
-    tabs: new Map(conns.map((conn, i) => [`conn-${ids[i]}`, { conn, userId: ids[i] }])),
+    tabs: new Map(tabs.map((tab) => [`conn-${tab.userId}`, tab])),
+    tabsByUser: new Map(tabs.map((tab) => [tab.userId, new Set([tab])])),
+    tabsByRoom: new Map([["town", new Set(tabs)]]),
     // Already told they are in town, so a step is a plain move; nothing is read from outside meanwhile.
     announced: new Map(ids.map((id) => [id, "town"])),
-    outageAt: never,
-    launchesAt: never,
-    keynotesAt: never,
-    barrelAt: never,
-    weatherAt: never,
-    pollenAt: never,
-    gridAt: never,
-    starsAt: never,
+    due: Object.fromEntries(
+      ["outage", "launches", "keynotes", "barrel", "weather", "pollen", "grid", "stars"].map((f) => [
+        f,
+        never,
+      ]),
+    ),
   } as unknown as { dirty: Set<number>; loop: Promise<void> | null };
   const controller = new AbortController();
   const ctx = {
@@ -86,14 +82,14 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
       asked.vars++;
       return vars;
     },
-    db,
+    db: EMPTY,
     conns: {
       values: () => {
         asked.conns++;
         return conns.values();
       },
     },
-    client,
+    client: wakingTown,
     broadcast: () => {},
     abortSignal: controller.signal,
   };
@@ -140,27 +136,7 @@ test("a tick asks RivetKit a fixed number of things, and writes a room's moves o
 test("many joins at once read the room's chat from SQLite once, and a line said later reaches the next snapshot", async () => {
   // A deploy: everyone reconnects together. A read of the chat for each snapshot overflowed SQLite's queue.
   const PEOPLE = 60;
-  const ids = Array.from({ length: PEOPLE }, (_, i) => i + 1);
-  const players = Object.fromEntries(
-    ids.map((id) => [
-      id,
-      {
-        id,
-        name: `p${id}`,
-        look: {},
-        level: 1,
-        companyId: null,
-        todayTokens: 0,
-        liveAgents: 0,
-        lastAgentAt: 0,
-        room: "town",
-        x: 10 + id,
-        y: 20,
-        facing: "down",
-        state: "idle",
-      },
-    ]),
-  );
+  const { ids, players } = crowd(PEOPLE);
   const said = [{ id: 7, room: "town", userId: 1, name: "p1", text: "before", at: 1 }];
   let reads = 0;
   let nextId = 8;
@@ -174,10 +150,8 @@ test("many joins at once read the room's chat from SQLite once, and a line said 
       return sql.startsWith("INSERT") ? [{ id: nextId++ }] : [];
     },
   };
-  const fresh = await createVars({ db });
   const vars = {
-    ...fresh,
-    state: { ...(fresh.state as object), seeded: true, players, companies: {} },
+    ...(await worldVars({ seeded: true, players, companies: {} })),
     callers: new Map(ids.map((id) => [`conn-${id}`, { kind: "user", userId: id, via: "app" }])),
   };
   const ctx = (id: number) => ({
@@ -187,7 +161,7 @@ test("many joins at once read the room's chat from SQLite once, and a line said 
     conn: { id: `conn-${id}`, send: () => {} },
     client: () => ({ town: { getOrCreate: () => ({ questEvent: async () => {} }) } }),
   });
-  const actions = world.config.actions as unknown as {
+  const actions = world.config.actions as {
     join: (c: object) => Promise<{ chat: { text: string }[] }>;
     say: (c: object, text: string) => Promise<void>;
   };

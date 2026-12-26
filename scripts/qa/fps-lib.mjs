@@ -2,15 +2,10 @@
 import { mkdir } from "node:fs/promises";
 import { launch, openGame, ready, signUp } from "./lib.mjs";
 
+export { check, end } from "./lib.mjs";
+
 export const OUT = ".data/qa/fps";
 export const SMALL = { width: 960, height: 520 };
-const started = Date.now();
-let wrong = 0;
-export const check = (what, is, extra = "") => {
-  if (!is) wrong++;
-  const at = ((Date.now() - started) / 1000).toFixed(1).padStart(5);
-  console.log(`${at}s ${is ? "ok  " : "FAIL"} ${what} ${extra}`);
-};
 export const run = (page, fn, arg) => page.evaluate(fn, arg);
 /** Whether `fn` comes true in the page before `timeout` is up. */
 export const until = (page, fn, arg = null, timeout = 12_000) =>
@@ -38,6 +33,7 @@ export const pretendLock = (ctx) =>
   });
 
 export async function open(tier, name, viewport) {
+  await mkdir(OUT, { recursive: true });
   const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
   const user = await signUp(name);
   const page = await openGame(browser, user, tier, { viewport, extra: pretendLock });
@@ -78,12 +74,4 @@ export async function goIn(page) {
     null,
     40_000,
   );
-}
-
-await mkdir(OUT, { recursive: true });
-
-/** How it went, and out. */
-export function end() {
-  console.log(wrong ? `${wrong} wrong` : "all well");
-  process.exit(wrong ? 1 : 0);
 }

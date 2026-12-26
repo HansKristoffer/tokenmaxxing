@@ -83,8 +83,10 @@ export function agustusanNow(): AgustusanNow | null {
   };
 }
 
-/** The year's medals, as `agustusan:2026:panjat` flags. */
-// The anniversary counts years of independence, which began in 1945; the key uses the calendar year.
+/**
+ * The year's medals, as `agustusan:2026:panjat` flags. The anniversary counts years of independence, which began in
+ * 1945; the key uses the calendar year.
+ */
 const medalKey = (l: Lomba): string => `agustusan:${anniversary(skyNow()) + 1945}:${l}`;
 const LOMBAS: Lomba[] = ["panjat", "kerupuk", "karung"];
 export const medalsWon = (): Lomba[] => LOMBAS.filter((l) => storage.getItem(medalKey(l)) === "1");
@@ -117,7 +119,7 @@ export function climberHeight(now: number): number {
   return Math.max(0, pole.h - Math.max(0, Math.floor((now - pole.at) / PANJAT_SLIDE_MS)));
 }
 
-let bites = { n: 0, at: 0, won: 0 };
+let bites = { n: 0, at: 0 };
 /** The kerupuk's bite count now, 0 when it has swung away. */
 export const kerupukBites = (now: number): number => (now - bites.at > KERUPUK_GAP_MS ? 0 : bites.n);
 
@@ -145,9 +147,9 @@ function biteKerupuk(now: number): string {
   if (!a?.stand.play)
     return "🍘 Makan kerupuk: a cracker on a string, hands behind your back. It starts on the 15th.";
   const n = kerupukBites(now) + 1;
-  bites = { n, at: now, won: 0 };
+  bites = { n, at: now };
   if (n >= KERUPUK_BITES) {
-    bites = { n: 0, at: 0, won: now };
+    bites = { n: 0, at: 0 };
     return award("kerupuk", "🍘 Crunch! The last crumb is gone before the string stops swinging.");
   }
   return `🍘 Nyam! Bite ${n} of ${KERUPUK_BITES}. Quick, it swings: bite again before it gets away.`;
@@ -164,9 +166,9 @@ function startRace(now: number): string {
   return `🏁 Siap... mulai! Run along the lane to the finish flag, hold Shift to run. Under ${(SACK_PAR_MS / 1000).toFixed(1)} seconds wins a medal.`;
 }
 
-/** Once a frame: the sack race ends when you reach the end of the lane. */
-function watchRace(now: number): void {
-  if (!race) return;
+/** Once a frame, whichever renderer draws (`updateSelf`): the sack race ends when you reach the end of the lane. */
+export function watchRace(now: number): void {
+  if (!race || !festiveInTown("agustusan")) return;
   const me = self();
   if (now - race.at > 30_000 || !me) {
     race = null;
@@ -251,13 +253,12 @@ function drawAgustusan(f: Frame): void {
   const a = agustusanNow();
   if (!a) return;
   const { g, items, now } = f;
-  watchRace(now);
   const wave = Math.floor(now / 480);
 
   // Flags: the square's first, then the streets', a few more as the 17th gets closer.
   for (let i = 0; i < a.up; i++) {
     const s = a.flags[i]!;
-    const left = leftOf(s.x, 0) + 8 - FLAG_PX.pole;
+    const left = leftOf(s.x, 0) - FLAG_PX.pole;
     const top = floorOf(s.y) - FLAG_PX.h;
     if (!inView(f, left, top, FLAG_PX.w, FLAG_PX.h, TILE)) continue;
     const sprite = flagSprite(isUmbul(i) ? 1 : 0, ((wave + i) % 2) as 0 | 1);
@@ -315,12 +316,11 @@ function drawLomba(f: Frame, a: AgustusanNow, now: number): void {
     const top = floorOf(PANJAT.y) - POLE_PX.h;
     if (inView(f, left, top, POLE_PX.w, POLE_PX.h, TILE)) {
       const h = climberHeight(now);
-      const showClimber = h > 0 || pole.won > 0;
       items.push({
         y: floorOf(PANJAT.y) - 1,
         draw: () => {
           g.drawImage(poleSprite(), left, top);
-          if (showClimber) {
+          if (h > 0) {
             const feet = POLE_CLIMB.bottom - ((POLE_CLIMB.bottom - POLE_CLIMB.top) * h) / PANJAT_TOP;
             g.drawImage(climberSprite((Math.floor(now / 200) % 2) as 0 | 1), left + 3, top + feet - 11);
           }
@@ -369,18 +369,6 @@ function drawLomba(f: Frame, a: AgustusanNow, now: number): void {
       },
     });
 }
-
-// A handle for the QA scripts: set the pole, ask what the build-up is.
-if (storage.getItem("tokenmaxxing.qa"))
-  Object.assign(window, {
-    __agustusan: {
-      setClimb: (h: number) => {
-        pole = { h, at: performance.now() + 1e9, won: 0 };
-      },
-      now: agustusanNow,
-      medals: medalsWon,
-    },
-  });
 
 export const agustusan: TownEvent = {
   draw: drawAgustusan,

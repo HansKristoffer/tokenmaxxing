@@ -4,12 +4,12 @@
  * catch (never the client), from the world clock and the weather, so a few fish only bite at certain times:
  * the 1337 bass at 13:37, the 404 at 04:04, the ghost carp after midnight, the puffer on a Friday deploy.
  */
-
+import { weightedIndex } from "./games/random.ts";
 import type { GameMap } from "./maps.ts";
 import { PLANKS, SEA } from "./old-town.ts";
 import { worldClock } from "./range.ts";
 import type { Rarity } from "./rarity.ts";
-import type { WeatherKind } from "./sky.ts";
+import { isRaining, type WeatherKind } from "./sky.ts";
 import { clockMinutes } from "./street.ts";
 import { DIRS, type Facing } from "./world.ts";
 
@@ -24,8 +24,6 @@ export interface PondTime {
 /** Fish that only bite some of the time. */
 type When = "leet" | "notfound" | "midnight" | "friday" | "rain";
 
-const RAINY: readonly WeatherKind[] = ["drizzle", "rain", "storm"];
-
 /** Whether a fish that bites only `when` is biting at `t`. */
 export function biting(when: When, t: PondTime): boolean {
   switch (when) {
@@ -38,7 +36,7 @@ export function biting(when: When, t: PondTime): boolean {
     case "friday":
       return t.weekday === 5 && t.minute >= 16 * 60;
     case "rain":
-      return RAINY.includes(t.weather);
+      return isRaining(t.weather);
   }
 }
 
@@ -52,8 +50,6 @@ export interface Fish {
   /** Length range in cm, both ends included. */
   min: number;
   max: number;
-  /** The body's colour, for the journal's swatch. */
-  color: string;
   /** One line for the journal. */
   blurb: string;
   /** Bites only then; how to find it, for the journal's hint. */
@@ -65,31 +61,30 @@ export interface Fish {
 // A catalog reads best one fish a line.
 // prettier-ignore
 export const FISH: readonly Fish[] = [
-  { id: "perch", name: "Pond perch", emoji: "🐟", rarity: "common", weight: 25, min: 12, max: 32, color: "#8db56b", blurb: "Stripes, spines and a bad attitude." },
-  { id: "carp", name: "Copper carp", emoji: "🐠", rarity: "common", weight: 19, min: 20, max: 65, color: "#db9c54", blurb: "Has been in this pond longer than the town." },
-  { id: "tench", name: "Sleepy tench", emoji: "🐟", rarity: "common", weight: 13, min: 18, max: 50, color: "#8fa098", blurb: "Bit the hook mid-yawn." },
-  { id: "pike", name: "Mossy pike", emoji: "🐟", rarity: "uncommon", weight: 7, min: 35, max: 90, color: "#6e9275", blurb: "All teeth, no manners." },
-  { id: "duck", name: "Rubber duck", emoji: "🦆", rarity: "uncommon", weight: 4, min: 6, max: 12, color: "#f3ce59", blurb: "Explain your bug to it. It always listens." },
-  { id: "golden", name: "Golden koi", emoji: "✨", rarity: "epic", weight: 0.5, min: 25, max: 55, color: "#f6cc6c", blurb: "Bring it luck and it brings you more." },
-  { id: "bug", name: "Water bug", emoji: "🪲", rarity: "common", weight: 9, min: 2, max: 5, color: "#4f6b3a", blurb: "Not a bug. A feature. With six legs." },
-  { id: "boot", name: "Legacy boot", emoji: "🥾", rarity: "common", weight: 8, min: 25, max: 31, color: "#7a5236", blurb: "Nobody knows who wrote it. Everybody's scared to throw it out." },
-  { id: "herring", name: "Red herring", emoji: "🐟", rarity: "uncommon", weight: 5, min: 15, max: 30, color: "#d9534a", blurb: "It looked like the cause. It wasn't." },
-  { id: "spaghetti", name: "Spaghetti code", emoji: "🍝", rarity: "uncommon", weight: 4, min: 10, max: 40, color: "#f0d27a", blurb: "Pull one end and the whole pond moves." },
-  { id: "offbyone", name: "Off-by-one bass", emoji: "🐟", rarity: "rare", weight: 2.5, min: 11, max: 41, color: "#5f8fb0", blurb: "Always one centimetre off from what you wrote down." },
-  { id: "eel", name: "Memory leak eel", emoji: "🐍", rarity: "rare", weight: 1.5, min: 40, max: 180, color: "#5a5f7a", blurb: "Gets longer the longer you leave it running." },
-  { id: "float", name: "Floating-point fish", emoji: "🐡", rarity: "rare", weight: 1.3, min: 30, max: 30, color: "#9ad1d4", blurb: "Exactly 0.1 m plus 0.2 m long. Give or take." },
-  { id: "kraken", name: "Tech-debt kraken", emoji: "🦑", rarity: "legendary", weight: 0.2, min: 300, max: 999, color: "#8a4fbf", blurb: "You only landed one tentacle. The rest is still down there, growing." },
+  { id: "perch", name: "Pond perch", emoji: "🐟", rarity: "common", weight: 25, min: 12, max: 32, blurb: "Stripes, spines and a bad attitude." },
+  { id: "carp", name: "Copper carp", emoji: "🐠", rarity: "common", weight: 19, min: 20, max: 65, blurb: "Has been in this pond longer than the town." },
+  { id: "tench", name: "Sleepy tench", emoji: "🐟", rarity: "common", weight: 13, min: 18, max: 50, blurb: "Bit the hook mid-yawn." },
+  { id: "pike", name: "Mossy pike", emoji: "🐟", rarity: "uncommon", weight: 7, min: 35, max: 90, blurb: "All teeth, no manners." },
+  { id: "duck", name: "Rubber duck", emoji: "🦆", rarity: "uncommon", weight: 4, min: 6, max: 12, blurb: "Explain your bug to it. It always listens." },
+  { id: "golden", name: "Golden koi", emoji: "✨", rarity: "epic", weight: 0.5, min: 25, max: 55, blurb: "Bring it luck and it brings you more." },
+  { id: "bug", name: "Water bug", emoji: "🪲", rarity: "common", weight: 9, min: 2, max: 5, blurb: "Not a bug. A feature. With six legs." },
+  { id: "boot", name: "Legacy boot", emoji: "🥾", rarity: "common", weight: 8, min: 25, max: 31, blurb: "Nobody knows who wrote it. Everybody's scared to throw it out." },
+  { id: "herring", name: "Red herring", emoji: "🐟", rarity: "uncommon", weight: 5, min: 15, max: 30, blurb: "It looked like the cause. It wasn't." },
+  { id: "spaghetti", name: "Spaghetti code", emoji: "🍝", rarity: "uncommon", weight: 4, min: 10, max: 40, blurb: "Pull one end and the whole pond moves." },
+  { id: "offbyone", name: "Off-by-one bass", emoji: "🐟", rarity: "rare", weight: 2.5, min: 11, max: 41, blurb: "Always one centimetre off from what you wrote down." },
+  { id: "eel", name: "Memory leak eel", emoji: "🐍", rarity: "rare", weight: 1.5, min: 40, max: 180, blurb: "Gets longer the longer you leave it running." },
+  { id: "float", name: "Floating-point fish", emoji: "🐡", rarity: "rare", weight: 1.3, min: 30, max: 30, blurb: "Exactly 0.1 m plus 0.2 m long. Give or take." },
+  { id: "kraken", name: "Tech-debt kraken", emoji: "🦑", rarity: "legendary", weight: 0.2, min: 300, max: 999, blurb: "You only landed one tentacle. The rest is still down there, growing." },
   // Only some of the time.
-  { id: "trout", name: "Rain trout", emoji: "🌧️", rarity: "uncommon", weight: 12, min: 20, max: 60, color: "#7fa7c9", blurb: "Bites in the rain, when nobody can see it.", when: "rain", hint: "Bites when it rains" },
-  { id: "ghost", name: "Ghost carp", emoji: "👻", rarity: "rare", weight: 8, min: 20, max: 65, color: "#dfe7ef", blurb: "See-through, and swims straight through the other fish.", when: "midnight", hint: "Bites after midnight" },
-  { id: "puffer", name: "Friday-deploy puffer", emoji: "🐡", rarity: "rare", weight: 10, min: 10, max: 35, color: "#e8b04a", blurb: "Puffs up the moment someone pushes to prod.", when: "friday", hint: "Bites on Friday after 16:00" },
-  { id: "leet", name: "1337 bass", emoji: "😎", rarity: "epic", weight: 50, min: 13, max: 37, color: "#3ddc84", blurb: "Only bites at 13:37. Wears its shades indoors.", when: "leet", hint: "Bites at one exact minute" },
-  { id: "notfound", name: "404 fish", emoji: "❓", rarity: "epic", weight: 50, min: 0, max: 0, color: "#c9ced6", blurb: "The hook came up empty. The journal counts it anyway.", when: "notfound", hint: "Bites at one exact minute, before dawn" },
+  { id: "trout", name: "Rain trout", emoji: "🌧️", rarity: "uncommon", weight: 12, min: 20, max: 60, blurb: "Bites in the rain, when nobody can see it.", when: "rain", hint: "Bites when it rains" },
+  { id: "ghost", name: "Ghost carp", emoji: "👻", rarity: "rare", weight: 8, min: 20, max: 65, blurb: "See-through, and swims straight through the other fish.", when: "midnight", hint: "Bites after midnight" },
+  { id: "puffer", name: "Friday-deploy puffer", emoji: "🐡", rarity: "rare", weight: 10, min: 10, max: 35, blurb: "Puffs up the moment someone pushes to prod.", when: "friday", hint: "Bites on Friday after 16:00" },
+  { id: "leet", name: "1337 bass", emoji: "😎", rarity: "epic", weight: 50, min: 13, max: 37, blurb: "Only bites at 13:37. Wears its shades indoors.", when: "leet", hint: "Bites at one exact minute" },
+  { id: "notfound", name: "404 fish", emoji: "❓", rarity: "epic", weight: 50, min: 0, max: 0, blurb: "The hook came up empty. The journal counts it anyway.", when: "notfound", hint: "Bites at one exact minute, before dawn" },
 ];
-export type FishId = string;
 
 export interface FishCatch {
-  fish: FishId;
+  fish: string;
   cm: number;
 }
 export interface FishingEntry extends FishCatch {
@@ -97,15 +92,6 @@ export interface FishingEntry extends FishCatch {
 }
 export const BITE_WINDOW_MS = 2400;
 export const CAST_COOLDOWN_MS = 1500;
-
-export interface FishingCast {
-  x: number;
-  y: number;
-  waterX: number;
-  waterY: number;
-  biteAt: number;
-  endsAt: number;
-}
 
 /** Someone's line in the water, as everyone in town sees it (`PlayerInfo.angling`): where, and its bite (epoch ms). */
 export interface Angling {
@@ -115,9 +101,15 @@ export interface Angling {
   endsAt: number;
 }
 
+/** The same line with where its owner stands. */
+export interface FishingCast extends Angling {
+  x: number;
+  y: number;
+}
+
 /** Someone's last catch, as everyone in town sees it (`PlayerInfo.landing`): held up for a moment from `at`. */
 export interface Landing {
-  fish: FishId;
+  fish: string;
   waterX: number;
   waterY: number;
   at: number;
@@ -142,7 +134,7 @@ export interface Luck {
 
 /** The pond's records: the longest of each species anyone has caught, and who. */
 export interface PondRecord {
-  fish: FishId;
+  fish: string;
   cm: number;
   userId: number;
   name: string;
@@ -214,15 +206,13 @@ export const pondAt = (t: PondTime): Fish[] => FISH.filter((f) => !f.when || bit
 /** One catch from what's biting at `t`, by weight, with a length in its range. */
 export function rollCatch(t: PondTime, random = Math.random): FishCatch {
   const pool = pondAt(t);
-
-  // Walk the pool by weight until the roll is used up. Rounding can leave a sliver past the last fish.
-  let roll = random() * pool.reduce((n, f) => n + f.weight, 0);
   const caught =
-    pool.find((f) => {
-      roll -= f.weight;
-      return roll < 0;
-    }) ?? pool[pool.length - 1]!;
-
+    pool[
+      weightedIndex(
+        pool.map((f) => f.weight),
+        random,
+      )
+    ]!;
   const cm = caught.min + Math.floor(random() * (caught.max - caught.min + 1));
   return { fish: caught.id, cm };
 }
@@ -312,7 +302,7 @@ export const isSpecimen = (e: FishCatch): boolean => {
 };
 
 /** Whether a species keeps a pond record: only those that come in more than one size. */
-export const hasRecord = (id: FishId): boolean => {
+export const hasRecord = (id: string): boolean => {
   const f = fishById(id);
   return !!f && f.max > f.min;
 };

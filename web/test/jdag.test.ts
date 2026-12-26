@@ -3,11 +3,9 @@ import { TRUCK } from "@tokenmaxxing/core/jdag.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
-import { layerAt } from "./support.ts";
+import { layerAt, record2D } from "./support.ts";
 
 installHeadlessGlobals();
-// Some of the 3D modules reach the network client, which reads the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost" });
 
 const { drawTruck, TRUCK_SIGN } = await import("../src/game/jdag.ts");
 const { world } = await import("../src/game/world.ts");
@@ -26,27 +24,12 @@ afterEach(() => setSystemTime());
 
 /** Where the 2D town draws the truck (its back tile, its row) and whether it signs it. */
 function drawn2D(): { at: [number, number] | null; signed: boolean } {
-  const items: { y: number; draw: () => void }[] = [];
-  const labels: (() => void)[] = [];
-  let at: [number, number] | null = null;
-  const g = {
-    drawImage: (_s: unknown, x: number, y: number) => {
-      at = [x / TILE, (y + TRUCK_PX.h) / TILE - 1];
-    },
+  const { images, labels } = record2D(drawTruck);
+  const truck = images.at(-1);
+  return {
+    at: truck ? [truck.x / TILE, (truck.y + TRUCK_PX.h) / TILE - 1] : null,
+    signed: labels.length > 0,
   };
-  const view = { x0: -1e4, y0: -1e4, x1: 1e4, y1: 1e4 };
-  drawTruck({
-    g,
-    items,
-    labels,
-    now: 0,
-    dpr: 1,
-    scale: 1,
-    view,
-    toScreen: (x: number, y: number) => [x, y],
-  } as never);
-  for (const i of items) i.draw();
-  return { at, signed: labels.length > 0 };
 }
 
 test("the 2D and the 3D truck are in the same place, signed only once parked, and gone in June", () => {

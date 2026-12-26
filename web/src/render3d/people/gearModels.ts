@@ -19,6 +19,12 @@ export interface HatModel {
   lift?: number;
 }
 
+/**
+ * What moves worn gear, with the clock in seconds. `walked` is how many of those seconds they spent walking: what goes
+ * faster on the move adds it to `t`, since a factor on `t` that changes would throw the part somewhere else.
+ */
+export type Tick = (t: number, walking: boolean, walked: number) => void;
+
 export interface GearTable {
   [id: `hat.${number}`]: Build | HatModel;
   [id: `glasses.${number}`]: Build;

@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { PET_VARIANTS } from "@tokenmaxxing/core/pets.ts";
+import { petCrown } from "../src/art/aura.ts";
+import { petTop } from "../src/art/pets.ts";
 import {
   PETWEAR,
   petwearRank,
@@ -55,4 +58,17 @@ test("a hat raises the over-the-head wears and not the collar", () => {
   expect(hatted[2]).toBe(flat[2] - 3);
   expect(prestigePetwear(2, 2, false, false, 0, 3)![2]).toBe(prestigePetwear(2, 2, false, false, 0)![2]);
   expect(prestigePetwear(2, 2, false, false, 0)![2]).toBe(6);
+});
+
+test("the crown and the accessory sit on the head of the look the pet wears", () => {
+  const look = (pet: number, id: string) => PET_VARIANTS[pet]!.indexOf(id) + 1;
+  const dachshund = look(3, "dachshund");
+  expect(petCrown(3, false, false, dachshund)![2]).toBe(petCrown(3, false, false)![2] + 2);
+  const [, , plain] = prestigePetwear(1, 3, false, false)!;
+  expect(prestigePetwear(1, 3, false, false, 0, 0, dachshund)![2]).toBe(plain + 2);
+  // A wing or a tail as high as the head is not the head.
+  expect(petTop(4, false)).toEqual({ x: 9.5, y: 1 });
+  expect(petTop(4, false, look(4, "baby"))).toEqual({ x: 6, y: 1 });
+  expect(petTop(2, false, look(2, "sphynx"))).toEqual({ x: 7.5, y: 1 });
+  expect(petTop(5, false, look(5, "red"))).toEqual({ x: 7.5, y: 1 });
 });

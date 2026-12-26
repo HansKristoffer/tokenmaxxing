@@ -1,13 +1,10 @@
 /**
  * The cases and their keys in 3D (voxel/low-poly, built with the furniture kit like `night3d.ts`): the Night Market's
- * lacquered crate and coin, and the Nusantara's teak sea chest and brass anchor key. The Ragnarok Eve, Julemarked and Ship It
+ * lacquered crate and coin, and the Nusantara's teak sea chest and brass anchor key. The other
  * cases live in their own modules and are picked here by case id.
  *
- *   (each takes an optional case id last: "night-market" by default, or "nusantara" / "ragnarok-eve" / "julemarked" for those cases' own chest and key)
- *   buildCaseBox(false)  // Model: the case, lid down, bottom centre at the origin, front along +z (~0.9 x 0.8 x 0.6)
- *   buildCaseBox(true)   // the same case, lid up, warm light spilling out (the Nusantara's: daylight and jasmine petals)
- *   buildCaseKey()       // Model: the market token on its tassel, hanging with its lowest point at y = 0
- *   buildCaseBox(open, "nusantara") / buildCaseKey("nusantara")   // the same, for the other case (`CaseDef.id`)
+ * `buildCaseBox` (lid down, or up with what is inside spilling out) stands with its bottom centre at the origin, front
+ * along +z (about 0.9 x 0.8 x 0.6); `buildCaseKey` hangs with its lowest point at y = 0. Both take a `CaseDef.id`.
  *
  * Each model animates itself: the lantern glow pulses (the case), the token spins slowly (the key), the tag
  * swings (the Nusantara's sail and sun pulse, the petals drift, the key turns on its ribbon). The animation is
@@ -19,7 +16,8 @@ import { C } from "../art/palette.ts";
 import { buildJulemarkedBox, buildJulemarkedKey } from "./case-box3d-julemarked.ts";
 import { buildNorseBox, buildNorseKey } from "./case-box3d-norse.ts";
 import { buildShipItBox, buildShipItKey } from "./case-box3d-ship-it.ts";
-import { canvasTexture, glow, Model, painted, ticks, tint, toon } from "./kit/kit.ts";
+import { cutout } from "./furniture/nusantara3d.ts";
+import { canvasTexture, glow, Model, painted, type Tick, ticks, tintInto } from "./kit/kit.ts";
 
 /** The case whose art is drawn when none is asked for (`CaseDef.id` in core/src/cases.ts). */
 const DEFAULT_CASE_ID = "night-market";
@@ -42,13 +40,6 @@ const W = 0.9;
 const D = 0.6;
 const BODY_H = 0.46;
 const LID_H = 0.2;
-
-type Animator = (t: number) => void;
-
-/** Runs `fn` on every tick of the world's loop. The model is the caller's handle and is not needed for that. */
-const register = (_model: Model, fn: Animator): void => {
-  ticks.push(fn);
-};
 
 /** A flat disc lying along z on `parent`: `h` thick, from `z`. */
 function disc(parent: Model, r: number, h: number, z: number, color: string): void {
@@ -109,7 +100,7 @@ function nightMarketBox(open: boolean): Model {
   lid.box([0.1, 0.1, 0.02], GOLD, [0, 0.03, D / 2 + 0.04], 0.008);
   lid.ball(0.022, RED, [0, 0.07, D / 2 + 0.056], [1, 1, 0.5], 8);
 
-  const pulse: Animator[] = [];
+  const pulse: Tick[] = [];
   if (open) {
     hinge.rotation.x = -1.95;
     // The mouth full of light, a beam rising out of it and motes drifting up.
@@ -141,13 +132,13 @@ function nightMarketBox(open: boolean): Model {
       });
     });
   }
-  const animate: Animator = (t) => {
+  const animate: Tick = (t) => {
     const g = 0.5 + 0.5 * Math.sin(t * 2.6);
-    lit.color.set(tint("#ffcf5c", -0.08 + 0.2 * g));
+    tintInto(lit.color, "#ffcf5c", -0.08 + 0.2 * g);
     tag.rotation.z = 0.14 * Math.sin(t * 1.7);
     for (const fn of pulse) fn(t);
   };
-  register(m, animate);
+  ticks.push(animate);
 
   // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
   animate(0);
@@ -188,7 +179,7 @@ function nightMarketKey(): Model {
   t.cyl(0.07, 0.02, RED_DARK, [0, -0.05, 0], 0.07, 10);
   t.cyl(0.078, 0.02, RED_DARK, [0, -0.15, 0], 0.078, 10);
   t.box([0.016, 0.14, 0.016], "#f06a4a", [0.035, -0.14, 0.05], 0.004);
-  register(m, (time) => {
+  ticks.push((time) => {
     spin.rotation.y = time * 0.9;
     spin.position.y = CENTRE + 0.012 * Math.sin(time * 1.6);
     t.rotation.z = 0.05 * Math.sin(time * 1.6 + 1);
@@ -247,26 +238,6 @@ function batikTexture(w: number, h: number, cols = 3): THREE.CanvasTexture {
   );
 }
 
-/** A flat triangle or quad in the x-y plane, `depth` thick, centred on z = 0. */
-function sailShape(
-  m: Model,
-  pts: [number, number][],
-  depth: number,
-  color: string,
-  at: [number, number, number],
-): void {
-  const shape = new THREE.Shape();
-  pts.forEach(([x, y], i) => {
-    if (i === 0) shape.moveTo(x, y);
-    else shape.lineTo(x, y);
-  });
-  shape.closePath();
-  const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }), toon(color));
-  mesh.position.set(...at);
-  mesh.castShadow = true;
-  m.add(mesh);
-}
-
 /** A rope handle: two posts and a bar, in turquoise rope that alternates light and dark twists, on the end `side` of a chest. */
 function ropeHandle(m: Model, side: -1 | 1, y: number, x: number): void {
   const u = (c: number) => (c % 2 ? TURQUOISE : TURQUOISE_DARK);
@@ -319,7 +290,7 @@ function nusantaraBox(open: boolean): Model {
   m.box([0.34, 0.3, 0.014], TEAK_DARK, [0, 0.08, frontZ], 0.01);
   m.box([0.3, 0.26, 0.016], "#e8d6a8", [0, 0.1, frontZ + 0.002], 0.008);
   m.box([0.01, 0.23, 0.02], TEAK_DARK, [-0.01, 0.12, frontZ + 0.01], 0.002);
-  sailShape(
+  cutout(
     m,
     [
       [0, 0],
@@ -329,8 +300,8 @@ function nusantaraBox(open: boolean): Model {
     0.012,
     "#ffffff",
     [0.0, 0.14, frontZ + 0.012],
-  );
-  sailShape(
+  ).receiveShadow = false;
+  cutout(
     m,
     [
       [0, 0],
@@ -340,7 +311,7 @@ function nusantaraBox(open: boolean): Model {
     0.012,
     "#fbf0d4",
     [-0.02, 0.14, frontZ + 0.012],
-  );
+  ).receiveShadow = false;
   m.box([0.24, 0.04, 0.02], TURQUOISE, [0, 0.1, frontZ + 0.012], 0.01);
   m.box([0.26, 0.012, 0.02], TEAK_DARK, [0, 0.095, frontZ + 0.012], 0.002);
   const sail = m.part([0, 0.1, frontZ + 0.02]);
@@ -372,7 +343,7 @@ function nusantaraBox(open: boolean): Model {
   lid.ball(0.018, BRASS_DARK, [0, 0.03, D / 2 + 0.066], [1, 1, 0.5], 8);
   m.box([0.07, 0.07, 0.016], BRASS, [0, BODY_H - 0.1, D / 2 + 0.01], 0.006);
 
-  const pulse: Animator[] = [];
+  const pulse: Tick[] = [];
   if (open) {
     hinge.rotation.x = -1.95;
     // The mouth full of daylight, a pale column rising out of it, rays fanning and jasmine petals lifting up.
@@ -428,13 +399,13 @@ function nusantaraBox(open: boolean): Model {
       });
     });
   }
-  const animate: Animator = (t) => {
+  const animate: Tick = (t) => {
     const g = 0.5 + 0.5 * Math.sin(t * 2.4);
-    sun.color.set(tint("#fff0b8", -0.04 + 0.1 * g));
+    tintInto(sun.color, "#fff0b8", -0.04 + 0.1 * g);
     sail.rotation.z = 0.05 * Math.sin(t * 1.6);
     for (const fn of pulse) fn(t);
   };
-  register(m, animate);
+  ticks.push(animate);
 
   // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
   animate(0);
@@ -494,7 +465,7 @@ function nusantaraKey(): Model {
     return { t, s };
   });
   // The key hangs with its lowest point (the foot of the shaft) at y = 0.
-  register(m, (time) => {
+  ticks.push((time) => {
     spin.rotation.y = time * 0.9;
     spin.position.y = 0.012 * Math.sin(time * 1.6);
     for (const { t, s } of tails) t.rotation.z = s * (0.22 + 0.07 * Math.sin(time * 2 + s));
@@ -502,33 +473,33 @@ function nusantaraKey(): Model {
   return m;
 }
 
-/** The case's chest (closed or open), for the case `id` (`CaseDef.id`); the Night Market's unless it is "nusantara", "ragnarok-eve" or "julemarked". */
+/** The chest (closed or open) of the case `id` (`CaseDef.id`): the Night Market's when left out. */
 export function buildCaseBox(open: boolean, id: string = DEFAULT_CASE_ID): Model {
   switch (id) {
     case "nusantara":
       return nusantaraBox(open);
     case "ragnarok-eve":
-      return buildNorseBox(open, register);
+      return buildNorseBox(open);
     case "julemarked":
-      return buildJulemarkedBox(open, register);
+      return buildJulemarkedBox(open);
     case "ship-it":
-      return buildShipItBox(open, register);
+      return buildShipItBox(open);
     default:
       return nightMarketBox(open);
   }
 }
 
-/** The case's key, for the case `id`: the Night Market's market token on its tassel, the Nusantara's anchor key, or the Ragnarok Eve's. */
+/** The key of the case `id` (`CaseDef.id`): the Night Market's when left out. */
 export function buildCaseKey(id: string = DEFAULT_CASE_ID): Model {
   switch (id) {
     case "nusantara":
       return nusantaraKey();
     case "ragnarok-eve":
-      return buildNorseKey(register);
+      return buildNorseKey();
     case "julemarked":
-      return buildJulemarkedKey(register);
+      return buildJulemarkedKey();
     case "ship-it":
-      return buildShipItKey(register);
+      return buildShipItKey();
     default:
       return nightMarketKey();
   }

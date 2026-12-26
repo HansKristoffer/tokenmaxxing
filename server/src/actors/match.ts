@@ -24,6 +24,7 @@ import {
   callerOf,
   fromInside,
   internal,
+  limit,
   main,
   requireInternal,
   requireUser,
@@ -53,7 +54,7 @@ interface MatchState extends MatchInput {
   forfeited: number[];
   /** `arcade` has settled it (retried until it has). */
   reported?: boolean;
-  /** The match's own chat, newest last (missing on matches from before it had one). */
+  /** The match's own chat, newest last (missing on matches started before `onCreate` set it: the fallbacks can go a deploy later). */
   chat?: MatchChatLine[];
 }
 
@@ -89,6 +90,7 @@ export const match = actor({
       seen: Object.fromEntries(input.players.map((p) => [p.userId, now])),
       bets: {},
       forfeited: [],
+      chat: [],
     };
     await Kept.create(c.db, first);
   },
@@ -117,6 +119,10 @@ export const match = actor({
   },
   onWake: (c) => {
     const signal = c.abortSignal;
+    // Nobody could be here while the server was down: everyone gets the whole of `AWAY_MS` to come back.
+    const { state } = c.vars;
+    if (defOf(state).holdPlayers !== false)
+      state.seen = Object.fromEntries(state.players.map((p) => [p.userId, Date.now()]));
     c.vars.loop = background(`match ${c.vars.state.id}`, async () => {
       while (!signal.aborted && !c.vars.state.reported) {
         const on = await turn(c, signal);
@@ -167,8 +173,7 @@ export const match = actor({
       const userId = requireUser(callerOf(c));
       const text = parseChatText(rawText);
       if (!text) return;
-      if (!c.vars.chat.take(String(userId), Date.now()))
-        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      limit(c.vars.chat, userId, "Slow down a little.");
 
       // A player's name is on the match; anyone else watching is named by `town`.
       const name =
@@ -178,7 +183,7 @@ export const match = actor({
 
       const chat = c.vars.state.chat ?? [];
       const lineId = (chat.at(-1)?.id ?? 0) + 1;
-      const line: MatchChatLine = { id: lineId, userId, name, text, at: Date.now() };
+      const line: MatchChatLine = { id: lineId, userId, name, text };
       c.vars.state.chat = [...chat, line].slice(-CHAT_HISTORY);
 
       for (const [connId, caller] of c.vars.callers) {
@@ -194,8 +199,8 @@ export const match = actor({
     },
 
     /**
-     * After a player syncs (usage games): pulls their tokens in the window. Returns their standing, whose
-     * `until` says how long the app keeps syncing fast.
+     * After a player syncs (usage games): pulls their tokens in the window. Returns their standing; the
+     * app reads its own through `standing`.
      */
     usage: async (c, userId: number): Promise<Battle | null> => {
       requireInternal(callerOf(c));
@@ -267,7 +272,7 @@ async function turn(c: MatchCtx, signal: AbortSignal): Promise<boolean> {
     if (signal.aborted) return false;
     return c.vars.state.reported || (await waitForTick(signal, REPORT_RETRY_MS));
   }
-  if (!(await waitForTick(signal, def.tickMs ?? 1000))) return false;
+  if (!(await waitForTick(signal, def.tickMs))) return false;
   const now = Date.now();
   const current = plain(c.vars.state);
   let next = current.state;
@@ -405,7 +410,10 @@ async function apply(c: MatchCtx, next: unknown, before: unknown): Promise<void>
   await reportStatus(c, s);
 
   // `arcade` calls off a held game that stops moving on.
-  if (def.holdPlayers !== false) await arcade.moved(c.vars.state.id).catch(() => {});
+  if (def.holdPlayers !== false)
+    await arcade
+      .moved(c.vars.state.id)
+      .catch((err) => console.warn(`[match] ${c.vars.state.id} moved: ${String(err)}`));
   const out = def.outcome(next);
   if (out) await finish(c, out);
 }
@@ -440,8 +448,7 @@ async function report(c: MatchCtx): Promise<void> {
   const { outcome } = c.vars.state;
   if (!outcome || c.vars.state.reported) return;
   try {
-    const s = plain(c.vars.state);
-    await main(c.client()).arcade.finished(s.id, outcome);
+    await main(c.client()).arcade.finished(c.vars.state.id, outcome);
     c.vars.state.reported = true;
   } catch (err) {
     console.warn(`[match ${c.vars.state.id}] reporting the outcome: ${String(err)}`);

@@ -4,7 +4,7 @@ import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { outsideDoor, route } from "@tokenmaxxing/core/world.ts";
 import { eventually } from "./eventually.ts";
 import { signUp } from "./rivet.ts";
-import { connect, step, walk } from "./world-client.ts";
+import { connect, step, toTown, walk } from "./world-client.ts";
 
 test("pond casts require the bank; early reels, movement and duplicate claims do not award fish", async () => {
   const a = await signUp("angler");
@@ -12,8 +12,7 @@ test("pond casts require the bank; early reels, movement and duplicate claims do
   try {
     expect((await v.conn.fishingCast("right")).ok).toBe(false);
     await expect(a.town.recordFish(a.userId, { fish: "golden", cm: 40 })).rejects.toThrow();
-    const me = v.snap.players.find((p) => p.id === a.userId)!;
-    await walk(v.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
+    await toTown(v);
     const door = outsideDoor("inn");
     await walk(v.conn, route(MAPS.town, [door.x, door.y], [2, 1])!);
     expect((await v.conn.fishingCast("left")).ok).toBe(false);
@@ -54,12 +53,11 @@ test("everyone in town sees an angler's line, their catch held up, and the rod p
   const w = await connect(b.token);
   try {
     // Both out to the bank: the angler at the water, the watcher a step behind.
-    for (const [p, id, x] of [
-      [v, a.userId, 2],
-      [w, b.userId, 1],
+    for (const [p, x] of [
+      [v, 2],
+      [w, 1],
     ] as const) {
-      const me = p.snap.players.find((q) => q.id === id)!;
-      await walk(p.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
+      await toTown(p);
       const door = outsideDoor("inn");
       await walk(p.conn, route(MAPS.town, [door.x, door.y], [x, 1])!);
     }

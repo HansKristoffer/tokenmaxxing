@@ -7,8 +7,10 @@
 
 import { pokerChairs, pokerTable, rouletteSpots } from "@tokenmaxxing/core/basement.ts";
 import { MAPS } from "@tokenmaxxing/core/maps.ts";
+import { CABINET_GAMES } from "@tokenmaxxing/core/tavern.ts";
 import * as THREE from "three";
 import { C } from "../../art/palette.ts";
+import { cut } from "../../game/basement.ts";
 import { type Asset, assetById, light } from "../furniture/furniture.ts";
 import {
   canvasTexture,
@@ -23,7 +25,6 @@ import {
 } from "../kit/kit.ts";
 import {
   type BoardRow,
-  cut,
   lanParty,
   liveScreen,
   onLanParty,
@@ -32,7 +33,6 @@ import {
   paintScreen,
   type ScreenFeed,
 } from "../kit/livescreen.ts";
-import { TABLE_ASSETS } from "../town/tables3d.ts";
 import { buildStairs } from "./exits3d.ts";
 import { type PokerModel, pokerChair, pokerTable3d } from "./poker3d.ts";
 import { Room, type Turn } from "./room.ts";
@@ -64,7 +64,6 @@ const flick = (t: number, seed: number): number =>
   0.18 * Math.sin(t * 9 + seed * 2.1) * Math.sin(t * 3.7 + seed) -
   (Math.sin(t * 1.3 + seed * 5) > 0.97 ? 0.3 : 0);
 
-export const CABINET_GAMES = ["spr", "hype", "dice", "sprint", "tokenmaxxing"] as const;
 type CabinetGame = (typeof CABINET_GAMES)[number];
 /** Each game's marquee name and glow (2D: `CABINET_NAME`, `CABINET_GLOW`). */
 const CABINET: Record<CabinetGame, { label: string; hex: string; rgb: string }> = {
@@ -143,7 +142,7 @@ const cabinet = (game: CabinetGame, i: number) => (): Model => {
   }
   // The screen: a lit canvas of attract mode.
   const canvas = canvasTexture(28, 22, (g) => attract(g, game, hex, 0));
-  const screenCtx = (canvas.image as HTMLCanvasElement).getContext("2d")!;
+  const screenCtx = canvas.image.getContext("2d")!;
   const screenMat = glow("#fff", canvas);
   model.box([0.6, 0.5, 0.05], INK, [0, 1.1, 0.09], 0.01).rotation.x = -0.18;
   model.plane(0.52, 0.41, screenMat, [0, 1.37, 0.123]).rotation.x = -0.18;
@@ -205,18 +204,12 @@ const bigScreen = (): BigScreen => {
   const z = -0.4;
   model.box([5.9, 2.4, 0.14], C.metal, [0, 0.62, z], 0.04);
   model.box([5.9, 0.03, 0.15], C.metalLight, [0, 3.0, z], 0.01);
-  const screen = liveScreen<ScreenFeed>(
-    5.52,
-    2.0,
-    { matches: [] },
-    (g, w, h, feed, t) => paintScreen(g, w, h, feed, t),
-    {
-      px: 64,
-      frame: INK,
-      lift: 0.78,
-      fps: 3,
-    },
-  );
+  const screen = liveScreen<ScreenFeed>(5.52, 2.0, { matches: [] }, paintScreen, {
+    px: 64,
+    frame: INK,
+    lift: 0.78,
+    fps: 3,
+  });
   screen.position.set(0, 0, z + 0.04);
   model.add(screen);
   // A shelf of cables and the mounting bar under it; the standby LED.
@@ -233,7 +226,6 @@ const bigScreen = (): BigScreen => {
     wash.intensity = 1.6 * flick(t / 3, 7);
   });
   model.show = screen.set;
-  screen.set({ matches: [] });
   return model;
 };
 
@@ -338,7 +330,7 @@ function crown(): Model {
 const tournamentBoard = (): TournamentBoard => {
   const model = new Model() as TournamentBoard;
   const z = -0.4;
-  const slate = liveScreen<TournamentBoardView>(1.4, 0.95, {}, (g, w, h, v) => paintBoard(g, w, h, v), {
+  const slate = liveScreen<TournamentBoardView>(1.4, 0.95, {}, paintBoard, {
     px: 80,
     frame: C.woodDark,
     lift: 1.25,
@@ -379,7 +371,6 @@ const tournamentBoard = (): TournamentBoard => {
     plate.visible = crownModel.visible;
     if (view.champion) plate.set(view.champion);
   };
-  slate.set({});
   return model;
 };
 
@@ -403,7 +394,7 @@ const terminal = (kind: "board" | "raid") => (): Terminal => {
     state,
     (g, w, h, s, t) =>
       kind === "board"
-        ? paintLeaderboard(g, w, h, (s.v as BoardRow[]) ?? [], t)
+        ? paintLeaderboard(g, w, h, s.v as BoardRow[], t)
         : paintRaid(g, w, h, s.v as number | null, t),
     { px: 64, frame: INK, lift: 1.2, fps: 2, smooth: false },
   );
@@ -446,7 +437,6 @@ const pcDesk = (): Model => {
     for (const mat of mats) mat.color.set(base).multiplyScalar(brightness);
   };
   paint(lanParty());
-  onLanParty((on) => paint(on));
   ticks.push((t) => paint(lanParty(), t / 4));
   roomLight(model, [0, 1.1, 0.5], PC_LIGHT[hue]!, 0.5, 2);
   return model;
@@ -532,42 +522,39 @@ const neon = (): Model => {
 const stairs = (down: boolean) => (): Model =>
   buildStairs({
     dir: down ? "down" : "up",
-    wall: "#2a2744",
     wood: C.woodDark,
     tread: "#be804e",
     plate: down ? null : undefined,
   });
 
-const tile = (
-  ch: string,
-  name: string,
-  w: number,
-  d: number,
-  build: () => Model,
-  extra: Partial<Asset> = {},
-): Asset => ({ id: `tile:${ch}`, name, price: 0, w, d, build, ...extra });
+const tile = (ch: string, w: number, d: number, build: () => Model, extra: Partial<Asset> = {}): Asset => ({
+  id: `tile:${ch}`,
+  w,
+  d,
+  build,
+  ...extra,
+});
 
 const reuse = (id: string): (() => Model) => assetById.get(id)!.build;
 
 const BASEMENT_ASSETS: readonly Asset[] = [
-  ...CABINET_GAMES.map((g, i) => tile(`C:${g}`, `${CABINET[g].label} cabinet`, 1, 1, cabinet(g, i))),
-  tile("E", "Big screen", 6, 1, bigScreen),
-  tile("M", "Wall terminal (leaderboard)", 1, 1, terminal("board")),
-  tile("M:raid", "Wall terminal (raid)", 1, 1, terminal("raid")),
-  tile("i", "Tournament board", 1, 1, tournamentBoard),
-  tile("η", "Server rack", 1, 1, rack),
-  tile("ζ", "PC pair", 2, 1, pcDesk),
-  tile("c", "Office chair", 1, 1, reuse("chair"), { seat: assetById.get("chair")!.seat! }),
-  tile("δ", "Neon sign", 2, 1, neon),
-  tile("φ", "Foosball table", 2, 1, reuse("foosball")),
-  tile("Π", "Vending machine", 1, 1, reuse("vending-machine")),
-  tile("s", "Sofa", 2, 1, reuse("sofa"), { seat: assetById.get("sofa")!.seat! }),
-  tile("♠", "Poker table", 4, 2, pokerTable3d),
-  tile("♣", "Card-room chair", 1, 1, pokerChair, { seat: { at: [0, 0.5, 0.03], turn: 0 } }),
-  tile("♦", "Roulette table", 3, 2, rouletteTable3d),
-  tile("x", "Stairs up", 1, 1, stairs(false)),
-  { id: "stairs:down", name: "Stairs down", price: 0, w: 1, d: 1, build: stairs(true) },
-  ...TABLE_ASSETS,
+  ...CABINET_GAMES.map((g, i) => tile(`C:${g}`, 1, 1, cabinet(g, i))),
+  tile("E", 6, 1, bigScreen),
+  tile("M", 1, 1, terminal("board")),
+  tile("M:raid", 1, 1, terminal("raid")),
+  tile("i", 1, 1, tournamentBoard),
+  tile("η", 1, 1, rack),
+  tile("ζ", 2, 1, pcDesk),
+  tile("c", 1, 1, reuse("chair"), { seat: assetById.get("chair")!.seat! }),
+  tile("δ", 2, 1, neon),
+  tile("φ", 2, 1, reuse("foosball")),
+  tile("Π", 1, 1, reuse("vending-machine")),
+  tile("s", 2, 1, reuse("sofa"), { seat: assetById.get("sofa")!.seat! }),
+  tile("♠", 4, 2, pokerTable3d),
+  tile("♣", 1, 1, pokerChair, { seat: { at: [0, 0.5, 0.03], turn: 0 } }),
+  tile("♦", 3, 2, rouletteTable3d),
+  tile("x", 1, 1, stairs(false)),
+  { id: "stairs:down", w: 1, d: 1, build: stairs(true) },
 ];
 
 /** Dim lights for the basement scene: a low constant, point lights always on (cabinets, screens, neon). */
@@ -600,7 +587,7 @@ export interface BasementScene {
 
 /** The basement laid out like the 2D map (`core/src/maps.ts`), 20×12 tiles, every prop placed. */
 export function buildBasement(): BasementScene {
-  const room = new Room(20, 12, { floor: "#3b3454", wall: "#2a2744", stripe: "#35315a", bare: true });
+  const room = new Room(20, 12, { floor: "#3b3454", wall: "#2a2744", stripe: "#35315a" });
   const at = (id: string, x: number, z: number, turn: Turn = 0) =>
     room.place(
       BASEMENT_ASSETS.find((a) => a.id === id)!,
@@ -664,6 +651,5 @@ export function buildBasement(): BasementScene {
   const screen = screenP.model as BigScreen;
   const board = boardP.model as TournamentBoard;
   const terminals: [Terminal, Terminal] = [leaderboardP.model as Terminal, raidP.model as Terminal];
-  board.show({ rounds: null });
   return { room, screen, board, terminals, poker, roulette };
 }

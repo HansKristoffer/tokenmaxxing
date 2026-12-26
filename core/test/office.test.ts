@@ -227,22 +227,11 @@ describe("offices", () => {
     }
   });
 
-  test("tier 0 is the template every office starts with, at least 20% bigger than 12 x 9", () => {
-    expect(officeMap(0).rows).toEqual([
-      "WWWWWWWWWWWWWW",
-      "W____UUUU____W",
-      "W____________W",
-      "W____________W",
-      "W____________W",
-      "W____________W",
-      "W____________W",
-      "W____________W",
-      "W____________W",
-      "W___________QW",
-      "WWWWWxWWWWWWWW",
-    ]);
+  test("tier 0 is the template every office starts with, bare floor but for the shelf and the pet bed", () => {
     expect(MAPS.office.rows).toEqual(officeMap(0).rows);
-    expect(OFFICE_SIZES[0]!.w * OFFICE_SIZES[0]!.h).toBeGreaterThanOrEqual(12 * 9 * 1.2);
+    // Furniture is saved by tile and drawn over floor only: anything new here would hide somebody's piece.
+    const inside = MAPS.office.rows.slice(1, -1).map((row) => row.slice(1, -1));
+    expect([...inside.join("")].filter((ch) => !"_UQ".includes(ch))).toEqual([]);
   });
 
   test("tiers: the biggest bought, and level 40 starts at the second", () => {

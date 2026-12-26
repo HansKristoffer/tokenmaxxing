@@ -34,7 +34,7 @@
   padding: 10px 12px;
   border: 1px solid var(--accent);
   border-radius: 10px;
-  background: rgba(255, 211, 92, 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .seats {
@@ -58,7 +58,7 @@
 .choice[aria-pressed="true"] {
   color: var(--accent);
   border-color: var(--accent);
-  background: rgba(255, 211, 92, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .card {

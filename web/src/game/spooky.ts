@@ -208,7 +208,7 @@ export function drawSpooky(f: Frame): void {
     const p = ghostAt(h, t);
     const sprite = ghostSprite(h.hue, Math.floor(now / 420 + i) % 2);
     const [x, y] = [p.x * TILE + TILE / 2, (p.y + 1) * TILE - p.lift * TILE];
-    const d = me ? Math.hypot(me.x + 0.5 - (p.x + 0.5), me.y + 0.5 - (p.y + 0.5)) : 9;
+    const d = me ? Math.hypot(me.x - p.x, me.y - p.y) : 9;
     // A ghost fades out within a tile of you, and is solid again from 2.5 tiles off.
     const shy = Math.min(1, Math.max(0, (d - 1) / 1.5));
     if (!inView(f, x - 8, y - 20, 16, 24, TILE) || shy <= 0.02) continue;

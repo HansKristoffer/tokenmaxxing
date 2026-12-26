@@ -52,15 +52,13 @@ for (const night of [false, true]) {
     setPropsNight(night);
     const layer = bakeStatic(group)!;
     try {
-      for (const mode of ["smooth", "block"] as const) {
-        layer.show(mode);
-        const visibleGlows: string[] = [];
-        layer.group.traverseVisible((mesh) => {
-          if (mesh.userData.glow) visibleGlows.push(mesh.userData.glow);
-        });
-        expect(visibleGlows.length).toBeGreaterThan(0);
-        expect(new Set(visibleGlows)).toEqual(new Set([night ? "night" : "day"]));
-      }
+      layer.show();
+      const visibleGlows: string[] = [];
+      layer.group.traverseVisible((mesh) => {
+        if (mesh.userData.glow) visibleGlows.push(mesh.userData.glow);
+      });
+      expect(visibleGlows.length).toBeGreaterThan(0);
+      expect(new Set(visibleGlows)).toEqual(new Set([night ? "night" : "day"]));
     } finally {
       layer.dispose();
       stage.dispose();
@@ -75,7 +73,7 @@ test("expensive power dims the street lamps' pools, baked or not", () => {
   setPropsNight(true);
   const layer = bakeStatic(group)!;
   try {
-    layer.show("smooth");
+    layer.show();
     const pools = new Set<THREE.Material>();
     layer.group.traverseVisible((mesh) => {
       const m = (mesh as THREE.Mesh).material as THREE.Material | undefined;

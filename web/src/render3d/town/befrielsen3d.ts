@@ -18,7 +18,7 @@ import { candlesLit } from "../../game/halloween.ts";
 import { lightsNow } from "../../game/sky.ts";
 
 import { mergeStill } from "../engine/merge3d.ts";
-import { canvasTexture, glow, Model } from "../kit/kit.ts";
+import { canvasTexture, glow, glowTexture, Model } from "../kit/kit.ts";
 import type { LiveFrame } from "../rooms/rooms.ts";
 import { henningModel } from "./henning3d.ts";
 import { type LayerCtx, Seasonal } from "./seasonal3d.ts";
@@ -35,23 +35,6 @@ const RED = "#c8102e";
 interface Sill {
   at: THREE.Vector3;
   normal: THREE.Vector3;
-}
-
-/** The soft round glow texture, white in the middle, nothing at the edge. */
-function haloTexture(): THREE.CanvasTexture {
-  return canvasTexture(
-    64,
-    64,
-    (g) => {
-      const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grad.addColorStop(0, "rgba(255,255,255,1)");
-      grad.addColorStop(0.35, "rgba(255,255,255,0.4)");
-      grad.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = grad;
-      g.fillRect(0, 0, 64, 64);
-    },
-    true,
-  );
 }
 
 /** The Dannebrog: red, with the white cross toward the hoist. */
@@ -250,11 +233,10 @@ export class Befrielsen3d extends Seasonal<Built> {
     mergeStill(still);
 
     // The ground glow at the memorial: a warm pool for dusk. It is live, so the batching leaves it alone.
-    const halo = haloTexture();
     const pool = new THREE.Mesh(
       new THREE.PlaneGeometry(5, 4),
       new THREE.MeshBasicMaterial({
-        map: halo,
+        map: glowTexture(),
         color: "#ffb45a",
         transparent: true,
         opacity: 0,
@@ -300,7 +282,7 @@ export class Befrielsen3d extends Seasonal<Built> {
       windowHalos = new THREE.Mesh(
         hg,
         new THREE.MeshBasicMaterial({
-          map: halo,
+          map: glowTexture(),
           color: "#ffc45e",
           transparent: true,
           opacity: 0,
@@ -312,10 +294,6 @@ export class Befrielsen3d extends Seasonal<Built> {
       root.add(windowHalos);
     }
 
-    root.traverse((o) => {
-      o.userData.nopick = true;
-      o.userData.noBlock = true;
-    });
     this.group.add(root);
     return { windowFlames, windowHalos, flames, pool, flags };
   }

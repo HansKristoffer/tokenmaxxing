@@ -8,52 +8,27 @@ import { canvasTexture, glass, glow, Model, ticks, tint } from "../kit/kit.ts";
 import { panel } from "../kit/panel.ts";
 import type { Pet3D, PetPose } from "../pets/pets3d.ts";
 
-/**
- * Runs `fn` every frame. `transient` ones (item previews, built on demand) drop out once their model has
- * been out of every scene for a while; the store's own pets keep going.
- */
-export function live(m: THREE.Object3D, fn: (t: number) => void, transient = false): void {
-  let seen = performance.now() / 1000;
-  const tick = (t: number) => {
-    if (!transient) return fn(t);
-    let o: THREE.Object3D = m;
-    while (o.parent) o = o.parent;
-    if (o.type === "Scene") {
-      seen = t;
-      fn(t);
-    } else if (t - seen > 15) {
-      const i = ticks.indexOf(tick);
-      if (i >= 0) ticks.splice(i, 1);
-    }
-  };
-  ticks.push(tick);
-}
-
 export type Mood = "lively" | "sleepy" | PetPose;
 
 /**
  * Gives a pet a life: it stands and wags, sits, naps, and now and then bounces. `seed` staggers it from
  * the others; a fixed pose holds still (still wagging, blinking and breathing).
  */
-export function animate(pet: Pet3D, seed: number, mood: Mood, transient = false): void {
-  live(
-    pet.root,
-    (t) => {
-      if (mood === "stand" || mood === "sit" || mood === "sleep") {
-        pet.pose = mood;
-      } else {
-        // A cycle of 40 s per pet, staggered by its seed: `a` and `b` split it into stand, sit and sleep.
-        const k = (t / 40 + seed * 0.37) % 1;
-        const [a, b] = mood === "lively" ? [0.5, 0.82] : [0.2, 0.45];
-        if (k < a) pet.pose = "stand";
-        else if (k < b) pet.pose = "sit";
-        else pet.pose = "sleep";
-      }
-      pet.moving = pet.pose === "stand" && (t * 0.5 + seed * 3) % 7 < 0.8;
-      pet.update(t);
-    },
-    transient,
-  );
+export function animate(pet: Pet3D, seed: number, mood: Mood): void {
+  ticks.push((t) => {
+    if (mood === "stand" || mood === "sit" || mood === "sleep") {
+      pet.pose = mood;
+    } else {
+      // A cycle of 40 s per pet, staggered by its seed: `a` and `b` split it into stand, sit and sleep.
+      const k = (t / 40 + seed * 0.37) % 1;
+      const [a, b] = mood === "lively" ? [0.5, 0.82] : [0.2, 0.45];
+      if (k < a) pet.pose = "stand";
+      else if (k < b) pet.pose = "sit";
+      else pet.pose = "sleep";
+    }
+    pet.moving = pet.pose === "stand" && (t * 0.5 + seed * 3) % 7 < 0.8;
+    pet.update(t);
+  });
 }
 
 export type TagKind = "price" | "variant" | "level" | "gear" | "info";
@@ -147,14 +122,7 @@ export function speckle(
 }
 
 /** A low wooden fence round a `w`×`d` pen, centred on the origin. */
-export function fence(
-  m: Model,
-  w: number,
-  d: number,
-  color: string,
-  h = 0.5,
-  gap?: { x: number; w: number },
-): void {
+export function fence(m: Model, w: number, d: number, color: string, h = 0.5): void {
   const post = tint(color, -0.15);
   const run = (x0: number, z0: number, x1: number, z1: number) => {
     const len = Math.hypot(x1 - x0, z1 - z0);
@@ -171,12 +139,7 @@ export function fence(
   run(x0, z0, x1, z0);
   run(x0, z0, x0, z1);
   run(x1, z0, x1, z1);
-  if (gap) {
-    run(x0, z1, gap.x - gap.w / 2, z1);
-    run(gap.x + gap.w / 2, z1, x1, z1);
-  } else {
-    run(x0, z1, x1, z1);
-  }
+  run(x0, z1, x1, z1);
 }
 
 /** A sign on a post: a lit board with a title and a line under it. */
@@ -323,7 +286,7 @@ export function cushion(r = 0.3): Model {
 /** Sparkles that circle a point, for the crown and the orb. */
 export function sparkles(m: Model, at: [number, number, number], r: number, n = 4, color = "#fff1a8"): void {
   const stars = Array.from({ length: n }, () => m.ball(0.018, glow(color), at, [1, 1, 1], 4));
-  live(m, (t) =>
+  ticks.push((t) =>
     stars.forEach((s, i) => {
       const a = t * 1.6 + (i * Math.PI * 2) / n;
       s.position.set(

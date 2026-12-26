@@ -248,7 +248,7 @@ describe("winter snow", () => {
     expect(isWinter(jan)).toBe(true);
     expect(isWinter(Date.UTC(2026, 11, 1, 12))).toBe(true);
     expect(isWinter(Date.UTC(2026, 2, 1, 12))).toBe(false);
-    // 23:30 UTC on 31 Jan is already 1 Feb in Copenhagen; 23:30 UTC on 28 Feb is 1 Mar.
+    // 23:30 UTC on 28 Feb is already 1 Mar in Copenhagen, and on 30 Nov it is 1 Dec.
     expect(isWinter(Date.UTC(2026, 1, 28, 23, 30))).toBe(false);
     expect(isWinter(Date.UTC(2026, 10, 30, 23, 30))).toBe(true);
   });

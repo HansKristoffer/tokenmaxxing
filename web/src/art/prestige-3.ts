@@ -1,7 +1,7 @@
 import type { Art } from "./editions.ts";
 import { C } from "./palette.ts";
 import type { Pen } from "./pixels.ts";
-import { frameAt, frontView, type TrackArt } from "./prestige-types.ts";
+import { CX, CY, FRAMES, frameAt, frontView, TAU, type TrackArt } from "./prestige-types.ts";
 import type { Back, Outfit } from "./wardrobe.ts";
 
 /**
@@ -14,7 +14,6 @@ const o = C.ink;
 
 // Event-horizon visor: a black helm with a fin of light on top and one wide lens across the brow, a bright magenta ring
 // round it with a white hot spot in the dark. From behind the lens is a crack of magenta where the helm's shell split.
-// prettier-ignore
 const HAT: Art = {
   down: [
     "......oPPo......",
@@ -125,7 +124,6 @@ const MANTLE_SIDE_B = frameAt(
   8,
 );
 
-// prettier-ignore
 const BACK: Back = {
   views: {
     down: { behind: MANTLE_DOWN, front: frameAt([".....g....g....."], 9) },
@@ -135,11 +133,6 @@ const BACK: Back = {
   walk: { up: frontView(MANTLE_UP_B), side: { behind: MANTLE_SIDE_B } },
   pal: { o, g: "#6b54a0", K: "#352649", k: "#1d1428", M: "#d946ef", P: "#ff7cf5" },
 };
-
-const CX = 14;
-const CY = 14;
-const TAU = Math.PI * 2;
-const FRAMES = 8;
 
 /** One ring pixel by how bright it is (0 to 1): a faint magenta haze up to a white-hot core. */
 function ember(k: number): string {

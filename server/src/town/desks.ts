@@ -1,7 +1,7 @@
 import { DESKS, type DeskSetup, deskIndex, deskItem, nextFleet, ownsDesk } from "@tokenmaxxing/core/desks.ts";
 import { UserError } from "rivetkit";
 import { addColumns, all, type Sql } from "../actors/shared.ts";
-import { purchase, type Wallet, type WalletCache } from "./coins.ts";
+import { boughtItems, purchase, type Wallet, type WalletCache } from "./coins.ts";
 import { type CompanyRow, companyLedgerAdd, companyWallet } from "./companies.ts";
 import { levelOf } from "./users.ts";
 
@@ -16,14 +16,7 @@ export async function migrateDesks(sql: Sql): Promise<void> {
 }
 
 /** What `userId` has bought, as `deskItem` names. */
-async function bought(sql: Sql, userId: number): Promise<Set<string>> {
-  const rows = await all<{ item: string }>(
-    sql,
-    "SELECT item FROM purchases WHERE user_id = ? AND item LIKE 'desk.%'",
-    userId,
-  );
-  return new Set(rows.map((r) => r.item));
-}
+const bought = (sql: Sql, userId: number) => boughtItems(sql, userId, "desk.");
 
 function pick(id: unknown): DeskSetup {
   const d = typeof id === "string" ? DESKS.find((x) => x.id === id) : undefined;

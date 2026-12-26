@@ -1,7 +1,7 @@
 /** Badges on the player card: worked out on read from a player's facts, never stored or claimed. */
 
 import { FISH } from "./fishing.ts";
-import { FISHING_ITEMS } from "./fishing-loot.ts";
+import { FISHING_ITEMS, TREASURE_ODDS } from "./fishing-loot.ts";
 import { plural } from "./format.ts";
 import { GAMES } from "./games/index.ts";
 import { LOOT } from "./loot.ts";
@@ -96,10 +96,7 @@ export interface Badge {
   label: string;
   /** 1-based tier reached (0: not earned, only in `badgeStates`). */
   tier: number;
-  /** How many tiers it has. */
-  tiers: number;
   frame: Frame;
-  rarity: Rarity;
   /** Where they stand now. */
   value: number;
   /** The next tier, null at the top. */
@@ -261,9 +258,7 @@ export const BADGES: readonly BadgeDef[] = [
     group: "Usage",
     how: "Open a PR on different days",
     tiers: [
-      ...ladder([10, 30, 100], (at) => `PRs on ${at} days`),
-      { at: 250, label: "PRs on 250 days" },
-      { at: 500, label: "PRs on 500 days" },
+      ...ladder([10, 30, 100, 250, 500], (at) => `PRs on ${at} days`),
       { at: 1000, label: "PRs on 1000 days: a lifetime of ship" },
     ],
     of: (f) => f.shipDays ?? 0,
@@ -273,7 +268,7 @@ export const BADGES: readonly BadgeDef[] = [
     emoji: "🗣️",
     name: "Polyglot",
     group: "Usage",
-    how: "Use different models (100k tokens each)",
+    how: `Use different models (${POLYGLOT_MIN / 1e3}k tokens each)`,
     tiers: [
       ...ladder([3, 6, 10], (at) => `${at} models`),
       { at: 50, label: "50 models: it is a zoo" },
@@ -287,10 +282,9 @@ export const BADGES: readonly BadgeDef[] = [
     emoji: "🧙",
     name: "Cache wizard",
     group: "Usage",
-    how: "Share of your tokens read from cache, after 50M tokens (your tool matters too)",
+    how: `Share of your tokens read from cache, after ${CACHE_FLOOR / 1e6}M tokens (your tool matters too)`,
     tiers: [
-      ...ladder([80, 90, 95], (at) => `${at}% cache hits`),
-      { at: 98, label: "98% cache hits" },
+      ...ladder([80, 90, 95, 98], (at) => `${at}% cache hits`),
       { at: 99, label: "99% cache hits: the cache is you" },
     ],
     of: (f) => ((f.lifetime ?? 0) >= CACHE_FLOOR ? Math.floor((f.cacheShare ?? 0) * 100) : 0),
@@ -316,8 +310,7 @@ export const BADGES: readonly BadgeDef[] = [
     group: "Raid",
     how: "Join in felling raid bosses",
     tiers: [
-      ...ladder([1, 10, 50], (at) => `${plural(at, "boss", "bosses")} felled`),
-      { at: 100, label: "100 bosses felled" },
+      ...ladder([1, 10, 50, 100], (at) => `${plural(at, "boss", "bosses")} felled`),
       { at: 250, label: "250 bosses felled: the bosses file a complaint" },
       { at: 1000, label: "1000 bosses felled: nothing left to fight" },
     ],
@@ -339,8 +332,7 @@ export const BADGES: readonly BadgeDef[] = [
     group: "Games",
     how: "Finish games",
     tiers: [
-      ...ladder([10, 50, 250], (at) => plural(at, "game")),
-      { at: 1000, label: "1000 games" },
+      ...ladder([10, 50, 250, 1000], (at) => plural(at, "game")),
       { at: 5000, label: "5000 games: touch grass" },
       { at: 25000, label: "25000 games: the games play you" },
     ],
@@ -377,8 +369,7 @@ export const BADGES: readonly BadgeDef[] = [
     group: "Social",
     how: "Clear the town's daily quests",
     tiers: [
-      ...ladder([1, 10, 50], (at) => `${plural(at, "quest")} cleared`),
-      { at: 250, label: "250 quests cleared" },
+      ...ladder([1, 10, 50, 250], (at) => `${plural(at, "quest")} cleared`),
       { at: 500, label: "500 quests cleared: town hero" },
       { at: 1000, label: "1000 quests cleared: the town's own legend" },
     ],
@@ -457,7 +448,7 @@ export const BADGES: readonly BadgeDef[] = [
     emoji: "💎",
     name: "Treasure diver",
     group: "Fishing",
-    how: "Find the pond's treasures (a 1% chance on the day's first catches)",
+    how: `Find the pond's treasures (a ${TREASURE_ODDS * 100}% chance on the day's first catches)`,
     tiers: [
       { at: 1, label: "Found a pond treasure" },
       { at: 3, label: "3 pond treasures" },
@@ -480,7 +471,7 @@ export const BADGES: readonly BadgeDef[] = [
 export const frameOf = (tier: number, count: number): Frame =>
   count === 1 ? "gold" : FRAMES[Math.min(Math.max(tier, 1), count) - 1]!;
 
-/** Bronze, silver, gold and diamond as the shop's rarity words. */
+/** Each frame as one of the shop's rarity words. */
 export const FRAME_RARITY: Record<Frame, Rarity> = {
   bronze: "uncommon",
   silver: "rare",
@@ -496,7 +487,6 @@ export const grandFrame = (frame: Frame): boolean => frame !== "bronze" && frame
 const stateOf = (b: BadgeDef, f: BadgeFacts): Badge => {
   const value = b.of(f);
   const tier = b.tiers.filter((t) => value >= t.at).length;
-  const frame = frameOf(tier, b.tiers.length);
   const reached = tier > 0 ? b.tiers[tier - 1] : undefined;
 
   return {
@@ -504,9 +494,7 @@ const stateOf = (b: BadgeDef, f: BadgeFacts): Badge => {
     emoji: b.emoji,
     label: reached?.label ?? b.name,
     tier,
-    tiers: b.tiers.length,
-    frame,
-    rarity: FRAME_RARITY[frame],
+    frame: frameOf(tier, b.tiers.length),
     value,
     next: b.tiers[tier] ?? null,
     prev: reached?.at ?? 0,

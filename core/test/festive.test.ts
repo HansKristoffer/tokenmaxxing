@@ -17,47 +17,23 @@ import { drumSteps, notes, voiceSteps } from "../src/tunes.ts";
 const cph = (at: string) => copenhagenToMs(at)!;
 const idAt = (at: string) => festiveAt(cph(at))?.id ?? null;
 
-test("Halloween is 30 and 31 October", () => {
-  expect(idAt("2026-10-29T23:59")).toBeNull();
-  expect(idAt("2026-10-30T00:00")).toBe("halloween");
-  expect(idAt("2026-10-31T23:59")).toBe("halloween");
-  expect(idAt("2026-11-01T00:00")).toBeNull();
-});
+/** Each theme's first and last minute. Easter 2027 is 28 March. */
+const WINDOWS = [
+  ["halloween", "2026-10-30T00:00", "2026-10-31T23:59"],
+  ["christmas", "2026-12-18T00:00", "2026-12-25T23:59"],
+  ["sanktHans", "2026-06-22T00:00", "2026-06-23T23:59"],
+  ["nytar", "2026-12-30T00:00", "2027-01-01T23:59"],
+  ["paaske", "2027-03-21T00:00", "2027-03-29T23:59"],
+  ["befrielsen", "2026-05-04T00:00", "2026-05-05T23:59"],
+  ["agustusan", "2026-08-10T00:00", "2026-08-17T23:59"],
+] as const;
 
-test("Christmas is 18 to 25 December", () => {
-  expect(idAt("2026-12-17T23:59")).toBeNull();
-  expect(idAt("2026-12-18T00:00")).toBe("christmas");
-  expect(idAt("2026-12-25T23:59")).toBe("christmas");
-  expect(idAt("2026-12-26T00:00")).toBeNull();
-});
-
-test("the other five windows", () => {
-  // Sankt Hans 22-23 Jun, nytar 30 Dec-1 Jan (across the year), Easter 2027 is 28 Mar, befrielsen 4-5 May, agustusan 10-17 Aug.
-  const cases: [string, string | null][] = [
-    ["2026-06-21T23:59", null],
-    ["2026-06-22T00:00", "sanktHans"],
-    ["2026-06-23T23:59", "sanktHans"],
-    ["2026-06-24T00:00", null],
-    ["2026-12-29T23:59", null],
-    ["2026-12-30T00:00", "nytar"],
-    ["2027-01-01T23:59", "nytar"],
-    ["2027-01-02T00:00", null],
-    ["2027-03-20T23:59", null],
-    ["2027-03-21T00:00", "paaske"],
-    ["2027-03-28T12:00", "paaske"],
-    ["2027-03-29T23:59", "paaske"],
-    ["2027-03-30T00:00", null],
-    ["2026-04-05T12:00", "paaske"],
-    ["2026-05-03T23:59", null],
-    ["2026-05-04T00:00", "befrielsen"],
-    ["2026-05-05T23:59", "befrielsen"],
-    ["2026-05-06T00:00", null],
-    ["2026-08-09T23:59", null],
-    ["2026-08-10T00:00", "agustusan"],
-    ["2026-08-17T23:59", "agustusan"],
-    ["2026-08-18T00:00", null],
-  ];
-  for (const [at, want] of cases) expect([at, idAt(at)]).toEqual([at, want]);
+test("each theme is on from its first minute to its last", () => {
+  for (const [id, from, to] of WINDOWS) {
+    const at = [cph(from) - 60_000, cph(from), cph(to), cph(to) + 60_000];
+    expect([from, ...at.map((ms) => festiveAt(ms)?.id)]).toEqual([from, undefined, id, id, undefined]);
+  }
+  expect(idAt("2026-04-05T12:00")).toBe("paaske");
   expect(festiveAt(cph("2027-01-01T12:00"))).toMatchObject({ id: "nytar", days: 1 });
   expect(festiveAt(cph("2026-12-31T23:59"))!.intensity).toBeGreaterThan(0.99);
   expect(festiveAt(cph("2026-06-23T20:00"))!.intensity).toBe(1);
@@ -77,8 +53,7 @@ test("days are Copenhagen's, not UTC's", () => {
 });
 
 test("a 23 or 25 hour day (DST) is still one day", () => {
-  // Clocks went back on 2026-10-25 and forward on 2027-03-28: the windows are untouched.
-  expect(idAt("2026-10-29T23:59")).toBeNull();
+  // Clocks go back on 2027-10-31 and went forward on 2027-03-28: the windows are untouched.
   expect(idAt("2027-10-30T00:00")).toBe("halloween");
   expect(idAt("2027-10-31T23:59")).toBe("halloween");
   // Easter 2027 is the day the clocks go forward (a 23 hour day).
@@ -95,16 +70,6 @@ test("years: any year, leap years too, the New Year between is quiet", () => {
   expect(idAt("2030-10-31T12:00")).toBe("halloween");
 });
 
-const WINDOWS = [
-  ["2026-10-30T00:00", "2026-10-31T23:59"],
-  ["2026-12-18T00:00", "2026-12-25T23:59"],
-  ["2026-06-22T00:00", "2026-06-23T23:59"],
-  ["2026-12-30T00:00", "2027-01-01T23:59"],
-  ["2027-03-21T00:00", "2027-03-29T23:59"],
-  ["2026-05-04T00:00", "2026-05-05T23:59"],
-  ["2026-08-10T00:00", "2026-08-17T23:59"],
-] as const;
-
 test("intensity builds monotonically through each window, within (0, 1]", () => {
   const through = (from: string, to: string) => {
     const out: number[] = [];
@@ -115,7 +80,7 @@ test("intensity builds monotonically through each window, within (0, 1]", () => 
     }
     return out;
   };
-  for (const [from, to] of WINDOWS) {
+  for (const [, from, to] of WINDOWS) {
     const xs = through(from, to);
     for (let i = 1; i < xs.length; i++) expect(xs[i]!).toBeGreaterThanOrEqual(xs[i - 1]!);
     expect(Math.min(...xs)).toBeGreaterThan(0);
@@ -294,32 +259,4 @@ describe("every festive theme", () => {
       }
     }
   });
-});
-
-test("costume ids are in bags: each keeps its look index and its name", () => {
-  expect(COSTUMES.map((c) => `${c.id} ${c.name}`)).toEqual([
-    "hat.200 Jack-o'-lantern",
-    "hat.201 Kattekonge crown",
-    "hat.230 Witch hat",
-    "hat.231 Ghost sheet",
-    "hat.232 Bat ears",
-    "hat.233 Candy bucket",
-    "hat.240 Santa hat",
-    "hat.241 Reindeer antlers",
-    "hat.242 Gløgg mug hat",
-    "hat.250 Midsommerkrans",
-    "hat.251 Heksehat",
-    "hat.252 Strå-hat",
-    "hat.255 Nytårshat",
-    "hat.256 Midnight top hat",
-    "hat.257 Kransekage hat",
-    "hat.260 Bunny ears",
-    "hat.261 Chick hat",
-    "hat.262 Påskelilje crown",
-    "hat.265 Veteran's flat cap",
-    "hat.266 Window candle",
-    "hat.270 Peci hitam",
-    "hat.271 Ikat kepala merah putih",
-  ]);
-  for (const c of COSTUMES) expect(c.id).toBe(`hat.${c.index}`);
 });

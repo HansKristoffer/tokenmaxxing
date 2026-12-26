@@ -16,14 +16,13 @@ import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { SHOP_TABS, SHOPS, type ShopId, shopOfRoom } from "@tokenmaxxing/core/shoprooms.ts";
 import { SKINS } from "@tokenmaxxing/core/skins.ts";
 import type { Look } from "@tokenmaxxing/core/world.ts";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { itemFrame } from "../art/characters.ts";
 import { posterSprite } from "../art/furniture-posters.ts";
 import { goneCompany } from "../art/merch.ts";
 import { objectAt } from "../art/objects.ts";
 import { C } from "../art/palette.ts";
 import { petFrame } from "../art/pets.ts";
-import { errorText } from "../errors.ts";
 import { refreshMe, refreshWallet, town } from "../net.ts";
 import { wornFocus } from "../render3d/icon-key.ts";
 import type { IconSpec } from "../render3d/icons.ts";
@@ -39,7 +38,7 @@ import { lootLine, rarityClass } from "./Loot.tsx";
 import { isWorn, withItem } from "./lookOps.ts";
 import { DecorGoods, DeskGoods } from "./RoomGoods.tsx";
 import { ShopDirectory } from "./ShopDirectory.tsx";
-import { AvatarImage, Balance, Modal, Pills, Pixels, useRun } from "./ui.tsx";
+import { AvatarImage, Balance, Modal, Pills, Pixels, useLoad, useRun } from "./ui.tsx";
 
 const TABS = [
   ["outfit", "Clothes"],
@@ -73,7 +72,7 @@ export function Shop(props: { tab?: ShopPageTab; stall?: ShopStallId }) {
 function ShopPage({
   shop,
   stall,
-  tab: first,
+  tab: wanted,
 }: {
   shop: ShopId | null;
   stall?: ShopStallId;
@@ -92,17 +91,10 @@ function ShopPage({
     ...(isCompanyShop ? ([["company", "🏢 Company"]] as const) : []),
   ];
   const wallet = useHud((s) => s.wallet);
-  const opened = useHud((s) => (s.panel?.kind === "shop" ? s.panel.tab : undefined));
-  const wanted = first ?? opened;
   const [tab, setTab] = useState<ShopPageTab>(
     wanted && tabs.some(([t]) => t === wanted) ? wanted : (tabs[0]?.[0] ?? "outfit"),
   );
-  // Opening the page again on another tab (E on another display) while it is up switches to that tab.
-  const known = tabs.some(([t]) => t === wanted);
-  useEffect(() => {
-    if (known && wanted) setTab(wanted);
-  }, [known, wanted]);
-  const [failed, setFailed] = useState<string | null>(null);
+  const { error: failed } = useLoad(refreshWallet, []);
   // The goods this page lists: a stall's own, or a shop's, which never lists a stall's.
   const goods = ITEMS.filter(
     (i) =>
@@ -117,10 +109,6 @@ function ShopPage({
       onSale(i, Date.now()),
   );
   const { error, run } = useRun();
-  useEffect(() => {
-    const fail = (e: unknown) => setFailed(errorText(e));
-    void refreshWallet().catch(fail);
-  }, []);
   if (!me || !wallet) return <Modal title={`🛍 ${name}`}>{failed ?? "Loading…"}</Modal>;
 
   // The first one bought goes on; another is for trading.
@@ -151,7 +139,9 @@ function ShopPage({
                 {n > 0 && <span className="muted"> ×{n}</span>}
               </span>
               <ItemTag item={item} />
-              {item.loot && <span className={`small rarity-text-${item.loot.rarity}`}>{lootLine(item)}</span>}
+              {item.loot && (
+                <span className={`small rarity-text rarity-${item.loot.rarity}`}>{lootLine(item)}</span>
+              )}
               {item.holiday && (
                 <span className="small">
                   {HOLIDAYS[item.holiday].emoji} {HOLIDAYS[item.holiday].name} only, till{" "}
@@ -409,21 +399,19 @@ function pieceSprite(ch: string): HTMLCanvasElement {
   return sprite;
 }
 
-/** A piece as the world draws it, in a two-tile box (three for the widest). */
-export function PieceImage({ ch, scale = 2 }: { ch: string; scale?: number }) {
+/** A piece as the world draws it, at 2×, in a two-tile box (three for the widest). */
+export function PieceImage({ ch }: { ch: string }) {
   return (
-    <ItemIcon spec={{ kind: "piece", ch }} size={32 * scale} className="avatar">
-      <PieceSprite ch={ch} scale={scale} />
+    <ItemIcon spec={{ kind: "piece", ch }} size={64} className="avatar">
+      <PieceSprite ch={ch} />
     </ItemIcon>
   );
 }
 
-function PieceSprite({ ch, scale = 2 }: { ch: string; scale?: number }) {
+function PieceSprite({ ch }: { ch: string }) {
   const sprite = pieceSprite(ch);
   const box = Math.max(32, sprite.width);
-  return (
-    <Pixels sprite={sprite} width={box * scale} height={32 * scale} scale={scale} stand className="avatar" />
-  );
+  return <Pixels sprite={sprite} width={box * 2} height={64} scale={2} stand className="avatar" />;
 }
 
 /** A sprite at 4× in a 16×16 box: in the middle, or standing on the bottom (a pet). */

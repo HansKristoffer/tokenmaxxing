@@ -1,15 +1,13 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
 import { propTiles } from "@tokenmaxxing/core/games/gather.ts";
-import { GAMES } from "@tokenmaxxing/core/games/index.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { arenaGlow, rankOf, type ScoreLine, scoreLines, startLineSpan } from "../../game/gamefx.ts";
-import { banner } from "../../game/games.ts";
+import { banner, openArcade, openTables, playerName } from "../../game/games.ts";
 import { lane, live as raceLive } from "../../game/race.ts";
 import { serverNow, world } from "../../game/world.ts";
 import { openMatch } from "../../net.ts";
-import { hud } from "../../store.ts";
 import { disposeObject } from "../engine/dispose.ts";
 import { canvasTexture } from "../kit/kit.ts";
 import { type LiveScreen, liveScreen } from "../kit/livescreen.ts";
@@ -34,8 +32,6 @@ interface Shown {
   watchers: number;
 }
 
-const openArcade = () => hud.set({ panel: { kind: "arcade" } });
-
 const CHEQUER = (() => {
   let tex: THREE.CanvasTexture | null = null;
   return (): THREE.CanvasTexture => {
@@ -53,6 +49,7 @@ const CHEQUER = (() => {
       },
       false,
     );
+    tex.wrapT = THREE.RepeatWrapping;
     tex.userData.shared = true;
     return tex;
   };
@@ -162,7 +159,7 @@ export class GamesLayer {
     if (spot.kind === "table") {
       const [tx, ty] = propTiles(spot)[0]!;
       const [x, z] = this.toWorld(tx, ty);
-      const table = gameTable(game.game, false)();
+      const table = gameTable(game.game);
       table.position.set(x, 0, z);
       s.group.add(table);
       s.table = table;
@@ -189,15 +186,6 @@ export class GamesLayer {
     this.fill(s, game);
   }
 
-  private nameOf(id: number): string {
-    // A player in a lobby match is named there first, then by their avatar in the town.
-    const lobbyPlayer = hud
-      .get()
-      .lobby?.matches.flatMap((m) => m.players)
-      .find((p) => p.userId === id);
-    return lobbyPlayer?.name ?? world.avatars.get(id)?.info.name ?? "?";
-  }
-
   /** Counts, scoreboard and the race's start line: what changes while the game runs. */
   private fill(s: Shown, game: WorldGame): void {
     if (s.table && s.watchers !== game.watchers) {
@@ -205,23 +193,20 @@ export class GamesLayer {
       s.table.setWatchers(game.watchers);
     }
     if (game.spot.kind === "arena") {
-      const names = new Map(game.players.map((p) => [p, this.nameOf(p)] as const));
+      const names = new Map(game.players.map((p) => [p, playerName(p)] as const));
       const lines = scoreLines(game.board, names, compact);
       const key = JSON.stringify(lines);
       if (key === s.boardKey) return;
       s.boardKey = key;
-      if (!lines.length) {
-        s.board?.removeFromParent();
-        s.board = null;
-        return;
-      }
       const w = Math.max(2.6, game.spot.w * 0.95);
       const h = 0.32 * lines.length + 0.1;
-      if (!s.board || s.board.userData.rows !== lines.length || s.board.userData.w !== w) {
-        if (s.board) {
-          s.board.removeFromParent();
-          disposeObject(s.board);
-        }
+      if (s.board && (s.board.userData.rows !== lines.length || s.board.userData.w !== w)) {
+        s.board.removeFromParent();
+        disposeObject(s.board);
+        s.board = null;
+      }
+      if (!lines.length) return;
+      if (!s.board) {
         s.board = liveScreen<ScoreLine[]>(w, h, lines, paintScore, {
           px: 64,
           frame: "#e9b73d",
@@ -250,14 +235,15 @@ export class GamesLayer {
         if (span) {
           const [x, z0] = this.toWorld(span.x - 0.5, span.y0 - 0.5);
           const [, z1] = this.toWorld(span.x - 0.5, span.y1 - 0.5);
-          const tex = CHEQUER();
-          const mat = new THREE.MeshBasicMaterial({ map: tex });
+          const mat = new THREE.MeshBasicMaterial({ map: CHEQUER() });
           const len = Math.abs(z1 - z0);
           const line = new THREE.Mesh(new THREE.PlaneGeometry(0.25, len), mat);
           line.rotation.x = -Math.PI / 2;
-          line.position.set(x + 0.125, 0.03, (z0 + z1) / 2);
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(1, Math.max(1, Math.round(len * 4)));
+          line.position.set(x + 0.125, 0.08, (z0 + z1) / 2);
+          // Square on the ground: the strip is 4 squares wide. Set on the strip, as every race shares the texture.
+          const { uv } = line.geometry.attributes;
+          for (let i = 0; i < uv!.count; i++) uv!.setY(i, (uv!.getY(i) * len) / 2);
+          line.name = "start-line";
           line.userData.nopick = true;
           s.group.add(line);
           s.line = line;
@@ -312,19 +298,13 @@ export class GamesLayer {
           dy: -26,
         });
     }
-    // "🎮 Hype Cycle 2/6 · 🪙 50 · Join" over the host of an open table: people passing by can join.
-    const lobby = hud.get().lobby;
-    for (const t of lobby?.tables ?? []) {
-      if (!t.open) continue;
-      const host = world.avatars.get(t.host);
-      if (!host || host.state === "playing") continue;
-      const [x, z] = this.toWorld(host.x, host.y);
-      const join = t.host === hud.get().me?.userId ? "" : " · Join";
+    for (const t of openTables(now)) {
+      const [x, z] = this.toWorld(t.x, t.y);
       list.push({
         key: `open:${t.id}`,
         at: [x, 2.75, z],
         kind: "label",
-        text: `🎮 ${GAMES[t.game]!.name} ${t.seated.length}/${t.seats} · 🪙 ${t.stake}${join}`,
+        text: t.text,
         cls: "cyan",
         dy: -30,
         onClick: openArcade,
@@ -334,7 +314,6 @@ export class GamesLayer {
   }
 
   dispose(): void {
-    for (const s of this.shown.values()) disposeObject(s.group);
     this.shown.clear();
     this.group.removeFromParent();
     disposeObject(this.group);

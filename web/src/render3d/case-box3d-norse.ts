@@ -7,7 +7,7 @@
  */
 import * as THREE from "three";
 import { ravenProfile } from "./furniture/norse3d.ts";
-import { glow, Model, tint, toon } from "./kit/kit.ts";
+import { glow, Model, type Tick, ticks, tint, tintInto, toon } from "./kit/kit.ts";
 
 const OAK = "#6b4a2e";
 const OAK_DARK = "#3f2a1a";
@@ -26,9 +26,6 @@ const W = 0.9;
 const D = 0.6;
 const BODY_H = 0.46;
 const LID_H = 0.2;
-
-type Animator = (t: number) => void;
-type Register = (m: Model, fn: Animator) => void;
 
 /** A little iron dragon head on a corner, its snout turned out along (dx, dz): two horns, a glowing eye each side. */
 function dragonStud(m: Model, x: number, y: number, z: number, dx: number, dz: number): void {
@@ -83,7 +80,7 @@ function frame(m: Model, w: number, d: number, h: number, y: number, t: number):
   m.box([t, h, d - 2 * t], IRON_DARK, [-(w - t) / 2, y, 0], 0.008);
 }
 
-export function buildNorseBox(open: boolean, register: Register): Model {
+export function buildNorseBox(open: boolean): Model {
   const m = new Model();
   const front = D / 2;
   const side = W / 2;
@@ -184,7 +181,7 @@ export function buildNorseBox(open: boolean, register: Register): Model {
     lid.ball(0.011, glow("#ffffff"), [x, LID_H * 0.88 + 0.055, 0.08 - i * 0.07], [1, 1, 1], 4),
   );
 
-  const motion: Animator[] = [];
+  const motion: Tick[] = [];
   if (open) {
     hinge.rotation.x = -1.95;
     // The mouth: ice-blue on the left, ember on the right, and the inside of the lid lit blue.
@@ -218,8 +215,8 @@ export function buildNorseBox(open: boolean, register: Register): Model {
     );
     motion.push((t) => {
       const g = 0.5 + 0.5 * Math.sin(t * 2.6);
-      iceMat.color.set(tint(ICE, -0.1 + 0.18 * g));
-      emberMat.color.set(tint(EMBER, -0.1 + 0.2 * (1 - g)));
+      tintInto(iceMat.color, ICE, -0.1 + 0.18 * g);
+      tintInto(emberMat.color, EMBER, -0.1 + 0.2 * (1 - g));
       iceBeam.opacity = 0.22 + 0.07 * g;
       emberBeam.opacity = 0.22 + 0.07 * (1 - g);
       puffs.forEach(({ mesh, mat }, i) => {
@@ -244,18 +241,22 @@ export function buildNorseBox(open: boolean, register: Register): Model {
       });
     });
   }
-  register(m, (t) => {
+  const animate = (t: number) => {
     tag.rotation.z = 0.12 * Math.sin(t * 1.7);
     sparkles.forEach((s, i) => {
       s.scale.setScalar(Math.max(0.01, Math.sin(t * 2.3 + i * 2.1)) ** 2 * 1.4);
     });
     for (const fn of motion) fn(t);
-  });
+  };
+  ticks.push(animate);
+
+  // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
+  animate(0);
   return m;
 }
 
 /** A pierced silver coin on a leather thong: a ring through the hole, a loop above, a tiny raven stamped on each face. */
-export function buildNorseKey(register: Register): Model {
+export function buildNorseKey(): Model {
   const m = new Model();
   const R = 0.3;
   const CENTRE = 0.3;
@@ -339,7 +340,7 @@ export function buildNorseKey(register: Register): Model {
   for (const s of [-1, 1])
     spin.box([0.022, 0.07, 0.024], LEATHER, [s * 0.025, HOLE + 0.44, 0], 0.005).rotation.z = -s * 0.3;
   spin.box([0.055, 0.055, 0.055], BONE, [0.088, HOLE + 0.22, 0], 0.01);
-  register(m, (time) => {
+  ticks.push((time) => {
     spin.rotation.y = time * 0.9;
     spin.position.y = CENTRE + 0.012 * Math.sin(time * 1.6);
   });

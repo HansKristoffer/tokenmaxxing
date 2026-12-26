@@ -1,12 +1,12 @@
 /**
- * The pond treasures' pets (core/src/fishing-loot.ts, pet.600 and pet.601) as voxel sculptures on the same `petvox`
+ * The pond treasures' pets (core/src/fishing-loot.ts, from `FISHING_BASE`) as voxel sculptures on the same `petvox`
  * grid as the cases': a pink axolotl and a pocket kraken. Builders are the same shape as `pets3d-night.ts`: a `body`
  * grid, a `head` joint that carries the eyes and gear, and an `fx` that moves the parts that move on their own (here
  * the axolotl's gills, tail and legs, and the kraken's tentacles).
  */
 import type * as THREE from "three";
 import { Model } from "../kit/kit.ts";
-import { type Built, DARK, eye, GLINT, Grid, hash, joint, put, SIDES, slab, speckle, U } from "./petvox.ts";
+import { type Built, DARK, eye, GLINT, Grid, hash, joint, put, SIDES, speckle, trot, U } from "./petvox.ts";
 
 /** Paints the front-most cell of the column at (x, y) of `g` (a mark on a face), if the column has one. */
 function paintFront(g: Grid, x: number, y: number, color: string): void {
@@ -22,7 +22,6 @@ function paintFront(g: Grid, x: number, y: number, color: string): void {
  */
 export function axolotl(): Built {
   const body = new Model();
-  const fore = new Model();
   const PINK = "#f6a5c0";
   const PINK_LIGHT = "#ffd2e1";
   const BELLY = "#ffe4ee";
@@ -56,9 +55,9 @@ export function axolotl(): Built {
   ).map(([s, z], i) => {
     const j = joint(body, [s * 3.4, 3.5, z]);
     const g = new Grid();
-    slab(g, 0, s * 2, -1, 0, -1, 1, PINK);
-    slab(g, s * 2, s * 3, -3, -1, -1, 1, PINK);
-    slab(g, s * 2, s * 4, -3, -3, -1, 1, PINK_LIGHT);
+    g.box(0, s * 2, -1, 0, -1, 1, PINK);
+    g.box(s * 2, s * 3, -3, -1, -1, 1, PINK);
+    g.box(s * 2, s * 4, -3, -3, -1, 1, PINK_LIGHT);
     for (const dx of [2, 3, 4]) g.set(s * dx, -3, 2, "#ffb3cc");
     put(j, g, [0, 0, 0], 3 + i);
     return j;
@@ -138,13 +137,10 @@ export function axolotl(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
       tails: [tail],
       neck: [0, U(-1.5), U(-2.5)],
       neckR: U(4),
       top: [0, U(3.2), U(0.5)],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         for (const g of gills) {
@@ -154,14 +150,13 @@ export function axolotl(): Built {
         }
         tip.rotation.y = Math.sin(t * (moving ? 12 : 3) - 1.3) * 0.45;
         for (const [i, leg] of legs.entries()) {
-          leg.rotation.x = moving ? Math.sin(t * 10 + (i % 2 ? Math.PI : 0) + (i > 1 ? 1.5 : 0)) * 0.6 : 0;
+          trot(leg, t, moving, i, 0.6, 10);
         }
         body.rotation.y = moving ? Math.sin(t * 10) * 0.07 : 0;
         head.rotation.y = Math.sin(t * (moving ? 5 : 0.9)) * (moving ? 0.1 : 0.12);
       },
     },
     body,
-    fore,
   };
 }
 
@@ -179,7 +174,6 @@ const SECTION = [4.2, 4.2, 3.8, 3.4] as const;
  */
 export function kraken(): Built {
   const body = new Model();
-  const fore = new Model();
   const VIOLET = "#7b4fc4";
   const VIOLET_DARK = "#4f2f8c";
   const VIOLET_LIGHT = "#a98be8";
@@ -257,13 +251,9 @@ export function kraken(): Built {
     rig: {
       head,
       eyes,
-      fore: [],
-      hind: [],
-      tails: [],
       neck: [0, U(-3), U(-1)],
       neckR: U(5),
       top: [0, U(6.5), 0],
-      tilt: false,
       span: U(2),
       fx: (t, moving) => {
         const rate = moving ? 7 : 1.8;
@@ -280,7 +270,6 @@ export function kraken(): Built {
       },
     },
     body,
-    fore,
   };
 }
 

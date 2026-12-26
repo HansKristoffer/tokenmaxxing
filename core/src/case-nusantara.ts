@@ -1,12 +1,7 @@
-/**
- * The Nusantara case: cosmetics only a case opening gives, never sold in a shop and never dropped by a raid.
- * Same shape and rules as the Night Market's (`case.ts`), so they are worn through `Look` the same way, but
- * their indices start at `NUSANTARA_BASE` (400, per slot): the Night Market owns 300 to 399, so the two
- * cases and the shop never meet. The art is keyed by the same indices. Tradeable the moment they're opened.
- */
+/** The Nusantara case. What every case pack shares is in `case.ts`. */
 import { caseItems, casePieces } from "./case.ts";
 
-/** Look indices from here up to 499, in a case slot, are Nusantara items. */
+/** Look indices from here up to `NUSANTARA_BASE + 99`, in a case slot, are Nusantara items. */
 export const NUSANTARA_BASE = 400;
 
 /** The ids are in bags: `core/test/item-ids.test.ts` pins them. */

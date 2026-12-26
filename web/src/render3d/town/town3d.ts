@@ -1,5 +1,5 @@
 /**
- * The town outside, drawn from the same tile map as the 2D game (`data/town.ts`, a snapshot of
+ * The town outside, drawn from the same tile map as the 2D game (`townMap` of
  * `core/src/maps.ts`): every tile character becomes ground or a prop, every `H` block a building (the
  * Tavern at `I`, a company house at each `D`). Its doors are `TownDoor`s, for their signs and live boards.
  * What is drawn by hand round the square comes from its own builders: the old town and the harbour (`oldtown3d.ts`), the
@@ -16,7 +16,7 @@ import {
 } from "@tokenmaxxing/core/district.ts";
 import { trunkAt } from "@tokenmaxxing/core/fps/solids.ts";
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
-import { frontOf, type GameMap, PLAZA, plotAt, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
+import { frontOf, type GameMap, plotAt, townMap } from "@tokenmaxxing/core/maps.ts";
 import {
   BEACH_ENDS,
   BOLLARDS,
@@ -32,11 +32,14 @@ import {
   TOWNHOUSES,
 } from "@tokenmaxxing/core/old-town.ts";
 import { bakedLook, type SeasonLook } from "@tokenmaxxing/core/seasons.ts";
+import { SHOPS } from "@tokenmaxxing/core/shoprooms.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
 import {
   CART,
+  clockMinutes,
   deliveredAt,
   PAPER,
+  POLSE,
   paperboyAt,
   paperRound,
   paperSpot,
@@ -53,13 +56,12 @@ import {
   WOODPILE,
 } from "@tokenmaxxing/core/town-tiles.ts";
 import { WINDMILL } from "@tokenmaxxing/core/windmill.ts";
-import { houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
+import { type CompanyInfo, houseTier, houseTierName } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { C } from "../../art/palette.ts";
 import { seasonLookNow } from "../../game/seasons.ts";
-import { clockPin } from "../../game/sky.ts";
-import { type Company, type TownMap, townMap } from "../data/town.ts";
+import { townNow } from "../../game/sky.ts";
 import type { WaterView } from "../engine/post.ts";
 import {
   canvasTexture,
@@ -131,8 +133,6 @@ import {
 import { boulder, campfire, logSeat, shelter, stoneWall, woodpile } from "./wild3d.ts";
 import { type Windmill, windmill } from "./windmill3d.ts";
 
-export { MARGIN };
-
 /** Who draws each quarter. */
 const QUARTERS: Partial<Record<District["id"], BuildQuarter>> = {
   "lille-by": lilleBy3d,
@@ -140,12 +140,11 @@ const QUARTERS: Partial<Record<District["id"], BuildQuarter>> = {
 };
 /** On a quarter's ground these are its builder's to draw, as its things are. */
 const QUARTERS_OWN = new Set(["^", "T", STONE_WALL]);
-
 /** How thick the island's slab of soil is. */
 const SLAB_DEPTH = 1.5;
 
 interface TownDoor {
-  /** `inn`, `dungeon`, or `hq:<plot>`. */
+  /** `inn`, `dungeon`, `julemarked`, `hq:<plot>` or `shop:<id>`. */
   id: string;
   kind: "inn" | "hq" | "dungeon" | "shop" | "julemarked";
   label: string;
@@ -160,11 +159,8 @@ interface TownDoor {
 }
 
 interface TownSpots {
-  /** Paths walked back and forth or round (world x, z). */
-  routes: { points: [number, number][]; loop: boolean }[];
   /** Seats: where, how high one sits, which way one faces. */
   seats: { at: [number, number]; y: number; turn: number }[];
-  start: [number, number];
 }
 
 export interface Town3d {
@@ -172,10 +168,8 @@ export interface Town3d {
   /** World size, margin included. */
   size: [number, number];
   /** The tiles drawn. */
-  map: TownMap;
+  map: GameMap;
   doors: TownDoor[];
-  /** A company's door by plot. */
-  doorOf: (plot: number) => TownDoor | undefined;
   /** Tile -> world (middle of the tile) and back. */
   toWorld: (tx: number, ty: number) => [number, number];
   toTile: (x: number, z: number) => [number, number];
@@ -183,8 +177,6 @@ export interface Town3d {
   boards: { leaderboard: Board; chalkboard: Chalkboard; stars: StarCounter };
   /** The houses by plot, so a caller can wave at a window or restyle one. */
   houses: Map<number, Model>;
-  /** Street life, worked out from the clock (minutes since midnight in Aarhus). */
-  setClock: (minutes: () => number) => void;
   /** The crowns of the broadleaf trees (world x, height, z): where autumn's leaves fall from. */
   canopies: readonly (readonly [number, number, number])[];
   /** The windmills' wind (the game's weather); calm until it is set. */
@@ -224,7 +216,7 @@ const SIDES = [
  * Which way a bench on tile (tx, ty) faces: on the square the fountain, square-on, along whichever axis it lies further;
  * by the water the water; and elsewhere the way it stands beside.
  */
-function benchTurn(map: TownMap, tx: number, ty: number, fountain: readonly [number, number] | null): number {
+function benchTurn(map: GameMap, tx: number, ty: number, fountain: readonly [number, number] | null): number {
   const facing = (dx: number, dz: number) => Math.atan2(dx, dz);
   if (fountain && surfaceAt(map, tx, ty) === "plaza") {
     const [dx, dz] = [fountain[0] - tx, fountain[1] - ty];
@@ -254,29 +246,15 @@ const WILD: Species[] = ["pine", "round", "pine", "pine", "round", "pine", "roun
 const WILD_FROM = 3;
 
 /** Out of reach of any garden: no house, lane or paving within `WILD_FROM` tiles. */
-function isWild(map: TownMap, tx: number, ty: number): boolean {
+function isWild(map: GameMap, tx: number, ty: number): boolean {
   for (let dy = -WILD_FROM; dy <= WILD_FROM; dy++)
     for (let dx = -WILD_FROM; dx <= WILD_FROM; dx++)
       if (",:HĦD".includes(map.at(tx + dx, ty + dy))) return false;
   return true;
 }
 
-/** Aarhus's wall clock, in minutes since midnight (`?clock=HH:MM` moves it). */
-function aarhusMinutes(): number {
-  if (clockPin !== null) return clockPin;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Copenhagen",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date());
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0) % 24;
-  return part("hour") * 60 + part("minute") + part("second") / 60;
-}
-
 /** Medium's ground: the map painted once, in sheets, on a slab of soil whose layers show on the edge. */
-function paintedSlab(map: TownMap, width: number, depth: number) {
+function paintedSlab(map: GameMap, width: number, depth: number) {
   const soil = soilTexture();
   const edge = (along: number) => {
     const t = soil.clone();
@@ -318,12 +296,16 @@ function paintedSlab(map: TownMap, width: number, depth: number) {
   return { group, shade };
 }
 
-/** Builds the town for these companies. `made` is its map, for whoever has it. */
-export function buildTown3d(companies: readonly Company[], made?: GameMap): Town3d {
-  const map = townMap(
-    companies.map((c) => c.plot),
-    made,
-  );
+/**
+ * Builds the town for these companies. Its street life and its clocks run on `minutes`, since midnight in Copenhagen.
+ * `made` is its map, for whoever has it.
+ */
+export function buildTown3d(
+  companies: readonly CompanyInfo[],
+  minutes: () => number = () => clockMinutes(townNow()),
+  made?: GameMap,
+): Town3d {
+  const map = made ?? townMap(companies.map((c) => c.plot));
 
   // The shops stand where the game's town has them: the map has each 5x4 front (`Ħ`) with its door tile.
   const shopSlots: { id: ShopId; door: [number, number] }[] = SHOP_IDS.flatMap((id) => {
@@ -799,6 +781,7 @@ export function buildTown3d(companies: readonly Company[], made?: GameMap): Town
   const old = oldTown3d();
   old.model.position.set(wx(0), 0, wz(0));
   g.add(old.model);
+  old.setClock(minutes);
   seats.push(...old.seats.map((s) => ({ ...s, at: toWorld(...s.at) })));
   g.add(roadsAndSlabs([wx(0), wz(0)], !island));
   for (const s of SIGNS) add(signpost(s), ...toWorld(s.x, s.y));
@@ -846,7 +829,7 @@ export function buildTown3d(companies: readonly Company[], made?: GameMap): Town
     if (plot === null) continue;
     const c = byPlot.get(plot);
     const front = frontOf(dx, dy);
-    const tier = c ? houseTier(c.topTokens30d ?? c.tokens30d, c.members) : 0;
+    const tier = c ? houseTier(c.topTokens30d, c.members) : 0;
     const model = companyHouse(tier, c?.name ?? "Vacant", c?.brand ?? null);
     const [cx, cz] = toWorld(dx, dy);
     // Its front wall stands a quarter of a tile in on its door's own row, or column.
@@ -891,7 +874,7 @@ export function buildTown3d(companies: readonly Company[], made?: GameMap): Town
     doors.push({
       id: `shop:${slot.id}`,
       kind: "shop",
-      label: SHOP_SPECS[slot.id].name,
+      label: SHOPS[slot.id].name,
       shop: slot.id,
       tile: [dx, dy],
       at: toWorld(dx, dy),
@@ -927,22 +910,21 @@ export function buildTown3d(companies: readonly Company[], made?: GameMap): Town
   const bike = paperBike();
   bike.visible = false;
   g.add(bike);
-  let clock = aarhusMinutes;
   const round = paperRound(map, [...map.find("D"), ...map.find("I")]);
   let lastOpen: boolean | null = null;
   ticks.push((t) => {
-    const minutes = clock();
-    const open = minutes >= 11 * 60 && minutes < 14 * 60;
+    const minute = minutes();
+    const open = minute >= POLSE.opens && minute < POLSE.closes;
     if (open !== lastOpen) {
       lastOpen = open;
       cart.setOpen(open);
     }
     // The snail: 07:00 to 17:00 along its row.
-    const p = Math.min(1, Math.max(0, (minutes - SNAIL.leaves) / (SNAIL.arrives - SNAIL.leaves)));
+    const p = Math.min(1, Math.max(0, (minute - SNAIL.leaves) / (SNAIL.arrives - SNAIL.leaves)));
     snail.position.set(wx(SNAIL.from + (SNAIL.to - SNAIL.from) * p) + 0.5, 0, wz(SNAIL.y) + 0.5);
     snail.inch(t);
     // The paperboy, turned the way he rides.
-    const boy = minutes >= PAPER.at ? paperboyAt(round, minutes) : null;
+    const boy = minute >= PAPER.at ? paperboyAt(round, minute) : null;
     bike.visible = !!boy;
     if (boy) {
       const [bx, bz] = toWorld(boy.x, boy.y);
@@ -953,7 +935,7 @@ export function buildTown3d(companies: readonly Company[], made?: GameMap): Town
     }
     for (const paper of papers) {
       const at = deliveredAt(round, paper.userData.door as [number, number]);
-      paper.visible = at !== null && minutes >= at;
+      paper.visible = at !== null && minute >= at;
     }
   });
 
@@ -986,40 +968,22 @@ export function buildTown3d(companies: readonly Company[], made?: GameMap): Town
     }
     // Everything marked to grow, wherever it was put down (gardens and planters too), then the grass round it all.
     const plants = growPlants(g, season);
-    g.add(plants.group, sow(island, season, land.pathAt, land.shadeAt, footprints));
+    g.add(plants, sow(island, season, land.pathAt, land.shadeAt, footprints));
     const built = takenBy(footprints);
     const shoreline = coast(island, built);
     g.add(pondside(island, jetties, season.dormant, built), shoreline.still, shoreline.afloat);
   }
-
-  // Where people walk: round the square.
-  const ring: [number, number][] = [
-    toWorld(PLAZA.left, PLAZA.top),
-    toWorld(PLAZA.right, PLAZA.top),
-    toWorld(PLAZA.right, PLAZA.bottom),
-    toWorld(PLAZA.left, PLAZA.bottom),
-  ];
-  const spots: TownSpots = {
-    routes: [{ points: ring, loop: true }],
-    seats,
-    start: toWorld(...TOWN_SPAWN),
-  };
 
   return {
     group: g,
     size: [width, depth],
     map,
     doors,
-    doorOf: (plot) => doors.find((d) => d.plot === plot),
     toWorld,
     toTile,
-    spots,
+    spots: { seats },
     boards,
     houses,
-    setClock: (f) => {
-      clock = f;
-      old.setClock(f);
-    },
     canopies,
     life: island && {
       meadows: [...flowers, ...beds].map(([x, z]) => [x, z] as const),

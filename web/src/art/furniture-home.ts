@@ -5,46 +5,28 @@
  * office's top wall are one tile tall (16 px), because an office has only one row of wall face.
  */
 import { withAlpha } from "hanzio";
-import type { FancyPiece } from "./furniture-fancy.ts";
+import { K as BASE, type FancyPiece, neon, piece } from "./furniture-base.ts";
 import { JULEPYNT_FURNITURE } from "./julemarked-stall-furniture.ts";
 import { C, shade } from "./palette.ts";
-import { box, dots, glyphPixels, oval, type Pen, shadow } from "./pixels.ts";
+import { box, dots, oval, type Pen, shadow } from "./pixels.ts";
 
-const K = {
-  pot: "#c2703d",
-  potLight: "#e08e57",
-  potDark: "#9a5530",
-  cream: "#efe6d2",
-  creamDark: "#cfc3a8",
-  pink: "#f28bb2",
-  yellow: "#f5d14a",
-  orange: "#f08a3c",
-  red: "#e8584f",
-  green: "#3ddc84",
-  blue: "#4f8fe0",
-  purple: "#9b6fd6",
-  glass: "#a8dcf7",
-  glassDark: "#7cc0e6",
-  brass: "#e9b73d",
-  chrome: "#cfd6df",
-  night: "#1b1f2a",
-  teak: "#a8683a",
-  teakDark: "#7c4a28",
-  teakLight: "#c98a55",
-} as const;
+const K = { ...BASE, cream: "#efe6d2", creamDark: "#cfc3a8", pink: "#f28bb2" } as const;
 
-/** A small rubber duck, `x`/`y` its top-left corner (6 wide, 5 tall). */
+/** A small rubber duck, `x`/`y` its top-left corner. */
 function duck(p: Pen, x: number, y: number, pirate = false): void {
   p.rect(x, y + 2, 5, 3, C.ink);
   p.rect(x + 3, y, 3, 3, C.ink);
-  p.rect(x + 1, y + 3, 3, 1, K.yellow);
-  p.rect(x + 1, y + 2, 2, 1, K.yellow);
-  p.rect(x + 4, y + 1, 1, 1, K.yellow);
-  p.px(x + 3, y + 3, shade(K.yellow, -0.2));
+  p.rect(x + 1, y + 3, 3, 1, K.amber);
+  p.rect(x + 1, y + 2, 2, 1, K.amber);
+  p.rect(x + 3, y + 1, 2, 2, K.amber);
+  p.px(x + 3, y + 3, shade(K.amber, -0.2));
   p.px(x + 6, y + 2, K.orange);
 
-  // The eye, and the pirate's hat above it when there is one.
-  if (pirate) p.rect(x + 3, y, 2, 1, C.ink);
+  // The eye, and the pirate's hat above it when there is one: a brim wider than the head, and a crown.
+  if (pirate) {
+    p.rect(x + 2, y, 5, 1, C.ink);
+    p.rect(x + 3, y - 1, 3, 1, C.ink);
+  }
   p.px(x + 4, y + 1, C.ink);
 }
 
@@ -288,7 +270,6 @@ function duckShelf(p: Pen): void {
   duck(p, 2, 20);
   duck(p, 8, 20);
 
-  // The big one on the shelf below: a plain red wellie duck.
   p.rect(11, 19, 2, 1, K.red);
   p.px(2, 2, K.teakLight);
 }
@@ -306,7 +287,7 @@ function miniFridge(p: Pen): void {
   p.rect(4, 11, 5, 4, K.red);
   p.rect(6, 11, 1, 4, C.white);
   p.rect(4, 12, 5, 1, C.white);
-  p.rect(4, 4, 3, 2, K.yellow);
+  p.rect(4, 4, 3, 2, K.amber);
   p.px(5, 5, C.ink);
   p.rect(3, 19, 2, 1, C.ink);
   p.rect(11, 19, 2, 1, C.ink);
@@ -353,16 +334,14 @@ function keyboardCase(p: Pen, f: number): void {
   p.rect(12, 25, 8, 1, shade(K.brass, -0.35));
 
   // The glass case over it: a pale box with a bright edge and a glint.
-  p.rect(3, 1, 26, 19, C.ink);
-  p.rect(4, 2, 24, 17, "#273445");
+  box(p, 3, 1, 26, 19, "#273445");
   p.rect(4, 2, 24, 1, K.glass);
   p.rect(4, 2, 1, 17, K.glass);
   p.rect(27, 2, 1, 17, K.glassDark);
 
   // The keyboard on an acrylic stand, tilted: dark case, rows of keycaps.
   p.rect(14, 15, 4, 3, K.glassDark);
-  p.rect(7, 7, 18, 9, C.ink);
-  p.rect(8, 8, 16, 7, "#3c4454");
+  box(p, 7, 7, 18, 9, "#3c4454");
   const caps = ["#f2f0ea", "#f2f0ea", "#f2f0ea", "#e8584f", "#f2f0ea", "#4f8fe0"];
   for (let row = 0; row < 3; row++) {
     for (let i = 0; i < 7; i++) {
@@ -456,33 +435,7 @@ function whiteboard(p: Pen): void {
   p.rect(26, 12, 2, 1, K.red);
 }
 
-function neonSign(p: Pen, f: number): void {
-  const t = K.pink;
-
-  // A dark board with two chains, the letters in pink neon, and a flicker in the last ones.
-  box(p, 0, 2, 32, 12, "#2f2838");
-  p.rect(1, 3, 30, 1, "#3b3347");
-  p.rect(6, 0, 1, 3, C.metal);
-  p.rect(25, 0, 1, 3, C.metal);
-  const text = "SHIP IT";
-  const x0 = Math.floor((32 - (text.length * 4 - 1)) / 2);
-
-  // Columns from 20 on are the letters that flicker: on frame 0 every letter is lit, after it they go dark.
-  const lit = glyphPixels(text).map(([x, y]): [number, number, boolean] => [x0 + x, 5 + y, x >= 20]);
-  const on = (late: boolean) => f === 0 || !late;
-  for (const [x, y, late] of lit) {
-    if (!on(late)) continue;
-    for (const [dx, dy] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ] as const) {
-      p.px(x + dx, y + dy, withAlpha(t, 0.3));
-    }
-  }
-  for (const [x, y, late] of lit) p.px(x, y, on(late) ? shade(t, 0.55) : shade(t, -0.45));
-}
+const neonSign = (p: Pen, f: number) => neon(p, f, K.pink, "SHIP IT", 5);
 
 const N = {
   red: "#d8402f",
@@ -627,7 +580,7 @@ function nightRamenCounter(p: Pen, frame: number): void {
   const bowl = (x: number) => {
     p.rect(x, 11, 7, 4, C.ink);
     p.rect(x + 1, 11, 5, 3, K.cream);
-    p.rect(x + 1, 11, 5, 1, K.yellow);
+    p.rect(x + 1, 11, 5, 1, K.amber);
     p.px(x + 2, 11, N.red);
     p.px(x + 4, 11, K.green);
     p.rect(x + 2, 14, 3, 1, N.red);
@@ -661,7 +614,7 @@ function nightClawMachine(p: Pen, frame: number): void {
   p.px(cx - 1, 12, K.brass);
   p.px(cx + 1, 12, K.brass);
   p.rect(3, 15, 10, 4, K.pink);
-  p.rect(3, 16, 4, 3, K.yellow);
+  p.rect(3, 16, 4, 3, K.amber);
   p.rect(8, 14, 4, 5, K.green);
   p.disc(5, 15, 1, K.cream);
   p.disc(10, 14, 1, K.cream);
@@ -679,7 +632,7 @@ function nightClawMachine(p: Pen, frame: number): void {
   p.rect(2, 21, 12, 4, N.lacquer);
   p.rect(4, 21, 1, 2, K.chrome);
   p.disc(4, 21, 1, N.red);
-  p.disc(8, 23, 1, K.yellow);
+  p.disc(8, 23, 1, K.amber);
   p.disc(11, 23, 1, K.blue);
   p.rect(12, 21, 1, 1, K.brass);
   box(p, 3, 26, 10, 4, C.ink);
@@ -688,7 +641,7 @@ function nightClawMachine(p: Pen, frame: number): void {
 
 function nightTorii(p: Pen, frame: number): void {
   // A pool of lantern light on the ground between the pillars.
-  oval(p, 24, 41, 18, 3, "rgba(255, 211, 106, 0.25)");
+  oval(p, 24, 40, 18, 3, "rgba(255, 211, 106, 0.25)");
   shadow(p, 4, 42, 40);
 
   // The two pillars, each on a black stone base with a gold ring, shaded left to right.
@@ -736,13 +689,11 @@ const U = {
   teakDark: "#5a3a1c",
   teakLight: "#b57c4b",
   sea: "#1fb5b0",
-  seaDark: "#0f6e86",
   saffron: "#f2b632",
   saffronLight: "#ffd36a",
   hibiscus: "#d6343a",
   hibiscusDark: "#9a2128",
   cream: "#f1e3c2",
-  creamDark: "#d9c9a3",
   indigo: "#243a73",
   indigoDark: "#1b2a5e",
   soga: "#6b4226",
@@ -816,8 +767,7 @@ function nusBatikHanging(p: Pen): void {
 function nusSawahRug(p: Pen): void {
   // A woven rug: a teak border with cream stitches, and inside the rice terraces stepping down in green with a
   // thread of water at each lip, and one buffalo.
-  p.rect(0, 5, 32, 19, C.ink);
-  p.rect(1, 6, 30, 17, U.teakDark);
+  box(p, 0, 5, 32, 19, U.teakDark);
   p.rect(1, 6, 30, 1, U.teak);
   for (let x = 3; x < 30; x += 3) {
     p.px(x, 7, U.cream);
@@ -888,8 +838,7 @@ function nusAngkringanCart(p: Pen, frame: number): void {
   shadow(p, 1, 26, 30);
 
   // The red tarp over the top with a scalloped edge, a lamp under it.
-  p.rect(0, 0, 32, 5, C.ink);
-  p.rect(1, 1, 30, 3, U.hibiscus);
+  box(p, 0, 0, 32, 5, U.hibiscus);
   for (let x = 1; x < 31; x += 6) p.rect(x, 1, 3, 3, "#f06a4a");
   for (let x = 1; x < 31; x += 3) p.px(x, 5, U.hibiscus);
   p.rect(26, 5, 1, 2, C.ink);
@@ -897,8 +846,7 @@ function nusAngkringanCart(p: Pen, frame: number): void {
   p.rect(26, 7, 1, 2, frame ? U.saffronLight : U.saffron);
 
   // The glass cabinet: two shelves of fried snacks in neat rows.
-  p.rect(1, 6, 20, 14, C.ink);
-  p.rect(2, 7, 18, 12, "#bfe6f2");
+  box(p, 1, 6, 20, 14, "#bfe6f2");
   p.rect(2, 7, 2, 12, "#e4f5fd");
   p.rect(2, 12, 18, 1, U.teak);
   p.rect(2, 17, 18, 2, U.teak);
@@ -910,8 +858,7 @@ function nusAngkringanCart(p: Pen, frame: number): void {
   }
 
   // The kettle, steaming, on the counter at the right.
-  p.rect(22, 11, 8, 7, C.ink);
-  p.rect(23, 12, 6, 5, "#cfd6df");
+  box(p, 22, 11, 8, 7, "#cfd6df");
   p.rect(23, 12, 2, 5, "#ffffff");
   p.rect(29, 12, 2, 1, C.ink);
   p.rect(21, 13, 1, 1, C.ink);
@@ -948,8 +895,7 @@ function nusBonangRack(p: Pen): void {
   }
 
   // The rope bed: a red rail along the front with a gold stripe, a rope between the rails.
-  p.rect(2, 17, 28, 4, C.ink);
-  p.rect(3, 18, 26, 2, U.hibiscus);
+  box(p, 2, 17, 28, 4, U.hibiscus);
   p.rect(3, 18, 26, 1, U.saffron);
   p.rect(3, 9, 26, 1, U.teakDark);
 
@@ -967,12 +913,10 @@ function nusBonangRack(p: Pen): void {
   // Two mallets left lying across the middle, padded at the head.
   p.rect(10, 18, 9, 1, C.ink);
   p.rect(11, 18, 7, 1, U.teak);
-  p.rect(8, 17, 3, 3, C.ink);
-  p.rect(9, 18, 1, 1, U.cream);
+  box(p, 8, 17, 3, 3, U.cream);
   p.rect(14, 20, 9, 1, C.ink);
   p.rect(15, 20, 7, 1, U.teakLight);
-  p.rect(22, 19, 3, 3, C.ink);
-  p.rect(23, 20, 1, 1, U.cream);
+  box(p, 22, 19, 3, 3, U.cream);
 }
 
 function nusPinisi(p: Pen, frame: number): void {
@@ -1082,103 +1026,45 @@ function nusPinisi(p: Pen, frame: number): void {
   p.px(33, frame ? 8 : 9, U.sea);
 }
 
-/** The rarity a price puts a piece in, unless its entry says otherwise. */
-function rarityOf(price: number): FancyPiece["rarity"] {
-  if (price >= 200) return "rare";
-  if (price >= 100) return "uncommon";
-  return "common";
-}
-
-const piece = (
-  id: string,
-  name: string,
-  w: number,
-  height: number,
-  price: number,
-  draw: FancyPiece["draw"],
-  extra: Partial<Pick<FancyPiece, "frames" | "frameMs" | "placement" | "rarity">> = {},
-): FancyPiece => ({
-  id,
-  name,
-  w,
-  h: 1,
-  height,
-  price,
-  rarity: rarityOf(price),
-  frames: 1,
-  frameMs: 500,
-  tint: null,
-  placement: "floor",
-  draw,
-  ...extra,
-});
-
 export const HOME_FURNITURE: readonly FancyPiece[] = [
-  piece("cactus", "Cactus", 1, 20, 60, cactus),
-  piece("certificate", "Framed certificate", 1, 16, 70, certificate, { placement: "wall" }),
-  piece("bean-bag", "Bean bag", 1, 16, 90, beanBag),
-  piece("hanging-plant", "Hanging plant", 1, 16, 105, hangingPlant, { placement: "wall" }),
-  piece("wool-rug", "Wool rug", 2, 24, 105, woolRug, { placement: "flat" }),
-  piece("floor-lamp", "Floor lamp", 1, 32, 120, floorLamp),
-  piece("fiddle-fig", "Fiddle-leaf fig", 1, 32, 135, fiddleFig),
-  piece("duck-shelf", "Rubber-duck shelf", 1, 28, 150, duckShelf),
-  piece("wall-whiteboard", "Office whiteboard", 2, 16, 165, whiteboard, { placement: "wall" }),
-  piece("home-fridge", "Mini fridge", 1, 20, 180, miniFridge),
-  piece("bonsai-stand", "Bonsai on a stand", 1, 24, 195, bonsaiStand),
-  piece("bookcase", "Bookcase", 2, 30, 225, bookcase),
-  piece("wall-neon", "Pink neon sign", 2, 16, 300, neonSign, { frames: 2, frameMs: 700, placement: "wall" }),
-  piece("keyboard-case", "Mechanical keyboard display", 2, 30, 390, keyboardCase, {
-    frames: 2,
-    frameMs: 900,
-  }),
+  piece("cactus", 1, 20, cactus),
+  piece("certificate", 1, 16, certificate, { placement: "wall" }),
+  piece("bean-bag", 1, 16, beanBag),
+  piece("hanging-plant", 1, 16, hangingPlant, { placement: "wall" }),
+  piece("wool-rug", 2, 24, woolRug, { placement: "flat" }),
+  piece("floor-lamp", 1, 32, floorLamp),
+  piece("fiddle-fig", 1, 32, fiddleFig),
+  piece("duck-shelf", 1, 28, duckShelf),
+  piece("wall-whiteboard", 2, 16, whiteboard, { placement: "wall" }),
+  piece("home-fridge", 1, 20, miniFridge),
+  piece("bonsai-stand", 1, 24, bonsaiStand),
+  piece("bookcase", 2, 30, bookcase),
+  piece("wall-neon", 2, 16, neonSign, { frames: 2, frameMs: 700, placement: "wall" }),
+  piece("keyboard-case", 2, 30, keyboardCase, { frames: 2, frameMs: 900 }),
   // The Julemarked's Julepynt stall (`JULEPYNT_PIECES`).
   ...JULEPYNT_FURNITURE,
 ];
 
 /** The Night Market case's pieces (`CASE_PIECES` in core/src/case.ts). */
 export const CASE_FURNITURE: readonly FancyPiece[] = [
-  piece("night-lanterns", "Lantern string", 2, 16, 0, nightLanterns, {
+  piece("night-lanterns", 2, 16, nightLanterns, {
     frames: 2,
     frameMs: 600,
     placement: "wall",
-    rarity: "common",
   }),
-  piece("night-koi-rug", "Koi rug", 2, 24, 0, nightKoiRug, { placement: "flat", rarity: "common" }),
-  piece("night-tea-stool", "Tea stool", 1, 18, 0, nightTeaStool, {
-    frames: 2,
-    frameMs: 500,
-    rarity: "common",
-  }),
-  piece("night-ramen-counter", "Ramen counter", 2, 28, 0, nightRamenCounter, {
-    frames: 2,
-    frameMs: 500,
-    rarity: "uncommon",
-  }),
-  piece("night-claw-machine", "Arcade claw machine", 1, 32, 0, nightClawMachine, {
-    frames: 2,
-    frameMs: 500,
-    rarity: "uncommon",
-  }),
-  piece("night-torii", "Torii gate", 3, 44, 0, nightTorii, { frames: 2, frameMs: 650, rarity: "rare" }),
+  piece("night-koi-rug", 2, 24, nightKoiRug, { placement: "flat" }),
+  piece("night-tea-stool", 1, 18, nightTeaStool, { frames: 2, frameMs: 500 }),
+  piece("night-ramen-counter", 2, 28, nightRamenCounter, { frames: 2, frameMs: 500 }),
+  piece("night-claw-machine", 1, 32, nightClawMachine, { frames: 2, frameMs: 500 }),
+  piece("night-torii", 3, 44, nightTorii, { frames: 2, frameMs: 650 }),
 ];
 
 /** The Nusantara case's pieces (`NUSANTARA_PIECES` in core/src/case-nusantara.ts). */
 export const NUSANTARA_FURNITURE: readonly FancyPiece[] = [
-  piece("nus-batik-hanging", "Batik hanging", 2, 16, 0, nusBatikHanging, {
-    placement: "wall",
-    rarity: "common",
-  }),
-  piece("nus-sawah-rug", "Sawah rug", 2, 24, 0, nusSawahRug, { placement: "flat", rarity: "common" }),
-  piece("nus-warung-stool", "Warung stool", 1, 18, 0, nusWarungStool, { rarity: "common" }),
-  piece("nus-angkringan-cart", "Angkringan cart", 2, 28, 0, nusAngkringanCart, {
-    frames: 2,
-    frameMs: 600,
-    rarity: "uncommon",
-  }),
-  piece("nus-bonang-rack", "Bonang rack", 2, 24, 0, nusBonangRack, { rarity: "uncommon" }),
-  piece("nus-pinisi", "Pinisi on the stand", 3, 40, 0, nusPinisi, {
-    frames: 2,
-    frameMs: 700,
-    rarity: "rare",
-  }),
+  piece("nus-batik-hanging", 2, 16, nusBatikHanging, { placement: "wall" }),
+  piece("nus-sawah-rug", 2, 24, nusSawahRug, { placement: "flat" }),
+  piece("nus-warung-stool", 1, 18, nusWarungStool),
+  piece("nus-angkringan-cart", 2, 28, nusAngkringanCart, { frames: 2, frameMs: 600 }),
+  piece("nus-bonang-rack", 2, 24, nusBonangRack),
+  piece("nus-pinisi", 3, 40, nusPinisi, { frames: 2, frameMs: 700 }),
 ];

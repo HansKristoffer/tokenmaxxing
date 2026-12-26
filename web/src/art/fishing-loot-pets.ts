@@ -6,7 +6,6 @@ import type { Pet } from "./pet-base.ts";
  * like the cases' (`case-ragnarok-pets.ts`). `pet-base.ts` files them at `FISHING_BASE + n` in `PETS`.
  */
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const FISHING_PETS: Pet[] = [
   // Axolotl: a pink salamander with three frilly red gill fronds fanning off the back of its head, a big smile, little legs and a finned tail. The fronds and the tail wave.

@@ -122,10 +122,10 @@ describe("drops", () => {
     await sql.execute("INSERT INTO items (owner_id, item, at) VALUES (7, 'pet.1', 0)");
     await grantRewards(sql, 7, 10, 0);
     const id = await takeOut(sql, 7, "pet.1", 0);
-    await placed(sql, { id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7, at: 0 });
+    await placed(sql, { id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7 });
     const seed = await town.config.actions!.seed(callFrom({ kind: "internal" }, sql) as never);
     // What it had before sleeping isn't kept: a ghost of a drop whose call failed goes.
-    setDrops("inn", [{ id: id + 100, item: "pet.2", room: "inn", x: 1, y: 1, by: 7, at: 0 }]);
+    setDrops("inn", [{ id: id + 100, item: "pet.2", room: "inn", x: 1, y: 1, by: 7 }]);
     // The world's own database: the graveyard it keeps (`graveyard.ts`).
     const own = memorySql().sql;
     await migrateGraveyard(own);
@@ -138,8 +138,25 @@ describe("drops", () => {
       client: () => wakingTown(seed),
     } as never);
     expect([mapOf("office:7").at(5, 3), mapOf("office:7").at(5, 4)]).toEqual(["d", "c"]);
-    expect(DROPS.get("inn")).toEqual([{ id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7, at: 0 }]);
+    expect(DROPS.get("inn")).toEqual([{ id, item: "pet.1", room: "inn", x: 3, y: 3, by: 7 }]);
     for (const room of ["inn", "office:7"] as const) setDrops(room, []);
+  });
+
+  test("the sweeper sends the world every company once a day, so a quiet one's house keeps up", async () => {
+    const { sql } = await townDb();
+    await sql.execute(
+      "INSERT INTO companies (id, name, owner_id, plot, created_at) VALUES (1, 'Quiet', 7, 1, 0)",
+    );
+    const sent: number[] = [];
+    const setCompany = async (company: { id: number }) => {
+      sent.push(company.id);
+      return [];
+    };
+    const client = fakeClient({ world: { setCompany } });
+    const c = { db: sql, vars: await townVars(), client: () => client } as never;
+    await town.config.actions!.sweep(c);
+    await town.config.actions!.sweep(c);
+    expect(sent).toEqual([1]);
   });
 
   test("the sweeper takes an hour-old drop off the world's floor and back to its dropper", async () => {
@@ -157,7 +174,6 @@ describe("drops", () => {
         x: 3 + i,
         y: 3,
         by: 7,
-        at: at[i]!,
       };
       await placed(sql, d);
       drops.push(d);

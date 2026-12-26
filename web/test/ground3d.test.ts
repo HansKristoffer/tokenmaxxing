@@ -3,8 +3,7 @@ import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
 installHeadlessGlobals();
 
-const { PLAZA } = await import("@tokenmaxxing/core/maps.ts");
-const { townMap } = await import("../src/render3d/data/town.ts");
+const { PLAZA, townMap } = await import("@tokenmaxxing/core/maps.ts");
 const { COAST, COBBLE, CROSSING, isPavement, isRoadway, ROAD, TOWNHOUSE } =
   await import("@tokenmaxxing/core/old-town.ts");
 const { districtAt } = await import("@tokenmaxxing/core/district.ts");

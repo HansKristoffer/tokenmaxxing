@@ -4,7 +4,7 @@
 // the 3D renderer's own CPU time per frame (`__r3d.frame`), rAF frame gaps, long tasks, draw calls, triangles, JS heap, and
 // with --profile the top self-time functions, with --heap the heap by constructor. Times compare runs on one machine only.
 import { spawn } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,8 +21,10 @@ const out = arg("out", null);
 const port = Number(process.env.PERF_PORT ?? 4691);
 
 let server = null;
+let data = null;
 if (!process.env.QA_ORIGIN) {
   process.env.QA_ORIGIN = `http://localhost:${port}`;
+  data = mkdtempSync(join(tmpdir(), "tm-perf-"));
   server = spawn("bun", ["server/src/main.ts"], {
     env: {
       // The minified bundle and React's production build, as players get them (needs `bun run site:build` once).
@@ -30,15 +32,18 @@ if (!process.env.QA_ORIGIN) {
       ...process.env,
       PORT: String(port),
       RIVET_RUN_ENGINE_PORT: String(port + 10000),
-      RIVETKIT_STORAGE_PATH: mkdtempSync(join(tmpdir(), "tm-perf-")),
+      RIVETKIT_STORAGE_PATH: data,
       RIVET_LOG_LEVEL: "error",
       RIVET__GUARD__TCP_NODELAY: "true",
+      // The same scene every run, whatever the day's weather and outside feeds.
+      FEEDS: "off",
+      SKY_WEATHER: "clear",
       // Lifts the gateway's rate limits, so the crowd's own traffic is not throttled.
       GATEWAY_REQUESTS_PER_MIN: "10000000",
       GATEWAY_SOCKETS_PER_MIN: "10000000",
     },
     stdio: ["ignore", "inherit", "inherit"],
-    // Its own process group: the Rivet engine it starts goes with it (see `stop`).
+    // Its own process group: the Rivet engine it starts goes with it (on exit).
     detached: true,
   });
   for (let i = 0; ; i++) {
@@ -51,10 +56,11 @@ if (!process.env.QA_ORIGIN) {
     await new Promise((r) => setTimeout(r, 500));
   }
 }
-const stop = () => {
-  if (server?.exitCode === null) process.kill(-server.pid, "SIGTERM");
-};
-process.on("exit", stop);
+const isRunning = () => server !== null && server.exitCode === null && server.signalCode === null;
+process.on("exit", () => {
+  if (isRunning()) process.kill(-server.pid, "SIGTERM");
+  if (data) rmSync(data, { recursive: true, force: true, maxRetries: 3 });
+});
 
 const { GL_ARGS, openGame, playwright, ready, signUp, through, ORIGIN } = await import("../qa/lib.mjs");
 const { mapOf, portal, route, stepTarget } = await import("../../core/src/world.ts");
@@ -418,5 +424,10 @@ walking = false;
 await Promise.all(walks);
 await browser.close();
 if (out) writeFileSync(out, JSON.stringify(results, null, 2));
-stop();
+if (isRunning()) {
+  // Gone before its data is (on exit), so it writes none of it again.
+  const gone = new Promise((r) => server.once("exit", r));
+  process.kill(-server.pid, "SIGTERM");
+  await Promise.race([gone, new Promise((r) => setTimeout(r, 15_000))]);
+}
 process.exit(0);

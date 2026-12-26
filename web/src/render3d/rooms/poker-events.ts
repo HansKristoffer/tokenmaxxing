@@ -61,6 +61,8 @@ export function tableText(state: PokerState): string {
 export class PokerEvents {
   private readonly seats: HTMLDivElement[] = [];
   private pot: HTMLDivElement | null = null;
+  /** The state on the felt: every event from the server is a new object. */
+  private shown: PokerState | null | undefined;
   private readonly text = new Map<HTMLElement, string>();
 
   constructor(private readonly table: PokerModel | null) {}
@@ -76,7 +78,10 @@ export class PokerEvents {
     const { table } = this;
     if (!table) return;
     const state = hud.get().poker;
-    table.show(sceneOf(state));
+    if (state !== this.shown) {
+      this.shown = state;
+      table.show(sceneOf(state));
+    }
 
     const seated = state?.seats.some((s) => s !== null) ?? false;
     if (!state || !seated) {

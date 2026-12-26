@@ -1,29 +1,18 @@
-import { compact, countdown, plural } from "@tokenmaxxing/core/format.ts";
+import { compact, plural } from "@tokenmaxxing/core/format.ts";
 import { BOSSES, bossAt, rewardFor } from "@tokenmaxxing/core/raid.ts";
 import type { Raid } from "@tokenmaxxing/server/registry";
 import { useEffect, useRef, useState } from "react";
-import { bossSilhouette } from "../art/bosses.ts";
-import { send } from "../game/input.ts";
-import { hpLeft, opensAt } from "../game/raidfx.ts";
+import { hpLeft, hpShare, hpTone, opensAt } from "../game/raidfx.ts";
+import { travel } from "../game/send.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
 import { hud, toast, useHud } from "../store.ts";
 import { dayText, durationText } from "./format.ts";
-import { ItemIcon } from "./ItemIcon.tsx";
 import { LootSection } from "./Loot.tsx";
-import { HowItWorks, Modal, Pills, Pixels, RankList, useTicker } from "./ui.tsx";
-
-const share = (r: Raid) => (r.hp > 0 ? hpLeft(r) / r.hp : 0);
-
-/** Green above half the HP, amber above a fifth, red below that. */
-function hpTone(s: number): "ok" | "low" | "dire" {
-  if (s > 0.5) return "ok";
-  if (s > 0.2) return "low";
-  return "dire";
-}
+import { HowItWorks, Modal, Pills, RankList, useTicker } from "./ui.tsx";
 
 function HpBar({ raid }: { raid: Raid }) {
-  const s = share(raid);
+  const s = hpShare(raid);
   return (
     // The numbers are in the text beside it.
     <div className="hp" aria-hidden="true">
@@ -36,26 +25,14 @@ function HpBar({ raid }: { raid: Raid }) {
 function rungText(raid: Raid): string {
   if (raid.closed) return "week over";
   if (raid.cleared) return "cleared";
-  return `rung ${raid.boss.rung} · ${Math.ceil(share(raid) * 100)}%`;
+  return `rung ${raid.boss.rung} · ${Math.ceil(hpShare(raid) * 100)}%`;
 }
 
 /** In the corner, under the games: the boss, its rung and HP, and how long the town has left. */
 export function RaidBox() {
   const raid = useHud((s) => s.raid);
-  useTicker(raid?.prelaunch ? 1000 : 60_000, !!raid);
+  useTicker(60_000, !!raid);
   if (!raid) return null;
-  if (raid.prelaunch)
-    return (
-      <section className="panel raid-box raid-teaser-box" aria-label="Raid">
-        <button type="button" className="plaque" onClick={() => hud.set({ panel: { kind: "raid" } })}>
-          Something is coming ›
-        </button>
-        <div className="raid-clock" role="timer">
-          {countdown(raid.launchAt)}
-        </div>
-        <p className="raid-when muted small">Mon {opensAt(raid)}</p>
-      </section>
-    );
   return (
     <section className="panel raid-box" aria-label="Raid">
       <button type="button" className="plaque" onClick={() => hud.set({ panel: { kind: "raid" } })}>
@@ -146,48 +123,6 @@ function Ladder({ raid }: { raid: Raid }) {
   );
 }
 
-/** Before the first raid: a countdown, the first boss's shadow, and what's coming. */
-function Teaser({ raid }: { raid: Raid }) {
-  const { rules } = raid;
-  return (
-    <Modal title="⚠️ Something is coming">
-      <div className="raid raid-teaser">
-        <div className="raid-shadow">
-          {/* The first boss's shadow, big and crisp. */}
-          <ItemIcon spec={{ kind: "boss", id: raid.boss.id }} size={132} className="raid-silhouette">
-            <Pixels
-              sprite={bossSilhouette(raid.boss.id)}
-              width={132}
-              height={132}
-              className="raid-silhouette"
-              label="A shadow, waiting"
-            />
-          </ItemIcon>
-          <span className="raid-qqq">???</span>
-        </div>
-        <p className="raid-hint muted small">It has a limit. Soon, so will you.</p>
-        <p className="raid-countdown" role="timer">
-          {countdown(raid.launchAt)}
-        </p>
-        <p className="raid-status">
-          The Raid Dungeon opens <strong>Monday at {opensAt(raid)}</strong>. Until then the gate in the square
-          stays boarded up.
-        </p>
-        <p className="muted small">
-          Rung 1 so far: <strong>{compact(raid.hp)} HP</strong>, {Math.round(rules.hpShare * 100)}% of
-          everything the town syncs this week (at least {compact(rules.minHp)}). The more you burn now, the
-          bigger it gets.
-        </p>
-
-        <h3>How it works</h3>
-        <div className="muted small">
-          <Rules raid={raid} />
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 /** The raid's rules, as short as they go. */
 function Rules({ raid }: { raid: Raid }) {
   const { rules } = raid;
@@ -228,17 +163,18 @@ export function RaidPanel() {
   const raid = useHud((s) => s.raid);
   const signedIn = useHud((s) => s.me !== null);
   const [tab, setTab] = useState<Tab>("ladder");
-  useTicker(raid?.prelaunch ? 1000 : 60_000, !!raid);
+  useTicker(60_000, !!raid);
   if (!raid) return null;
-  if (raid.prelaunch) return <Teaser raid={raid} />;
   const { rules, me } = raid;
   const tabs: (readonly [Tab, string])[] = [["ladder", "Ladder"]];
   if (raid.loot && signedIn) tabs.push(["loot", "Loot"]);
   if (raid.top.length > 0) tabs.push(["ranks", "Ranks"]);
+  // A new week can take the open tab away (nobody on Ranks yet).
+  const shown = tabs.some(([t]) => t === tab) ? tab : "ladder";
   return (
     <Modal title={`${raid.boss.emoji} ${raid.boss.name} · Rung ${raid.boss.rung}`}>
       <div className="raid">
-        <p className="raid-status">
+        <p>
           {raid.closed ? (
             <>
               🏁 The week is over: the town cleared <strong>{raid.kills.length}</strong>{" "}
@@ -254,7 +190,7 @@ export function RaidPanel() {
         </p>
         <HpBar raid={raid} />
         {me && (
-          <p className="raid-me">
+          <p>
             {me.damage > 0 ? (
               <>
                 You hit for <strong>{compact(me.damage)}</strong> this week
@@ -273,26 +209,18 @@ export function RaidPanel() {
           </p>
         )}
         {raid.shots > 0 && (
-          <p className="raid-me">
+          <p>
             🎯 Shot off it in the square this week: <strong>{compact(raid.shots)}</strong>
           </p>
         )}
         {world.room !== "dungeon" && (
-          <button
-            type="button"
-            className="primary raid-go"
-            onClick={() => {
-              hud.set({ panel: null });
-              world.portalPending = true;
-              send(conn.enterDungeon());
-            }}
-          >
+          <button type="button" className="primary raid-go" onClick={() => travel(conn.enterDungeon())}>
             ⚔️ Go to the dungeon
           </button>
         )}
 
-        {tabs.length > 1 && <Pills value={tab} options={tabs} onChange={setTab} />}
-        {tab === "ladder" && (
+        {tabs.length > 1 && <Pills value={shown} options={tabs} onChange={setTab} />}
+        {shown === "ladder" && (
           <>
             <Ladder raid={raid} />
             {(raid.last || (me && me.coins > 0)) && (
@@ -303,8 +231,8 @@ export function RaidPanel() {
             )}
           </>
         )}
-        {tab === "loot" && <LootSection raid={raid} />}
-        {tab === "ranks" && (
+        {shown === "loot" && <LootSection raid={raid} />}
+        {shown === "ranks" && (
           <>
             <h3>Raiders</h3>
             <div className="miniboard">
@@ -345,28 +273,20 @@ export function RaidPanel() {
 }
 
 /**
- * A toast for each boss that fell while I was here, and one when the first raid opens. The first raid
- * after load is just where things stood.
+ * A toast for each boss that fell while I was here. The first raid after load is just where things stood.
  */
 export function useRaidNews(): void {
   const raid = useHud((s) => s.raid);
-  const seen = useRef<{ week: string; kills: number; prelaunch: boolean } | null>(null);
+  const seen = useRef<{ week: string; kills: number } | null>(null);
   useEffect(() => {
     if (!raid) return;
     const before = seen.current;
-    if (before?.prelaunch && !raid.prelaunch) {
-      toast("raid-open", [`⚔️ The Raid Dungeon is open: ${raid.boss.name} awaits.`], {
-        open: { kind: "raid" },
-        className: "raid-launch-toast",
-        ms: 12_000,
-      });
-    }
     if (before && before.week === raid.week && raid.kills.length > before.kills) {
       const fell = raid.kills.slice(before.kills);
       const lines = fell.map((k) => `🏆 ${k.boss.name} fell!${k.paid ? ` 🪙 ${k.coins} for you` : ""}`);
       toast("raid-fell", lines, { open: { kind: "raid" }, ms: 10_000 });
     }
 
-    seen.current = { week: raid.week, kills: raid.kills.length, prelaunch: raid.prelaunch };
+    seen.current = { week: raid.week, kills: raid.kills.length };
   }, [raid]);
 }

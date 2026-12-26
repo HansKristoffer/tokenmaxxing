@@ -88,10 +88,4 @@ export class Fireworks3d {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
-
-  dispose(): void {
-    this.sparks.geometry.dispose();
-    (this.sparks.material as THREE.Material).dispose();
-    this.sparks.dispose();
-  }
 }

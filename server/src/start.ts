@@ -2,15 +2,9 @@
  * The production entry point (compiled.ts, Dockerfile): starts the Rivet engine itself, then `main.ts`, and
  * starts `main.ts` again when it exits while the engine is still up.
  *
- * Why: RivetKit gives its envoy 30 s to be answered by the engine (`ENVOY_START_TIMEOUT`, not
- * configurable), and when the engine opens `ActiveEnvoyIndexVolume` after a restart its first
- * `IndexUpsertActiveEnvoy` runs full-prefix scans (`prepare_active_envoy_index`) over accumulated
- * heartbeat tombstones. With the default 5 s generic command deadline, a scan that takes longer
- * than 5 s is cancelled before advancing its cursor, so every connect hits
- * `request_deadline_exceeded` and `main.ts` times out after 30 s. Raising `command_timeout_ms`
- * and `filesystem.request_timeout_ms` lets the scan finish, and keeping the engine alive across
- * `main.ts` restarts lets a follow-up attempt meet a warm, reconciled engine instead of starting
- * cold again.
+ * Why: RivetKit gives its envoy a fixed time to be answered by the engine (`ENVOY_START_TIMEOUT`, not
+ * configurable), and an engine opening a large store can miss it. So the engine outlives `main.ts`, and the
+ * next attempt meets a warm one instead of starting cold again.
  *
  * The engine's environment and config mirror what RivetKit 3.1.2 passes when it spawns it
  * (`engine_env` and `write_engine_config` in rivetkit-rust/packages/engine-process); a RivetKit upgrade
@@ -77,8 +71,9 @@ function startEngine(binary: string) {
       RIVET__STORAGE__WRITE_TO_COLD_AFTER_MS: "5000",
       RIVET__STORAGE__STOP_TIMEOUT_MS: "6000",
       RIVET__STORAGE__STOP_TEARDOWN_MS: "2000",
-      // Give startup ActiveEnvoyIndexVolume reconciliation room to finish scanning tombstones
-      // instead of being cancelled at the 5 s generic command deadline.
+      // After a restart the engine's first `IndexUpsertActiveEnvoy` scans all of `ActiveEnvoyIndexVolume`'s
+      // heartbeat tombstones. The default command deadline cancels a long scan before its cursor moves, so
+      // it never finishes and every connect ends in `request_deadline_exceeded`.
       RIVET__STORAGE__COMMAND_TIMEOUT_MS: "60000",
       RIVET__STORAGE__FILESYSTEM__REQUEST_TIMEOUT_MS: "60000",
       RIVET__PEGBOARD__NODE_LOST_THRESHOLD: "7000",
@@ -142,8 +137,12 @@ async function shutdown(signal: NodeJS.Signals, code = 0) {
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
 process.on("SIGINT", () => void shutdown("SIGINT"));
 
-// This same program, as `main.ts` (compiled.ts). From source, Bun needs its file named.
-const main = [process.execPath, ...(Bun.isStandaloneExecutable ? [] : [Bun.main]), "main"];
+// This same program, as `main.ts` (compiled.ts). From source, Bun needs that file named.
+const main = [
+  process.execPath,
+  ...(Bun.isStandaloneExecutable ? [] : [`${import.meta.dir}/compiled.ts`]),
+  "main",
+];
 for (let attempt = 1; !stopping && engineUp; attempt++) {
   const at = performance.now();
   server = Bun.spawn(main, { stdio: ["ignore", "inherit", "inherit"] });

@@ -5,15 +5,20 @@ import {
   MAX_BETS,
   MAX_SPIN,
   PAYS,
+  ROULETTE_HISTORY,
   type RouletteState,
   SPIN_MS,
   SPOTS,
   WHEEL,
 } from "@tokenmaxxing/core/roulette.ts";
+import type { StepResult } from "@tokenmaxxing/core/world.ts";
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { errorText } from "../errors.ts";
 import { sitRoulette } from "../game/input.ts";
+import { PLAYER_COLORS } from "../game/roulette.ts";
 import { world } from "../game/world.ts";
 import { conn, refreshWallet } from "../net.ts";
+import { graphics } from "../settings/graphics.ts";
 import { hud, useHud } from "../store.ts";
 import { coins } from "./format.ts";
 import { Modal, useTicker } from "./ui.tsx";
@@ -21,7 +26,6 @@ import { Modal, useTicker } from "./ui.tsx";
 type Table = RouletteState & { at: number };
 
 const CHIPS = [5, 10, 25, 50, 100];
-const HISTORY = 12;
 const DOCK_HISTORY = 5;
 const STEP = 360 / WHEEL.length;
 /** Three rows of the grid, top to bottom: 3, 6, 9... then 2, 5... then 1, 4... (columns c3, c2, c1). */
@@ -35,16 +39,6 @@ const OUTSIDE: { on: BetOn; label: string }[] = [
   { on: "high", label: "19-36" },
 ];
 
-const PLAYER_COLORS = [
-  "#e9b73d",
-  "#4aa3ff",
-  "#c46bff",
-  "#ff8a4a",
-  "#4ade80",
-  "#f472b6",
-  "#22d3ee",
-  "#a3e635",
-];
 const sum = (bets: readonly Bet[]) => bets.reduce((a, b) => a + b.stake, 0);
 /** The stake on each spot, summed over the bets that name it. */
 const stakesBySpot = (bets: readonly Bet[]) => {
@@ -54,7 +48,6 @@ const stakesBySpot = (bets: readonly Bet[]) => {
 };
 const betsOf = (totals: Map<BetOn, number>): Bet[] => [...totals].map(([on, stake]) => ({ on, stake }));
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const NAMES: Record<string, string> = {
   d1: "1st 12",
   d2: "2nd 12",
@@ -116,7 +109,7 @@ function Wheel({ table }: { table: Table | null }) {
   const landOn = (pocket: number, animated: boolean) => {
     const i = WHEEL.indexOf(pocket as (typeof WHEEL)[number]);
     if (i < 0) return;
-    if (reduced() || !animated) {
+    if (graphics.effective().reduceMotion || !animated) {
       setAnimate(false);
       // Turn back by the angle from where the wheel stands to pocket `i`, within one turn.
       setWheel((w) => {
@@ -180,7 +173,10 @@ function Wheel({ table }: { table: Table | null }) {
         </svg>
       </div>
       <div className="rl-arm" style={{ transform: `rotate(${arm}deg)`, transition: t }}>
-        <span className={`rl-ball${table?.last && phase !== "betting" ? " in" : ""}`} />
+        <span
+          className={`rl-ball${table?.last && phase !== "betting" ? " in" : ""}`}
+          style={{ transitionDuration: `${SPIN_MS}ms` }}
+        />
       </div>
       <span className="rl-pointer" />
     </div>
@@ -296,7 +292,17 @@ function RouletteDock() {
   const open = !!table && phase === "betting" && left > 0;
   const balance = (wallet?.balance ?? 0) + sum(mine?.bets ?? []);
 
-  /** Sends the whole bet set; one at a time (the server refuses overlapping ones), the latest set wins. */
+  /** Asks the table, shows why when it refuses or can't be reached, and says whether it was taken. */
+  const ask = async (call: Promise<StepResult>): Promise<boolean> => {
+    const r = await call.catch((e) => ({ notice: errorText(e) }));
+    const notice = r && "notice" in r ? r.notice : null;
+    setProblem(notice);
+    return notice === null;
+  };
+  /**
+   * Sends the whole bet set; one at a time (the server refuses overlapping ones), the latest set wins. When that
+   * one is refused, the board goes back to the bets the table holds.
+   */
   const push = async (next: Bet[]) => {
     const f = flight.current;
     f.bets = next;
@@ -305,16 +311,14 @@ function RouletteDock() {
       return;
     }
     f.busy = true;
-    try {
-      do {
-        f.dirty = false;
-        const r = await conn.rouletteBet(f.bets);
-        setProblem(r && "notice" in r ? r.notice : null);
-      } while (f.dirty);
-      void refreshWallet();
-    } finally {
-      f.busy = false;
-    }
+    let taken: boolean;
+    do {
+      f.dirty = false;
+      taken = await ask(conn.rouletteBet(f.bets));
+    } while (f.dirty);
+    f.busy = false;
+    if (!taken) setPlaced(hud.get().roulette?.players.find((p) => p.userId === me)?.bets ?? []);
+    void refreshWallet().catch(() => {});
   };
   const set = (next: Bet[]) => {
     setPlaced(next);
@@ -331,10 +335,6 @@ function RouletteDock() {
     if (!open) return;
     const i = placed.findLastIndex((x) => x.on === on);
     if (i >= 0) set(placed.filter((_, j) => j !== i));
-  };
-  const ready = async () => {
-    const r = await conn.rouletteReady(!mine?.ready);
-    setProblem(r && "notice" in r ? r.notice : null);
   };
 
   const last = table?.last ?? null;
@@ -374,7 +374,7 @@ function RouletteDock() {
         <span className={open ? "pk-status mine" : "pk-status"} role="status">
           {status}
         </span>
-        <button type="button" onClick={() => void conn.rouletteLeave()}>
+        <button type="button" onClick={() => void ask(conn.rouletteLeave())}>
           Leave table
         </button>
       </header>
@@ -390,7 +390,7 @@ function RouletteDock() {
           {spot("n:0", "green rl-zero", "0")}
           {ROWS.map((row, r) => row.map((n) => spot(`n:${n}`, `${colorOf(n)} rl-r${r + 1}`, n)))}
           {(["c3", "c2", "c1"] as const).map((c, r) => spot(c, `rl-col rl-r${r + 1}`, "2:1"))}
-          {(["d1", "d2", "d3"] as const).map((d, i) => spot(d, `rl-dozen rl-d${i + 1}`, NAMES[d]))}
+          {(["d1", "d2", "d3"] as const).map((d, i) => spot(d, `rl-d${i + 1}`, NAMES[d]))}
           {OUTSIDE.map((o, i) => {
             const colour = o.on === "red" || o.on === "black" ? o.on : "";
             return spot(o.on, `rl-out ${colour} rl-o${i + 1}`, o.label);
@@ -435,7 +435,7 @@ function RouletteDock() {
           className="primary rl-spin"
           aria-pressed={!!mine?.ready}
           disabled={!open || bets.length === 0}
-          onClick={() => void ready()}
+          onClick={() => void ask(conn.rouletteReady(!mine?.ready))}
         >
           {mine?.ready ? "Ready ✓" : "Spin now"}
         </button>
@@ -508,10 +508,10 @@ export function RouletteWatch() {
           <p className="rl-status" role="status">
             {status}
           </p>
-          <History table={table} count={HISTORY} />
+          <History table={table} count={ROULETTE_HISTORY} />
         </div>
         <div className="rl-right">
-          {landed && last && phase !== "spinning" ? (
+          {landed && phase !== "spinning" ? (
             <div className="rl-result" role="status">
               <div className="rl-res-head">
                 <span className={`rl-hist big ${last.color}`}>{last.pocket}</span>
@@ -519,7 +519,7 @@ export function RouletteWatch() {
               </div>
               <ul className="rl-res-list">
                 {last.results.map((o) => (
-                  <li key={o.userId} className={o.payout > o.staked ? "won" : "lost"}>
+                  <li key={o.userId}>
                     <span>
                       {o.userId === me ? "You" : o.name}{" "}
                       {o.payout > o.staked

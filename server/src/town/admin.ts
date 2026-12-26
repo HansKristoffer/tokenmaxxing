@@ -1,6 +1,6 @@
 import { levelFor } from "@tokenmaxxing/core/format.ts";
 import { addDays, dayKey } from "@tokenmaxxing/core/range.ts";
-import { type Leader, RANKING } from "@tokenmaxxing/core/statue.ts";
+import { type Leader, PIN_MAX, RANKING } from "@tokenmaxxing/core/statue.ts";
 import { houseTier } from "@tokenmaxxing/core/world.ts";
 import { sortBy } from "hanzio";
 import { UserError } from "rivetkit";
@@ -132,13 +132,14 @@ export async function users(sql: Sql, now: number): Promise<AdminUser[]> {
   const rows = await all<{
     id: number;
     name: string;
+    bio: string | null;
     createdAt: number;
     companyId: number | null;
     companyName: string | null;
     ownerId: number | null;
   }>(
     sql,
-    `SELECT u.id, u.name, u.created_at AS createdAt, u.company_id AS companyId,
+    `SELECT u.id, u.name, u.bio, u.created_at AS createdAt, u.company_id AS companyId,
             c.name AS companyName, c.owner_id AS ownerId
      FROM users u LEFT JOIN companies c ON c.id = u.company_id ORDER BY u.id DESC`,
   );
@@ -155,25 +156,15 @@ export async function users(sql: Sql, now: number): Promise<AdminUser[]> {
       )
     ).map((r) => [r.userId, r]),
   );
-  const perUser = async (query: string) =>
-    new Map((await all<{ userId: number; n: number }>(sql, query)).map((r) => [r.userId, r.n]));
+  const perUser = async (query: string, ...args: unknown[]) =>
+    new Map((await all<{ userId: number; n: number }>(sql, query, ...args)).map((r) => [r.userId, r.n]));
   const items = await perUser("SELECT owner_id AS userId, COUNT(*) AS n FROM items GROUP BY owner_id");
   const games = await perUser("SELECT user_id AS userId, COUNT(*) AS n FROM match_players GROUP BY user_id");
-  const capped = new Map(
-    (
-      await all<{ userId: number; n: number }>(
-        sql,
-        "SELECT user_id AS userId, SUM(tokens) AS n FROM capped_daily WHERE day >= ? GROUP BY user_id",
-        addDays(today, -29),
-      )
-    ).map((r) => [r.userId, r.n]),
+  const capped = await perUser(
+    "SELECT user_id AS userId, SUM(tokens) AS n FROM capped_daily WHERE day >= ? GROUP BY user_id",
+    addDays(today, -29),
   );
   const bioReports = await perUser("SELECT target AS userId, COUNT(*) AS n FROM bio_reports GROUP BY target");
-  const bios = new Map(
-    (await all<{ id: number; bio: string }>(sql, "SELECT id, bio FROM users WHERE bio IS NOT NULL")).map(
-      (r) => [r.id, r.bio],
-    ),
-  );
   const coins = await balances(sql, now);
   return rows.map((r) => {
     const u = usage.get(r.id);
@@ -192,7 +183,7 @@ export async function users(sql: Sql, now: number): Promise<AdminUser[]> {
       items: items.get(r.id) ?? 0,
       games: games.get(r.id) ?? 0,
       capped30d: capped.get(r.id) ?? 0,
-      bio: bios.get(r.id) ?? null,
+      bio: r.bio,
       bioReports: bioReports.get(r.id) ?? 0,
     };
   });
@@ -247,16 +238,21 @@ export async function companies(sql: Sql): Promise<AdminCompany[]> {
  * Deletes an account: its usage, activity, purchases, items, rewards, office, application, trade offers
  * and company seat (the company hands over or closes, as when leaving). Items it dropped go too, except
  * company furniture, which stays the company's.
- * Refused while they have coins on a game that isn't settled, so no pot comes up short. Their `ledger`
- * and `match_players` rows stay: other players' games add up with them, and ids are never reused
- * (`deleted_users`).
+ * Refused while they have coins on a game that isn't settled, so no pot comes up short: a stake or bet
+ * still held, or a poker seat. A roulette bet goes with them, as only the house plays against it. What
+ * stays: their `ledger`, `company_ledger` and `match_players` rows, as other players' games and the
+ * company's wallet add up with them, the `loot` a raid gave, and `fastelavn_king`, the year's key. Ids are
+ * never reused (`deleted_users`).
  */
 export async function deleteUser(sql: Sql, userId: number, now: number): Promise<Changed> {
   const u = await userById(sql, userId);
   const playing = await one(
     sql,
-    `SELECT ref FROM ledger WHERE kind NOT IN ('admin', 'case', 'vendor', 'roulette') AND ref IN (SELECT ref FROM ledger WHERE user_id = ?)
-     GROUP BY ref HAVING SUM(amount) < 0 LIMIT 1`,
+    `SELECT ref FROM ledger WHERE kind IN ('stake', 'bet', 'payout', 'refund', 'winnings')
+       AND ref IN (SELECT ref FROM ledger WHERE user_id = ?)
+     GROUP BY ref HAVING SUM(amount) < 0
+     UNION ALL SELECT 'poker' FROM poker_seats WHERE user_id = ? LIMIT 1`,
+    userId,
     userId,
   );
   if (playing) {
@@ -287,6 +283,13 @@ export async function deleteUser(sql: Sql, userId: number, now: number): Promise
     "retro_scores",
     "prestiges",
     "raid_shots",
+    "trophy_awards",
+    "quest_days",
+    "quest_counts",
+    "case_dry",
+    "halloween_knocks",
+    "sugar_kings",
+    "roulette_bets",
   ])
     await sql.execute(`DELETE FROM ${table} WHERE user_id = ?`, userId);
   await sql.execute("DELETE FROM bio_reports WHERE target = ? OR reporter = ?", userId, userId);
@@ -356,9 +359,9 @@ function line(raw: unknown, what: string, max: number, required: boolean): strin
  */
 export function statuePin(model: unknown, org: unknown, ranking: unknown): Leader {
   return {
-    model: line(model, "model", 48, true),
-    org: line(org, "maker", 32, true),
-    ranking: line(ranking, "ranking", 48, false) || RANKING,
+    model: line(model, "model", PIN_MAX.model, true),
+    org: line(org, "maker", PIN_MAX.org, true),
+    ranking: line(ranking, "ranking", PIN_MAX.ranking, false) || RANKING,
     score: null,
     asOf: null,
   };

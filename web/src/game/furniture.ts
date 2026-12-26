@@ -9,10 +9,11 @@ import {
 } from "@tokenmaxxing/core/world.ts";
 import { conn, refreshMe, refreshWallet, town } from "../net.ts";
 import { hud } from "../store.ts";
+import { typing } from "../typing.ts";
 import { viewHooks } from "./camera.ts";
 import { ghostFits, UndoStack } from "./furniture-logic.ts";
-import { send } from "./input.ts";
 import type { Tile } from "./renderer.ts";
+import { travel } from "./send.ts";
 import { pickTile } from "./stage.ts";
 import { roomName, self, world } from "./world.ts";
 
@@ -132,8 +133,16 @@ export function startPlace(item: string, company = false): boolean {
     }
   } else if (ownerOfOffice(world.room) !== world.selfId) {
     ghost.pending = item;
-    hud.set({ panel: null, dialog: "Taking you to your Office to put it down." });
-    send(conn.visit(world.selfId));
+    hud.set({ dialog: "Taking you to your Office to put it down." });
+    const visit = conn.visit(world.selfId);
+    travel(visit);
+    // Not let in: or the piece would come out by itself the next time you walk in.
+    const giveUp = () => {
+      ghost.pending = null;
+    };
+    void visit.then((r) => {
+      if (!r || "notice" in r) giveUp();
+    }, giveUp);
     return true;
   }
   const [dx, dy] = DIRS[me.facing];
@@ -220,6 +229,7 @@ export function recordTake(d: Drop): void {
     item: d.item,
     x: d.x,
     y: d.y,
+    rot: rotOf(d.rot),
     ...(d.co !== undefined && { co: d.co }),
   });
 }
@@ -240,7 +250,7 @@ async function undo(): Promise<void> {
     if (step.kind === "move") r = await conn.move(step.id, step.x, step.y, step.rot);
     else if (step.kind === "place") r = await conn.putBack(step.id);
     else {
-      const at = { x: step.x, y: step.y };
+      const at = { x: step.x, y: step.y, rot: step.rot };
       r = step.co === undefined ? await town.drop(step.item, at) : await town.placePiece(step.item, at);
     }
     if (step.kind === "take" && r?.drop) undoStack.remap(step.id, r.drop.id);
@@ -271,8 +281,6 @@ export function tickGhost(): void {
   const [dx, dy] = DIRS[me.facing];
   aim({ x: me.x + dx, y: me.y + dy });
 }
-
-const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
 /** The mode's keys, clicks and pointer, ahead of the game's own (walking, interacting). Both renderers. */
 export function bindGhost(canvas: HTMLElement): void {

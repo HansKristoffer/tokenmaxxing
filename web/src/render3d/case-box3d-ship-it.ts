@@ -4,7 +4,7 @@
  * coming out of the light. The key is a pair of dog tags.
  */
 import * as THREE from "three";
-import { canvasTexture, glow, Model, painted, tint } from "./kit/kit.ts";
+import { canvasTexture, glow, Model, painted, ticks, tint } from "./kit/kit.ts";
 
 const OLIVE = "#66734a";
 const OLIVE_D = "#4a5436";
@@ -16,9 +16,6 @@ const FOAM = "#2c3038";
 const SPRAY = ["#ff5aa0", "#46d3f0", "#9dff8a", "#ffd27a"];
 
 const [W, D, BODY_H, LID_H] = [0.92, 0.6, 0.42, 0.2];
-
-type Animator = (t: number) => void;
-type Register = (model: Model, fn: Animator) => void;
 
 /** The arrow and the words, stencilled: on the front of it and on a tag. */
 const stencil = (w: number, h: number, words: boolean, back: string) =>
@@ -56,7 +53,7 @@ function runs(m: Model, y: number, z: number, list: readonly (readonly [number, 
   }
 }
 
-export function buildShipItBox(open: boolean, register: Register): Model {
+export function buildShipItBox(open: boolean): Model {
   const m = new Model();
   m.box([W, BODY_H, D], OLIVE, [0, 0, 0], 0.03);
   m.box([W + 0.01, 0.05, D + 0.01], OLIVE_D, [0, 0.03, 0], 0.012);
@@ -138,7 +135,7 @@ export function buildShipItBox(open: boolean, register: Register): Model {
   const drops = Array.from({ length: 14 }, (_, i) =>
     m.box([0.04, 0.04, 0.04], glow(SPRAY[i % SPRAY.length]!), [0, BODY_H, 0], 0.008),
   );
-  register(m, (t) => {
+  const animate = (t: number) => {
     beamOf.opacity = 0.23 + 0.06 * Math.sin(t * 2.6);
     for (const [i, d] of drops.entries()) {
       const k = (t * 0.55 + i * 0.618) % 1;
@@ -152,11 +149,15 @@ export function buildShipItBox(open: boolean, register: Register): Model {
       d.rotation.set(t * 2 + i, t * 3 + i, 0);
       d.scale.setScalar(Math.max(0.01, Math.sin(k * Math.PI)));
     }
-  });
+  };
+  ticks.push(animate);
+
+  // Pose the model at t = 0 now, so the first frame is not the unanimated rest pose.
+  animate(0);
   return m;
 }
 
-export function buildShipItKey(register: Register): Model {
+export function buildShipItKey(): Model {
   const m = new Model();
   const spin = m.part([0, 0, 0]);
   const tag = (x: number, z: number, turn: number, color: string, face: boolean) => {
@@ -179,7 +180,7 @@ export function buildShipItKey(register: Register): Model {
     const a = (i / 16) * Math.PI * 2;
     spin.ball(0.021, tint(STEEL, 0.1), [Math.sin(a) * 0.17, 1.02 + Math.cos(a) * 0.24, 0], [1, 1, 1], 6);
   }
-  register(m, (t) => {
+  ticks.push((t) => {
     spin.rotation.y = t * 0.9;
     front.rotation.z = 0.06 + 0.05 * Math.sin(t * 2.1);
     back.rotation.z = -0.16 + 0.06 * Math.sin(t * 2.1 + 1);

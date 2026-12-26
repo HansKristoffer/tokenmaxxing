@@ -23,28 +23,21 @@ function harness(budgetMs = 4, cost = 1.5) {
   return { q, cache, log, frame, frames, tick: (ms: number) => (clock += ms) };
 }
 
-test("the LRU keeps the most recent, within the entry and cost caps, and tells what it drops", () => {
-  const gone: number[] = [];
-  const c = new LruCache<number>(
-    3,
-    10,
-    (v) => v,
-    (v) => gone.push(v),
-  );
+test("the LRU keeps the most recent, within the entry and cost caps", () => {
+  const c = new LruCache<number>(3, 10, (v) => v);
+  const has = (...keys: string[]) => keys.filter((k) => c.get(k) !== undefined);
   c.set("a", 1);
   c.set("b", 2);
   c.set("c", 3);
   expect(c.get("a")).toBe(1); // a is now the most recent
   c.set("d", 4); // four entries: the oldest (b) goes
-  expect(c.get("b")).toBeUndefined();
-  expect(gone).toEqual([2]);
   expect(c.size).toBe(3);
+  expect(has("b", "c", "a", "d")).toEqual(["c", "a", "d"]);
   c.set("e", 6); // 1 + 3 + 4 + 6 = 14 > 10: c and a go until it fits
-  expect(c.cost).toBeLessThanOrEqual(10);
-  expect(c.get("e")).toBe(6);
-  expect(gone).toEqual([2, 3, 1]);
+  expect(c.cost).toBe(10);
+  expect(has("c", "a", "d", "e")).toEqual(["d", "e"]);
   c.set("e", 7); // replacing frees the old value; 4 + 7 is over the cap, so d goes too
-  expect(gone).toEqual([2, 3, 1, 6, 4]);
+  expect(has("d", "e")).toEqual(["e"]);
   expect(c.cost).toBe(7);
 });
 

@@ -1,9 +1,9 @@
 /** What the shooter's HUD shows (`FpsHud.tsx`), kept apart from the town's: it changes many times a second. */
 import type { BossDamage, Breakout } from "@tokenmaxxing/core/fps/breakout.ts";
-import { GUN_IDS, type GunId, isGunId } from "@tokenmaxxing/core/fps/guns.ts";
+import { type GunId, isGunId } from "@tokenmaxxing/core/fps/guns.ts";
 import type { Royale } from "@tokenmaxxing/core/fps/royale.ts";
 import type { FighterInfo, KillNews, Score } from "@tokenmaxxing/core/fps/wire.ts";
-import { type Skins, skinAt } from "@tokenmaxxing/core/skins.ts";
+import { type Skins, skinsOf } from "@tokenmaxxing/core/skins.ts";
 import { clamp } from "hanzio";
 import { useSyncExternalStore } from "react";
 import { storage } from "../storage.ts";
@@ -43,17 +43,6 @@ const USUAL: FpsSettings = {
   skins: {},
 };
 
-/** Paint on the gun it is made for; anything else is none. */
-function parseSkins(raw: unknown): Skins {
-  const out: Skins = {};
-  if (typeof raw !== "object" || raw === null) return out;
-  for (const id of GUN_IDS) {
-    const index = (raw as Record<string, unknown>)[id];
-    if (typeof index === "number" && skinAt(index)?.gun === id) out[id] = index;
-  }
-  return out;
-}
-
 /** Whatever was stored, as settings: anything odd falls back on the usual. */
 export function parseSettings(raw: string | null): FpsSettings {
   try {
@@ -68,7 +57,7 @@ export function parseSettings(raw: string | null): FpsSettings {
       crosshair: CROSSHAIRS.find((c) => c === s.crosshair) ?? USUAL.crosshair,
       holdAim: s.holdAim !== false,
       guns: Array.isArray(s.guns) ? s.guns.filter(isGunId) : USUAL.guns,
-      skins: parseSkins(s.skins),
+      skins: skinsOf(null, s.skins),
     };
   } catch {
     // Settings that do not parse count as none saved.

@@ -5,17 +5,14 @@ import { frameAt } from "./prestige-types.ts";
 import type { Back, Held, Outfit } from "./wardrobe.ts";
 
 /**
- * The Julemarked coin stalls' wearables in 2D (`core/src/julemarked-shop.ts`, look indices from `STALL_BASE`): the
- * Øreværmere hat, the Strikket sæt and Uldfrakke outfits, and the five treats held in the hand. Same shapes as
- * the case's (`case-julemarked.ts`, `case-julemarked-body.ts`); `case.ts` and `wardrobe.ts` merge them in.
+ * The Julemarked coin stalls' wearables in 2D (`core/src/julemarked-shop.ts`, look indices from `STALL_BASE`). Same
+ * shapes as the case's (`case-julemarked.ts`, `case-julemarked-body.ts`); `editions.ts` and `wardrobe.ts` merge them in.
  * Hygge and wool: the palette is the case's.
  */
 
 const at = (n: number) => STALL_BASE + n;
 const o = C.ink;
 
-// Pixel art reads as a grid.
-// prettier-ignore
 export const STALL_HATS: Record<string, Art> = {
   // Øreværmere: a thin dark band over the crown and a fluffy cream wool muff on each ear.
   [`hat.${at(0)}`]: {
@@ -38,16 +35,6 @@ export const STALL_HATS: Record<string, Art> = {
       "...owwwo........",
       "....ooo.........",
       "................",
-    ],
-    up: [
-      "....oooooooo....",
-      "...oKKKKKKKKo...",
-      "..oKo......oKo..",
-      "..oKo......oKo..",
-      ".owwwo....owwwo.",
-      ".owWwo....owWwo.",
-      ".owwwo....owwwo.",
-      "..ooo......ooo..",
     ],
     pal: { o, K: "#6b3f22", w: "#f4ecd8", W: "#d8cdb0" },
   },
@@ -103,20 +90,11 @@ export const STALL_HATS: Record<string, Art> = {
       "..oKKKKKKKKKKKo.",
       "...ooooooooooo..",
     ],
-    up: [
-      "....oooooooo....",
-      "...oGGgGGgGGo...",
-      "..oGgGGgGGgGGo..",
-      "..oGGgGGgGGgGo..",
-      "..oKKKKKKKKKKo..",
-      "...oooooooooo...",
-    ],
     pal: { o, G: "#7d766a", g: "#5c564d", K: "#3a342e" },
   },
 };
 
 // Marks sit over the body from row 9; a fourth row lands on the trousers' row (a hem).
-// Pixel art reads as a grid.
 // prettier-ignore
 export const STALL_OUTFITS: Record<number, Outfit> = {
   // Strikket sæt: a forest green knit jumper with a cream stripe, a chunky red and cream scarf, red mittens with cream cuffs.
@@ -162,7 +140,6 @@ export const STALL_OUTFITS: Record<number, Outfit> = {
 };
 
 // `h` is the hand: the item is placed so that it lands on the character's hand (and, past it, within 16 columns).
-// Pixel art reads as a grid.
 // prettier-ignore
 export const STALL_HELD: Record<number, Held> = {
   // Varm kakao: a green mug, dark cocoa under a swirl of cream, a pinch of cinnamon, two wisps of steam.
@@ -203,8 +180,6 @@ export const STALL_HELD: Record<number, Held> = {
 };
 
 // Over the eyes from row 5; the first row of a grid is row 5.
-// Pixel art reads as a grid.
-// prettier-ignore
 export const STALL_GLASSES: Record<string, Art> = {
   // Skibriller: mirrored blue lenses in a bright orange frame, on a dark strap round the head.
   [`glasses.${at(0)}`]: {
@@ -220,7 +195,6 @@ export const STALL_GLASSES: Record<string, Art> = {
   },
 };
 
-// Pixel art reads as a grid.
 // prettier-ignore
 const SKIS_UP = [
   "", "", "", "", "",
@@ -251,10 +225,8 @@ const SKIS_SIDE = [
   ".oRRBBo.........",
   ".oRRBBo.........",
 ];
-// prettier-ignore
 const BLANKET = (rows: string[]) => frameAt(rows, 8);
 
-// Pixel art reads as a grid.
 // prettier-ignore
 export const STALL_BACKS: Record<number, Back> = {
   // Hyggetæppe: a red, green and cream plaid blanket knotted at the neck, hanging as a cape with a fringe.

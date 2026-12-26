@@ -1,9 +1,4 @@
-/**
- * The Ragnarok Eve case: the gods' last feast before the end of the world, in cosmetics only a case opening
- * gives (never sold in a shop, never dropped by a raid). Like the Night Market case (`case.ts`) they are worn
- * through `Look` and tradeable the moment they're opened, but their indices start at `RAGNAROK_BASE` (every
- * range is listed at `itemAt` in `shop.ts`). The art is keyed by the same indices.
- */
+/** The Ragnarok Eve case: the gods' last feast before the end of the world. What every pack shares is in `case.ts`. */
 import { caseItems, casePieces } from "./case.ts";
 
 /** Look indices from here up to `RAGNAROK_BASE + 99`, in a case slot, are Ragnarok Eve items. */

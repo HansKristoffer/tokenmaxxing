@@ -11,16 +11,13 @@ import { type Avatar, world } from "./world.ts";
  * `render3d/people/entities.ts` the 3D one. Outdoors only: the rooms have no weather.
  */
 
-/** What the cold does to the town right now; null indoors. */
+/** What the cold does to the town right now: breath shows, and maybe scarves are on. Null when it is not that cold. */
 export interface Chill {
-  breath: boolean;
   scarves: boolean;
 }
 
-export function chillOf(weather: Weather): Chill | null {
-  const breath = breathShows(weather);
-  return breath ? { breath, scarves: scarvesOn(weather) } : null;
-}
+export const chillOf = (weather: Weather): Chill | null =>
+  breathShows(weather) ? { scarves: scarvesOn(weather) } : null;
 
 /** What a sneeze says over the head. */
 export const SNEEZE_TEXT = "Achoo! 🤧";

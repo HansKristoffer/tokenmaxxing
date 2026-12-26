@@ -1,17 +1,17 @@
 import type { Frame } from "@tokenmaxxing/core/badges.ts";
 import type { PinView } from "@tokenmaxxing/core/collection.ts";
-import { SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
+import { COP_CHASE_MS, SIREN, TICKET_MARK } from "@tokenmaxxing/core/cop.ts";
 import type { Edition } from "@tokenmaxxing/core/editions.ts";
+import { compact } from "@tokenmaxxing/core/format.ts";
+import { PICNIC_NOTICE } from "@tokenmaxxing/core/picnic.ts";
 import type { Rarity } from "@tokenmaxxing/core/rarity.ts";
+import type { CompanyInfo, Peek, PlayerState } from "@tokenmaxxing/core/world.ts";
 
 /**
  * The pure parts of the world's events, for both renderers: what the server's state says about the cop, the
  * merchant, the name tags' chips and so on, with no three.js and no DOM so it can be tested
  * (`web/test/render3d-world.test.ts`).
  */
-
-/** A chase lasts about this long on screen once his pull-over line has been heard. */
-export const CHASE_MS = 60_000;
 
 export interface CopState {
   /** The lights are going. */
@@ -22,7 +22,7 @@ export interface CopState {
 
 /**
  * Reads the cop's lines: the client is only told what he says, so a pull-over line (`SIREN` first) means a
- * chase, until he writes the ticket (`TICKET_MARK`) or a minute passes.
+ * chase, until he writes the ticket (`TICKET_MARK`) or `COP_CHASE_MS` have passed since the line was heard.
  */
 export class CopWatch {
   /** When the last pull-over line was heard, or 0 when there is none or the ticket is written. */
@@ -35,7 +35,7 @@ export class CopWatch {
     if (line.startsWith(SIREN) && !writing) this.since = now;
     if (writing) this.since = 0;
     this.out.writing = writing;
-    this.out.siren = writing || (this.since > 0 && now - this.since < CHASE_MS);
+    this.out.siren = writing || (this.since > 0 && now - this.since < COP_CHASE_MS);
     return this.out;
   }
 }
@@ -54,10 +54,36 @@ const GOOD_FILL = ["#c9b6ff", "#f5d14a", "#8fe3ff", "#ff7ab6"];
 /** One colour per good on the cart's four slots: the lineup's rarities first, then the padding. */
 export function goodsColors(lineup: readonly Edition[]): string[] {
   const colors = lineup.map((e) => GOOD_COLOR[e.rarity ?? "common"]);
-  const padding = GOOD_FILL.slice(colors.length, 4);
-
-  return [...colors, ...padding].slice(0, 4);
+  return [...colors, ...GOOD_FILL.slice(colors.length)].slice(0, 4);
 }
+
+/** At most this many names show under a house's sign; the rest are a "+N". */
+export const CHIPS_MAX = 4;
+/** The icon in front of a name on a chip: asleep, or at a desk. */
+const STATE_ICON = {
+  idle: "",
+  sit: "",
+  away: "💤 ",
+  working: "💻 ",
+  playing: "",
+  fps: "",
+  drive: "🚗 ",
+} as const satisfies Record<PlayerState, string>;
+
+/** The chips of who is at home, under a house's sign: `💤 name Lv5`, one a person, and a "+N" for those past `CHIPS_MAX`. */
+export function chipTexts(people: readonly Peek[]): string[] {
+  const texts = people.slice(0, CHIPS_MAX).map((p) => `${STATE_ICON[p.state]}${p.name} Lv${p.level}`);
+  if (people.length > CHIPS_MAX) texts.push(`+${people.length - CHIPS_MAX}`);
+  return texts;
+}
+
+/** What a company's sign over its house says, and the Tavern's. */
+export const companySign = (c: Pick<CompanyInfo, "name" | "todayTokens">): string =>
+  `🏢 ${c.name} · ${compact(c.todayTokens)} today`;
+export const TAVERN_SIGN = "🛏 The Tavern";
+
+/** The offline players the Tavern only counts. */
+export const asleepSign = (n: number): string => `💤 ${n} asleep`;
 
 /** What the cart's sign says. */
 export const CART_SIGN_HERE = "🛒 Traveling merchant · editions";
@@ -86,7 +112,7 @@ export function crossed(last: number | null, now: number, at: number): boolean {
 }
 
 /** Whether a notice is the picnic badge's (the server sends it the first time you sit on a blanket in an outage). */
-export const isGrassNotice = (text: string | undefined): boolean => !!text && text.includes("Touched grass");
+export const isGrassNotice = (text: string | undefined): boolean => text === PICNIC_NOTICE;
 
 /** The server's answer to a toss that landed (`toss` in `server/src/actors/world.ts`). */
 export const tossLanded = (notice: string | undefined): boolean => !!notice && notice.startsWith("⛲ Plink");
@@ -109,17 +135,12 @@ export function chipsOf(pins: readonly PinView[]): TagChips {
   return out;
 }
 
-interface ShowcaseOptions {
-  /** Asks the server for one player's pins. */
-  fetch: (id: number) => Promise<readonly PinView[]>;
-  /** Minimum ms between two requests. */
-  every?: number;
-  /** How long an answer is kept. */
-  ttl?: number;
-  /** How long a failure is left alone. */
-  backoff?: number;
-  max?: number;
-}
+/** The least time between two requests. */
+const SHOWCASE_EVERY_MS = 800;
+/** How long an answer is kept, and how long a failure is left alone. */
+const SHOWCASE_TTL_MS = 10 * 60_000;
+const SHOWCASE_BACKOFF_MS = 60_000;
+const SHOWCASE_MAX = 200;
 
 /**
  * Other players' showcases, for their name tags: asked one at a time, a few a second at most, only for
@@ -130,11 +151,9 @@ export class ShowcaseCache {
   private readonly failed = new Map<number, number>();
   private busy = false;
   private lastAt = -Infinity;
-  private readonly options: Required<Omit<ShowcaseOptions, "fetch">> & Pick<ShowcaseOptions, "fetch">;
 
-  constructor(options: ShowcaseOptions) {
-    this.options = { every: 800, ttl: 10 * 60_000, backoff: 60_000, max: 200, ...options };
-  }
+  /** `fetch` asks the server for one player's pins. */
+  constructor(private readonly fetch: (id: number) => Promise<readonly PinView[]>) {}
 
   /** What is known for `id` (null until the answer is in); `key` changes when it does. */
   get(id: number): { chips: TagChips; key: string } | null {
@@ -146,18 +165,17 @@ export class ShowcaseCache {
    * and returns its settling promise, or null when skipped.
    */
   want(id: number, now: number): Promise<void> | null {
-    if (id <= 0 || this.busy || now - this.lastAt < this.options.every) return null;
+    if (id <= 0 || this.busy || now - this.lastAt < SHOWCASE_EVERY_MS) return null;
     const entry = this.known.get(id);
-    if (entry && now - entry.at < this.options.ttl) return null;
-    if (now - (this.failed.get(id) ?? -Infinity) < this.options.backoff) return null;
+    if (entry && now - entry.at < SHOWCASE_TTL_MS) return null;
+    if (now - (this.failed.get(id) ?? -Infinity) < SHOWCASE_BACKOFF_MS) return null;
 
     this.busy = true;
     this.lastAt = now;
-    return this.options
-      .fetch(id)
+    return this.fetch(id)
       .then((pins) => {
         const chips = chipsOf(pins);
-        if (this.known.size >= this.options.max) this.known.delete(this.known.keys().next().value!);
+        if (this.known.size >= SHOWCASE_MAX) this.known.delete(this.known.keys().next().value!);
         this.known.set(id, { at: now, chips, key: pins.map((p) => `${p.id}:${p.frame ?? ""}`).join() });
       })
       .catch(() => {

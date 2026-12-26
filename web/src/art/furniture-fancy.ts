@@ -2,70 +2,19 @@
  * Fancy office furniture: the shop's nicer pieces, drawn in code like the rest (same palette, same
  * three-quarter view: a lighter top, a darker front face, ink outlines, a soft shadow on the floor).
  * Each sprite is `w·TILE` wide and stands on the bottom of its footprint; tall things reach up over
- * the tiles behind them. Some animate (a couple of frames) and some take a colour (a company's, say).
+ * the tiles behind them. Some animate (a couple of frames) and some have a colour of their own (`tint`).
  * `FANCY_FURNITURE` is the catalog (company furniture, `COMPANY_FURNITURE` in core/src/office.ts, is
  * drawn with it), `fancySprite` bakes a frame.
  */
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { withAlpha } from "hanzio";
+import { type FancyPiece, K, neon, piece } from "./furniture-base.ts";
 import { CASE_FURNITURE, HOME_FURNITURE, NUSANTARA_FURNITURE } from "./furniture-home.ts";
 import { JULEMARKED_FURNITURE } from "./furniture-julemarked.ts";
 import { RAGNAROK_FURNITURE } from "./furniture-ragnarok.ts";
 import { C, shade } from "./palette.ts";
-import { bake, box, cached, dots, glyphPixels, oval, type Pen, shadow } from "./pixels.ts";
+import { bake, box, cached, dots, oval, type Pen, shadow } from "./pixels.ts";
 import { PRESTIGE_TROPHIES } from "./prestige-trophy.ts";
-
-type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
-/** Where a piece goes: on the floor, against the top wall, hanging from the ceiling, or flat (walk over it). */
-type Placement = "floor" | "wall" | "ceiling" | "flat";
-
-export interface FancyPiece {
-  id: string;
-  name: string;
-  /** Footprint in tiles. */
-  w: number;
-  h: number;
-  /** Sprite height in pixels (its width is `w·TILE`); at least `h·TILE`. */
-  height: number;
-  price: number;
-  rarity: Rarity;
-  /** Animation frames; 1 is still. */
-  frames: number;
-  /** How long each frame shows, when it animates. */
-  frameMs: number;
-  /** The default colour if it takes one (`fancySprite(id, f, tint)`), else null. */
-  tint: string | null;
-  placement: Placement;
-  draw: (p: Pen, frame: number, tint: string) => void;
-}
-
-// MARK: Colours and helpers
-
-const K = {
-  brass: "#e9b73d",
-  brassDark: "#b98a1f",
-  brassLight: "#f7dc7a",
-  glass: "#a8dcf7",
-  glassDark: "#7cc0e6",
-  marble: "#ece8e0",
-  marbleDark: "#cfc9bd",
-  night: "#1b1f2a",
-  nightLight: "#2a3a55",
-  teak: "#a8683a",
-  teakDark: "#7c4a28",
-  teakLight: "#c98a55",
-  pot: "#c2703d",
-  potLight: "#e08e57",
-  potDark: "#9a5530",
-  green: "#3ddc84",
-  red: "#e8584f",
-  amber: "#f5d14a",
-  blue: "#4f8fe0",
-  purple: "#9b6fd6",
-  orange: "#f08a3c",
-  chrome: "#cfd6df",
-  coffee: "#6b4226",
-} as const;
 
 // MARK: Pieces
 
@@ -127,8 +76,7 @@ function arcadeCabinet(p: Pen, f: number, t: string): void {
   p.rect(5, 5, 6, 1, K.red);
 
   // Screen, a space invader marching.
-  p.rect(3, 8, 10, 9, C.ink);
-  p.rect(4, 9, 8, 7, K.night);
+  box(p, 3, 8, 10, 9, K.night);
   const ox = 5 + f;
   p.grid([".1..1.", "111111", "1.11.1", "1....1"], { "1": K.green }, ox - 1, 10);
   p.rect(4, 15, 8, 1, K.nightLight);
@@ -143,8 +91,7 @@ function arcadeCabinet(p: Pen, f: number, t: string): void {
   p.px(11, 18, K.blue);
 
   // Coin door.
-  p.rect(6, 22, 4, 5, C.ink);
-  p.rect(7, 23, 2, 3, C.metal);
+  box(p, 6, 22, 4, 5, C.metal);
   p.px(7, 23, f === 0 ? K.red : K.amber);
   p.rect(2, 28, 12, 1, dark);
 }
@@ -207,47 +154,6 @@ function aquarium(p: Pen, f: number): void {
 
 function neonSign(p: Pen, f: number, t: string): void {
   neon(p, f, t, "SHIP IT", 5);
-}
-
-/**
- * A neon sign saying `text` (up to 7 letters), on a dark board. Frame 1 flickers the letters from
- * `flicker` on, as neon does.
- */
-function neon(p: Pen, f: number, t: string, text: string, flicker: number): void {
-  box(p, 0, 2, 32, 13, "#2f2838");
-  p.rect(1, 3, 30, 1, "#3b3347");
-  dots(
-    p,
-    [
-      [2, 4],
-      [29, 4],
-      [2, 12],
-      [29, 12],
-    ],
-    C.metal,
-  );
-  const shown = text.slice(0, 7);
-  const x0 = Math.floor((32 - (shown.length * 4 - 1)) / 2);
-  const lit = glyphPixels(shown).map(([x, y]): [number, number, boolean] => [
-    x0 + x,
-    6 + y,
-    x >= flicker * 4,
-  ]);
-  const on = (late: boolean) => f === 0 || !late;
-  for (const [x, y, late] of lit) {
-    if (!on(late)) continue;
-    for (const [dx, dy] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-      [0, 1],
-    ] as const) {
-      p.px(x + dx, y + dy, withAlpha(t, 0.35));
-    }
-  }
-  for (const [x, y, late] of lit) p.px(x, y, on(late) ? shade(t, 0.55) : shade(t, -0.45));
-  p.rect(6, 0, 1, 2, C.metal);
-  p.rect(25, 0, 1, 2, C.metal);
 }
 
 /** The neon sign with a company's own name (or initials, when the name is too long) in its colour. */
@@ -871,8 +777,7 @@ function gong(p: Pen, f: number): void {
     p.rect(x + 1, 3, 1, 24, C.roofRed);
     p.rect(x - 1, 26, 5, 2, C.ink);
   }
-  p.rect(0, 2, 32, 4, C.ink);
-  p.rect(1, 3, 30, 2, C.roofRed);
+  box(p, 0, 2, 32, 4, C.roofRed);
   p.rect(1, 3, 30, 1, shade(C.roofRed, 0.25));
   p.px(0, 1, C.ink);
   p.px(31, 1, C.ink);
@@ -902,8 +807,7 @@ function gong(p: Pen, f: number): void {
 
   // The mallet leaning on the right post.
   p.rect(29, 14, 1, 13, K.teakLight);
-  p.rect(28, 12, 3, 3, C.ink);
-  p.rect(29, 13, 1, 1, C.pillow);
+  box(p, 28, 12, 3, 3, C.pillow);
 }
 
 function duckStatue(p: Pen): void {
@@ -942,8 +846,7 @@ function vending(p: Pen, f: number, t: string): void {
   p.rect(2, 1, 12, 1, shade(t, 0.3));
 
   // Glass front with three rows of snacks.
-  p.rect(2, 3, 8, 18, C.ink);
-  p.rect(3, 4, 6, 16, "#d8eef8");
+  box(p, 2, 3, 8, 18, "#d8eef8");
   const snacks = [K.red, K.amber, K.green, K.purple, K.blue, K.orange];
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) p.rect(3 + c * 2, 5 + r * 5, 1, 3, snacks[(r * 3 + c) % snacks.length]!);
@@ -964,8 +867,7 @@ function waterCooler(p: Pen, f: number): void {
   shadow(p, 3, 24, 10);
 
   // The jug.
-  p.rect(4, 0, 8, 10, C.ink);
-  p.rect(5, 1, 6, 8, K.glass);
+  box(p, 4, 0, 8, 10, K.glass);
   p.rect(5, 1, 6, 2, C.waterLight);
   p.rect(5, 4, 6, 5, K.glassDark);
   p.px(6, f ? 6 : 7, C.foam);
@@ -1043,113 +945,87 @@ function bonsai(p: Pen): void {
 
 // MARK: Catalog
 
-const piece = (
-  id: string,
-  name: string,
-  w: number,
-  h: number,
-  height: number,
-  price: number,
-  rarity: Rarity,
-  draw: FancyPiece["draw"],
-  extra: Partial<Pick<FancyPiece, "frames" | "frameMs" | "tint" | "placement">> = {},
-): FancyPiece => ({
-  id,
-  name,
-  w,
-  h,
-  height,
-  price,
-  rarity,
-  frames: 1,
-  frameMs: 500,
-  tint: null,
-  placement: "floor",
-  draw,
-  ...extra,
-});
-
 export const FANCY_FURNITURE: readonly FancyPiece[] = [
-  piece("beanbag", "Beanbag", 1, 1, 16, 35, "common", beanbag, { tint: "#e25d5d" }),
-  piece("bonsai", "Bonsai", 1, 1, 16, 45, "common", bonsai),
-  piece("rug-persian", "Persian rug", 3, 2, 32, 60, "common", rug, { tint: C.rug, placement: "flat" }),
-  piece("mini-fridge", "Retro mini fridge", 1, 1, 20, 70, "common", miniFridge, { tint: "#8fd3c7" }),
-  piece("water-cooler", "Water cooler", 1, 1, 26, 55, "common", waterCooler, { frames: 2, frameMs: 900 }),
-  piece("coffee-table", "Walnut coffee table", 2, 1, 16, 80, "common", coffeeTable),
-  piece("monstera", "Big monstera", 1, 1, 30, 90, "uncommon", monstera),
-  piece("globe", "Desk globe", 1, 1, 22, 90, "uncommon", globe),
-  piece("lava-lamp", "Lava lamp", 1, 1, 22, 100, "uncommon", lavaLamp, {
+  piece("beanbag", 1, 16, beanbag, { tint: "#e25d5d" }),
+  piece("bonsai", 1, 16, bonsai),
+  piece("rug-persian", 3, 32, rug, { h: 2, tint: C.rug, placement: "flat" }),
+  piece("mini-fridge", 1, 20, miniFridge, { tint: "#8fd3c7" }),
+  piece("water-cooler", 1, 26, waterCooler, { frames: 2, frameMs: 900 }),
+  piece("coffee-table", 2, 16, coffeeTable),
+  piece("monstera", 1, 30, monstera),
+  piece("globe", 1, 22, globe),
+  piece("lava-lamp", 1, 22, lavaLamp, {
     frames: 2,
     frameMs: 1200,
     tint: "#f28bb2",
   }),
-  piece("whiteboard", "Whiteboard", 2, 1, 28, 110, "uncommon", whiteboard, { placement: "wall" }),
-  piece("bookshelf-library", "Library bookshelf", 2, 1, 30, 140, "uncommon", bookshelf, {
+  piece("whiteboard", 2, 28, whiteboard, { placement: "wall" }),
+  piece("bookshelf-library", 2, 30, bookshelf, {
     placement: "wall",
   }),
-  piece("arc-lamp", "Arc floor lamp", 1, 1, 32, 120, "uncommon", arcLamp),
-  piece("lounge-chair", "Danish lounge chair", 1, 1, 20, 180, "rare", loungeChair, { tint: "#c27a3a" }),
-  piece("record-player", "Vinyl record player", 1, 1, 20, 200, "rare", recordPlayer, {
+  piece("arc-lamp", 1, 32, arcLamp),
+  piece("lounge-chair", 1, 20, loungeChair, { tint: "#c27a3a" }),
+  piece("record-player", 1, 20, recordPlayer, {
     frames: 2,
     frameMs: 250,
   }),
-  piece("sofa-chesterfield", "Chesterfield sofa", 3, 1, 22, 240, "rare", sofa, { tint: "#3f8c50" }),
-  piece("standing-desk", "Standing desk, two screens", 2, 1, 28, 260, "rare", standingDesk),
-  piece("neon-sign", "Neon sign", 2, 1, 16, 220, "rare", neonSign, {
+  piece("sofa-chesterfield", 3, 22, sofa, { tint: "#3f8c50" }),
+  piece("standing-desk", 2, 28, standingDesk),
+  piece("neon-sign", 2, 16, neonSign, {
     frames: 2,
     frameMs: 700,
     tint: "#e86bd8",
     placement: "wall",
   }),
-  piece("vending-machine", "Vending machine", 1, 1, 30, 240, "rare", vending, {
+  piece("vending-machine", 1, 30, vending, {
     frames: 2,
     frameMs: 800,
     tint: "#4f8fe0",
   }),
-  piece("plant-wall", "Plant wall", 2, 1, 32, 300, "rare", plantWall, { placement: "wall" }),
-  piece("foosball", "Foosball table", 2, 1, 22, 350, "epic", foosball),
-  piece("espresso-bar", "Espresso bar", 2, 1, 26, 400, "epic", espressoBar, { frames: 2, frameMs: 600 }),
-  piece("server-rack", "Server rack", 1, 1, 32, 420, "epic", serverRack, { frames: 2, frameMs: 400 }),
-  piece("arcade-cabinet", "Arcade cabinet", 1, 1, 30, 450, "epic", arcadeCabinet, {
+  piece("plant-wall", 2, 32, plantWall, { placement: "wall" }),
+  piece("foosball", 2, 22, foosball),
+  piece("espresso-bar", 2, 26, espressoBar, { frames: 2, frameMs: 600 }),
+  piece("server-rack", 1, 32, serverRack, { frames: 2, frameMs: 400 }),
+  piece("arcade-cabinet", 1, 30, arcadeCabinet, {
     frames: 2,
     frameMs: 500,
     tint: "#9b6fd6",
   }),
-  piece("trophy-case", "Trophy case", 2, 1, 30, 500, "epic", trophyCase, { placement: "wall" }),
-  piece("aquarium", "Aquarium", 2, 1, 24, 550, "epic", aquarium, { frames: 2, frameMs: 700 }),
-  piece("ping-pong", "Ping-pong table", 3, 2, 32, 600, "epic", pingPong),
-  piece("gong", "Ship-it gong", 2, 1, 30, 750, "legendary", gong, { frames: 2, frameMs: 300 }),
-  piece("chandelier", "Crystal chandelier", 2, 1, 28, 900, "legendary", chandelier, {
+  piece("trophy-case", 2, 30, trophyCase, { placement: "wall" }),
+  piece("aquarium", 2, 24, aquarium, { frames: 2, frameMs: 700 }),
+  piece("ping-pong", 3, 32, pingPong, { h: 2 }),
+  piece("gong", 2, 30, gong, { frames: 2, frameMs: 300 }),
+  piece("chandelier", 2, 28, chandelier, {
     frames: 2,
     frameMs: 350,
     placement: "ceiling",
   }),
-  piece("rubber-duck-statue", "Rubber-duck statue", 1, 1, 26, 1000, "legendary", duckStatue),
+  piece("rubber-duck-statue", 1, 26, duckStatue),
+];
+
+const ALL_PIECES: readonly FancyPiece[] = [
+  ...FANCY_FURNITURE,
+  ...HOME_FURNITURE,
+  ...CASE_FURNITURE,
+  ...NUSANTARA_FURNITURE,
+  ...RAGNAROK_FURNITURE,
+  ...JULEMARKED_FURNITURE,
+  ...PRESTIGE_TROPHIES,
 ];
 
 /** A piece by id: the company's, or a personal office's or a case's (`furniture-home.ts`). */
-export const fancyPiece = (id: string): FancyPiece | undefined =>
-  FANCY_FURNITURE.find((f) => f.id === id) ??
-  HOME_FURNITURE.find((f) => f.id === id) ??
-  CASE_FURNITURE.find((f) => f.id === id) ??
-  NUSANTARA_FURNITURE.find((f) => f.id === id) ??
-  RAGNAROK_FURNITURE.find((f) => f.id === id) ??
-  JULEMARKED_FURNITURE.find((f) => f.id === id) ??
-  PRESTIGE_TROPHIES.find((f) => f.id === id);
+export const fancyPiece = (id: string): FancyPiece | undefined => ALL_PIECES.find((f) => f.id === id);
 
 /** Which frame a piece shows at time `now` (ms). */
 export const fancyFrame = (piece: FancyPiece, now: number): number =>
   Math.floor(now / piece.frameMs) % piece.frames;
 
-const baked = cached(
-  (id: string, frame: number, tint: string | undefined) => `${id}:${frame}:${tint ?? ""}`,
-  (id: string, frame: number, tint: string | undefined) => {
+/** One baked frame of a piece in its own colour, memoized. */
+export const fancySprite = cached(
+  (id: string, frame: number = 0) => `${id}:${frame}`,
+  (id: string, frame: number = 0) => {
     const f = fancyPiece(id);
     if (!f) throw new Error(`no fancy furniture "${id}"`);
-    return bake(f.w * TILE, f.height, (p) => f.draw(p, frame % f.frames, tint ?? f.tint ?? C.fabric));
+    return bake(f.w * TILE, f.height, (p) => f.draw(p, frame % f.frames, f.tint ?? C.fabric));
   },
 );
-
-/** One baked frame of a piece, in its colour (or its default), memoized. */
-export const fancySprite = (id: string, frame = 0, tint?: string): HTMLCanvasElement =>
-  baked(id, frame, tint);

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "bun:test";
-import { LOOT_FIRST, lootOf, lootRoll } from "@tokenmaxxing/core/loot.ts";
+import { LOOT_FIRST, lootOf } from "@tokenmaxxing/core/loot.ts";
 import { dayStart } from "@tokenmaxxing/core/raid.ts";
 import { addDays } from "@tokenmaxxing/core/range.ts";
 import type { TxSql } from "../src/actors/shared.ts";
@@ -7,7 +7,7 @@ import { loadConfig } from "../src/config.ts";
 import { bag, settleTrade, takeOut, wallet } from "../src/town/coins.ts";
 import { grantLoot, lootBoost, lootNotice, raidLoot } from "../src/town/loot.ts";
 import { raid, raidHistory } from "../src/town/raid.ts";
-import { addUsage, addUser, townDb } from "./memory-sql.ts";
+import { addTrade, addUsage, addUser, townDb } from "./memory-sql.ts";
 
 /** The Rate Limit's common drop: the first loot hat. */
 const HOURGLASS_HAT = `hat.${LOOT_FIRST.hat}`;
@@ -22,10 +22,6 @@ const SURE = 1000;
 const RATE_LIMIT = lootOf("rate-limit").map((l) => l.id);
 const CONTEXT: string[] = lootOf("context-window").map((l) => l.id);
 
-async function use(userId: number, on: string, tokens: number) {
-  await addUsage(sql, userId, on, tokens);
-}
-
 const items = async (userId: number) =>
   (await bag(sql, userId)).flatMap((b) => Array<string>(b.count).fill(b.item)).sort();
 
@@ -39,9 +35,9 @@ beforeEach(async () => {
     await addUser(sql, id, { name, createdAt: dayStart(day(-30)) });
   await sql.execute("INSERT INTO raid_meta (key, value) VALUES ('start', ?)", RAID_START);
   // Rung 1 (2B) falls on Tuesday with ada and bo its raiders; cy only does 5M, under the 10M a raider needs.
-  await use(1, day(0), 1.5e9);
-  await use(2, day(1), 500e6);
-  await use(3, day(1), 5e6);
+  await addUsage(sql, 1, day(0), 1.5e9);
+  await addUsage(sql, 2, day(1), 500e6);
+  await addUsage(sql, 3, day(1), 5e6);
 });
 
 test("a kill's raiders get its loot once, however often the raid is worked out", async () => {
@@ -72,9 +68,14 @@ test("only raiders roll: a late sync that makes someone a raider gets them that 
 });
 
 test("real odds hand out exactly the rolls under them; the next rung rolls the next boss's table", async () => {
-  await use(1, day(2), 3e9); // rung 2, The Context Window, falls on Wednesday
-  const fresh = await grantLoot(sql, await raidHistory(sql, NOW), NOW, 1);
-  for (const d of fresh) expect(lootRoll(d.week, d.rung, d.userId, d.item)).toBeLessThan(d.odds);
+  await addUsage(sql, 1, day(2), 3e9); // rung 2, The Context Window, falls on Wednesday
+  // Boosted until some of these rolls hit and some miss.
+  const fresh = await grantLoot(sql, await raidHistory(sql, NOW), NOW, 6);
+  expect(fresh.map((d) => [d.userId, d.item])).toEqual([
+    [1, "hat.28"],
+    [1, "glasses.22"],
+    [2, "glasses.22"],
+  ]);
   const sure = await grantLoot(sql, await raidHistory(sql, NOW), NOW, SURE);
   // Two raiders, four drops each from rung 1 and four from rung 2: 16 in all, split between the two calls.
   expect(fresh.length + sure.length).toBe(2 * 4 + 2 * 4);
@@ -111,25 +112,16 @@ test("the panel shows the boss's table with my ticks, and the week's drops with 
 test("loot trades and drops like any shop item, and costs nobody coins", async () => {
   await grantLoot(sql, await raidHistory(sql, NOW), NOW, SURE);
   const before = (await wallet(sql, 1, NOW)).balance;
-  await sql.execute(
-    "INSERT INTO trades (from_id, to_id, give, want, at) VALUES (1, 2, ?, ?, ?)",
-    JSON.stringify({ coins: 0, items: ["furn.Y"] }),
-    JSON.stringify({ coins: 0, items: [] }),
-    NOW,
-  );
-  await settleTrade(
-    sql,
-    {
-      fromId: 1,
-      from: "ada",
-      toId: 2,
-      to: "bo",
-      give: { coins: 0, items: ["furn.Y"] },
-      want: { coins: 0, items: [] },
-      at: NOW,
-    },
-    NOW,
-  );
+  const trade = await addTrade(sql, {
+    fromId: 1,
+    from: "ada",
+    toId: 2,
+    to: "bo",
+    give: { coins: 0, items: ["furn.Y"] },
+    want: { coins: 0, items: [] },
+    at: NOW,
+  });
+  await settleTrade(sql, trade, NOW);
   expect((await items(1)).includes("furn.Y")).toBe(false);
   expect((await items(2)).filter((i) => i === "furn.Y")).toHaveLength(2);
   expect((await wallet(sql, 1, NOW)).balance).toBe(before);

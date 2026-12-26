@@ -25,12 +25,6 @@ export function variantArt(pet: number, variant: number): PetVariant | null {
   return ART[pet]?.find((v) => v.id === id) ?? null;
 }
 
-/** Ids in `PET_VARIANTS` that have no art yet, for tests and the sheet tool. */
-export const missingArt = (): string[] =>
-  Object.entries(PET_VARIANTS).flatMap(([pet, ids]) =>
-    ids.filter((id) => !ART[Number(pet)]?.some((v) => v.id === id)).map((id) => `${pet}:${id}`),
-  );
-
 /** The costume `id` (from `petOutfit`), or null. */
 export function outfitArt(id: string | null): PetVariant | null {
   if (!id) return null;

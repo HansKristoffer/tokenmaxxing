@@ -1,16 +1,12 @@
 /**
- * Prestige track 5's hat, outfit, back item and aura in 3D (`core/src/prestige.ts`): Prismatic. This file adds the
- * Prismatic crown to `GEAR`; the body (`gear3dPrestige5Body.ts`: the regalia and the Aurora wings) and aura
- * (`gear3dPrestige5Aura.ts`) halves add theirs. Same
- * frames as `gear3dHead.ts`: the head frame has its origin at the skull's centre, +z is the face and +y up; a voxel
- * head draws every ball as a cube.
+ * Prestige track 5's hat in 3D (`core/src/prestige.ts`): the Prismatic crown.
  */
 import * as THREE from "three";
 import type { Model } from "../kit/kit.ts";
-import { band, type Ctx, lit } from "./gear3dHead.ts";
+import { type Ctx, lit } from "./gear3dHead.ts";
 import { shimmer } from "./gear3dPrestige5Aura.ts";
 import { addGear } from "./gearModels.ts";
-import { isVox, roundAt } from "./voxgear.ts";
+import { band, roundAt } from "./voxgear.ts";
 
 const PEARL = "#f4f0ff";
 const PEARL_SHADE = "#cfc6ea";
@@ -21,10 +17,9 @@ const PINK = "#ff7ad9";
  * stones set round it and a pink one at the front, and a small prism turning above it, throwing light.
  */
 function prismaticCrown(m: Model, c: Ctx): void {
-  const vox = isVox(m);
-  // Clear the voxel character's taller hair.
-  const y = 0.16 + (vox ? 0.1 : 0);
-  band(m, PEARL, 0.235, 0.07, y, 0.24);
+  // Clear of the hair.
+  const y = 0.26;
+  band(m, PEARL, 0.24, 0.07, y);
   band(m, PEARL_SHADE, 0.241, 0.014, y);
   band(m, PINK, 0.243, 0.01, y + 0.06);
 
@@ -39,14 +34,14 @@ function prismaticCrown(m: Model, c: Ctx): void {
   // The points, the front one the tallest, a gem on each.
   const N = 7;
   for (let i = 0; i < N; i++) {
-    const [x, z] = roundAt(m, (i / N) * Math.PI * 2, 0.232);
+    const [x, z] = roundAt((i / N) * Math.PI * 2, 0.232);
     const h = i === 0 ? 0.17 : 0.1 + (i % 2) * 0.04;
     m.cyl(0.042, h, PEARL, [x, y + 0.06, z], 0.008, 5);
     m.ball(0.02, gem(i / N), [x, y + 0.06 + h + 0.008, z], [1, 1, 1], 8);
   }
   // Stones round the band, a spectrum a lap, and a pink one at the front.
   for (let i = 0; i < 14; i++) {
-    const [x, z] = roundAt(m, ((i + 0.5) / 14) * Math.PI * 2, 0.247);
+    const [x, z] = roundAt(((i + 0.5) / 14) * Math.PI * 2, 0.247);
     m.box([0.034, 0.022, 0.034], gem(i / 14), [x, y + 0.022, z], 0);
   }
   m.box([0.05, 0.05, 0.026], PINK, [0, y + 0.01, 0.26], 0.004);
@@ -75,6 +70,5 @@ function prismaticCrown(m: Model, c: Ctx): void {
 }
 
 addGear({
-  // Prismatic crown
   "hat.704": { coversHair: true, build: prismaticCrown },
 });

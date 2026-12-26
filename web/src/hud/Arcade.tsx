@@ -287,7 +287,7 @@ function YourTable({ table }: { table: TableView }) {
   const { error, run } = useRun();
   const [name, setName] = useState("");
   const host = table.host === me;
-  const min = GAMES[table.game]!.players.min;
+  const min = GAMES[table.game].players.min;
   const free = table.seats - table.seated.length - table.invited.length;
   return (
     <section className="your-table">
@@ -370,10 +370,10 @@ export function NewTable({
   const lobby = useHud((s) => s.lobby);
   const me = useHud((s) => s.me?.userId);
   const [game, setGame] = useState<GameId>(preferred ?? "spr");
-  const def = GAMES[game]!;
+  const def = GAMES[game];
   // An invite starts at the fewest seats the game allows; an open table at the most.
   const seatsFor = (id: GameId) => {
-    const { players } = GAMES[id]!;
+    const { players } = GAMES[id];
     return invite !== undefined ? players.min : players.max;
   };
   const [seats, setSeats] = useState(() => seatsFor(game));
@@ -562,9 +562,14 @@ export function NewTable({
   );
 }
 
-/** "ada invites you to …" with Accept, Decline, or a counter offer. */
+/** The invite to answer now. Each table's starts afresh: no counter offer or error left from the one before. */
 export function InviteToast() {
   const invite = useHud((s) => s.inviteTable);
+  return invite === null ? null : <Invite key={invite} invite={invite} />;
+}
+
+/** "ada invites you to …" with Accept, Decline, or a counter offer. */
+function Invite({ invite }: { invite: number }) {
   const lobby = useHud((s) => s.lobby);
   const me = useHud((s) => s.me?.userId);
   const [counter, setCounter] = useState<number | null>(null);
@@ -572,7 +577,7 @@ export function InviteToast() {
   const table = lobby?.tables.find((t) => t.id === invite);
   const mine = table?.invited.find((i) => i.userId === me);
   useTicker(1000, mine !== undefined);
-  if (invite === null || !table || !mine) return null;
+  if (!table || !mine) return null;
   const host = table.seated.find((s) => s.userId === table.host)?.name ?? "Someone";
   const left = secondsUntil(mine.expiresAt, Date.now());
   const done = (fn: () => Promise<unknown>) =>

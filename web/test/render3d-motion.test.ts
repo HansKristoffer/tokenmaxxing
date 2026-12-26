@@ -32,7 +32,7 @@ test("poses follow the 2D game's states", () => {
     state: "idle" | "sit" | "away" | "working" | "playing",
     seat: string | undefined,
     walking = false,
-  ) => poseOf({ state, dozing: false }, seat, walking);
+  ) => poseOf(state, seat, walking);
   expect(p("idle", undefined).pose).toBe("stand");
   expect(p("idle", undefined, true).pose).toBe("walk");
   expect(p("sit", "bench").pose).toBe("sit");

@@ -2,7 +2,7 @@ import { isModel, LAUNCH_COINS, modelKey } from "@tokenmaxxing/core/economy.ts";
 import type { Launch } from "@tokenmaxxing/core/launch.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import { all, type Sql } from "../actors/shared.ts";
-import { among, type Ids } from "./users.ts";
+import { among, type Ids, TOKENS } from "./users.ts";
 
 /**
  * The launches the town has seen, one row each: the world reads OpenRouter's list, the town keeps what it
@@ -53,22 +53,24 @@ export async function launchesPaid(
   ids: Ids,
 ): Promise<Map<number, LaunchPaid[]>> {
   const out = new Map<number, LaunchPaid[]>();
-  const [where, ...args] = among("user_id", ids);
   const launches = await all<{ id: string; day: string; models: string }>(
     sql,
     "SELECT id, day, models FROM launch_bonus ORDER BY at",
   );
+  if (launches.length === 0) return out;
+  const [where, ...args] = among("user_id", ids);
+  const used = await all<{ userId: number; day: string; model: string }>(
+    sql,
+    `SELECT DISTINCT user_id AS userId, day, model FROM usage_daily
+     WHERE day IN (SELECT value FROM json_each(?)) AND ${TOKENS} > 0 AND ${where}`,
+    JSON.stringify(launches.map((l) => l.day)),
+    ...args,
+  );
+  const usedOn = Map.groupBy(used, (r) => r.day);
   for (const l of launches) {
     const keys = JSON.parse(l.models) as string[];
-    const used = await all<{ userId: number; model: string }>(
-      sql,
-      `SELECT DISTINCT user_id AS userId, model FROM usage_daily
-       WHERE day = ? AND input + output + cache_creation + cache_read > 0 AND ${where}`,
-      l.day,
-      ...args,
-    );
     // A player with no first day is never paid: the sentinel sorts after every day.
-    const users = used.filter(
+    const users = (usedOn.get(l.day) ?? []).filter(
       (r) => l.day >= (from[r.userId] ?? "9999") && keys.some((k) => isModel(r.model, k)),
     );
     for (const id of new Set(users.map((r) => r.userId))) {

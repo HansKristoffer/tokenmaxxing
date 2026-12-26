@@ -28,7 +28,6 @@ interface Petwear {
 const fixed = (pal: Palette) => () => pal;
 
 // Rank I: a thin silver band with one violet stone; a glint runs round it.
-// prettier-ignore
 const CIRCLET: string[][] = [
   ["...V...", ".sSvSs.", "sS...Ss"],
   ["...V...", ".wSvSs.", "sS...Ss"],
@@ -37,7 +36,6 @@ const CIRCLET: string[][] = [
 ];
 
 // Rank II: a midnight collar studded with cyan, and a tag that is a real star.
-// prettier-ignore
 const COLLAR: string[][] = [
   ["cbcbcbc", ".bbbbb.", "...s..."],
   ["bcbcbcb", ".bbbbb.", "..wSw.."],
@@ -45,7 +43,6 @@ const COLLAR: string[][] = [
 ];
 
 // Rank III: a black disc ringed in magenta fire, floating over the head.
-// prettier-ignore
 const ECLIPSE: string[][] = [
   ["..fmmmf..", ".mmkkkmm.", "fmkkKkkmf", ".mmkkkmm.", "..fmmmf.."],
   [".Ffmmmf..", ".mmkkkmm.", "fmkkKkkmF", ".mmkkkmm.", "..Fmmmf.F"],
@@ -53,14 +50,12 @@ const ECLIPSE: string[][] = [
 ];
 
 // Rank IV: a gold ring of tiny gears, their teeth lighting in turn.
-// prettier-ignore
 const HALO: string[][] = [
   ["..gTgTgTg..", ".T.......T.", "..gTgTgTg.."],
   ["..TgTgTgT..", ".g.......g.", "..TgTgTgT.."],
 ];
 
 // Rank V: pearl points over a band that runs through the colours of the rainbow.
-// prettier-ignore
 const PRISM: string[][] = [["P..W..P", "PPsPPsP", "abcdefg"]];
 
 const HUES = ["#ff5d73", "#ffb44d", "#fff06a", "#6dffa1", "#6fd8ff", "#8f8bff", "#ff7ad9"];
@@ -131,7 +126,8 @@ export const wornAtNeck = (rank: number): boolean => (PETWEAR[rank - 1]?.dy ?? 0
 /**
  * Prestige `rank`'s pet accessory at time `now` and where it sits on the pet's frame (the frame without
  * headroom, so a y above the pet is negative), like `petCrown`; null for no rank or a pet with no head to wear
- * it. The floating ones bob a pixel. `lift` raises the over-the-head ones above a hat already on.
+ * it. The floating ones bob a pixel. `lift` raises the over-the-head ones above a hat already on; `variant` is the
+ * pet's look.
  */
 export function prestigePetwear(
   rank: number,
@@ -140,9 +136,10 @@ export function prestigePetwear(
   hop: boolean,
   now = 0,
   lift = 0,
+  variant = 0,
 ): [HTMLCanvasElement, number, number] | null {
   const w = PETWEAR[rank - 1];
-  const top = w && petTop(pet, hop);
+  const top = w && petTop(pet, hop, variant);
   if (!w || !top) return null;
   const art = sprite(rank, Math.floor(now / w.ms) % w.frames.length);
 

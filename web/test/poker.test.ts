@@ -48,7 +48,6 @@ const state = (over: Partial<PokerState> = {}): PokerState => ({
   board: [1, 2, 3],
   pot: 60,
   bet: 10,
-  raise: 10,
   toAct: 2,
   legal: null,
   turnMs: 5000,

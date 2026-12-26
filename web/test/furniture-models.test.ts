@@ -35,7 +35,6 @@ test("wall furniture outside the floor inset is hung once on the inner wall face
   const { HOME_PIECES } = await import("@tokenmaxxing/core/home.ts");
   const { withPieces, officeMap } = await import("@tokenmaxxing/core/office.ts");
   const { Room } = await import("../src/render3d/rooms/room.ts");
-  Object.assign(globalThis.location, { origin: "http://localhost:4663" });
   const { furnish } = await import("../src/render3d/rooms/room-furnished.ts");
   const piece = HOME_PIECES.find((p) => p.wall && p.w === 2)!;
   const map = withPieces([{ ch: piece.ch, x: 1, y: 0 }], officeMap(0));
@@ -56,4 +55,13 @@ test("company chandelier uses the preview model and centres on a rotated footpri
   const box = new THREE.Box3().setFromObject(placed.model);
   expect(box.max.y).toBeGreaterThan(2.5);
   expect(box.min.y).toBeGreaterThan(1);
+});
+
+test("a company's Library bookshelf is as wide in 3D as the tiles it takes", async () => {
+  const { buildHq } = await import("../src/render3d/rooms/hq3d.ts");
+  const { room } = buildHq({ placed: [{ ch: "Ξ", x: 19, y: 8 }] });
+  const placed = room.placed.find((p) => p.asset.id === "bookshelf-library")!;
+  const size = new THREE.Box3().setFromObject(placed.model).getSize(new THREE.Vector3());
+  expect(placed.asset.w).toBe(2);
+  expect(size.x).toBeGreaterThan(1.5);
 });

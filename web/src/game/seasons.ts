@@ -239,7 +239,7 @@ export function seasonalCanvas(
   src: HTMLCanvasElement,
   plant: Plant,
   now: { look: SeasonLook; key: string },
-  variant = 0,
+  variant: number,
 ): HTMLCanvasElement {
   // High summer is how the canvases are drawn.
   if (now.key === SUMMER) return src;

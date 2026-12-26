@@ -92,11 +92,10 @@ export function lines(): readonly Line[] {
 export function held(now: number): readonly Held[] {
   shownHeld.length = 0;
   if (world.room !== "town") return shownHeld;
-  const push = (h: Held) => shownHeld.push(h);
   const mine = landedAt(now);
   if (mine) {
     const c = mine.landed.cast;
-    push({
+    shownHeld.push({
       id: world.selfId,
       fish: mine.landed.fish,
       x: c.x,
@@ -112,7 +111,7 @@ export function held(now: number): readonly Held[] {
     if (!l || a.info.id === world.selfId || a.from) continue;
     const t = (server - l.at) / LANDED_MS;
     if (t < 0 || t >= 1) continue;
-    push({ id: a.info.id, fish: l.fish, x: a.x, y: a.y, waterX: l.waterX, waterY: l.waterY, t });
+    shownHeld.push({ id: a.info.id, fish: l.fish, x: a.x, y: a.y, waterX: l.waterX, waterY: l.waterY, t });
   }
   return shownHeld;
 }

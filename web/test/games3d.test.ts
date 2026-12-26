@@ -1,11 +1,10 @@
 import { beforeAll, expect, test } from "bun:test";
 import type { WorldGame } from "@tokenmaxxing/core/world.ts";
+import type * as THREE from "three";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { countMeshes } from "./support.ts";
 
 installHeadlessGlobals();
-// Modules that reach the network client read the page origin on import.
-Object.assign(globalThis.location, { origin: "http://localhost:1", href: "http://localhost:1/" });
 
 type Games = typeof import("../src/render3d/town/games3d.ts");
 type World = typeof import("../src/game/world.ts");
@@ -103,5 +102,59 @@ test("an arena gets a desk for each player and a banner over it to click, with t
   expect(said).toMatchObject({ text: "Fight!", cls: "bubble" });
   layer.dispose();
   w.world.tableBubbles.clear();
+  w.world.games.clear();
+});
+
+test("an arena's scoreboard is freed when its last row goes, and comes back with the next", () => {
+  w.world.games.clear();
+  w.world.games.set(1, arena(1));
+  const layer = new games.GamesLayer((x, y) => [x + 0.5, y + 0.5]);
+  layer.update(0);
+  const built = countMeshes(layer.group);
+  let freed = 0;
+  layer.group.traverse((o) => {
+    const { map } = ((o as THREE.Mesh).material ?? {}) as THREE.MeshBasicMaterial;
+    map?.addEventListener("dispose", () => freed++);
+  });
+  w.world.games.set(1, { ...arena(1), board: [] });
+  layer.update(0.1);
+  expect(countMeshes(layer.group)).toBeLessThan(built);
+  expect(freed).toBe(1);
+  w.world.games.set(1, arena(1));
+  layer.update(0.2);
+  expect(countMeshes(layer.group)).toBe(built);
+  layer.dispose();
+});
+
+test("each race has one start line, in square chequers whatever its length, while it runs", () => {
+  w.world.games.clear();
+  const layer = new games.GamesLayer((x, y) => [x + 0.5, y + 0.5]);
+  const lines = () => {
+    const found: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
+    layer.group.traverse((o) => {
+      if (o.name === "start-line") found.push(o as (typeof found)[number]);
+    });
+    return found;
+  };
+  w.world.games.set(1, table(1, { game: "sprint" }));
+  w.world.games.set(2, table(2, { game: "sprint", players: [1] }));
+  layer.update(0);
+  expect(lines()).toHaveLength(2);
+  const lengths = lines().map(({ geometry, material }) => {
+    const { width, height } = geometry.parameters;
+    const { repeat, image } = material.map!;
+    const { uv } = geometry.attributes;
+    const across = Math.max(...Array.from({ length: uv!.count }, (_, i) => uv!.getX(i))) * repeat.x;
+    const along = Math.max(...Array.from({ length: uv!.count }, (_, i) => uv!.getY(i))) * repeat.y;
+    const { width: cols, height: rows } = image as HTMLCanvasElement;
+    expect(height / (rows * along)).toBeCloseTo(width / (cols * across), 6);
+    return height;
+  });
+  expect(lengths[0]).not.toBeCloseTo(lengths[1]!, 2);
+  w.world.games.set(1, table(1, { game: "sprint", headline: "Over" }));
+  w.world.games.delete(2);
+  layer.update(0.1);
+  expect(lines()).toHaveLength(0);
+  layer.dispose();
   w.world.games.clear();
 });

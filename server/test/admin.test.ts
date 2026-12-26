@@ -2,13 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { levelUpCoins } from "@tokenmaxxing/core/economy.ts";
 import { levelFor } from "@tokenmaxxing/core/format.ts";
 import type { Keynote, KeynoteInput } from "@tokenmaxxing/core/keynote.ts";
-import { MAPS } from "@tokenmaxxing/core/maps.ts";
 import { coinsForTokens } from "@tokenmaxxing/core/shop.ts";
 import { RANKING, type Statue } from "@tokenmaxxing/core/statue.ts";
-import { type Notice, route } from "@tokenmaxxing/core/world.ts";
+import type { Notice } from "@tokenmaxxing/core/world.ts";
 import { eventually } from "./eventually.ts";
 import { admin, admit, as, client, event, HOUR, MIN, origin, questCoins, rich, signUp } from "./rivet.ts";
-import { connect, walk } from "./world-client.ts";
+import { connect, toTown } from "./world-client.ts";
 
 describe("the admin page", () => {
   test("is served at /admin", async () => {
@@ -23,15 +22,16 @@ describe("the admin page", () => {
       client.town
         .getOrCreate(["main"], { params: { admin: "wrong-token-wrong-token-wrong-token" } })
         .adminUsers(),
-    ).rejects.toThrow();
-    await expect(u.town.adminUsers()).rejects.toThrow();
-    await expect(u.town.adminSetCoins(u.userId, 1_000_000)).rejects.toThrow();
-    await expect(client.town.getOrCreate(["main"]).adminOverview()).rejects.toThrow();
+    ).rejects.toMatchObject({ code: "unauthorized" });
+    await expect(u.town.adminUsers()).rejects.toMatchObject({ code: "forbidden" });
+    await expect(u.town.adminSetCoins(u.userId, 1_000_000)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(client.town.getOrCreate(["main"]).adminOverview()).rejects.toMatchObject({
+      code: "forbidden",
+    });
     // …and it's no player: player actions still want a player.
-    await expect(admin().me()).rejects.toThrow();
+    await expect(admin().me()).rejects.toMatchObject({ code: "unauthorized" });
   });
 
-  // One event: 100M input tokens and 50 output, worth 39 coins (`coinsForTokens`).
   test("lists users and companies, and adds them up", async () => {
     const owner = await signUp("adlist");
     await as(owner.token)
@@ -101,9 +101,7 @@ describe("the admin page", () => {
     const bubbles: { userId: number; text: string }[] = [];
     tab.conn.on("bubble", (b: { userId: number; text: string }) => bubbles.push(b));
     // Out of the Tavern, onto the square.
-    const me = tab.snap.players.find((p) => p.id === u.userId)!;
-    await walk(tab.conn, route(MAPS.inn, [me.x, me.y], MAPS.inn.find("x")[0]!)!);
-    await eventually(() => expect(tab.events.snapshots.at(-1)?.room).toBe("town"));
+    await toTown(tab);
     // Nothing read (the tests' feed is off): the plinth is under its drape.
     expect((await admin().adminStatue()).shown).toEqual({ leader: null, since: 0, pinned: false });
     await expect(u.town.adminPinStatue("Grok 5", "Grok", "")).rejects.toThrow();

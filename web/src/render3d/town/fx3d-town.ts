@@ -1,16 +1,9 @@
-/**
- * Street-life models for the 3D town (2D: `art/cop.ts`, `art/cart.ts`, `art/picnic.ts`, `art/street.ts`): Officer
- * 429's light bar and notepad, the roaming merchant's cart and signpost, the picnic blanket and basket, touched
- * grass, the build snail and its goal flag, the paperboy's bike and paper, and the graveyard's tombstones.
- * `town-events.ts` and `cop3d.ts` use them. `FX_ASSETS` lists them for the catalogue.
- */
+/** Street-life models for the 3D town: people's gear, the picnic, the merchant's cart, the launch stand, tombstones. */
 
 import * as THREE from "three";
-import { light } from "../furniture/furniture.ts";
-import { canvasTexture, glow, Model, painted, seeded, ticks, toon, type V3 } from "../kit/kit.ts";
+import { canvasTexture, centred, glow, Model, painted, seeded, toon } from "../kit/kit.ts";
 import type { Avatar } from "../people/avatar.ts";
-
-const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+import { buntingMeshes } from "./bunting3d.ts";
 
 const ink = "#2b2433";
 
@@ -94,62 +87,6 @@ export function basketModel(): Model {
   return m;
 }
 
-const PENNANT = ["#e2443a", "#f5d14a", "#6f7fc9", "#a5d977", "#fbf7ef", "#f2a6c8"];
-
-/** A string of bunting from `a` to `b`, sagging in the middle, a pennant every ~0.36. */
-export function buntingModel(a: V3, b: V3, sag = 0.3): THREE.Group {
-  const g = new THREE.Group();
-  const start = v3(...a);
-  const end = v3(...b);
-  const len = start.distanceTo(end);
-  const at = (f: number) =>
-    start
-      .clone()
-      .lerp(end, f)
-      .add(v3(0, -4 * sag * f * (1 - f), 0));
-  const segs = Math.max(6, Math.round(len * 3));
-  const cord = toon("#5e3d28");
-  const seg = new THREE.BoxGeometry(1, 0.02, 0.02);
-  for (let i = 0; i < segs; i++) {
-    const p = at(i / segs);
-    const q = at((i + 1) / segs);
-    const m = new THREE.Mesh(seg, cord);
-    m.position.copy(p.clone().add(q).multiplyScalar(0.5));
-    m.scale.x = p.distanceTo(q);
-    m.rotation.z = Math.atan2(q.y - p.y, Math.hypot(q.x - p.x, q.z - p.z));
-    m.rotation.y = -Math.atan2(q.z - p.z, q.x - p.x);
-    m.rotation.order = "YXZ";
-    g.add(m);
-  }
-  const tri = new THREE.Shape();
-  tri.moveTo(-0.1, 0);
-  tri.lineTo(0.1, 0);
-  tri.lineTo(0, -0.26);
-  const geo = new THREE.ShapeGeometry(tri);
-  const flags: THREE.Mesh[] = [];
-  const n = Math.max(2, Math.round(len / 0.36));
-  const dir = Math.atan2(end.x - start.x, end.z - start.z) - Math.PI / 2;
-  for (let i = 1; i < n; i++) {
-    const mat = new THREE.MeshToonMaterial({
-      color: PENNANT[i % PENNANT.length]!,
-      side: THREE.DoubleSide,
-      gradientMap: toon("#fff").gradientMap,
-    });
-    const f = new THREE.Mesh(geo, mat);
-    f.position.copy(at(i / n));
-    f.rotation.y = dir + Math.PI / 2;
-    f.castShadow = true;
-    flags.push(f);
-    g.add(f);
-  }
-  ticks.push((t) =>
-    flags.forEach((f, i) => {
-      f.rotation.x = Math.sin(t * 2.2 + i * 1.3) * 0.12;
-    }),
-  );
-  return g;
-}
-
 /** A patch of grass that comes with the "Touched grass" badge: turf, tufts and a few daisies. */
 export function grassPatch(): Model {
   const m = new Model();
@@ -172,11 +109,6 @@ export function grassPatch(): Model {
   return m;
 }
 
-const ALL_FLAT = (s: THREE.Group) =>
-  s.traverse((o) => {
-    if (o instanceof THREE.Mesh) o.castShadow = false;
-  });
-
 function gingham(c: string): THREE.CanvasTexture {
   return canvasTexture(
     16,
@@ -195,7 +127,7 @@ function gingham(c: string): THREE.CanvasTexture {
  * The traveling merchant's wagon: a striped awning, a curtain, goods on the counter, an LTD board and a lantern.
  * Faces +z.
  */
-export function merchantCart(goods: readonly string[] = ["#c9b6ff", "#f5d14a", "#8fe3ff", "#ff7ab6"]): {
+export function merchantCart(goods: readonly string[]): {
   model: Model;
   flame: THREE.Mesh;
   halo: THREE.Mesh;
@@ -230,11 +162,7 @@ export function merchantCart(goods: readonly string[] = ["#c9b6ff", "#f5d14a", "
       g.fillRect(0, 0, 60, 28);
       g.fillStyle = "#5e3d28";
       g.fillRect(2, 2, 56, 24);
-      g.fillStyle = "#f5d14a";
-      g.font = "900 18px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("LTD", 30, 15);
+      centred(g, "LTD", 30, 15, "900 18px system-ui, sans-serif", "#f5d14a");
     },
     true,
   );
@@ -278,12 +206,9 @@ export function merchantCart(goods: readonly string[] = ["#c9b6ff", "#f5d14a", "
   front.castShadow = true;
   m.add(front);
   // Bunting across the curtain.
-  const bunt = buntingModel(
-    [-width / 2 + 0.1, 1.55, -depth / 2 + 0.12],
-    [width / 2 - 0.1, 1.55, -depth / 2 + 0.12],
-    0.12,
-  );
-  ALL_FLAT(bunt);
+  const [end, back] = [width / 2 - 0.1, -depth / 2 + 0.12];
+  const bunt = buntingMeshes([{ a: [-end, 1.55, back], b: [end, 1.55, back], sag: 0.12 }]);
+  for (const mesh of bunt.children) mesh.castShadow = false;
   m.add(bunt);
   // Goods on the counter.
   m.box([0.2, 0.05, 0.14], goods[0]!, [-0.7, 0.75, 0.05], 0.01);
@@ -311,7 +236,6 @@ export function merchantCart(goods: readonly string[] = ["#c9b6ff", "#f5d14a", "
   );
   halo.position.set(width / 2 - 0.05, 1.2, depth / 2 - 0.05);
   m.add(halo);
-  light(m, [width / 2 - 0.05, 1.2, depth / 2 - 0.05], "#ffd27a", 3, 5);
   return { model: m, flame, halo };
 }
 
@@ -384,11 +308,7 @@ export function launchStand(accent: string | null): Model {
       g.fillRect(0, 0, 64, 28);
       g.fillStyle = "#fbf7ef";
       g.fillRect(2, 2, 60, 24);
-      g.fillStyle = "#f5c84a";
-      g.font = "900 13px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("★", 10, 15);
+      centred(g, "★", 10, 15, "900 13px system-ui, sans-serif", "#f5c84a");
       g.fillText("★", 54, 15);
       g.fillStyle = ink;
       g.font = "900 15px system-ui, sans-serif";
@@ -476,11 +396,7 @@ export function tombstoneModel(accent: string): Model {
     (g) => {
       g.fillStyle = stone;
       g.fillRect(0, 0, 32, 32);
-      g.fillStyle = ink;
-      g.font = "900 11px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("RIP", 16, 11);
+      centred(g, "RIP", 16, 11, "900 11px system-ui, sans-serif", ink);
       g.fillStyle = "#8a8682";
       g.fillRect(7, 21, 18, 2);
       g.fillRect(10, 26, 12, 2);
@@ -525,11 +441,7 @@ export function statueModel(accent: string, bare = false): Model {
       g.fillRect(0, 0, 48, 24);
       g.fillStyle = accent;
       g.fillRect(3, 3, 42, 18);
-      g.fillStyle = "#fbf7ef";
-      g.font = "900 14px system-ui, sans-serif";
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText("#1", 24, 13);
+      centred(g, "#1", 24, 13, "900 14px system-ui, sans-serif", "#fbf7ef");
     },
     true,
   );

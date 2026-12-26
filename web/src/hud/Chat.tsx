@@ -1,7 +1,7 @@
 import { isBot } from "@tokenmaxxing/core/bots.ts";
 import type { MatchChatLine } from "@tokenmaxxing/core/games/wire.ts";
 import { CHAT_MAX_LENGTH, mentionsIn } from "@tokenmaxxing/core/world.ts";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { errorText } from "../errors.ts";
 import { roomName, world } from "../game/world.ts";
 import { conn, matchConn, town } from "../net.ts";
@@ -113,7 +113,7 @@ const ChatLines = memo(function ChatLines({
   const list = useRef<HTMLOListElement>(null);
   // The tournament champion's title: a crown by their name until the next tournament has a winner.
   const champ = useHud((s) => s.tournament?.champion?.userId);
-  const runs = useMemo(() => chatRuns(chat), [chat]);
+  const runs = chatRuns(chat);
   // The newest line stays in view as lines arrive, unless I've scrolled up to read; my own line always shows.
   const stuck = useRef(true);
   useEffect(() => {
@@ -248,7 +248,7 @@ export const Chat = memo(function Chat({ match = false }: { match?: boolean }) {
             <span className="plaque">{roomName(room)}</span>
           )}
           <span className="box-tags">
-            {!inGame && <WhosHere count={here} />}
+            {!inGame && <WhosHere key={room} count={here} />}
             <button
               type="button"
               className="chat-fold"

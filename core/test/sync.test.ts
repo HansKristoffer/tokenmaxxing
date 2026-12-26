@@ -94,7 +94,7 @@ describe("sync", () => {
     const githubFetch = (async (url: string, init: RequestInit) => {
       searched.push(`${new URL(url).host} ${(init.headers as Record<string, string>).authorization}`);
       return Response.json({ items: [] });
-    }) as unknown as typeof fetch;
+    }) as typeof fetch;
     let accounts: Awaited<ReturnType<NonNullable<CollectOptions["githubAccounts"]>>> = [
       { host: "github.com", login: "me", token: "a" },
       { host: "ghe.acme.com", login: "me-at-work", token: "b" },

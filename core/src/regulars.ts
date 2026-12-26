@@ -48,8 +48,14 @@ export const LEFT_PLATES = 3;
 /** The text on one plaque row, in rank order like a high-score table: "ADA" (the font has capitals only). */
 export const plateText = (r: Pick<Regular, "name">): string => r.name.slice(0, PLATE_NAME).toUpperCase();
 
-/** Which plaque a rank hangs on: 0 is the left one, 1 the right. */
-export const plaqueOf = (rank: number): 0 | 1 => (rank <= LEFT_PLATES ? 0 : 1);
+/** The rows of a plaque from the board, in rank order (`plaque` 0 is the left one, else the right); an empty rank is "". */
+export function plaqueRows(board: readonly Pick<Regular, "rank" | "name">[], plaque: number): string[] {
+  const [first, last] = plaque === 0 ? [1, LEFT_PLATES] : [LEFT_PLATES + 1, REGULARS_TOP];
+  return Array.from({ length: last - first + 1 }, (_, i) => {
+    const row = board.find((r) => r.rank === first + i);
+    return row ? plateText(row) : "";
+  });
+}
 
 /** One line of the weekly board. */
 export interface Regular {

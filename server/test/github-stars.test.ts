@@ -13,7 +13,7 @@ test("reads stargazers_count from the repo, with the token when there is one", a
   expect(await fetchStars()).toBe(412);
   process.env.GITHUB_TOKEN = "ghp_x";
   expect(await fetchStars()).toBe(412);
-  const calls = asked.mock.calls as unknown as [string, { headers: Record<string, string> }][];
+  const calls = asked.mock.calls as [string, { headers: Record<string, string> }][];
   expect(calls.map(([url]) => url)).toEqual([STARS_API, STARS_API]);
   expect(calls[0]![1].headers.authorization).toBeUndefined();
   expect(calls[1]![1].headers.authorization).toBe("Bearer ghp_x");

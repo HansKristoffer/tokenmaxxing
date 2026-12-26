@@ -15,9 +15,8 @@ import {
   signOf,
 } from "@tokenmaxxing/core/keynote.ts";
 import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
-import { useSyncExternalStore } from "react";
 import { POSTER_H, posterSide, projector, SCREEN_H, screenSide } from "../art/keynote.ts";
-import { hud } from "../store.ts";
+import { hud, useHud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { pill } from "./labels.ts";
@@ -25,23 +24,12 @@ import { act } from "./prompt.ts";
 import { self, serverNow, world } from "./world.ts";
 
 const forced = forcedKeynotes(new URLSearchParams(location.search).get("keynote"), Date.now());
-let fromServer: Keynote[] = [];
-const listeners = new Set<() => void>();
 
 /** The schedule: still to come or on, soonest first. */
-const keynotesNow = (): Keynote[] => forced ?? fromServer;
-
-export function setKeynotes(list: Keynote[]): void {
-  fromServer = list;
-  for (const l of listeners) l();
-}
+const keynotesNow = (): Keynote[] => forced ?? hud.get().keynotes;
 
 /** The schedule, for React; what's live is the clock's, so pair it with a ticker. */
-export const useKeynotes = (): Keynote[] =>
-  useSyncExternalStore((l) => {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  }, keynotesNow);
+export const useKeynotes = (): Keynote[] => useHud(keynotesNow);
 
 /** What the Tavern's wall shows now: the screen while one is on, a poster for the next, or nothing. */
 export const keynoteScreen = () => screenOf(keynotesNow(), serverNow());

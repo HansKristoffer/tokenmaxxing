@@ -10,33 +10,17 @@ import { RARITY_COLOR } from "@tokenmaxxing/core/rarity.ts";
 import { greeting } from "@tokenmaxxing/core/shopkeepers.ts";
 import { defaultLook } from "@tokenmaxxing/core/world.ts";
 import type { BagRow } from "@tokenmaxxing/server/registry";
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
-import { CASE_BOX_SIZE, caseBoxSprite } from "../art/case-box.ts";
-import { errorText } from "../errors.ts";
+import { type CSSProperties, useEffect, useState } from "react";
 import { refreshWallet, town } from "../net.ts";
 import { hud, useHud } from "../store.ts";
-import { CaseOpening } from "./CaseOpening.tsx";
+import { typing } from "../typing.ts";
+import { CaseArt, CaseOpening, MYSTERY_HINT } from "./CaseOpening.tsx";
 import { itemChances, percent, shortName, spareCopies } from "./caseOdds.ts";
 import { coins } from "./format.ts";
 import { ItemImage } from "./Shop.tsx";
-import { Balance, Modal, Pixels, useRun } from "./ui.tsx";
+import { Balance, Modal, useLoad, useRun } from "./ui.tsx";
 
 const LOOK = defaultLook(1);
-
-/** The case `caseId`, drawn from its pixel art (`art/case-box.ts`), closed, scaled up. */
-function CaseSprite({ caseId, scale = 4 }: { caseId: string; scale?: number }) {
-  const { w, h } = CASE_BOX_SIZE.closed;
-  return (
-    <span aria-hidden="true" className="cshop-art-wrap">
-      <Pixels
-        sprite={caseBoxSprite("closed", 0, caseId)}
-        width={w * scale}
-        height={h * scale}
-        className="cshop-art"
-      />
-    </span>
-  );
-}
 
 /** A case still to come: only its shape, on a shelf at the back of the hall. */
 function ComingSoon({ n }: { n: number }) {
@@ -78,13 +62,7 @@ const TITLES: Record<CaseShopId, string> = {
 function pagerKey(e: KeyboardEvent): 1 | -1 | 0 {
   if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return 0;
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || hud.get().dialog) return 0;
-  const t = e.target;
-  const isTypedInto =
-    t instanceof HTMLInputElement ||
-    t instanceof HTMLTextAreaElement ||
-    t instanceof HTMLSelectElement ||
-    (t instanceof HTMLElement && t.isContentEditable);
-  if (isTypedInto) return 0;
+  if (typing(e) || e.target instanceof HTMLSelectElement) return 0;
 
   return e.key === "ArrowRight" ? 1 : -1;
 }
@@ -92,7 +70,7 @@ function pagerKey(e: KeyboardEvent): 1 | -1 | 0 {
 /**
  * Natmarked's counter and shelves: the cases on sale, one at a time (left and right, the arrow keys or the dots),
  * then a locked "Coming soon" while a shelf is still empty. Each card has the case's art, what it costs, "Open case"
- * (the opening screen, 1 to 5 at a time, wired to the server's `openCases`), the odds of everything inside and a button that sells
+ * (the opening screen, 1 to `MAX_OPEN` at a time, wired to the server's `openCases`), the odds of everything inside and a button that sells
  * the spare copies back to the vendor. The server rolls and charges; this only asks and shows.
  */
 export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?: CaseShopId }) {
@@ -108,7 +86,6 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
     return lines ? lines[n % lines.length]! : greeting("natmarked", n);
   });
   const title = TITLES[shop];
-  const [failed, setFailed] = useState<string | null>(null);
   const [opening, setOpening] = useState<CaseDef | null>(null);
   const [sold, setSold] = useState<string | null>(null);
   const { error, busy, run } = useRun();
@@ -123,10 +100,7 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
   };
 
   // The wallet (and the bag in it) again whenever the opening screen is closed: the new item is in it.
-  useEffect(() => {
-    if (opening) return;
-    void refreshWallet().catch((e) => setFailed(errorText(e)));
-  }, [opening]);
+  const { error: failed } = useLoad(() => (opening ? null : refreshWallet()), [opening]);
 
   // Arrow keys turn the page while the shop is open. The game itself ignores them with a panel up.
   useEffect(() => {
@@ -210,7 +184,7 @@ export function CaseShop({ shelf, shop = "natmarked" }: { shelf?: number; shop?:
           ›
         </button>
         <nav className="cshop-dots" aria-label="Cases">
-          {Array.from({ length: SLIDES }, (_, k) => k).map((k) => {
+          {Array.from({ length: SLIDES }, (_, k) => {
             const slide = `${k + 1} of ${SLIDES}`;
             const label = CASES[k] ? `${CASES[k].name}, ${slide}` : `Coming soon, ${slide}`;
             return (
@@ -250,25 +224,25 @@ function CaseCard({
   onOpen: () => void;
   onSell: () => void;
 }) {
-  const rows = useMemo(() => itemChances(def), [def]);
+  const rows = itemChances(def);
   // Like a CS knife: the case says there is a legendary in it, never which ones.
   const legendary = rows.filter((r) => r.tier === "legendary");
   const legendaryOwned = legendary.reduce(
     (a, r) => a + (bag.find((b) => b.item === r.item.id)?.count ?? 0),
     0,
   );
-  const spare = useMemo(() => spareCopies(def, bag), [def, bag]);
+  const spare = spareCopies(def, bag);
   const short = def.keyPrice - balance;
   const tiers = [...new Set(rows.map((r) => r.tier))];
   const duplicateNoun = spare.copies === 1 ? "duplicate" : "duplicates";
   return (
     <li className="cshop-card">
       <div className="cshop-top">
-        <CaseSprite caseId={def.id} />
+        <CaseArt caseId={def.id} scale={4} className="cshop-art" />
         <div className="cshop-main">
           <h3>{def.name}</h3>
           <p className="muted">{def.blurb}</p>
-          <p className="cshop-price">
+          <p>
             <span className="coin-chip">
               <strong>{coins(def.keyPrice)}</strong> a key
             </span>
@@ -304,11 +278,10 @@ function CaseCard({
         {legendary.length > 0 && (
           <li
             className="mystery"
-            title="Something rarer than the rest. You find out when you open it."
+            title={MYSTERY_HINT}
             style={{ "--r": RARITY_COLOR.legendary } as CSSProperties}
           >
             <span className="cs-q">???</span>
-            <span className="cs-name">Legendary Item!</span>
             <span className="cshop-odds">{percent(legendary.reduce((a, r) => a + r.chance, 0))}</span>
             <span className="cs-slot" style={{ color: RARITY_COLOR.legendary }}>
               legendary

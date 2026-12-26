@@ -4,12 +4,9 @@ import { live } from "../../fps/live.ts";
 import { useFps } from "../../fps/store.ts";
 import { world } from "../../game/world.ts";
 import { useTicker } from "../ui.tsx";
+import { clock } from "./clock.ts";
 import { nameOf } from "./teams.ts";
 
-const clock = (ms: number): string => {
-  const s = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 const ordinal = (n: number): string => {
   const tail = n % 100 > 10 && n % 100 < 14 ? 0 : n % 10;
   return `${n}${["th", "st", "nd", "rd"][tail] ?? "th"}`;

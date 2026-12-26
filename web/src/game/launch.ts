@@ -20,6 +20,7 @@ import {
 import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
 import { STAND_H, STAND_W, standSprite } from "../art/launch.ts";
 import { paperSprite } from "../art/street.ts";
+import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { pill } from "./labels.ts";
@@ -49,27 +50,15 @@ export const currentLaunches = (): Launch[] => launchesAt(serverNow());
 
 /** Pamphlets this browser has been handed (`standOf(...).key`: which launches were on it). */
 const HANDED = "tokenmaxxing.pamphlets";
-const handed = new Set<string>(readHanded());
-
-/** The keys saved from earlier visits. A corrupt entry reads as none, so the pamphlets come again. */
-function readHanded(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(HANDED) ?? "[]") as string[];
-  } catch {
-    return [];
-  }
-}
+const handed = new Set(readList(HANDED));
 function markHanded(key: string): void {
   handed.add(key);
-  try {
-    localStorage.setItem(HANDED, JSON.stringify([...handed].slice(-50)));
-  } catch {
-    // No storage: you'd be handed one again next visit, which is fine.
-  }
+  // Only the latest ones, so the saved list stays small.
+  storage.setItem(HANDED, JSON.stringify([...handed].slice(-50)));
 }
 
-/** The pamphlet in the air: from the stand to the tile you stood on, then the panel opens. */
 const THROW_MS = 600;
+/** The pamphlet in the air: from the stand to the tile you stood on, then the panel opens. */
 let throwing: { at: number; x: number; y: number } | null = null;
 
 /**

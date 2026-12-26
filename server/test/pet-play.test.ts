@@ -66,8 +66,13 @@ describe("playing with a pet", () => {
     expect(await mine.conn.petPlay("pet")).toBe("Give your pet a moment.");
     // Another act has its own clock.
     expect(await mine.conn.petPlay("trick")).toBeNull();
-    await Bun.sleep(150);
-    expect(plays.theirs.length).toBe(2);
+    const { userId } = owner;
+    await eventually(() =>
+      expect(plays.theirs).toEqual([
+        { userId, act: "pet" },
+        { userId, act: "trick" },
+      ]),
+    );
     await mine.conn.dispose();
     await theirs.conn.dispose();
   });

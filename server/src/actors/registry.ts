@@ -49,7 +49,6 @@ export const registry = setup({
 
 export type { BoardRow } from "@tokenmaxxing/core/fps/stats.ts";
 export type { FpsEntry, FpsTown, FpsWelcome } from "./arena.ts";
-export type { DeviceInfo } from "./player.ts";
 export type {
   AdminCompany,
   AdminLogEntry,
@@ -59,15 +58,10 @@ export type {
   BoardCompany,
   BoardModel,
   BoardPlayer,
-  Calendar,
-  Cart,
-  CompanyProfile,
   Copy,
   GamePlayer,
   Leaderboard,
-  Listing,
   Me,
-  ModelBoard,
   MyCompany,
   Profile,
   Raid,
@@ -75,8 +69,6 @@ export type {
   Today,
   Trade,
   Trend,
-  TrendCompany,
-  TrendPlayer,
   Wallet,
   WalletLine,
 } from "./town.ts";

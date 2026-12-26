@@ -1,9 +1,6 @@
 /**
  * The Julemarked case's hats, glasses and held things in 3D (`core/src/case-julemarked.ts`: four hats, three glasses,
- * five things held), added to `GEAR` by item id; the body half (`gear3dJulemarkedBody.ts`: outfits and back items)
- * adds its own. Frames are
- * those of `gear3dHead.ts` (origin at the skull's centre, +z the face, +y up) and `gear3dBody.ts` (held: origin at the
- * hand, +z away from the body). Sharp and blocky: boxes and stepped boxes only. Wool, paper and candlelight, with glowing
+ * five things held). Sharp and blocky: boxes and stepped boxes only. Wool, paper and candlelight, with glowing
  * bulbs and flames, and things that move (a tip that sways, a flame that flickers, steam, breath). These are the case's
  * showpieces, so they are bigger and busier than the plain coin stalls (`gear3dJulemarkedStall.ts`).
  */
@@ -11,17 +8,10 @@ import * as THREE from "three";
 import type { Model, Paint } from "../kit/kit.ts";
 import { EYE_Y, eyeAt, lit, see, sign } from "./gear3dHead.ts";
 import { addGear, type GearTable } from "./gearModels.ts";
-import { boxRing, isVox, roundAt } from "./voxgear.ts";
+import { CREAM, CREAM_DARK, GOLD, GREEN, PEBER, RED, RED_DARK, WHITE } from "./julemarked-colours.ts";
+import { ring, roundAt } from "./voxgear.ts";
 
-const RED = "#b8302c";
-const RED_DARK = "#8f2421";
-const CREAM = "#f4ecd8";
-const CREAM_DARK = "#d9cdb0";
-const GREEN = "#2f5d3a";
 const GREEN_LIGHT = "#44794e";
-const GOLD = "#f2c14e";
-const PEBER = "#6b3f22";
-const WHITE = "#ffffff";
 
 type Ticker = { tick(fn: (t: number) => void): void };
 
@@ -132,7 +122,7 @@ function pomponhue(m: Model, c: Ticker): void {
   // The ribbed brim: upright ribs round the bottom.
   bx(m, 0, 0.04, 0, 0.59, 0.09, 0.59, CREAM_DARK);
   for (let i = 0; i < 20; i++) {
-    const [x, z] = roundAt(m, (i / 20) * Math.PI * 2, 0.31);
+    const [x, z] = roundAt((i / 20) * Math.PI * 2, 0.31);
     bx(m, x, 0.04, z, 0.035, 0.09, 0.035, i % 2 ? CREAM : "#e7dcc0");
   }
   // The pompom: a big block ringed with tufts.
@@ -157,10 +147,10 @@ function pomponhue(m: Model, c: Ticker): void {
 }
 
 /** A pine wreath of chunky leaf blocks round the crown. */
-function wreath(m: Model, y: number, ring: number, size: number, n: number): void {
-  if (isVox(m)) boxRing(m, GREEN, ring - 0.01, 0.03, [0, y - 0.02, 0]);
+function wreath(m: Model, y: number, radius: number, size: number, n: number): void {
+  ring(m, GREEN, radius - 0.01, 0.03, [0, y - 0.02, 0]);
   for (let i = 0; i < n; i++) {
-    const [x, z] = roundAt(m, (i / n) * Math.PI * 2, ring);
+    const [x, z] = roundAt((i / n) * Math.PI * 2, radius);
     const dy = (i % 3) * 0.012;
     bx(m, x, y + dy, z, size, size * 0.8, size, i % 2 ? GREEN : GREEN_LIGHT);
     bx(
@@ -180,22 +170,21 @@ function wreath(m: Model, y: number, ring: number, size: number, n: number): voi
 function grankrans(m: Model, c: Ticker): void {
   wreath(m, 0.13, 0.275, 0.115, 16);
   for (let i = 0; i < 9; i++) {
-    const [x, z] = roundAt(m, 0.35 + i * 0.7, 0.3);
+    const [x, z] = roundAt(0.35 + i * 0.7, 0.3);
     bx(m, x, 0.17 + (i % 2) * 0.012, z, 0.04, 0.04, 0.04, RED);
     bx(m, x + 0.008, 0.18 + (i % 2) * 0.012, z + 0.012, 0.012, 0.012, 0.012, "#ffd0c8");
   }
   const cols = ["#ff5a4a", "#ffd24a", "#58d0ff", "#7dff7a"];
   const bulbs: { mat: THREE.MeshBasicMaterial; mesh: THREE.Mesh; i: number }[] = [];
   for (let i = 0; i < 10; i++) {
-    const [x, z] = roundAt(m, 0.2 + i * 0.63, 0.31);
+    const [x, z] = roundAt(0.2 + i * 0.63, 0.31);
     const mat = bulbMat(cols[i % 4]!);
     bulbs.push({ mat, mesh: bx(m, x, 0.115 + (i % 3) * 0.02, z, 0.032, 0.032, 0.032, mat), i });
   }
-  const [bowX, bowZ] = roundAt(m, -0.75, 0.31);
+  const [bowX, bowZ] = roundAt(-0.75, 0.31);
   const bow = m.part([bowX, 0.16, bowZ], -0.75);
   for (const s of [-1, 1]) {
-    const loop = bow.box([0.1, 0.075, 0.025], RED, [s * 0.065, -0.04, 0.01], 0.01);
-    loop.rotation.z = s * 0.3;
+    bow.box([0.1, 0.075, 0.025], RED, [s * 0.065, -0.04, 0.01], 0.01);
     bow.box([0.04, 0.14, 0.018], RED_DARK, [s * 0.04, -0.2, 0.005], 0.004);
   }
   bow.box([0.055, 0.055, 0.04], RED_DARK, [0, -0.045, 0.02], 0.008);
@@ -214,7 +203,7 @@ function luciaKrone(m: Model, c: Ticker): void {
   const flames: { f: THREE.Mesh; g: THREE.Mesh }[] = [];
   const angles = [-1.0, -0.5, 0, 0.5, 1.0, Math.PI];
   for (const [i, a] of angles.entries()) {
-    const [x, z] = roundAt(m, a, 0.255);
+    const [x, z] = roundAt(a, 0.255);
     const tall = i === 2 ? 0.2 : 0.16;
     bx(m, x, 0.15 + tall / 2, z, 0.05, tall, 0.05, CREAM);
     bx(m, x + 0.026, 0.15 + tall * 0.7, z, 0.012, 0.07, 0.03, CREAM_DARK);
@@ -229,19 +218,14 @@ function luciaKrone(m: Model, c: Ticker): void {
       const k = 1 + Math.sin(t * 9 + i * 2.1) * 0.2 + Math.sin(t * 17 + i) * 0.08;
       f.scale.set(1 - (k - 1) * 0.5, k, 1 - (k - 1) * 0.5);
       g.scale.set(1, 1 + (k - 1) * 1.2, 1);
-      f.rotation.z = Math.sin(t * 6 + i * 1.7) * 0.12;
     }),
   );
 }
 
 addGear({
-  // Nissehue
   "hat.800": { coversHair: true, build: nissehue },
-  // Pomponhue
   "hat.801": { coversHair: true, build: pomponhue },
-  // Grankrans
   "hat.802": grankrans,
-  // Lucia-krone
   "hat.803": luciaKrone,
 });
 
@@ -254,16 +238,15 @@ function frame(e: Model, w: number, h: number, t: number, color: Paint, z = 0): 
 }
 
 /** Arms back past the temples. */
-function arms(m: Model, color: string, y = EYE_Y): void {
-  const x = isVox(m) ? 0.21 : 0.255;
-  for (const s of [-1, 1]) bx(m, s * x, y + 0.005, 0.1, 0.014, 0.014, 0.2, color);
+function arms(m: Model, color: string): void {
+  for (const s of [-1, 1]) bx(m, s * 0.21, EYE_Y + 0.005, 0.1, 0.014, 0.014, 0.2, color);
 }
 
 addGear({
   // Rosy cheeks and a puff of cold breath that drifts off the mouth.
   // Kolde kinder
   "glasses.800": (m: Model, c: Ticker) => {
-    const z = isVox(m) ? 0.25 : 0.268;
+    const z = 0.25;
     sign(
       m,
       0.46,
@@ -278,7 +261,6 @@ addGear({
         }
       },
       [0, EYE_Y - 0.085, z],
-      140,
     );
     // A cold, red nose-tip and two glints of frost.
     bx(m, 0, EYE_Y - 0.07, z + 0.008, 0.05, 0.035, 0.012, "#e0545c");
@@ -374,12 +356,11 @@ function puffs(
   n: number,
   size: number,
   rise: number,
-  color = WHITE,
   a = 0.55,
 ): void {
   const list = Array.from({ length: n }, (_, i) => {
     // `see(..., true)` builds a MeshBasicMaterial, so the cast to set its opacity is safe.
-    const mat = see(color, a, true);
+    const mat = see(WHITE, a, true);
     return {
       mat: mat as THREE.MeshBasicMaterial,
       mesh: bx(g, at[0], at[1], at[2], size, size, size, mat),
@@ -407,7 +388,6 @@ const held = (h: Model, z: number, scale = 1.3): Model => {
   return p;
 };
 
-// biome-ignore format: a catalogue reads best one to a line
 const HELD: GearTable = {
   // A cream mug with a red band and a handle, wine-dark gløgg, a cinnamon stick, an orange slice and rising steam.
   // Gløgg mug
@@ -516,7 +496,7 @@ const HELD: GearTable = {
     bx(g, 0.0, 0.03, 0.1, 0.05, 0.03, 0.04, "#d8283a");
     bx(g, 0.0, 0.048, 0.1, 0.034, 0.012, 0.026, "#f5555f");
     const gl = bx(g, -0.01, 0.052, 0.112, 0.01, 0.008, 0.01, lit(WHITE));
-    puffs(g, tick, [0.0, 0.11, 0.0], 3, 0.026, 0.14, WHITE, 0.5);
+    puffs(g, tick, [0.0, 0.11, 0.0], 3, 0.026, 0.14, 0.5);
     tick((t) => gl.scale.setScalar(Math.max(0.1, Math.sin(t * 2.6) ** 3 * 1.4)));
   },
   // A red tin with a heart band, its lid ajar, pepper nuts spilling out and rolling down its front.

@@ -108,8 +108,10 @@ function SideBet({ frame, now, run }: { frame: Frame; now: number; run: Run }) {
   }
   if (left <= 0) return <p className="muted small">👀 Watching · side bets are closed.</p>;
   const cap = Math.min(MAX_SIDE_BET, wallet?.balance ?? 0);
+  // Never more than I have, also when that shrinks under what I typed.
+  const stake = Math.max(1, Math.min(cap, amount));
   return (
-    <form className="side-bet" onSubmit={run(() => arcade.bet(frame.info.id, on, amount))}>
+    <form className="side-bet" onSubmit={run(() => arcade.bet(frame.info.id, on, stake))}>
       <span>🎲 Side bet ({left}s left):</span>
       <select aria-label="Who to back" value={on} onChange={(e) => setOn(Number(e.target.value))}>
         {frame.info.players.map((p) => (
@@ -123,11 +125,11 @@ function SideBet({ frame, now, run }: { frame: Frame; now: number; run: Run }) {
         aria-label="Coins"
         min={1}
         max={cap}
-        value={amount}
-        onChange={(e) => setAmount(Math.max(1, Math.min(cap, Number(e.target.value))))}
+        value={stake}
+        onChange={(e) => setAmount(Number(e.target.value))}
       />
       <button type="submit" className="primary" disabled={cap < 1}>
-        Bet 🪙 {amount}
+        Bet 🪙 {stake}
       </button>
     </form>
   );

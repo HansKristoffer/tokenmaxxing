@@ -1,9 +1,8 @@
 // bun scripts/qa/walls.mjs <tier> <room>: walks into `inn` (from town) or `upstairs` (from the Tavern) and records, from
 // the first frame the room shows, the height of everything in it that is ever lowered (the walls drop to 6%). Prints
 // how many frames saw a wall move and what each moving wall did. OUT=file.json keeps the timelines.
-// Needs a local server and Playwright (see lib.mjs).
 import { writeFileSync } from "node:fs";
-import { launch, openGame, portals, ready, room, signUp, through } from "./lib.mjs";
+import { enter, launch, openGame, ready, room, signUp } from "./lib.mjs";
 
 const [tier = "high", target = "inn"] = process.argv.slice(2);
 const browser = await launch();
@@ -11,13 +10,10 @@ const user = await signUp("w");
 const page = await openGame(browser, user, tier);
 await ready(page);
 const go = async (ch) => {
-  const p = (await portals(page)).find((q) => q.ch === ch);
-  if (!p) throw new Error(`no ${ch} in ${await room(page)}`);
-  return through(page, p.x, p.y);
+  if (!(await enter(page, ch))) throw new Error(`${ch} leads nowhere from ${await room(page)}`);
 };
 // Start one room before the target: town for the Tavern, the Tavern for upstairs.
 const before = target === "inn" ? "town" : "inn";
-if ((await room(page)) === "upstairs") await go("d");
 if ((await room(page)) === "inn" && before === "town") await go("x");
 if ((await room(page)) === "town" && before === "inn") await go("I");
 if ((await room(page)) !== before) throw new Error(`in ${await room(page)}, wanted ${before}`);

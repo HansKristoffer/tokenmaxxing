@@ -2,7 +2,7 @@
 import type { CarModel } from "@tokenmaxxing/core/cars.ts";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { CarStage } from "../../render3d/drive/carpics.ts";
-import { graphics, prefersReducedMotion } from "../../settings/graphics.ts";
+import { graphics } from "../../settings/graphics.ts";
 import { Pixels } from "../ui.tsx";
 import { flatCar } from "./flatcar.ts";
 
@@ -142,7 +142,7 @@ export function Turntable({
         if (!isHere || !out) return;
         if (!m.picturesAvailable()) return setFlat(true);
         made = new m.CarStage(out);
-        made.calm = prefersReducedMotion() || graphics.effective().reduceMotion;
+        made.calm = graphics.effective().reduceMotion;
         setFlat(false);
         setStage(made);
       },

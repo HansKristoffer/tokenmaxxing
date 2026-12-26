@@ -45,7 +45,8 @@ import { ammoCrate, camoStand, gunRack, paintCase } from "./arsenalet.ts";
 import { bigScreen, SCREEN_H, SCREEN_TILES, tournamentBoard, wallTerminal } from "./basement.ts";
 import { itemFrame } from "./characters.ts";
 import { counter, windowPane, winsTile } from "./common.ts";
-import { type FancyPiece, fancyPiece, fancySprite } from "./furniture-fancy.ts";
+import type { FancyPiece } from "./furniture-base.ts";
+import { fancyPiece, fancySprite } from "./furniture-fancy.ts";
 import { POSTER_H, posterSprite } from "./furniture-posters.ts";
 import { julemarkedGate, julemarkedStall, julemarkedTree } from "./julemarked.ts";
 import { hedgeTile } from "./lilleby.ts";
@@ -55,9 +56,9 @@ import { natCaseBoard, natCounter, natFixture, natShelf } from "./natmarked.ts";
 import { cafeChair, cafeTable, WALL_RISE, wallTile } from "./oldtown.ts";
 import { C } from "./palette.ts";
 import { petFrame } from "./pets.ts";
-import { bake, cached, once, type Pen } from "./pixels.ts";
+import { bake, box, cached, once, type Pen } from "./pixels.ts";
 import { oldBench, oldLamp } from "./roads.ts";
-import { coatStand, fixture, shopCounter, shopDisplay, storefront } from "./shops.ts";
+import { coatStand, fixture, type PlainShop, shopCounter, shopDisplay, storefront } from "./shops.ts";
 import {
   bar,
   barJar,
@@ -142,8 +143,7 @@ const lamp = once(() =>
     p.rect(7, 8, 2, 20, C.metal);
     p.rect(7, 8, 1, 20, C.metalLight);
     p.rect(4, 1, 8, 1, C.metal);
-    p.rect(4, 2, 8, 6, C.ink);
-    p.rect(5, 3, 6, 4, C.lamp);
+    box(p, 4, 2, 8, 6, C.lamp);
     p.rect(5, 3, 2, 1, C.white);
   }),
 );
@@ -275,8 +275,7 @@ const board = once(() =>
     p.rect(2, 24, 12, 2, C.shadow);
     p.rect(3, 14, 2, 11, C.woodDark);
     p.rect(11, 14, 2, 11, C.woodDark);
-    p.rect(0, 1, 16, 15, C.ink);
-    p.rect(1, 2, 14, 13, C.woodDark);
+    box(p, 0, 1, 16, 15, C.woodDark);
     p.rect(2, 3, 12, 11, C.wood);
     p.rect(3, 4, 6, 8, C.white);
     for (let y = 6; y < 12; y += 2) p.rect(4, y, 4, 1, C.stoneDark);
@@ -296,8 +295,7 @@ const starBoard = once(() =>
     p.rect(3, 24, 10, 2, C.shadow);
     p.rect(7, 14, 2, 11, C.woodDark);
     p.rect(7, 14, 1, 11, C.wood);
-    p.rect(0, 1, 16, 15, C.ink);
-    p.rect(1, 2, 14, 13, "#2f3650");
+    box(p, 0, 1, 16, 15, "#2f3650");
     p.rect(2, 3, 12, 11, "#1f2433");
     STAR.forEach((row, y) => {
       for (let x = 0; x < row.length; x++) {
@@ -333,8 +331,7 @@ const bench = once(() =>
 
 const bed = once(() =>
   bake(16, 16, (p) => {
-    p.rect(1, 0, 14, 16, C.ink);
-    p.rect(2, 1, 12, 14, C.woodDark);
+    box(p, 1, 0, 14, 16, C.woodDark);
     p.rect(3, 1, 10, 14, C.white);
     p.rect(4, 2, 8, 4, C.pillow);
     p.rect(4, 5, 8, 1, C.stoneLight);
@@ -352,8 +349,7 @@ const desk = once(() =>
     p.rect(0, 16, 2, 2, C.woodDark);
     p.rect(14, 16, 2, 2, C.woodDark);
     // Laptop, screen glowing: someone's agents are running.
-    p.rect(4, 0, 8, 7, C.ink);
-    p.rect(5, 1, 6, 5, C.screen);
+    box(p, 4, 0, 8, 7, C.screen);
     p.rect(5, 2, 3, 1, C.white);
     p.rect(5, 4, 5, 1, "#5fc6e8");
     p.rect(3, 7, 10, 2, C.metalLight);
@@ -369,8 +365,7 @@ const warDesk = once(() =>
     p.rect(0, 11, 16, 5, C.metal);
     p.rect(0, 16, 2, 2, C.ink);
     p.rect(14, 16, 2, 2, C.ink);
-    p.rect(4, 0, 8, 7, C.ink);
-    p.rect(5, 1, 6, 5, "#3b4252");
+    box(p, 4, 0, 8, 7, "#3b4252");
     p.rect(3, 7, 10, 2, C.stoneDark);
     p.rect(3, 9, 10, 1, C.metal);
   }),
@@ -381,8 +376,7 @@ const torch = once(() =>
     p.rect(5, 24, 6, 2, C.shadow);
     p.rect(7, 10, 2, 15, C.ink);
     p.rect(7, 10, 1, 14, C.woodDark);
-    p.rect(4, 7, 8, 4, C.ink);
-    p.rect(5, 8, 6, 2, C.metal);
+    box(p, 4, 7, 8, 4, C.metal);
     // The flame; game/raid.ts flickers a glow over it.
     p.rect(6, 2, 4, 6, "#e9733d");
     p.rect(7, 0, 2, 3, "#e9733d");
@@ -419,80 +413,22 @@ const gate = once(() =>
       p.rect(6 + i, 16 + i * 3, 13 - 2 * i, 1, C.stoneDark);
     }
     // The keystone, with a sword on it.
-    p.rect(10, 0, 5, 5, C.ink);
-    p.rect(11, 1, 3, 3, "#b98cff");
+    box(p, 10, 0, 5, 5, "#b98cff");
     p.px(12, 2, C.white);
-  }),
-);
-
-/**
- * The gate before the first raid: planks nailed across the way down, caution tape over them and a
- * danger sign. Drawn over `gate` (same 24×28, same place); the gaps are left open for the glow.
- */
-export const boardedGate = once(() =>
-  bake(24, 28, (p) => {
-    // Two planks, a little crooked, with a dark edge and nails; the sign hangs between them.
-    for (const [y, tilt] of [
-      [7, 1],
-      [19, -1],
-    ] as const) {
-      for (let x = 4; x < 21; x++) {
-        const dy = y + Math.round(((x - 12) * tilt) / 9);
-        p.px(x, dy - 1, C.ink);
-        p.px(x, dy, (x + y) % 7 === 0 ? C.woodLight : C.wood);
-        p.px(x, dy + 1, C.wood);
-        p.px(x, dy + 2, C.woodDark);
-        p.px(x, dy + 3, C.ink);
-        if (x === 6 || x === 18) p.px(x, dy + 1, C.metalLight);
-      }
-    }
-
-    // Caution tape across the bottom step.
-    p.rect(3, 24, 19, 1, C.ink);
-    p.rect(3, 27, 19, 1, C.ink);
-    for (let x = 3; x < 22; x++) {
-      const stripe = Math.floor((x + 1) / 2) % 2 === 0 ? "#f5d14a" : C.ink;
-      p.rect(x, 25, 1, 2, stripe);
-    }
-  }),
-);
-
-/** A plank off the boarded gate, for when it bursts open. */
-export const plank = once(() =>
-  bake(10, 4, (p) => {
-    p.rect(0, 0, 10, 4, C.ink);
-    p.rect(1, 1, 8, 1, C.woodLight);
-    p.rect(1, 2, 8, 1, C.woodDark);
-  }),
-);
-
-/** A small ⚠️: a yellow triangle with a "!". */
-export const dangerSign = once(() =>
-  bake(11, 10, (p) => {
-    for (let y = 0; y < 10; y++) {
-      const half = Math.floor(y / 2) + 1;
-      p.rect(5 - half, y, half * 2 + 1, 1, C.ink);
-      if (y > 0 && y < 9) p.rect(6 - half, y, half * 2 - 1, 1, "#f5d14a");
-    }
-    p.rect(5, 3, 1, 3, C.ink);
-    p.px(5, 7, C.ink);
   }),
 );
 
 export const chairBack = once(() =>
   bake(16, 16, (p) => {
-    p.rect(4, 9, 8, 6, C.ink);
-    p.rect(5, 10, 6, 4, C.fabricDark);
+    box(p, 4, 9, 8, 6, C.fabricDark);
     p.rect(7, 15, 2, 1, C.metal);
   }),
 );
 
 const chair = once(() =>
   bake(16, 16, (p) => {
-    p.rect(4, 4, 8, 6, C.ink);
-    p.rect(5, 5, 6, 4, C.fabric);
-    p.rect(4, 9, 8, 6, C.ink);
-    p.rect(5, 10, 6, 4, C.fabricDark);
+    box(p, 4, 4, 8, 6, C.fabric);
+    box(p, 4, 9, 8, 6, C.fabricDark);
     p.rect(7, 15, 2, 1, C.metal);
   }),
 );
@@ -518,8 +454,7 @@ const sofa = cached(
 
 const tv = once(() =>
   bake(32, 18, (p) => {
-    p.rect(1, 11, 30, 7, C.ink);
-    p.rect(2, 12, 28, 5, C.woodDark);
+    box(p, 1, 11, 30, 7, C.woodDark);
     p.rect(4, 0, 24, 12, C.ink);
     p.rect(5, 1, 22, 9, "#2f6f96");
     p.rect(5, 6, 22, 4, "#4f9b3d");
@@ -530,8 +465,7 @@ const tv = once(() =>
 
 const shelf = once(() =>
   bake(16, 26, (p) => {
-    p.rect(0, 0, 16, 26, C.ink);
-    p.rect(1, 1, 14, 24, C.woodDark);
+    box(p, 0, 0, 16, 26, C.woodDark);
     const books = [C.rug, C.fabric, C.flowerYellow, C.leaf, C.white, "#9b6fd6", C.rugLight];
     for (const row of [2, 10, 18]) {
       let x = 2;
@@ -550,8 +484,7 @@ const shelf = once(() =>
 const plant = once(() =>
   bake(16, 20, (p) => {
     p.rect(4, 18, 8, 2, C.shadow);
-    p.rect(4, 12, 8, 7, C.ink);
-    p.rect(5, 13, 6, 5, "#c2703d");
+    box(p, 4, 12, 8, 7, "#c2703d");
     p.rect(5, 13, 6, 1, "#e08e57");
     p.disc(8, 7, 5, C.leafInk);
     p.disc(8, 7, 4, C.leaf);
@@ -589,8 +522,7 @@ export const petBedFront = (): Placed => ({ canvas: petBedNear(), dx: 0, dy: 0 }
 
 const coffee = once(() =>
   bake(16, 22, (p) => {
-    p.rect(3, 2, 10, 18, C.ink);
-    p.rect(4, 3, 8, 16, C.metal);
+    box(p, 3, 2, 10, 18, C.metal);
     p.rect(4, 3, 8, 3, C.metalLight);
     p.px(10, 7, C.rug);
     p.rect(6, 9, 4, 2, C.ink);
@@ -658,31 +590,13 @@ const touchedGrass = once(() =>
   }),
 );
 
-/** The open-offices board: a small wooden sign with a little house and a lit window. */
-const officeBoard = once(() =>
-  bake(16, 20, (p) => {
-    p.rect(2, 18, 12, 2, C.shadow);
-    p.rect(1, 0, 14, 17, C.ink);
-    p.rect(2, 1, 12, 15, C.woodDark);
-    p.rect(3, 2, 10, 13, "#c89460");
-    // A house: roof, walls, a door and a lit window.
-    p.rect(5, 5, 6, 1, C.rug);
-    p.rect(4, 6, 8, 1, C.rug);
-    p.rect(5, 7, 6, 6, "#f1e6d2");
-    p.rect(7, 10, 2, 3, C.woodDark);
-    p.rect(9, 8, 2, 2, "#f8c43a");
-    p.rect(3, 2, 10, 1, "#dcab76");
-  }),
-);
-
 /** The company house's office directory: a wooden board on two posts with a row of little doors. */
 const directoryBoard = once(() =>
   bake(16, 20, (p) => {
     p.rect(2, 18, 12, 2, C.shadow);
     p.rect(3, 12, 2, 7, C.woodDark);
     p.rect(11, 12, 2, 7, C.woodDark);
-    p.rect(1, 0, 14, 14, C.ink);
-    p.rect(2, 1, 12, 12, C.woodDark);
+    box(p, 1, 0, 14, 14, C.woodDark);
     p.rect(3, 2, 10, 10, "#c89460");
     p.rect(3, 2, 10, 1, "#dcab76");
     // Three doors, the middle one lit.
@@ -780,8 +694,6 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
   if (turn && sideways(turn.rot) && (turn.x !== x || turn.y !== y)) return null;
   const ch = map.at(x, y);
   switch (ch) {
-    case "w":
-      return at(officeBoard(), 2);
     case "ς":
       return at(directoryBoard(), 0);
     // The common room: windows and the wall of wins in the wall's face, the kitchen counter on the floor.
@@ -826,13 +738,13 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       return map.at(x, y - 1) === "W"
         ? at(marketShelf(x))
         : at(marketCase(casePart(map.at(x - 1, y) === ch, map.at(x + 1, y) === ch)));
+    case "Ŧ":
+      return at(natShelf(x));
     case "¤":
     case "§":
     case "¶":
-    case "Ŧ":
-      return at(natShelf(x));
     case "¥": {
-      const shop = SHOP_IDS.find((id) => SHOP_DISPLAY_CHAR[id] === ch)!;
+      const shop = SHOP_IDS.find((id) => SHOP_DISPLAY_CHAR[id] === ch) as PlainShop;
       const wall = x === map.x0 || y <= 1;
       return wall ? at(shopDisplay(shop, true, x, y), 0, 0) : at(shopDisplay(shop, false, x, y));
     }

@@ -49,11 +49,12 @@ const messages: Message[] = [
   },
 ];
 
-test("writes the desktop app's contract fixture", async () => {
+test("the desktop app's contract fixture is up to date (a stale one is rewritten: commit it)", async () => {
   const path = fileURLToPath(
     new URL("../../desktop/src-tauri/tests/fixtures/messages.ndjson", import.meta.url),
   );
   const body = `${messages.map((m) => JSON.stringify(m)).join("\n")}\n`;
-  await Bun.write(path, body);
-  expect(await Bun.file(path).text()).toBe(body);
+  const committed = await Bun.file(path).text();
+  if (committed !== body) await Bun.write(path, body);
+  expect(committed).toBe(body);
 });

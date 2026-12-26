@@ -57,7 +57,8 @@ export class Governor {
   private quietUntil = 0;
   private lastSlow = 0;
   private lastUp = -Infinity;
-  private ceiling: Tier = "ultra";
+  /** Ultra is only ever picked by the player. */
+  private ceiling: Tier = "high";
   /** Whether to also step back up (Auto only). */
   autoUp = true;
 
@@ -107,9 +108,7 @@ export class Governor {
     }
     this.slowSince = null;
     // Room to step up: the scale is below full, or the next tier up is still under the ceiling.
-    const room =
-      this.scaleMul < 1 ||
-      (this.tier !== "ultra" && TIERS.indexOf(tierAbove(this.tier)) <= TIERS.indexOf(this.ceiling));
+    const room = this.scaleMul < 1 || TIERS.indexOf(tierAbove(this.tier)) <= TIERS.indexOf(this.ceiling);
     if (this.autoUp && room && now - this.lastSlow >= STABLE_MS) return this.stepUp(now);
     return null;
   }

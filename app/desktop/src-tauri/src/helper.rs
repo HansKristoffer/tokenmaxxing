@@ -22,7 +22,6 @@ pub struct State {
     pub github: Option<String>,
     /// Capy on this Mac: "connected", "no_key" (the Capy app is here, no key yet: the menu offers to
     /// connect) or none.
-    #[serde(default)]
     pub capy: Option<String>,
 }
 
@@ -51,7 +50,6 @@ pub struct Battle {
     pub players: u32,
     pub tokens: f64,
     pub ends_at: f64,
-    pub until: f64,
 }
 
 /// One line from the helper.
@@ -339,7 +337,7 @@ mod tests {
             (battle.name.as_str(), battle.place, battle.players),
             ("Tokenmaxxing", Some(2), 4)
         );
-        assert_eq!(battle.until - battle.ends_at, 180_000.0);
+        assert_eq!(battle.ends_at, 1_790_003_600_000.0);
         assert_eq!(
             messages[1],
             Message::State(State {

@@ -5,6 +5,8 @@ import {
   LIVE_CAP,
   OPEN_CAP,
   POST_GAP_MS,
+  REQUEST_MAX,
+  REQUEST_MIN,
   type RequestEntry,
   type RequestStatus,
 } from "@tokenmaxxing/core/requests.ts";
@@ -75,9 +77,12 @@ export async function pile(sql: Sql, userId: number): Promise<RequestEntry[]> {
 export async function submit(sql: Sql, userId: number, raw: unknown, now: number): Promise<PushedRequest> {
   const text = parseRequest(raw);
   if (text === null)
-    throw new UserError("Write what you'd like, in a line: 8 to 280 characters, no links.", {
-      code: "bad_request",
-    });
+    throw new UserError(
+      `Write what you'd like, in a line: ${REQUEST_MIN} to ${REQUEST_MAX} characters, no links.`,
+      {
+        code: "bad_request",
+      },
+    );
   const open = await scalar(
     sql,
     "SELECT COUNT(*) AS n FROM requests WHERE user_id = ? AND status IN ('open', 'planned')",
@@ -114,18 +119,18 @@ export async function submit(sql: Sql, userId: number, raw: unknown, now: number
   return { id, userId, name: author?.name ?? "", text, createdAt: now };
 }
 
-const live = (sql: Sql, id: unknown) =>
+const requestById = (sql: Sql, id: unknown) =>
   typeof id === "number"
-    ? one<{ id: number; user_id: number; status: RequestStatus }>(
+    ? one<{ id: number; user_id: number; status: RequestStatus; text: string }>(
         sql,
-        "SELECT id, user_id, status FROM requests WHERE id = ?",
+        "SELECT id, user_id, status, text FROM requests WHERE id = ?",
         id,
       )
     : Promise.resolve(undefined);
 
 /** Adds or takes back `userId`'s 👍. Only while it's still on the pile. */
 export async function vote(sql: Sql, userId: number, id: unknown, on: boolean): Promise<void> {
-  const r = await live(sql, id);
+  const r = await requestById(sql, id);
   if (!r || (r.status !== "open" && r.status !== "planned"))
     throw new UserError("That request is no longer on the pile.", {
       code: "not_found",
@@ -141,7 +146,7 @@ export async function vote(sql: Sql, userId: number, id: unknown, on: boolean): 
 
 /** Takes back my own request, while it's still open. */
 export async function withdraw(sql: Sql, userId: number, id: unknown): Promise<void> {
-  const r = await live(sql, id);
+  const r = await requestById(sql, id);
   if (!r || r.user_id !== userId || r.status !== "open")
     throw new UserError("You can only take back your own open request.", {
       code: "not_found",
@@ -150,25 +155,21 @@ export async function withdraw(sql: Sql, userId: number, id: unknown): Promise<v
   await sql.execute("DELETE FROM requests WHERE id = ?", r.id);
 }
 
-const textOf = async (sql: Sql, id: number) =>
-  (await one<{ text: string }>(sql, "SELECT text FROM requests WHERE id = ?", id))?.text;
-
 /** The admin page: marks a request. Returns its text, for the log. */
 export async function setStatus(sql: Sql, id: unknown, status: unknown, now: number): Promise<string> {
-  const r = await live(sql, id);
+  const r = await requestById(sql, id);
   if (!r || !isStatus(status)) throw new UserError("Unknown request.", { code: "not_found" });
   await sql.execute("UPDATE requests SET status = ?, updated_at = ? WHERE id = ?", status, now, r.id);
-  return (await textOf(sql, r.id)) ?? "";
+  return r.text;
 }
 
 /** The admin page: takes a request down. Returns its text, for the log. */
 export async function remove(sql: Sql, id: unknown): Promise<string> {
-  const r = await live(sql, id);
+  const r = await requestById(sql, id);
   if (!r) throw new UserError("Unknown request.", { code: "not_found" });
-  const text = (await textOf(sql, r.id)) ?? "";
   await sql.execute("DELETE FROM request_votes WHERE request_id = ?", r.id);
   await sql.execute("DELETE FROM requests WHERE id = ?", r.id);
-  return text;
+  return r.text;
 }
 
 /** Every request, newest first, for the admin page. */

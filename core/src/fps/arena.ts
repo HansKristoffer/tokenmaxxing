@@ -17,7 +17,6 @@ import {
   BREAKOUT_PAUSE_MS,
   BREAKOUT_REST_MS,
   type Breakout,
-  bossHp,
   foeDamage,
   type RaidDent,
   type RaidStanding,
@@ -55,6 +54,7 @@ import {
   type KillNews,
   otherTeam,
   type Score,
+  SEND_MS,
   type Seen,
   type SeenShot,
   type Team,
@@ -71,7 +71,7 @@ export const SHIELD_MS = 1800;
 export const ARRIVING_MS = 20_000;
 /** Out of a fight this long, health comes back, so much a second. */
 export const HEAL_AFTER_MS = 6000;
-export const HEAL_PER_S = 14;
+const HEAL_PER_S = 14;
 /** A round goes to the first side with this many kills, or whoever leads when the time is up. */
 export const ROUND_KILLS = 40;
 export const ROUND_MS = 8 * 60_000;
@@ -128,15 +128,15 @@ export interface Player {
   past: Past[];
   /** When they last did anything. */
   stirredAt: number;
-  /** In a Battle Royale, in it from the start; and how far down the list they ended, 1 the winner. */
+  /** In a Battle Royale, in it from the start. */
   isIn: boolean;
-  place: number | null;
 }
 
-/** What one tick has for the outside. */
-export interface Outcome {
-  tick: Tick;
-  truths: [number, Truth][];
+/** What has happened since the last tick. */
+interface News {
+  shots: SeenShot[];
+  orbs: SeenOrb[];
+  popped: number[];
   hits: [number, HitNews][];
   hurts: [number, HurtNews][];
   kills: KillNews[];
@@ -157,24 +157,39 @@ export interface Outcome {
   fought: BossTally | null;
 }
 
+const noNews = (): News => ({
+  shots: [],
+  orbs: [],
+  popped: [],
+  hits: [],
+  hurts: [],
+  kills: [],
+  rosterChanged: false,
+  scoreChanged: false,
+  won: null,
+  crowned: null,
+  royaleChanged: false,
+  breakoutChanged: false,
+  felled: null,
+  fought: null,
+});
+
+/** What one tick has for the outside. */
+export interface Outcome extends Omit<News, "shots" | "orbs" | "popped"> {
+  tick: Tick;
+  truths: [number, Truth][];
+}
+
 export class Arena {
   readonly players = new Map<number, Player>();
   score: Score;
-  private shots: SeenShot[] = [];
-  private hits: [number, HitNews][] = [];
-  private hurts: [number, HurtNews][] = [];
-  private kills: KillNews[] = [];
-  private rosterChanged = true;
-  private scoreChanged = true;
-  private won: number[] | null = null;
+  private news: News = { ...noNews(), rosterChanged: true, scoreChanged: true };
   /** The Battle Royale that is coming, on, or just over; null, the two sides are at it as usual. */
   royale: Royale | null = null;
   private circles: Circle[] = [];
-  private crowned: number | null = null;
   /** How many people it began with; and since when only bots are left in it, 0 while they are not. */
   private peopleIn = 0;
   private peopleOutAt = 0;
-  private royaleChanged = false;
   private kitId = 0;
   private bittenAt = 0;
   /** The breakout that is coming, on, or just over; never at the same time as a Battle Royale. */
@@ -184,11 +199,6 @@ export class Arena {
   private gate = { x: 0, z: 0 };
   /** ponytail: in memory only, so an arena that has gone to sleep forgets the rest. Write it down if that is gamed. */
   private breakoutEndedAt = Number.NEGATIVE_INFINITY;
-  private breakoutChanged = false;
-  private felled: number[] | null = null;
-  private fought: BossTally | null = null;
-  private orbs: SeenOrb[] = [];
-  private popped: number[] = [];
 
   constructor(
     public solids: Solids,
@@ -236,7 +246,7 @@ export class Arena {
     // The first one in starts a fresh round, not the tail of one nobody was there for.
     if (this.players.size === 0) {
       this.score = this.newScore(now);
-      this.scoreChanged = true;
+      this.news.scoreChanged = true;
     }
     const p: Player = {
       info,
@@ -260,7 +270,6 @@ export class Arena {
       past: [],
       stirredAt: now,
       isIn: false,
-      place: null,
     };
     this.players.set(info.id, p);
     this.revive(p, now);
@@ -275,13 +284,13 @@ export class Arena {
     const p = this.players.get(id);
     this.players.delete(id);
     if (!p) return undefined;
-    this.rosterChanged = true;
+    this.news.rosterChanged = true;
     // Walking off is a way to lose, too.
     if (p.isIn && p.alive) this.fallen(p);
     // Nobody left to play for: the bots go home, and there is no battle to come or to finish.
     if (this.people.length === 0) {
       this.players.clear();
-      this.royaleChanged ||= this.royale !== null;
+      this.news.royaleChanged ||= this.royale !== null;
       this.royale = null;
     }
     return p;
@@ -308,7 +317,7 @@ export class Arena {
       winner: null,
       endsAt: 0,
     };
-    this.royaleChanged = true;
+    this.news.royaleChanged = true;
     return true;
   }
 
@@ -316,7 +325,7 @@ export class Arena {
     const all = [...this.players.values()];
     if (all.length < ROYALE_LEAST) {
       this.royale = null;
-      this.royaleChanged = true;
+      this.news.royaleChanged = true;
       return;
     }
     // Somewhere one can stand, not right by the shore: a last stand with your back to the sea is no fun.
@@ -343,7 +352,6 @@ export class Arena {
     const taken: (readonly [number, number])[] = [];
     for (const p of all) {
       p.isIn = true;
-      p.place = null;
       p.kills = p.deaths = 0;
       p.fighter = newFighter(0, 0, p.guns);
       const spot = this.farFrom(taken);
@@ -351,7 +359,7 @@ export class Arena {
       this.place(p, ...spot);
       Object.assign(p, { hp: FULL_HP, alive: true, shieldTill: now + DROP_SHIELD_MS, stirredAt: now });
     }
-    this.rosterChanged = this.royaleChanged = true;
+    this.news.rosterChanged = this.news.royaleChanged = true;
   }
 
   private pick<T>(list: readonly T[]): T | undefined {
@@ -379,7 +387,7 @@ export class Arena {
       const spot = this.pick(open);
       if (spot) r.kits.push({ id: ++this.kitId, x: spot[0], z: spot[1] });
     }
-    this.royaleChanged = true;
+    this.news.royaleChanged = true;
   }
 
   /** One fewer. The last one left has won; if nobody is, it was whoever fell last. */
@@ -387,18 +395,16 @@ export class Arena {
     const r = this.royale;
     if (r?.phase !== "on") return;
     const left = [...this.players.values()].filter((o) => o.isIn && o.alive && o !== p);
-    p.place = left.length + 1;
     r.alive = left.length;
-    this.royaleChanged = true;
+    this.news.royaleChanged = true;
     if (left.length > 1) return;
     this.crown(left[0] ?? p, left.length);
   }
 
   private crown(winner: Player, alive: number): void {
-    winner.place = 1;
     Object.assign(this.royale!, { phase: "over", winner: winner.info.id, alive, endsAt: 0 });
-    this.royaleChanged = true;
-    if (this.peopleIn > 1) this.crowned = winner.info.id;
+    this.news.royaleChanged = true;
+    if (this.peopleIn > 1) this.news.crowned = winner.info.id;
   }
 
   /** The Battle Royale's part of a tick. */
@@ -412,11 +418,11 @@ export class Arena {
     if (r.phase === "over") {
       if (r.endsAt === 0) {
         r.endsAt = now + ROYALE_PAUSE_MS;
-        this.royaleChanged = true;
+        this.news.royaleChanged = true;
       }
       if (now < r.endsAt) return;
       this.royale = null;
-      this.royaleChanged = true;
+      this.news.royaleChanged = true;
       this.startRound(now);
       return;
     }
@@ -441,7 +447,7 @@ export class Arena {
       if (!kit) continue;
       p.hp = Math.min(FULL_HP, p.hp + KIT_HP);
       r.kits = r.kits.filter((k) => k !== kit);
-      this.royaleChanged = true;
+      this.news.royaleChanged = true;
     }
     // Once a second, whoever is outside.
     if (now - this.bittenAt < 1000) return;
@@ -479,14 +485,13 @@ export class Arena {
       name,
       emoji,
       softened: softenedBy(share),
-      hp: bossHp(boss, this.people.length),
       startsAt: now + BREAKOUT_LOBBY_MS,
       endsAt: 0,
       won: null,
       tally: [],
       raid: null,
     };
-    this.breakoutChanged = true;
+    this.news.breakoutChanged = true;
     return true;
   }
 
@@ -503,8 +508,8 @@ export class Arena {
       now,
       random: this.random,
     });
-    this.breakout = { ...b, phase: "on", hp: this.sim.maxHp, startsAt: now, endsAt: now + BREAKOUT_MS };
-    this.breakoutChanged = true;
+    this.breakout = { ...b, phase: "on", startsAt: now, endsAt: now + BREAKOUT_MS };
+    this.news.breakoutChanged = true;
   }
 
   private targets(now: number): FoeTarget[] {
@@ -525,7 +530,7 @@ export class Arena {
     if (this.players.size === 0) {
       if (b.phase === "on") {
         this.breakoutEndedAt = now;
-        this.fought = this.sim!.tally();
+        this.news.fought = this.sim!.tally();
       }
       this.clearBreakout();
       return;
@@ -537,8 +542,8 @@ export class Arena {
     const sim = this.sim!;
     sim.fighters = this.players.size;
     const did = sim.step(now, this.targets(now));
-    this.orbs.push(...did.orbs);
-    this.popped.push(...did.popped);
+    this.news.orbs.push(...did.orbs);
+    this.news.popped.push(...did.popped);
     for (const hurt of did.hurts) this.hurtByFoe(hurt, now);
     if (b.phase === "over") {
       if (now < b.endsAt) return;
@@ -550,26 +555,26 @@ export class Arena {
 
   private finishBreakout(won: boolean, now: number): void {
     const sim = this.sim!;
-    if (!won) this.popped.push(...sim.retreat(now));
+    if (!won) this.news.popped.push(...sim.retreat(now));
     const tally = sim.tally();
     this.breakout = { ...this.breakout!, phase: "over", won, endsAt: now + BREAKOUT_PAUSE_MS, tally };
     this.breakoutEndedAt = now;
-    this.breakoutChanged = true;
-    this.fought = tally;
-    if (won) this.felled = tally.filter((t) => t.damage > 0 && this.players.has(t.id)).map((t) => t.id);
+    this.news.breakoutChanged = true;
+    this.news.fought = tally;
+    if (won) this.news.felled = tally.filter((t) => t.damage > 0 && this.players.has(t.id)).map((t) => t.id);
   }
 
   /** The town has written it down: this is what the breakout that has just ended did in the raid. */
   dent(raid: RaidDent): void {
     if (this.breakout?.phase !== "over") return;
     this.breakout = { ...this.breakout, raid };
-    this.breakoutChanged = true;
+    this.news.breakoutChanged = true;
   }
 
   private clearBreakout(): void {
     this.breakout = null;
     this.sim = null;
-    this.breakoutChanged = true;
+    this.news.breakoutChanged = true;
   }
 
   private hurtByFoe({ id, damage, kind, x, z }: FoeHurt, now: number): void {
@@ -595,7 +600,7 @@ export class Arena {
     const { kind, killed } = done;
     const hit: HitNews = { victim: foe, foe: kind, damage: done.damage, head, killed, ...at };
     if (kind === "boss") hit.boss = { gun, total: this.bossDamage(by.info.id)[gun]! };
-    this.hits.push([by.info.id, hit]);
+    this.news.hits.push([by.info.id, hit]);
   }
 
   /** Other guns, from when they next come back (or at once, at the shop's hatch). */
@@ -611,7 +616,7 @@ export class Arena {
     const p = this.players.get(info.id);
     if (!p) return;
     p.info = info;
-    this.rosterChanged = true;
+    this.news.rosterChanged = true;
   }
 
   roster(): FighterInfo[] {
@@ -719,7 +724,7 @@ export class Arena {
       }
       seen.ends.push({ ...end, met });
     }
-    this.shots.push(seen);
+    this.news.shots.push(seen);
     for (const [victim, { damage, head, ...where }] of struck)
       this.hurt(victim, Math.round(damage), p, shot.gun, head, now, where);
     for (const [id, { damage, head, ...where }] of foesStruck)
@@ -760,9 +765,9 @@ export class Arena {
     const killed = victim.hp === 0;
     if (by) {
       const { x, z } = by.fighter.body;
-      this.hits.push([by.info.id, { victim: victim.info.id, damage, head, killed, ...at }]);
-      this.hurts.push([victim.info.id, { by: by.info.id, damage, hp: victim.hp, x, z }]);
-    } else this.hurts.push([victim.info.id, { by: null, foe, damage, hp: victim.hp, x: at.x, z: at.z }]);
+      this.news.hits.push([by.info.id, { victim: victim.info.id, damage, head, killed, ...at }]);
+      this.news.hurts.push([victim.info.id, { by: by.info.id, damage, hp: victim.hp, x, z }]);
+    } else this.news.hurts.push([victim.info.id, { by: null, foe, damage, hp: victim.hp, x: at.x, z: at.z }]);
     if (killed) this.die(victim, by, gun, head, now);
   }
 
@@ -773,8 +778,8 @@ export class Arena {
     if (by) by.kills++;
     // The paint is read as the shot lands: by the next tick they may have another, or be gone.
     const skin = by && isGunId(gun) ? by.info.skins[gun] : undefined;
-    this.kills.push({ killer: by?.info.id ?? null, victim: p.info.id, gun, head, skin });
-    this.rosterChanged = true;
+    this.news.kills.push({ killer: by?.info.id ?? null, victim: p.info.id, gun, head, skin });
+    this.news.rosterChanged = true;
     if (this.isRoyale) {
       // What they had on them for the next one, where they fell.
       const { x, z } = p.fighter.body;
@@ -782,7 +787,7 @@ export class Arena {
       this.fallen(p);
     } else if (by) {
       this.score = { ...this.score, [by.team]: this.score[by.team] + 1 };
-      this.scoreChanged = true;
+      this.news.scoreChanged = true;
     }
   }
 
@@ -796,7 +801,7 @@ export class Arena {
       const isOn = this.isBreakout || this.score.phase === "play";
       if (isUsual && !p.alive && now >= p.backAt && isOn) this.revive(p, now);
       if (isUsual && p.alive && p.hp < FULL_HP && now - p.hurtAt > HEAL_AFTER_MS)
-        p.hp = Math.min(FULL_HP, p.hp + (HEAL_PER_S * 33) / 1000);
+        p.hp = Math.min(FULL_HP, p.hp + (HEAL_PER_S * SEND_MS) / 1000);
       const { x, y, z, duck } = p.fighter.body;
       const t = this.momentOf(p, now);
       const last = p.past.at(-1);
@@ -808,41 +813,13 @@ export class Arena {
     this.keepBreakout(now);
     // The round stands still while there is something else on.
     if (!this.isRoyale && !this.isBreakout) this.keepScore(now);
-    const out: Outcome = {
-      tick: {
-        t: now,
-        seen: this.seen(now),
-        shots: this.shots,
-        foes: this.sim?.seen(now) ?? [],
-        orbs: this.orbs,
-        popped: this.popped,
-      },
+    const { shots, orbs, popped, ...news } = this.news;
+    this.news = noNews();
+    return {
+      tick: { t: now, seen: this.seen(now), shots, foes: this.sim?.seen(now) ?? [], orbs, popped },
       truths: [...this.players.values()].map((p) => [p.info.id, truthOf(p.seq, p.fighter, Math.ceil(p.hp))]),
-      hits: this.hits,
-      hurts: this.hurts,
-      kills: this.kills,
-      rosterChanged: this.rosterChanged,
-      scoreChanged: this.scoreChanged,
-      won: this.won,
-      crowned: this.crowned,
-      royaleChanged: this.royaleChanged,
-      breakoutChanged: this.breakoutChanged,
-      felled: this.felled,
-      fought: this.fought,
+      ...news,
     };
-    this.won = this.crowned = null;
-    this.royaleChanged = this.breakoutChanged = false;
-    this.felled = null;
-    this.fought = null;
-    this.orbs = [];
-    this.popped = [];
-    this.shots = [];
-    this.hits = [];
-    this.hurts = [];
-    this.kills = [];
-    this.rosterChanged = false;
-    this.scoreChanged = false;
-    return out;
   }
 
   private keepScore(now: number): void {
@@ -857,14 +834,14 @@ export class Arena {
     this.score = { ...s, phase: "over", winner, endsAt: now + PAUSE_MS };
     const { people } = this;
     if (winner !== "draw" && people.some((p) => p.team !== winner))
-      this.won = people.filter((p) => p.team === winner).map((p) => p.info.id);
-    this.scoreChanged = true;
+      this.news.won = people.filter((p) => p.team === winner).map((p) => p.info.id);
+    this.news.scoreChanged = true;
   }
 
   /** Two even sides, nought to nought, and everybody on their feet. */
   private startRound(now: number): void {
     this.score = this.newScore(now);
-    this.scoreChanged = this.rosterChanged = true;
+    this.news.scoreChanged = this.news.rosterChanged = true;
     this.balance();
     for (const p of this.players.values()) {
       p.kills = p.deaths = 0;
@@ -919,7 +896,7 @@ export class Arena {
     p.hp = FULL_HP;
     p.alive = true;
     p.shieldTill = now + SHIELD_MS;
-    this.rosterChanged = true;
+    this.news.rosterChanged = true;
   }
 
   private place(p: Player, x: number, z: number): void {
@@ -937,7 +914,7 @@ export class Arena {
     let best = this.spots[0] ?? [0, 0];
     let bestScore = Number.NEGATIVE_INFINITY;
     for (let i = 0; i < SPAWN_TRIES; i++) {
-      const spot = this.spots[Math.floor(this.random() * this.spots.length)];
+      const spot = this.pick(this.spots);
       if (!spot) break;
       let score = this.random() * 4;
       for (const { x, y, z } of threats) {

@@ -1,20 +1,18 @@
 // bun scripts/qa/square.mjs [tier] : screenshots of the town square, HUD hidden: the whole town zoomed out and the
 // square close up, by day, at dusk and at night. OUT=dir saves them (default .data/qa/square). SHOTS picks from
-// `day,dusk,night`; ZOOMS from `far,mid,near`; AT=x,y stands somewhere else than the spawn; SEASON and WEATHER
-// pass through as `?season=` and `?weather=`; EVAL is an expression to run in the page and print after each shot.
+// `day,dusk,night`; ZOOMS from `far,mid,near`; AT=x,y stands somewhere else than 9,6; SEASON (one or several:
+// `spring,autumn,11-15`) and WEATHER pass through as `?season=` and `?weather=`; EVAL is an expression to run in the
+// page and print after each shot.
 // The first run starts a few companies, so the square has houses round it.
-// Needs a local server and Playwright (see lib.mjs).
-import { mkdirSync } from "node:fs";
-import { launch, openGame, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
+import { launch, openGame, outDir, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
 
 const tier = process.argv[2] ?? "high";
-const out = process.env.OUT ?? ".data/qa/square";
-mkdirSync(out, { recursive: true });
+const out = outDir("square");
 const TIMES = { day: "2026-07-14T13:30", dusk: "2026-10-26T17:40", night: "2026-11-14T22:30" };
 const ZOOMS = { far: -6, mid: -2, near: 1 };
 const shots = (process.env.SHOTS ?? "day,night").split(",");
 const zooms = (process.env.ZOOMS ?? "far,mid").split(",");
-const at = process.env.AT?.split(",").map(Number);
+const [x, y] = (process.env.AT ?? "9,6").split(",").map(Number);
 const size = (process.env.SIZE ?? "1600x1000").split("x").map(Number);
 
 const browser = await launch();
@@ -24,12 +22,12 @@ await ready(page);
 const companies = await page.evaluate(() => window.__tm.world.companies?.size ?? 0);
 for (let i = companies; i < Number(process.env.COMPANIES ?? 8); i++) await signUp("co", 8_000_000, true);
 
-for (const shot of shots) {
+const seasons = (process.env.SEASON ?? "").split(",");
+for (const [season, shot] of seasons.flatMap((s) => shots.map((shot) => [s, shot]))) {
   const query = new URLSearchParams({ sky: TIMES[shot] ?? shot, weather: process.env.WEATHER ?? "clear" });
-  if (process.env.SEASON) query.set("season", process.env.SEASON);
+  if (season) query.set("season", season);
   await reopen(page, `?${query}`);
   await toTown(page);
-  const [x, y] = at ?? (await page.evaluate(() => window.__tm.spawn ?? [9, 6]));
   await walkTile(page, x, y, 60_000);
   await page.addStyleTag({ content: "#hud{visibility:hidden !important}" });
   for (const zoom of zooms) {
@@ -41,7 +39,7 @@ for (const shot of shots) {
       ZOOMS[zoom] ?? Number(zoom),
     );
     await page.waitForTimeout(Number(process.env.SETTLE ?? 6000));
-    const path = `${out}/${tier}-${shot}-${zoom}.png`;
+    const path = `${out}/${[tier, season, shot, zoom].filter(Boolean).join("-")}.png`;
     await page.screenshot({ path });
     console.log(path, page.errors.slice(-3));
   }

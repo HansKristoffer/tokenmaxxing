@@ -1,6 +1,6 @@
 import { C } from "../palette.ts";
 import { PETS } from "../pets.ts";
-import { type Patch, type PetVariant, swap, up } from "./types.ts";
+import { liftedSwap, type Patch, type PetVariant } from "./types.ts";
 
 // Pet 3 is the dog. The index is fixed, so the lookup cannot miss.
 const BASE = PETS[3]!;
@@ -65,40 +65,24 @@ const SHIBA_MARKINGS: Patch[] = [
 
 /** Colour swaps of the dog. Shapes are in dog-shapes.ts. */
 export const DOG_SWAPS: PetVariant[] = [
-  // White coat, black spots, dark ears. The hop frame moves the spots up a row with the body.
-  swap(
-    BASE,
-    "dalmatian",
-    "Dalmatian",
-    { b: C.white, E: "#3b3440", x: "#3b3440" },
-    DALMATIAN_SPOTS,
-    up(DALMATIAN_SPOTS),
-  ),
+  // White coat, black spots, dark ears.
+  liftedSwap(BASE, "dalmatian", "Dalmatian", { b: C.white, E: "#3b3440", x: "#3b3440" }, DALMATIAN_SPOTS),
   // Grey coat, white mask, chest and belly, pale blue eyes.
-  swap(
+  liftedSwap(
     BASE,
     "husky",
     "Husky",
     { b: "#8d96a3", E: "#6f7885", w: C.white, e: "#bfe6ff" },
     HUSKY_MARKINGS,
-    up(HUSKY_MARKINGS),
   ),
   // Red-orange coat with cream cheeks, chest and belly.
-  swap(
-    BASE,
-    "shiba",
-    "Shiba",
-    { b: "#d9713c", E: "#8f4424", c: "#f6e7c8" },
-    SHIBA_MARKINGS,
-    up(SHIBA_MARKINGS),
-  ),
+  liftedSwap(BASE, "shiba", "Shiba", { b: "#d9713c", E: "#8f4424", c: "#f6e7c8" }, SHIBA_MARKINGS),
   // Rich golden coat, darker gold back and big floppy ears, cream chest, feathery tail and belly.
-  swap(
+  liftedSwap(
     BASE,
     "golden",
     "Golden retriever",
     { b: "#f2bd36", E: "#a86a18", d: "#d08e1e", f: "#fff0c4" },
     GOLDEN,
-    up(GOLDEN),
   ),
 ];

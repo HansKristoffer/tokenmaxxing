@@ -1,21 +1,19 @@
 import { expect, test } from "bun:test";
-import { FISHING_ITEMS, LUCKY_CASTS } from "@tokenmaxxing/core/fishing-loot.ts";
+import { LUCKY_CASTS } from "@tokenmaxxing/core/fishing-loot.ts";
 import { fishingFacts, fishingJournal, fishingState, recordFish } from "../src/town/fishing.ts";
-import { migrate } from "../src/town/schema.ts";
-import { memorySql } from "./memory-sql.ts";
+import { addUser, townDb } from "./memory-sql.ts";
 
 const now = Date.UTC(2026, 9, 29, 10);
 const never = () => 0.5;
 const always = () => 0;
 
 async function setup() {
-  const { sql } = memorySql();
-  await migrate(sql);
+  const { sql } = await townDb();
   for (const [id, name] of [
     [1, "Ada"],
     [2, "Bo"],
   ] as const)
-    await sql.execute("INSERT INTO users (id, name, look, created_at) VALUES (?, ?, '{}', 0)", id, name);
+    await addUser(sql, id, { name });
   return sql;
 }
 
@@ -42,7 +40,7 @@ test("unknown catches and impossible lengths never enter a journal", async () =>
     { fish: "perch", cm: 12.5 },
     { fish: "notfound", cm: 1 },
   ])
-    await expect(recordFish(sql, 1, caught as never, now, always)).rejects.toThrow("Invalid catch");
+    await expect(recordFish(sql, 1, caught, now, always)).rejects.toThrow("Invalid catch");
   expect(await fishingJournal(sql, 1)).toEqual([]);
   expect((await fishingState(sql, 1, now)).treasures).toEqual([]);
 });
@@ -81,8 +79,8 @@ test("only the day's first lucky casts roll for treasure, which lands in the bag
   expect(state.luck).toEqual({ left: LUCKY_CASTS - 1, of: LUCKY_CASTS });
   const facts = await fishingFacts(sql, 1);
   expect(facts.fishCaught).toBe(LUCKY_CASTS + 2);
-  expect(facts.fishTreasures).toBeGreaterThanOrEqual(1);
-  expect(facts.fishTreasures).toBeLessThanOrEqual(FISHING_ITEMS.length);
+  // Both were the same thing.
+  expect(facts.fishTreasures).toBe(1);
 });
 
 test("a 42 cm catch is remembered for the badge", async () => {

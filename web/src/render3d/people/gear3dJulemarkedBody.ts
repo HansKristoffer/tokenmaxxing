@@ -6,21 +6,13 @@
  */
 import { JULEMARKED_BASE } from "@tokenmaxxing/core/case-julemarked.ts";
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { armBand, type BodyCtx, grid, marks, px, roll } from "./gear3dBody.ts";
 import { lit, see } from "./gear3dHead.ts";
 import { addGear, type GearTable, outfitsFrom } from "./gearModels.ts";
-import { U, type VoxModel, Vx, vpart } from "./voxgear.ts";
+import { CREAM, CREAM_DARK, GOLD, GREEN, RED, RED_DARK, WHITE, WOOD } from "./julemarked-colours.ts";
+import { cached, mergeParts, place, U, type VoxModel, Vx, vpart } from "./voxgear.ts";
 
-const RED = "#b8302c";
-const RED_DARK = "#8f2421";
-const CREAM = "#f4ecd8";
-const CREAM_DARK = "#d9cdb0";
-const GREEN = "#2f5d3a";
-const GOLD = "#f2c14e";
-const WOOD = "#a06a3c";
 const WOOD_DARK = "#7a4e2a";
-const WHITE = "#ffffff";
 const BLACK = "#2a2226";
 const BROWN = "#6b4a2e";
 
@@ -85,7 +77,6 @@ function glints(c: BodyCtx, spots: [number, number, number][], size = 0.4): void
 const cell = (g: CanvasRenderingContext2D, color: string, c: number, r: number, w = 1, h = 1) =>
   px(g, color, c * 3, r * 3, w * 3, h * 3);
 
-// biome-ignore format: a catalogue reads best one to a line
 const OUTFITS: Record<number, (c: BodyCtx) => void> = {
   // Islandsk sweater: a bold red yoke with three big white snowflakes, a thick roll neck, ribbed hem and cuffs, twinkling.
   0: (c) => {
@@ -207,7 +198,7 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
         o.position.set(
           (Math.sin(i * 2.7) * 2.2 + Math.sin(k * 5 + i) * 0.4) * U,
           (-2.2 + k * 6.4) * U + 0.4 * U,
-          0,
+          3.2 * U,
         );
         o.scale.setScalar(0.5 + k * 2.2);
         mat.opacity = 0.6 * Math.sin(Math.PI * k);
@@ -404,10 +395,9 @@ const OUTFITS: Record<number, (c: BodyCtx) => void> = {
     });
   },
 };
-// The looks start at JULEMARKED_BASE (core/src/case-julemarked.ts), so each outfit registers under that offset index.
 addGear(outfitsFrom(JULEMARKED_BASE, OUTFITS));
 
-/** A pixel pattern as blocks, row 0 at the top, in two colours merged into one mesh each. */
+/** A pixel pattern as blocks, row 0 at the top, in two colours merged into one mesh each; every wearer shares them. */
 function pixels(
   parent: VoxModel,
   rows: string[],
@@ -416,32 +406,27 @@ function pixels(
   depth: number,
 ): void {
   const w = rows[0]!.length;
-  const by = new Map<string, THREE.BufferGeometry[]>();
+  const by = new Map<string, [number, number][]>();
   rows.forEach((row, r) => {
     for (let c = 0; c < w; c++) {
       if (row[c] !== "1") continue;
-      const g = new THREE.BoxGeometry(cell, cell, depth)
-        .translate((c - (w - 1) / 2) * cell, -(r - (rows.length - 1) / 2) * cell, 0)
-        .toNonIndexed();
       const k = pick(r, c);
-      by.set(k, [...(by.get(k) ?? []), g]);
+      by.set(k, [...(by.get(k) ?? []), [(c - (w - 1) / 2) * cell, -(r - (rows.length - 1) / 2) * cell]]);
     }
   });
   for (const [color, list] of by) {
-    const m = new THREE.Mesh(mergeGeometries(list)!, new THREE.MeshToonMaterial({ color }));
-    m.userData.noBlock = true;
-    m.castShadow = true;
-    parent.add(m);
+    const g = cached(`pixels${cell},${depth}:${list.join(";")}`, () =>
+      mergeParts(list.map(([x, y]) => new THREE.BoxGeometry(cell, cell, depth).translate(x, y, 0))),
+    );
+    place(parent, g, color);
   }
 }
 
 const HEART = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
 const MINI = ["101", "111", "010"];
 
-// biome-ignore format: a catalogue reads best one to a line
 const BACKS: GearTable = {
   // Gavesæk: a huge lumpy overflowing sack on the back, a gift with a bow and a candy cane peeking out, a glint.
-  // Gavesæk
   "back.800": (b, tick) => {
     const v = new Vx(b);
     for (const s of [-1, 1]) {
@@ -495,7 +480,6 @@ const BACKS: GearTable = {
     });
   },
   // Julehjerte-vinger: big woven paper-heart wings, red and white, that flap, with little hearts drifting off.
-  // Julehjerte-vinger
   "back.801": (b, tick) => {
     const wings: VoxModel[] = [];
     for (const s of [-1, 1] as const) {

@@ -38,7 +38,6 @@ const AT_LOGIN: &str = "--at-login";
 
 pub type Shared = Mutex<Ui>;
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         // First: a second launch (from the Dock, Spotlight or a login item) opens the world in the

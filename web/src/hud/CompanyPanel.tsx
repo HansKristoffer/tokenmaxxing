@@ -1,7 +1,14 @@
 import { DESKS } from "@tokenmaxxing/core/desks.ts";
 import { compact, plural } from "@tokenmaxxing/core/format.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
-import { HOUSE_TOP, houseSeats, houseTierName, nextTierAt, topEach } from "@tokenmaxxing/core/world.ts";
+import {
+  HOUSE_TOP,
+  houseSeats,
+  houseTierName,
+  NAME_MAX,
+  nextTierAt,
+  topEach,
+} from "@tokenmaxxing/core/world.ts";
 import type { WalletLine } from "@tokenmaxxing/server/registry";
 import { sumBy, typedSwitch } from "hanzio";
 import { useEffect, useState } from "react";
@@ -36,7 +43,7 @@ export function CompanyPanel() {
       <Modal title="🏢 Pick a company">
         <p className="muted">
           Companies get a house in town. Members sleep there, work at its desks while their agents run, and
-          share a private chat inside. You can also freelance for now and sleep at the Inn.
+          share a private chat inside. You can also freelance for now and sleep at the Tavern.
         </p>
         <CompanyForm
           label="Start a company"
@@ -48,7 +55,7 @@ export function CompanyPanel() {
         </p>
         <h3>Or ask to join one</h3>
         {me.application && (
-          <p className="applied">
+          <p>
             Waiting for <strong>{me.application.name}</strong> to answer.{" "}
             <button type="button" className="link" onClick={run(() => town.withdraw())}>
               Withdraw
@@ -254,7 +261,7 @@ function walletLine(l: WalletLine): string {
 function CompanyForm({
   label,
   placeholder,
-  maxLength = 32,
+  maxLength = NAME_MAX,
   onSubmit,
 }: {
   label: string;
@@ -294,9 +301,8 @@ function brandingNote(branding: string | null | undefined): string {
 
 /** Every company in town, busiest first, with a button to ask to join. */
 function Listings({ applied, onApply }: { applied: number | null; onApply: (id: number) => void }) {
-  const { data, error } = useLoad(() => town.listings(), []);
-  const list = error ? [] : data;
-  if (!list) return <p className="muted small">Loading…</p>;
+  const { data: list, error } = useLoad(() => town.listings(), []);
+  if (!list) return <p className="muted small">{error ?? "Loading…"}</p>;
   if (list.length === 0) return <p className="muted small">No companies yet: start the first one.</p>;
   return (
     <ul className="listings">

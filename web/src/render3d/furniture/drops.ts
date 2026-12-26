@@ -1,4 +1,4 @@
-import { lootById, RARITIES, type Rarity } from "@tokenmaxxing/core/loot.ts";
+import { lootById, RARITIES } from "@tokenmaxxing/core/loot.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import type { Drop } from "@tokenmaxxing/core/world.ts";
 import * as THREE from "three";
@@ -7,9 +7,6 @@ import { disposeObject } from "../engine/dispose.ts";
 import { Model } from "../kit/kit.ts";
 import { type Pet3D, petFrom2D } from "../pets/pets3d.ts";
 import type { RoomView } from "../rooms/rooms.ts";
-
-/** A rarity's step up from common, which sets how wide its beam is. */
-const RARITY_RANK: Record<Rarity, number> = { common: 0, rare: 1, epic: 2, legendary: 3 };
 
 interface Shown {
   drop: Drop;
@@ -58,7 +55,7 @@ export class Drops {
         let beam: THREE.Mesh | null = null;
         const loot = lootById(d.item);
         if (loot) {
-          const w = 0.07 + 0.03 * RARITY_RANK[loot.rarity];
+          const w = 0.07 + 0.03 * RARITIES[loot.rarity].rank;
           beam = new THREE.Mesh(
             new THREE.BoxGeometry(w * 2, 3, w * 2),
             new THREE.MeshBasicMaterial({

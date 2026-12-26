@@ -27,8 +27,6 @@ export interface Sculpt {
   update(s: SculptState): void;
 }
 
-const SIL = "#16121f";
-const SIL_EYE = "*#c9a2ff";
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -42,6 +40,25 @@ function wind(p: number): number {
 
 // MARK: Tools
 
+/** A sculpture's root at `scale` voxels' size, and the rig inside it that its parts hang on. */
+function stage(scale: number): { root: THREE.Group; rig: THREE.Group } {
+  const root = new THREE.Group();
+  root.scale.setScalar(scale);
+  const rig = new THREE.Group();
+  root.add(rig);
+  return { root, rig };
+}
+
+/** Bakes `g` into a group of its own under `parent`, `at` voxels from it; `o.origin` is the cell it turns about. */
+function place(parent: THREE.Object3D, g: Grid, at: V3, o: BakeOpts): THREE.Group {
+  const grp = new THREE.Group();
+  grp.position.set(at[0] * VOX, at[1] * VOX, at[2] * VOX);
+  grp.add(bake(g, o));
+  parent.add(grp);
+  return grp;
+}
+
+/** A grid in the sculpture's coordinates, turning about `pivot`; `parentPivot` is what `parent` turns about. */
 function part(
   parent: THREE.Object3D,
   g: Grid,
@@ -49,24 +66,13 @@ function part(
   parentPivot: V3 = [0, 0, 0],
   o: BakeOpts = {},
 ): THREE.Group {
-  const grp = new THREE.Group();
-  grp.position.set(
-    (pivot[0] - parentPivot[0]) * VOX,
-    (pivot[1] - parentPivot[1]) * VOX,
-    (pivot[2] - parentPivot[2]) * VOX,
-  );
-  grp.add(bake(g, { ...o, origin: pivot }));
-  parent.add(grp);
-  return grp;
+  const at: V3 = [pivot[0] - parentPivot[0], pivot[1] - parentPivot[1], pivot[2] - parentPivot[2]];
+  return place(parent, g, at, { ...o, origin: pivot });
 }
 
 /** A grid in local coordinates (its own origin is the pivot), placed at `at`. */
 function local(parent: THREE.Object3D, g: Grid, at: V3, o: BakeOpts = {}): THREE.Group {
-  const grp = new THREE.Group();
-  grp.position.set(at[0] * VOX, at[1] * VOX, at[2] * VOX);
-  grp.add(bake(g, { ...o, origin: [0, 0, 0] }));
-  parent.add(grp);
-  return grp;
+  return place(parent, g, at, { ...o, origin: [0, 0, 0] });
 }
 
 /** A w x h x d block (flat shaded, for eyes and glints) centred on `at`, its front at `at` z. */
@@ -80,12 +86,7 @@ function block(
   o: BakeOpts = {},
 ): THREE.Group {
   const g = new Grid().box(0, w - 1, 0, h - 1, 0, d - 1, c);
-  const piv: V3 = [(w - 1) / 2, (h - 1) / 2, 0];
-  const grp = new THREE.Group();
-  grp.position.set(at[0] * VOX, at[1] * VOX, at[2] * VOX);
-  grp.add(bake(g, { flat: true, jitter: 0, ...o, origin: piv }));
-  parent.add(grp);
-  return grp;
+  return place(parent, g, at, { flat: true, jitter: 0, ...o, origin: [(w - 1) / 2, (h - 1) / 2, 0] });
 }
 
 function lathe(
@@ -142,8 +143,7 @@ export function flash(root: THREE.Object3D, on: boolean): void {
 type Palette = Record<string, string>;
 type Build = (c: (k: string) => string) => Sculpt;
 
-const colours = (pal: Palette, silhouette: boolean) => (k: string) =>
-  silhouette ? (k === "eye" ? SIL_EYE : SIL) : (pal[k] ?? "#ff00ff");
+const colours = (pal: Palette) => (k: string) => pal[k] ?? "#ff00ff";
 
 const stripe =
   (a: string, b: string, n = 5): Paint =>
@@ -169,10 +169,7 @@ const RATE = {
 /** An hourglass with a grudge: wooden frame, glass bulbs full of sand with a face, fists on its shoulders. */
 function rateLimit(c: (k: string) => string): Sculpt {
   const S = 2;
-  const root = new THREE.Group();
-  root.scale.setScalar(S);
-  const rig = new THREE.Group();
-  root.add(rig);
+  const { root, rig } = stage(S);
 
   // Frame.
   const frame = new Grid();
@@ -320,10 +317,7 @@ const WINDOW = {
 /** A browser window that forgot everything: its bottom panes crumble away. Thick frame, a back with a scroll bar. */
 function contextWindow(c: (k: string) => string): Sculpt {
   const S = 2.1;
-  const root = new THREE.Group();
-  root.scale.setScalar(S);
-  const rig = new THREE.Group();
-  root.add(rig);
+  const { root, rig } = stage(S);
   const g = new Grid();
   g.box(-16, 16, 8, 38, -5, 5, (p) =>
     hash(p.x, p.y, p.z, 2) < 0.15 ? lighten(c("frame"), 0.06) : c("frame"),
@@ -465,11 +459,8 @@ const MERGE = {
 /** Two halves that can't agree: one red, one green, each its own body, arm and head, a seam between them. */
 function mergeConflict(c: (k: string) => string): Sculpt {
   const S = 1.7;
-  const root = new THREE.Group();
-  root.scale.setScalar(S);
-  const rig = new THREE.Group();
+  const { root, rig } = stage(S);
   rig.position.x = 0.5 * VOX;
-  root.add(rig);
   // The left half, then its mirror. `dark`, `base` and `light` are the half's own colours.
   const half = (base: string, dark: string, light: string, sign: "-" | "+") => {
     const body = new Grid();
@@ -615,7 +606,6 @@ const HALLU = {
   body: "#9b6fd6",
   bodyDark: "#7a52b5",
   swirl: "#d9c2f5",
-  dark: "#4a2a73",
   eye: "*#fffdf6",
   pupil: C.ink,
   mouth: "#4a2a73",
@@ -627,10 +617,7 @@ const HALLU = {
 /** A swirl that is very sure of itself: a hovering purple ghost-blob, a spiral across it, a tail, gold sparkles. */
 function hallucination(c: (k: string) => string): Sculpt {
   const S = 1.9;
-  const root = new THREE.Group();
-  root.scale.setScalar(S);
-  const rig = new THREE.Group();
-  root.add(rig);
+  const { root, rig } = stage(S);
   const g = new Grid();
   const skin: Paint = (p) => {
     const dx = p.x;
@@ -710,7 +697,6 @@ function hallucination(c: (k: string) => string): Sculpt {
       s.set(0, 0, d, c("star"));
     }
     const m = part(rig, s, [0, 0, 0], [0, 0, 0], { flat: true });
-    m.userData.noFlash = true;
     return { m, i };
   });
 
@@ -772,10 +758,7 @@ const INVOICE = {
 /** A bill that never stops growing: a tall receipt with a red header, a snarl, a "PAID?" stamp, a torn hem and paper fists. */
 function invoice(c: (k: string) => string): Sculpt {
   const S = 1.9;
-  const root = new THREE.Group();
-  root.scale.setScalar(S);
-  const rig = new THREE.Group();
-  root.add(rig);
+  const { root, rig } = stage(S);
 
   // The sheet: three deep, torn along the bottom edge.
   const sheet = new Grid();
@@ -903,10 +886,10 @@ const BUILDERS: Record<string, [Build, Palette]> = {
   invoice: [invoice, INVOICE],
 };
 
-/** A boss sculpture by id. A silhouette is all shadow with only the eyes lit (the teaser's "???"). */
-export function buildBoss(id: string, silhouette = false): Sculpt {
+/** A boss sculpture by id. */
+export function buildBoss(id: string): Sculpt {
   const [build, pal] = BUILDERS[id] ?? BUILDERS["rate-limit"]!;
-  return build(colours(pal, silhouette));
+  return build(colours(pal));
 }
 
 // MARK: The robot minion
@@ -924,17 +907,13 @@ const BOT = {
 
 interface Bot {
   root: THREE.Group;
-  height: number;
   update(t: number): void;
 }
 
 /** The robot minion: legs, torso, head with a visor, a blinking antenna, a blaster arm and a backpack. */
 export function buildMinion(): Bot {
   const S = 1.6;
-  const root = new THREE.Group();
-  root.scale.setScalar(S);
-  const rig = new THREE.Group();
-  root.add(rig);
+  const { root, rig } = stage(S);
   const g = new Grid();
   for (const sx of [-1, 1]) {
     g.box(sx * 2 - 1, sx * 2 + 1, 1, 4, -2, 2, BOT.metal);
@@ -968,7 +947,6 @@ export function buildMinion(): Bot {
   const stubPart = local(rig, stubArm, [-6.5, 10, 0]);
   return {
     root,
-    height: 22 * VOX * S,
     update(t) {
       const cyc = (t % 0.9) / 0.9;
       const fire = cyc < 0.45 ? ease(Math.min(1, cyc / 0.12)) : 1 - ease(Math.min(1, (cyc - 0.45) / 0.2));

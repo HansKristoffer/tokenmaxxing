@@ -12,14 +12,14 @@ import {
 } from "@tokenmaxxing/core/milestones.ts";
 import { PRESTIGE_TRACKS, RUN_LEVELS, TOKENS_PER_LEVEL } from "@tokenmaxxing/core/prestige.ts";
 import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
-import { dayKey, type RangeKey } from "@tokenmaxxing/core/range.ts";
+import { dayKey, pad2, type RangeKey } from "@tokenmaxxing/core/range.ts";
 import { ITEMS } from "@tokenmaxxing/core/shop.ts";
 import { BIO_MAX_LENGTH } from "@tokenmaxxing/core/world.ts";
 import type { Profile } from "@tokenmaxxing/server/registry";
 import { sortBy } from "hanzio";
 import { useState } from "react";
 import { copFrame } from "../art/cop.ts";
-import { send } from "../game/input.ts";
+import { travel } from "../game/send.ts";
 import { world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
 import { hud } from "../store.ts";
@@ -111,11 +111,7 @@ export function PlayerCard({ userId, focus }: { userId: number; focus?: "capy" |
   const milestoneLine = next ? `Lv${next.level} milestone: ${milestoneText(next)}` : "";
   const hoverText = [rewardText, milestoneLine].filter(Boolean).join("\n") || undefined;
 
-  const visit = () => {
-    hud.set({ panel: null });
-    world.portalPending = true;
-    send(conn.visit(userId));
-  };
+  const visit = () => travel(conn.visit(userId));
   return (
     <Modal
       title={
@@ -331,7 +327,7 @@ function Bio({ userId, initialBio, mine }: { userId: number; initialBio: string 
       </form>
     );
   return (
-    <p className="bio">
+    <p>
       {text && <span className="muted">{text}</span>}{" "}
       {mine && (
         <button type="button" className="link small" onClick={() => setDraft(text ?? "")}>
@@ -368,7 +364,7 @@ function HowYouWork({ p }: { p: Profile }) {
             {h.hours.map((n, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: the hour is the identity
               <rect key={i} x={i * 2} y={12 - (n / peak) * 11} width={1.5} height={(n / peak) * 11 + 0.5}>
-                <title>{String(i).padStart(2, "0")}:00</title>
+                <title>{pad2(i)}:00</title>
               </rect>
             ))}
           </svg>

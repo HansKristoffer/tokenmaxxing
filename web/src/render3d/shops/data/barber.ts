@@ -62,5 +62,12 @@ export const FACE_ROWS: readonly BarberRow[] = Array.from({ length: 20 }, (_, i)
   };
 });
 
-/** The two face things that are hair: the moustache and the beard, grown in your hair colour. */
-export const FACIAL_HAIR_IDS = ["glasses.6", "glasses.14"] as const;
+const FACIAL_HAIR_IDS = ["glasses.6", "glasses.14"];
+/** The two face things that are hair, the moustache and the beard, grown in your hair colour. */
+export const FACIAL_HAIR_ROWS: readonly BarberRow[] = FACE_ROWS.filter((row) =>
+  FACIAL_HAIR_IDS.includes(row.id),
+);
+/** The rest: glasses, masks and goggles. */
+export const PLAIN_FACE_ROWS: readonly BarberRow[] = FACE_ROWS.filter(
+  (row) => !FACIAL_HAIR_IDS.includes(row.id),
+);
