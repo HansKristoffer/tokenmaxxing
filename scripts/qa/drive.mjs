@@ -73,7 +73,10 @@ const beside = async (page, id, want) => {
     [-1, 1],
     [1, 1],
   ]) {
-    await walkTile(page, Math.floor(car.x) + dx, Math.floor(car.y) + dy, 15_000);
+    const [x, y] = [Math.floor(car.x) + dx, Math.floor(car.y) + dy];
+    // A click on the house it stands by opens the company's page, which then has the keys.
+    if (!(await page.evaluate(([x, y]) => window.__tm.world.map.walkable(x, y), [x, y]))) continue;
+    await walkTile(page, x, y, 15_000);
     await page.waitForTimeout(500);
     seen = await prompts(page);
     if (seen.some((p) => p.includes(want))) return seen;
@@ -462,12 +465,18 @@ try {
   console.log("FAIL", e.stack);
   await shot(driver, "failed").catch(() => {});
   await shot(rider, "failed-rider").catch(() => {});
-  const { x, y } = await rider.evaluate(() => window.__tm.self());
-  const says = await rider.evaluate(() => window.__tm.hud.get().dialog);
-  console.log(
-    "     the rider:",
-    JSON.stringify({ x, y, mode: await mode(rider), says, offers: await prompts(rider) }),
-  );
+  for (const [who, page] of [
+    ["driver", driver],
+    ["rider", rider],
+  ].filter(([, page]) => !page.isClosed())) {
+    const { x, y } = await page.evaluate(() => window.__tm.self());
+    const { says, panel } = await page.evaluate(() => {
+      const { dialog, panel } = window.__tm.hud.get();
+      return { says: dialog, panel: panel?.kind };
+    });
+    const now = { x, y, mode: await mode(page), says, panel, offers: await prompts(page) };
+    console.log(`     the ${who}:`, JSON.stringify(now));
+  }
 }
 for (const [who, page] of [
   ["driver", driver],
