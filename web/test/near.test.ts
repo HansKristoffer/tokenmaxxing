@@ -22,7 +22,7 @@ test("a hover brings a far label back, as far as the reveal has come in", () => 
   expect(labelAlpha(20, 1, 1)).toBe(1);
   expect(labelAlpha(20, 1, 0.5)).toBe(0.5);
   expect(labelAlpha(20, 9, 1)).toBe(0);
-  expect(labelAlpha(6.5, 1, 0.5)).toBeCloseTo(0.75);
+  expect(labelAlpha((LABEL_NEAR + LABEL_FAR) / 2, 1, 0.5)).toBeCloseTo(0.75);
   expect(labelAlpha(1, 20, 0)).toBe(1);
 });
 

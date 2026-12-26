@@ -5,9 +5,11 @@ export interface TagSlot {
   ty: number;
   /** How far the person is from the player, in tiles. */
   tdist: number;
+  /** How much of the name shows from there, 0 to 1 (`game/near.ts`). */
+  tnear: number;
   /** Out: lift the label by this many pixels so it clears the nearer ones. */
   tshift: number;
-  /** Out: 0 to 1, fainter the farther away. */
+  /** Out: 0 to 1, `tnear` as it is shown. */
   talpha: number;
   /** Out: no room for this one (a crowd, or past the tier's cap). */
   thide: boolean;
@@ -17,9 +19,6 @@ const TAG_W = 116;
 export const TAG_H = 22;
 /** How many lifts a tag may take to clear the ones below it. */
 const LIFTS = 3;
-/** Tags within NEAR tiles are fully opaque; they fade to 40% by FAR tiles. */
-const NEAR = 5;
-const FAR = 14;
 
 /** Insertion sort by distance, in place (a crowd's order barely changes between frames, so it is nearly free). */
 function sortNearFirst(items: TagSlot[], n: number): void {
@@ -36,7 +35,7 @@ function sortNearFirst(items: TagSlot[], n: number): void {
 
 /**
  * Keeps name tags readable in a crowd: the nearest keep their place, the next ones stack above what they would
- * cover (up to three lifts), the rest are hidden, and no more than `cap` show. Farther tags fade. Works in
+ * cover (up to three lifts), the rest are hidden, and no more than `cap` show. One too far to read is not there. Works in
  * place on the first `n` entries of `items` (reordering them); nothing is allocated.
  */
 export function declutterTags(items: TagSlot[], n: number, cap: number): void {
@@ -46,8 +45,8 @@ export function declutterTags(items: TagSlot[], n: number, cap: number): void {
     const s = items[i]!;
     s.tshift = 0;
     s.thide = true;
-    s.talpha = Math.max(0.4, Math.min(1, 1 - (s.tdist - NEAR) / (FAR - NEAR)));
-    if (shown >= cap) continue;
+    s.talpha = s.tnear;
+    if (shown >= cap || s.tnear <= 0) continue;
     for (let k = 0; k <= LIFTS; k++) {
       const y = s.ty - k * TAG_H;
       let clear = true;

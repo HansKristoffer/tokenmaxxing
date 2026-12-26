@@ -427,7 +427,7 @@ function Sheet({
         {CAR_PARKS.map(({ name, box }) => (
           <span
             key={name}
-            className="label parking"
+            className="map-label parking"
             style={at((box[0] + box[2] + 1) / 2, (box[1] + box[3] + 1) / 2)}
           >
             P
@@ -482,7 +482,7 @@ function Sheet({
 const PINNED = new Set([...PLACES, ...SIGHTS].map((p) => p.id));
 /** The quarters are written across, not pinned. */
 const isQuarter = (p: Place): boolean => p.id === "lille-by" || p.id === "nusantara-mini";
-const labelClass = (l: Label): string => `label ${l.kind}${l.up ? " up" : ""}${l.tight ? " tight" : ""}`;
+const labelClass = (l: Label): string => `map-label ${l.kind}${l.up ? " up" : ""}${l.tight ? " tight" : ""}`;
 
 /** Me: an arrow the way the car points, or a dot on foot. */
 function Here({ at, a }: { at: CSSProperties; a: number | null }) {

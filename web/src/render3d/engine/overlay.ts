@@ -1,12 +1,34 @@
 import * as THREE from "three";
 import { BURST_MS } from "../../game/emoji.ts";
-import { labelAlpha } from "../../game/near.ts";
+import { labelAlpha, nameAlpha } from "../../game/near.ts";
 
 const STYLE_ID = "r3d-style";
+/** A label that would cover one placed before it goes up by this much, so many times, and else waits. */
+const LIFT = 20;
+const LIFTS = 3;
+/** How fast it goes there, a share of the way each frame, and how much air there is between two. */
+const EASE = 0.2;
+const AIR = 2;
+
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+/** What is known of a label's size and place: `text` is what it was measured with. */
+interface Held {
+  text: string | null;
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  lift: number;
+}
 
 const CSS = `
 #labels3d { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-#labels3d .label { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; color: #f4f1ea;
+#labels3d .label { position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform; color: #f4f1ea; transition: opacity 140ms;
   font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
 #labels3d .r3-sign { padding: 1px 6px; border-radius: 4px; background: rgba(43, 36, 51, 0.7); font-size: 11px; font-weight: 600; }
 #labels3d .r3-sign.own { background: rgba(251, 247, 239, 0.95); color: #2b2433; }
@@ -65,6 +87,9 @@ export class Overlay {
    * its reveal.
    */
   private readonly focus = { x: NaN, z: NaN, hx: NaN, hz: NaN, hover: 0 };
+  /** Where there are labels already this frame. */
+  private readonly taken: Box[] = [];
+  private readonly held = new WeakMap<HTMLElement, Held>();
 
   constructor() {
     if (!document.getElementById(STYLE_ID)) {
@@ -115,11 +140,44 @@ export class Overlay {
     f.hx = hovered ? hovered[0] : NaN;
     f.hz = hovered ? hovered[1] : NaN;
     f.hover = hover;
+    this.taken.length = 0;
+  }
+
+  /** How much of the name of somebody at (x, z) shows, 0 to 1. */
+  nameAlpha(x: number, z: number): number {
+    const f = this.focus;
+    if (Number.isNaN(f.x)) return 1;
+    return nameAlpha(Math.hypot(x - f.x, z - f.z), Math.hypot(x - f.hx, z - f.hz), f.hover);
+  }
+
+  /** A label's size, measured again only when it says something else. */
+  private sizeOf(el: HTMLElement): Held {
+    let s = this.held.get(el);
+    if (!s) {
+      s = { text: null, w: 0, h: 0, x: 0, y: 0, lift: 0 };
+      this.held.set(el, s);
+    }
+    const text = el.textContent;
+    if (s.text !== text || s.w === 0) Object.assign(s, { text, w: el.offsetWidth, h: el.offsetHeight });
+    return s;
+  }
+
+  /** Keeps the place `el` was put in this frame for it: the `near` labels after it go round. */
+  claim(el: HTMLElement): void {
+    const s = this.sizeOf(el);
+    this.taken.push({ x0: s.x - s.w / 2, x1: s.x + s.w / 2, y0: s.y - s.h, y1: s.y });
+  }
+
+  private isFree(x: number, y: number, { w, h }: Held): boolean {
+    return this.taken.every(
+      (b) => x + w / 2 + AIR < b.x0 || x - w / 2 - AIR > b.x1 || y + AIR < b.y0 || y - h - AIR > b.y1,
+    );
   }
 
   /**
    * Puts `el` at the screen position of a world point; false (and hidden) when it's off screen. A `near` label
-   * (one over a thing, not a person) fades with the player's distance (see near.ts) and is hidden when far.
+   * (one over a thing, not a person) fades with the player's distance (see near.ts) and is hidden when far. One that
+   * would lie over a label placed before it stands over that instead, or waits until there is room.
    */
   place(el: HTMLElement, at: THREE.Vector3, camera: THREE.Camera, dx = 0, dy = 0, near = false): boolean {
     this.v.copy(at).project(camera);
@@ -143,15 +201,35 @@ export class Overlay {
       return false;
     }
     if (el.style.display === "none") el.style.display = "";
-    if (near && el.style.opacity !== opacity) el.style.opacity = opacity;
     this.px = x;
     this.py = y;
-    this.lift(el, x, y);
+    if (!near) {
+      this.lift(el, x, y);
+      return true;
+    }
+    const s = this.sizeOf(el);
+    let up = 0;
+    while (up <= LIFTS && !this.isFree(x, y - up * LIFT, s)) up++;
+    const isIn = up <= LIFTS;
+    if (isIn) s.lift += (up * LIFT - s.lift) * EASE;
+    const shown = isIn ? opacity : "0";
+    if (el.style.opacity !== shown) {
+      el.style.opacity = shown;
+      // One that waits is not there to be clicked either.
+      el.style.pointerEvents = isIn ? "" : "none";
+    }
+    this.lift(el, x, y - s.lift);
+    if (isIn) this.claim(el);
     return true;
   }
 
   /** Moves an element to a screen point: one placed this frame, too (a label lifted off the ones below). */
   lift(el: HTMLElement, x: number, y: number): void {
+    const s = this.held.get(el);
+    if (s) {
+      s.x = x;
+      s.y = y;
+    }
     const rx = Math.round(x * 10);
     const ry = Math.round(y * 10);
     let last = this.placed.get(el);

@@ -186,7 +186,7 @@ export function Turntable({
   return (
     <div
       ref={frame}
-      className="turntable"
+      className="car-turntable"
       onPointerDown={(e) => {
         if (stage) e.currentTarget.setPointerCapture(e.pointerId);
       }}

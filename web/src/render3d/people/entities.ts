@@ -122,6 +122,7 @@ interface Rig {
   tx: number;
   ty: number;
   tdist: number;
+  tnear: number;
   tshift: number;
   talpha: number;
   thide: boolean;
@@ -317,6 +318,7 @@ export class Entities {
       tx: 0,
       ty: 0,
       tdist: 0,
+      tnear: 1,
       tshift: 0,
       talpha: 1,
       thide: false,
@@ -467,6 +469,11 @@ export class Entities {
         tag.style.opacity = alpha === 1 ? "" : String(alpha);
       }
       if (r.tshift > 0) this.overlay.lift(r.stack, r.tx, r.ty - r.tshift);
+    }
+    // What is over people's heads has its place: signs keep clear of it.
+    for (const r of this.rigs.values()) {
+      const isRead = r.tagOn && !r.thide && r.talpha > 0.3;
+      if (isRead || r.bubble.style.display !== "none") this.overlay.claim(r.stack);
     }
   }
 
@@ -846,6 +853,7 @@ export class Entities {
       r.tx = this.overlay.px;
       r.ty = this.overlay.py;
       r.tdist = me ? Math.hypot(a.x - me.x, a.y - me.y) : 0;
+      r.tnear = this.overlay.nameAlpha(r.x, r.z);
     }
 
     // Emoji-only lines burst round the head instead of showing a bubble.
