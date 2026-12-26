@@ -49,8 +49,8 @@ export type Obstructed = (x: number, y: number, z: number, r: number) => boolean
 const FOV = 55;
 /** The lens opens this much more, from `WIDEN_FROM` units a second over the next `WIDEN_OVER`. */
 const WIDEN = 16;
-const WIDEN_FROM = 8;
-const WIDEN_OVER = 14;
+const WIDEN_FROM = 5.6;
+const WIDEN_OVER = 9.8;
 const NEAR = 0.1;
 const FAR = 240;
 /** How slowly it swings in behind (ms), and the speed below which it stays put. */

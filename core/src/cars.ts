@@ -44,22 +44,22 @@ export interface CarModel {
 // A catalog reads best one to a line. Append only: `index` in a bag's `Item` is the place here.
 // prettier-ignore
 export const CAR_MODELS: readonly CarModel[] = [
-  { id: "corollama", name: "Tokenota Corollama", price: 300, seats: 5, build: "sedan", after: "Toyota Corolla sedan, 1990s", blurb: "Starts every morning. Has no opinions. Will outlive the company.", length: 2.15, width: 1.05, height: 0.92, top: 12.5, pull: 6, grip: 0.8, rough: 0.5 },
-  { id: "finetuno", name: "Finetuno 500", price: 400, seats: 4, build: "hatch", after: "Fiat 500, 1960s", blurb: "Small model, surprisingly capable. Parks anywhere.", length: 1.6, width: 0.9, height: 0.92, top: 11.5, pull: 6.5, grip: 0.86, rough: 0.45 },
-  { id: "vollmo", name: "Vollmo 240K", price: 600, seats: 5, build: "estate", after: "Volvo 240 estate", blurb: "Very long context. Fits the family, the dog and the whole repo.", length: 2.4, width: 1.08, height: 0.98, top: 13, pull: 6.2, grip: 0.8, rough: 0.6 },
-  { id: "gpti", name: "Volkstoken GPTi", price: 900, seats: 5, build: "hatch", after: "Volkswagen Golf GTI Mk2", blurb: "A sensible hatchback, lightly fine-tuned by somebody's cousin.", length: 1.95, width: 1.04, height: 0.95, top: 15, pull: 9, grip: 0.9, rough: 0.5 },
-  { id: "defuser", name: "Llama Rover Defuser", price: 1400, seats: 5, build: "offroad", after: "Land Rover Defender 110", blurb: "Goes anywhere, eventually. The only car that likes the lawn.", length: 2.2, width: 1.12, height: 1.28, top: 13, pull: 8, grip: 0.84, rough: 0.92 },
-  { id: "tensla", name: "Tensla Model 3.5", price: 1900, seats: 5, build: "sedan", after: "Tesla Model 3", blurb: "Silent, quick, and drives itself in the demo.", length: 2.2, width: 1.08, height: 0.88, top: 17, pull: 14, grip: 0.86, rough: 0.42 },
-  { id: "bllmw", name: "BLLMW M3", price: 2400, seats: 4, build: "coupe", after: "BMW M3 E30", blurb: "The indicator is a paid feature.", length: 2.08, width: 1.06, height: 0.86, top: 17.5, pull: 11, grip: 0.76, rough: 0.42 },
-  { id: "mustang", name: "Fork Mustang", price: 3000, seats: 4, build: "coupe", after: "Ford Mustang fastback, 1967", blurb: "Forked in 1967, never merged upstream. Loud about it.", length: 2.3, width: 1.12, height: 0.84, top: 18, pull: 12, grip: 0.68, rough: 0.42 },
-  { id: "prompsche", name: "Prompsche 911", price: 4500, seats: 2, build: "coupe", after: "Porsche 911 Carrera, 1980s", blurb: "The same prompt since 1964, refined a little every year.", length: 2.08, width: 1.06, height: 0.8, top: 20, pull: 14, grip: 0.92, rough: 0.36 },
-  { id: "contextach", name: "Lambdaghini Contextach", price: 7000, seats: 2, build: "wedge", after: "Lamborghini Countach", blurb: "You can't see out of the back. You were never going to look.", length: 2.15, width: 1.2, height: 0.7, top: 21.5, pull: 15, grip: 0.84, rough: 0.28 },
-  { id: "f40", name: "Inferrari F40", price: 9500, seats: 2, build: "wedge", after: "Ferrari F40", blurb: "Lowest latency in town. No radio, no carpet, no batch mode.", length: 2.2, width: 1.18, height: 0.72, top: 22.5, pull: 16.5, grip: 0.88, rough: 0.26 },
-  { id: "veyrun", name: "Debugatti Veyrun", price: 15000, seats: 2, build: "wedge", after: "Bugatti Veyron", blurb: "Sixteen cylinders and a breakpoint on every one.", length: 2.25, width: 1.22, height: 0.76, top: 24, pull: 18, grip: 0.94, rough: 0.3 },
-  { id: "priors", name: "Tokenota Priors", price: 800, company: true, seats: 5, build: "hatch", after: "Toyota Prius", blurb: "The pool car. It has seen where you all live, and updated accordingly.", length: 2.15, width: 1.05, height: 0.96, top: 13.5, pull: 7, grip: 0.82, rough: 0.45 },
-  { id: "transit", name: "Fork Transit", price: 1200, company: true, seats: 3, build: "van", after: "Ford Transit", blurb: "Moves things from staging to production.", length: 2.6, width: 1.2, height: 1.45, top: 13, pull: 7, grip: 0.76, rough: 0.5 },
-  { id: "transformer", name: "Volkstoken Transformer", price: 2000, company: true, seats: 8, build: "van", after: "Volkswagen Transporter T1 bus", blurb: "Eight heads, all paying attention. Mostly to the driver.", length: 2.45, width: 1.14, height: 1.32, top: 12.5, pull: 6.5, grip: 0.74, rough: 0.55 },
-  { id: "mergecedes", name: "Mergecedes-Benchmark", price: 5000, company: true, seats: 6, build: "limo", after: "Mercedes-Benz S-Class, stretched", blurb: "Scores very well in the car park.", length: 3.1, width: 1.14, height: 0.92, top: 17, pull: 9, grip: 0.82, rough: 0.4 },
+  { id: "corollama", name: "Tokenota Corollama", price: 300, seats: 5, build: "sedan", after: "Toyota Corolla sedan, 1990s", blurb: "Starts every morning. Has no opinions. Will outlive the company.", length: 2.15, width: 1.05, height: 0.92, top: 8.75, pull: 4.2, grip: 0.8, rough: 0.5 },
+  { id: "finetuno", name: "Finetuno 500", price: 400, seats: 4, build: "hatch", after: "Fiat 500, 1960s", blurb: "Small model, surprisingly capable. Parks anywhere.", length: 1.6, width: 0.9, height: 0.92, top: 8.05, pull: 4.55, grip: 0.86, rough: 0.45 },
+  { id: "vollmo", name: "Vollmo 240K", price: 600, seats: 5, build: "estate", after: "Volvo 240 estate", blurb: "Very long context. Fits the family, the dog and the whole repo.", length: 2.4, width: 1.08, height: 0.98, top: 9.1, pull: 4.34, grip: 0.8, rough: 0.6 },
+  { id: "gpti", name: "Volkstoken GPTi", price: 900, seats: 5, build: "hatch", after: "Volkswagen Golf GTI Mk2", blurb: "A sensible hatchback, lightly fine-tuned by somebody's cousin.", length: 1.95, width: 1.04, height: 0.95, top: 10.5, pull: 6.3, grip: 0.9, rough: 0.5 },
+  { id: "defuser", name: "Llama Rover Defuser", price: 1400, seats: 5, build: "offroad", after: "Land Rover Defender 110", blurb: "Goes anywhere, eventually. The only car that likes the lawn.", length: 2.2, width: 1.12, height: 1.28, top: 9.1, pull: 5.6, grip: 0.84, rough: 0.92 },
+  { id: "tensla", name: "Tensla Model 3.5", price: 1900, seats: 5, build: "sedan", after: "Tesla Model 3", blurb: "Silent, quick, and drives itself in the demo.", length: 2.2, width: 1.08, height: 0.88, top: 11.9, pull: 9.8, grip: 0.86, rough: 0.42 },
+  { id: "bllmw", name: "BLLMW M3", price: 2400, seats: 4, build: "coupe", after: "BMW M3 E30", blurb: "The indicator is a paid feature.", length: 2.08, width: 1.06, height: 0.86, top: 12.25, pull: 7.7, grip: 0.76, rough: 0.42 },
+  { id: "mustang", name: "Fork Mustang", price: 3000, seats: 4, build: "coupe", after: "Ford Mustang fastback, 1967", blurb: "Forked in 1967, never merged upstream. Loud about it.", length: 2.3, width: 1.12, height: 0.84, top: 12.6, pull: 8.4, grip: 0.68, rough: 0.42 },
+  { id: "prompsche", name: "Prompsche 911", price: 4500, seats: 2, build: "coupe", after: "Porsche 911 Carrera, 1980s", blurb: "The same prompt since 1964, refined a little every year.", length: 2.08, width: 1.06, height: 0.8, top: 14, pull: 9.8, grip: 0.92, rough: 0.36 },
+  { id: "contextach", name: "Lambdaghini Contextach", price: 7000, seats: 2, build: "wedge", after: "Lamborghini Countach", blurb: "You can't see out of the back. You were never going to look.", length: 2.15, width: 1.2, height: 0.7, top: 15.05, pull: 10.5, grip: 0.84, rough: 0.28 },
+  { id: "f40", name: "Inferrari F40", price: 9500, seats: 2, build: "wedge", after: "Ferrari F40", blurb: "Lowest latency in town. No radio, no carpet, no batch mode.", length: 2.2, width: 1.18, height: 0.72, top: 15.75, pull: 11.55, grip: 0.88, rough: 0.26 },
+  { id: "veyrun", name: "Debugatti Veyrun", price: 15000, seats: 2, build: "wedge", after: "Bugatti Veyron", blurb: "Sixteen cylinders and a breakpoint on every one.", length: 2.25, width: 1.22, height: 0.76, top: 16.8, pull: 12.6, grip: 0.94, rough: 0.3 },
+  { id: "priors", name: "Tokenota Priors", price: 800, company: true, seats: 5, build: "hatch", after: "Toyota Prius", blurb: "The pool car. It has seen where you all live, and updated accordingly.", length: 2.15, width: 1.05, height: 0.96, top: 9.45, pull: 4.9, grip: 0.82, rough: 0.45 },
+  { id: "transit", name: "Fork Transit", price: 1200, company: true, seats: 3, build: "van", after: "Ford Transit", blurb: "Moves things from staging to production.", length: 2.6, width: 1.2, height: 1.45, top: 9.1, pull: 4.9, grip: 0.76, rough: 0.5 },
+  { id: "transformer", name: "Volkstoken Transformer", price: 2000, company: true, seats: 8, build: "van", after: "Volkswagen Transporter T1 bus", blurb: "Eight heads, all paying attention. Mostly to the driver.", length: 2.45, width: 1.14, height: 1.32, top: 8.75, pull: 4.55, grip: 0.74, rough: 0.55 },
+  { id: "mergecedes", name: "Mergecedes-Benchmark", price: 5000, company: true, seats: 6, build: "limo", after: "Mercedes-Benz S-Class, stretched", blurb: "Scores very well in the car park.", length: 3.1, width: 1.14, height: 0.92, top: 11.9, pull: 6.3, grip: 0.82, rough: 0.4 },
 ];
 
 export const carItem = (model: string): string => `car.${model}`;
@@ -170,8 +170,8 @@ export const FORECOURT: readonly [number, number] = [GARAGE_AT[0] + 0.5, GARAGE_
 /** Whether somebody on tile (x, y) stands at the garage: the only place cars are sold. */
 export const byGarage = (x: number, y: number): boolean =>
   Math.max(Math.abs(x - GARAGE_AT[0]), Math.abs(y - GARAGE_AT[1])) <= GARAGE_REACH;
-/** Tiles a second as the speedometer has it. */
-export const KMH = 9;
+/** Tiles a second as the speedometer has it: a little generous, or a sports car would read as a moped. */
+export const KMH = 12.9;
 
 /** May they drive it? Anybody may ride along with a driver. */
 export const mayDrive = (

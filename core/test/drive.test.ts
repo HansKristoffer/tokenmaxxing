@@ -1,6 +1,6 @@
 /** How a car drives (`drive.ts`), on small towns made of boxes. */
 import { describe, expect, test } from "bun:test";
-import { CAR_MODELS, type CarModel, carModel } from "../src/cars.ts";
+import { CAR_MODELS, type CarModel, carModel, KMH } from "../src/cars.ts";
 import {
   type CarBody,
   type CarInput,
@@ -193,7 +193,7 @@ describe("driving", () => {
     const car = at(0, 0, 0.4);
     const { hit } = drive(car, pedals(1), 4, sedan, ground);
     expect(hit).toBeGreaterThan(0);
-    expect(car.x).toBeGreaterThan(20);
+    expect(car.x).toBeGreaterThan(sedan.top * 2);
     expect(car.y).toBeLessThan(3 - sedan.width / 2 + 0.02);
   });
 
@@ -304,7 +304,7 @@ describe("driving", () => {
   });
 
   test("the speedometer", () => {
-    expect(kmhOf(-10)).toBe(90);
+    expect(kmhOf(-10)).toBe(Math.round(10 * KMH));
   });
 });
 

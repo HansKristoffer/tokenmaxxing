@@ -101,7 +101,7 @@ const OVER_DRAG = 14;
 const HAND_DRAG = 6;
 /** Seconds stood on the brake before it reverses, the most it reverses and how much of its pull it does it with. */
 const REVERSE_PAUSE = 0.2;
-const REVERSE_TOP = 5;
+const REVERSE_TOP = 3.5;
 const REVERSE_PULL = 0.75;
 /** The last of the top speed comes gently: this share of it. */
 const EASE = 0.3;
