@@ -29,7 +29,9 @@ import { Collection } from "./Collection.tsx";
 import { CompanyCard } from "./CompanyCard.tsx";
 import { CompanyPanel } from "./CompanyPanel.tsx";
 import { CompanyShop } from "./CompanyShop.tsx";
+import { useRoundMap } from "./calm.ts";
 import { DriveHud } from "./drive/DriveHud.tsx";
+import { DriveMap } from "./drive/DriveMap.tsx";
 import { DriveMenu } from "./drive/DriveMenu.tsx";
 import { Garage } from "./drive/Garage.tsx";
 import { MapPanel } from "./drive/MapPanel.tsx";
@@ -53,7 +55,7 @@ import { MerchShop } from "./Merch.tsx";
 import { Merchant } from "./Merchant.tsx";
 import { MilestoneToast } from "./MilestoneToast.tsx";
 import { MiniBoard } from "./MiniBoard.tsx";
-import { Minimap } from "./Minimap.tsx";
+import { Minimap, ViewKey } from "./Minimap.tsx";
 import { DeskPanel } from "./OfficeDesks.tsx";
 import { DecorPanel, DirectoryPanel, OpenOfficesPanel } from "./Offices.tsx";
 import { PaaskeEggs } from "./Paaske.tsx";
@@ -94,6 +96,7 @@ export function Hud() {
   const isShooting = useFps((s) => s.mode !== "off" || s.entering);
   // In a car the town's own boxes make way for the road.
   const isDriving = useDrive((s) => s.mode !== "none");
+  const isRound = useRoundMap();
   const [tray, setTray] = useState<Tray | null>(null);
   if (status === "signedOut" || status === "expired")
     return tauri ? <AppSignIn /> : <SignedOut expired={status === "expired"} />;
@@ -131,7 +134,14 @@ export function Hud() {
               <Corner />
               <Banners />
               {!beside && <Chat />}
-              <Minimap />
+              {isRound ? (
+                <div className="drive-hud walking">
+                  <DriveMap size={150} reach={21} />
+                  <ViewKey />
+                </div>
+              ) : (
+                <Minimap />
+              )}
             </>
           )}
         </>
@@ -265,7 +275,7 @@ function QuestTracker({ quests }: { quests: Wallet["quests"] }) {
   return (
     <button
       type="button"
-      className="chip"
+      className="chip extra"
       title={quests.map((q) => `${q.done ? "✓" : "·"} ${q.text} (${q.value}/${q.target})`).join("\n")}
       aria-label={`Quests: ${done} of ${quests.length} done`}
       onClick={() => hud.set({ panel: { kind: "quests" } })}
@@ -297,7 +307,7 @@ function Stats() {
         <Sky />
         <button
           type="button"
-          className="icon"
+          className="icon extra"
           title="Take a photo of the town"
           aria-label="Take a photo"
           onClick={() => setPhotoOpen(!photoOpen)}
@@ -363,7 +373,7 @@ function Stats() {
         )}
         {wallet && wallet.streak > 1 && (
           <span
-            className="chip"
+            className="chip extra"
             title={`Streak: today's token and quest coins pay ×${wallet.streak}. A day without tokens starts it again at ×1.`}
           >
             🔥 <strong>×{wallet.streak}</strong>
@@ -372,7 +382,7 @@ function Stats() {
         {wallet?.launches.map((l) => (
           <span
             key={l.id}
-            className="chip"
+            className="chip extra"
             title={`${l.model} launched ${l.day} and you used it that day: +${l.coins} coins, paid once.`}
           >
             🚀 <strong>+{l.coins}</strong>
@@ -381,7 +391,7 @@ function Stats() {
         {wallet && wallet.quests.length > 0 && <QuestTracker quests={wallet.quests} />}
         <button
           type="button"
-          className="icon"
+          className="icon extra"
           title="Bag"
           aria-label={wallet ? `Bag: ${plural(wallet.items, "thing")}` : "Bag"}
           onClick={() => hud.set({ panel: { kind: "bag" } })}
@@ -412,7 +422,7 @@ function Stats() {
         )}
         <button
           type="button"
-          className="icon"
+          className={waiting ? "icon" : "icon extra"}
           title={companyLabel}
           aria-label={companyLabel}
           onClick={() => hud.set({ panel: { kind: "company" } })}

@@ -1,14 +1,17 @@
 /**
- * The round map while you drive: the town from above, turning with the car so that ahead is up, and the street's
- * plate hung from it. The places one goes to stay on its rim when they are further off.
+ * The round map while you drive, or walk behind yourself on a calm HUD: the town from above, turning so that ahead is
+ * up, and the street's plate hung from it. The places one goes to stay on its rim when they are further off.
  */
 import { PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { DIRS } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef } from "react";
 import { live, myCar } from "../../drive/live.ts";
 import { metresOf } from "../../drive/route.ts";
 import { useDrive } from "../../drive/store.ts";
-import { drawPos, world } from "../../game/world.ts";
+import { viewHooks } from "../../game/camera.ts";
+import { drawPos, self, world } from "../../game/world.ts";
 import { hud } from "../../store.ts";
+import { useTicker } from "../ui.tsx";
 import { PLACES, whereabouts } from "./places.ts";
 import { roofsNow } from "./roofs.ts";
 import { StreetSign } from "./StreetSign.tsx";
@@ -36,6 +39,9 @@ export function DriveMap({
   // A car on the grass is on no street: the last plate stays up, as in life. One that started there says so.
   const last = useRef<string | null>(null);
   if (street) last.current = street;
+  const isWalking = useDrive((s) => s.mode === "none");
+  // On foot nobody tells of the street: look now and then.
+  useTicker(1000, isWalking);
 
   useEffect(() => {
     const canvas = ref.current;
@@ -48,16 +54,16 @@ export function DriveMap({
     let guidedAt = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const car = myCar();
-      if (now - drawnAt < EVERY_MS || !car || world.room !== "town") return;
+      const me = whereIAm(now);
+      if (now - drawnAt < EVERY_MS || !me || world.room !== "town") return;
       drawnAt = now;
-      if (now - guidedAt > GUIDE_MS) {
+      if (myCar() && now - guidedAt > GUIDE_MS) {
         guidedAt = now;
         followWay();
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      paintRound(g, size, reach, car, now);
-      const up = -car.a - Math.PI / 2;
+      paintRound(g, size, reach, me, now);
+      const up = -me.a - Math.PI / 2;
       const rim = size / 2 - 1;
       if (north.current)
         north.current.style.transform = `translate(${Math.sin(up) * rim}px, ${-Math.cos(up) * rim}px)`;
@@ -87,14 +93,25 @@ export function DriveMap({
           N
         </span>
       </button>
-      <StreetSign name={last.current ?? hereAbouts()} />
+      <StreetSign name={(isWalking ? null : last.current) ?? hereAbouts()} />
     </div>
   );
 }
 
-const hereAbouts = (): string => {
+/** The middle of the map and which way is up: my car, else me and the way I look. */
+function whereIAm(now: number): { x: number; y: number; a: number } | null {
   const car = myCar();
-  return car ? whereabouts(car.x, car.y) : "the grass";
+  if (car) return car;
+  const me = self();
+  if (!me) return null;
+  const { x, y } = drawPos(me, now);
+  const [dx, dy] = DIRS[me.facing];
+  return { x: x + 0.5, y: y + 0.5, a: viewHooks.freeYaw?.() ?? Math.atan2(dy, dx) };
+}
+
+const hereAbouts = (): string => {
+  const me = whereIAm(performance.now());
+  return me ? whereabouts(me.x, me.y) : "the grass";
 };
 
 function paintRound(

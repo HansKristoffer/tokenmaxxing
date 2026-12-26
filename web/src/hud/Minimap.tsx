@@ -95,13 +95,21 @@ export const mapPicture = (map: GameMap): { picture: HTMLCanvasElement; scale: n
   scale: RADAR_PX,
 });
 
-/** V, for whoever has no keys or has not met it: between the town from above and walking behind yourself. */
-function ViewButton() {
+/** The V on the screen, a key and a button both: between the town from above and walking behind yourself. */
+export function ViewKey() {
   const follows = useHud((s) => s.followView);
-  const title = follows ? "See the town from above (V)" : "Walk behind yourself (V)";
+  const title = follows ? "See the town from above (V)" : "Walk behind yourself, as in GTA (V)";
   return (
-    <button type="button" aria-label={title} title={title} aria-pressed={follows} onClick={swapView}>
-      👁
+    <button
+      type="button"
+      className="view-key"
+      aria-label={title}
+      title={title}
+      aria-pressed={follows}
+      onClick={swapView}
+    >
+      <kbd>V</kbd>
+      <span>{follows ? "From above" : "GTA mode"}</span>
     </button>
   );
 }
@@ -172,7 +180,7 @@ export function Minimap() {
               ⤢
             </button>
           )}
-          {turnable && isTown && <ViewButton />}
+          {turnable && isTown && <ViewKey />}
           {turnable && (
             <>
               <button

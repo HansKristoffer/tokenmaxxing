@@ -11,6 +11,7 @@ import { useDrive } from "../../drive/store.ts";
 import { world } from "../../game/world.ts";
 import { conn } from "../../net.ts";
 import { useHud } from "../../store.ts";
+import { useJustSaid } from "../said.ts";
 import { useTicker } from "../ui.tsx";
 import { DriveMap } from "./DriveMap.tsx";
 import { Face } from "./Face.tsx";
@@ -237,6 +238,7 @@ function Parked() {
 }
 
 const SAID_MS = 9000;
+const SAID_LINES = 5;
 /** The town's chat, out of the way: the last lines for a while, and somewhere to type while you do. */
 function Say() {
   const chat = useHud((s) => s.chat);
@@ -244,16 +246,13 @@ function Say() {
   const [isOpen, setOpen] = useState(false);
   const seen = useRef({ focus });
   // What was said before one got in was read on foot.
-  const heard = useRef(new Map<number | string, number>(chat.map((l) => [l.id, 0])));
-  useTicker(1000);
+  const said = useJustSaid(chat, SAID_LINES, SAID_MS);
   useEffect(() => {
     if (focus === seen.current.focus) return;
     seen.current.focus = focus;
     setOpen(true);
   }, [focus]);
-  const now = Date.now();
-  for (const l of chat.slice(-5)) if (!heard.current.has(l.id)) heard.current.set(l.id, now);
-  const lines = chat.slice(-5).filter((l) => isOpen || now - (heard.current.get(l.id) ?? 0) < SAID_MS);
+  const lines = isOpen ? chat.slice(-SAID_LINES) : said;
   if (lines.length === 0 && !isOpen) return null;
   return (
     <div className="drive-say">

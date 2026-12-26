@@ -16,6 +16,7 @@ import {
   type TierChoice,
 } from "../settings/graphics.ts";
 import { useHud } from "../store.ts";
+import { hudCalm } from "./calm.ts";
 import { Modal, Pills, useFresh, useTicker } from "./ui.tsx";
 
 function useGraphics<T>(select: (s: GraphicsState) => T): T {
@@ -42,19 +43,28 @@ const VIEWS: readonly (readonly [string, string])[] = [
   ["above", "From above"],
   ["behind", "From behind yourself"],
 ];
+const SHOWN: readonly (readonly [string, string])[] = [
+  ["calm", "Calm"],
+  ["all", "Everything"],
+];
 const MOUSE: readonly (readonly [MouseMode, string])[] = [
   ["always", "Always looks around"],
   ["right", "Only while the right button is held"],
 ];
 
-/** Which way the town is seen, and what the mouse does in the view from behind. */
+/** How much is on the screen, which way the town is seen, and what the mouse does in the view from behind. */
 function HowYouPlay({ flat }: { flat: boolean }) {
   const behind = useHud((s) => s.followView);
   const { sensitivity, invertY } = useSyncExternalStore(fps.subscribe, () => fps.get().settings);
   const [mouse, setMouse] = useState(mouseMode.get);
+  const isCalm = hudCalm.use();
   return (
     <fieldset className="graphics-adv">
       <legend>How you play</legend>
+      <span>
+        On the screen{" "}
+        <Pills value={isCalm ? "calm" : "all"} options={SHOWN} onChange={(v) => hudCalm.set(v === "calm")} />
+      </span>
       {flat ? (
         <p className="muted small">On Low the town is seen from above.</p>
       ) : (
