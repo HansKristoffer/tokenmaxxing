@@ -349,7 +349,7 @@ export const mergecedes: Design = {
       ["back", 0.28, 0.5],
     ] as const) {
       c.band(end, y, y + 0.24, reach, 0.06, skirt, 0.8);
-      c.band(end, y + 0.19, y + 0.24, reach, 0.075, CHROME);
+      c.band(end, y + 0.19, y + 0.246, reach, 0.075, CHROME);
     }
     c.lay("side", box(3.1, 0.525, 3.6, 0.022), CHROME, { thick: 0.012 });
     c.lay("side", box(3.4, 0.99, 3.5, 0.018), CHROME, { lift: 0.01 });

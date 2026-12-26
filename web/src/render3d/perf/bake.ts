@@ -17,7 +17,7 @@ import {
 import type { DetailRange } from "./details.ts";
 import { inScene, isUnder, topOf } from "./graph.ts";
 import { Moves } from "./moves.ts";
-import { cornersOf, type Piece, writePieces } from "./pieces.ts";
+import { cornersOf, type Piece, rankPieces, writePieces } from "./pieces.ts";
 
 /**
  * Static batching. A room is hundreds to thousands of tiny meshes (a tree is a trunk and five balls), each its
@@ -547,6 +547,8 @@ export class BakedLayer {
         detail: detail * Math.min(scaleVec.x, scaleVec.y, scaleVec.z),
       });
     }
+    // All of them at once: two that share a plane may well be of two materials.
+    rankPieces([...groups.values()].flatMap((grp) => grp.parts));
     for (const grp of groups.values()) {
       grp.parts.sort((a, b) => {
         if (a.detail === b.detail) return 0;

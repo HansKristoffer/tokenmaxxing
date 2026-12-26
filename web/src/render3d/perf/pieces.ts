@@ -4,6 +4,7 @@
  * `mergeGeometries` needs, was most of what batching a town cost.
  */
 import * as THREE from "three";
+import { RANK, rankOf, ranksFor } from "../engine/front.ts";
 import { type Atlas, type Rect, remapUv } from "./atlas.ts";
 
 export interface Piece {
@@ -11,6 +12,8 @@ export interface Piece {
   matrix: THREE.Matrix4;
   /** Its paint, when the batch keeps that on the vertices. */
   color?: THREE.Color;
+  /** Its rank among all it is drawn with (`ranksFor`), when that has been worked out. */
+  rank?: number;
   /** What it is made of (`cladUv`). */
   surf?: Float32Array;
   /** Its picture's place in an atlas. */
@@ -29,13 +32,31 @@ function packed(a: Attribute): Float32Array {
   return out;
 }
 
+const seedOf = (x: number, y: number, z: number, c?: THREE.Color): number =>
+  x + y * 7 + z * 3 + (c ? c.r + c.g * 5 + c.b * 11 : 0);
+const [box, middleOf] = [new THREE.Box3(), new THREE.Vector3()];
+/** Works out the ranks of all the pieces that will be drawn together, in one geometry or in several. */
+export function rankPieces(pieces: readonly Piece[]): void {
+  const boxes = pieces.map(({ geometry: g, matrix }) => {
+    if (!g.boundingBox) g.computeBoundingBox();
+    return box.copy(g.boundingBox!).applyMatrix4(matrix).clone();
+  });
+  const seeds = boxes.map((b, i) => {
+    const { x, y, z } = b.getCenter(middleOf);
+    return seedOf(x, y, z, pieces[i]!.color);
+  });
+  ranksFor(boxes, seeds).forEach((rank, i) => {
+    pieces[i]!.rank = rank;
+  });
+}
+
 const facing = new THREE.Matrix3();
 
 /** How many corners a piece's triangles have: what its share of the batch's index is long. */
 export const cornersOf = (g: THREE.BufferGeometry): number =>
   g.index?.count ?? g.getAttribute("position").count;
 
-/** The pieces as one geometry, in the order they come, with each one's middle on its vertices (`engine/seethrough.ts`). */
+/** The pieces as one geometry, in the order they come, with each one's middle and rank on its vertices (`engine/seethrough.ts`). */
 export function writePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
   let count = 0;
   let corners = 0;
@@ -57,10 +78,10 @@ export function writePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
   const paint = isPainted ? new Float32Array(count * 3).fill(1) : null;
   const clad = isClad ? new Float32Array(count * 3) : null;
   const index = isIndexed ? new (count > 65_535 ? Uint32Array : Uint16Array)(corners) : null;
-  const box = new THREE.Box3();
+  const whole = new THREE.Box3();
   let at = 0;
   let corner = 0;
-  for (const { geometry, matrix, color, surf, picture } of pieces) {
+  for (const { geometry, matrix, color, surf, picture, rank: known } of pieces) {
     let g = geometry;
     if (!g.getAttribute("normal")) {
       g = geometry.clone();
@@ -100,13 +121,16 @@ export function writePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
       normal[d + 2] = nz / l;
     }
     const [cx, cy, cz] = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
-    box.min.set(Math.min(box.min.x, x0), Math.min(box.min.y, y0), Math.min(box.min.z, z0));
-    box.max.set(Math.max(box.max.x, x1), Math.max(box.max.y, y1), Math.max(box.max.z, z1));
-    for (let o = at * 4; o < (at + n) * 4; o += 4) {
+    whole.min.set(Math.min(whole.min.x, x0), Math.min(whole.min.y, y0), Math.min(whole.min.z, z0));
+    whole.max.set(Math.max(whole.max.x, x1), Math.max(whole.max.y, y1), Math.max(whole.max.z, z1));
+    const rank = known ?? rankOf(x1 - x0, y1 - y0, z1 - z0, seedOf(cx, cy, cz, color));
+    const own = g.getAttribute(RANK);
+    for (let i = 0, o = at * 4; i < n; i++, o += 4) {
       middle[o] = cx;
       middle[o + 1] = cy;
       middle[o + 2] = cz;
-      middle[o + 3] = 2;
+      // Of several pieces cast in one: each by its own, and this casting before or behind the next.
+      middle[o + 3] = 2 + (own ? own.getX(i) + (rank % 1) * 0.5 : rank);
     }
     const pictured = g.getAttribute("uv");
     if (pictured) uv.set(packed(pictured), at * 2);
@@ -146,7 +170,7 @@ export function writePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
   if (clad) merged.setAttribute("surf", new THREE.BufferAttribute(clad, 3));
   merged.setAttribute("seeAt", new THREE.BufferAttribute(middle, 4));
   // Known already. The ball round the box is a little wide, which only ever keeps a batch in the picture.
-  merged.boundingBox = box;
-  merged.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  merged.boundingBox = whole;
+  merged.boundingSphere = whole.getBoundingSphere(new THREE.Sphere());
   return merged;
 }

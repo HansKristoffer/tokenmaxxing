@@ -189,7 +189,7 @@ export function buildTownView(id: string, ctx: RoomCtx): RoomView {
             if (plants) plantsFrom(plants, eye, growth);
             if (grass) {
               grass.visible = true;
-              grassFrom(grass, eye.x, eye.z, growth);
+              grassFrom(grass, eye, growth);
             }
             return;
           }

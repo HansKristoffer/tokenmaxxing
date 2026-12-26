@@ -362,7 +362,7 @@ vec3 lawnTone(vec2 p, vec4 broad, vec4 near) {
 }`;
 
 /** From eye level: how far off the blades start to sink into the ground, and where the last are gone. */
-export const EYE_GRASS = { from: 15, to: 27 } as const;
+export const EYE_GRASS = { from: 7, to: 19 } as const;
 
 const GROUND_PARS = /* glsl */ `
 varying float vShore;
@@ -657,7 +657,7 @@ export const TERRAIN = {
   uDry: { value: new THREE.Color() },
   /** 1 once the camera is so far out that the blades are not drawn: the ground takes on their tone. */
   uGrassFar: { value: 0 },
-  /** From eye level: where the eye is (x, z), and 1 in w. The blades sink into the ground as they get far from it. */
+  /** From eye level: where the eye is (x, z), the pixels to a unit one unit off, and 1 in w. The blades sink into the ground as they get far from it. */
   uEyeAt: { value: new THREE.Vector4(0, 0, 0, 0) },
   uLitter: { value: new THREE.Vector4(0.5, 0.2, 0.04, 0) },
 };

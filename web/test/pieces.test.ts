@@ -43,7 +43,8 @@ test("every piece lands where its matrix puts it, faces outwards, mirrored ones 
     }
     const c = whole.getCenter(new THREE.Vector3());
     expect(new THREE.Vector3().fromBufferAttribute(middle!, at).distanceTo(c)).toBeLessThan(1e-5);
-    expect(middle!.getW(at)).toBe(2);
+    // And its rank over the 2 (`engine/front.ts`).
+    expect(middle!.getW(at)).toBeGreaterThanOrEqual(2);
     at += src.count;
   }
   // A triangle's corners go round the way its normals point.

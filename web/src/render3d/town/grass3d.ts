@@ -38,6 +38,13 @@ const CLOSE = 90;
 const BLADE = 0.0145;
 const BLADE_PX = 2.8;
 const MOST_WIDE = 2.6;
+/**
+ * From eye level: how many times its own width a blade underfoot is drawn, and the most one far off is; the fewest pixels
+ * it is across; between which distances it turns to face the eye, as one seen edge on is a hair however wide; and from
+ * how many pixels to a unit its tip and root begin to differ, and where they differ in full. Without all four, a lawn
+ * across the street glitters with every step.
+ */
+const EYE_BLADE = { near: 1.35, far: 6, px: 4.5, turns: [2, 6], differs: [60, 200] } as const;
 /** How wide a long blade still is at its tip: run out to a point, its end is finer than a pixel and breaks into dots. */
 const BLUNT = 0.36;
 /** How many people the grass leans away from at once, and how far round each. */
@@ -66,7 +73,12 @@ uniform vec2 uBlade;
 uniform vec4 uFeet[${FEET}];
 uniform vec4 uEyeAt;
 void main() {
-  float shown = uShow * (1.0 - uEyeAt.w * smoothstep(${EYE_GRASS.from.toFixed(1)}, ${EYE_GRASS.to.toFixed(1)}, distance(aAt.xz, uEyeAt.xy)));
+  float off = distance(aAt.xz, uEyeAt.xy);
+  float shown = uShow * (1.0 - uEyeAt.w * smoothstep(${EYE_GRASS.from.toFixed(1)}, ${EYE_GRASS.to.toFixed(1)}, off));
+  // From eye level each tuft by its own distance, as 'grassFor' does it for a whole view from above ('EYE_BLADE').
+  float px = uEyeAt.z / max(off, 0.5);
+  float wide = mix(uBlade.x, clamp(${(EYE_BLADE.px / (BLADE * 2)).toFixed(2)} / px, ${EYE_BLADE.near.toFixed(2)}, ${EYE_BLADE.far.toFixed(2)}), uEyeAt.w);
+  float apart = mix(uBlade.y, smoothstep(${EYE_BLADE.differs.map((n) => n.toFixed(1)).join()}, px), uEyeAt.w);
   // position: the blade's foot (x, z) and how far up it this corner is (y). blade: lean x, lean z, its height.
   // half1: from the blade's middle out to this corner.
   float c = cos(aAt.w);
@@ -74,7 +86,11 @@ void main() {
   mat2 turn = mat2(c, s, -s, c);
   float kind = aLook.z;
   float tall = aLook.x * blade.z * shown;
-  vec2 foot = aAt.xz + turn * (position.xz * aLook.y * (0.4 + 0.6 * shown) + half1 * uBlade.x);
+  vec2 across = turn * half1;
+  vec2 right1 = normalize(vec2(viewMatrix[0][0], viewMatrix[2][0]));
+  vec2 facing = right1 * length(half1) * sign(dot(across, right1));
+  across = mix(across, facing, uEyeAt.w * smoothstep(${EYE_BLADE.turns.map((n) => n.toFixed(1)).join()}, off));
+  vec2 foot = aAt.xz + turn * position.xz * aLook.y * (0.4 + 0.6 * shown) + across * wide;
   vec3 root = vec3(foot.x, aAt.y, foot.y);
   vec2 lean = turn * blade.xy;
   float up = position.y;
@@ -103,8 +119,8 @@ void main() {
   float r = aLook.w;
   vec3 tip;
   if (kind < 1.5) {
-    tip = tone * mix(vec3(1.12), mix(vec3(1.26, 1.28, 1.0), vec3(1.66, 1.46, 1.16), r) * (kind < 0.5 ? 1.0 : 1.08), uBlade.y);
-    tone *= mix(0.84, kind < 0.5 ? 0.50 : 0.40, uBlade.y);
+    tip = tone * mix(vec3(1.12), mix(vec3(1.26, 1.28, 1.0), vec3(1.66, 1.46, 1.16), r) * (kind < 0.5 ? 1.0 : 1.08), apart);
+    tone *= mix(0.84, kind < 0.5 ? 0.50 : 0.40, apart);
   } else if (kind < 2.5) {
     tone = mix(uLush * 0.42, vec3(0.05, 0.085, 0.035), 0.5);
     tip = mix(uSunny * 0.95, vec3(0.50, 0.42, 0.20), 0.25 + 0.55 * r);
@@ -552,14 +568,18 @@ export function grassFor(grass: THREE.Object3D, px: number, growth: number): boo
 }
 
 /**
- * Fits the grass to an eye at (`x`, `z`): every tuft underfoot, fewer the further off a patch is, none past where the
+ * Fits the grass to an eye at (`x`, `z`), to which a world unit one unit off is `px` pixels: every tuft underfoot, fewer the further off a patch is, none past where the
  * ground takes over (`EYE_GRASS`).
  */
-export function grassFrom(grass: THREE.Object3D, x: number, z: number, growth: number): void {
-  TERRAIN.uEyeAt.value.set(x, z, 0, 1);
+export function grassFrom(
+  grass: THREE.Object3D,
+  { x, z, px }: { x: number; z: number; px: number },
+  growth: number,
+): void {
+  TERRAIN.uEyeAt.value.set(x, z, px, 1);
   TERRAIN.uGrassFar.value = 0;
   GRASS.uShow.value = 1;
-  GRASS.uBlade.value.set(1.35, 1);
+  GRASS.uBlade.value.set(EYE_BLADE.near, 1);
   // Forget the share the zoom had set: the next look from above works it out again.
   grass.userData.share = undefined;
   for (const o of grass.children) {

@@ -844,7 +844,7 @@ export function angkot(): Kit {
   const uv = (_p: V3, k: number, face: number) =>
     [k === 1 || k === 2 ? 1 : 0, rows[face]![k > 1 ? 1 : 0]] as const;
   mesh(m, facets(faces, uv), painted(paint));
-  m.box([L, 0.12, W], "#22222a", [0, 0.1, 0]);
+  m.box([L - 0.02, 0.12, W - 0.02], "#22222a", [0, 0.1, 0]);
   m.box([L, 0.5, W], BODY, [0, 0.2, 0], 0.05);
   mesh(m, flare([2.5, W - 0.03], 0.68, [2.16, W - 0.14], 1.16), "#26323e", [-0.03, 0, 0]);
   m.box([2.2, 0.07, W - 0.1], BODY, [-0.06, 1.15, 0]);

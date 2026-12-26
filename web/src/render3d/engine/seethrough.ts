@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { addPatch } from "../kit/patches.ts";
+import { mindRanks, RANK, rankOf } from "./front.ts";
 import { occluderSphere, occlusionBlocked, versionOf } from "./occlusion-ray.ts";
 
 /**
@@ -11,7 +12,7 @@ import { occluderSphere, occlusionBlocked, versionOf } from "./occlusion-ray.ts"
  * What is cut is decided per piece (a leaf block, a wall, a roof), never per pixel: by pixel, a block straddling
  * the player's depth was sliced diagonally across its faces, and the slice swept over it with every step (the
  * trees and walls glittering round the player as they walked). A batched mesh (`perf/bake.ts`) carries each source
- * piece's middle in `seeAt` (w = 2), as does any geometry `seeThrough` or the Voxel swap has seen (`markMiddle`);
+ * piece's middle in `seeAt` (w = 2, and its rank over that: `front.ts`), as does any geometry `seeThrough` or the Voxel swap has seen (`markMiddle`);
  * anything else (a person, built after) uses its own origin.
  */
 export const SEE = { value: new THREE.Vector4(0, 0, 0, 0) };
@@ -38,12 +39,12 @@ const patch = (sh: Parameters<THREE.Material["onBeforeCompile"]>[0]) => {
   sh.vertexShader = sh.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying float vSeeZ;\nvarying float vSeeY;\nattribute vec4 seeAt;",
+      "#include <common>\nvarying float vSeeZ;\nvarying float vSeeY;\n#ifndef SEE_AT\n#define SEE_AT\nattribute vec4 seeAt;\n#endif",
     )
     .replace(
       "#include <project_vertex>",
       `#include <project_vertex>
-  // Where this piece is: its middle (seeAt.w = 2: a batch's source piece, or a marked geometry), else its origin.
+  // Where this piece is: its middle (seeAt.w is 2 or more: a batch's source piece, or a marked geometry), else its origin.
   vec4 seeO = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   #ifdef USE_INSTANCING
   seeO = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
@@ -78,11 +79,14 @@ const patch = (sh: Parameters<THREE.Material["onBeforeCompile"]>[0]) => {
 
 const middleVec = new THREE.Vector3();
 
-/** Puts the middle of `g`'s bounding box (in its own space) in every vertex's `seeAt`, once per geometry. */
+/** Puts the middle of `g`'s bounding box (in its own space) and its rank in every vertex's `seeAt`, once per geometry. */
 export function markMiddle(g: THREE.BufferGeometry): void {
   if (g.getAttribute("seeAt")) return;
   if (!g.boundingBox) g.computeBoundingBox();
   const c = g.boundingBox!.getCenter(middleVec);
+  const { min, max } = g.boundingBox!;
+  const rank = rankOf(max.x - min.x, max.y - min.y, max.z - min.z, c.x + c.y * 7 + c.z * 3);
+  const own = g.getAttribute(RANK);
   const n = g.getAttribute("position").count;
   const at = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) {
@@ -90,24 +94,27 @@ export function markMiddle(g: THREE.BufferGeometry): void {
     at[o] = c.x;
     at[o + 1] = c.y;
     at[o + 2] = c.z;
-    at[o + 3] = 2;
+    at[o + 3] = 2 + (own ? own.getX(i) : rank);
   }
   g.setAttribute("seeAt", new THREE.BufferAttribute(at, 4));
 }
 
-/** Teaches the toon materials under `root` to cut themselves away round the player (see `SEE`). */
+/** Teaches the toon materials under `root` to cut themselves away round the player (see `SEE`), and all of them their ranks. */
 export function seeThrough(root: THREE.Object3D): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || mesh.userData.nosee) return;
-    let patched = false;
+    if (!mesh.isMesh) return;
+    // One drawn many times over has its places from elsewhere; the middle of its geometry says nothing.
+    let marks = !(mesh as THREE.InstancedMesh).isInstancedMesh;
     for (const mat of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      mindRanks(mat);
+      if (mesh.userData.nosee) continue;
       if ((mat as THREE.MeshToonMaterial).isMeshToonMaterial && !mat.transparent) {
         addPatch(mat, "see", patch);
-        patched = true;
+        marks = true;
       }
     }
-    if (patched && mesh.geometry.getAttribute("position")) markMiddle(mesh.geometry);
+    if (marks && mesh.geometry.getAttribute("position")) markMiddle(mesh.geometry);
   });
 }
 

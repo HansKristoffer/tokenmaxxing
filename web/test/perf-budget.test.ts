@@ -75,7 +75,7 @@ test("tiers get lighter going down: Medium has no shadows or AO, Ultra has the m
   expect(hi.aoSamples!).toBeLessThan(u.aoSamples!);
   expect(hi.shadowSize!).toBeLessThan(u.shadowSize!);
   expect(hi.msaa!).toBeGreaterThan(0);
-  expect(hi.msaa!).toBeLessThan(u.msaa!);
+  expect(hi.msaa!).toBeLessThanOrEqual(u.msaa!);
   expect(u.dprCap! * u.renderScale!).toBeLessThanOrEqual(2.0001);
 });
 

@@ -332,6 +332,10 @@ export function gableTop(kind: Top, w: number, y: number, rise: number, steps = 
   return [...right, ...right.map(([x, v]): [number, number] => [-x, v]).reverse()];
 }
 
+/** How thick a gable house's front is, and its roof (as `saddle` has it). The side walls go up to them and no further. */
+const FRONT = 0.16;
+const ROOF = 0.09;
+
 export function gable(h: Townhouse, g: Gable): Model {
   const m = new Model();
   const wall = g.brick ? h.paint[0] : limewash(h.paint[0]);
@@ -344,14 +348,14 @@ export function gable(h: Townhouse, g: Gable): Model {
     HALF,
     [
       [BACK, 0],
-      [z - 0.12, 0],
-      [z - 0.12, eave],
-      [BACK, eave],
+      [z - FRONT, 0],
+      [z - FRONT, eave - 0.02 - ROOF],
+      [BACK, eave - 0.02 - ROOF],
     ],
     clad(tint(wall, -0.06), g.brick ? "brick" : "plaster"),
   );
   const top = gableTop(g.top, HALF, eave, g.rise, g.steps);
-  slab(m, [[-HALF, 0], [HALF, 0], ...top], 0.16, skin, [0, 0, z - 0.16]);
+  slab(m, [[-HALF, 0], [HALF, 0], ...top], FRONT, skin, [0, 0, z - FRONT]);
   // The roof behind it, its ridge running back from the street, a little under the gable's top.
   const back = m.part([0, 0, 0], Math.PI / 2);
   const roofRise = Math.min(g.rise - 0.16, 1.3);

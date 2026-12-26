@@ -285,9 +285,9 @@ export interface RoomLight {
   time: number;
   /**
    * Fits what the room draws to the zoom: `px` pixels to a world unit; `coarse` for the light field's many looks; `eye`
-   * when it is seen from eye level, where distance counts and not the zoom.
+   * when it is seen from eye level, where distance counts and not the zoom: `px` pixels there to a unit one unit off.
    */
-  detail?: (px: number, growth: number, coarse: boolean, eye?: { x: number; z: number }) => void;
+  detail?: (px: number, growth: number, coarse: boolean, eye?: { x: number; z: number; px: number }) => void;
 }
 
 /** The actors of one scene, kept between frames. */
@@ -873,7 +873,9 @@ export class Pipeline {
     const now = performance.now();
     // How big things are at the zoom being settled on, so detail does not flicker while it eases.
     const pxPerUnit = view.pxPerUnit * (lw / w);
-    const from = isEye(camera) ? this.eyeAt : undefined;
+    const from = isEye(camera)
+      ? { x: this.eyeAt.x, z: this.eyeAt.z, px: (lh / 2) * camera.projectionMatrix.elements[5]! }
+      : undefined;
     room?.detail?.(pxPerUnit, o.growth, false, from);
     reliefFor(pxPerUnit);
     const time = room?.time ?? now / 1000;
