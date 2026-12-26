@@ -1,12 +1,21 @@
-/** Where in town one can come (back) into the fight: any open tile with room to stand, off the doorsteps. */
+/**
+ * Where in town one can come (back) into the fight, and where the bots go looking for one: any open tile with room to
+ * stand, off the doorsteps, inside the ring road round the old town. One may fight anywhere, but a fight that began all
+ * over the island would be a long walk.
+ */
 import type { GameMap } from "../maps.ts";
+import type { Box } from "../old-town.ts";
 import { isClear } from "./body.ts";
 import type { Solids } from "./solids.ts";
 
+/** Inside the ring road, its near pavement included. */
+const WITHIN: Box = [-20, -19, 42, 34];
+
 export function spawnSpots(map: GameMap, solids: Solids): [number, number][] {
   const out: [number, number][] = [];
-  for (let y = map.y0 + 1; y < map.y0 + map.height - 1; y++)
-    for (let x = map.x0 + 1; x < map.x0 + map.width - 1; x++) {
+  const [x0, y0, x1, y1] = WITHIN;
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
       const kind = map.kind(x, y);
       if (!kind.walk || kind.portal) continue;
       if (isClear(x + 0.5, y + 0.5, solids, 0.42)) out.push([x + 0.5, y + 0.5]);

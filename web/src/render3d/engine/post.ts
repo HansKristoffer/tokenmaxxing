@@ -162,6 +162,10 @@ void main() {
   gl_FragColor = vec4(mix(texture2D(tSame, vUv).rgb, c / 16.0, spread), 1.0);
 }`;
 
+/** How many ponds the composite tells from the sea. */
+const PONDS = 6;
+const NO_POND = new THREE.Vector4();
+
 const WAVE_TURN = 17;
 /** The water, as the composite sees it: `water()` turns a pixel lower than its surface into water. */
 const WATER = /* glsl */ `
@@ -173,7 +177,7 @@ uniform vec3 uCamY;
 uniform vec3 uCamZ;
 uniform float uTime;
 uniform float uWaterY;
-uniform vec4 uPond;
+uniform vec4 uPonds[${PONDS}];
 uniform float uIce;
 uniform float uRain;
 uniform float uWet;
@@ -524,7 +528,11 @@ vec3 water(vec3 P, float d, bool open, out float surfaceDepth) {
 #else
   surfaceDepth = d - through;
 #endif
-  bool pond = S.x > uPond.x && S.x < uPond.z && S.z > uPond.y && S.z < uPond.w;
+  bool pond = false;
+  for (int i = 0; i < ${PONDS}; i++) {
+    vec4 box = uPonds[i];
+    pond = pond || (S.x > box.x && S.x < box.z && S.z > box.y && S.z < box.w);
+  }
   vec3 wave = waveAt(S.xz, pond);
   float ring = uRain > 0.0 ? drops(S.xz) : 0.0;
   wave.xy += ring * 0.25;
@@ -782,11 +790,11 @@ void main() {
   gl_FragColor = vec4(clamp(sum.rgb / sum.a, 0.0, 1.0), 1.0);
 }`;
 
-/** What the composite is told about the water: its level (none below -90), the pond's box, and the weather on it. */
+/** What the composite is told about the water: its level (none below -90), the ponds' boxes, and the weather on it. */
 export interface WaterView {
   level: number;
-  /** min x, min z, max x, max z of the pond, which is calmer than the sea and freezes. */
-  pond: THREE.Vector4;
+  /** min x, min z, max x, max z of each pond, which is calmer than the sea and freezes. At most `PONDS` of them. */
+  ponds: readonly THREE.Vector4[];
   ice: number;
   /** How hard it rains, and how wet the ground has got. */
   rain: number;
@@ -941,7 +949,7 @@ export class Post {
       uToClip: v(new THREE.Matrix4()),
       uTime: v(0),
       uWaterY: v(-99),
-      uPond: v(new THREE.Vector4()),
+      uPonds: v(Array.from({ length: PONDS }, () => new THREE.Vector4())),
       uIce: v(0),
       uRain: v(0),
       uWet: v(0),
@@ -1149,7 +1157,8 @@ export class Post {
     if (f.water) {
       this.waves ??= new Waves();
       u.tWaves!.value = this.waves.draw(r, f.time, f.wind);
-      u.uPond!.value.copy(f.water.pond);
+      const boxes = u.uPonds!.value as THREE.Vector4[];
+      for (const [i, box] of boxes.entries()) box.copy(f.water.ponds[i] ?? NO_POND);
       u.uIce!.value = f.water.ice;
       u.uRain!.value = f.water.rain;
       u.uWet!.value = f.water.wet;

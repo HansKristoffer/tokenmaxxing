@@ -43,6 +43,7 @@ import { hud } from "../store.ts";
 import { camera } from "./camera.ts";
 import type { Frame } from "./frame.ts";
 import { burst, FONT, nearPill, pill } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { perMinute, townNow } from "./sky.ts";
 import { serverNow, world } from "./world.ts";
 import { crossed, polseSign, snailSign } from "./world-logic.ts";
@@ -254,20 +255,19 @@ export function streetInteract(
   if (world.room !== "town") return false;
   const at = townNow();
   if (facesCart(me.x, me.y, me.facing)) {
-    send(conn.eat(me.facing));
-    return true;
+    return act("Buy a hot dog", () => send(conn.eat(me.facing)));
   }
   const [sx, sy] = snailTile(at);
   if (x === sx && y === sy) {
-    const phase = snailAt(at).phase;
-    const lines = Math.random() < 0.15 ? SNAIL_RARE : SNAIL_LINES;
-    const line = typedSwitch(phase, {
-      queued: () => SNAIL_QUEUED,
-      deploying: () => lines[Math.floor(Math.random() * lines.length)]!,
-      deployed: () => SNAIL_DONE,
+    return act("Look at the snail", () => {
+      const lines = Math.random() < 0.15 ? SNAIL_RARE : SNAIL_LINES;
+      const line = typedSwitch(snailAt(at).phase, {
+        queued: () => SNAIL_QUEUED,
+        deploying: () => lines[Math.floor(Math.random() * lines.length)]!,
+        deployed: () => SNAIL_DONE,
+      });
+      hud.set({ dialog: line });
     });
-    hud.set({ dialog: line });
-    return true;
   }
   const m = clockMinutes(at);
   const papers = m >= PAPER.at ? papersAt(world.map, m) : [];
@@ -275,8 +275,7 @@ export function streetInteract(
     papers.some((p) => Math.round(p.x) === x && Math.round(p.y) === y) ||
     papers.some((p) => p.x === me.x && p.y === me.y)
   ) {
-    hud.set({ panel: { kind: "paper" } });
-    return true;
+    return act("Read the paper", () => hud.set({ panel: { kind: "paper" } }));
   }
   return false;
 }

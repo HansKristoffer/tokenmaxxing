@@ -21,6 +21,8 @@ export const SLOT_NOUN: Record<string, string> = {
 
 /** Esc's menu: a button per panel. No store in it: buying happens at the shops (see "Shops"). */
 export const MENU = [
+  [{ kind: "map" }, "🗺 Map"],
+  [{ kind: "garage" }, "🚗 My cars"],
   [{ kind: "shops" }, "🧭 Shops"],
   [{ kind: "bag" }, "🎒 Bag and character"],
   [{ kind: "trades" }, "🔁 Trades"],

@@ -1,3 +1,4 @@
+import { modelOfItem } from "@tokenmaxxing/core/cars.ts";
 import { offSeason, onSale } from "@tokenmaxxing/core/costumes.ts";
 import {
   badgeCoins,
@@ -473,6 +474,11 @@ export async function buy(
 export async function gunsOf(sql: Sql, userId: number): Promise<GunId[]> {
   const rows = await bag(sql, userId);
   return GUN_IDS.filter((id) => rows.some((r) => r.item === gunItem(id)));
+}
+
+/** The models of the cars in `userId`'s bag (`cars.ts`). */
+export async function carsOf(sql: Sql, userId: number): Promise<string[]> {
+  return (await ownedItems(sql, userId)).flatMap((item) => modelOfItem(item)?.id ?? []);
 }
 
 /** The indices of the skins in `userId`'s bag (`skins.ts`), for the shooter. */

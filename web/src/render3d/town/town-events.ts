@@ -1,4 +1,4 @@
-import { fishingWater } from "@tokenmaxxing/core/fishing.ts";
+import { fishingWater, POND_SIGN } from "@tokenmaxxing/core/fishing.ts";
 import { PRICE_LAMP, priceSign } from "@tokenmaxxing/core/grid.ts";
 import { STAND, standOf } from "@tokenmaxxing/core/launch.ts";
 import { PLAZA } from "@tokenmaxxing/core/maps.ts";
@@ -370,7 +370,7 @@ export class TownEvents {
     this.clock = f.now;
     this.lastMe = f.me;
     this.fishingLine.update(f.now, this.toWorld, f.calm);
-    const [pondX, pondZ] = this.toWorld(4, 11);
+    const [pondX, pondZ] = this.toWorld(...POND_SIGN);
     this.pill("fishing", "r3-sign link", "🎣 Pond fishing", v3.set(pondX, 0.65, pondZ), f.camera, () => {
       const me = self();
       if (me && fishingWater(world.map, me.x, me.y, me.facing)) hud.set({ panel: { kind: "fishing" } });

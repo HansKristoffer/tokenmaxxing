@@ -3,6 +3,16 @@ import { BARKEEP, mayRemark } from "@tokenmaxxing/core/barkeep.ts";
 import { chairAt, pokerChairs, rouletteSpots, rouletteTable, spotAt } from "@tokenmaxxing/core/basement.ts";
 import { BOTS, between, chase, isBot, lineFor, pick, toCoffee, wander } from "@tokenmaxxing/core/bots.ts";
 import {
+  byGarage,
+  type CarAnswer,
+  carModel,
+  FORECOURT,
+  PAINTS,
+  REACH,
+  STEP_OUT_SPEED,
+  TAKE_REACH,
+} from "@tokenmaxxing/core/cars.ts";
+import {
   BURN_FRESH_MS,
   type Burn,
   COP,
@@ -14,6 +24,14 @@ import {
   writeTicket,
 } from "@tokenmaxxing/core/cop.ts";
 import { danceAt, danceId, isFree } from "@tokenmaxxing/core/dances.ts";
+import {
+  type ThingLeft,
+  type ThingUsed,
+  thingAt,
+  thingById,
+  USES_PER_MIN,
+} from "@tokenmaxxing/core/district.ts";
+import { clearSpot, type DriveGround, groundOf } from "@tokenmaxxing/core/drive.ts";
 import { type Barrel, barrelUp, HITS, isBarrel, WHACK_MS } from "@tokenmaxxing/core/fastelavn.ts";
 import { festiveAt } from "@tokenmaxxing/core/festive.ts";
 import {
@@ -31,7 +49,7 @@ import {
 } from "@tokenmaxxing/core/fishing.ts";
 import type { BreakoutNews } from "@tokenmaxxing/core/fps/breakout.ts";
 import type { RoyaleNews } from "@tokenmaxxing/core/fps/royale.ts";
-import type { HouseAt } from "@tokenmaxxing/core/fps/solids.ts";
+import { type HouseAt, townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import {
   findSpot,
   propTiles,
@@ -64,7 +82,7 @@ import {
 import { CROWD, type Keynote, keynoteTalk, liveKeynote, sameKeynotes } from "@tokenmaxxing/core/keynote.ts";
 import { activeLaunches, isStand, type Launch, sameLaunches } from "@tokenmaxxing/core/launch.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
-import { setTown, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
+import { doorOf, type GameMap, setTown, stepOf, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
 import { isNytarProp } from "@tokenmaxxing/core/nytar.ts";
 import {
   assignSlots,
@@ -85,6 +103,7 @@ import {
   wallSpot,
   withPieces,
 } from "@tokenmaxxing/core/office.ts";
+import { CROSSING, inOldTown, isRoadway, ROAD } from "@tokenmaxxing/core/old-town.ts";
 import { isPetAct, PET_COOLDOWN_MS, type PetAct } from "@tokenmaxxing/core/pets.ts";
 import {
   type Outage,
@@ -161,13 +180,16 @@ import {
   dropName,
   dropTiles,
   type Facing,
+  facingOf,
   furnitureFits,
   type GameStatus,
   type Houses,
   homeRoom,
   houseTier,
   IDLE_MS,
+  isDiagonal,
   isFacing,
+  isWay,
   JUMP_MS,
   type Moves,
   mapOf,
@@ -195,6 +217,7 @@ import {
   STEP_BURST,
   type StepResult,
   setDrops,
+  stepCost,
   stepTarget,
   TICK_MS,
   takeStep,
@@ -219,6 +242,32 @@ import { counts, TavernClock } from "../tavern-clock.ts";
 import type { Whack } from "../town/fastelavn.ts";
 import { trickOrTreatOn } from "../town/halloween.ts";
 import type { OpenOffice } from "../town/offices.ts";
+import {
+  alight,
+  allCars,
+  beat,
+  board,
+  type CompanyCar,
+  carOf,
+  carOn,
+  newFleet,
+  obstacles,
+  ownCar,
+  type Parking,
+  reachOf,
+  removeCar,
+  repark,
+  report,
+  riders,
+  setCompanyCars,
+  shift,
+  shown,
+  speedNow,
+  stepOff,
+  type TownCar,
+  takeNews,
+  takeOut,
+} from "../town-cars.ts";
 import { parseChatText } from "../validate.ts";
 import {
   fetchPollen,
@@ -272,6 +321,8 @@ interface WorldPlayer extends PlayerCore, Place {
   /** The dance they're doing (`DANCES`), since when; none once they step, sit, rest or come back. */
   dance?: number;
   danceSince?: number;
+  /** Squatting (`sneak`): in memory only, cleared by sitting down, resting, the shooter and coming back. */
+  sneaking?: boolean;
   /** Their line in the pond and their last catch, for everyone to see (`fishingCast`, `fishingReel`). */
   angling?: Angling | null;
   landing?: Landing | null;
@@ -335,9 +386,13 @@ const COFFEE_LINES = [
 const CHAT_PER_MIN = 20;
 /** Dances started or stopped a minute: each one goes to the whole room. */
 const DANCES_PER_MIN = 30;
+/** Squats in ten seconds: bobbing up and down at each other is fine, but each goes to the whole room. */
+const SNEAKS_PER_10S = 25;
 /** Poker actions a player may take a minute: a hand is a few dozen at most. */
 const POKER_PER_MIN = 120;
 const ROULETTE_PER_MIN = 120;
+const TAKES_PER_MIN = 12;
+const HORNS_PER_MIN = 40;
 const keynoteBadge = (title: string) =>
   `📽️ Watch party! You were at the Tavern for ${title}. It's on your card now.`;
 /** The keynote watch party: the schedule is asked of `town` this often (and pushed by it on a change). */
@@ -417,6 +472,7 @@ const view = (p: WorldPlayer, online: boolean): PlayerView => ({
   // Only on their feet: a seat, a bed or a game puts the dance down (`stopDance`).
   dance: p.state === "idle" ? (p.dance ?? 0) : 0,
   danceSince: p.state === "idle" ? (p.danceSince ?? 0) : 0,
+  ...(p.sneaking && p.state === "idle" && online ? { sneaking: true as const } : {}),
   // Fishing is on your feet at the bank, and only while you're there to hold the rod.
   angling: p.state === "idle" && online ? (p.angling ?? null) : null,
   landing: p.state === "idle" && online ? (p.landing ?? null) : null,
@@ -488,6 +544,7 @@ async function makeVars(d: TxSql) {
     /** Each room's recent chat, once a snapshot has asked for it (`chatOf`). */
     chatLines: new Memo<RoomId, ChatLine[]>(),
     dances: new RateLimiter(DANCES_PER_MIN, 60_000),
+    sneaks: new RateLimiter(SNEAKS_PER_10S, 10_000),
     occupancy: "",
     /** How many are in the shooter, as last sent. */
     fpsCount: 0,
@@ -551,6 +608,14 @@ async function makeVars(d: TxSql) {
     /** After a failed settle: not again before this. */
     pokerRetryAt: 0,
     pokerActs: new RateLimiter(POKER_PER_MIN, 60_000),
+    /** The cars in town (`town-cars.ts`), and the walls they are driven into, built when first asked for. */
+    fleet: newFleet(),
+    ground: null as DriveGround | null,
+    takes: new RateLimiter(TAKES_PER_MIN, 60_000),
+    horns: new RateLimiter(HORNS_PER_MIN, 60_000),
+    /** How the things of the quarters that stay as they are left (`stays`) were left. In memory only. */
+    things: {} as Record<string, ThingLeft>,
+    uses: new RateLimiter(USES_PER_MIN, 60_000),
     /** The net cafe's roulette table: who holds a spot, the last spin, the recent pockets. In memory only. */
     roulette: newRoulette(),
     rouletteActs: new RateLimiter(ROULETTE_PER_MIN, 60_000),
@@ -594,7 +659,9 @@ export const world = actor({
     v.plots = await loadPlots(c.db);
     v.graves = stonesOf(v.plots);
     // The arena went down with the last world: whoever was in it is back on their feet.
-    for (const p of Object.values(v.state.players)) if (p.state === "fps") p.state = "idle";
+    // Likewise the cars, which are memory: nobody is in one.
+    for (const p of Object.values(v.state.players))
+      if (p.state === "fps" || p.state === "drive") p.state = "idle";
     for (const id of Object.keys(v.state.players)) buildOffice(v.state, Number(id));
     delete (v.state as { drops?: unknown }).drops; // kept here before `seed` carried them
     placeBots(v.state);
@@ -604,6 +671,11 @@ export const world = actor({
     for (const id of Object.keys(v.state.companies)) buildHq(v.state, Number(id));
     // Tidying and building move people without the index: it's made again from where they are now.
     rebuildPlayerIndex(v);
+    // A release may have built where somebody was standing.
+    const town = mapOf("town");
+    for (const p of Object.values(v.state.players))
+      if (p.room === "town" && !town.kind(p.x, p.y).walk && !town.kind(p.x, p.y).seat)
+        Object.assign(p, nearestOpen(v, [p.x, p.y]) ?? townSpawn());
     watchOffline(v, Date.now());
     v.kept.markAllDirty("players");
     // `seed` is every floor: what was here before sleeping (a drop whose call failed, say) goes.
@@ -615,6 +687,14 @@ export const world = actor({
       void main(c.client())
         .town.returnDrops(buried)
         .catch((err) => console.warn(`[drops] return: ${String(err)}`));
+    // The company cars are `town`'s rows: parked by their houses again.
+    for (const id of Object.keys(v.state.companies))
+      parkCompany(
+        v,
+        Number(id),
+        seed.cars.filter((car) => car.companyId === Number(id)),
+      );
+    takeNews(v.fleet);
     // The table is gone with the last actor: whoever the town still has seated gets their stack back.
     await main(c.client())
       .town.pokerRelease()
@@ -632,6 +712,7 @@ export const world = actor({
         const now = Date.now();
         if (++n % REST_CHECK_EVERY === 0) {
           for (const p of settle(v, now)) sendInfo(ctx, p, info(p, true));
+          for (const car of beat(v.fleet, now)) emptyCar(ctx, car);
           // A computer gone silent takes its agents with it, and their player's tabs hear so.
           for (const id of v.agents.lapse(now)) tellAgents(ctx, id, [], now);
         }
@@ -703,6 +784,8 @@ export const world = actor({
     pokerStandUp(ctx, p.id);
     rouletteLeave(ctx, p.id);
     const from = p.room;
+    // Out of the car, beside it, so that is where they come back to.
+    getOut(v, p);
     // Out of the shooter too: its own line went with this one, and it says so (`fpsLeave`), but later.
     if (p.state === "fps") p.state = "idle";
     // At a game table they stay put: the match decides what happens if they don't come back.
@@ -730,6 +813,7 @@ export const world = actor({
         v.kept.markDirty("players", p.id);
       }
       if (stopDance(p)) v.kept.markDirty("players", p.id);
+      p.sneaking = false;
       const from = p.room;
       const was = v.announced.get(p.id);
       const wasVisible = was !== undefined && !v.hidden.has(p.id);
@@ -769,12 +853,12 @@ export const world = actor({
       const v = c.vars;
       const userId = requireUser(callerFrom(v.callers, c.conn.id));
       const p = v.state.players[userId];
-      if (!p || !isFacing(rawDir)) return null;
+      if (!p || !isWay(rawDir)) return null;
       const now = Date.now();
       const ctx = { vars: v };
       touch(ctx, p, now);
       // At a game table: the arrow keys do nothing until the game ends.
-      if (p.state === "playing" || p.state === "fps") return correction(p);
+      if (p.state === "playing" || p.state === "fps" || p.state === "drive") return correction(p);
       // At the poker table: leave it first (a hand in play is theirs to fold).
       if (pokerSeated(ctx, userId))
         return { notice: "🃏 You're at the poker table. Leave the table to get up." };
@@ -783,11 +867,11 @@ export const world = actor({
         v.dirty.add(p.id);
         return correction(p);
       }
-      if (!spendStep(v, userId, p, now)) return correction(p);
+      if (!spendStep(v, userId, p, now, stepCost(rawDir))) return correction(p);
 
       if (v.fishing.size > 0) v.fishing.delete(userId);
       const wasSeated = p.state !== "idle";
-      p.facing = rawDir;
+      p.facing = facingOf(rawDir, p.facing);
       p.state = "idle";
       v.dirty.add(p.id);
       // Walking off ends a dance (turning on the spot too: an arrow key is how you walk away), and puts the rod away.
@@ -800,7 +884,8 @@ export const world = actor({
         p.y = target.y;
         return null;
       }
-      if (target.kind === "blocked") return wasSeated ? correction(p) : null;
+      // A client never sends a diagonal it saw was blocked, so one that is has already walked: put it back.
+      if (target.kind === "blocked") return wasSeated || isDiagonal(rawDir) ? correction(p) : null;
       const doors = p.companyId === null ? [] : doorsOf(v.state, p.companyId);
       const dest = portal(p.room, target, p.companyId, plots(v.state), doors);
       if ("notice" in dest) return { notice: dest.notice };
@@ -827,6 +912,24 @@ export const world = actor({
       v.dirty.add(p.id);
       if (stopDance(p)) sendInfo(ctx, p, info(p, true));
       return null;
+    },
+
+    /**
+     * Ctrl: squat, or stand up again. Kept in memory and told to the room like a dance (`PlayerInfo.sneaking`); how
+     * slowly they then walk is the client's. Only squatting is limited: standing up always gets through, or the last
+     * of a flurry would leave them down.
+     */
+    sneak: (c, on: unknown): void => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const p = v.state.players[userId];
+      const now = Date.now();
+      if (!p || typeof on !== "boolean" || (on && p.state !== "idle") || !!p.sneaking === on) return;
+      if (on && !v.sneaks.take(String(userId), now)) return;
+      const ctx = { vars: v };
+      touch(ctx, p, now);
+      p.sneaking = on;
+      sendInfo(ctx, p, info(p, true));
     },
 
     /** Space: a hop, shown to everyone in the room. Only on your feet, and one at a time. */
@@ -923,6 +1026,7 @@ export const world = actor({
       if (!seat && !outage) return null;
       if (taken) return { notice: "Someone's already there." };
       Object.assign(p, { x, y, state: "sit", facing: seat === "chair" ? "up" : "down" });
+      p.sneaking = false;
       if (stopDance(p)) sendInfo({ vars: v }, p, info(p, true));
       v.dirty.add(p.id);
       // A bench is the day's bench quest, once per bench.
@@ -1538,11 +1642,13 @@ export const world = actor({
       if (p.state === "playing") return { refused: "Finish your game first." };
       if (pokerSeated(c, userId)) return { refused: "Leave the poker table first." };
       rouletteLeave(c, userId);
+      getOut(v, p);
       wake(v.state, p, v);
       const news = [stopDance(p), stopFishing(p), !!p.dozing].some(Boolean);
       p.dozing = false;
       if (p.room !== "town") Object.assign(p, townSpawn());
       p.state = "fps";
+      p.sneaking = false;
       syncPlayerRoom(v, p);
       v.dirty.add(p.id);
       if (news) sendInfo(c, p, info(p, true));
@@ -1665,6 +1771,7 @@ export const world = actor({
             .catch((err) => console.warn(`[arena] drop ${userId}: ${String(err)}`));
         }
         if (hold) {
+          getOut(c.vars, p);
           // Remember where they were, like resting does, so Back takes them there after.
           // Resting players keep the spot they had before resting, or at least their bed.
           if (p.state === "idle" || p.state === "sit") p.back = spotOf(p, p.state);
@@ -1750,6 +1857,9 @@ export const world = actor({
       v.kept.markDirty("players", p.id);
       const from = p.room;
       if (before !== undefined && before !== p.companyId) {
+        // The old company's car is no longer theirs to drive.
+        const at = carOf(v.fleet, p.id);
+        if (at?.seat === 0 && at.car.kind === "company") getOut(v, p);
         // Changed company: out of the old house (and out of any office with no company at all),
         // and resting players move to the new one.
         if (!online) rest(p, p.state === "working" ? "working" : "away", v);
@@ -1800,6 +1910,9 @@ export const world = actor({
       clearOffice(userId);
       const p = v.state.players[userId];
       if (!p) return ids;
+      alight(v.fleet, userId, Date.now());
+      const own = ownCar(v.fleet, userId);
+      if (own) putOut(v, removeCar(v.fleet, own.id), own);
       sendToRoom(ctx, p.room, "moves", writeMoves({ room: p.room, join: [], m: [], leave: [userId] }));
       rouletteLeave(ctx, userId);
       // Before the player goes: it's their room that finds a tab in the index.
@@ -1828,6 +1941,9 @@ export const world = actor({
       requireInternal(callerOf(c));
       const before = c.vars.state.companies[company.id];
       if (before && JSON.stringify(before) === JSON.stringify(company)) return [];
+      const tier = (co: CompanyInfo) => houseTier(co.topTokens30d ?? co.tokens30d, co.members);
+      // A house built, moved or grown is new walls for the cars.
+      const walls = before?.plot !== company.plot || tier(before) !== tier(company);
       c.vars.state.companies[company.id] = company;
       // Every member's sync sends it: most often only its tokens moved, which shows on the sign in town alone.
       // Whoever comes into town later has it from the snapshot.
@@ -1837,14 +1953,20 @@ export const world = actor({
       }
       c.broadcast("companies", Object.values(c.vars.state.companies));
       // The town's map is its plots: only a new company or a moved one rebuilds it.
-      if (before?.plot === company.plot) return [];
-      buildTown(c.vars.state, c.vars.dirty);
-      return liftMisplaced(c, "town");
+      const moved = before?.plot !== company.plot;
+      if (moved) buildTown(c.vars.state, c.vars.dirty);
+      if (walls) {
+        c.vars.ground = null;
+        repark(c.vars.fleet, company.id, parkingAt(c.vars, company.id));
+      }
+      return moved ? liftMisplaced(c, "town") : [];
     },
 
     /** A company closed. Returns the drops on its building's floor, and any its plot had, to give back. */
     removeCompany: async (c, id: number): Promise<number[]> => {
       requireInternal(callerOf(c));
+      parkCompany(c.vars, id, []);
+      c.vars.ground = null;
       delete c.vars.state.companies[id];
       const drops = [...dropsIn(`hq:${id}`), ...dropsIn(`common:${id}`)];
       for (const d of drops) lift(c, d);
@@ -1936,6 +2058,7 @@ export const world = actor({
       requireInternal(callerOf(c));
       const p = c.vars.state.players[by];
       const full = { notice: "There's no room on the floor here." };
+      if (p?.state === "drive") return { notice: "Get out of the car first." };
       if (p && shopOfRoom(p.room))
         return { notice: "The shopkeeper shakes her head: not on the shop floor." };
       // Company furniture goes only in its own building, or its common room upstairs.
@@ -2027,6 +2150,149 @@ export const world = actor({
       };
       lay(c, drop);
       return drop;
+    },
+
+    /** From `town`: whether a player stands at the garage's door, where cars are sold. */
+    nearGarage: (c, userId: number): boolean => {
+      requireInternal(callerOf(c));
+      const p = c.vars.state.players[userId];
+      return p?.room === "town" && byGarage(p.x, p.y);
+    },
+
+    /** From `town`: the company's cars are now these: new ones are parked by it, sold or closed ones go. */
+    setCompanyCars: (c, companyId: number, cars: CompanyCar[]): void => {
+      requireInternal(callerOf(c));
+      parkCompany(c.vars, companyId, cars);
+    },
+
+    /** E by a car: behind its wheel if it is yours to drive and free, else beside whoever drives. */
+    carEnter: (c, carId: unknown): CarAnswer => {
+      const v = c.vars;
+      const p = v.state.players[requireUser(callerOf(c))];
+      const car = typeof carId === "number" ? v.fleet.cars.get(carId) : undefined;
+      if (!p || !car) return { notice: "🚗 That car has gone." };
+      const now = Date.now();
+      touch(c, p, now);
+      if (p.room !== "town" || (p.state !== "idle" && p.state !== "sit")) return { notice: "Not now." };
+      if (reachOf(car, p.x + 0.5, p.y + 0.5) > REACH) return { notice: "🚗 Walk up to it first." };
+      if (speedNow(car, now) >= STEP_OUT_SPEED) return { notice: "🚗 Wait for it to stop." };
+      const owner =
+        car.kind === "company" ? v.state.companies[car.owner]?.name : v.state.players[car.owner]?.name;
+      const got = board(v.fleet, car, p, owner ?? "someone else", now);
+      if ("notice" in got) return got;
+      getIn(c, p, car);
+      return { car: shown(car), seat: got.seat };
+    },
+
+    /**
+     * One of the cars you own, put on the nearest free road to you (at the garage, out on the forecourt), you at
+     * its wheel. The one you had out goes.
+     */
+    carTake: async (c, model: unknown, paint: unknown): Promise<CarAnswer> => {
+      const v = c.vars;
+      const userId = requireUser(callerOf(c));
+      const m = carModel(model);
+      if (!m || !Number.isInteger(paint) || !PAINTS[paint as number])
+        throw new UserError("There's no such car.", { code: "not_found" });
+      if (!v.takes.take(String(userId), Date.now()))
+        throw new UserError("Slow down a little.", { code: "rate_limited" });
+      const owned = await main(c.client()).town.carsOf(userId);
+      if (!owned.includes(m.id)) return { notice: `🚗 You don't own a ${m.name}.` };
+      // Asked now: they may have walked off, or got into something, while `town` answered.
+      const p = v.state.players[userId];
+      if (p?.room !== "town" || (p.state !== "idle" && p.state !== "sit"))
+        return { notice: "🚗 Get out on your feet in town first." };
+      const now = Date.now();
+      touch(c, p, now);
+      const ground = townGround(v);
+      const [x, y] = byGarage(p.x, p.y) ? FORECOURT : [p.x + 0.5, p.y + 0.5];
+      const others = obstacles(v.fleet, ownCar(v.fleet, userId)?.id);
+      const spot = clearSpot({ ...ground, others }, x, y, m, TAKE_REACH);
+      if (!spot) return { notice: "🚗 No road near here. Try out in the street, or at the garage." };
+      const old = ownCar(v.fleet, userId);
+      const { car, left } = takeOut(v.fleet, userId, m.id, paint as number, spot, now);
+      if (old) putOut(v, left, old);
+      getIn(c, p, car);
+      return { car: shown(car), seat: 0 };
+    },
+
+    /**
+     * From the driver, every `REPORT_MS`: where the car is now. Null when taken as said; else where it is after
+     * all, for their game to go back to.
+     */
+    carReport: (c, raw: unknown) => {
+      const v = c.vars;
+      const userId = requireUser(callerFrom(v.callers, c.conn.id));
+      const at = carOf(v.fleet, userId);
+      if (at?.seat !== 0) return null;
+      const { car } = at;
+      const now = Date.now();
+      v.lastInput.set(userId, now);
+      if (!report(car, raw, townGround(v), now)) {
+        const { x, y, a, steer, flags } = car;
+        return { x, y, a, speed: 0, steer, flags };
+      }
+      v.fleet.moved.add(car.id);
+      carry(v, car);
+      return null;
+    },
+
+    /** Out beside the car, once it has all but stopped. */
+    carLeave: (c): StepResult => {
+      const v = c.vars;
+      const p = v.state.players[requireUser(callerOf(c))];
+      const at = p && carOf(v.fleet, p.id);
+      if (!p || !at) return null;
+      const now = Date.now();
+      touch(c, p, now);
+      if (speedNow(at.car, now) >= STEP_OUT_SPEED) return { notice: "🚗 Stop first." };
+      getOut(v, p);
+      return correction(p);
+    },
+
+    /** A passenger over into the empty driver's seat. */
+    carShift: (c): CarAnswer => {
+      const v = c.vars;
+      const p = v.state.players[requireUser(callerOf(c))];
+      if (!p) return { notice: "Not now." };
+      const now = Date.now();
+      touch(c, p, now);
+      const got = shift(v.fleet, p, now);
+      return "notice" in got ? got : { car: shown(got.car), seat: 0 };
+    },
+
+    /** The horn of the car you're in, for the town to hear. */
+    carHorn: (c): void => {
+      const v = c.vars;
+      const userId = requireUser(callerOf(c));
+      const at = carOf(v.fleet, userId);
+      if (at && v.horns.take(String(userId), Date.now())) sendToRoom(c, "town", "horn", at.car.id);
+    },
+
+    /**
+     * Use the thing of a quarter you stand or sit by (`district.ts`): everybody in town sees and hears it. Why not,
+     * or null; too fast is said nothing about.
+     */
+    useThing: (c, id: unknown, way: unknown): string | null => {
+      const v = c.vars;
+      const p = v.state.players[requireUser(callerOf(c))];
+      const thing = thingById(id);
+      if (!p || !thing?.use) return "There's nothing to do with that.";
+      if (!Number.isInteger(way) || (way as number) < 0 || (way as number) >= thing.use.ways)
+        return "That isn't something it does.";
+      if (p.room !== "town" || (p.state !== "idle" && p.state !== "sit")) return "Get up on your feet first.";
+      const by = [...Object.values(DIRS), ...(thing.is === "floor" ? [[0, 0] as const] : [])];
+      if (!by.some(([dx, dy]) => thingAt(p.x + dx, p.y + dy) === thing)) return "Walk up to it first.";
+      const now = Date.now();
+      if (!v.uses.take(String(p.id), now)) return null;
+      touch(c, p, now);
+      if (thing.use.stays) v.things[thing.id] = { way: way as number, at: now };
+      sendToRoom(c, "town", "thingUsed", {
+        thing: thing.id,
+        way: way as number,
+        userId: p.id,
+      } satisfies ThingUsed);
+      return null;
     },
 
     /** From `town`: the room a player stands in right now (null: not in the world), for what is sold where. */
@@ -2333,6 +2599,7 @@ const restedSpot = (p: WorldPlayer): NonNullable<WorldPlayer["back"]> =>
 function rest(p: WorldPlayer, state: "away" | "working", v: IndexVars): void {
   if (p.state === "idle" || p.state === "sit") p.back = spotOf(p, p.state);
   stopDance(p);
+  p.sneaking = false;
   // In a battle, they rest at their arena desk, typing away.
   if (p.arena) {
     Object.assign(p, { room: "town", x: p.arena.x, y: p.arena.y, facing: p.arena.facing, state: "working" });
@@ -2407,9 +2674,16 @@ function spendStep(
   userId: number,
   p: WorldPlayer,
   now: number,
+  cost = 1,
 ): boolean {
   const s = v.steps.get(userId);
-  const budget = takeStep(s ? s.budget : STEP_BURST, s ? s.at : 0, now, stepPace(p.polseUntil ?? 0, now));
+  const budget = takeStep(
+    s ? s.budget : STEP_BURST,
+    s ? s.at : 0,
+    now,
+    stepPace(p.polseUntil ?? 0, now),
+    cost,
+  );
   if (budget === null) return false;
   if (s) {
     s.budget = budget;
@@ -2454,7 +2728,7 @@ function settle(v: Vars, now: number): WorldPlayer[] {
   const players = v.state.players;
   for (const id of v.online.keys()) {
     const p = players[id];
-    if (!p || p.state === "playing" || p.state === "fps" || isBot(id)) continue;
+    if (!p || p.state === "playing" || p.state === "fps" || p.state === "drive" || isBot(id)) continue;
     // A dance goes on until it's stopped: nobody nods off in the middle of one.
     if (!p.dozing && !p.dance && now - (v.lastInput.get(id) ?? now) > IDLE_MS) {
       p.dozing = true;
@@ -2603,11 +2877,26 @@ function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
   const inTown = onlineIn(v, "town");
   const drank: WorldPlayer[] = [];
   const live = liveKeynote(v.keynotes, now);
+  /** Somewhere for a bot to step. */
+  const isFree = (p: WorldPlayer, x: number, y: number) => {
+    const { walk, portal } = map.kind(x, y);
+    return !!walk && !portal && !onProp(s, v, x, y, now) && !isInCarsWay(v, p, x, y, now);
+  };
   for (const b of BOTS) {
     const p = s.players[b.id];
     const run = runOf(v, b.id, b.every, now);
     if (p && GOERS.includes(b) && partyStep(v, p, run, live !== null)) continue;
-    if (b.still || p?.room !== "town" || now < run.restUntil) continue;
+    if (b.still || p?.room !== "town") continue;
+    // A car stopped on it: out of there before anything else.
+    const off = p.state === "sit" ? undefined : stepOff(v.fleet, [p.x, p.y], now, (x, y) => isFree(p, x, y));
+    if (off) {
+      const [dx, dy] = DIRS[off];
+      Object.assign(p, { x: p.x + dx, y: p.y + dy, facing: off });
+      Object.assign(run, { path: [], coffee: null });
+      v.dirty.add(p.id);
+      continue;
+    }
+    if (now < run.restUntil) continue;
     // An outage picnic: off to its seat on a blanket, and it sits there until it's over (`refreshOutage`).
     // A keynote on the Tavern's screen comes first for those going to it: they're on their way to the door.
     const seat =
@@ -2655,7 +2944,7 @@ function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
         const trip = toCoffee(map, p.x, p.y);
         run.path = trip?.path ?? [];
         run.coffee = trip?.facing ?? null;
-      } else run.path = wander(map, p.x, p.y) ?? [];
+      } else run.path = stroll(map, p.x, p.y);
     }
     const leader = run.following === null ? null : s.players[run.following]!;
     // Right next to who it follows, it waits for them to move.
@@ -2663,14 +2952,38 @@ function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
     if (!dir) continue;
     const target = stepTarget(map, p.x, p.y, dir);
     p.facing = dir;
-    // The town changed under it, or a game table went up: give up on this walk.
-    if (target.kind === "move" && !onProp(s, v, target.x, target.y, now))
+    // The town changed under it, a game table went up or a car stands there: give up on this walk.
+    if (
+      target.kind === "move" &&
+      !onProp(s, v, target.x, target.y, now) &&
+      !isInCarsWay(v, p, target.x, target.y, now)
+    )
       Object.assign(p, { x: target.x, y: target.y });
     else Object.assign(run, { path: [], coffee: null });
     if (!leader && run.path.length === 0 && !run.coffee) run.restUntil = now + between(BOT_PAUSE_MS);
     v.dirty.add(p.id);
   }
   return drank;
+}
+
+/** A car stands on (x, y), and `p` isn't on their way out from under it. */
+const isInCarsWay = (
+  v: Pick<Vars, "fleet">,
+  p: Pick<WorldPlayer, "x" | "y">,
+  x: number,
+  y: number,
+  now: number,
+): boolean => carOn(v.fleet, x, y, now) !== undefined && !carOn(v.fleet, p.x, p.y, now);
+
+/** Where a bot strolls to: the old town, the square and the lanes, and never a roadway to stand about on. */
+function stroll(map: GameMap, x: number, y: number): Facing[] {
+  const botsMay = (tx: number, ty: number) =>
+    !isRoadway(tx, ty) && (inOldTown(tx, ty) || map.at(tx, ty) === ":" || map.at(tx, ty) === ",");
+  // One who has followed somebody out of bounds comes home.
+  if (!botsMay(x, y)) return route(map, [x, y], TOWN_SPAWN) ?? [];
+  const path = wander(map, x, y) ?? [];
+  const [ex, ey] = path.reduce(([ax, ay], d) => [ax + DIRS[d][0], ay + DIRS[d][1]], [x, y]);
+  return botsMay(ex, ey) ? path : [];
 }
 
 /** The town's characters who go to a watch party: the ones that wander (not the barkeep, the cop or shopkeepers). */
@@ -2898,7 +3211,11 @@ function copBeat(c: Ctx, now: number): void {
   if (dir) {
     const to = stepTarget(map, cop.x, cop.y, dir);
     cop.facing = dir;
-    if (to.kind === "move" && !onProp(c.vars.state, c.vars, to.x, to.y, now))
+    if (
+      to.kind === "move" &&
+      !onProp(c.vars.state, c.vars, to.x, to.y, now) &&
+      !isInCarsWay(c.vars, cop, to.x, to.y, now)
+    )
       Object.assign(cop, { x: to.x, y: to.y });
     c.vars.dirty.add(cop.id);
     return;
@@ -2944,10 +3261,10 @@ function countVisit(c: Ctx, p: WorldPlayer): void {
     .catch((err) => console.warn(`[office] visit ${p.id} to ${owner}: ${String(err)}`));
 }
 
-/** The caller, unless they're at a game table or in the shooter: there only the game moves them. */
+/** The caller, unless they're at a game table, in the shooter or in a car: there only that moves them. */
 function free(c: { conn: { id: string }; vars: Pick<Vars, "state" | "callers"> }): WorldPlayer | null {
   const p = c.vars.state.players[requireUser(callerOf(c))];
-  return p && p.state !== "playing" && p.state !== "fps" ? p : null;
+  return p && p.state !== "playing" && p.state !== "fps" && p.state !== "drive" ? p : null;
 }
 
 /** How many are in the shooter. */
@@ -2982,15 +3299,134 @@ const housesNow = (s: WorldState): HouseAt[] =>
     .map((co) => ({ plot: co.plot, tier: tierOf(co) }))
     .sort((a, b) => a.plot - b.plot);
 
-/** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall. */
+// MARK: Cars
+
+/** The town as a car is driven into it, as it stands now. */
+function townGround(v: Pick<Vars, "ground" | "state">): DriveGround {
+  if (!v.ground) {
+    const map = mapOf("town");
+    v.ground = groundOf(map, townSolids(map, housesNow(v.state)));
+  }
+  return v.ground;
+}
+
+/** A company's house as its cars are parked by it. */
+function parkingAt(v: Pick<Vars, "ground" | "state">, companyId: number): Parking {
+  const map = mapOf("town");
+  const plot = v.state.companies[companyId]?.plot;
+  return {
+    ground: townGround(v),
+    door: plot === undefined ? undefined : stepOf(...doorOf(plot)).out,
+    allow: (x, y) => ![ROAD, CROSSING].includes(map.at(Math.floor(x), Math.floor(y))),
+  };
+}
+
+/** The company's cars are now these; whoever was in one that went is put out. */
+function parkCompany(v: Vars, companyId: number, cars: readonly CompanyCar[]): void {
+  const had = [...v.fleet.cars.values()].filter((car) => car.owner === companyId && car.kind === "company");
+  const left = setCompanyCars(v.fleet, companyId, cars, parkingAt(v, companyId), Date.now());
+  for (const car of had)
+    putOut(
+      v,
+      left.filter((id) => car.seats.includes(id)),
+      car,
+    );
+}
+
+const headingOf = (a: number): Facing =>
+  Math.abs(Math.cos(a)) > Math.abs(Math.sin(a))
+    ? Math.cos(a) > 0
+      ? "right"
+      : "left"
+    : Math.sin(a) > 0
+      ? "down"
+      : "up";
+
+/** Whoever is in the car is where it is: their tile is its own, for chat and counts. */
+function carry(v: Pick<Vars, "state" | "dirty">, car: TownCar): void {
+  const [x, y] = [Math.floor(car.x), Math.floor(car.y)];
+  const facing = headingOf(car.a);
+  for (const id of riders(car)) {
+    const p = v.state.players[id];
+    if (!p || (p.x === x && p.y === y && p.facing === facing && p.state === "drive")) continue;
+    Object.assign(p, { x, y, facing, state: "drive" });
+    v.dirty.add(id);
+  }
+}
+
+/** Into the seat `board` gave them: no more dancing, fishing or sitting. */
+function getIn(c: Sender & { vars: Vars }, p: WorldPlayer, car: TownCar): void {
+  const news = [stopDance(p), stopFishing(p)].some(Boolean);
+  c.vars.fishing.delete(p.id);
+  p.state = "drive";
+  carry(c.vars, car);
+  c.vars.dirty.add(p.id);
+  if (news) sendInfo(c, p, info(p, true));
+}
+
+/** Everybody out of one of the town's cars that has stood too long with them in it, and told why. */
+function emptyCar(c: Sender & { vars: Vars }, car: TownCar): void {
+  for (const id of riders(car)) {
+    const p = c.vars.state.players[id];
+    if (p) getOut(c.vars, p);
+    sendToUser(c, id, "notice", {
+      text: "🚗 You sat in it so long that Bybil wants it back.",
+    } satisfies Notice);
+  }
+}
+
+/** Out of the car they are in, if any, onto their feet beside it. */
+function getOut(v: Vars, p: WorldPlayer): void {
+  const car = alight(v.fleet, p.id, Date.now());
+  if (car) putOut(v, [p.id], car);
+}
+
+/** `ids`, out of `car`, stood beside it: by the left door, the right, behind, in front, else the nearest open tile. */
+function putOut(v: Vars, ids: readonly number[], car: TownCar): void {
+  const map = mapOf("town");
+  const now = Date.now();
+  const { length, width } = carModel(car.model)!;
+  const [side, end] = [width / 2 + 0.6, length / 2 + 0.6];
+  const around = [
+    [-Math.PI / 2, side],
+    [Math.PI / 2, side],
+    [Math.PI, end],
+    [0, end],
+  ] as const;
+  for (const id of ids) {
+    const p = v.state.players[id];
+    if (!p) continue;
+    let to: { x: number; y: number } | null = null;
+    for (const [turn, far] of around) {
+      const x = Math.floor(car.x + Math.cos(car.a + turn) * far);
+      const y = Math.floor(car.y + Math.sin(car.a + turn) * far);
+      const kind = map.kind(x, y);
+      if (!kind.walk || kind.portal || onProp(v.state, v, x, y) || carOn(v.fleet, x, y, now)) continue;
+      to = { x, y };
+      break;
+    }
+    Object.assign(p, to ?? nearestOpen(v, [Math.floor(car.x), Math.floor(car.y)]) ?? townSpawn());
+    p.state = "idle";
+    v.dirty.add(id);
+  }
+}
+
+/** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall, or a car. */
 function nearestOpen(v: Vars, [x, y]: [number, number]): { x: number; y: number } | null {
   const map = mapOf("town");
+  const now = Date.now();
   for (let r = 0; r < 12; r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const kind = map.kind(x + dx, y + dy);
-        if (kind.walk && !kind.portal && !onProp(v.state, v, x + dx, y + dy)) return { x: x + dx, y: y + dy };
+        if (
+          kind.walk &&
+          !kind.portal &&
+          !onProp(v.state, v, x + dx, y + dy) &&
+          !carOn(v.fleet, x + dx, y + dy, now)
+        )
+          return { x: x + dx, y: y + dy };
       }
   return null;
 }
@@ -3101,6 +3537,8 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
           },
     doors: companyId === null ? [] : doorsOf(s, companyId),
     drops: dropsIn(room),
+    cars: room === "town" ? allCars(v.fleet) : "",
+    things: room === "town" ? { ...v.things } : {},
     fps: inFps(s, online),
     royale: v.royale,
     breakout: v.breakout,
@@ -3682,6 +4120,9 @@ function flush(c: Broadcaster & { db: Sql }): void {
       for (const t of tabs) t.conn.send("moves", wire);
     }
   }
+  // What changed of the cars, written once for everyone in town.
+  const cars = takeNews(v.fleet);
+  if (cars !== null) sendToRoom(c, "town", "cars", cars);
   // Who's inside each house, when someone in one moved or changed (a rename or level-up too, from
   // `setPlayer`), for whoever is in town to see. Joining town, the snapshot has it anyway.
   if (v.housesStale && someoneIn(c, "town")) {

@@ -217,16 +217,21 @@ export function packAtlas(textures: THREE.Texture[], opts: { smooth?: boolean } 
   return { texture, width, height, rects, seen, repaints: 0, smooth, align };
 }
 
+/** Where a tile is put together: one canvas for all of them, as large as the largest. */
+let bench: HTMLCanvasElement | null = null;
+
 /** Rebuild each tile's mip levels from its own image, including an extruded border at every level. */
 function paintTile(levels: HTMLCanvasElement[], texture: THREE.Texture, r: Rect, align: number): void {
   const image = texture.image as CanvasImageSource;
-  const tile = document.createElement("canvas");
-  tile.width = alignTo(r.w + PADDING * 2, align);
-  tile.height = alignTo(r.h + PADDING * 2, align);
-  const g = tile.getContext("2d")!;
+  const [wide, high] = [alignTo(r.w + PADDING * 2, align), alignTo(r.h + PADDING * 2, align)];
+  bench ??= document.createElement("canvas");
+  if (bench.width < wide) bench.width = wide;
+  if (bench.height < high) bench.height = high;
+  const g = bench.getContext("2d")!;
   g.imageSmoothingEnabled = false;
-  const xs = [0, PADDING, PADDING + r.w, tile.width];
-  const ys = [0, PADDING, PADDING + r.h, tile.height];
+  g.clearRect(0, 0, wide, high);
+  const xs = [0, PADDING, PADDING + r.w, wide];
+  const ys = [0, PADDING, PADDING + r.h, high];
   // The picture's middle, and one pixel of each edge stretched out into the padding round it.
   const sx = [0, 0, r.w - 1];
   const sy = [0, 0, r.h - 1];
@@ -254,27 +259,25 @@ function paintTile(levels: HTMLCanvasElement[], texture: THREE.Texture, r: Rect,
     const dest = levels[level]!.getContext("2d")!;
     const x = (r.x - PADDING) / scale;
     const y = (r.y - PADDING) / scale;
-    const w = tile.width / scale;
-    const h = tile.height / scale;
+    const [w, h] = [wide / scale, high / scale];
     dest.clearRect(x, y, w, h);
     dest.imageSmoothingEnabled = level > 0;
-    dest.drawImage(tile, x, y, w, h);
+    dest.drawImage(bench, 0, 0, wide, high, x, y, w, h);
   }
 }
 
-/** The atlas version of a picture's UVs: keeps nearest or bilinear sampling strictly inside its own slot. */
-export function remapUv(g: THREE.BufferGeometry, r: Rect, atlas: Atlas): void {
-  const uv = g.getAttribute("uv") as THREE.BufferAttribute;
+/** Moves UVs (u, v, u, v, ...) that covered a picture of its own to that picture's slot in the atlas, in place. */
+export function remapUv(uv: Float32Array, r: Rect, atlas: Atlas): void {
   // Linear sampling blends half a texel outward; nearest only needs a tiny margin inside the slot's edge.
   const margin = atlas.smooth ? 0.5 : 0.001;
   const ex = Math.min(r.w * 0.5, margin);
   const ey = Math.min(r.h * 0.5, margin);
-  for (let i = 0; i < uv.count; i++) {
-    const px = Math.min(r.w - ex, Math.max(ex, uv.getX(i) * r.w));
-    const py = Math.min(r.h - ey, Math.max(ey, (1 - uv.getY(i)) * r.h));
-    uv.setXY(i, (r.x + px) / atlas.width, 1 - (r.y + py) / atlas.height);
+  for (let i = 0; i < uv.length; i += 2) {
+    const px = Math.min(r.w - ex, Math.max(ex, uv[i]! * r.w));
+    const py = Math.min(r.h - ey, Math.max(ey, (1 - uv[i + 1]!) * r.h));
+    uv[i] = (r.x + px) / atlas.width;
+    uv[i + 1] = 1 - (r.y + py) / atlas.height;
   }
-  uv.needsUpdate = true;
 }
 
 /** Paints in whatever a member texture repainted since; returns how many did. */

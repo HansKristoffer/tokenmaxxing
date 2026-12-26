@@ -18,6 +18,7 @@ import {
   toon,
   type V3,
 } from "../kit/kit.ts";
+import { cast, scrap } from "./cast3d.ts";
 import { plant } from "./foliage3d.ts";
 import { turnedFountain } from "./fountain3d.ts";
 
@@ -353,12 +354,40 @@ export function seasonalTree(species: Species, seed: number, size: number, look:
   return broadleaf(oak, seed, size, (i) => picks[i] ?? null, look.leaf < 0.95);
 }
 
+/** The season the castings of trees are of. */
+let castFor = "";
+/** One of Medium's: a seasonal tree out of the few of its kind that are cast. */
+export function castTree(species: Species, seed: number, size: number, look: SeasonLook): THREE.Mesh {
+  const season = Object.values(look).join();
+  if (season !== castFor) scrap("tree:");
+  castFor = season;
+  const like = seed % ALIKE;
+  const one = cast(`tree:${species}:${like}`, () => seasonalTree(species, like * 1013 + 7, 1, look));
+  one.rotation.y = (seed % 97) * TURN;
+  one.scale.setScalar(size);
+  return one;
+}
+
+/** Of each kind of bush and tree Medium has so many, and every one in town is one of them, turned and scaled. */
+const ALIKE = 14;
+/** Turned this much further than the last, no two that stand together look the same way. */
+const TURN = 2.4;
+
 export function bush(seed: number, color = LEAF[1]!): Model {
   const m = new Model();
   if (geometryDetail()) {
     m.add(plant(seed % 5 < 2 ? "bloom" : "bush", seed, 1.12));
     return m;
   }
+  const like = seed % ALIKE;
+  const one = cast(`bush:${like}:${color}`, () => clump(like * 977, color));
+  one.rotation.y = (seed % 97) * TURN;
+  m.add(one);
+  return m;
+}
+/** A bush of a few round lobes, with or without blossom. */
+function clump(seed: number, color: string): Model {
+  const m = new Model();
   const rnd = seeded(seed);
   for (let i = 0; i < 4; i++) {
     const lobe = m.ball(

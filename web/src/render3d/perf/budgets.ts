@@ -30,7 +30,11 @@ const room = (drawCalls: number, triangles: number, materials: number, textureMB
 export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
   // Plain boxes and round things with fewer segments.
   medium: {
-    town: room(360, 370_000, 110, 17.5),
+    // Three times the ground it was: the old town, the ring road, the harbour and two quarters (`old-town.ts`,
+    // `district.ts`). It is the whole island at once; one sees a quarter to a half of it, and on the machine it was
+    // measured on it draws as fast as the small town did. The ground is painted in several sheets, so that a road is
+    // crisp from a car.
+    town: room(810, 715_000, 222, 38.5),
     hq: room(232, 17_000, 86, 1),
     office: room(43, 10_800, 26, 1),
     inn: room(183, 35_000, 140, 2.5),
@@ -53,7 +57,9 @@ export const BUDGETS: Record<BudgetTier, Record<string, RoomBudget>> = {
     // the whole island, the woods round the town among them: zoomed out half the leaves and all the grass are left out,
     // zoomed in most patches are out of the picture, which shows no more than it did before there were woods (the
     // patches are smaller). The ground is a shader over tileable materials, not a picture.
-    town: room(590, 3_700_000, 130, 5),
+    // The old town and the quarters are on top of that, a draw for each patch of houses and each thing that moves, and
+    // the pictures are their signs, carvings and painted walls.
+    town: room(1310, 4_250_000, 230, 21.5),
     hq: room(232, 41_000, 86, 1),
     office: room(43, 14_000, 26, 1),
     // Includes the request pile's board on the north wall (cork, four notes, a plank).

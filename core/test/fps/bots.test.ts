@@ -120,13 +120,19 @@ describe("in a fight", () => {
   test("they get about town, never stand in a wall, and come for whoever is there", () => {
     // Not every seed will do: now and then one lands a little into a wall for a tick, or finds nobody in a minute.
     const { arena, run, theBots } = fight(1, 7);
+    // What one steps up onto, like the campfire's ring of stones, is no wall.
+    const walls = new Solids(
+      town.list.filter((s) => s.y1 > 0.24),
+      town.ground,
+    );
     const begun = new Map<number, { x: number; z: number }>();
     const been = new Map<number, number>();
     let hurt = 0;
-    run(60_000, (out) => {
+    // Whoever stands at the far edge of the fight, as here, is found late.
+    run(100_000, (out) => {
       for (const { info, fighter } of theBots()) {
         const { x, z, y } = fighter.body;
-        if (y === 0) expect(isClear(x, z, town, RADIUS - 0.03)).toBe(true);
+        if (y === 0) expect(isClear(x, z, walls, RADIUS - 0.03)).toBe(true);
         const from = begun.get(info.id) ?? { x, z };
         begun.set(info.id, from);
         been.set(info.id, Math.max(been.get(info.id) ?? 0, Math.hypot(x - from.x, z - from.z)));

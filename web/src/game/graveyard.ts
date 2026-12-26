@@ -22,6 +22,7 @@ import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { pill } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { self, world } from "./world.ts";
 
 const forced = forcedStones(new URLSearchParams(location.search).get("graveyard"), Date.now());
@@ -68,8 +69,7 @@ export function graveInteract(me: { x: number; y: number; facing: Facing }): boo
   if (world.room !== "town") return false;
   const s = stoneFaced(currentStones(), me.x, me.y, me.facing);
   if (!s) return false;
-  open(s);
-  return true;
+  return act("Read the gravestone", () => open(s));
 }
 
 /** The graveyard's sign: over the middle of its top row, a stone's height up. */

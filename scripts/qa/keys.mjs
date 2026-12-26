@@ -1,4 +1,6 @@
-// bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, Q R + - 0 keys; a chat bubble's pointer events. Exits 1 on what is not as it should be.
+// bun scripts/qa/keys.mjs [tier]: typing in the chat does not move the player or open panels; Enter, Esc, arrows, a
+// diagonal, Shift, Ctrl (squat), V (follow view), Q R + - 0 keys; a chat bubble's pointer events. Exits 1 on what is
+// not as it should be.
 import { check, checkErrors, end, launch, openGame, outDir, ready, signUp } from "./lib.mjs";
 
 const browser = await launch();
@@ -28,7 +30,7 @@ console.log("start", JSON.stringify(start));
 await page.keyboard.press("Enter");
 await page.waitForTimeout(300);
 console.log("after Enter", JSON.stringify(await pos()));
-const LINE = "wasd le qr+-0 x  hi";
+const LINE = "wasd le qr+-0 x c v  hi";
 await page.keyboard.type(LINE, { delay: 30 });
 await page.waitForTimeout(500);
 const typed = await pos();
@@ -48,6 +50,36 @@ await page.keyboard.up("ArrowLeft");
 await page.waitForTimeout(500);
 const left = await pos();
 check("the left arrow turns the player left", left.f === "left", JSON.stringify(left));
+// Two keys walk diagonally, Shift runs, Ctrl squats and Ctrl with a walking key stays ours.
+for (const keys of [
+  ["w", "d"],
+  ["Shift", "s", "a"],
+  ["Control", "s"],
+  ["c", "a"],
+]) {
+  for (const k of keys) await page.keyboard.down(k);
+  await page.waitForTimeout(700);
+  const held = await page.evaluate(() => window.__tm.self().info.sneaking ?? false);
+  for (const k of keys.toReversed()) await page.keyboard.up(k);
+  await page.waitForTimeout(500);
+  const squats = keys[0] === "Control" || keys[0] === "c";
+  check(
+    `${keys.join("+")} ${squats ? "squats" : "does not squat"}`,
+    held === squats,
+    JSON.stringify(await pos()),
+  );
+}
+// The follow view and back (3D tiers).
+for (const k of ["v", "w", "v"]) {
+  await page.keyboard.down(k);
+  await page.waitForTimeout(400);
+  await page.keyboard.up(k);
+  console.log(
+    k,
+    JSON.stringify(await pos()),
+    await page.evaluate(() => localStorage.getItem("tokenmaxxing.view")),
+  );
+}
 // rotate/zoom keys on canvas
 for (const k of ["q", "r", "+", "-", "0"]) {
   await page.keyboard.press(k);

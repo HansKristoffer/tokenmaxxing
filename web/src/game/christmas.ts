@@ -52,6 +52,7 @@ import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { candlesLit } from "./halloween.ts";
+import { act } from "./prompt.ts";
 import { skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
@@ -121,18 +122,18 @@ export function christmasInteract(x: number, y: number): boolean {
   const f = christmasNow();
   if (!f) return false;
   if (x === TREE.x && y === TREE.y) {
-    hangHeart();
-    return true;
+    return act("Hang a heart on the tree", hangHeart);
   }
   if (GIFT_TILES.some((g) => g.x === x && g.y === y)) {
-    const n = giftsShown(progress(f));
-    hud.set({
-      dialog:
-        n === 0
-          ? "The place under the tree is bare. Give it a day or two."
-          : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${GIFTS_MAX - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
+    return act("Peek at the presents", () => {
+      const n = giftsShown(progress(f));
+      hud.set({
+        dialog:
+          n === 0
+            ? "The place under the tree is bare. Give it a day or two."
+            : `You peek into the pile (${n} gift${n === 1 ? "" : "s"}, and ${GIFTS_MAX - n} still to come). ${giftLine(worldWall(skyNow()).d + x)}`,
+      });
     });
-    return true;
   }
   return false;
 }

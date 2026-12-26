@@ -1,9 +1,13 @@
 import { createRoot } from "react-dom/client";
+import { bindDrive, driveFrame } from "./drive/session.ts";
 import { fpsFrame, startFps } from "./fps/session.ts";
 import { bindInput, updateSelf } from "./game/input.ts";
 import { watchHudInsets } from "./game/inset.ts";
+import { hearNusantara } from "./game/nusantara-sounds.ts";
+import { hearTheHour } from "./game/oldtown.ts";
 import { exposeForQa } from "./game/qa.ts";
 import { startStage } from "./game/stage.ts";
+import { hearThings } from "./game/thing-sounds.ts";
 import { bindTouch } from "./game/touch.ts";
 import { advanceRemotes, world } from "./game/world.ts";
 import { tauri } from "./hud/AppUpdate.tsx";
@@ -35,11 +39,17 @@ const token = await signIn();
 if (token) {
   connect(token);
   startFps(stage);
+  bindDrive(stage);
   bindInput(stage);
   bindTouch(stage);
+  hearNusantara();
   startStage(stage, (now) => {
     if (!world.selfId) return false;
-    if (!fpsFrame(now)) updateSelf(now);
+    const shooting = fpsFrame(now);
+    driveFrame(now);
+    hearThings();
+    hearTheHour();
+    if (!shooting) updateSelf(now);
     advanceRemotes(now);
     return true;
   });

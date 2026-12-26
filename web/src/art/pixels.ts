@@ -49,7 +49,7 @@ export class Pen {
     });
   }
 
-  /** `text` in the 3×5 font (`GLYPHS`), its top-left at (`x`, `y`). */
+  /** `text` in the 3×5 font (`GLYPHS`), its top-left at (`x`, `y`). Æ, Ø and Å are wider and taller (`WIDE`). */
   text(text: string, x: number, y: number, color: string): void {
     for (const [dx, dy] of glyphPixels(text)) this.px(x + dx, y + dy, color);
   }
@@ -174,17 +174,38 @@ const GLYPHS: Record<string, string> = {
   "!": "010010010000010",
 };
 
-/** The lit pixels of `text` in `GLYPHS` (unknown characters are blanks), 4 pixels a letter. */
+/**
+ * The Danish letters, which three by five cannot tell from an O, an E and an A: five wide, and reaching `up` rows over
+ * the line for a ring or a stroke. The Ø's stroke runs out over its corners, and hangs a row under the line.
+ */
+const WIDE: Record<string, { up: number; rows: readonly string[] }> = {
+  Æ: { up: 0, rows: [".####", "#.#..", "####.", "#.#..", "#.###"] },
+  Ø: { up: 1, rows: ["....#", ".###.", "#..##", "#.#.#", "##..#", ".###.", "#...."] },
+  Å: { up: 2, rows: ["..#..", ".#.#.", "..#..", ".#.#.", ".###.", "#...#", "#...#"] },
+};
+
+const lettersOf = (text: string): string[] => [...text.toUpperCase()];
+/** How far on the letter after this one starts. */
+const advance = (ch: string): number => (WIDE[ch] ? 6 : 4);
+/** How wide `text` is in the signs' font, without the gap after its last letter. */
+export const textWidth = (text: string): number =>
+  lettersOf(text).reduce((n, ch) => n + advance(ch), 0) - (text ? 1 : 0);
+/** How many rows of `text` stand over the font's five. */
+export const textRise = (text: string): number =>
+  Math.max(0, ...lettersOf(text).map((ch) => WIDE[ch]?.up ?? 0));
+
+/** The lit pixels of `text` in the signs' font (unknown characters are blanks): `textWidth` wide, five rows and more. */
 export function glyphPixels(text: string): [number, number][] {
   const out: [number, number][] = [];
-  [...text.toUpperCase()].forEach((ch, i) => {
-    const g = GLYPHS[ch];
-    if (!g) return;
-
-    for (let k = 0; k < 15; k++) {
-      if (g[k] === "1") out.push([i * 4 + (k % 3), Math.floor(k / 3)]);
-    }
-  });
+  let x = 0;
+  for (const ch of lettersOf(text)) {
+    const [g, wide] = [GLYPHS[ch], WIDE[ch]];
+    if (wide) {
+      for (const [y, row] of wide.rows.entries())
+        for (let i = 0; i < row.length; i++) if (row[i] === "#") out.push([x + i, y - wide.up]);
+    } else if (g) for (let k = 0; k < 15; k++) if (g[k] === "1") out.push([x + (k % 3), Math.floor(k / 3)]);
+    x += advance(ch);
+  }
   return out;
 }
 

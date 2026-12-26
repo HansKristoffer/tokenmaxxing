@@ -42,3 +42,7 @@ test("changing the held key again restarts the delay", () => {
   expect(turnStep(t.turning, "right", "right", 100 + TURN_DELAY_MS - 1).act).toBe("wait");
   expect(turnStep(t.turning, "right", "right", 100 + TURN_DELAY_MS).act).toBe("walk");
 });
+
+test("already walking, a new direction costs no time", () => {
+  expect(turnStep(null, "up", "right", 0, true).act).toBe("walk");
+});

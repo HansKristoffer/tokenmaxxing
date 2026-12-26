@@ -24,6 +24,8 @@ export type PlantKind =
   | "bush"
   | "bloom"
   | "hedge"
+  /** A long clipped hedge, a unit at a time: a solid body under one sparse coat, where a whole street of it is wanted. */
+  | "clipped"
   /** A flower bed a tile wide, and a window box's worth, half a unit long. */
   | "bed"
   | "sill";
@@ -133,6 +135,13 @@ const PAINT: Record<PlantKind, Paint> = {
     turns: null,
     thin: 0.22,
   },
+  clipped: {
+    tones: ["#275033", "#426c3a", "#8b9d50"],
+    fresh: "#8aa853",
+    bark: "#5e4a3a",
+    turns: null,
+    thin: 0.22,
+  },
 };
 const AUTUMN = ["#eab437", "#e07a2c", "#c23a2b"];
 /** A flowering bush's flowers, one kind to a bush. */
@@ -205,15 +214,24 @@ class Shaper {
       }
   }
 
-  /** A dark lump of the crown's inside, so no daylight shows between the leaves; a box for a clipped hedge. */
-  heart(c: THREE.Vector3, r: THREE.Vector3, box = false): void {
+  /**
+   * A dark lump of the crown's inside, so no daylight shows between the leaves; a box for a clipped hedge. `lit` is how
+   * light it is at a height in it (-1 to 1), where the coat is too thin to hide it.
+   */
+  heart(
+    c: THREE.Vector3,
+    r: THREE.Vector3,
+    box = false,
+    lit: (y: number, up: number) => number = () => 0,
+  ): void {
     const g = box ? new THREE.BoxGeometry(2, 2, 2).toNonIndexed() : new THREE.IcosahedronGeometry(1, 1);
     const p = g.getAttribute("position");
     const flat = g.getAttribute("normal");
     for (let i = 0; i < p.count; i++) {
       const at = new THREE.Vector3().fromBufferAttribute(p, i);
       const n = box ? new THREE.Vector3().fromBufferAttribute(flat, i) : at.clone().normalize();
-      this.index.push(this.put(at.multiply(r).add(c), n, c, 0.5, HEART, 0));
+      const deep = lit(at.y, n.y);
+      this.index.push(this.put(at.multiply(r).add(c), n, c, 0.5, HEART, deep));
     }
     g.dispose();
   }
@@ -616,12 +634,21 @@ function cushion(
   return s.build();
 }
 
+/** Leaves on a clipped hedge's unit: all of it leaves, or a coat over a body that is itself painted as one. */
+const HEDGE_LEAVES = { hedge: 900, clipped: 210 };
+
 /** A clipped hedge, one unit long, its foot at 0: neat, but made of leaves. */
-function hedgeBlock(seed: number): PlantModel {
+function hedgeBlock(seed: number, kind: keyof typeof HEDGE_LEAVES): PlantModel {
   const rnd = seeded(seed);
   const s = new Shaper(rnd);
   const [hx, hy, hz] = [0.5, 0.26, 0.245];
-  s.heart(v3(0, hy, 0), v3(hx - 0.015, hy - 0.03, hz - 0.035), true);
+  const [thin, size] = kind === "clipped" ? [0.012, 1.45] : [0.035, 1];
+  s.heart(
+    v3(0, hy, 0),
+    v3(hx - (kind === "clipped" ? 0 : 0.015), hy - thin, hz - thin),
+    true,
+    kind === "clipped" ? (y, up) => (up > 0.5 ? 0.66 : 0.42 + 0.18 * y) : undefined,
+  );
   const faces: [THREE.Vector3, THREE.Vector3, THREE.Vector3, number][] = [
     [v3(0, 1, 0), v3(1, 0, 0), v3(0, 0, 1), 0.36],
     [v3(0, 0, 1), v3(1, 0, 0), v3(0, 1, 0), 0.24],
@@ -631,7 +658,7 @@ function hedgeBlock(seed: number): PlantModel {
   ];
   const half = v3(hx, hy, hz);
   for (const [out, u, w, share] of faces) {
-    for (let i = 0; i < 900 * share; i++) {
+    for (let i = 0; i < HEDGE_LEAVES[kind] * share; i++) {
       const [a, b] = [rnd() * 2 - 1, rnd() * 2 - 1];
       const at = out.clone().addScaledVector(u, a).addScaledVector(w, b).multiply(half);
       const dent = 0.965 + rnd() * 0.05;
@@ -642,7 +669,7 @@ function hedgeBlock(seed: number): PlantModel {
         .addScaledVector(w, b ** 5 * 0.8)
         .normalize();
       const tip = v3(rnd() - 0.5, out.y > 0.5 ? 0.1 : 0.35, rnd() - 0.5);
-      s.slip(at, soft, tip, 0.095, 0.06, 0.35 + 0.65 * (at.y / (hy * 2)));
+      s.slip(at, soft, tip, 0.095 * size, 0.06 * size, 0.35 + 0.65 * (at.y / (hy * 2)));
     }
   }
   s.tall = 0.52;
@@ -736,6 +763,8 @@ void main() {
 #else
   vec3 paint;
   float deep = part.y;
+  // A body that shows (a clipped hedge's) says how light it is; what is inside a crown is only dark.
+  bool isInner = isHeart && deep < 0.01;
   if (part.x > 1.5 && part.x < 2.5) {
     // Bark: streaked, and on a birch white with dark bands.
     float streak = h11(floor(leaf.w * 16.0) + floor(at.y * 7.0) * 3.0 + seed * 9.0);
@@ -760,7 +789,7 @@ void main() {
     paint = mix(paint, mix(uBloom0, uBloom1, clamp(lit * 1.1 + r3 * 0.4 - 0.2, 0.0, 1.0)), step(r3, uYear.z));
     paint *= mix(vec3(0.93, 0.98, 1.07), vec3(1.07, 1.02, 0.92), instanceColor.b);
     // Seen between the leaves: more of them, further in. In their own colour, or a crown reads as paper on a black ball.
-    if (isHeart) {
+    if (isInner) {
       paint = mix(uTone0, uTone1, 0.45);
       paint = mix(paint, warm * 1.3, step(0.5, uYear.y) * step(0.001, uTurns.x + uTurns.y + uTurns.z));
       paint = mix(paint, uBloom0 * 0.7, uYear.z);
@@ -769,9 +798,9 @@ void main() {
   vec3 p = isLeaf || isPetal ? centre.xyz : rest.xyz;
   vec3 light = litAt(p + n * 0.05, n, isLeaf || isPetal ? 0.32 : 0.05, isLeaf || isPetal ? uThin : 0.0);
   // The crown shades its own inside.
-  if (isLeaf) light *= mix(0.56, 1.08, smoothstep(0.05, 0.85, deep));
-  else if (isHeart) light *= 0.52;
-  float snow = uSnowE * smoothstep(0.30, 0.75, n.y + (r2 - 0.5) * 0.35) * (isHeart ? 0.4 : 1.0);
+  if (isLeaf || (isHeart && !isInner)) light *= mix(0.56, 1.08, smoothstep(0.05, 0.85, deep));
+  else if (isInner) light *= 0.52;
+  float snow = uSnowE * smoothstep(0.30, 0.75, n.y + (r2 - 0.5) * 0.35) * (isInner ? 0.4 : 1.0);
   paint = mix(paint, vec3(0.90, 0.94, 0.99), snow);
   // A leaf is a touch lighter at its tip.
   float tip = isLeaf ? dot(position - leaf.xyz, position - leaf.xyz) * 14.0 : 0.0;
@@ -838,7 +867,7 @@ const PATCH = 14;
 const SMALL_PATCH = 28;
 /** A layer no camera draws. */
 const UNSEEN_LAYER = 10;
-const SMALL = new Set<PlantKind>(["bush", "bloom", "bed", "sill", "hedge", "birch", "apple"]);
+const SMALL = new Set<PlantKind>(["bush", "bloom", "bed", "sill", "hedge", "clipped", "birch", "apple"]);
 /** How many models of each kind there are. */
 const MODELS: Partial<Record<PlantKind, number>> = { oak: 2, beech: 2, spruce: 2, birch: 1, bush: 2 };
 
@@ -862,7 +891,7 @@ export function growPlants(root: THREE.Object3D, look: SeasonLook): THREE.Group 
     const rnd = seeded(m.seed ^ 0x51f3);
     const model = Math.floor(rnd() * (MODELS[m.kind] ?? 1));
     const at = o.matrixWorld.clone();
-    if (m.kind !== "hedge" && m.kind !== "sill") {
+    if (m.kind !== "hedge" && m.kind !== "clipped" && m.kind !== "sill") {
       const tall = 0.92 + rnd() * 0.2;
       turn.makeRotationY(rnd() * Math.PI * 2);
       at.multiply(turn).multiply(turn.makeScale(1, tall, 1));
@@ -891,7 +920,7 @@ export function growPlants(root: THREE.Object3D, look: SeasonLook): THREE.Group 
       else if (kind === "bloom") m = shrub(seed + 5, true);
       else if (kind === "bed") m = cushion(seed, 0.76, 0.76, 3, 3, 0.2, 96);
       else if (kind === "sill") m = cushion(seed, 0.5, 0.15, 4, 1, 0.13, 20);
-      else if (kind === "hedge") m = hedgeBlock(seed);
+      else if (kind === "hedge" || kind === "clipped") m = hedgeBlock(seed, kind);
       else m = broadleaf(SHAPES[kind], seed, bare);
       // The models stay for the next town.
       m.geometry.userData.shared = true;

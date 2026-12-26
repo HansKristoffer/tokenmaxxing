@@ -10,6 +10,7 @@ import { sortY } from "../art/objects.ts";
 import { CAP, hubOffset, MILL_H, MILL_W, millSails, SAILS_HALF, sailsInFront } from "../art/windmill.ts";
 import { hud } from "../store.ts";
 import { type Frame, inView } from "./frame.ts";
+import { act } from "./prompt.ts";
 import { weatherNow } from "./sky.ts";
 import { world } from "./world.ts";
 
@@ -57,6 +58,5 @@ export function drawWindmills(f: Frame): void {
 /** E on a windmill: the wind over Aarhus, and what it does to the sails. False when it's not one. */
 export function windmillInteract(x: number, y: number): boolean {
   if (world.room !== "town" || world.map.at(x, y) !== WINDMILL) return false;
-  hud.set({ dialog: millSays(weatherNow()) });
-  return true;
+  return act("Ask the windmill", () => hud.set({ dialog: millSays(weatherNow()) }));
 }

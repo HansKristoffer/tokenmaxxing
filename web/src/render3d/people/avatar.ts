@@ -43,6 +43,8 @@ export class Avatar {
   pose: Pose = "stand";
   /** Which dance the "dance" pose is (`dances.ts`); none is the dance floor's own groove. */
   move: DanceMove | null = null;
+  /** How far down they squat, 0 to 1, standing or walking. */
+  crouch = 0;
   /** In the shooter (the "armed" pose): how they stand, and what the gun hangs on. Null for everybody else. */
   armed: { stance: Stance; mount: THREE.Group } | null = null;
   private readonly moves = newDancePose();
@@ -82,13 +84,15 @@ export class Avatar {
   private frozenKey(): string | null {
     // Whoever may shoot at you is worth the draw calls, however far off.
     if (this.pose === "armed") return null;
-    if (this.height * view.pxPerUnit < TINY_PX || this.root.userData.lod) return "tiny";
-    if (!this.freezable || !gaitSettled(this.gait)) return null;
+    const low = this.crouch === 1 ? "low" : "";
+    if (this.height * view.pxPerUnit < TINY_PX || this.root.userData.lod) return `tiny${low}`;
+    // Half way down is not a pose to hold still.
+    if (!this.freezable || !gaitSettled(this.gait) || (this.crouch !== 0 && !low)) return null;
 
     // Typing moves the arms a few centimetres: not worth fifteen draw calls.
     const restingPose =
       this.pose === "stand" || this.pose === "sit" || this.pose === "sleep" || this.pose === "type";
-    return restingPose ? this.pose : null;
+    return restingPose ? `${this.pose}${low}` : null;
   }
 
   /** Makes room for a gun in their hands. Before the first frame: what moves is found then. */
@@ -272,8 +276,27 @@ export class Avatar {
         break;
     }
 
+    if (this.crouch > 0 && (this.pose === "stand" || this.pose === "walk")) this.squat(this.crouch);
     this.updateFace(t);
     this.look.gear?.update?.(this, dt, t);
+  }
+
+  /**
+   * Down on bent knees over whatever the legs are doing, the stride short: the thighs forward, the shins back, so
+   * the feet stay under them, and the body lowered by what that takes off the legs, folded a little forward.
+   */
+  private squat(k: number): void {
+    const [legL, legR] = this.rig.legs;
+    const [kneeL, kneeR] = this.knees;
+    const bend = 1.05 * k;
+    const lean = 0.3 * k;
+    const b = this.body;
+    b.position.y -= this.hip * (1 - Math.cos(bend)) + 0.04 * k;
+    b.rotation.x += lean;
+    b.scale.y = 1 - 0.08 * k;
+    for (const leg of [legL, legR]) leg.rotation.x = leg.rotation.x * (1 - 0.4 * k) - bend - lean;
+    for (const knee of [kneeL, kneeR]) knee.rotation.x += bend * 2;
+    this.head.rotation.x -= lean * 0.6;
   }
 
   private updateFace(t: number): void {

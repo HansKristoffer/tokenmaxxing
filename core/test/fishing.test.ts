@@ -11,6 +11,7 @@ import {
   lengthOf,
   medalOf,
   newCast,
+  POND_SIGN,
   type PondTime,
   pondAt,
   pondTime,
@@ -149,4 +150,9 @@ test("a treasure is a 1% roll, only on lucky casts, legendary a tenth of those",
   const rares = FISHING_ITEMS.filter((i) => i.rarity === "rare");
   const again = rollTreasure(true, seq(0, 0, 0, 0.99), new Set([rares[0]!.id]));
   expect(again).toBe(rares.at(-1)!);
+});
+
+test("the pond's sign floats on the pond", () => {
+  const { town } = MAPS;
+  expect(town.at(...POND_SIGN)).toBe("~");
 });

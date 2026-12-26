@@ -130,6 +130,39 @@ interface Lamp {
   steady: number;
 }
 
+/** Lamps of a town this near each other, shining the same way, light the ground as one (world units). */
+const TOGETHER = 1.5;
+/** How bright a lamp is, for which of them count most. */
+const loudness = (l: Lamp): number => l.color.r + l.color.g + l.color.b;
+/**
+ * A row of windows, a lantern and the sign beside it: each of those is one lamp, as strong as all of them together.
+ * `lamps` come strongest first.
+ */
+function gathered(lamps: readonly Lamp[]): Lamp[] {
+  const out: Lamp[] = [];
+  for (const l of lamps) {
+    const near = out.find(
+      (o) =>
+        !o.light &&
+        !l.light &&
+        o.night === l.night &&
+        o.street === l.street &&
+        o.sided === l.sided &&
+        o.at.distanceTo(l.at) < TOGETHER &&
+        (!l.sided || o.face.dot(l.face) > 0.7),
+    );
+    if (!near) {
+      out.push(l);
+      continue;
+    }
+    const share = loudness(l) / (loudness(near) + loudness(l) || 1);
+    near.at.lerp(l.at, share);
+    near.color.add(l.color);
+    near.radius = Math.max(near.radius, l.radius);
+  }
+  return out;
+}
+
 const v3 = new THREE.Vector3();
 const box = new THREE.Box3();
 const size = new THREE.Vector3();
@@ -198,6 +231,8 @@ export class LightField {
   private readonly lampData = new Float32Array(MAX_LAMPS * 3 * 4);
   private readonly lampTex: THREE.DataTexture;
   private lamps: Lamp[] = [];
+  /** All that shines in the scene, strongest first: `lamps` are those that fit. */
+  private found: Lamp[] = [];
   private lampsFor = -1;
   private lampsEpoch = -1;
   private lampsSeen = -1e9;
@@ -432,10 +467,12 @@ export class LightField {
         steady: 1,
       });
     });
-    // The strongest first, in case there are more than the table holds.
-    const weight = (l: Lamp) => (l.light ? 9 : l.color.r + l.color.g + l.color.b);
-    out.sort((a, b) => weight(b) - weight(a));
-    const lamps = out.slice(0, MAX_LAMPS);
+    // The strongest first, in case there are more than the table holds; a street lamp always has its place.
+    const weight = (l: Lamp) => (l.light ? 99 : (l.street ? 9 : 0) + loudness(l));
+    const byWeight = (list: Lamp[]) => list.sort((a, b) => weight(b) - weight(a));
+    byWeight(out);
+    this.found = this.outdoors ? byWeight(gathered(out)) : out;
+    const lamps = this.found.slice(0, MAX_LAMPS);
     // The same lamps as before keep their volume; a new set is worked out afresh.
     const same =
       lamps.length === this.lamps.length &&

@@ -18,6 +18,7 @@ import {
 } from "@tokenmaxxing/core/sky.ts";
 import * as THREE from "three";
 import { festiveGrade, festiveSky } from "../../game/festive-palette.ts";
+import { SUN_OUT } from "../drive/car3d-paint.ts";
 import { isEye, type Lens } from "../engine/lens.ts";
 import type { RoomLight } from "../engine/pipeline.ts";
 import { lookOn } from "../engine/shade.ts";
@@ -619,6 +620,7 @@ export class Fx {
     this.flashBoost = this.particles.flash;
     this.elevation = l.elevation;
     this.applyLight(dark, warm, murk, ms, l.elevation);
+    SUN_OUT.value = 1 - THREE.MathUtils.smoothstep(shown.cloud, 0.3, 0.8);
 
     // Lamps and windows come on once it's dim enough.
     if (!this.nightOn && glow > 0.4) {

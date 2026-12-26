@@ -54,6 +54,33 @@ export const C = {
   flowerWhite: "#fbf7ef",
   roofRed: "#d9574a",
   roofRedDark: "#b0443a",
+
+  // The roads, the old town's streets, the harbour and the beach.
+  road: "#5d5b69",
+  roadDark: "#51505d",
+  roadLight: "#696776",
+  roadPaint: "#e9e4d6",
+  paving: "#cfc8ba",
+  pavingDark: "#aca394",
+  pavingLight: "#dfd9cd",
+  cobble: "#c2b9aa",
+  cobbleDark: "#a0968a",
+  cobbleLight: "#d3cbbd",
+  cobbleWarm: "#c8b6a0",
+  slab: "#d8d1c3",
+  plank: "#c08d5c",
+  plankDark: "#8f633d",
+  plankLight: "#d3a472",
+  sand: "#ecd9a6",
+  sandDark: "#dcc488",
+  sandLight: "#f7e9c3",
+  sandWet: "#cbb07c",
+  sea: "#3a82b8",
+  seaDark: "#2f73a8",
+  seaLight: "#79bfdc",
+  seaShoal: "#58abce",
+  seaShallow: "#83cfd8",
+  surf: "#eef7f6",
 } as const;
 
 export const SKINS = ["#f6d3b3", "#e9b38c", "#c68a5f", "#8d5a3c"];

@@ -120,6 +120,34 @@ describe("world", () => {
     await conn.dispose();
   });
 
+  test("a diagonal is one step, and squatting is told to the room until you stand", async () => {
+    const a = await signUp("diag");
+    const b = await signUp("seer");
+    const seer = await connect(b.token);
+    const { conn, snap } = await connect(a.token);
+    const me = snap.players.find((p) => p.id === a.userId)!;
+    const map = mapOf(snap.room);
+    const ways = ["up-left", "up-right", "down-left", "down-right"] as const;
+    const open = ways.find((w) => stepTarget(map, me.x, me.y, w).kind === "move")!;
+    expect(open).toBeDefined();
+    const to = stepTarget(map, me.x, me.y, open);
+    await eventually(() =>
+      expect(seer.events.moves.some((m) => m.join.some((j) => j.id === a.userId))).toBe(true),
+    );
+    expect(await step(conn, open)).toBeNull();
+    await eventually(() => {
+      const seen = seer.events.moves.flatMap((m) => m.m).filter((m) => m[0] === a.userId);
+      if (to.kind === "move") expect(seen.at(-1)).toEqual([a.userId, to.x, to.y, expect.anything(), "idle"]);
+    });
+    const sneaking = () => seer.events.infos.findLast((i) => i.id === a.userId)?.sneaking;
+    await conn.sneak(true);
+    await eventually(() => expect(sneaking()).toBe(true));
+    await conn.sneak(false);
+    await eventually(() => expect(sneaking()).toBeUndefined());
+    await conn.dispose();
+    await seer.conn.dispose();
+  });
+
   test("a turn faces you another way without a step, and the room sees it", async () => {
     const a = await signUp("turn");
     const b = await signUp("seer");

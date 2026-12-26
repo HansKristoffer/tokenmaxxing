@@ -10,3 +10,6 @@ export const wallEase = { k: 0.25 };
 export function easeWalls(dt: number): void {
   wallEase.k = 1 - Math.exp(-dt * 14);
 }
+
+/** How high a room's walls stand. */
+export const WALL_H = 2.6;

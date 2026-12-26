@@ -191,7 +191,9 @@ export async function walkTile(page, x, y, ms = 20_000) {
     .waitForFunction(
       ([x, y]) => {
         const me = window.__tm.self();
-        return me && me.x === x && me.y === y && !me.from;
+        // The last step is over once its time is up; `from` stays as it was until the next one.
+        const isWalking = me?.from && performance.now() < me.from.at + me.from.ms;
+        return me && me.x === x && me.y === y && !isWalking;
       },
       [x, y],
       { timeout: ms },

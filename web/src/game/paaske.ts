@@ -42,6 +42,7 @@ import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
+import { act } from "./prompt.ts";
 import { perMinute, skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
@@ -193,8 +194,7 @@ function paaskeInteract(x: number, y: number): boolean {
     text =
       "Påskefrokost: herring with onion and dill, eggs, rye bread and butter, lamb, and a little snaps. Skål!";
   if (!text) return false;
-  hud.set({ dialog: text });
-  return true;
+  return act("Take a look", () => hud.set({ dialog: text }));
 }
 
 /** A sprite standing on its base row with a shadow under it, lifted `lift` pixels for a hop. */

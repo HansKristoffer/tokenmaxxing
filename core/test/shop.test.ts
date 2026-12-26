@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { CAR_MODELS, carItem } from "../src/cars.ts";
 import { ALL_CASE_PIECES } from "../src/cases.ts";
 import { CROWN } from "../src/fastelavn.ts";
 import { GUN_IDS } from "../src/fps/guns.ts";
@@ -67,6 +68,10 @@ test("the catalog: ids and names are unique, and a wearable is `<slot>.<index>`,
     if (i.slot === "furniture" || i.slot === "dance") continue;
     if (i.slot === "paint") {
       expect(i.id).toBe(skinItem(i.index));
+      continue;
+    }
+    if (i.slot === "car") {
+      expect(i.id).toBe(carItem(CAR_MODELS[i.index]!.id));
       continue;
     }
     if (i.slot === "gun") {

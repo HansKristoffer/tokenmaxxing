@@ -208,14 +208,14 @@ async function awake(w: Awaited<ReturnType<typeof worldOf>>, client: object, che
 test("waking takes every company as the town has it now, not as it was left", async () => {
   const w = await worldOf(1);
   w.vars.state.companies = { 1: co(1, { todayTokens: 9, topTokens30d: 9e12 }), 2: co(2) };
-  const seed = { companies: [co(1), co(3)], players: [], offices: {}, drops: [] };
+  const seed = { companies: [co(1), co(3)], players: [], offices: {}, drops: [], cars: [] };
   await awake(w, wakingTown(seed), () => expect(w.vars.state.companies).toEqual({ 1: co(1), 3: co(3) }));
 });
 
 test("a roulette refund the town fails to make is asked for again", async () => {
   const w = await worldOf(1);
   const asked: unknown[][] = [];
-  const seed = { companies: [co(1)], players: [], offices: {}, drops: [] };
+  const seed = { companies: [co(1)], players: [], offices: {}, drops: [], cars: [] };
   const town = {
     seed: async () => seed,
     pokerRelease: async () => 0,

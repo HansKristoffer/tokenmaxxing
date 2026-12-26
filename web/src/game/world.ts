@@ -22,6 +22,7 @@ import {
   type PlayerView,
   type RoomId,
   RUN_STEP_MS,
+  SNEAK_STEP_MS,
   type Snapshot,
   setDrops,
   WALK_STEP_MS,
@@ -50,6 +51,8 @@ export interface Avatar {
   warp: { at: number; out: boolean } | null;
   /** When their current hop started. */
   jump: number | null;
+  /** Mine only, walking freely in the follow view (`stroll.ts`): where the figure is between the tiles. */
+  free?: { x: number; y: number; a: number; speed: number };
 }
 
 const BUBBLE_MS = 6000;
@@ -231,7 +234,12 @@ export function applyMoves(m: Moves): void {
     const a = world.avatars.get(pos[0]);
     if (!a) continue;
     if (pos[0] === world.selfId) reconcileSelf(a, pos);
-    else {
+    // In a car they are where it is, at once: nobody walks after it step by step.
+    else if (pos[4] === "drive" || a.state === "drive") {
+      const [, x, y, facing, state] = pos;
+      a.queue.length = 0;
+      Object.assign(a, { x, y, facing, state, from: null });
+    } else {
       a.queue.push(pos);
       // Past six queued steps the oldest go, so a remote player catches up instead of falling further behind.
       if (a.queue.length > 6) a.queue.splice(0, a.queue.length - 6);
@@ -289,6 +297,7 @@ export const stepping = (a: Avatar, now: number): boolean => a.from !== null && 
 
 /** Where to draw an avatar right now, in tiles. */
 export function drawPos(a: Avatar, now: number): { x: number; y: number } {
+  if (a.free) return a.free;
   if (!a.from || now >= a.from.at + a.from.ms) return { x: a.x, y: a.y };
   const t = (now - a.from.at) / a.from.ms;
   return { x: lerp(a.from.x, a.x, t), y: lerp(a.from.y, a.y, t) };
@@ -312,9 +321,12 @@ export function advanceRemotes(now: number): void {
     const [, x, y, facing, state] = next;
     a.facing = facing;
     a.state = state;
-    if (Math.abs(x - a.x) + Math.abs(y - a.y) === 1) {
-      const ms = (a.queue.length > 1 ? RUN_STEP_MS : WALK_STEP_MS) * stepPace(a.info.polseUntil, serverNow());
-      beginStep(a, x, y, ms);
+    // A tile away, straight or diagonally: one step, walked.
+    if (Math.max(Math.abs(x - a.x), Math.abs(y - a.y)) === 1) {
+      let ms = a.queue.length > 1 ? RUN_STEP_MS : WALK_STEP_MS;
+      if (a.info.sneaking) ms = SNEAK_STEP_MS;
+      const length = x !== a.x && y !== a.y ? Math.SQRT2 : 1;
+      beginStep(a, x, y, ms * length * stepPace(a.info.polseUntil, serverNow()));
     } else {
       Object.assign(a, { x, y, from: null });
     }

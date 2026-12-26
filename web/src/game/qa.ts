@@ -12,6 +12,7 @@ import { camera, viewHooks } from "./camera.ts";
 import { festiveNow } from "./festive.ts";
 import { walkTo } from "./input.ts";
 import { holdStill, perf } from "./stage.ts";
+import { wayNow } from "./things.ts";
 import { self, world } from "./world.ts";
 
 /**
@@ -34,6 +35,7 @@ export function exposeForQa(): void {
     route,
     dances: DANCES,
     conn: () => conn,
+    wayNow,
     fps: { enter, leave, watch, live, controls, store: fps, state: fpsState },
   };
   // Live (Object.assign would copy the value): the festive theme now, `{ id, intensity, days }` or null.
