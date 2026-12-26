@@ -14,6 +14,7 @@ import {
   mayDrive,
   REACH,
   REPORT_MS,
+  STANDS,
   STEP_OUT_SPEED,
 } from "@tokenmaxxing/core/cars.ts";
 import { type CarBody, type CarEvents, clearSpot, kmhOf, stepCar } from "@tokenmaxxing/core/drive.ts";
@@ -140,7 +141,7 @@ export function blocksCar(x: number, y: number): boolean {
   if (world.room !== "town") return false;
   const me = self();
   for (const c of live.cars.values()) {
-    if (Math.abs(c.speed) >= 1) continue;
+    if (Math.abs(c.speed) >= STANDS) continue;
     const box = boxOf(c);
     if (!covers(box, x, y)) continue;
     const from = (tx: number, ty: number) => Math.hypot(tx + 0.5 - c.x, ty + 0.5 - c.y);
@@ -154,7 +155,7 @@ export function blocksCar(x: number, y: number): boolean {
 export function clearOfCars(x: number, y: number, body: number): [number, number] {
   let at: [number, number] = [x + 0.5, y + 0.5];
   if (world.room === "town")
-    for (const c of live.cars.values()) if (Math.abs(c.speed) < 1) at = outOf(boxOf(c), ...at, body);
+    for (const c of live.cars.values()) if (Math.abs(c.speed) < STANDS) at = outOf(boxOf(c), ...at, body);
   return [at[0] - 0.5, at[1] - 0.5];
 }
 
@@ -331,7 +332,8 @@ function sendReport(now: number): void {
     .finally(() => inFlight--);
 }
 
-const others = (): Near[] => [...live.cars.values()].filter((c) => !c.mine).map(boxOf);
+/** The cars mine drives into. By the seat: `mine` is of the last frame, and just in, one was shoved aside by oneself. */
+const others = (): Near[] => [...live.cars.values()].filter((c) => c.car.id !== seat?.id).map(boxOf);
 
 /** R: onto the nearest clear spot, when stuck. */
 export function unstick(): void {

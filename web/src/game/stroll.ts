@@ -114,12 +114,17 @@ export function advance(
   const far = Math.hypot(s.vx, s.vy) * (dtMs / 1000);
   const hops = Math.max(1, Math.ceil(far / 0.1));
   for (let i = 0; i < hops; i++) {
+    const was: Point = [s.x, s.y];
     s.x += (s.vx * dtMs) / 1000 / hops;
     s.y += (s.vy * dtMs) / 1000 / hops;
     [s.x, s.y] = clear(s.x, s.y, BODY);
     pushOut(s, shut, under);
+    // Too narrow between the two: the wall has pushed them back in. They don't get through.
+    if (!isAt(clear(s.x, s.y, BODY), [s.x, s.y]) && isAt(clear(...was, BODY), was)) [s.x, s.y] = was;
   }
 }
+
+const isAt = (a: Point, b: Point): boolean => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
 
 const wayOf = (dx: number, dy: number): Way =>
   (Object.keys(WAYS) as Way[]).find((w) => WAYS[w][0] === dx && WAYS[w][1] === dy)!;

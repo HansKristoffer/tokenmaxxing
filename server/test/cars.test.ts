@@ -18,11 +18,13 @@ import {
   alight,
   beat,
   board,
+  carOn,
   newFleet,
   reachOf,
   report,
   riders,
   shown,
+  stepOff,
   type TownCar,
   takeNews,
   takeOut,
@@ -261,6 +263,41 @@ describe("cars left standing", () => {
     expect(riders(own)).toEqual([3]);
     alight(fleet, 1, HOME_AFTER_MS);
     expect(beat(fleet, HOME_AFTER_MS + 1)).toEqual([]);
+  });
+});
+
+describe("the town's own people and a car that stands", () => {
+  const at = { x: 10.5, y: 10.5, a: 0 };
+  const parked = () => {
+    const fleet = newFleet();
+    return { fleet, car: takeOut(fleet, 1, "gpti", 0, at, 0).car };
+  };
+
+  test("it is on the tiles under it, and on none while it drives", () => {
+    const { fleet, car } = parked();
+    expect(carOn(fleet, 10, 10, 0)).toBe(car);
+    expect(carOn(fleet, 11, 10, 0)).toBe(car);
+    expect(carOn(fleet, 10, 12, 0)).toBeUndefined();
+    car.speed = 5;
+    expect(carOn(fleet, 10, 10, 0)).toBeUndefined();
+    // Its driver gone quiet, it stands.
+    expect(carOn(fleet, 10, 10, 60_000)).toBe(car);
+  });
+
+  test("whoever it stopped on walks out from under it, past what is in the way", () => {
+    const { fleet } = parked();
+    for (const isOpen of [() => true, (_x: number, y: number) => y >= 10]) {
+      let spot: [number, number] = [11, 10];
+      let steps = 0;
+      for (let dir = stepOff(fleet, spot, 0, isOpen); dir; dir = stepOff(fleet, spot, 0, isOpen)) {
+        spot = [spot[0] + DIRS[dir][0], spot[1] + DIRS[dir][1]];
+        expect(isOpen(...spot)).toBe(true);
+        expect(++steps).toBeLessThan(4);
+      }
+      expect(steps).toBeGreaterThan(0);
+      expect(carOn(fleet, ...spot, 0)).toBeUndefined();
+    }
+    expect(stepOff(fleet, [10, 10], 0, () => false)).toBeUndefined();
   });
 });
 

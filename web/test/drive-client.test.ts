@@ -5,6 +5,7 @@ import { EXTRAPOLATE_MS, followSample, push, type Sample, sampleAt } from "../sr
 import { actionOf, Held, inputOf, keyWheel, passes } from "../src/drive/keys.ts";
 import { asideOf, type Box, covers, fadeSlip, outOf, reachTo, slipOf, sway } from "../src/drive/motion.ts";
 import { footOffer, nearestCar, seatOffer } from "../src/drive/prompts.ts";
+import { advance, BODY, newStroll } from "../src/game/stroll.ts";
 
 const at = (t: number, x: number, more: Partial<Sample> = {}): Sample => ({
   t,
@@ -123,6 +124,20 @@ describe("people and cars", () => {
     // Backing up, what is behind it moves.
     expect(asideOf(8, 10.2, [{ ...moving, speed: -5 }])[1]).toBeGreaterThan(0);
   });
+
+  test("where one has stopped on somebody they stand beside it, between two of them as well", () => {
+    const parked = { ...near(car()), a: 0.5 };
+    const next = { ...parked, x: 10.8, y: 8.6 };
+    for (let i = 0; i < 200; i++) {
+      const [x, y] = [8.6 + (i % 20) * 0.14, 9 + Math.floor(i / 20) * 0.2];
+      const [dx, dy] = asideOf(x, y, [parked]);
+      expect(reachTo(parked, x + dx, y + dy)).toBeGreaterThanOrEqual(BODY - 1e-9);
+      expect(Math.hypot(dx, dy)).toBeLessThan(1);
+    }
+    const [dx, dy] = asideOf(10, 10.1, [next, parked]);
+    for (const c of [parked, next])
+      expect(reachTo(c, 10 + dx, 10.1 + dy)).toBeGreaterThanOrEqual(BODY - 1e-9);
+  });
 });
 
 const names = { person: (id: number) => (id === 2 ? "Ada" : undefined), company: () => "Acme" };
@@ -201,4 +216,28 @@ test("somebody on foot is kept out of a car's body, however it stands", () => {
     // Whoever is clear of it already is left alone.
     if (reachTo(box, x, y) >= 0.25) expect(out).toEqual([x, y]);
   }
+});
+
+test("nobody squeezes through between a wall and a car at a slant, nor is stuck there", () => {
+  const box: Box = { x: 3, y: -0.2, a: 0.5, length: 2.2, width: 1.1 };
+  const isWall = (_x: number, y: number) => y >= 1;
+  const clear = (x: number, y: number, body: number): [number, number] => {
+    const [ox, oy] = outOf(box, x + 0.5, y + 0.5, body);
+    return [ox - 0.5, oy - 0.5];
+  };
+  const s = newStroll(0, 0, 0);
+  const go = (want: [number, number]) => {
+    for (let i = 0; i < 180; i++) {
+      advance(s, want, 1000 / 60, isWall, [0, 0], clear);
+      expect(reachTo(box, s.x + 0.5, s.y + 0.5)).toBeGreaterThan(BODY - 0.02);
+      expect(s.y).toBeLessThanOrEqual(0.5 - BODY + 1e-6);
+    }
+  };
+  go([4, 0]);
+  // The car's nearest corner to the wall is further on than they get.
+  const corner = box.x + (box.length / 2) * Math.cos(box.a) - (box.width / 2) * Math.sin(box.a);
+  expect(s.x + 0.5).toBeLessThan(corner - BODY);
+  const there = s.x;
+  go([-4, 0]);
+  expect(s.x).toBeLessThan(there - 2);
 });

@@ -10,6 +10,8 @@ import {
   carModel,
   HOME_AFTER_MS,
   mayDrive,
+  STANDS,
+  TILE_SPILL,
   TOWN_CAR,
   writeCars,
 } from "@tokenmaxxing/core/cars.ts";
@@ -21,6 +23,7 @@ import {
   type Obstacle,
 } from "@tokenmaxxing/core/drive.ts";
 import { CAR_PARKS } from "@tokenmaxxing/core/old-town.ts";
+import { DIRS, type Facing } from "@tokenmaxxing/core/world.ts";
 
 /** A car as the world keeps it. */
 export interface TownCar extends Car {
@@ -291,6 +294,30 @@ export function report(car: TownCar, raw: unknown, ground: DriveGround, now: num
 /** How fast it goes now: a driver who has gone quiet is standing. */
 export const speedNow = (car: TownCar, now: number): number =>
   now - car.reportedAt > SILENT_MS ? 0 : Math.abs(car.speed);
+
+/** The car standing on tile (x, y), if one is, as the players' own games have it (`blocksCar`). */
+export function carOn(fleet: Fleet, x: number, y: number, now: number): TownCar | undefined {
+  for (const car of fleet.cars.values())
+    if (speedNow(car, now) < STANDS && reachOf(car, x + 0.5, y + 0.5) < TILE_SPILL) return car;
+}
+
+/**
+ * The way off tile (x, y) for one of the town's own whom a car has stopped on: the step that leads furthest from its
+ * middle. Undefined with no car there, or no way.
+ */
+export function stepOff(
+  fleet: Fleet,
+  [x, y]: readonly [number, number],
+  now: number,
+  isOpen: (x: number, y: number) => boolean,
+): Facing | undefined {
+  const car = carOn(fleet, x, y, now);
+  if (!car) return;
+  const far = (dir: Facing) => Math.hypot(x + DIRS[dir][0] + 0.5 - car.x, y + DIRS[dir][1] + 0.5 - car.y);
+  return (Object.keys(DIRS) as Facing[])
+    .filter((dir) => isOpen(x + DIRS[dir][0], y + DIRS[dir][1]))
+    .sort((a, b) => far(b) - far(a))[0];
+}
 
 /** Where a company's car can stand: by its door, leaving the way in clear, else in a car park. */
 function parkingFor(fleet: Fleet, model: string, at: Parking, except?: number): Pose | null {

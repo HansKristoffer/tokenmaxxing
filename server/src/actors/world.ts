@@ -249,6 +249,7 @@ import {
   board,
   type CompanyCar,
   carOf,
+  carOn,
   newFleet,
   obstacles,
   ownCar,
@@ -262,6 +263,7 @@ import {
   shift,
   shown,
   speedNow,
+  stepOff,
   type TownCar,
   takeNews,
   takeOut,
@@ -2875,11 +2877,26 @@ function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
   const inTown = onlineIn(v, "town");
   const drank: WorldPlayer[] = [];
   const live = liveKeynote(v.keynotes, now);
+  /** Somewhere for a bot to step. */
+  const isFree = (p: WorldPlayer, x: number, y: number) => {
+    const { walk, portal } = map.kind(x, y);
+    return !!walk && !portal && !onProp(s, v, x, y, now) && !isInCarsWay(v, p, x, y, now);
+  };
   for (const b of BOTS) {
     const p = s.players[b.id];
     const run = runOf(v, b.id, b.every, now);
     if (p && GOERS.includes(b) && partyStep(v, p, run, live !== null)) continue;
-    if (b.still || p?.room !== "town" || now < run.restUntil) continue;
+    if (b.still || p?.room !== "town") continue;
+    // A car stopped on it: out of there before anything else.
+    const off = p.state === "sit" ? undefined : stepOff(v.fleet, [p.x, p.y], now, (x, y) => isFree(p, x, y));
+    if (off) {
+      const [dx, dy] = DIRS[off];
+      Object.assign(p, { x: p.x + dx, y: p.y + dy, facing: off });
+      Object.assign(run, { path: [], coffee: null });
+      v.dirty.add(p.id);
+      continue;
+    }
+    if (now < run.restUntil) continue;
     // An outage picnic: off to its seat on a blanket, and it sits there until it's over (`refreshOutage`).
     // A keynote on the Tavern's screen comes first for those going to it: they're on their way to the door.
     const seat =
@@ -2935,8 +2952,12 @@ function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
     if (!dir) continue;
     const target = stepTarget(map, p.x, p.y, dir);
     p.facing = dir;
-    // The town changed under it, or a game table went up: give up on this walk.
-    if (target.kind === "move" && !onProp(s, v, target.x, target.y, now))
+    // The town changed under it, a game table went up or a car stands there: give up on this walk.
+    if (
+      target.kind === "move" &&
+      !onProp(s, v, target.x, target.y, now) &&
+      !isInCarsWay(v, p, target.x, target.y, now)
+    )
       Object.assign(p, { x: target.x, y: target.y });
     else Object.assign(run, { path: [], coffee: null });
     if (!leader && run.path.length === 0 && !run.coffee) run.restUntil = now + between(BOT_PAUSE_MS);
@@ -2944,6 +2965,15 @@ function walkBots(s: WorldState, v: Vars, now: number): WorldPlayer[] {
   }
   return drank;
 }
+
+/** A car stands on (x, y), and `p` isn't on their way out from under it. */
+const isInCarsWay = (
+  v: Pick<Vars, "fleet">,
+  p: Pick<WorldPlayer, "x" | "y">,
+  x: number,
+  y: number,
+  now: number,
+): boolean => carOn(v.fleet, x, y, now) !== undefined && !carOn(v.fleet, p.x, p.y, now);
 
 /** Where a bot strolls to: the old town, the square and the lanes, and never a roadway to stand about on. */
 function stroll(map: GameMap, x: number, y: number): Facing[] {
@@ -3181,7 +3211,11 @@ function copBeat(c: Ctx, now: number): void {
   if (dir) {
     const to = stepTarget(map, cop.x, cop.y, dir);
     cop.facing = dir;
-    if (to.kind === "move" && !onProp(c.vars.state, c.vars, to.x, to.y, now))
+    if (
+      to.kind === "move" &&
+      !onProp(c.vars.state, c.vars, to.x, to.y, now) &&
+      !isInCarsWay(c.vars, cop, to.x, to.y, now)
+    )
       Object.assign(cop, { x: to.x, y: to.y });
     c.vars.dirty.add(cop.id);
     return;
@@ -3350,6 +3384,7 @@ function getOut(v: Vars, p: WorldPlayer): void {
 /** `ids`, out of `car`, stood beside it: by the left door, the right, behind, in front, else the nearest open tile. */
 function putOut(v: Vars, ids: readonly number[], car: TownCar): void {
   const map = mapOf("town");
+  const now = Date.now();
   const { length, width } = carModel(car.model)!;
   const [side, end] = [width / 2 + 0.6, length / 2 + 0.6];
   const around = [
@@ -3366,7 +3401,7 @@ function putOut(v: Vars, ids: readonly number[], car: TownCar): void {
       const x = Math.floor(car.x + Math.cos(car.a + turn) * far);
       const y = Math.floor(car.y + Math.sin(car.a + turn) * far);
       const kind = map.kind(x, y);
-      if (!kind.walk || kind.portal || onProp(v.state, v, x, y)) continue;
+      if (!kind.walk || kind.portal || onProp(v.state, v, x, y) || carOn(v.fleet, x, y, now)) continue;
       to = { x, y };
       break;
     }
@@ -3376,15 +3411,22 @@ function putOut(v: Vars, ids: readonly number[], car: TownCar): void {
   }
 }
 
-/** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall. */
+/** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall, or a car. */
 function nearestOpen(v: Vars, [x, y]: [number, number]): { x: number; y: number } | null {
   const map = mapOf("town");
+  const now = Date.now();
   for (let r = 0; r < 12; r++)
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const kind = map.kind(x + dx, y + dy);
-        if (kind.walk && !kind.portal && !onProp(v.state, v, x + dx, y + dy)) return { x: x + dx, y: y + dy };
+        if (
+          kind.walk &&
+          !kind.portal &&
+          !onProp(v.state, v, x + dx, y + dy) &&
+          !carOn(v.fleet, x + dx, y + dy, now)
+        )
+          return { x: x + dx, y: y + dy };
       }
   return null;
 }

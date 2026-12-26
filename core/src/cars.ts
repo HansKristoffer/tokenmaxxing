@@ -156,6 +156,10 @@ export const BAYS: readonly { x: number; y: number; a: number }[] = [
   { x: 56, y: 3.6, a: 0 },
   { x: 66, y: 6.4, a: Math.PI },
 ];
+/** Slower than this, tiles a second, a car is no threat to whoever is in its way: they are in it, and go round. */
+export const STANDS = 1;
+/** A tile counts as a standing car's when its middle is this near the body. */
+export const TILE_SPILL = 0.25;
 /** How far from you a car you take out may be put, tiles. */
 export const TAKE_REACH = 12;
 /** As near the garage's door as buys a car or takes one out on the forecourt, tiles. */

@@ -14,6 +14,7 @@ import { offsetOf } from "../fps/eyes3d.ts";
 import { addPatch } from "../kit/patches.ts";
 import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
+import { sceneEpoch } from "../perf/bake.ts";
 import { view as screen } from "../perf/freeze.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 import { ROOFED } from "../town/snow3d.ts";
@@ -37,21 +38,18 @@ interface Rider {
   id: number;
   look: unknown;
   avatar: Avatar;
-  /** Their batches are made, and know there is a roof over them. */
-  isDry: boolean;
+  /** The scene graph's epoch as of which all they are drawn with knows there is a roof over them. */
+  dryAt: number;
 }
 
-/** Tells what somebody in a car is drawn with that it is not snowed on; false until it has been put together. */
-function shelter(root: THREE.Object3D): boolean {
-  let isMade = false;
+/** Tells what somebody in a car is drawn with that it is not snowed on: their batches, made anew as they come to rest. */
+function shelter(root: THREE.Object3D): void {
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || !mesh.name.startsWith("baked")) return;
-    isMade = true;
+    if (!mesh.isMesh || !mesh.name.startsWith("baked") || mesh.geometry.hasAttribute(ROOFED)) return;
     const n = mesh.geometry.getAttribute("position").count;
     mesh.geometry.setAttribute(ROOFED, new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
   });
-  return isMade;
 }
 
 interface Rig {
@@ -251,7 +249,7 @@ export class Cars3D {
       if (!info) continue;
       const avatar = new Avatar(lookFrom2D(info.look, { level: info.level }));
       // No blob of shadow of their own on the seat: the car's covers them.
-      delete avatar.root.userData.actor;
+      avatar.root.userData.noBlob = true;
       const { at, size } = rig.car.seats[i]!;
       avatar.pose = "sit";
       avatar.root.position.copy(at);
@@ -259,7 +257,7 @@ export class Cars3D {
       avatar.root.scale.setScalar(size);
       // In the body, so they lean and dive with it.
       rig.car.body.add(avatar.root);
-      rig.riders[i] = { id: info.id, look: info.look, avatar, isDry: false };
+      rig.riders[i] = { id: info.id, look: info.look, avatar, dryAt: -1 };
     }
   }
 
@@ -384,7 +382,11 @@ export class Cars3D {
       }
       rig.tag.style.display = "";
       this.seat(rig, s);
-      for (const r of rig.riders) if (r && !r.isDry) r.isDry = shelter(r.avatar.root);
+      for (const r of rig.riders)
+        if (r && r.dryAt !== sceneEpoch()) {
+          r.dryAt = sceneEpoch();
+          shelter(r.avatar.root);
+        }
       // A car far off that isn't going anywhere holds the pose it has.
       if (!far || moved) {
         rig.car.pose(s);

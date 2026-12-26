@@ -555,7 +555,7 @@ export class Pipeline {
   private readonly splits = new WeakMap<THREE.Scene, SplitShadow>();
   private readonly blobSets = new WeakMap<THREE.Scene, BlobSet>();
 
-  /** Under every person and pet in view, a soft disc: the whole job is one instanced draw. */
+  /** Under every person and pet in view, a soft disc (but for `noBlob`): the whole job is one instanced draw. */
   private blobs(scene: THREE.Scene, on: boolean): void {
     let b = this.blobSets.get(scene);
     if (!on) {
@@ -574,7 +574,7 @@ export class Pipeline {
     const m = b.mesh;
     for (const a of b.actors) {
       if (n >= BLOBS) break;
-      if (!a.visible) continue;
+      if (!a.visible || a.userData.noBlob) continue;
       const e = a.matrixWorld.elements;
       this.ball.center.set(e[12]!, e[13]!, e[14]!);
       this.ball.radius = BLOB_RADIUS * 2;

@@ -1,6 +1,6 @@
 /**
- * Whoever stands in a moving car's way hops aside: drawn only, their tile stays. Both renderers ask here once a frame
- * for each person.
+ * Whoever stands in a moving car's way hops aside, and whoever one has stopped on stands beside it: drawn only, their
+ * tile stays. Both renderers ask here once a frame for each person.
  */
 import { JUMP_MS } from "@tokenmaxxing/core/world.ts";
 import { approach, hopHeight } from "../render3d/people/motion.ts";

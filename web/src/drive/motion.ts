@@ -1,9 +1,10 @@
 /**
  * The pure sums of the picture of a car: what its body does as it speeds up and turns, a correction eased away, the
- * tiles a parked car covers, and somebody hopping out of the way of a moving one. No state of the game, so it is tested.
+ * tiles a parked car covers, and somebody out of the way of one, moving or parked. No state of the game, so it is tested.
  */
-import type { CarReport } from "@tokenmaxxing/core/cars.ts";
+import { type CarReport, STANDS, TILE_SPILL } from "@tokenmaxxing/core/cars.ts";
 import { clamp } from "hanzio";
+import { BODY } from "../game/stroll.ts";
 import { angleDelta, approach } from "../render3d/people/motion.ts";
 
 /** How far the body leans and dives at most, radians, per tile a second every second, and how fast it follows. */
@@ -118,25 +119,28 @@ export function outOf(car: Box, x: number, y: number, body: number): [number, nu
   return [x + (dx * cos - dy * sin) * push, y + (dx * sin + dy * cos) * push];
 }
 
-/** A tile counts as the car's when its middle is this near the body. */
-const TILE_SPILL = 0.25;
 export const covers = (car: Box, tx: number, ty: number): boolean =>
   reachTo(car, tx + 0.5, ty + 0.5) < TILE_SPILL;
 
-/** Slower than this a car is no threat to anybody, tiles a second. */
-const THREAT = 1;
 /** How far ahead of its nose it is moved from, in seconds of its going, and the room left beside it. */
 const AHEAD_S = 0.35;
 const BESIDE = 0.55;
 const MOST_ASIDE = 1.2;
 
-/** Where somebody standing at (x, y) goes to be out of the way of `cars`: how far from where they stand. */
+/**
+ * Where somebody standing at (x, y) goes to be out of the way of `cars`, how far from where they stand: well to the side
+ * of one that is coming, and just out of the body of one that has stopped on them.
+ */
 export function asideOf(x: number, y: number, cars: Iterable<Box & { speed: number }>): [number, number] {
   let dx = 0;
   let dy = 0;
   for (const car of cars) {
     const speed = Math.abs(car.speed);
-    if (speed < THREAT) continue;
+    if (speed < STANDS) {
+      const [ox, oy] = outOf(car, x + dx, y + dy, BODY);
+      [dx, dy] = [ox - x, oy - y];
+      continue;
+    }
     const { along, across } = inCar(car, x, y);
     const ahead = along * Math.sign(car.speed);
     const clear = car.width / 2 + BESIDE;
