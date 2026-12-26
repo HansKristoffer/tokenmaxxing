@@ -11,6 +11,9 @@ import { lookOn } from "../engine/shade.ts";
 import { canvasTexture, glass, glow, painted } from "../kit/kit.ts";
 import { addPatch } from "../kit/patches.ts";
 
+/** How far the sun is out, 0 to 1 (`Fx` sets it): behind cloud it lights the town, but nothing mirrors it. */
+export const SUN_OUT = { value: 1 };
+
 /** What is mirrored: the road below, a bright line over the horizon and the sky above, and the sun's own glint. */
 const MIRROR = /* glsl */ `
   {
@@ -26,7 +29,7 @@ const MIRROR = /* glsl */ `
 #endif
     float along = 0.014 + 0.62 * pow(1.0 - clamp(dot(normal, mirrorView), 0.0, 1.0), 3.2);
 #if NUM_DIR_LIGHTS > 0
-    float glint = pow(max(0.0, dot(mirrored, directionalLights[0].direction)), 70.0) * min(1.0, directionalLights[0].color.g);
+    float glint = pow(max(0.0, dot(mirrored, directionalLights[0].direction)), SHARP) * min(1.0, directionalLights[0].color.g) * uSunOut;
 #else
     float glint = 0.0;
 #endif
@@ -50,15 +53,19 @@ const PANE = /* glsl */ `
     outgoingLight += around * (along + 0.05) + band * 0.22 * around + glint * 0.8;
     diffuseColor.a = clamp(diffuseColor.a + along * 0.6 + band * 0.1 + glint, 0.0, 1.0);`;
 
-function mirroring(mat: THREE.Material, name: string, add: string): void {
+/** How small the sun's glint is: wide on the round of the paint, and a spot on a pane, or all of a flat one goes white. */
+const GLINT = { paint: "70.0", pane: "420.0" };
+
+function mirroring(mat: THREE.Material, name: string, add: string, sharp: string): void {
   addPatch(mat, name, (sh) => {
     if (!lookOn()) return;
+    sh.uniforms.uSunOut = SUN_OUT;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float shine;\nvarying float vShine;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vShine = shine;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vShine;")
-      .replace("#include <opaque_fragment>", MIRROR.replace("ADD", add));
+      .replace("#include <common>", "#include <common>\nvarying float vShine;\nuniform float uSunOut;")
+      .replace("#include <opaque_fragment>", MIRROR.replace("SHARP", sharp).replace("ADD", add));
   });
 }
 
@@ -66,7 +73,7 @@ function mirroring(mat: THREE.Material, name: string, add: string): void {
 export function bodyMaterial(sheet: THREE.Texture): THREE.MeshToonMaterial {
   const m = painted(sheet);
   m.vertexColors = true;
-  mirroring(m, "car-paint", PAINT);
+  mirroring(m, "car-paint", PAINT, GLINT.paint);
   return m;
 }
 
@@ -81,7 +88,7 @@ let pane: THREE.MeshToonMaterial | null = null;
 export function glassMaterial(): THREE.MeshToonMaterial {
   if (!pane) {
     pane = shared(glass("#2c3e4d", CLEAR));
-    mirroring(pane, "car-glass", PANE);
+    mirroring(pane, "car-glass", PANE, GLINT.pane);
   }
   return pane;
 }

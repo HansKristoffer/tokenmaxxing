@@ -34,7 +34,7 @@ import {
   WALK_STEP_MS,
   type Way,
 } from "@tokenmaxxing/core/world.ts";
-import { blocksCar } from "../drive/session.ts";
+import { blocksCar, clearOfCars } from "../drive/session.ts";
 import { live } from "../fps/live.ts";
 import { conn, refreshWallet } from "../net.ts";
 import { storage } from "../storage.ts";
@@ -658,7 +658,7 @@ function strollFrame(me: Avatar, now: number, yaw: number, x: number, y: number)
     standUp();
     if (me.info.dance) showMyDance(0);
   } else if (s.points.length > 0) want = headFor(s, pace);
-  advance(s, want, dt, shut, [me.x, me.y]);
+  advance(s, want, dt, shut, [me.x, me.y], clearOfCars);
   const speed = Math.hypot(s.vx, s.vy);
   const moving = want[0] !== 0 || want[1] !== 0;
   // A clicked walk that gets nowhere (something in the way since it was chosen) is given up.

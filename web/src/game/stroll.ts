@@ -34,6 +34,8 @@ const THERE = 0.06;
 
 export type Point = [x: number, y: number];
 export type Shut = (x: number, y: number) => boolean;
+/** Where one ends up who would stand at (x, y): out of what lies anyhow on the tiles, a car at a slant. */
+export type Clear = (x: number, y: number, body: number) => Point;
 
 export interface Stroll {
   x: number;
@@ -85,9 +87,16 @@ function pushOut(s: Stroll, shut: Shut, under: Point): void {
 
 /**
  * A frame of walking: the pace eases to `want` (tiles a second), and the figure slides along whatever `shut` says is
- * closed. `under` is the tile the server has me on.
+ * closed. `under` is the tile the server has me on, and `clear` what keeps them out of things that keep to no tile.
  */
-export function advance(s: Stroll, want: Point, dtMs: number, shut: Shut, under: Point): void {
+export function advance(
+  s: Stroll,
+  want: Point,
+  dtMs: number,
+  shut: Shut,
+  under: Point,
+  clear: Clear = (x, y) => [x, y],
+): void {
   if (s.pull) {
     const k = 1 - Math.exp(-dtMs / PULL_MS);
     s.x += (s.pull[0] - s.x) * k;
@@ -107,6 +116,7 @@ export function advance(s: Stroll, want: Point, dtMs: number, shut: Shut, under:
   for (let i = 0; i < hops; i++) {
     s.x += (s.vx * dtMs) / 1000 / hops;
     s.y += (s.vy * dtMs) / 1000 / hops;
+    [s.x, s.y] = clear(s.x, s.y, BODY);
     pushOut(s, shut, under);
   }
 }

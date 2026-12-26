@@ -29,7 +29,7 @@ export const TRIM = "#33323c";
 export const CHROME = "#dfe5e8";
 export const STEEL = "#a9b2ba";
 const RUBBER = "#24232c";
-const INSIDE = "#2a2831";
+export const INSIDE = "#2a2831";
 
 /** What each metal mirrors (`car3d-paint.ts`). */
 const METAL: Record<string, number> = { [CHROME]: 3, [STEEL]: 2.6 };
@@ -60,6 +60,8 @@ interface TriOptions extends Finish {
   /** On a bumper: things can be laid on it (`on: "bumper"`). */
   bumper?: View;
   weight?: number;
+  /** Known to be in the cabin: its floor and its lining. */
+  roofed?: boolean;
   over?: { facet: Facet; at: readonly P3[] };
 }
 
@@ -93,6 +95,9 @@ interface Patch {
   facet: Facet;
 }
 
+/** This far in from the cabin's roof and its sides, metres, is indoors: the skin itself is not, its rounded edges included. */
+const IN_ROOF = 0.12;
+const IN_SIDE = 0.03;
 /** The arch's outline, in steps: in full, and lean. */
 const ARCH_STEPS = [10, 6] as const;
 /** The deck is cut at these shares of the way out from the middle; inside of the second one it goes under the cabin. */
@@ -168,6 +173,16 @@ export class CarSkin {
     return METAL[color] ?? (color === this.paint ? this.lines.polish : asked);
   }
 
+  /** Whether all of it is well inside the cabin: under the roof, and in from its sides. */
+  private isRoofed(points: readonly P3[]): boolean {
+    const { roof, half, lean } = this.lines.cabin;
+    const belt = Math.min(roof[0]![1], roof.at(-1)![1]);
+    return points.every(([x, y, z]) => {
+      if (x < roof[0]![0] || x > roof.at(-1)![0] || y > along(roof, x) - IN_ROOF) return false;
+      return Math.abs(z) < at(half, x) - Math.max(0, y - belt) * lean - IN_SIDE;
+    });
+  }
+
   /** Where a point is on a view's drawing. The two flanks share one; so do the halves of the rest, on a car in full. */
   private spot(view: View, [x, y, z]: P3): P2 {
     const { L, W, H } = this.lines;
@@ -201,6 +216,7 @@ export class CarSkin {
       color: view && this.lean ? "#ffffff" : color,
       region: o.region ?? view ?? "white",
       shine: view && this.lean ? this.lines.polish : this.gleam(color, o.shine),
+      roofed: o.roofed || o.into === this.glass || this.isRoofed(points),
       patch: this.patch,
       weight: o.weight ?? 1,
       ...(o.over && { on: { facet: o.over.facet, at: pick(o.over.at) } }),
@@ -474,7 +490,7 @@ export class CarSkin {
             side(a[j + 1]!, s),
             floor ? INSIDE : this.paint,
             [0, 1, 0],
-            floor ? {} : { view: "top" },
+            floor ? { roofed: true } : { view: "top" },
           );
         }
     }
@@ -643,13 +659,13 @@ export class CarSkin {
     for (let i = 0; i + 1 < roof.length; i++) {
       if (skin[i] === "glass" || skin[i] === "open") continue;
       const p = (k: number, s: number): P3 => [...under(k), s * (reach[k]! - 0.01)];
-      this.quad(p(i, -1), p(i + 1, -1), p(i + 1, 1), p(i, 1), INSIDE, [0, -1, 0]);
+      this.quad(p(i, -1), p(i + 1, -1), p(i + 1, 1), p(i, 1), INSIDE, [0, -1, 0], { roofed: true });
     }
     // Under an open roof one would look down over the seats and out of the far window: there the walls have none.
     const [points, cut] = skin.includes("open") ? [panel, triangles(panel)] : [corners, faces];
     for (const s of [1, -1] as const) {
       const put = (k: number): P3 => [points[k]![0], points[k]![1], s * (wide(...points[k]!) - 0.045)];
-      for (const [i, j, k] of cut) this.tri(put(i!), put(j!), put(k!), INSIDE, [0, 0, -s]);
+      for (const [i, j, k] of cut) this.tri(put(i!), put(j!), put(k!), INSIDE, [0, 0, -s], { roofed: true });
     }
     this.piece();
   }

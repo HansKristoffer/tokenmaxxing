@@ -163,6 +163,7 @@ function wheel(c: CarSkin, i: 0 | 1, rim: Rim, region: string): Facet[] {
           color: a.color,
           region: drawn ? region : "white",
           uv: [uv(p[0]), uv(p[1]), uv(p[2])],
+          roofed: false,
           shine: a.shine ?? (drawn && !c.lean ? 0.35 : 0),
           patch: 0,
           weight: 1,

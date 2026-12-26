@@ -3,7 +3,7 @@ import { type Car, carModel, STEP_OUT_SPEED } from "@tokenmaxxing/core/cars.ts";
 import { TICK_MS } from "@tokenmaxxing/core/world.ts";
 import { EXTRAPOLATE_MS, followSample, push, type Sample, sampleAt } from "../src/drive/fleet.ts";
 import { actionOf, Held, inputOf, keyWheel, passes } from "../src/drive/keys.ts";
-import { asideOf, covers, fadeSlip, slipOf, sway } from "../src/drive/motion.ts";
+import { asideOf, type Box, covers, fadeSlip, outOf, reachTo, slipOf, sway } from "../src/drive/motion.ts";
 import { footOffer, nearestCar, seatOffer } from "../src/drive/prompts.ts";
 
 const at = (t: number, x: number, more: Partial<Sample> = {}): Sample => ({
@@ -190,4 +190,15 @@ describe("the keys", () => {
     const touch = { gas: -1, steer: 0.5, handbrake: true };
     expect(inputOf(new Held(), null, 0.2, touch)).toEqual({ gas: -1, steer: 0.5, handbrake: true });
   });
+});
+
+test("somebody on foot is kept out of a car's body, however it stands", () => {
+  const box: Box = { x: 10, y: 10, a: 0.6, length: 2.2, width: 1.1 };
+  for (let i = 0; i < 400; i++) {
+    const [x, y] = [8.4 + (i % 20) * 0.16, 8.4 + Math.floor(i / 20) * 0.16];
+    const out = outOf(box, x, y, 0.25);
+    expect(reachTo(box, ...out)).toBeGreaterThanOrEqual(0.25 - 1e-9);
+    // Whoever is clear of it already is left alone.
+    if (reachTo(box, x, y) >= 0.25) expect(out).toEqual([x, y]);
+  }
 });

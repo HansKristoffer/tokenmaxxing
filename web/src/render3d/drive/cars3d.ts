@@ -16,6 +16,7 @@ import { Avatar } from "../people/avatar.ts";
 import { lookFrom2D } from "../people/gear3d.ts";
 import { view as screen } from "../perf/freeze.ts";
 import type { RoomView } from "../rooms/rooms.ts";
+import { ROOFED } from "../town/snow3d.ts";
 import { type Car3d, type Car3dOptions, car3d } from "./car3d.ts";
 
 /**
@@ -36,6 +37,21 @@ interface Rider {
   id: number;
   look: unknown;
   avatar: Avatar;
+  /** Their batches are made, and know there is a roof over them. */
+  isDry: boolean;
+}
+
+/** Tells what somebody in a car is drawn with that it is not snowed on; false until it has been put together. */
+function shelter(root: THREE.Object3D): boolean {
+  let isMade = false;
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.name.startsWith("baked")) return;
+    isMade = true;
+    const n = mesh.geometry.getAttribute("position").count;
+    mesh.geometry.setAttribute(ROOFED, new THREE.BufferAttribute(new Float32Array(n).fill(1), 1));
+  });
+  return isMade;
 }
 
 interface Rig {
@@ -243,7 +259,7 @@ export class Cars3D {
       avatar.root.scale.setScalar(size);
       // In the body, so they lean and dive with it.
       rig.car.body.add(avatar.root);
-      rig.riders[i] = { id: info.id, look: info.look, avatar };
+      rig.riders[i] = { id: info.id, look: info.look, avatar, isDry: false };
     }
   }
 
@@ -368,6 +384,7 @@ export class Cars3D {
       }
       rig.tag.style.display = "";
       this.seat(rig, s);
+      for (const r of rig.riders) if (r && !r.isDry) r.isDry = shelter(r.avatar.root);
       // A car far off that isn't going anywhere holds the pose it has.
       if (!far || moved) {
         rig.car.pose(s);

@@ -48,7 +48,7 @@ import {
   type Touch,
 } from "./keys.ts";
 import { type DriveView, live, myCar, type ShownCar } from "./live.ts";
-import { covers, fadeSlip, reachTo, type Slip, type Sway, slipOf, sway } from "./motion.ts";
+import { covers, fadeSlip, outOf, reachTo, type Slip, type Sway, slipOf, sway } from "./motion.ts";
 import {
   footOffer,
   mayTakeWheel,
@@ -148,6 +148,14 @@ export function blocksCar(x: number, y: number): boolean {
     if (!isWayOut) return true;
   }
   return false;
+}
+
+/** Somebody walking freely at (x, y), tiles by their middles, kept `body` clear of every car that stands. */
+export function clearOfCars(x: number, y: number, body: number): [number, number] {
+  let at: [number, number] = [x + 0.5, y + 0.5];
+  if (world.room === "town")
+    for (const c of live.cars.values()) if (Math.abs(c.speed) < 1) at = outOf(boxOf(c), ...at, body);
+  return [at[0] - 0.5, at[1] - 0.5];
 }
 
 const boxOf = (c: ShownCar): Near => ({

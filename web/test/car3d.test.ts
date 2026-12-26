@@ -3,6 +3,7 @@ import { CAR_MODELS, carModel, PAINTS, TOWN_CAR } from "@tokenmaxxing/core/cars.
 import * as THREE from "three";
 import { CAR_LINES } from "../src/art/car-lines.ts";
 import { type Car3d, type Car3dOptions, type CarPose, car3d } from "../src/render3d/drive/car3d.ts";
+import { INSIDE } from "../src/render3d/drive/car3d-skin.ts";
 import { setLook } from "../src/render3d/engine/shade.ts";
 import { toon } from "../src/render3d/kit/kit.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
@@ -201,4 +202,33 @@ test("a car shines on High and Ultra only, and nothing but cars does", () => {
     setLook(false);
     car.dispose();
   }
+});
+
+const inside = new THREE.Color(INSIDE);
+test("snow stays out of every car: none on its glass or in its cabin, and all of it on the bonnet and the roof", () => {
+  for (const model of CAR_MODELS)
+    for (const lean of [false, true]) {
+      const car = car3d(model, "#d8392f", { lean });
+      let [indoors, outside] = [0, 0];
+      car.root.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        const { roofed, position: place, normal, color: paint } = mesh.geometry?.attributes ?? {};
+        if (!roofed || !place || !normal) return;
+        const isGlass = (mesh.material as THREE.Material).transparent;
+        for (let i = 0; i < roofed.count; i++) {
+          if (isGlass) expect(roofed.getX(i)).toBe(1);
+          if (isGlass || normal.getY(i) < 0.8) continue;
+          // The floor of the cabin, and the shelf under the back window.
+          if (paint && Math.abs(paint.getX(i) - inside.r) + Math.abs(paint.getZ(i) - inside.b) < 1e-4)
+            expect(roofed.getX(i), model.id).toBe(1);
+          if (roofed.getX(i)) indoors++;
+          else outside++;
+          // The very top of it is out in the snow.
+          if (place.getY(i) > model.height * 0.97) expect(roofed.getX(i)).toBe(0);
+        }
+      });
+      expect(outside, model.id).toBeGreaterThan(indoors ? 20 : 0);
+      if (!lean) expect(indoors, model.id).toBeGreaterThan(0);
+      car.dispose();
+    }
 });

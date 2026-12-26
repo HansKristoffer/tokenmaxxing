@@ -1,6 +1,7 @@
 /** From loose coloured triangles to a geometry: where each corner is on the car's sheet, and how the light falls on it. */
 import * as THREE from "three";
 import type { P2 } from "../../art/car-lines.ts";
+import { ROOFED } from "../town/snow3d.ts";
 import type { Sheet } from "./car3d-sheet.ts";
 
 export type P3 = [number, number, number];
@@ -13,6 +14,8 @@ export interface Facet {
   uv: [P2, P2, P2];
   /** What it mirrors (`car3d-paint.ts`). */
   shine: number;
+  /** In the cabin, or its glass: it is not snowed on (`town/snow3d.ts`). */
+  roofed: boolean;
   /** The shading never runs smooth from one patch into another. */
   patch: number;
   /** How much it says in the shading of its corners: a panel meant to be flat outweighs the rounding beside it. */
@@ -36,6 +39,7 @@ export function geometryOf(facets: readonly Facet[], sheet: Sheet, crease = CREA
   const color = new Float32Array(corners * 3);
   const uv = new Float32Array(corners * 2);
   const shine = new Float32Array(corners);
+  const roofed = new Float32Array(corners);
   const paint = new THREE.Color();
   /** Each facet's own normal, and how big it is: where several meet the big ones count for more. */
   const facing = new Float64Array(corners);
@@ -62,6 +66,7 @@ export function geometryOf(facets: readonly Facet[], sheet: Sheet, crease = CREA
       paint.toArray(color, v * 3);
       uv.set(sheet.uv(f.region, f.uv[k]!), v * 2);
       shine[v] = f.shine;
+      roofed[v] = f.roofed ? 1 : 0;
       const key = keyOf(f.patch, p);
       let list = meet.get(key);
       if (!list) {
@@ -118,6 +123,7 @@ export function geometryOf(facets: readonly Facet[], sheet: Sheet, crease = CREA
   g.setAttribute("color", new THREE.BufferAttribute(color, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   g.setAttribute("shine", new THREE.BufferAttribute(shine, 1));
+  g.setAttribute(ROOFED, new THREE.BufferAttribute(roofed, 1));
   return g;
 }
 

@@ -98,6 +98,26 @@ export function reachTo(car: Box, x: number, y: number): number {
   );
 }
 
+/** Where somebody of `body` tiles' reach at (x, y) ends up once clear of `car`: the shortest way out of it. */
+export function outOf(car: Box, x: number, y: number, body: number): [number, number] {
+  const { along, across } = inCar(car, x, y);
+  const [long, wide] = [car.length / 2, car.width / 2];
+  // The nearest of the car to them, in its own directions.
+  const [px, py] = [Math.max(-long, Math.min(long, along)), Math.max(-wide, Math.min(wide, across))];
+  let [dx, dy] = [along - px, across - py];
+  let far = Math.hypot(dx, dy);
+  if (far >= body) return [x, y];
+  if (far < 1e-6) {
+    // Right inside it: out through the nearer side.
+    if (long - Math.abs(along) < wide - Math.abs(across))
+      [dx, dy, far] = [Math.sign(along) || 1, 0, -(long - Math.abs(along))];
+    else [dx, dy, far] = [0, Math.sign(across) || 1, -(wide - Math.abs(across))];
+  } else [dx, dy] = [dx / far, dy / far];
+  const push = body - far;
+  const [cos, sin] = [Math.cos(car.a), Math.sin(car.a)];
+  return [x + (dx * cos - dy * sin) * push, y + (dx * sin + dy * cos) * push];
+}
+
 /** A tile counts as the car's when its middle is this near the body. */
 const TILE_SPILL = 0.25;
 export const covers = (car: Box, tx: number, ty: number): boolean =>
