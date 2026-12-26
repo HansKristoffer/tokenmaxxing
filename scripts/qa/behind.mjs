@@ -14,7 +14,7 @@ const check = (ok, what, detail = "") => {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${detail ? ` ${detail}` : ""}`);
 };
 // Enough tokens for an office of one's own.
-const user = await signUp("bh", 900_000, true);
+const user = await signUp("bh", 8_000_000, true);
 const browser = await launch();
 const page = await openGame(browser, user, tier, {
   viewport: { width: 1280, height: 800 },

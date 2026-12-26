@@ -4,7 +4,7 @@
 // `dir` (`.data/qa/things`). Medium tier. Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync } from "node:fs";
 import { DISTRICTS, OLD_TOWN_THINGS } from "../../core/src/district.ts";
-import { launch, openGame, ready, signUp, toTown } from "./lib.mjs";
+import { launch, openGame, ready, signUp, toTown, walkTile } from "./lib.mjs";
 
 const where = process.argv[2] ?? "all";
 const out = process.argv[3] ?? ".data/qa/things";
@@ -44,7 +44,12 @@ const say = (page) =>
 for (const thing of usable) {
   const middle = [thing.x + Math.floor(thing.w / 2), thing.y + thing.h - 1];
   await user.evaluate(() => window.__tm.hud.set({ dialog: null }));
-  await user.evaluate(([x, y]) => window.__tm.walkTo(x, y), middle);
+  if (thing.is === "floor") {
+    // One walks onto it, and uses what is underfoot.
+    await walkTile(user, ...middle, 40_000);
+    await user.waitForTimeout(300);
+    await user.keyboard.press("e");
+  } else await user.evaluate(([x, y]) => window.__tm.walkTo(x, y), middle);
   // Walked up to and used on arrival, as a click does.
   const got = await user
     .waitForFunction((id) => window.__used.some((u) => u.thing === id), thing.id, { timeout: 40_000 })
