@@ -57,6 +57,9 @@ export interface Fish {
   hint?: string;
 }
 
+/** Where the sign of the square's pond floats: a tile in the middle of it. */
+export const POND_SIGN: readonly [number, number] = [4, 3];
+
 /** The ids are in journals: `core/test/item-ids.test.ts` pins them. The first six are the pond's originals. */
 // A catalog reads best one fish a line.
 // prettier-ignore

@@ -1,3 +1,4 @@
+import { POND_SIGN } from "@tokenmaxxing/core/fishing.ts";
 import { DIRS, TILE } from "@tokenmaxxing/core/world.ts";
 import { drawFish, FISH_H, FISH_W } from "../art/fish.ts";
 import { Pen } from "../art/pixels.ts";
@@ -12,7 +13,7 @@ const ROD_TIP = "#c9a26b";
 /** Everyone fishing at the pond: a rod in hand, the line, the bobber (under when it bites), and any catch held up. */
 export function drawFishing({ g, items, labels, now, toScreen, dpr }: Frame): void {
   if (world.room === "town") {
-    const [sx, sy] = toScreen(4.5 * TILE, 11.5 * TILE);
+    const [sx, sy] = toScreen((POND_SIGN[0] + 0.5) * TILE, (POND_SIGN[1] + 0.5) * TILE);
     labels.push(() =>
       nearPill(g, sx, sy, "🎣 Pond fishing · E at the bank", dpr, "rgba(36,64,69,0.9)", "#fff0d1"),
     );
