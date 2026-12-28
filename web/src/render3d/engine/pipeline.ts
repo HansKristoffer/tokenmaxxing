@@ -29,6 +29,7 @@ import { Post, type WaterView } from "./post.ts";
 import { QUAD_VERTEX, type Quad } from "./quad.ts";
 import type { Bounds } from "./rig.ts";
 import { reliefFor, SHADE, setLook } from "./shade.ts";
+import type { SkyUniforms } from "./sky.ts";
 import { Steady } from "./steady.ts";
 import { bindSurfaces, dropSurfaces } from "./surfaces.ts";
 
@@ -279,8 +280,7 @@ export interface RoomLight {
   /** Mist lying on the ground: its colour, how thick it is (0 to 1), and how much of it is fog that fills the distance too. */
   mist: { color: THREE.Color; k: number; far: number };
   /** The picture's sky, for what the water mirrors. */
-  skyHigh: THREE.Color;
-  skyLow: THREE.Color;
+  backdrop: SkyUniforms | null;
   /** Seconds on the scene's clock. */
   time: number;
   /**
@@ -992,8 +992,7 @@ export class Pipeline {
       skyLit: this.frameSkyLit,
       skyHigh: lit?.high ?? this.skyTop,
       skyLow: lit?.low ?? this.skyHor,
-      domeHigh: room?.skyHigh ?? this.skyTop,
-      domeLow: room?.skyLow ?? this.skyHor,
+      backdrop: room?.backdrop ?? null,
       slip: isEye(camera) ? NO_SLIP : this.steady.back,
     });
     if (!isEye(camera)) this.steady.release(camera);

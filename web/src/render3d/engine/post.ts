@@ -17,6 +17,7 @@ import { NOISE_SIZE, noiseTexture } from "./noise.ts";
 import { QUAD_VERTEX, type Quad } from "./quad.ts";
 import { SEE } from "./seethrough.ts";
 import { NO_LAMPS } from "./shade.ts";
+import { FLAT_SKY, SKY_SCALE, type SkyUniforms, skyUniforms } from "./sky.ts";
 import { WAVE_SIZE, WAVE_TILE, Waves } from "./waves.ts";
 
 /** Depth reads shared by the AO pass, its blur and the composite. */
@@ -188,8 +189,9 @@ uniform vec3 uSunLit;
 uniform vec3 uSkyLit;
 uniform vec3 uSkyHigh;
 uniform vec3 uSkyLow;
-uniform vec3 uDomeHigh;
-uniform vec3 uDomeLow;
+#ifndef PERSPECTIVE
+${FLAT_SKY}
+#endif
 
 #ifdef PERSPECTIVE
 uniform vec3 uRayX;
@@ -576,9 +578,9 @@ vec3 water(vec3 P, float d, bool open, out float surfaceDepth) {
   float up = smoothstep(0.0, 1.0, domeUv.y);
   float high = reflect(-V, N).y;
   vec3 sky = mix(uSkyLow, uSkyHigh, pond ? clamp(0.56 + 0.34 * up - (wave.x + wave.y) * 0.9, 0.0, 1.0) : smoothstep(-0.12, 0.72, high));
-  // The dome's clouds and stars are taken over, its own plain blue is not: the light script has this hour's.
 #ifndef PERSPECTIVE
-  if (open && depthAt(domeUv) > span * 0.999) sky = max(sky + texture2D(tColor, domeUv).rgb - mix(uDomeLow, uDomeHigh, up), 0.0);
+  // Sample the same sky all the way to shore. Reading it from the picture only works past the end of the seabed.
+  if (!pond) sky = skyAt((domeUv - 0.5) / ${SKY_SCALE} + 0.5, sky);
 #endif
   vec4 seen = mirror(vUv, surfaceDepth, aside.x * 0.01, uWaterY, 7.5);
   vec3 mirrored = mix(sky, texture2D(tColor, seen.xy).rgb, seen.z);
@@ -844,8 +846,7 @@ export interface PostFrame {
   /** The sky as the light script has it, and as the dome behind the picture was painted. */
   skyHigh: THREE.Color;
   skyLow: THREE.Color;
-  domeHigh: THREE.Color;
-  domeLow: THREE.Color;
+  backdrop: SkyUniforms | null;
 }
 
 const BLOOM_STEPS = 5;
@@ -962,8 +963,7 @@ export class Post {
       uSkyLit: v(new THREE.Color()),
       uSkyHigh: v(new THREE.Color()),
       uSkyLow: v(new THREE.Color()),
-      uDomeHigh: v(new THREE.Color()),
-      uDomeLow: v(new THREE.Color()),
+      ...skyUniforms(),
       uMist: v(new THREE.Vector4()),
       tLamps: v(NO_LAMPS),
       uFieldMin: v(new THREE.Vector3()),
@@ -1135,8 +1135,7 @@ export class Post {
     u.uSkyLit!.value.copy(f.skyLit);
     u.uSkyHigh!.value.copy(f.skyHigh);
     u.uSkyLow!.value.copy(f.skyLow);
-    u.uDomeHigh!.value.copy(f.domeHigh);
-    u.uDomeLow!.value.copy(f.domeLow);
+    if (!this.firstPerson && f.backdrop && u.top !== f.backdrop.top) Object.assign(u, f.backdrop);
     u.uMist!.value.w = f.mist?.k ?? 0;
     u.tLamps!.value = f.field?.lampMap ?? NO_LAMPS;
     if (f.mist) {

@@ -21,7 +21,9 @@ import { festiveGrade, festiveSky } from "../../game/festive-palette.ts";
 import { SUN_OUT } from "../drive/car3d-paint.ts";
 import { isEye, type Lens } from "../engine/lens.ts";
 import type { RoomLight } from "../engine/pipeline.ts";
+import { VIEW_DISTANCE } from "../engine/rig.ts";
 import { lookOn } from "../engine/shade.ts";
+import { FLAT_SKY, SKY_COMMON, SKY_SCALE, skyUniforms } from "../engine/sky.ts";
 import { ICE } from "./cold3d.ts";
 import { setStreetLampDim } from "./props.ts";
 import { snowOn } from "./snow3d.ts";
@@ -52,7 +54,6 @@ interface FxOptions {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-const col = (hex: string) => new THREE.Color(hex);
 const constants = new Map<string, THREE.Color>();
 /** A colour that is only read (mixed from, copied): made once, not parsed from its string every frame. */
 const fixed = (hex: string): THREE.Color => {
@@ -95,45 +96,10 @@ void main(){
 `;
 const SKY_FRAG = /* glsl */ `
 varying vec2 vUv;
-uniform vec3 top; uniform vec3 hor; uniform vec3 cloudCol;
-uniform float dark; uniform float time; uniform float cloud; uniform float flash;
-uniform float aspect; uniform float wind; uniform float moonAge; uniform float murk;
-float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-  return mix(mix(h(i), h(i+vec2(1.,0.)), f.x), mix(h(i+vec2(0.,1.)), h(i+vec2(1.,1.)), f.x), f.y); }
-float fbm(vec2 p){
-  float v = 0.0; float a = 0.5;
-  for (int i = 0; i < 4; i++) { v += a*n(p); p *= 2.03; a *= 0.5; }
-  return v;
-}
+${FLAT_SKY}
 void main(){
-  vec3 c = mix(hor, top, smoothstep(0.0, 1.0, vUv.y));
-  vec2 p = vec2(vUv.x * aspect, vUv.y);
-  float night = dark * dark * (1.0 - cloud * 0.9);
-  // Stars: a few hundred cells, some bigger, all twinkling.
-  vec2 g = p * 64.0; vec2 id = floor(g); float r = h(id);
-  float rad = 0.16 + 0.22 * h(id + 3.0);
-  float star = step(0.975, r) * step(length(fract(g) - 0.5), rad) * (0.6 + 0.4 * sin(time * 2.0 + r * 60.0));
-  c += vec3(0.9, 0.93, 1.0) * star * night * (0.5 + 0.5 * vUv.y);
-  // The moon, at its phase: the lit side bright, the rest a faint disc.
-  vec2 mc = vec2(aspect * 0.78, 0.8); float R = 0.05;
-  vec2 d = (p - mc) / R; float len = length(d);
-  float a = 6.2831853 * moonAge;
-  if (len < 1.0) {
-    float nz = sqrt(1.0 - len*len);
-    float lit = smoothstep(-0.04, 0.04, dot(vec3(d, nz), vec3(sin(a), 0.0, -cos(a))));
-    float crater = 0.06 * step(0.8, h(floor(d * 6.0)));
-    vec3 mcol = mix(vec3(0.16, 0.2, 0.33), vec3(0.96, 0.94, 0.86) - crater, lit);
-    c = mix(c, mcol, night);
-  } else c += vec3(0.8, 0.85, 1.0) * 0.12 * exp(-(len - 1.0) * 3.5) * night;
-  // Clouds drifting with the wind: more of them the heavier the cover.
-  float f = fbm(p * 2.4 + vec2(time * wind * 0.012, 0.0));
-  float m = smoothstep(0.66 - cloud * 0.36, 0.86 - cloud * 0.3, f)
-    * (0.35 + 0.65 * smoothstep(0.0, 0.5, vUv.y + cloud * 0.3));
-  c = mix(c, cloudCol, m * (0.55 + 0.4 * cloud));
-  c = mix(c, c * vec3(0.7, 0.74, 0.8), murk);
-  c += vec3(0.75, 0.8, 1.0) * flash * (0.35 + 0.65 * m);
-  gl_FragColor = vec4(c, 1.0);
+  vec3 base = mix(hor, top, smoothstep(0.0, 1.0, vUv.y));
+  gl_FragColor = vec4(skyAt(vUv, base), 1.0);
 }
 `;
 
@@ -150,12 +116,11 @@ void main(){
   gl_Position = vec4(position.xy * 2.0, 1.0, 1.0);
 }
 `;
-const DOME_FRAG = SKY_FRAG.replace(
-  "varying vec2 vUv;",
-  "varying vec3 vRay; uniform vec3 uSunAt; uniform vec3 uSunCol; uniform vec3 uSea;",
-).replace(
-  /void main\(\)\{[\s\S]*$/,
-  /* glsl */ `void main(){
+const DOME_FRAG = /* glsl */ `
+varying vec3 vRay;
+uniform vec3 uSunAt; uniform vec3 uSunCol; uniform vec3 uSea;
+${SKY_COMMON}
+void main(){
   vec3 d = normalize(vRay);
   float up = max(d.y, 0.0);
   vec3 c = mix(hor, top, pow(smoothstep(0.0, 0.75, up), 0.62));
@@ -204,8 +169,7 @@ const DOME_FRAG = SKY_FRAG.replace(
   c = mix(c, c * vec3(0.7, 0.74, 0.8), murk);
   gl_FragColor = vec4(c, 1.0);
 }
-`,
-);
+`;
 
 const RAIN_MAX = 900;
 const SNOW_MAX = 700;
@@ -424,6 +388,7 @@ export class Fx {
   private readonly host: FxHost;
   private readonly particles = new Particles();
   private readonly opts: FxOptions;
+  readonly backdrop = skyUniforms();
   private readonly sky: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   /** The sky from eye level (`DOME_FRAG`), made when somebody first looks. */
   private dome: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
@@ -476,19 +441,7 @@ export class Fx {
       new THREE.ShaderMaterial({
         vertexShader: SKY_VERT,
         fragmentShader: SKY_FRAG,
-        uniforms: {
-          top: { value: col("#5aa5e8") },
-          hor: { value: col("#cfe8f8") },
-          cloudCol: { value: col("#ffffff") },
-          dark: { value: 0 },
-          time: { value: 0 },
-          cloud: { value: 0 },
-          flash: { value: 0 },
-          aspect: { value: 1.6 },
-          wind: { value: 2 },
-          moonAge: { value: 0.5 },
-          murk: { value: 0 },
-        },
+        uniforms: this.backdrop,
         depthWrite: false,
       }),
     );
@@ -523,7 +476,6 @@ export class Fx {
 
   /** Tells the full look's light what the sky is doing (`RoomLight` in `engine/pipeline.ts`). */
   describe(l: RoomLight): void {
-    const u = this.sky.material.uniforms;
     l.glow = clamp01((this.lit.glow - 0.3) / 0.45);
     l.dim = this.dim;
     l.sky.elevation = this.elevation;
@@ -541,8 +493,6 @@ export class Fx {
     l.mist.k = Math.max(this.fog, this.mist);
     l.mist.far = this.fog;
     l.mist.color.copy(fixed(this.mist > this.fog ? MIST : "#e4e9ee"));
-    l.skyHigh.copy(u.top!.value);
-    l.skyLow.copy(u.hor!.value);
     if (l.water) {
       const w = this.shown;
       l.water.rain = isRaining(w.kind) ? clamp01(w.intensity) : 0;
@@ -645,8 +595,8 @@ export class Fx {
       skyAt.set((camera.left + camera.right) / 2, (camera.top + camera.bottom) / 2, -150);
       this.sky.position.copy(skyAt.applyQuaternion(camera.quaternion)).add(camera.position);
       this.sky.quaternion.copy(camera.quaternion);
-      sw = (camera.right - camera.left) * 1.05;
-      sh = (camera.top - camera.bottom) * 1.05;
+      sw = (camera.right - camera.left) * SKY_SCALE;
+      sh = (camera.top - camera.bottom) * SKY_SCALE;
       this.sky.scale.set(sw, sh, 1);
     }
     const u = this.sky.material.uniforms;
@@ -698,8 +648,10 @@ export class Fx {
       const f = scene.fog as THREE.Fog;
       f.color.copy(hor);
       // From eye level there is always a little air between you and the far side of town.
-      f.near = eye ? lerp(26, 6, haze) : lerp(90, 46, haze);
-      f.far = eye ? lerp(150, 34, haze) : lerp(120, 78, haze);
+      // When the overhead camera backs up to fit the coast, keep the fog at the same place in town.
+      const back = eye ? 0 : Math.max(0, camera.position.distanceTo(this.host.target) - VIEW_DISTANCE);
+      f.near = eye ? lerp(26, 6, haze) : lerp(90, 46, haze) + back;
+      f.far = eye ? lerp(150, 34, haze) : lerp(120, 78, haze) + back;
     } else {
       scene.fog = null;
     }
