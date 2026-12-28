@@ -10,6 +10,7 @@ import { hud } from "../store.ts";
 import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
 import { sign } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
@@ -55,8 +56,7 @@ const blocksTruck = (x: number, y: number): boolean => world.room === "town" && 
 function truckInteract(x: number, y: number): boolean {
   const t = truckNow();
   if (!t || y !== TRUCK.y || x < Math.floor(t.x) || x >= Math.ceil(t.x) + TRUCK.w) return false;
-  hud.set({ dialog: TRUCK_SAYS });
-  return true;
+  return act("Talk to the brewery truck", () => hud.set({ dialog: TRUCK_SAYS }));
 }
 
 export const jdag: TownEvent = {

@@ -12,6 +12,7 @@ export function isWorn(item: Item, look: Look): boolean {
       dance: () => false,
       gun: () => false,
       paint: () => false,
+      car: () => false,
       merch: () => look.merch === item.companyId && (look.merchWorn & item.index) > 0,
     },
     (slot) => look[slot] === item.index,
@@ -41,6 +42,7 @@ export function withItem(item: Item, look: Look, on: boolean): Look {
       dance: () => look,
       gun: () => look,
       paint: () => look,
+      car: () => look,
       // A different pet starts in its original look.
       pet: () => (on ? wearPet(look, item.index) : { ...look, pet: 0, petVariant: 0 }),
       outfit: () => (on ? withoutMerchTop({ ...look, outfit: item.index }) : { ...look, outfit: 0 }),

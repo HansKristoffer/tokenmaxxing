@@ -20,6 +20,7 @@ import { hud, useHud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { pill } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { self, serverNow, world } from "./world.ts";
 
 const forced = forcedKeynotes(new URLSearchParams(location.search).get("keynote"), Date.now());
@@ -36,8 +37,7 @@ export const keynoteScreen = () => screenOf(keynotesNow(), serverNow());
 /** E facing the screen (or its poster): the keynote panel. False when there's nothing there. */
 export function keynoteInteract(me: { x: number; y: number; facing: Facing }): boolean {
   if (world.room !== "inn" || !facesScreen(me.x, me.y, me.facing) || !keynoteScreen()) return false;
-  hud.set({ panel: { kind: "keynote" } });
-  return true;
+  return act("Watch the keynote", () => hud.set({ panel: { kind: "keynote" } }));
 }
 
 /** The poster's sign shows only this close (in tiles from the stage): it's a poster, not a billboard. */

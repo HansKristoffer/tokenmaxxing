@@ -77,6 +77,12 @@ bun scripts/qa/tour.mjs                # walks through every room and checks eac
 bun scripts/qa/fps.mjs                 # the shooter: two browsers fight, a third looks on
 bun scripts/qa/breakout.mjs [tier]     # the raid let out, gun paint, and an agent that finishes meanwhile
 bun scripts/qa/fps-bots.mjs            # one browser against the bots; needs FPS_BOTS=on bun run qa:serve
+bun scripts/qa/drive.mjs [dir] [road|owned]   # two players and the cars: the ring road; their own and a company's
+bun scripts/qa/things.mjs [quarter]    # uses everything in town one can use, with somebody watching
+bun scripts/qa/behind.mjs [tier]       # from behind yourself: free walking, the mouse, a picture of every room
+bun scripts/qa/look.mjs                # looking about with the mouse from behind, without a click
+bun scripts/qa/calm.mjs [tier]         # the calm HUD: what folds, what opens, the chat, the V, and Everything
+bun scripts/qa/flicker.mjs [tier]      # what flickers in town as the camera moves (--view eye|above, --at x,y)
 bun scripts/qa/<name>.mjs [tier]       # the rest; each file's first lines say what it checks
 bun run qa:stop                        # stops this checkout's server
 ```

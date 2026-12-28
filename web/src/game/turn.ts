@@ -24,9 +24,17 @@ type TurnStep =
  * Pokémon-style turning for a held or tapped arrow key. `pressed` is the grid direction the key means now,
  * `facing` the way I look, `turning` what the last call returned (null before the first). A different
  * direction turns me first and walks only once it has stayed held `TURN_DELAY_MS`; the way I already face
- * walks at once. A tap is over before the delay, so the next call sees no key and drops `turning`.
+ * walks at once. A tap is over before the delay, so the next call sees no key and drops `turning`. While already
+ * walking (`moving`) there is no turning at all: a change of direction costs no time.
  */
-export function turnStep(turning: Turning | null, pressed: Facing, facing: Facing, now: number): TurnStep {
+export function turnStep(
+  turning: Turning | null,
+  pressed: Facing,
+  facing: Facing,
+  now: number,
+  moving = false,
+): TurnStep {
+  if (moving) return { act: "walk", turning: null };
   if (turning?.dir === pressed) {
     return now - turning.at < TURN_DELAY_MS ? { act: "wait", turning } : { act: "walk", turning: null };
   }

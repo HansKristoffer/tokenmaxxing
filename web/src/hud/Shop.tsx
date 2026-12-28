@@ -1,3 +1,4 @@
+import { CAR_MODELS } from "@tokenmaxxing/core/cars.ts";
 import { casesOfShop } from "@tokenmaxxing/core/cases.ts";
 import { ON_SALE, onSale } from "@tokenmaxxing/core/costumes.ts";
 import { danceAt } from "@tokenmaxxing/core/dances.ts";
@@ -27,6 +28,8 @@ import { wornFocus } from "../render3d/icon-key.ts";
 import type { IconSpec } from "../render3d/icons.ts";
 import { hud, type ShopPageTab, useHud } from "../store.ts";
 import { CompanyOrder } from "./CompanyShop.tsx";
+import { CarPicture } from "./drive/CarPicture.tsx";
+import { paintOf } from "./drive/paints.ts";
 import { coins } from "./format.ts";
 import { useGunPicture } from "./fps/pictures.ts";
 import { ItemIcon } from "./ItemIcon.tsx";
@@ -211,8 +214,8 @@ function CaseOnTheFloor() {
   );
 }
 
-/** Furniture, dances, guns and their paint are not worn, so they have no wear button and nothing to put on. */
-const NOT_WORN: readonly Item["slot"][] = ["furniture", "dance", "gun", "paint"];
+/** Furniture, dances, guns, their paint and cars are not worn, so they have no wear button and nothing to put on. */
+const NOT_WORN: readonly Item["slot"][] = ["furniture", "dance", "gun", "paint", "car"];
 const isNotWearable = (item: Item) => NOT_WORN.includes(item.slot);
 
 const wearIt = (item: Item, look: Look, on: boolean) =>
@@ -314,6 +317,15 @@ export function ItemImage(props: {
       </span>
     );
   if (item.slot === "gun") return <GunImage id={GUN_IDS[item.index]!} />;
+  if (item.slot === "car")
+    return (
+      <CarPicture
+        model={CAR_MODELS[item.index]!}
+        paint={paintOf(CAR_MODELS[item.index]!.id)}
+        width={64}
+        height={64}
+      />
+    );
   if (item.slot === "paint") return <GunImage id={SKINS[item.index]!.gun} skin={item.index} />;
   return (
     <ItemIcon spec={itemIcon(item, look, bare, worn)} size={64} className="avatar">

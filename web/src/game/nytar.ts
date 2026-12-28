@@ -41,6 +41,7 @@ import { addFireworks } from "./fireworks.ts";
 import type { Frame } from "./frame.ts";
 import { drawGlow } from "./glow.ts";
 import { pill } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { world } from "./world.ts";
@@ -77,8 +78,7 @@ function nytarInteract(x: number, y: number): boolean {
   else if (at(NYTAR_CHAIR, x, y))
     text = `The jumping chair. Climb up in spirit, then press Space as the clock strikes twelve to jump into ${year}. 🎆`;
   if (!text) return false;
-  hud.set({ dialog: text });
-  return true;
+  return act("Take a look", () => hud.set({ dialog: text }));
 }
 
 export const CONFETTI_MAX = 240;

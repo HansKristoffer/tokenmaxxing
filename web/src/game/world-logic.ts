@@ -67,6 +67,7 @@ const STATE_ICON = {
   working: "💻 ",
   playing: "",
   fps: "",
+  drive: "🚗 ",
 } as const satisfies Record<PlayerState, string>;
 
 /** The chips of who is at home, under a house's sign: `💤 name Lv5`, one a person, and a "+N" for those past `CHIPS_MAX`. */

@@ -1,5 +1,5 @@
 import type { Rot } from "@tokenmaxxing/core/office.ts";
-import { type Facing, TILE } from "@tokenmaxxing/core/world.ts";
+import { TILE, type Way } from "@tokenmaxxing/core/world.ts";
 import { storage } from "../storage.ts";
 import { world } from "./world.ts";
 
@@ -17,8 +17,19 @@ export const viewHooks: {
   /** Relative wheel or pinch movement in fractional steps. Zero means no movement. */
   zoomBy?: (steps: number) => void;
   rotate?: (step: 1 | -1) => void;
-  /** The grid direction a key's direction means with the view as it is. */
-  key?: (dir: Facing) => Facing;
+  /**
+   * The way a push on screen (`x` right, `y` up) means with the view as it is. `analog` is a stick, which is
+   * taken as pushed; keys keep their own diagonals of the town view.
+   */
+  way?: (x: number, y: number, analog: boolean) => Way | null;
+  /** Where the follow view looks, radians, while one walks freely in it; null in the town view and indoors. */
+  freeYaw?: () => number | null;
+  /** A drag of the view by so many pixels, from the controller's right stick. */
+  look?: (dx: number, dy: number) => void;
+  /** Something of the renderer's own with buttons is open (the shop's buy card): the mouse is free. */
+  busy?: () => boolean;
+  /** V: between the town view and the follow view. */
+  swap?: () => void;
   /** E on a shop's display at this tile: true when the 3D buy panel took it. */
   shop?: (shop: string, x: number, y: number) => boolean;
   /** A coin landed in the fountain or the Tavern's tip jar at this tile: the 3D renderer throws it. */

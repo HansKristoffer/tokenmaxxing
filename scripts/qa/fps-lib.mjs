@@ -18,7 +18,7 @@ export const until = (page, fn, arg = null, timeout = 12_000) =>
  * Catching the mouse, pretended: the small headless Chromium can't on a Mac, and all of Chromium may take the mouse of
  * whoever runs this along with it.
  */
-const pretendLock = (ctx) =>
+export const pretendLock = (ctx) =>
   ctx.addInitScript(() => {
     let held = null;
     const hold = (el) => {

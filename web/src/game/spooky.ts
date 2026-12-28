@@ -44,6 +44,7 @@ import { hud } from "../store.ts";
 import { festiveInTown, festiveNow } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { drawGlow, flicker } from "./glow.ts";
+import { act } from "./prompt.ts";
 import { skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
@@ -97,33 +98,37 @@ let stirs = 0;
 export function spookyInteract(x: number, y: number, facing: Facing): boolean | Promise<void> {
   if (!spookyOn()) return false;
   if (x === CAULDRON.x && y === CAULDRON.y) {
-    hud.set({ dialog: STIR_LINES[stirs++ % STIR_LINES.length]! });
-    return true;
+    return act("Stir the cauldron", () => hud.set({ dialog: STIR_LINES[stirs++ % STIR_LINES.length]! }));
   }
   const stone = EXTRA_STONES.find((s) => s.x === x && s.y === y);
   if (stone) {
-    hud.set({ dialog: `🪦 "${stone.text}". Nobody lies here yet. Gerda keeps it for the next model to go.` });
-    return true;
+    return act("Read the gravestone", () =>
+      hud.set({
+        dialog: `🪦 "${stone.text}". Nobody lies here yet. Gerda keeps it for the next model to go.`,
+      }),
+    );
   }
   const step = doorSteps(world.map).find((d) => d.x === x && d.y === y);
   if (!step) return false;
   const day = dayKey(skyNow());
   // The Tavern's step also gets the paper. Ask the server first: local storage cannot prove a door counted.
   const tavern = world.map.at(step.door[0], step.door[1]) === "I";
-  return conn
-    .knock(facing)
-    .then((r) => {
-      if (!r) return;
-      if ("notice" in r) {
-        hud.set({ dialog: r.notice });
-        return;
-      }
-      knocked(r, day);
-      if (tavern && r.treat === null) hud.set({ dialog: null, panel: { kind: "paper" } });
-    })
-    .catch(() => {
-      hud.set({ dialog: "🎃 Nobody heard you. Try again." });
-    });
+  return act("Knock: trick or treat", () =>
+    conn
+      .knock(facing)
+      .then((r) => {
+        if (!r) return;
+        if ("notice" in r) {
+          hud.set({ dialog: r.notice });
+          return;
+        }
+        knocked(r, day);
+        if (tavern && r.treat === null) hud.set({ dialog: null, panel: { kind: "paper" } });
+      })
+      .catch(() => {
+        hud.set({ dialog: "🎃 Nobody heard you. Try again." });
+      }),
+  );
 }
 
 /** What the door said: the bucket takes the server's count (it keeps the knocks, for the badge), and the line. */

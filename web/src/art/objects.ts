@@ -1,4 +1,5 @@
 import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
+import { districtAt } from "@tokenmaxxing/core/district.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import {
   JULE_GATE_BODY,
@@ -10,6 +11,15 @@ import {
 } from "@tokenmaxxing/core/julemarked.ts";
 import { type GameMap, MAPS } from "@tokenmaxxing/core/maps.ts";
 import { COMPANY_FURNITURE, pieceOf, sideways, turnAt, withPieces } from "@tokenmaxxing/core/office.ts";
+import {
+  CAFE_CHAIR,
+  CAFE_TABLE,
+  COAST,
+  CORNER_TOWERS,
+  GATE_TOWERS,
+  inOldTown,
+  TOWN_WALL,
+} from "@tokenmaxxing/core/old-town.ts";
 import { posterOf } from "@tokenmaxxing/core/posters.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
 import {
@@ -19,6 +29,7 @@ import {
   SHOP_DOOR_CHAR,
   SHOP_IDS,
 } from "@tokenmaxxing/core/shoprooms.ts";
+import { SQUARE } from "@tokenmaxxing/core/town-plan.ts";
 import {
   BOULDER,
   CAMPFIRE,
@@ -38,12 +49,15 @@ import type { FancyPiece } from "./furniture-base.ts";
 import { fancyPiece, fancySprite } from "./furniture-fancy.ts";
 import { POSTER_H, posterSprite } from "./furniture-posters.ts";
 import { julemarkedGate, julemarkedStall, julemarkedTree } from "./julemarked.ts";
+import { hedgeTile } from "./lilleby.ts";
 import { trophyAt } from "./loot.ts";
 import { casePart, marketCase, marketCounter, marketFixture, marketShelf } from "./market.ts";
 import { natCaseBoard, natCounter, natFixture, natShelf } from "./natmarked.ts";
+import { cafeChair, cafeTable, WALL_RISE, wallTile } from "./oldtown.ts";
 import { C } from "./palette.ts";
 import { petFrame } from "./pets.ts";
 import { bake, box, cached, once, type Pen } from "./pixels.ts";
+import { oldBench, oldLamp } from "./roads.ts";
 import { coatStand, fixture, type PlainShop, shopCounter, shopDisplay, storefront } from "./shops.ts";
 import {
   bar,
@@ -70,6 +84,8 @@ interface Placed {
   dy: number;
   /** Company furniture: the render loop picks its frame (and the neon sign's name) every frame. */
   fancy?: FancyPiece;
+  /** A clipped hedge: it takes the season's colours like a bush, and stands still in the wind. */
+  hedge?: true;
 }
 
 /** Company furniture and personal offices' furniture (`HOME_PIECES`) by map character, with its art. */
@@ -162,20 +178,29 @@ const woodpile = once(() =>
 
 /** One tile of wall; its ends are rounded off where it stops. */
 const stoneWall = cached(
-  (left: boolean, right: boolean, below: boolean) => `wall:${left}${right}${below}`,
-  (left: boolean, right: boolean, below: boolean) =>
+  (left: boolean, right: boolean, below: boolean, above: boolean) => `wall:${left}${right}${below}${above}`,
+  (left: boolean, right: boolean, below: boolean, above: boolean) =>
     bake(16, 16, (p) => {
       if (!below) p.rect(0, 14, 16, 2, C.shadow);
       const x0 = left ? 0 : 2;
       const x1 = right ? 16 : 14;
-      p.rect(x0, 4, x1 - x0, below ? 12 : 11, C.ink);
-      for (let row = 0; row < (below ? 4 : 3); row++)
-        for (let i = -1; i < 4; i++) {
-          const x = Math.max(x0 + 1, i * 5 + (row % 2) * 3);
-          const w = Math.min(4, x1 - 1 - x);
-          if (w > 1) p.rect(x, 5 + row * 3, w, 2, (i + row) % 3 ? C.stone : C.stoneLight);
-        }
-      p.rect(x0 + 1, 4, x1 - x0 - 2, 1, C.leafLight);
+      p.rect(x0, above ? 0 : 4, x1 - x0, (below ? 12 : 11) + (above ? 4 : 0), C.ink);
+      // Stones that meet from tile to tile: a long and a short one, every other course shifted.
+      const [from, to] = [left ? x0 : x0 + 1, right ? x1 : x1 - 1];
+      for (let row = above ? -2 : 0; row < (below ? 4 : 3); row++) {
+        const y = 5 + row * 3;
+        if (y < 0) continue;
+        for (let i = -8; i < 16; i += 8)
+          for (const [at, long] of [
+            [i, 4],
+            [i + 5, 2],
+          ] as const) {
+            const a = Math.max(from, at + ((row + 2) % 2) * 3);
+            const w = Math.min(to, at + ((row + 2) % 2) * 3 + long) - a;
+            if (w > 0) p.rect(a, y, w, 2, (at + row + 24) % 3 ? C.stone : C.stoneLight);
+          }
+      }
+      if (!above) p.rect(x0 + 1, 4, x1 - x0 - 2, 1, C.leafLight);
     }),
 );
 
@@ -651,6 +676,18 @@ function runLeft(map: GameMap, x: number, y: number, ch: string): number {
   return tilesLeft(map, x, y, ch);
 }
 
+/** The old town and the quay have lamps and benches of their own. */
+const isOld = (map: GameMap, x: number, y: number): boolean => {
+  const onSquare = x >= 0 && y >= 0 && x < SQUARE.w && y < SQUARE.h;
+  return map.id === "town" && !onSquare && (inOldTown(x, y) || y >= COAST);
+};
+/** The stretches of the north wall with a roof over the walk, from a column to a column. */
+const ROOFED = [
+  [12, 18],
+  [30, 36],
+] as const;
+const CAFE_COLORS = ["#2f7a52", "#c8352c", "#2f63a8"];
+
 function placeObject(map: GameMap, x: number, y: number): Placed | null {
   // A piece lying down its column (turned a quarter) is one picture from its top tile. The tiles below it draw nothing.
   const turn = turnAt(map, x, y);
@@ -744,8 +781,13 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
       return at(barJar());
     case "T":
       return at(tree());
-    case "^":
-      return at(bush());
+    case "^": {
+      // In the quarters they are clipped, and run on from tile to tile.
+      if (map.id !== "town" || !districtAt(x, y)) return at(bush());
+      const more = (dx: number, dy: number) => map.at(x + dx, y + dy) === ch;
+      const [n, s, w, e] = [more(0, -1), more(0, 1), more(-1, 0), more(1, 0)];
+      return { ...at(hedgeTile(n, s, w, e, (x + y) & 3)), dy: TILE - 26, hedge: true };
+    }
     case "L":
       return at(lamp());
     case BOULDER:
@@ -753,9 +795,31 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
     case WOODPILE:
       return at(woodpile());
     case STONE_WALL:
-      return at(stoneWall(map.at(x - 1, y) === ch, map.at(x + 1, y) === ch, map.at(x, y + 1) === ch));
+      return at(
+        stoneWall(
+          map.at(x - 1, y) === ch,
+          map.at(x + 1, y) === ch,
+          map.at(x, y + 1) === ch,
+          map.at(x, y - 1) === ch,
+        ),
+      );
     case STREET_LAMP:
-      return at(streetLampPost());
+      return at(isOld(map, x, y) ? oldLamp() : streetLampPost());
+    case TOWN_WALL: {
+      // The towers on its corners and at its gates are drawn by themselves (`game/townscape.ts`).
+      if ([...CORNER_TOWERS, ...GATE_TOWERS].some(([tx, ty]) => tx === x && ty === y)) return null;
+      const wall = (dx: number, dy: number) => map.at(x + dx, y + dy) === TOWN_WALL;
+      const roofed = y === map.find(TOWN_WALL)[0]![1] && ROOFED.some(([a, b]) => x >= a && x <= b);
+      return at(
+        wallTile(wall(0, -1), wall(0, 1), wall(-1, 0), wall(1, 0), roofed, (x * 7 + y * 3) % 6),
+        0,
+        -WALL_RISE,
+      );
+    }
+    case CAFE_TABLE:
+      return at(cafeTable(CAFE_COLORS[(x + y) % CAFE_COLORS.length]!), -10, TILE - 38);
+    case CAFE_CHAIR:
+      return at(cafeChair());
     case LOG_SEAT:
       return at(logSeat());
     case CAMPFIRE:
@@ -767,7 +831,7 @@ function placeObject(map: GameMap, x: number, y: number): Placed | null {
     case "★":
       return at(starBoard());
     case "B":
-      return at(bench());
+      return at(isOld(map, x, y) ? oldBench() : bench());
     case "F":
       return map.at(x - 1, y) !== "F" && map.at(x, y - 1) !== "F" ? at(fountain(), 0, 0) : null;
     // The windmill's tower, standing on its 2×2 tiles; its sails turn in `game/windmill.ts`.

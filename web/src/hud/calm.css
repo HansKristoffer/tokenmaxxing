@@ -1,0 +1,244 @@
+/*
+ * The calm HUD (`calm.ts`): all of it is there, a line at a time. What is pointed at opens, and what needs somebody
+ * (a Battle Royale being called, people asking to join the company) stays up as it is. A small screen folds things its own
+ * way (the tray), so none of this is for it. First, the V, which the full HUD has too.
+ */
+.view-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px 2px 3px;
+  white-space: nowrap;
+}
+
+.view-key kbd {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* On the full HUD's map it is one of a row of small keys. */
+.minimap .zoom .view-key {
+  width: auto;
+  padding: 0 2px;
+}
+
+.calm-only,
+html:not([data-hud="calm"]) .minimap .view-key span {
+  display: none;
+}
+
+@media (min-width: 701px) and (min-height: 501px) {
+  html[data-hud="calm"] {
+    --soft: rgba(24, 21, 32, 0.62);
+
+    .calm-only {
+      display: inline-block;
+    }
+
+    #hud .view-key,
+    .minimap .zoom .view-key {
+      width: auto;
+      padding: 3px 9px 3px 4px;
+      border: 0;
+      border-radius: 4px;
+      background: var(--soft);
+      box-shadow: none;
+      color: var(--paper);
+    }
+
+    #hud .view-key:hover {
+      background: var(--panel-solid);
+    }
+
+    /* The strips at the top: no boxes, and only today, the coins and the menu until they are pointed at. */
+    .stats-chip {
+      gap: 0;
+      border-radius: 4px;
+      background: var(--soft);
+    }
+
+    .stats-chip > .bar.bar {
+      border: 0;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+
+    .stats-chip .bar > .hero,
+    .stats-chip .bar > .hero:hover {
+      border: 0;
+      background: none;
+      color: var(--paper);
+    }
+
+    .stats-chip .hero .badge {
+      background: none;
+      color: var(--accent);
+      padding-inline: 0;
+    }
+
+    .stats-chip .hero .badge.lv {
+      color: var(--good);
+    }
+
+    .stats-chip .hero-word {
+      display: none;
+    }
+
+    /* They come out on the far side, so that nothing moves from under the pointer. */
+    .stats-chip .extra {
+      order: -1;
+    }
+
+    .stats-chip:not(:hover, :focus-within, :has(.photo-booth)) .extra {
+      display: none;
+    }
+
+    .hints:not(:hover, :focus-within) {
+      border: 0;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+      opacity: 0.65;
+    }
+
+    /* The boxes on the right: a line each. One opens over those under it, so that they stay where they are. */
+    .corner {
+      top: 48px;
+      display: grid;
+      grid-auto-rows: 27px;
+      justify-items: end;
+      gap: 4px;
+    }
+
+    .corner > section:not(.calling, .loose) {
+      width: 190px;
+      height: 27px;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      background: var(--soft);
+      box-shadow: none;
+      backdrop-filter: none;
+
+      > .plaque {
+        position: static;
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        max-width: none;
+        height: 27px;
+        padding: 0 9px;
+        border: 0;
+        background: none;
+        box-shadow: none;
+        color: var(--paper);
+        line-height: 27px;
+      }
+
+      > .plaque small {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        background: none;
+        color: var(--accent);
+        line-height: 27px;
+      }
+    }
+
+    .corner > section:not(.calling, .loose):is(:hover, :focus-within) {
+      z-index: 2;
+      width: 220px;
+      height: max-content;
+      padding: 0 8px 8px;
+      background: var(--panel-solid);
+
+      > .plaque {
+        width: calc(100% + 16px);
+        margin: 0 -8px 4px;
+      }
+    }
+
+    /* The map: a picture, with the V on it. */
+    .minimap:not(:hover, :focus-within) {
+      border: 0;
+      background: none;
+      box-shadow: none;
+      backdrop-filter: none;
+
+      .plaque,
+      .zoom > button:not(.view-key) {
+        display: none;
+      }
+    }
+
+    .minimap canvas {
+      box-shadow: 0 0 0 2px rgba(22, 18, 31, 0.7);
+    }
+
+    .minimap:not(:hover, :focus-within) canvas {
+      max-width: 158px;
+      height: auto;
+      margin-left: auto;
+    }
+
+    /* The chat: the last lines on the town itself, and the key that opens it. */
+    .chat-dock.quiet {
+      display: grid;
+      justify-items: start;
+      gap: 6px;
+      width: auto;
+      max-width: min(400px, 40vw);
+    }
+
+    .said {
+      display: grid;
+      justify-items: start;
+      gap: 3px;
+      padding: 0;
+      border: 0;
+      background: none;
+      box-shadow: none;
+      color: var(--paper);
+      font-weight: 400;
+      text-align: left;
+      animation: fade-in 200ms var(--ease-out);
+    }
+
+    .said > span {
+      padding: 2px 9px;
+      border-radius: 4px;
+      background: var(--soft);
+      overflow-wrap: anywhere;
+    }
+
+    .said b {
+      color: #ffb86b;
+    }
+
+    /* Behind oneself the round map has that corner; what is said goes over it. */
+    #hud:has(> .drive-hud.walking) .chat-dock.quiet {
+      bottom: 214px;
+    }
+
+    #hud:has(> .drive-hud.walking) .chat-dock:not(.quiet) {
+      z-index: 3;
+    }
+
+    .drive-hud.walking .view-key {
+      position: absolute;
+      left: 190px;
+      bottom: 20px;
+      pointer-events: auto;
+    }
+  }
+}

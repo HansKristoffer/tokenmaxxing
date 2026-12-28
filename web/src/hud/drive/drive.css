@@ -1,0 +1,1744 @@
+/*
+ * Cars: the garage, the screen while you drive, two thumbs on a phone, and the map on M. The panels are the game's own
+ * (`hud.css`); what is new is paper and enamel: a window sticker, and the plates the streets have on their corners.
+ */
+:root {
+  --enamel: #1d4483;
+  --enamel-line: #f3f0e6;
+  --chip: rgba(24, 21, 32, 0.78);
+}
+
+/* MARK: Street signs */
+
+/* A blue enamel plate for a street in the old town; white with a red edge, as a Danish road sign, for a road; brown
+   for somewhere one goes to look at. */
+.street-sign {
+  display: inline-block;
+  padding: 2px;
+  border: 2px solid #16121f;
+  border-radius: 4px;
+  background: var(--enamel);
+  color: var(--enamel-line);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+  text-shadow: none;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+.street-sign > span {
+  display: block;
+  padding: 1px 10px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+}
+.street-sign.road {
+  background: #fbf7ef;
+  color: #b3211c;
+}
+.street-sign.place {
+  background: #6a4227;
+}
+.street-sign.small-sign {
+  font-size: 12px;
+  line-height: 15px;
+}
+.street-sign.small-sign > span {
+  padding: 0 7px;
+}
+/* A new street is a new plate: it turns over on its hinge, once. */
+.drive-map .street-sign {
+  transform-origin: 50% 0;
+  animation: sign-swing 420ms var(--ease-pop);
+}
+@keyframes sign-swing {
+  from {
+    transform: perspective(300px) rotateX(-88deg);
+  }
+}
+
+/* MARK: Driving */
+
+.drive-hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none !important;
+  user-select: none;
+}
+.drive-hud p {
+  margin: 0;
+}
+
+.drive-map {
+  position: absolute;
+  left: 20px;
+  bottom: 18px;
+  /* As wide as the map, however long the street's name: a longer plate hangs out to the right. */
+  display: grid;
+  grid-template-columns: 100%;
+}
+.drive-map > :is(.street-sign, .drive-way) {
+  width: max-content;
+  margin-inline: auto;
+}
+.drive-hud .drive-map :is(.drive-round, .drive-round:hover, .drive-round:active) {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #79b4d1;
+  pointer-events: auto;
+  transform: none;
+  box-shadow:
+    0 0 0 3px #16121f,
+    0 0 0 5px rgba(251, 247, 239, 0.75),
+    0 0 0 7px #16121f,
+    0 6px 14px rgba(0, 0, 0, 0.35);
+}
+.drive-round canvas {
+  display: block;
+  border-radius: 50%;
+}
+.drive-north {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #16121f;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
+/* Hung from the map, over its rim. */
+.drive-map .street-sign {
+  position: relative;
+  margin-top: -14px;
+}
+.drive-way {
+  margin-block: 0 14px;
+  padding: 3px 10px;
+  border: 2px solid #16121f;
+  border-radius: 4px;
+  background: #f2c653;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.drive-way b {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.drive-car {
+  position: absolute;
+  right: 20px;
+  bottom: 18px;
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+.drive-speed {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 158px;
+  padding: 4px 14px 6px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--paper);
+}
+.drive-speed strong {
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 52px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.drive-speed span {
+  font-size: 13px;
+  color: #d6cfdd;
+}
+.drive-speed em {
+  margin-right: auto;
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.drive-riders {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.drive-riders li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 2px 10px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--paper);
+  font-weight: 700;
+}
+.seat {
+  position: relative;
+  display: block;
+  line-height: 0;
+}
+.face {
+  display: block;
+  border-radius: 4px;
+  background: #cfe0ea;
+  image-rendering: pixelated;
+}
+.wheel-icon {
+  position: absolute;
+  left: -7px;
+  bottom: -5px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--ink);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.7;
+}
+.wheel-icon .hub {
+  fill: var(--accent);
+}
+
+/* The keys: there as you sit down, gone in a moment, back on H. */
+.drive-keys {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.drive-keys p {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--paper);
+}
+.drive-keys dl {
+  display: flex;
+  margin: 0;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--paper);
+}
+.drive-keys dl > div {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 7px 11px 5px;
+}
+.drive-keys dt {
+  display: flex;
+  gap: 3px;
+}
+.drive-keys dd::first-letter {
+  text-transform: uppercase;
+}
+.drive-keys dd {
+  margin: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.drive-keys kbd {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 2px 0 #a79fae;
+}
+
+/* A notice from the town takes the keys' place while it is up; with thumbs on the screen, the top's. */
+.dialog ~ .drive-hud .drive-keys {
+  display: none;
+}
+.dialog:has(~ .drive-hud.touch) {
+  top: 128px;
+  bottom: auto;
+}
+
+/* What the keys do about the car, on the town's own paper, clear of the keys. */
+.drive-hud .piece-hint {
+  bottom: 96px;
+  font-size: 14px;
+}
+.drive-line {
+  position: absolute;
+  right: 20px;
+  bottom: 264px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--paper);
+  animation: rise-in 180ms var(--ease-out);
+}
+
+.drive-hud .drive-line.parked {
+  right: auto;
+  left: 50%;
+  bottom: 96px;
+  max-width: calc(100vw - 32px);
+  translate: -50% 0;
+}
+
+/* What is said in town, over the round map, for a while. */
+.drive-say {
+  position: absolute;
+  left: 20px;
+  bottom: 276px;
+  width: min(340px, 40vw);
+  color: var(--paper);
+}
+.drive-say ol {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.drive-say li {
+  padding: 2px 9px;
+  border-radius: 5px;
+  background: var(--chip);
+}
+.drive-say input {
+  width: 100%;
+  pointer-events: auto;
+}
+
+.drive-menu p {
+  margin: 0;
+}
+/* Over the town as the garage and the map are, not in a corner of it. */
+.drive-menu {
+  position: absolute;
+  inset: 0;
+}
+.drive-menu .pills {
+  justify-self: start;
+}
+.drive-menu .fps-menu-side {
+  width: min(520px, 100%);
+}
+.drive-menu .fps-settings {
+  margin-top: 10px;
+}
+.drive-setting {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+.drive-this {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.drive-this strong {
+  font-size: 15px;
+}
+
+/* MARK: Two thumbs */
+
+.touch {
+  --safe: max(14px, env(safe-area-inset-bottom));
+}
+.touch :is(button, .touch-steer) {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.touch .drive-map {
+  left: 14px;
+  top: 14px;
+  bottom: auto;
+}
+.touch .street-sign {
+  margin-top: -9px;
+  font-size: 12px;
+  line-height: 15px;
+}
+.touch .street-sign > span {
+  padding: 0 7px;
+}
+.touch .drive-north {
+  width: 15px;
+  height: 15px;
+  font-size: 9px;
+  line-height: 11px;
+}
+.touch-top {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.drive-hud.touch .touch-top button {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border-radius: 8px;
+  background: rgba(43, 36, 51, 0.82);
+  font-size: 20px;
+}
+.drive-riders.faces {
+  display: flex;
+  gap: 4px;
+  margin-right: 6px;
+}
+.drive-riders.faces li {
+  padding: 3px;
+}
+.touch .drive-speed {
+  position: absolute;
+  left: 50%;
+  bottom: var(--safe);
+  translate: -50% 0;
+  min-width: 104px;
+  padding: 2px 10px 4px;
+}
+.touch .drive-speed strong {
+  font-size: 34px;
+  line-height: 36px;
+}
+.touch .drive-speed span {
+  font-size: 11px;
+}
+.drive-hud.touch .touch-top .take {
+  width: auto;
+  padding: 0 12px;
+  background: var(--accent);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+/* The whole lower left takes the thumb, wherever it lands; the wheel shows where that is. */
+.touch-steer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44%;
+  height: 58%;
+}
+.touch-wheel {
+  position: absolute;
+  left: 18px;
+  bottom: var(--safe);
+  width: 236px;
+  height: 92px;
+}
+.touch-wheel .track {
+  position: absolute;
+  inset: 14px 0;
+  border: 2px solid #16121f;
+  border-radius: 34px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(50% - 1px),
+      rgba(251, 247, 239, 0.35) 0 calc(50% + 1px),
+      transparent 0
+    ),
+    rgba(43, 36, 51, 0.6);
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.touch-wheel .track::before,
+.touch-wheel .track::after {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  color: rgba(251, 247, 239, 0.7);
+  font-size: 15px;
+}
+.touch-wheel .track::before {
+  content: "◀";
+  left: 12px;
+}
+.touch-wheel .track::after {
+  content: "▶";
+  right: 12px;
+}
+.touch-wheel svg {
+  position: absolute;
+  left: calc(50% - 46px);
+  top: 0;
+  width: 92px;
+  height: 92px;
+  transform: translateX(calc(var(--steer) * var(--slide, 72px))) rotate(calc(var(--steer) * 100deg));
+  fill: none;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
+}
+.touch-wheel :is(.rim, .spoke) {
+  stroke: var(--paper);
+  stroke-width: 7;
+}
+.touch-wheel .rim {
+  stroke-width: 9;
+}
+.touch-wheel .hub {
+  fill: var(--accent);
+  stroke: #16121f;
+  stroke-width: 2;
+}
+/* The pedals, ribbed so that they read as pedals and not as two more buttons. */
+.drive-hud.touch .pedal {
+  position: absolute;
+  bottom: var(--safe);
+  padding: 0;
+  border: 2px solid #16121f;
+  border-radius: 10px;
+  background: repeating-linear-gradient(#4d4458 0 9px, #393143 9px 13px);
+  box-shadow:
+    inset 0 0 0 3px rgba(251, 247, 239, 0.4),
+    0 6px 0 #16121f;
+  opacity: 0.92;
+}
+.drive-hud.touch .pedal.down {
+  transform: translateY(5px);
+  background: repeating-linear-gradient(#e9b73d 0 9px, #c5952a 9px 13px);
+  box-shadow:
+    inset 0 0 0 3px rgba(43, 36, 51, 0.45),
+    0 1px 0 #16121f;
+}
+.pedal > span {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  translate: -50% 0;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgba(24, 21, 32, 0.85);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 700;
+}
+.drive-hud.touch .pedal.gas {
+  right: 18px;
+  width: 78px;
+  height: 132px;
+}
+.drive-hud.touch .pedal.brake {
+  right: 110px;
+  width: 100px;
+  height: 84px;
+}
+.drive-hud.touch .touch-hand {
+  position: absolute;
+  right: 110px;
+  bottom: calc(var(--safe) + 100px);
+  width: 100px;
+  height: 46px;
+  border-radius: 10px;
+  background: rgba(43, 36, 51, 0.82);
+  color: #ff8a80;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 18px;
+}
+.touch-hand small {
+  display: block;
+  color: var(--paper);
+  font-size: 11px;
+  line-height: 12px;
+}
+@media (max-width: 700px) {
+  .touch {
+    --safe: max(34px, env(safe-area-inset-bottom));
+  }
+  .touch .drive-map {
+    top: max(44px, env(safe-area-inset-top));
+  }
+  .touch-top {
+    top: max(44px, env(safe-area-inset-top));
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 212px;
+  }
+  .touch-top .drive-riders {
+    order: 9;
+    margin: 0;
+  }
+  .touch-wheel {
+    --slide: 42px;
+
+    left: 12px;
+    width: 172px;
+  }
+  .drive-hud.touch .pedal.gas {
+    right: 12px;
+  }
+  .drive-hud.touch :is(.pedal.brake, .touch-hand) {
+    right: 100px;
+    width: 88px;
+  }
+  .touch .drive-speed {
+    bottom: calc(var(--safe) + 108px);
+    left: 12px;
+    translate: 0 0;
+  }
+}
+.touch .drive-line {
+  top: 128px;
+  right: auto;
+  left: 50%;
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 28px);
+  translate: -50% 0;
+}
+.touch .drive-say {
+  top: 14px;
+  bottom: auto;
+  left: 128px;
+}
+
+/* MARK: The garage */
+
+.modal.garage {
+  width: min(1180px, calc(100vw - 24px));
+  height: min(772px, calc(100vh - 40px));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.garage .modal-head {
+  position: relative;
+  z-index: auto;
+  top: 0;
+  margin: 0;
+  justify-content: flex-start;
+  gap: 14px;
+}
+.garage .pills small {
+  opacity: 0.75;
+}
+.garage-floor {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  min-height: 0;
+}
+/* A shut roller door, a floor, and one good lamp. */
+.garage-stage {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 58% 34% at 50% 74%, rgba(255, 214, 140, 0.26), transparent 70%),
+    linear-gradient(
+      transparent 58%,
+      color-mix(in srgb, var(--panel-solid), #000 40%) 58% calc(58% + 3px),
+      color-mix(in srgb, var(--panel-solid), #000 18%) calc(58% + 3px)
+    ),
+    repeating-linear-gradient(
+      color-mix(in srgb, var(--panel-solid), #fff 6%) 0 15px,
+      color-mix(in srgb, var(--panel-solid), #fff 1%) 15px 17px
+    );
+}
+.car-turntable {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+.car-turntable:active {
+  cursor: grabbing;
+}
+.car-turntable > canvas {
+  width: 100%;
+  height: 100%;
+}
+/* Low has no 3D: the car stands on a plain disc, drawn as the rest of its town is. */
+.turntable-flat {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  display: grid;
+  justify-items: center;
+  translate: -50% -100%;
+}
+.turntable-flat::before {
+  content: "";
+  position: absolute;
+  bottom: -46px;
+  width: 430px;
+  height: 96px;
+  border: 4px solid #16121f;
+  border-radius: 50%;
+  background: #7b7088;
+  box-shadow: 0 10px 0 #16121f;
+}
+.car-flat {
+  position: relative;
+}
+.car-picture {
+  display: inline-block;
+}
+.car-picture canvas {
+  display: block;
+}
+.car-picture canvas[hidden] {
+  display: none;
+}
+.garage-name {
+  position: absolute;
+  left: 20px;
+  top: 16px;
+  right: 20px;
+  pointer-events: none;
+}
+.modal .garage-name h3 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+}
+.garage-name p {
+  max-width: 460px;
+  font-size: 14px;
+  color: #ddd4e6;
+}
+.garage-paints {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+}
+.garage-paints p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+.garage-paints strong {
+  color: var(--text);
+}
+.garage-paints > div {
+  display: flex;
+  gap: 6px;
+}
+.modal.garage .garage-paints :is(button, button:hover) {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: var(--paint);
+}
+.modal.garage .garage-paints button[aria-checked="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.garage-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-left: 2px solid var(--edge, #16121f);
+  background: color-mix(in srgb, var(--panel-solid), #000 14%);
+}
+/* The sheet in a new car's window: paper, and it doesn't lie. */
+.sticker {
+  position: relative;
+  padding: 12px 14px 10px;
+  border: 2px solid #16121f;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+}
+.sticker-head {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--ink);
+  font-size: 12px;
+  color: #5d5367;
+}
+.sticker-head strong {
+  font-weight: 800;
+  color: var(--ink);
+}
+.specs {
+  display: grid;
+  gap: 13px;
+  margin: 12px 0 10px;
+}
+.specs > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.specs dt {
+  font-weight: 700;
+}
+.specs dd {
+  margin: 0;
+  text-align: right;
+}
+.specs :is(.spec-bar, .spec-seats) {
+  grid-column: 1 / -1;
+}
+.spec-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) left / var(--share) 100% no-repeat,
+    #ddd5c6;
+  transition: background-size 240ms var(--ease-out);
+}
+/* The car you have now. */
+.spec-bar i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 1px;
+  background: #d8392f;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+.sticker-key {
+  min-height: 17px;
+  font-size: 12px;
+  color: #5d5367;
+}
+.sticker-key i {
+  display: inline-block;
+  width: 4px;
+  height: 12px;
+  margin-right: 5px;
+  border-radius: 1px;
+  background: #d8392f;
+  vertical-align: -2px;
+}
+.spec-seats {
+  display: flex;
+  gap: 4px;
+}
+.spec-seats i {
+  width: 16px;
+  height: 17px;
+  border-radius: 4px 4px 2px 2px;
+  border: 2px solid var(--ink);
+}
+.spec-seats i:first-child {
+  background: var(--ink);
+}
+.sticker-price,
+.sticker-foot {
+  margin: 8px -14px -10px !important;
+  padding: 8px 14px;
+  border-top: 2px dashed #b9ae9c;
+}
+.sticker-price {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.garage-do {
+  display: grid;
+  gap: 8px;
+}
+.garage .big {
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.garage button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.to-go {
+  padding: 9px 12px;
+  border: 2px solid #16121f;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #6b5320 var(--fill), #352c41 0);
+  font-size: 15px;
+  text-align: center;
+}
+.to-go strong {
+  color: var(--accent);
+}
+
+/* The range: a shelf of cars, each as long as it is. */
+.range {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  flex-shrink: 0;
+  border-top: 2px solid var(--edge, #16121f);
+  background: color-mix(in srgb, var(--panel-solid), #000 28%);
+}
+.modal.garage .range button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: 8px 2px 9px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  line-height: 15px;
+}
+.modal.garage .range button:hover {
+  background: rgba(251, 247, 239, 0.07);
+}
+.modal.garage .range button + button {
+  border-left: 1px solid rgba(251, 247, 239, 0.09);
+}
+.modal.garage .range :is(button[aria-checked="true"], button[aria-checked="true"]:hover) {
+  background: color-mix(in srgb, var(--panel-solid), #fff 9%);
+  box-shadow: inset 0 4px 0 var(--accent);
+}
+.range .car-picture {
+  margin-bottom: 2px;
+}
+.range small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.range b {
+  font-size: 13px;
+}
+.range .price,
+.range .tag {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.range .price {
+  color: var(--accent);
+}
+.range .far .price {
+  color: var(--muted);
+}
+.range .price i {
+  display: block;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--accent) var(--fill), rgba(251, 247, 239, 0.18) 0);
+}
+.range .tag {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: rgba(143, 227, 255, 0.16);
+  color: var(--good);
+}
+.range.mine {
+  grid-template-columns: repeat(auto-fill, 130px);
+}
+.range .empty-bay {
+  align-content: center !important;
+  min-height: 128px;
+}
+
+/* Just bought: the sheet comes off, and for once there is nothing else on the screen. */
+.revealing .garage-floor {
+  grid-template-columns: 1fr;
+}
+.revealing .car-turntable {
+  bottom: 60px;
+}
+.revealing .garage-name {
+  text-align: center;
+}
+.modal.revealing .garage-name h3 {
+  font-size: 40px;
+  line-height: 48px;
+}
+.revealing .garage-name p {
+  max-width: none;
+  margin-inline: auto;
+}
+.garage-new {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 12px;
+}
+.garage-new p {
+  flex-basis: 100%;
+  text-align: center;
+}
+.garage-new .big {
+  padding-inline: 26px;
+}
+.garage-bits {
+  pointer-events: none;
+}
+.garage-bits i {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(22, 18, 31, 0.5);
+  opacity: 0;
+  animation: garage-bit 1900ms var(--late) cubic-bezier(0.3, 0.1, 0.6, 1);
+}
+@keyframes garage-bit {
+  0% {
+    opacity: 1;
+    transform: translateY(-90px) rotate(0);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(120px) rotate(280deg);
+  }
+}
+
+/* Nothing here yet: the bay is painted already. */
+.garage-wait {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.garage-empty {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.garage-empty h3 {
+  margin: 8px 0 0;
+  font-size: 20px;
+}
+.garage-empty p {
+  max-width: 520px;
+  color: #ddd4e6;
+}
+.garage-empty .row {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.empty-spot {
+  display: grid;
+  place-items: center;
+  width: 420px;
+  height: 170px;
+  border: 5px solid #e8e1d2;
+  border-bottom: 0;
+  background: #4c4659;
+  transform: perspective(700px) rotateX(38deg);
+}
+.empty-spot span {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: rgba(251, 247, 239, 0.8);
+}
+
+/* The company's: a row of painted bays, seen from above. */
+.company-cars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  min-height: 0;
+}
+.car-park {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+}
+.car-park-head strong {
+  margin-right: 8px;
+  font-size: 18px;
+}
+.car-park ol {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.car-park li {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 10px;
+}
+.bay {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: start;
+  justify-content: center;
+  padding-top: 28px;
+  border-top: 12px solid #cfc6b4;
+  border-left: 4px solid #e8e1d2;
+  background: #4c4659;
+}
+.car-park li:last-child .bay {
+  border-right: 4px solid #e8e1d2;
+}
+.bay-n {
+  position: absolute;
+  bottom: 6px;
+  font-size: 22px;
+  font-weight: 800;
+  color: rgba(251, 247, 239, 0.75);
+}
+.bay-out {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 168px;
+  margin-top: 51px;
+  border: 2px dashed rgba(251, 247, 239, 0.42);
+  border-radius: 10px;
+  color: rgba(251, 247, 239, 0.8);
+  text-align: center;
+}
+.next .bay-out {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.bay-says {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 3px;
+  min-height: 88px;
+  padding-left: 6px;
+  font-size: 12px;
+}
+.bay-says b {
+  font-size: 14px;
+}
+.bay-who {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bay-says .link {
+  padding: 0;
+}
+.modal.garage .order button {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 6px;
+  border: 2px solid transparent;
+  background: none;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: left;
+}
+.modal.garage .order :is(button[aria-checked="true"], button[aria-checked="true"]:hover) {
+  border-color: var(--ink);
+  background: #f2dfae;
+}
+.modal.garage .order button:hover {
+  background: #efe6d2;
+}
+.order button small {
+  display: block;
+  font-size: 12px;
+  color: #5d5367;
+}
+.order-price {
+  font-weight: 800;
+}
+.order-line {
+  margin-top: 8px !important;
+  padding: 8px 2px 0;
+  border-top: 2px dashed #b9ae9c;
+  font-style: italic;
+}
+.ask-owner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 2px solid #16121f;
+  border-radius: 3px;
+  background: #352c41;
+}
+.ask-owner strong {
+  display: block;
+}
+
+/* MARK: The map */
+
+.modal.town-map {
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.town-map .modal-head {
+  position: relative;
+  top: 0;
+  margin: 0;
+  padding-block: 6px;
+}
+.town-map-body {
+  display: grid;
+  grid-template-columns: auto 232px;
+  min-height: 0;
+}
+.sheet-scroll {
+  overflow: hidden;
+}
+.sheet {
+  position: relative;
+  height: min(808px, calc(100vh - 66px));
+  max-width: calc(100vw - 250px);
+  overflow: hidden;
+}
+.sheet > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.sheet > canvas + canvas {
+  cursor: pointer;
+}
+.map-label {
+  position: absolute;
+  translate: -50% -50%;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 12px;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px #fff6df,
+    0 0 2px #fff6df,
+    0 0 3px #fff6df;
+  pointer-events: none;
+}
+.map-label.up {
+  rotate: -90deg;
+}
+.map-label.tight {
+  font-size: 10px;
+  letter-spacing: -0.04em;
+}
+.map-label.road {
+  color: var(--paper);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  padding: 0 7px;
+  background: #5a5468;
+  text-shadow: none;
+}
+.map-label.quarter {
+  font-size: 17px;
+  letter-spacing: 0.02em;
+}
+.map-label.small {
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 600;
+}
+.map-label.parking {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: #2f63c4;
+  color: #fff;
+  text-align: center;
+  line-height: 15px;
+  text-shadow: none;
+}
+.map-pin {
+  position: absolute;
+  pointer-events: none;
+  translate: -50% -50%;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: none;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+.map-pin.on {
+  width: 32px;
+  height: 32px;
+  background: #f2c653;
+  font-size: 16px;
+  line-height: 28px;
+}
+:is(.map-flag, .map-car, .map-face, .map-me, .map-spot) {
+  pointer-events: none;
+}
+/* Where the click was, when it was on nothing in particular. */
+.map-spot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  translate: -50% -50%;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: #f2c653;
+}
+.map-flag {
+  position: absolute;
+  margin-top: 4px;
+  translate: -50% 0;
+  padding: 0 7px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: #f2c653;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.map-car {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paint);
+  color: #fff;
+}
+.map-car small,
+.map-face small {
+  font-size: 11px;
+  font-weight: 700;
+}
+.map-face {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px 1px 1px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.map-me {
+  position: absolute;
+  translate: -50% -50%;
+  width: 30px;
+  height: 30px;
+}
+.map-me svg {
+  width: 100%;
+  height: 100%;
+  fill: #ff4b3e;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 1px var(--ink)) drop-shadow(0 0 1px var(--ink));
+}
+.map-card {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  width: min(270px, 70vw);
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 rgba(43, 36, 51, 0.35);
+}
+/* On paper the flat skin's see-through gold would be gold on cream. */
+.modal.town-map .map-card .primary {
+  background: var(--accent);
+  color: var(--ink);
+}
+.map-card p {
+  margin: 0;
+}
+.map-card b {
+  font-size: 15px;
+}
+.compass {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  display: grid;
+  justify-items: center;
+  color: var(--ink);
+}
+.compass svg {
+  width: 46px;
+  fill: rgba(251, 247, 239, 0.8);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.compass .n {
+  fill: #d8392f;
+}
+.compass .s {
+  fill: var(--paper);
+}
+.map-side {
+  overflow-y: auto;
+  padding: 12px 12px;
+  border-left: 2px solid var(--edge, #16121f);
+}
+.map-side h3 {
+  margin: 0;
+}
+.map-side input {
+  width: 100%;
+  margin-bottom: 14px;
+  font-size: 12px;
+}
+.map-side ul {
+  margin: 6px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.modal.town-map .map-side li button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 7px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+.modal.town-map .map-side li button:hover {
+  background: rgba(251, 247, 239, 0.12);
+}
+.modal.town-map .map-side li :is(button[aria-pressed="true"], button[aria-pressed="true"]:hover) {
+  background: var(--accent);
+  color: var(--ink);
+}
+.map-side li small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.map-side li [aria-pressed="true"] small {
+  color: inherit;
+}
+.map-key {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.map-key div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+.map-key dd {
+  margin: 0;
+}
+.map-key i {
+  display: block;
+  background: #d9574a;
+  width: 15px;
+  height: 11px;
+  border: 1px solid #16121f;
+}
+.map-key .mine {
+  background: #f2c653;
+}
+.map-key .p {
+  height: 15px;
+  border: 0;
+  border-radius: 3px;
+  background: #2f63c4;
+  color: #fff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* A phone: the car first, then the shelf to pick from, then the sticker. */
+@media (max-width: 760px) {
+  .modal.garage {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    padding: 0 0 104px;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+  .garage .modal-head {
+    flex-wrap: wrap;
+    padding: max(48px, env(safe-area-inset-top)) 12px 10px;
+    gap: 10px;
+  }
+  .garage .modal-head .pills {
+    order: 9;
+    flex-basis: 100%;
+  }
+  .garage .pills button {
+    flex: 1;
+    min-height: 36px;
+  }
+  .garage-floor,
+  .company-cars {
+    flex: none;
+    display: contents;
+  }
+  .garage-stage {
+    order: 1;
+    flex: none;
+    height: 312px;
+  }
+  .garage-name {
+    left: 14px;
+    top: 10px;
+    right: 14px;
+  }
+  .modal .garage-name h3 {
+    font-size: 23px;
+    line-height: 28px;
+  }
+  .garage-name p {
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .garage-paints {
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+  }
+  .garage-paints p {
+    display: none;
+  }
+  .garage-paints > div {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .range,
+  .range.mine {
+    order: 2;
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+  .range button {
+    flex: 0 0 98px;
+    scroll-snap-align: center;
+  }
+  .garage-side {
+    order: 3;
+    border-left: 0;
+    padding: 12px 12px max(20px, env(safe-area-inset-bottom));
+  }
+  .specs {
+    gap: 9px;
+  }
+  /* The one thing to press is always under the thumb. */
+  .garage-do {
+    position: fixed;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 12px max(22px, env(safe-area-inset-bottom));
+    border-top: 2px solid var(--edge, #16121f);
+    background: var(--panel-solid);
+  }
+  .garage-do button {
+    min-height: 48px;
+  }
+}
+
+/* A phone on its side: the car and its sticker, the shelf a push below. */
+@media (max-height: 500px) and (min-width: 761px) {
+  .modal.garage {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+  .garage .modal-head {
+    padding: 5px max(12px, env(safe-area-inset-left));
+  }
+  .garage-floor {
+    flex: none;
+    grid-template-columns: 1fr 356px;
+    height: calc(100dvh - 44px);
+  }
+  .modal .garage-name h3 {
+    font-size: 21px;
+    line-height: 26px;
+  }
+  .garage-name {
+    top: 8px;
+  }
+  .garage-name p {
+    font-size: 12px;
+  }
+  .garage-paints p,
+  .sticker-head {
+    display: none;
+  }
+  .garage-side {
+    gap: 9px;
+    padding: 10px;
+  }
+  .sticker {
+    padding: 10px 12px 8px;
+  }
+  .specs {
+    gap: 8px;
+    margin: 0 0 6px;
+  }
+  .specs > div {
+    grid-template-columns: 92px 1fr 102px;
+    align-items: center;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  .specs :is(.spec-bar, .spec-seats) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .specs dd:not(.spec-bar, .spec-seats) {
+    grid-column: 3;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .spec-bar {
+    height: 10px;
+  }
+  .spec-seats i {
+    width: 11px;
+    height: 12px;
+  }
+  .sticker-price {
+    margin: 4px -12px -8px !important;
+    padding: 4px 12px;
+    font-size: 20px;
+  }
+  .range,
+  .range.mine {
+    display: flex;
+    overflow-x: auto;
+  }
+  .range button {
+    flex: 0 0 98px;
+  }
+}
+
+/* A ring round whatever the keyboard is on. */
+:is(.garage, .town-map, .drive-hud) :is(button, input, [tabindex]):focus-visible {
+  outline: 2px solid var(--good);
+  outline-offset: 2px;
+}
+
+/* A phone: the sheet is pushed about under the finger, and the list is below it. */
+@media (max-width: 760px), (max-height: 500px) {
+  .modal.town-map {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+  }
+  .town-map .modal-head {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .town-map .modal-aside {
+    display: none;
+  }
+  .town-map .modal-head .icon {
+    margin-left: auto;
+  }
+  .town-map-body {
+    flex: 1;
+    grid-template-columns: none;
+    grid-template-rows: 1fr minmax(0, 38%);
+  }
+  .sheet-scroll {
+    overflow: auto;
+    min-height: 0;
+  }
+  .sheet {
+    width: 860px;
+    max-width: none;
+    height: auto;
+  }
+  .map-side {
+    border-top: 2px solid var(--edge, #16121f);
+    border-left: 0;
+  }
+  .modal.town-map .map-side li button {
+    min-height: 44px;
+  }
+}
+@media (max-height: 500px) and (min-width: 761px) {
+  .town-map-body {
+    grid-template-columns: 1fr 232px;
+    grid-template-rows: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drive-map .street-sign {
+    animation: none;
+  }
+  .garage-bits {
+    display: none;
+  }
+}

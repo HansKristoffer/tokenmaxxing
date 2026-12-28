@@ -62,12 +62,7 @@ export function claddingOf(mesh: THREE.Mesh, mat: THREE.Material): Cladding | nu
   return guess(m.color);
 }
 
-const P = new THREE.Vector3();
-const N = new THREE.Vector3();
-const U = new THREE.Vector3();
-const V = new THREE.Vector3();
 const S = new THREE.Vector3();
-const UP = new THREE.Vector3(0, 1, 0);
 const nm = new THREE.Matrix3();
 
 /**
@@ -88,47 +83,71 @@ export function cladUv(
     return out;
   }
   const layer = (material === "pane" ? PANE : LAYER[material]) + 1;
+  const m = matrix.elements;
+  // Numbers all the way down: a town has a million corners, and a vector for each was most of what this cost.
   if (LAID.has(material)) {
-    nm.getNormalMatrix(matrix);
+    const f = nm.getNormalMatrix(matrix).elements;
     for (let i = 0; i < pos.count; i++) {
-      P.fromBufferAttribute(pos, i).applyMatrix4(matrix);
-      N.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
-      if (Math.abs(N.y) > 0.97) out.set([P.x, P.z, layer], i * 3);
-      else {
-        // Along the wall or slope, and up it.
-        U.crossVectors(UP, N).normalize();
-        V.crossVectors(N, U);
-        out.set([P.dot(U), P.dot(V), layer], i * 3);
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      const px = m[0]! * x + m[4]! * y + m[8]! * z + m[12]!;
+      const py = m[1]! * x + m[5]! * y + m[9]! * z + m[13]!;
+      const pz = m[2]! * x + m[6]! * y + m[10]! * z + m[14]!;
+      const a = nor.getX(i);
+      const b = nor.getY(i);
+      const c = nor.getZ(i);
+      const nx = f[0]! * a + f[3]! * b + f[6]! * c;
+      const ny = f[1]! * a + f[4]! * b + f[7]! * c;
+      const nz = f[2]! * a + f[5]! * b + f[8]! * c;
+      const o = i * 3;
+      const flat = Math.sqrt(nx * nx + nz * nz);
+      const long = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      out[o + 2] = layer;
+      if (Math.abs(ny) > 0.97 * long) {
+        out[o] = px;
+        out[o + 1] = pz;
+        continue;
       }
+      // Along the wall or slope, and up it.
+      const ux = nz / flat;
+      const uz = -nx / flat;
+      out[o] = px * ux + pz * uz;
+      out[o + 1] = (px * ny * uz + py * (nz * ux - nx * uz) - pz * ny * ux) / long;
     }
     return out;
   }
   if (!src.boundingBox) src.computeBoundingBox();
-  const size = src.boundingBox!.getSize(new THREE.Vector3());
+  const { min, max } = src.boundingBox!;
   S.setFromMatrixScale(matrix);
-  size.multiply(S);
-  const dims = [size.x, size.y, size.z];
-  const scale = [S.x, S.y, S.z];
+  const [wide, high, deep] = [(max.x - min.x) * S.x, (max.y - min.y) * S.y, (max.z - min.z) * S.z];
   // A place of its own on the sheet, by where it stands: no two planks alike.
-  const e = matrix.elements;
-  const seed = Math.abs(Math.sin(e[12]! * 12.99 + e[13]! * 78.23 + e[14]! * 37.72) * 43758.5);
+  const seed = Math.abs(Math.sin(m[12]! * 12.99 + m[13]! * 78.23 + m[14]! * 37.72) * 43758.5);
   const [du, dv] = [(seed % 1) * 4, ((seed * 7.13) % 1) * 4];
   const round = src.type === "CylinderGeometry" || src.type === "ConeGeometry";
   const uv = src.getAttribute("uv");
-  const girth = round ? Math.PI * (dims[0]! + dims[2]!) * 0.5 : 0;
+  const girth = round ? Math.PI * (wide + deep) * 0.5 : 0;
   for (let i = 0; i < pos.count; i++) {
-    P.fromBufferAttribute(pos, i);
-    N.fromBufferAttribute(nor, i);
-    const p = [P.x * scale[0]!, P.y * scale[1]!, P.z * scale[2]!];
-    const n = [Math.abs(N.x), Math.abs(N.y), Math.abs(N.z)];
-    if (round && uv && n[1]! < 0.8) {
-      out.set([p[1]! + du, uv.getX(i) * girth + dv, layer], i * 3);
+    const x = pos.getX(i) * S.x;
+    const y = pos.getY(i) * S.y;
+    const z = pos.getZ(i) * S.z;
+    const nx = Math.abs(nor.getX(i));
+    const ny = Math.abs(nor.getY(i));
+    const nz = Math.abs(nor.getZ(i));
+    const o = i * 3;
+    out[o + 2] = layer;
+    if (round && uv && ny < 0.8) {
+      out[o] = y + du;
+      out[o + 1] = uv.getX(i) * girth + dv;
       continue;
     }
-    const face = n[0]! > n[1]! && n[0]! > n[2]! ? 0 : n[1]! > n[2]! ? 1 : 2;
-    const [a, b] = face === 0 ? [1, 2] : face === 1 ? [0, 2] : [0, 1];
-    const along = dims[a]! >= dims[b]!;
-    out.set([p[along ? a : b]! + du, p[along ? b : a]! + dv + face * 1.3, layer], i * 3);
+    // The face it is on: its two sides, the longer of them along the grain.
+    const face = nx > ny && nx > nz ? 0 : ny > nz ? 1 : 2;
+    const a = face === 0 ? y : x;
+    const b = face === 2 ? y : z;
+    const isAlong = face === 0 ? high >= deep : face === 1 ? wide >= deep : wide >= high;
+    out[o] = (isAlong ? a : b) + du;
+    out[o + 1] = (isAlong ? b : a) + dv + face * 1.3;
   }
   return out;
 }

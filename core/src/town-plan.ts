@@ -1,8 +1,9 @@
 /**
- * Where everything round the square stands. The town works it out by itself: buildings are put down one at a time,
- * each on the nearest ground to the square that it fits on, a little to the side of where the last one went, facing
- * south or east; then a lane is trodden from its door to the nearest one there is. What is left over grows wild:
- * woods, meadows, hedges, boulders.
+ * Where everything round the square stands. The old town, the roads and the coast are drawn by hand (`old-town.ts`)
+ * and are kept free before anything else, the shops' places among them. The companies the town puts down by itself:
+ * one at a time, each on the nearest ground to the square that it fits on, a little to the side of where the last one
+ * went, facing south or east; then a lane is trodden from its door to the nearest one there is, a pavement or a
+ * cobbled street included. What is left over grows wild: woods, meadows, hedges, boulders.
  *
  * Two rules keep it the same for everyone and at rest. A site only looks at the sites before it, so the server and
  * every client get the same town from the same numbers, and a new house never moves an old one. And a company keeps
@@ -10,8 +11,26 @@
  *
  * Pure geometry: `maps.ts` turns it into tiles.
  */
+import { DISTRICTS } from "./district.ts";
 import { random } from "./games/random.ts";
-import { SHOP_IDS, type ShopId } from "./shoprooms.ts";
+import {
+  type Box,
+  CAR_PARKS,
+  COAST,
+  FIXED_SITES,
+  GARAGE_SITE,
+  GATE_TOWERS,
+  HALL,
+  inOldTown,
+  isPavement,
+  isRoadway,
+  ROADS,
+  STREETS,
+  TOWNHOUSES,
+  WALL_GAPS,
+  WALLS,
+} from "./old-town.ts";
+import type { ShopId } from "./shoprooms.ts";
 
 /** Which way a building looks. Only these two: both fronts show from where the camera first stands. */
 export type Front = "down" | "right";
@@ -49,12 +68,8 @@ const TRAIL: readonly (readonly [number, number])[] = [
 ];
 
 type Fixed = ShopId | "julemarked";
-/** The buildings that are always there, in the order they are put down: the first stand nearest the square. */
-const FIXED: readonly Fixed[] = ["julemarked", ...SHOP_IDS];
-const FIXED_SIZE: Record<"shop" | "julemarked", readonly [number, number]> = {
-  shop: [5, 4],
-  julemarked: [7, 3],
-};
+/** No company builds from this row on: the coast road's pavement and all south of it. */
+const SHORE = Math.max(...ROADS.map((r) => r.box[1])) - 1;
 
 /** What stands on a tile, as far as finding room for the next thing goes. */
 const FREE = 0;
@@ -150,24 +165,63 @@ class Plan {
 
   constructor() {
     const { ground } = this;
-    for (let y = SQUARE.y; y < SQUARE.y + SQUARE.h; y++)
-      for (let x = SQUARE.x; x < SQUARE.x + SQUARE.w; x++) ground[at(x, y)] = KEPT;
+    this.keep();
     for (let y = WOODS.y - 14; y <= WOODS.y + 14; y++)
       for (let x = WOODS.x - 16; x <= WOODS.x + 16; x++)
         if (ground[at(x, y)] === FREE && inWoods(x, y)) ground[at(x, y)] = WOOD;
     for (let y = MEADOW.y - 1; y <= MEADOW.y + MEADOW.h; y++)
       for (let x = MEADOW.x; x < MEADOW.x + MEADOW.w; x++) ground[at(x, y)] = WOOD;
-    // The road round the square, and the avenue.
+    // The road round the square, the avenue, and the ways through the wall.
     for (let x = 0; x < SQUARE.w; x++) for (const y of [0, SQUARE.h - 1]) this.tread(x, y);
     for (let y = 0; y < SQUARE.h; y++) for (const x of [0, SQUARE.w - 1]) this.tread(x, y);
     for (let x = AVENUE.from; x <= AVENUE.to; x++) this.tread(x, AVENUE.y);
-    for (let i = 0; i + 1 < TRAIL.length; i++) this.walk(TRAIL[i]!, (x, y) => this.is(TRAIL[i + 1]!, x, y));
-    for (const id of FIXED) {
-      const [w, h] = FIXED_SIZE[id === "julemarked" ? "julemarked" : "shop"];
-      const rnd = random(SEED * 7919 + FIXED.indexOf(id) * 104729 + 1);
-      this.fixed.set(id, this.build(w, h, "down", rnd));
+    for (const [x, y] of WALL_GAPS) this.tread(x, y);
+    // From every shop's door straight out to its street.
+    for (const [id, s] of Object.entries(FIXED_SITES)) {
+      const lot = makeLot(s.x, s.y, s.w, s.h, s.front);
+      this.fixed.set(id as Fixed, lot);
+      const [x, door] = lot.door;
+      for (let y = door + 1; ground[at(x, y)] !== LANE; y++) this.tread(x, y);
     }
+    for (let i = 0; i + 1 < TRAIL.length; i++) this.walk(TRAIL[i]!, (x, y) => this.is(TRAIL[i + 1]!, x, y));
+    // Through the gap south of the square, down to the coast road: the spine of the company quarter.
+    const [gx, gy] = WALL_GAPS.at(-1)!;
+    this.walk([gx, gy + 1], (x, y) => y > SQUARE.h && isPavement(x, y));
     this.lanesAtFixed = this.laneTiles.length;
+  }
+
+  /** Marks the ground that is drawn by hand, before anything is placed or trodden on what is left. */
+  private keep(): void {
+    const { ground } = this;
+    const mark = ([x0, y0, x1, y1]: Box, what: number) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) ground[at(x, y)] = what;
+    };
+    mark([-MID, COAST, SPAN - MID - 1, SPAN - MID - 1], KEPT);
+    for (let y = -MID; y < COAST; y++)
+      for (let x = -MID; x < SPAN - MID; x++) if (inOldTown(x, y)) ground[at(x, y)] = KEPT;
+    mark([SQUARE.x, SQUARE.y, SQUARE.x + SQUARE.w - 1, SQUARE.y + SQUARE.h - 1], KEPT);
+    for (const {
+      box: [x0, y0, x1, y1],
+    } of ROADS)
+      for (let y = y0 - 1; y <= y1 + 1; y++)
+        for (let x = x0 - 1; x <= x1 + 1; x++) {
+          if (isPavement(x, y)) ground[at(x, y)] = LANE;
+          else if (isRoadway(x, y)) ground[at(x, y)] = KEPT;
+        }
+    for (const { box } of CAR_PARKS) mark(box, KEPT);
+    for (const { box } of STREETS) mark(box, LANE);
+    // The quarters are their own files' ground (`district.ts`).
+    for (const { box } of DISTRICTS) mark(box, KEPT);
+    // A wall is as good as a house: nobody builds against it, or with their door to it.
+    for (const {
+      box: [x0, y0, x1, y1],
+    } of WALLS)
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) if (ground[at(x, y)] !== LANE) ground[at(x, y)] = BUILT;
+    for (const [x, y] of GATE_TOWERS) ground[at(x, y)] = BUILT;
+    for (const [x, y] of WALL_GAPS) ground[at(x, y)] = FREE;
+    for (const s of [...Object.values(FIXED_SITES), ...TOWNHOUSES, HALL, GARAGE_SITE])
+      mark([s.x, s.y, s.x + s.w - 1, s.y + s.h - 1], BUILT);
   }
 
   private is([x, y]: readonly [number, number], px: number, py: number): boolean {
@@ -223,6 +277,7 @@ class Plan {
   /** Room for `lot`: nothing on it or right beside it, no neighbour within `GAP`, and nobody across its door. */
   private fits(lot: Lot): boolean {
     const { x, y, w, h, front } = lot;
+    if (y + h > SHORE) return false;
     for (let dy = -GAP; dy < h + GAP; dy++)
       for (let dx = -GAP; dx < w + GAP; dx++) {
         const g = this.ground[at(x + dx, y + dy)];

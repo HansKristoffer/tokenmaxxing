@@ -5,6 +5,7 @@ import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { nearPill } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { bandCaption, bandPlaying, bandText, currentBandSet } from "./tavern-performance.ts";
 import { world } from "./world.ts";
 
@@ -17,8 +18,7 @@ const LOOKS = MUSICIANS.map((_, i) => ({
 
 export function bandInteract(x: number, y: number): boolean {
   if (world.room !== "inn" || world.map.at(x, y) !== "e") return false;
-  hud.set({ dialog: bandText() });
-  return true;
+  return act("Hear about the band", () => hud.set({ dialog: bandText() }));
 }
 
 export function drawTavernBand({ g, items, labels, now, toScreen, dpr }: Frame): void {

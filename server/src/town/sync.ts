@@ -6,7 +6,7 @@ import { main, type Sql, serial } from "../actors/shared.ts";
 import { brandFor } from "../brand.ts";
 import { boardsChanged } from "./boards.ts";
 import { giveBack, officeOf } from "./coins.ts";
-import { type Changed, companyInfos } from "./companies.ts";
+import { type Changed, companyCars, companyInfos } from "./companies.ts";
 import { playerCores } from "./users.ts";
 
 // Each push reads the database as it is now and sends that: one at a time, or an older read lands
@@ -40,6 +40,13 @@ export function push(sql: Sql, client: Client<typeof registry>, changed: Changed
       await giveBack(sql, await (info ? world.setCompany(info) : world.removeCompany(id)));
     }
     await sendPlayers(sql, client, [...new Set(changed.users)]);
+  });
+}
+
+/** A company bought a car: `world` parks it by the house. */
+export function pushCars(sql: Sql, client: Client<typeof registry>, companyId: number): Promise<void> {
+  return inOrder(async () => {
+    await main(client).world.setCompanyCars(companyId, await companyCars(sql, companyId));
   });
 }
 

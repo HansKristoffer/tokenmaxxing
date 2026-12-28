@@ -6,6 +6,7 @@
  */
 import { weightedIndex } from "./games/random.ts";
 import type { GameMap } from "./maps.ts";
+import { PLANKS, SEA } from "./old-town.ts";
 import { worldClock } from "./range.ts";
 import type { Rarity } from "./rarity.ts";
 import { isRaining, type WeatherKind } from "./sky.ts";
@@ -55,6 +56,9 @@ export interface Fish {
   when?: When;
   hint?: string;
 }
+
+/** Where the sign of the square's pond floats: a tile in the middle of it. */
+export const POND_SIGN: readonly [number, number] = [4, 3];
 
 /** The ids are in journals: `core/test/item-ids.test.ts` pins them. The first six are the pond's originals. */
 // A catalog reads best one fish a line.
@@ -162,16 +166,17 @@ export type ReelReply =
 
 export const fishById = (id: string): Fish | undefined => FISH.find((f) => f.id === id);
 
-/** Only the town pond's water can be cast into, from an adjacent walkable bank. */
+/** Only the town can be fished: the pond from a walkable bank, the sea from the harbour's planks. */
 export function fishingWater(map: GameMap, x: number, y: number, facing: Facing): [number, number] | null {
   const [dx, dy] = DIRS[facing];
   const waterX = x + dx;
   const waterY = y + dy;
 
-  const isTownPond = map.id === "town";
+  const isTown = map.id === "town";
   const isBankWalkable = map.walkable(x, y);
-  const isWater = map.at(waterX, waterY) === "~";
-  return isTownPond && isBankWalkable && isWater ? [waterX, waterY] : null;
+  const water = map.at(waterX, waterY);
+  const isWater = water === "~" || (water === SEA && map.at(x, y) === PLANKS);
+  return isTown && isBankWalkable && isWater ? [waterX, waterY] : null;
 }
 
 export function newCast(

@@ -67,7 +67,7 @@ export interface RoomView {
   /** The picture height the camera starts with. */
   readonly view: number;
   /** Fits what the room draws to the zoom (`RoomLight.detail` in `engine/pipeline.ts`). */
-  detail?(px: number, growth: number, coarse: boolean, eye?: { x: number; z: number }): void;
+  detail?(px: number, growth: number, coarse: boolean, eye?: { x: number; z: number; px: number }): void;
   /** What the light field covers (`engine/lightfield.ts`), when that is more than the floor. */
   readonly lightBounds?: Bounds;
   /** Water in the room: its level and the box round the pond (the composite draws it: `engine/post.ts`). */

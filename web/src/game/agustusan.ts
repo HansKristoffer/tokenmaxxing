@@ -52,6 +52,7 @@ import { hud } from "../store.ts";
 import { festiveInTown } from "./festive.ts";
 import { type Frame, inView } from "./frame.ts";
 import { sign } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { skyNow } from "./sky.ts";
 import type { TownEvent } from "./town-events.ts";
 import { self, world } from "./world.ts";
@@ -198,45 +199,46 @@ export function agustusanInteract(x: number, y: number): boolean {
   if (!a) return false;
   const now = performance.now();
   if (a.stand.lomba && at(PANJAT, x, y)) {
-    say(climbPole(now));
-    return true;
+    return act("Climb the pole", () => say(climbPole(now)));
   }
   if (a.stand.lomba && at(KERUPUK, x, y)) {
-    say(biteKerupuk(now));
-    return true;
+    return act("Bite a kerupuk", () => say(biteKerupuk(now)));
   }
   if (a.stand.lomba && at(SACK.start, x, y)) {
-    say(startRace(now));
-    return true;
+    return act("Start the sack race", () => say(startRace(now)));
   }
   if (a.stand.lomba && at(SACK.finish, x, y)) {
-    say(
-      "🏁 The finish flag. Press E at the start flag on the left of the square, then run the lane to here.",
+    return act("Look at the flag", () =>
+      say(
+        "🏁 The finish flag. Press E at the start flag on the left of the square, then run the lane to here.",
+      ),
     );
-    return true;
   }
   if (a.stand.tumpeng && at(TUMPENG, x, y)) {
-    say(
-      a.days === 0
-        ? "🍚 Tumpeng! The cone of yellow rice is cut today. The first slice goes to the one who has done the most for the neighbours. Selamat makan!"
-        : "🍚 A tumpeng: a cone of yellow rice for syukuran (giving thanks), ringed with side dishes. It is cut on the 17th.",
+    return act("Look at the tumpeng", () =>
+      say(
+        a.days === 0
+          ? "🍚 Tumpeng! The cone of yellow rice is cut today. The first slice goes to the one who has done the most for the neighbours. Selamat makan!"
+          : "🍚 A tumpeng: a cone of yellow rice for syukuran (giving thanks), ringed with side dishes. It is cut on the 17th.",
+      ),
     );
-    return true;
   }
   if (a.stand.gapura && (at(GAPURA.left, x, y) || at(GAPURA.right, x, y))) {
-    say(
-      `⛩ The gapura: every street paints a gate red and white for the 17th. This one says Dirgahayu RI, long live the Republic, for the ${anniversary(skyNow())}th year of independence.`,
+    return act("Look at the gate", () =>
+      say(
+        `⛩ The gapura: every street paints a gate red and white for the 17th. This one says Dirgahayu RI, long live the Republic, for the ${anniversary(skyNow())}th year of independence.`,
+      ),
     );
-    return true;
   }
   const i = a.flags.findIndex((s) => at(s, x, y));
   if (i >= 0 && i < a.up) {
-    say(
-      isUmbul(i)
-        ? "🎏 An umbul-umbul: a long pennant on a bamboo pole. They line the streets before the 17th."
-        : "🇮🇩 Sang Saka Merah Putih: red for courage, white for purity. Merdeka!",
+    return act("Look at the flag", () =>
+      say(
+        isUmbul(i)
+          ? "🎏 An umbul-umbul: a long pennant on a bamboo pole. They line the streets before the 17th."
+          : "🇮🇩 Sang Saka Merah Putih: red for courage, white for purity. Merdeka!",
+      ),
     );
-    return true;
   }
   return false;
 }

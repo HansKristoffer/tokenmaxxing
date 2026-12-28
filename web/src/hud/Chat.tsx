@@ -7,11 +7,13 @@ import { roomName, world } from "../game/world.ts";
 import { conn, matchConn, town } from "../net.ts";
 import { storage } from "../storage.ts";
 import { hud, useHud } from "../store.ts";
+import { hudCalm } from "./calm.ts";
 import { DanceBar } from "./DanceBar.tsx";
 import { chatRuns } from "./format.ts";
 import { MentionInput } from "./MentionInput.tsx";
 import { PrestigeMini } from "./PrestigeMini.tsx";
 import { QuickReplies } from "./QuickReplies.tsx";
+import { useJustSaid } from "./said.ts";
 import { AvatarImage, Pills } from "./ui.tsx";
 
 /** `@feedback <text>` pins the rest on the Tavern's request pile instead of saying it. */
@@ -158,6 +160,29 @@ const ChatLines = memo(function ChatLines({
 
 const OPEN_KEY = "tokenmaxxing.chatOpen";
 
+const SAID_MS = 12_000;
+const SAID_LINES = 3;
+/** The chat of a calm HUD while nobody types: what was just said, for a while, and the key that opens it all. */
+function QuietChat({ said, onOpen }: { said: MatchChatLine[]; onOpen: () => void }) {
+  return (
+    <div className="chat-dock quiet">
+      {said.length > 0 && (
+        <button type="button" className="said" aria-label="Open the chat" onClick={onOpen}>
+          {said.map((l) => (
+            <span key={l.id}>
+              <b>{l.name}</b> {l.text}
+            </span>
+          ))}
+        </button>
+      )}
+      <button type="button" className="view-key" title="Chat (Enter)" onClick={onOpen}>
+        <kbd>Enter</kbd>
+        <span>chat</span>
+      </button>
+    </div>
+  );
+}
+
 /**
  * The room's chat. Beside a match (`match`) there's the match's own chat too, for its players and
  * whoever is watching, and it starts there. Memoised: the panels it sits beside re-render often.
@@ -177,10 +202,20 @@ export const Chat = memo(function Chat({ match = false }: { match?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Folded away to a small tab (kept between visits); lines that come in meanwhile are counted on it.
-  const [open, setOpen] = useState(() => storage.getItem(OPEN_KEY) !== "0");
+  const [unfolded, setOpen] = useState(() => storage.getItem(OPEN_KEY) !== "0");
   const [unread, setUnread] = useState(0);
+  // On a calm HUD it is open while one types or points at it, and that is not kept.
+  const isCalm = hudCalm.use() && !match;
+  const [isTalking, setTalking] = useState(false);
+  const open = isCalm ? isTalking : unfolded;
+  const status = useHud((s) => s.status);
+  const said = useJustSaid(roomChat, SAID_LINES, SAID_MS, `${status} ${room}`, isCalm);
+  const settle = (isLeft: boolean) => {
+    if (isCalm && isLeft) setTalking(false);
+  };
   const seen = useRef<{ id: number | string | undefined; room: string }>({ id: undefined, room: "" });
   const setShown = (v: boolean) => {
+    if (isCalm) return setTalking(v);
     setOpen(v);
     storage.setItem(OPEN_KEY, v ? "1" : "0");
     if (v) setUnread(0);
@@ -213,6 +248,16 @@ export const Chat = memo(function Chat({ match = false }: { match?: boolean }) {
     wantInput.current = false;
   }, [open]);
 
+  if (!open && isCalm)
+    return (
+      <QuietChat
+        said={said}
+        onOpen={() => {
+          wantInput.current = true;
+          setTalking(true);
+        }}
+      />
+    );
   if (!open) {
     return (
       <div className="chat-dock folded">
@@ -229,7 +274,12 @@ export const Chat = memo(function Chat({ match = false }: { match?: boolean }) {
   }
 
   return (
-    <div className="chat-dock">
+    // biome-ignore lint/a11y/noStaticElementInteractions: only says when the pointer or the caret is done with the chat
+    <div
+      className="chat-dock"
+      onBlur={(e) => settle(!e.currentTarget.contains(e.relatedTarget) && !e.currentTarget.matches(":hover"))}
+      onMouseLeave={(e) => settle(!e.currentTarget.contains(document.activeElement))}
+    >
       <section className="panel chat" aria-label="Chat">
         <header className={match ? "box-head" : "box-head bare"}>
           {match ? (

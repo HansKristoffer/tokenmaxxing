@@ -80,6 +80,14 @@ there is always somebody to play against. Guns, camouflage and a case of gun pai
 of your agents finishes its turn, the game says so. Whoever is only out for a walk can watch, and can't be
 hit.
 
+**🚗 Cars.** Take one of the town's free cars or buy your own at the garage on Coast Road, from a Tokenota
+Corollama to a Debugatti Veyrun, and drive the ring road with whoever gets in. A company buys cars from its
+wallet for everybody who works there.
+
+**🏘️ A town to walk.** The old town has its clock tower, gates, terraces and harbour. Lille By next door is a
+Danish village, and Nusantara Mini a small Indonesia with a gamelan you play together. Ring, hoist, toast and
+light things as you go: everybody in town sees and hears it. Walk it from above, or from behind yourself (V).
+
 **And more:** fish the town pond, with a saved journal and personal bests. Challenge anyone to a game in
 the square (rock-paper-scissors for founders, Liar's Dice, a typing race, or **Tokenmaxxing**: who burns
 the most real tokens in a set time), fight the weekly raid bosses with your synced tokens, and visit a

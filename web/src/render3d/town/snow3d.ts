@@ -24,7 +24,11 @@ export function liftSnow(classic: boolean): void {
 }
 liftSnow(false);
 
+/** On the corners of what has a roof over it, 1: no snow lies there. Left out, it is out in the open. */
+export const ROOFED = "roofed";
+
 const VERTEX_HEAD = /* glsl */ `
+attribute float roofed;
 varying float vSnowUp;
 varying vec3 vSnowAt;`;
 
@@ -93,7 +97,7 @@ export function snowOn(mat: THREE.MeshToonMaterial, amount: { value: number }): 
       .replace("#include <common>", `#include <common>${VERTEX_HEAD}`)
       .replace(
         "#include <beginnormal_vertex>",
-        "#include <beginnormal_vertex>\n  vSnowUp = normalize(mat3(modelMatrix) * objectNormal).y;",
+        "#include <beginnormal_vertex>\n  vSnowUp = normalize(mat3(modelMatrix) * objectNormal).y * (1.0 - roofed);",
       )
       .replace("#include <project_vertex>", `#include <project_vertex>${VERTEX_AT}`);
     sh.fragmentShader = sh.fragmentShader

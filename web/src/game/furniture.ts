@@ -73,15 +73,12 @@ function begin(mode: GhostMode, first: Tile, text: string): void {
   aim(first);
 }
 
-/** M on (or facing) a piece of mine: carry a ghost of it about until it is put down. */
+/** M on (or facing) a piece of mine: carry a ghost of it about until it is put down. Else M is the map's (`input.ts`). */
 function startMove(): void {
   const me = self();
   if (!me || me.state !== "idle" || ghost.mode) return;
   const drop = ownPieceAt(world.room, me, world.drops, world.selfId, me.info.companyId);
-  if (!drop) {
-    hud.set({ dialog: "Face one of your own pieces of furniture, then press M to move it." });
-    return;
-  }
+  if (!drop) return;
   begin(
     { kind: "move", drop },
     { x: drop.x, y: drop.y },

@@ -24,6 +24,7 @@ import {
   glass,
   glow,
   glowTexture,
+  liveModel,
   Model,
   painted,
   planks,
@@ -1156,11 +1157,15 @@ const exitDoor = (): Model => {
   m.box([0.1, 2.1, 0.14], WOOD_DARK, [-0.46, 0, -0.42], 0.015);
   m.box([0.1, 2.1, 0.14], WOOD_DARK, [0.46, 0, -0.42], 0.015);
   m.box([1.02, 0.12, 0.14], WOOD_DARK, [0, 2.1, -0.42], 0.015);
-  m.box([0.82, 2.0, 0.03], glow("#fff1c9"), [0, 0.02, -0.45], 0.002);
+  // What fills the doorway goes when somebody looks in through it from behind themselves (`userData.leaf`).
+  const inside = liveModel();
+  inside.userData.leaf = true;
+  m.add(inside);
+  inside.box([0.82, 2.0, 0.03], glow("#fff1c9"), [0, 0.02, -0.45], 0.002);
   halo(m, [0, 1.0, -0.2], 1.6, "#fff1c9", 7);
   exitPlate(m, "EXIT", "out", [0.78, 1.82, -0.345]);
   // The door leaf, opened inwards.
-  const leaf = m.part([-0.41, 0, -0.38], 1.0);
+  const leaf = inside.part([-0.41, 0, -0.38], 1.0);
   leaf.box([0.8, 2.0, 0.05], WOOD_DARK, [0.4, 0, 0], 0.012);
   for (const y of [0.18, 1.1]) leaf.box([0.58, 0.7, 0.02], WOOD, [0.4, y, 0.03], 0.012);
   leaf.ball(0.035, "#e9b73d", [0.7, 1.0, 0.06]);

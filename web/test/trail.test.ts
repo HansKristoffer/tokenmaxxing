@@ -45,3 +45,8 @@ test("the trail forgets: it holds a couple of seconds of steps, however long the
   for (let i = 0; i < 1_000; i++) leave(trail, i, 0, i * RUN_STEP_MS);
   expect(trail.length).toBeLessThanOrEqual(Math.ceil(TRAIL_MS / RUN_STEP_MS) + 2);
 });
+
+test("a diagonal step's echo, a tile off both ways, is ours", () => {
+  expect(ownStep([], { x: 10, y: 5 }, 9, 4, 0)).toBe(true);
+  expect(ownStep([], { x: 10, y: 5 }, 8, 4, 0)).toBe(false);
+});

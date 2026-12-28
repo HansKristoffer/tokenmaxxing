@@ -1,6 +1,9 @@
 import type { StepResult } from "@tokenmaxxing/core/world.ts";
 import { hud } from "../store.ts";
-import { self, world } from "./world.ts";
+import { type Avatar, self, world } from "./world.ts";
+
+/** Told when the server put me somewhere else than where I thought: a walk under way is planned anew from there. */
+export const corrected: { by?: (me: Avatar) => void } = {};
 
 /** Said when a request never reached the server. */
 const UNHEARD = "That didn't get through. Try again.";
@@ -22,6 +25,7 @@ export function send(result: Promise<StepResult>): void {
       // Same room: the server disagreed (too fast, a seat); take its word. Another room: a snapshot follows.
       if (me && r.room === world.room) {
         Object.assign(me, { x: r.x, y: r.y, facing: r.facing, state: r.state, from: null });
+        corrected.by?.(me);
         world.portalPending = false;
       }
     })

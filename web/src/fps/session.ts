@@ -30,13 +30,14 @@ import type { Item } from "@tokenmaxxing/core/shop.ts";
 import { type Skins, skinAt } from "@tokenmaxxing/core/skins.ts";
 import type { BoardRow, FpsEntry, FpsTown, FpsWelcome } from "@tokenmaxxing/server/registry";
 import { errorText } from "../errors.ts";
+import { catchMouse } from "../game/mouse.ts";
 import { world } from "../game/world.ts";
 import { type ArenaConn, openArena, refreshMe } from "../net.ts";
 import { approach, turnToward } from "../render3d/people/motion.ts";
 import { graphics } from "../settings/graphics.ts";
 import { hud } from "../store.ts";
 import { Foes } from "./foes.ts";
-import { bindKeys, catchMouse, controls, dropMouse, release, takeKeys, turnAtEdge } from "./keys.ts";
+import { bindKeys, controls, dropMouse, release, takeKeys, turnAtEdge } from "./keys.ts";
 import { type Hands, live } from "./live.ts";
 import { Head, heightOf } from "./look.ts";
 import { type Ghost, Others } from "./others.ts";
@@ -901,8 +902,10 @@ export function startFps(host: HTMLElement): void {
     },
   });
   document.addEventListener("pointerlockchange", () => {
+    // In the town the mouse is the view's from behind, which also gives back a yes that comes too late (`game/mouse.ts`).
+    if (fps.get().mode === "off") return;
     if (document.pointerLockElement === host) {
-      // A yes can come late: to a loose mouse, or to somebody typing or back in the town, who needs theirs.
+      // A yes can come late: to a loose mouse, or to somebody typing, who needs theirs.
       if (fps.get().mode !== "play" || fps.get().chatting) return document.exitPointerLock();
       hasCaught = true;
       dropMouse();

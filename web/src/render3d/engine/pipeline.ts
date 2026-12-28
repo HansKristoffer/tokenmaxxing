@@ -285,9 +285,9 @@ export interface RoomLight {
   time: number;
   /**
    * Fits what the room draws to the zoom: `px` pixels to a world unit; `coarse` for the light field's many looks; `eye`
-   * when it is seen from eye level, where distance counts and not the zoom.
+   * when it is seen from eye level, where distance counts and not the zoom: `px` pixels there to a unit one unit off.
    */
-  detail?: (px: number, growth: number, coarse: boolean, eye?: { x: number; z: number }) => void;
+  detail?: (px: number, growth: number, coarse: boolean, eye?: { x: number; z: number; px: number }) => void;
 }
 
 /** The actors of one scene, kept between frames. */
@@ -555,7 +555,7 @@ export class Pipeline {
   private readonly splits = new WeakMap<THREE.Scene, SplitShadow>();
   private readonly blobSets = new WeakMap<THREE.Scene, BlobSet>();
 
-  /** Under every person and pet in view, a soft disc: the whole job is one instanced draw. */
+  /** Under every person and pet in view, a soft disc (but for `noBlob`): the whole job is one instanced draw. */
   private blobs(scene: THREE.Scene, on: boolean): void {
     let b = this.blobSets.get(scene);
     if (!on) {
@@ -574,7 +574,7 @@ export class Pipeline {
     const m = b.mesh;
     for (const a of b.actors) {
       if (n >= BLOBS) break;
-      if (!a.visible) continue;
+      if (!a.visible || a.userData.noBlob) continue;
       const e = a.matrixWorld.elements;
       this.ball.center.set(e[12]!, e[13]!, e[14]!);
       this.ball.radius = BLOB_RADIUS * 2;
@@ -873,7 +873,9 @@ export class Pipeline {
     const now = performance.now();
     // How big things are at the zoom being settled on, so detail does not flicker while it eases.
     const pxPerUnit = view.pxPerUnit * (lw / w);
-    const from = isEye(camera) ? this.eyeAt : undefined;
+    const from = isEye(camera)
+      ? { x: this.eyeAt.x, z: this.eyeAt.z, px: (lh / 2) * camera.projectionMatrix.elements[5]! }
+      : undefined;
     room?.detail?.(pxPerUnit, o.growth, false, from);
     reliefFor(pxPerUnit);
     const time = room?.time ?? now / 1000;

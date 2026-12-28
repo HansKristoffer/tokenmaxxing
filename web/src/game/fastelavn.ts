@@ -11,6 +11,7 @@ import { conn } from "../net.ts";
 import { hud } from "../store.ts";
 import { type Frame, inView } from "./frame.ts";
 import { sign } from "./labels.ts";
+import { act } from "./prompt.ts";
 import type { TownEvent } from "./town-events.ts";
 import { serverNow, world } from "./world.ts";
 
@@ -61,8 +62,7 @@ function barrelInteract(
   send: (r: Promise<StepResult>) => void,
 ): boolean {
   if (!blocksBarrel(x, y)) return false;
-  send(conn.whack(facing));
-  return true;
+  return act("Whack the barrel", () => send(conn.whack(facing)));
 }
 
 export const fastelavn: TownEvent = { draw: drawBarrel, blocks: blocksBarrel, interact: barrelInteract };

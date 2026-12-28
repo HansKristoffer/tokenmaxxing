@@ -1,15 +1,34 @@
 import { ALL_CASE_PIECES } from "@tokenmaxxing/core/cases.ts";
 import type { DecorKind } from "@tokenmaxxing/core/decor.ts";
+import { districtAt } from "@tokenmaxxing/core/district.ts";
 import { HOME_PIECES } from "@tokenmaxxing/core/home.ts";
 import { JULE_GATE_DOOR } from "@tokenmaxxing/core/julemarked.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
+import {
+  COBBLE,
+  CROSSING,
+  HARBOUR,
+  isPavement,
+  isRoadway,
+  LIGHTHOUSE,
+  PLANKS,
+  ROAD,
+  SAND,
+  SEA,
+  STREETS,
+  TOWN_HALL,
+  TOWNHOUSE,
+} from "@tokenmaxxing/core/old-town.ts";
 import { POSTERS, posterOf } from "@tokenmaxxing/core/posters.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
 import { typedSwitch, typedSwitchGroup } from "hanzio";
 import { stairs } from "./basement.ts";
+import { beach, planks, quaySide, seaTile } from "./harbour.ts";
 import { julemarkedWall } from "./julemarked.ts";
+import { hallFloor, hallSide, isBrickWay, lilies, paintIslands } from "./nusantara-ground.ts";
 import { C } from "./palette.ts";
 import { bake, cached, hash, Pen } from "./pixels.ts";
+import { asphalt, brickPath, cobbles, paintStreets, pavement } from "./roads.ts";
 
 /** What a tile's ground is made of. Objects stand on whatever their neighbours are. */
 type Ground =
@@ -26,7 +45,16 @@ type Ground =
   | "stairsUp"
   | "stone"
   | "dais"
-  | "stage";
+  | "stage"
+  // Only in town: the roads, the old town, the coast and the quarters.
+  | "road"
+  | "pavement"
+  | "cobbles"
+  | "bricks"
+  | "planks"
+  | "sand"
+  | "sea"
+  | "hallFloor";
 
 const GROUND: Record<string, Ground> = {
   ".": "grass",
@@ -52,6 +80,13 @@ const GROUND: Record<string, Ground> = {
   q: "stone",
   Z: "dais",
   e: "stage",
+  [ROAD]: "road",
+  // Its stripes are painted over the asphalt (`paintStreets`).
+  [CROSSING]: "road",
+  [COBBLE]: "cobbles",
+  [PLANKS]: "planks",
+  [SAND]: "sand",
+  [SEA]: "sea",
   // The common room's windows and wall of wins hang in the wall's face.
   Ψ: "wall",
   Θ: "wall",
@@ -75,10 +110,39 @@ const DUNGEON = {
 };
 
 /** Grounds that furniture does not take its tile's ground from, because a bench or a shelf would look wrong on them. */
-const NOT_UNDER_FURNITURE: Ground[] = ["wall", "water", "exit", "stairs", "stairsUp"];
+const NOT_UNDER_FURNITURE: Ground[] = ["wall", "water", "exit", "stairs", "stairsUp", "road", "sea"];
+
+/**
+ * What the town's lists say lies on (x, y), under whatever stands there: a street, the quay, a quarter's own ground.
+ * Undefined where they say nothing, and the tile's neighbours decide.
+ */
+function laidInTown(ch: string, x: number, y: number): Ground | undefined {
+  const quarter = districtAt(x, y);
+  if (quarter) {
+    let [under, wet] = [".", false];
+    for (const { ch: laid, box } of quarter.ground)
+      if (GROUND[laid] && x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3]) {
+        under = laid;
+        wet ||= laid === "~";
+      }
+    if (under === "_") return "hallFloor";
+    // A path laid out over a pond is a jetty.
+    if (under === "," && wet) return "planks";
+    if (under === "," && isBrickWay(x, y)) return "bricks";
+    return GROUND[under];
+  }
+  if (ch === "," && isPavement(x, y)) return "pavement";
+  if (GROUND[ch]) return undefined;
+  if (ch === TOWNHOUSE || ch === TOWN_HALL) return "cobbles";
+  if (ch === LIGHTHOUSE || HARBOUR.some(([x0, y0, x1, y1]) => x >= x0 && y >= y0 && x <= x1 && y <= y1))
+    return "planks";
+  if (STREETS.some(({ box }) => x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3])) return "cobbles";
+  return isRoadway(x, y) ? "road" : undefined;
+}
 
 function groundAt(map: GameMap, x: number, y: number): Ground {
-  const own = GROUND[map.at(x, y)];
+  const ch = map.at(x, y);
+  const own = (map.id === "town" && laidInTown(ch, x, y)) || GROUND[ch];
   if (own) return own;
 
   // Furniture and scenery: take the most common walkable ground around it.
@@ -199,6 +263,11 @@ function water(p: Pen, map: GameMap, ox: number, oy: number, x: number, y: numbe
   if (land(0, 1)) p.rect(ox, oy + TILE - 2, TILE, 2, C.waterDark);
   if (land(-1, 0)) p.rect(ox, oy, 2, TILE, C.foam);
   if (land(1, 0)) p.rect(ox + TILE - 2, oy, 2, TILE, C.foam);
+  if (map.id !== "town") return;
+  const above = land(0, -1) && groundAt(map, x, y - 1);
+  if (above === "planks") quaySide(p, ox, oy, x);
+  else if (above === "hallFloor") hallSide(p, ox, oy);
+  if (!land(0, -1) && districtAt(x, y)) lilies(p, ox, oy, x, y);
 }
 
 /** An office floor by id (`decor.ts`): each paints a whole tile and repeats at 8 pixels, so tiles meet. */
@@ -566,6 +635,14 @@ function paintTile(p: Pen, map: GameMap, x: number, y: number): void {
     stairsUp: () => stairTile(p, ox, oy, x, y, false),
     dais: () => dais(p, map, ox, oy, x, y),
     stage: () => stage(p, map, ox, oy, x, y),
+    road: () => asphalt(p, ox, oy, x, y),
+    pavement: () => pavement(p, map, ox, oy, x, y),
+    cobbles: () => cobbles(p, ox, oy, x, y),
+    bricks: () => brickPath(p, ox, oy, x, y),
+    planks: () => planks(p, map, ox, oy, x, y),
+    sand: () => beach(p, ox, oy, x, y),
+    sea: () => seaTile(p, map, ox, oy, x, y),
+    hallFloor: () => hallFloor(p, ox, oy, x, y),
   });
 }
 
@@ -575,6 +652,9 @@ export function bakeGround(map: GameMap): HTMLCanvasElement {
     for (let y = map.y0; y < map.y0 + map.height; y++) {
       for (let x = map.x0; x < map.x0 + map.width; x++) paintTile(p, map, x, y);
     }
+    if (map.id !== "town") return;
+    paintStreets(p, map);
+    paintIslands(p, map);
   });
 }
 
@@ -588,12 +668,17 @@ export function repaintGround(canvas: HTMLCanvasElement, map: GameMap, tiles: [n
   }
 }
 
-/** Moving glints on water, drawn per frame on top of the baked ground. */
-export function drawWaterGlints(g: CanvasRenderingContext2D, map: GameMap, t: number): void {
+/** Moving glints on the water in view (`x0` to `x1`, `y0` to `y1` in tiles), drawn per frame over the baked ground. */
+export function drawWaterGlints(
+  g: CanvasRenderingContext2D,
+  map: GameMap,
+  t: number,
+  [x0, y0, x1, y1]: readonly [number, number, number, number],
+): void {
   g.fillStyle = C.waterLight;
   const phase = Math.floor(t / 600);
   for (const [x, y] of map.find("~")) {
-    if (hash(x, y, phase % 7) > 0.5) continue;
+    if (x < x0 || y < y0 || x >= x1 || y >= y1 || hash(x, y, phase % 7) > 0.5) continue;
     const i = 2 + Math.floor(hash(x, y, phase) * 9);
     const j = 4 + Math.floor(hash(y, x, phase) * 8);
     g.fillRect(x * TILE + i, y * TILE + j, 3, 1);

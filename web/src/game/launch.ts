@@ -24,6 +24,7 @@ import { readList, storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import type { Frame } from "./frame.ts";
 import { pill } from "./labels.ts";
+import { act } from "./prompt.ts";
 import { self, serverNow, world } from "./world.ts";
 
 const forced = forcedLaunches(new URLSearchParams(location.search).get("launch"), Date.now());
@@ -93,8 +94,7 @@ export const blocksLaunch = (x: number, y: number): boolean =>
 export function launchInteract(me: { x: number; y: number; facing: Facing }): boolean {
   if (world.room !== "town" || !facesStand(me.x, me.y, me.facing)) return false;
   if (currentLaunches().length === 0) return false;
-  hud.set({ panel: { kind: "pamphlet" } });
-  return true;
+  return act("Read the pamphlet", () => hud.set({ panel: { kind: "pamphlet" } }));
 }
 
 /** The sign over a rainbow stand: dark, so every colour under it reads. */

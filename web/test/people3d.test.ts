@@ -131,7 +131,7 @@ const element = () => ({
 /** An `Entities` with one person in it, and its private label pass. */
 function labelled() {
   Object.assign(globalThis, { document: { createElement: element, head: element() } });
-  const overlay = { px: 0, py: 0, place: () => true, lift() {} };
+  const overlay = { px: 0, py: 0, place: () => true, lift() {}, nameAlpha: () => 1, claim() {} };
   const entities = new Entities(overlay as never);
   const rig = {
     id: 7,

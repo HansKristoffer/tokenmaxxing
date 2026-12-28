@@ -40,7 +40,8 @@ export function pipelineOptions(s: GraphicsSettings): Partial<PipelineOptions> {
     aoSamples: s.ao ? (ultra ? 24 : 12) : 0,
     aoScale: 0.5,
     crowd: ultra ? 32 : 16,
-    msaa: ultra ? 4 : 2,
+    // Two samples leave a lawn, a fence and a window's bars glittering as one walks; four cost little more.
+    msaa: 4,
     tilt: s.post.tiltShift,
     haze: s.post.haze,
     grade: s.post.grade,

@@ -7,6 +7,7 @@ import { parsePhoneCode } from "@tokenmaxxing/core/pairing.ts";
 import type { Wallet } from "@tokenmaxxing/server/registry";
 import { typedSwitch } from "hanzio";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useDrive } from "../drive/store.ts";
 import { useFps } from "../fps/store.ts";
 import { jump } from "../game/input.ts";
 import { setSettings } from "../game/jukebox.ts";
@@ -28,6 +29,12 @@ import { Collection } from "./Collection.tsx";
 import { CompanyCard } from "./CompanyCard.tsx";
 import { CompanyPanel } from "./CompanyPanel.tsx";
 import { CompanyShop } from "./CompanyShop.tsx";
+import { useRoundMap } from "./calm.ts";
+import { DriveHud } from "./drive/DriveHud.tsx";
+import { DriveMap } from "./drive/DriveMap.tsx";
+import { DriveMenu } from "./drive/DriveMenu.tsx";
+import { Garage } from "./drive/Garage.tsx";
+import { MapPanel } from "./drive/MapPanel.tsx";
 import { FestiveAccent, useFestiveNews } from "./Festive.tsx";
 import { Fishing } from "./Fishing.tsx";
 import { FpsBoardPanel } from "./fps/FpsBoard.tsx";
@@ -48,7 +55,7 @@ import { MerchShop } from "./Merch.tsx";
 import { Merchant } from "./Merchant.tsx";
 import { MilestoneToast } from "./MilestoneToast.tsx";
 import { MiniBoard } from "./MiniBoard.tsx";
-import { Minimap } from "./Minimap.tsx";
+import { Minimap, ViewKey } from "./Minimap.tsx";
 import { DeskPanel } from "./OfficeDesks.tsx";
 import { DecorPanel, DirectoryPanel, OpenOfficesPanel } from "./Offices.tsx";
 import { PaaskeEggs } from "./Paaske.tsx";
@@ -72,6 +79,7 @@ import { ShopDirectory } from "./ShopDirectory.tsx";
 import { Sky } from "./Sky.tsx";
 import { StarButton, StarsPanel } from "./Stars.tsx";
 import { MENU } from "./shops.ts";
+import { ThingKeys } from "./ThingKeys.tsx";
 import { Toasts } from "./Toasts.tsx";
 import { TombstonePanel } from "./Tombstone.tsx";
 import { Tournament } from "./Tournament.tsx";
@@ -86,48 +94,66 @@ export function Hud() {
   const room = useHud((s) => s.room);
   const narrow = useNarrow();
   const isShooting = useFps((s) => s.mode !== "off" || s.entering);
+  // In a car the town's own boxes make way for the road.
+  const isDriving = useDrive((s) => s.mode !== "none");
+  const isRound = useRoundMap();
   const [tray, setTray] = useState<Tray | null>(null);
   if (status === "signedOut" || status === "expired")
     return tauri ? <AppSignIn /> : <SignedOut expired={status === "expired"} />;
   if (isShooting) return <FpsHud />;
   return (
     <>
-      <Hints />
-      <Stats />
-      {narrow ? (
+      {!isDriving && (
         <>
-          <div className="tray">
-            {TRAY.map(([id, icon, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={tray === id ? "icon on" : "icon"}
-                aria-label={label}
-                aria-pressed={tray === id}
-                title={label}
-                onClick={() => setTray(tray === id ? null : id)}
-              >
-                {icon}
-              </button>
-            ))}
-          </div>
-          {tray === "info" && <Corner />}
-          {tray === "chat" && <Chat />}
-          {tray === "map" && <Minimap />}
-          <Banners />
-        </>
-      ) : (
-        <>
-          <Corner />
-          <Banners />
-          {!beside && <Chat />}
-          <Minimap />
+          <Hints />
+          <Stats />
+          {narrow ? (
+            <>
+              <div className="tray">
+                {TRAY.map(([id, icon, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={tray === id ? "icon on" : "icon"}
+                    aria-label={label}
+                    aria-pressed={tray === id}
+                    title={label}
+                    onClick={() => setTray(tray === id ? null : id)}
+                  >
+                    {icon}
+                  </button>
+                ))}
+              </div>
+              {tray === "info" && <Corner />}
+              {tray === "chat" && <Chat />}
+              {tray === "map" && <Minimap />}
+              <Banners />
+            </>
+          ) : (
+            <>
+              <Corner />
+              <Banners />
+              {!beside && <Chat />}
+              {isRound ? (
+                <div className="drive-hud walking">
+                  <DriveMap size={150} reach={21} />
+                  <ViewKey />
+                </div>
+              ) : (
+                <Minimap />
+              )}
+            </>
+          )}
         </>
       )}
+      {isDriving && <Banners />}
       <Hotbar />
       <PetMenu />
       <Dialog />
-      <PieceHint />
+      {!isDriving && <PieceHint />}
+      <MouseLook />
+      <ThingKeys />
+      <DriveHud />
       <Poker />
       <Roulette />
       <Panel />
@@ -200,10 +226,12 @@ function Hints() {
         ⓘ<span className="hints-name"> ⚡ tokenmaxxing</span>
       </button>
       <dl>
-        <dt>Arrows</dt>
-        <dd>Move</dd>
-        <dt>X</dt>
+        <dt>WASD / arrows</dt>
+        <dd>Walk (two at once: diagonally)</dd>
+        <dt>Shift / X</dt>
         <dd>Run</dd>
+        <dt>Ctrl / C</dt>
+        <dd>Squat and sneak</dd>
         <dt>Space</dt>
         <dd>Jump</dd>
         <dt>E</dt>
@@ -211,13 +239,15 @@ function Hints() {
         <dt>G</dt>
         <dd>Take</dd>
         <dt>M</dt>
-        <dd>Move furniture you face</dd>
+        <dd>Map; move furniture you face</dd>
+        <dt>T</dt>
+        <dd>My cars</dd>
         <dt>F</dt>
-        <dd>Rotate furniture (also while placing)</dd>
+        <dd>Get in a car; rotate furniture (also while placing)</dd>
         <dt>Ctrl/Cmd Z</dt>
         <dd>Undo furnishing</dd>
         <dt>1-9</dt>
-        <dd>Hotbar: place a piece (own office)</dd>
+        <dd>An instrument's notes, or the hotbar (own office)</dd>
         <dt>Right-click</dt>
         <dd>Go and take</dd>
         <dt>Enter</dt>
@@ -230,6 +260,10 @@ function Hints() {
         <dd>Zoom</dd>
         <dt>Q R</dt>
         <dd>Turn the view (3D)</dd>
+        <dt>V</dt>
+        <dd>Walk behind yourself (3D): the mouse looks round, Esc frees it</dd>
+        <dt>Gamepad</dt>
+        <dd>Sticks walk and look, A interact, X jump, B squat, Start menu</dd>
       </dl>
     </div>
   );
@@ -241,7 +275,7 @@ function QuestTracker({ quests }: { quests: Wallet["quests"] }) {
   return (
     <button
       type="button"
-      className="chip"
+      className="chip extra"
       title={quests.map((q) => `${q.done ? "✓" : "·"} ${q.text} (${q.value}/${q.target})`).join("\n")}
       aria-label={`Quests: ${done} of ${quests.length} done`}
       onClick={() => hud.set({ panel: { kind: "quests" } })}
@@ -273,7 +307,7 @@ function Stats() {
         <Sky />
         <button
           type="button"
-          className="icon"
+          className="icon extra"
           title="Take a photo of the town"
           aria-label="Take a photo"
           onClick={() => setPhotoOpen(!photoOpen)}
@@ -339,7 +373,7 @@ function Stats() {
         )}
         {wallet && wallet.streak > 1 && (
           <span
-            className="chip"
+            className="chip extra"
             title={`Streak: today's token and quest coins pay ×${wallet.streak}. A day without tokens starts it again at ×1.`}
           >
             🔥 <strong>×{wallet.streak}</strong>
@@ -348,7 +382,7 @@ function Stats() {
         {wallet?.launches.map((l) => (
           <span
             key={l.id}
-            className="chip"
+            className="chip extra"
             title={`${l.model} launched ${l.day} and you used it that day: +${l.coins} coins, paid once.`}
           >
             🚀 <strong>+{l.coins}</strong>
@@ -357,7 +391,7 @@ function Stats() {
         {wallet && wallet.quests.length > 0 && <QuestTracker quests={wallet.quests} />}
         <button
           type="button"
-          className="icon"
+          className="icon extra"
           title="Bag"
           aria-label={wallet ? `Bag: ${plural(wallet.items, "thing")}` : "Bag"}
           onClick={() => hud.set({ panel: { kind: "bag" } })}
@@ -388,7 +422,7 @@ function Stats() {
         )}
         <button
           type="button"
-          className="icon"
+          className={waiting ? "icon" : "icon extra"}
           title={companyLabel}
           aria-label={companyLabel}
           onClick={() => hud.set({ panel: { kind: "company" } })}
@@ -436,14 +470,37 @@ function Dialog() {
   );
 }
 
-/** Facing a piece of mine: it can be taken back (the storeroom, the bag) or moved. */
+/** The follow view's mouse: a dot where it aims while caught, else how to get it looking. */
+function MouseLook() {
+  const look = useHud((s) => s.mouseLook);
+  if (!look) return null;
+  if (look === "caught") return <div className="aim-dot" aria-hidden="true" />;
+  return (
+    <div className="panel look-line" role="status">
+      Walk on to look around again
+    </div>
+  );
+}
+
+/** Facing a piece of mine: it can be taken back (the storeroom, the bag) or moved. Else what the keys do here. */
 function PieceHint() {
   const hint = useHud((s) => s.pieceHint);
+  const prompts = useHud((s) => s.prompts);
   const busy = useHud((s) => s.dialog !== null || s.panel !== null);
-  if (!hint || busy) return null;
+  if (busy || (!hint && prompts.length === 0)) return null;
+  if (hint)
+    return (
+      <div className="panel piece-hint" role="status">
+        {hint}
+      </div>
+    );
   return (
-    <div className="panel piece-hint" role="status">
-      {hint}
+    <div className="panel piece-hint key-prompt" role="status">
+      {prompts.map((p) => (
+        <span key={p.key}>
+          <kbd>{p.key}</kbd> {p.text}
+        </span>
+      ))}
     </div>
   );
 }
@@ -451,11 +508,12 @@ function PieceHint() {
 function Panel() {
   const panel = useHud((s) => s.panel);
   const inMyOffice = useHud((s) => s.room === `office:${world.selfId}`);
+  const isDriving = useDrive((s) => s.mode !== "none");
   return (
     <>
       {/* The world dims behind a panel: one element for them all, so it fades in and out (hud.css `.dim`). */}
       <div className={panel ? "dim on" : "dim"} aria-hidden="true" />
-      {panelOf(panel, inMyOffice)}
+      {panel?.kind === "menu" && isDriving && !panel.isTown ? <DriveMenu /> : panelOf(panel, inMyOffice)}
     </>
   );
 }
@@ -498,6 +556,9 @@ function panelOf(panel: PanelState | null, inMyOffice: boolean) {
     fishing: () => <Fishing />,
     prestige: () => <PrestigePanel />,
     graphics: () => <GraphicsPanel />,
+    // As the market below: a tab asked for while it is open is a new mount.
+    garage: (p) => <Garage key={p.tab} tab={p.tab} />,
+    map: (p) => <MapPanel key={p.at ? `${p.at.x},${p.at.y}` : ""} at={p.at} />,
     paper: () => <PaperPanel />,
     pamphlet: () => <PamphletPanel />,
     tombstone: (p) => <TombstonePanel id={p.id} />,

@@ -1,9 +1,26 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { foldable, folded, type Lit } from "../perf/bake.ts";
+import { noteRank, ranksFor } from "./front.ts";
 
 /** Meshes closer together than this (world units, in x and z) can share a draw call. */
 export const CHUNK = 100;
+
+/** The ranks of `meshes`, which will be drawn together, in the space `inverse` takes them to. */
+function ranksOf(meshes: readonly THREE.Mesh[], inverse: THREE.Matrix4): Map<THREE.Mesh, number> {
+  const place = new THREE.Matrix4();
+  const boxes = meshes.map((m) => {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    return m.geometry.boundingBox!.clone().applyMatrix4(place.multiplyMatrices(inverse, m.matrixWorld));
+  });
+  const middle = new THREE.Vector3();
+  const seeds = boxes.map((b, i) => {
+    const { x, y, z } = b.getCenter(middle);
+    return x + y * 7 + z * 3 + ((meshes[i]!.material as Lit).color?.getHex() ?? 0);
+  });
+  const ranks = ranksFor(boxes, seeds);
+  return new Map(meshes.map((m, i) => [m, ranks[i]!]));
+}
 
 const isMesh = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh === true;
 
@@ -85,8 +102,12 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
   const localMat = new THREE.Matrix4();
   const out = new THREE.Group();
   out.name = "batched";
-  for (const { list, fold } of groups.values()) {
-    if (list.length < 2) continue;
+  const merging = [...groups.values()].filter(({ list }) => list.length > 1);
+  const ranks = ranksOf(
+    merging.flatMap(({ list }) => list),
+    inverse,
+  );
+  for (const { list, fold } of merging) {
     const lead = list[0]!;
     // Only bake vertex colours when multiple plain materials actually share this batch.
     const bakeColor = fold && list.some((m) => m.material !== lead.material);
@@ -120,6 +141,7 @@ export function batchStatic(root: THREE.Object3D, keep: (mesh: THREE.Mesh) => bo
       if (!g.attributes.normal) g.computeVertexNormals();
       if (!g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
       g.applyMatrix4(localMat.multiplyMatrices(inverse, m.matrixWorld));
+      noteRank(g, ranks.get(m)!);
       parts.push(g);
     }
     const merged = mergeGeometries(parts, false);

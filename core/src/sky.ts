@@ -3,7 +3,7 @@
  * tables, no network: the server fetches the weather (`server/src/weather.ts`), the client draws all of it.
  */
 import { clamp, isOneOf, typedSwitch, typedSwitchGroup } from "hanzio";
-import { worldWall } from "./range.ts";
+import { dayKey, worldWall } from "./range.ts";
 
 export const AARHUS = { lat: 56.1629, lon: 10.2039 } as const;
 
@@ -80,6 +80,15 @@ export function sunTimes(ms: number): { sunrise: number; sunset: number } {
     set = at(set, -1);
   }
   return { sunrise: rise, sunset: set };
+}
+
+/**
+ * When Dannebrog may fly on the Copenhagen day `ms` falls in: from sunrise, but not before eight in the morning, and down
+ * by sunset.
+ */
+export function flagTimes(ms: number): { up: number; down: number } {
+  const { sunrise, sunset } = sunTimes(ms);
+  return { up: Math.max(sunrise, copenhagenToMs(`${dayKey(ms)}T08:00`)!), down: sunset };
 }
 
 type Phase = "night" | "dawn" | "day" | "dusk";

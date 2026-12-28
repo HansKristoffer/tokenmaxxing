@@ -253,6 +253,7 @@ function walletLine(l: WalletLine): string {
     merch: () => `👕 ${who} bought merch (${itemById(l.ref)?.name.toLowerCase() ?? "?"})`,
     desk: () => `🖥 ${who} upgraded the desks (${DESKS.find((d) => d.id === l.ref)?.name ?? "?"})`,
     furniture: () => `🛋 ${who} bought a ${itemById(l.ref)?.name ?? "piece"}`,
+    car: () => `🚗 ${who} bought a ${itemById(l.ref)?.name ?? "car"}`,
     admin: () => "🛠 Town admin",
   });
 }

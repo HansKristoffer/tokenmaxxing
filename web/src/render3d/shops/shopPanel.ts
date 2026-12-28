@@ -38,6 +38,8 @@ const CSS = `
 `;
 
 export interface ShopPanel {
+  /** The card is up: its buttons need the mouse. */
+  readonly isOpen: boolean;
   open(shop: ShopId, item: ShopItem): void;
   close(): void;
   /** Takes the card and the toast off the page. */
@@ -264,6 +266,9 @@ export function mountShopPanel(hooks: PanelHooks, backend: ShopBackend): ShopPan
   };
 
   const panel: ShopPanel = {
+    get isOpen() {
+      return current !== null;
+    },
     open(shop, item) {
       hooks.previewLook(null);
       current = { shop, item };

@@ -6,7 +6,7 @@ import { C } from "../art/palette.ts";
 import { camera } from "./camera.ts";
 import { SNEEZE_TEXT, sneezeOf } from "./cold.ts";
 import { BURST_MS } from "./emoji.ts";
-import { hover, hoverStrength, labelAlpha } from "./near.ts";
+import { hover, hoverStrength, labelAlpha, nameAlpha } from "./near.ts";
 import { polseTag } from "./street.ts";
 import { type Avatar, gameTag, world } from "./world.ts";
 import { CHIPS_MAX, chipTexts } from "./world-logic.ts";
@@ -28,13 +28,13 @@ export function focusLabels(me: { x: number; y: number } | null, all: boolean, n
   focus.hover = hoverStrength(now);
 }
 
-/** A label's alpha for its spot on screen (canvas pixels): fainter the farther away the player is, unless hovered. */
-function alphaAt(sx: number, sy: number): number {
+/** A label's alpha (or, by `nameAlpha`, a name's) for its spot on screen (canvas pixels): fainter the farther away the player is, unless hovered. */
+function alphaAt(sx: number, sy: number, alphaOf = labelAlpha): number {
   if (Number.isNaN(focus.x)) return 1;
   const tx = (sx / camera.scale + camera.x) / TILE;
   const ty = (sy / camera.scale + camera.y) / TILE;
   const dist = Math.hypot(tx - focus.x, ty - focus.y);
-  return labelAlpha(dist, Math.hypot(tx - hover.x - 0.5, ty - hover.y - 0.5), focus.hover);
+  return alphaOf(dist, Math.hypot(tx - hover.x - 0.5, ty - hover.y - 0.5), focus.hover);
 }
 
 /** The labels' fonts at `dpr`, made once rather than for every label (dpr only changes with the screen). */
@@ -236,7 +236,10 @@ export function avatarLabels(
   const resting = a.state === "away" || a.state === "working";
   let y = top - (a.state === "away" || tile === "b" ? -2 : 4) * dpr;
   // Everyone else's name and level; you know your own.
-  if (a.info.id !== world.selfId) {
+  const known = a.info.id === world.selfId ? 0 : alphaAt(cx, y, nameAlpha);
+  if (known > 0) {
+    const was = g.globalAlpha;
+    g.globalAlpha = was * known;
     const tag = `${a.info.name} · Lv${a.info.level}`;
     const bg = a.info.online ? "rgba(27, 31, 42, 0.78)" : "rgba(27, 31, 42, 0.45)";
     y = stacked(g, cx, y, tag, dpr, bg, C.white);
@@ -251,6 +254,7 @@ export function avatarLabels(
         "rgba(18, 20, 28, 0.9)",
         track.colors.glow,
       );
+    g.globalAlpha = was;
   }
   if (a.state === "away" || a.info.dozing) {
     const t = (now / 900) % 1;

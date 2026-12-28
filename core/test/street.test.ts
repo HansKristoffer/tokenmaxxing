@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { stepOf, townMap } from "../src/maps.ts";
+import { COBBLE, CROSSING, ROAD } from "../src/old-town.ts";
 import {
   CART,
   cartOpen,
@@ -80,7 +81,7 @@ test("the paperboy rides in from the west, past every door along the lanes, and 
   expect(round.way.at(-1)).toEqual([AVENUE.from, AVENUE.y]);
   // Always on a road, a tile at a time.
   for (const [i, [x, y]] of round.way.entries()) {
-    expect(",:").toContain(map.at(x, y));
+    expect([",", ":", COBBLE, ROAD, CROSSING]).toContain(map.at(x, y));
     const next = round.way[i + 1];
     if (next) expect(Math.abs(next[0] - x) + Math.abs(next[1] - y)).toBe(1);
   }

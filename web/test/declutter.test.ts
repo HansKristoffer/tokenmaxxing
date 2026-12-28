@@ -5,6 +5,7 @@ const slot = (tx: number, ty: number, tdist: number): TagSlot => ({
   tx,
   ty,
   tdist,
+  tnear: 1,
   tshift: 0,
   talpha: 1,
   thide: false,
@@ -30,10 +31,9 @@ test("a crowd past the cap, or past the lifts, hides the farthest", () => {
   expect(spread[5]!.thide).toBe(true);
 });
 
-test("farther tags fade, but never away", () => {
-  const items = [slot(0, 0, 1), slot(500, 0, 9), slot(1000, 0, 40)];
+test("a tag shows as much as can be read from there, and one too far off takes nobody's room", () => {
+  const items = [slot(0, 0, 1), { ...slot(500, 0, 7), tnear: 0.5 }, { ...slot(1000, 0, 40), tnear: 0 }];
   declutterTags(items, 3, 12);
-  expect(items[0]!.talpha).toBe(1);
-  expect(items[1]!.talpha).toBeLessThan(1);
-  expect(items[2]!.talpha).toBeGreaterThanOrEqual(0.4);
+  expect(items.map((s) => s.talpha)).toEqual([1, 0.5, 0]);
+  expect(items.map((s) => s.thide)).toEqual([false, false, true]);
 });

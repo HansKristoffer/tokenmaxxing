@@ -8,6 +8,7 @@
 import { KEY } from "@tokenmaxxing/core/fps/body.ts";
 import { PITCH_MAX, roundAngle } from "@tokenmaxxing/core/fps/fighter.ts";
 import type { Slot } from "@tokenmaxxing/core/fps/guns.ts";
+import { catchMouse } from "../game/mouse.ts";
 import { typing } from "../typing.ts";
 import { fps } from "./store.ts";
 
@@ -240,40 +241,4 @@ export function bindKeys(stage: HTMLElement, hooks: KeyHooks): () => void {
     release();
     for (const f of off) f();
   };
-}
-
-/**
- * Asks once, and says whether it worked. Browsers that answer with a promise are taken at its word: their events come
- * later, and the last refusal's would be mistaken for this one's.
- */
-async function askForMouse(stage: HTMLElement, options?: { unadjustedMovement: boolean }): Promise<boolean> {
-  const isCaught = () => document.pointerLockElement === stage;
-  try {
-    const asked = stage.requestPointerLock(options) as Promise<void> | undefined;
-    if (asked) {
-      await asked;
-      return isCaught();
-    }
-  } catch {
-    return false;
-  }
-  return new Promise((done) => {
-    const settle = () => {
-      document.removeEventListener("pointerlockchange", settle);
-      document.removeEventListener("pointerlockerror", settle);
-      clearTimeout(timer);
-      done(isCaught());
-    };
-    const timer = setTimeout(settle, 1500);
-    document.addEventListener("pointerlockchange", settle);
-    document.addEventListener("pointerlockerror", settle);
-  });
-}
-
-/** Catches the mouse. False when this window won't have it. Call it from a click or a key, or browsers refuse. */
-export async function catchMouse(stage: HTMLElement): Promise<boolean> {
-  if (!stage.requestPointerLock) return false;
-  if (document.pointerLockElement === stage) return true;
-  // Straight from the mouse, without the system's acceleration, where there is such a thing.
-  return (await askForMouse(stage, { unadjustedMovement: true })) || askForMouse(stage);
 }

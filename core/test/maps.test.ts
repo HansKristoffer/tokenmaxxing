@@ -73,7 +73,7 @@ describe("maps", () => {
     // The camera looks from the south-east: a building south of the square would hide it behind its roof.
     const town = townMap([]);
     for (const ch of ["H", "I", "Ŵ", "~"])
-      for (const [, y] of town.find(ch)) expect(y).toBeLessThan(PLAZA.top);
+      for (const [x, y] of town.find(ch)) if (x <= 20) expect(y).toBeLessThan(PLAZA.top);
     for (let y = PLAZA.bottom + 1; y < 18; y++)
       for (let x = 1; x < 20; x++) expect('.:"').toContain(town.at(x, y));
     // The Inn's door leads straight down into the square, and the square out to the road south of it.

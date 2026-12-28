@@ -19,7 +19,7 @@ import {
   wallpaper,
 } from "../kit/kit.ts";
 import { invalidateBaked } from "../perf/bake.ts";
-import { wallEase } from "./walls.ts";
+import { WALL_H, wallEase } from "./walls.ts";
 
 export type Turn = 0 | 1 | 2 | 3;
 export interface Placed {
@@ -30,7 +30,7 @@ export interface Placed {
   model: Model;
 }
 
-export const WALL_H = 2.6;
+export { WALL_H };
 /** How thick a room's walls are: they stand just outside its floor, their inner face on its edge. */
 export const WALL_T = 0.15;
 
