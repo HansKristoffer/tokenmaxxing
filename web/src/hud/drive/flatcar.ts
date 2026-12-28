@@ -1,8 +1,10 @@
 /**
  * A car as pixel art, from its side or from above: what the garage shows on the Low tier, which loads no 3D, and in
- * the moment before a model's own picture is there. Drawn by the catalogue's sizes and build, in the car's paint.
+ * the moment before a model's own picture is there. Drawn by the catalogue's sizes and build, in the car's paint; what
+ * goes on two wheels is the town's own drawing of it, from closer by.
  */
-import { type CarBuild, type CarModel, PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { type CarBuild, type CarModel, onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { bikePlan } from "../../art/bikes2d.ts";
 import { shade } from "./townmap.ts";
 
 /** Pixels to a tile. */
@@ -14,8 +16,9 @@ const HUB = "#c9ccd4";
 const LAMP = "#fff1bd";
 const TAIL = "#c22c24";
 
+type OnFour = Exclude<CarBuild, "bicycle" | "moped" | "motorcycle">;
 /** The glasshouse, shares of the length from the tail: base and roof at the back, roof and base at the front. */
-const CABIN: Record<CarBuild, readonly [number, number, number, number]> = {
+const CABIN: Record<OnFour, readonly [number, number, number, number]> = {
   sedan: [0.14, 0.27, 0.58, 0.74],
   hatch: [0.02, 0.12, 0.54, 0.7],
   estate: [0.02, 0.06, 0.56, 0.7],
@@ -35,8 +38,13 @@ export function flatCar(m: CarModel, paint: number, isAbove = false): HTMLCanvas
   const key = `${m.id}:${paint}:${isAbove}`;
   let c = pictures.get(key);
   if (c) return c;
-  c = document.createElement("canvas");
   const color = (PAINTS[paint] ?? PAINTS[0]).colour;
+  if (onTwoWheels(m)) {
+    c = bikePlan(m, color, SCALE, isAbove);
+    pictures.set(key, c);
+    return c;
+  }
+  c = document.createElement("canvas");
   c.width = Math.round((isAbove ? m.width : m.length) * SCALE) + 4;
   c.height = Math.round((isAbove ? m.length : m.height) * SCALE) + 4;
   const g = c.getContext("2d");
@@ -48,7 +56,7 @@ export function flatCar(m: CarModel, paint: number, isAbove = false): HTMLCanvas
 /** One column of it at a time, nose to the right. */
 function fromSide(g: CanvasRenderingContext2D, m: CarModel, color: string): void {
   const [w, h] = [Math.round(m.length * SCALE), Math.round(m.height * SCALE)];
-  const [back, roof0, roof1, front] = CABIN[m.build];
+  const [back, roof0, roof1, front] = CABIN[m.build as OnFour];
   const waist = WAIST[m.build] ?? 0.62;
   const wheel = m.build === "offroad" || m.build === "van" ? 7 : 6;
   const ground = 2 + h;
@@ -100,7 +108,7 @@ function fromSide(g: CanvasRenderingContext2D, m: CarModel, color: string): void
 /** Nose up, as it stands in its bay. */
 function fromAbove(g: CanvasRenderingContext2D, m: CarModel, color: string): void {
   const [w, h] = [Math.round(m.width * SCALE), Math.round(m.length * SCALE)];
-  const [back, roof0, roof1, front] = CABIN[m.build];
+  const [back, roof0, roof1, front] = CABIN[m.build as OnFour];
   const row = (u: number) => 2 + Math.round(h * (1 - u));
   const put = (c: string, x: number, y: number, pw: number, ph: number) => {
     g.fillStyle = c;

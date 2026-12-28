@@ -1,0 +1,830 @@
+/*
+ * Street races: the timing tower and the lights while one drives, and the room where a race is called, entered and bet
+ * on. Built on the driving's own chips and paper (`drive.css`).
+ */
+
+/* MARK: Driving in one */
+
+.race-tower {
+  position: absolute;
+  left: 20px;
+  top: 18px;
+  width: 232px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--chip);
+  color: var(--paper);
+  animation: drop-in 180ms var(--ease-out);
+}
+/* A chequered edge says what this is before a word of it is read. */
+.race-tower::before {
+  content: "";
+  display: block;
+  height: 8px;
+  background: repeating-conic-gradient(var(--paper) 0 25%, #16121f 0 50%) 0 0 / 8px 8px;
+}
+.race-tower header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 0;
+  font-size: 13px;
+}
+.race-tower header span {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.race-clock {
+  display: block;
+  padding: 0 10px 6px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 34px;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.race-tower ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+.race-tower li {
+  display: grid;
+  grid-template-columns: 16px 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px;
+  font-size: 13px;
+}
+.race-tower li b {
+  color: #d6cfdd;
+  text-align: right;
+}
+.race-tower li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.race-tower li small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+  text-align: right;
+}
+.race-tower li i {
+  display: block;
+  font-style: normal;
+}
+.race-tower li.me {
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+}
+.race-tower li.me b {
+  color: inherit;
+}
+.race-tower li.out {
+  opacity: 0.5;
+}
+.race-tower footer {
+  padding: 4px 10px 6px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+/* Practising: what one is up against, and the way back to the start. */
+.race-tower dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  margin: 0;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.race-tower dt {
+  overflow: hidden;
+  color: #d6cfdd;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.race-tower dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#hud > .drive-hud .race-tower button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--paper);
+  font-size: 13px;
+  text-align: left;
+  pointer-events: auto;
+}
+#hud > .drive-hud .race-tower button:hover {
+  background: rgba(251, 247, 239, 0.1);
+}
+.race-tower kbd {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.race-place {
+  display: flex;
+  align-items: baseline;
+  padding: 0 4px;
+  color: var(--paper);
+  font-weight: 800;
+  text-shadow:
+    0 2px 0 #16121f,
+    0 0 8px rgba(0, 0, 0, 0.6);
+  animation: pop-in 220ms var(--ease-pop);
+}
+.race-place strong {
+  font-size: 64px;
+  line-height: 60px;
+  letter-spacing: -0.05em;
+}
+.race-place sup {
+  align-self: flex-start;
+  font-size: 22px;
+  line-height: 30px;
+}
+.race-place span {
+  margin-left: 8px;
+  font-size: 14px;
+}
+
+/* The gantry's three lamps, and the seconds until they come on. */
+.race-start {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  translate: -50% 0;
+  color: var(--paper);
+  text-align: center;
+}
+.race-start > div {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 3px solid #16121f;
+  border-radius: 8px;
+  background: #2b2433;
+  box-shadow: 0 5px 0 #16121f;
+}
+.race-start i {
+  width: 46px;
+  height: 46px;
+  border: 3px solid #16121f;
+  border-radius: 50%;
+  background: #4a2a30;
+}
+.race-start i.on {
+  background: #ff3b30;
+  box-shadow: 0 0 26px #ff3b30;
+}
+.race-start.go i {
+  background: #54d66a;
+  box-shadow: 0 0 30px #54d66a;
+}
+.race-start strong {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 60px;
+  letter-spacing: -0.04em;
+  text-shadow:
+    0 3px 0 #16121f,
+    0 0 12px rgba(0, 0, 0, 0.6);
+}
+.race-start.go strong {
+  animation: pop-in 200ms var(--ease-pop);
+}
+.race-start p,
+.race-lost {
+  padding: 4px 12px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--paper);
+}
+.race-lost {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  translate: -50% 0;
+  max-width: calc(100vw - 28px);
+  background: #b3211c;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.race-verdict {
+  position: absolute;
+  left: 50%;
+  top: 76px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 32px);
+  translate: -50% 0;
+  color: var(--paper);
+  text-align: center;
+  animation: pop-in 260ms var(--ease-pop);
+}
+.race-verdict strong {
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 72px;
+  letter-spacing: -0.05em;
+  text-shadow:
+    0 4px 0 #16121f,
+    0 0 16px rgba(0, 0, 0, 0.6);
+}
+.race-verdict p {
+  padding: 5px 14px;
+  border-radius: 6px;
+  background: var(--chip);
+  font-size: 15px;
+}
+#hud > .drive-hud :is(.race-verdict button, .race-call) {
+  border: 2px solid #16121f;
+  background: var(--paper);
+  color: var(--ink);
+  pointer-events: auto;
+}
+:is(.race-verdict, .race-call) kbd {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* News of the town keeps to the side while one races, and off the result. */
+#hud > .drive-hud:not(.touch):has(.race-tower) ~ .toasts {
+  left: auto;
+  right: 20px;
+  top: 18px;
+  align-items: flex-end;
+  max-width: 390px;
+  transform: none;
+}
+/* The meter, for whoever has it on, was in that corner first. */
+.drive-hud:not(.touch):has(~ .fps-meter) .race-tower {
+  top: 48px;
+}
+
+/* At the side of the town: a race to a paragraph, its button under it. */
+.race-box li {
+  display: grid;
+  gap: 2px;
+  padding: 3px 4px;
+}
+.race-box li button.wide {
+  min-height: 26px;
+  margin-top: 3px;
+}
+
+/* Somebody calls: a slip of paper at the top, out of the way of the road. */
+.drive-hud .race-call {
+  position: absolute;
+  left: 50%;
+  top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 7px 14px;
+  border-radius: 4px;
+  font-size: 14px;
+  translate: -50% 0;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+  animation: drop-in 180ms var(--ease-out);
+}
+.race-call > span + span {
+  color: #5d5367;
+}
+
+/* MARK: The room */
+
+.modal.race-room {
+  width: min(1180px, calc(100vw - 24px));
+  height: min(772px, calc(100vh - 40px));
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.race-room .modal-head {
+  position: relative;
+  z-index: auto;
+  top: 0;
+  margin: 0;
+}
+.race-floor {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  min-height: 0;
+}
+.race-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 18px 12px;
+  background: color-mix(in srgb, var(--panel-solid), #fff 3%);
+}
+.modal .race-stage h3 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: -0.02em;
+}
+.race-stage p {
+  margin: 0 0 10px;
+  color: #ddd4e6;
+  font-size: 14px;
+}
+.race-stage .race-facts {
+  margin: 10px 0 0;
+  color: var(--accent);
+  font-weight: 700;
+}
+/* The map's own shape, as large as there is room for, whichever way that is short. */
+.course-map {
+  flex: 1;
+  container-type: size;
+  position: relative;
+  min-height: 0;
+}
+.course-map > :is(canvas, svg) {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 100cqh * var(--aspect));
+  aspect-ratio: var(--aspect);
+  translate: -50% -50%;
+  border-radius: 4px;
+}
+/* The town steps back so that the line stands out. */
+.course-map > canvas {
+  filter: brightness(0.62) saturate(0.75);
+}
+.course-map polyline,
+.course-shelf polyline {
+  fill: none;
+  stroke: #f2c653;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* As thick to the eye on a big town as on a small one. */
+.course-map polyline {
+  stroke-width: calc(1.6px * var(--k));
+}
+/* The drawing board: the streets are lit, and where no car goes is dark (painted on its canvas). */
+.course-map.drawing > canvas {
+  filter: none;
+}
+.course-map.drawing > svg {
+  cursor: crosshair;
+  touch-action: none;
+}
+.course-map .drawn-point {
+  fill: #fbf7ef;
+  stroke: #16121f;
+  stroke-width: calc(0.5px * var(--k));
+}
+.course-map polyline.stroke {
+  stroke: #fbf7ef;
+  stroke-width: calc(1px * var(--k));
+  stroke-dasharray: calc(1.6px * var(--k)) calc(1.6px * var(--k));
+}
+.race-stage .draw-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: 0;
+  padding: 7px 14px;
+  border: 2px solid #16121f;
+  border-radius: 4px;
+  translate: -50% -50%;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+.draw-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 10px;
+}
+.race-stage .draw-foot p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+.draw-foot b {
+  color: var(--accent);
+}
+.course-map polyline.under {
+  stroke: #16121f;
+  stroke-width: calc(3px * var(--k));
+}
+.course-map .arrow {
+  fill: none;
+  stroke: #16121f;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 0.7;
+}
+.flag-back {
+  fill: #fbf7ef;
+  stroke: #16121f;
+  stroke-width: 0.5;
+}
+.flag-dark {
+  fill: #16121f;
+}
+.course-map .racer {
+  fill: #8fe3ff;
+  stroke: #16121f;
+  stroke-width: 0.8;
+}
+.course-map .racer.me {
+  fill: #ff8a80;
+}
+
+.race-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px;
+  border-left: 2px solid var(--edge, #16121f);
+  background: color-mix(in srgb, var(--panel-solid), #000 14%);
+  overflow-y: auto;
+}
+.race-side > * {
+  flex-shrink: 0;
+  margin-block: 0;
+}
+.race-room .big {
+  width: 100%;
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.race-room button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.slip-do {
+  display: grid;
+  gap: 8px;
+}
+.slip-do:empty {
+  display: none;
+}
+
+/* The slip: what one signs for. */
+.race-slip p {
+  margin: 0;
+}
+.slip-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+.slip-choice legend {
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.modal.race-room .slip-choice button {
+  flex: 1 1 auto;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: none;
+}
+.modal.race-room .slip-choice button:hover {
+  background: #eae2d3;
+}
+.modal.race-room .slip-choice button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+.race-slip .slip-says {
+  margin-top: 9px;
+  color: #5d5367;
+  font-size: 12px;
+  line-height: 17px;
+}
+.race-slip .sticker-price small {
+  color: #5d5367;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.race-slip .sticker-price {
+  margin-top: 14px !important;
+}
+.slip-racers {
+  display: grid;
+  gap: 2px;
+  margin: 8px -6px 0;
+  padding: 0;
+  list-style: none;
+}
+.modal.race-room .slip-racers :is(button, li > div) {
+  display: grid;
+  grid-template-columns: 16px 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: left;
+  box-shadow: none;
+}
+.modal.race-room .slip-racers button:hover {
+  background: #eae2d3;
+}
+.modal.race-room .slip-racers button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.slip-racers b {
+  text-align: right;
+}
+.slip-racers span {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slip-racers span small {
+  display: block;
+  color: #5d5367;
+  font-size: 11px;
+  font-weight: 400;
+}
+.slip-racers em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.slip-racers em small {
+  display: block;
+  font-weight: 700;
+}
+
+.race-book h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.race-book h4 small {
+  color: var(--muted);
+  font-weight: 400;
+}
+.race-book ol {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.race-book li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+.race-book li b {
+  color: var(--muted);
+  text-align: right;
+}
+.race-book li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.race-book li small {
+  color: var(--muted);
+}
+.race-book li em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.race-book li.me :is(span, em) {
+  color: var(--accent);
+}
+
+.course-shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow-x: auto;
+  flex-shrink: 0;
+  border-top: 2px solid var(--edge, #16121f);
+  background: color-mix(in srgb, var(--panel-solid), #000 28%);
+}
+.modal.race-room .course-shelf button {
+  position: relative;
+  align-content: start;
+  min-width: 116px;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 10px 6px 9px;
+  border: 0;
+  border-top: 4px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: none;
+}
+.modal.race-room .course-shelf button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.modal.race-room .course-shelf button + button {
+  border-left: 1px solid var(--line);
+}
+.modal.race-room .course-shelf :is(button[aria-checked="true"], button[aria-checked="true"]:hover) {
+  border-top-color: var(--accent);
+  background: rgba(255, 255, 255, 0.1);
+}
+.course-shelf svg {
+  width: 88px;
+  height: 56px;
+}
+.course-shelf .board span {
+  height: 56px;
+  font-size: 30px;
+  line-height: 56px;
+}
+.course-shelf polyline {
+  stroke-width: calc(4px * var(--k));
+}
+.course-shelf circle {
+  fill: var(--paper);
+}
+.course-shelf small {
+  color: var(--muted);
+}
+.course-shelf small.on {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+:is(.race-room, .drive-hud) :is(.course-shelf, .race-side, .race-verdict) button:focus-visible {
+  outline: 2px solid var(--good);
+  outline-offset: 2px;
+}
+
+/* A phone: the course, then the slip, the courses in a strip to push along. */
+@media (max-width: 760px), (max-height: 500px) {
+  .draw-foot {
+    flex-wrap: wrap;
+  }
+  .race-stage .draw-foot p {
+    flex-basis: 100%;
+  }
+  .draw-foot button {
+    flex: 1;
+    min-height: 44px;
+  }
+  .modal.race-room {
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border-radius: 0;
+    overflow-y: auto;
+  }
+  .race-room .modal-head {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+  .race-floor {
+    order: 2;
+    flex: none;
+    grid-template-columns: none;
+  }
+  .course-map {
+    flex: none;
+    container-type: inline-size;
+    aspect-ratio: var(--aspect);
+  }
+  .course-map > :is(canvas, svg) {
+    width: 100%;
+  }
+  .race-side {
+    border-left: 0;
+    padding: 12px 12px max(20px, env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+  .modal.race-room .slip-choice button {
+    min-height: 40px;
+  }
+  .course-shelf {
+    order: 1;
+    display: flex;
+    border-top: 0;
+    border-bottom: 2px solid var(--edge, #16121f);
+    overflow-x: auto;
+  }
+  .modal.race-room .course-shelf button {
+    flex: 0 0 132px;
+  }
+}
+
+/* Two thumbs have the lower half, and the round map the corner: the tower goes under it, without the others' names. */
+.touch .race-tower {
+  left: 14px;
+  top: 150px;
+  width: 132px;
+}
+.touch .race-tower header span,
+.touch:has(.race-start:not(.go)) .race-tower {
+  display: none;
+}
+.touch .race-clock {
+  font-size: 21px;
+  line-height: 25px;
+}
+.touch .race-tower :is(footer, li small, dl, kbd) {
+  display: none;
+}
+#hud > .drive-hud.touch .race-tower button {
+  min-height: 40px;
+  padding: 7px 8px;
+}
+.touch .race-tower li {
+  grid-template-columns: 12px 22px minmax(0, 1fr);
+  padding: 2px 6px;
+}
+.touch .race-call {
+  top: 72px;
+}
+.touch .race-start i {
+  width: 30px;
+  height: 30px;
+}
+.touch :is(.race-verdict, .race-start) {
+  top: 72px;
+}
+@media (max-width: 700px) {
+  .touch .race-tower {
+    top: 190px;
+  }
+  .touch :is(.race-verdict, .race-start, .race-call, .race-lost) {
+    top: 168px;
+  }
+}
+@media (max-height: 500px) {
+  .touch .race-tower ol {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.race-tower, .race-place, .race-verdict, .race-call, .race-start strong) {
+    animation: none;
+  }
+}

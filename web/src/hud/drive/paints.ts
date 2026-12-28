@@ -19,6 +19,9 @@ const SHOWN_IN: Record<string, number> = {
   transit: 5,
   transformer: 6,
   mergecedes: 4,
+  maxxi: 6,
+  commando: 4,
+  r1: 1,
 };
 const KEY = "tokenmaxxing.carPaint";
 

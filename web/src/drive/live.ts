@@ -12,9 +12,14 @@ export interface ShownCar extends CarReport {
   mine: boolean;
   /** Tiles its wheels have rolled in all, backwards counting back. */
   rolled: number;
-  /** Radians the body rolls (roof towards the car's right is positive) and its nose dips. */
+  /**
+   * Radians the body rolls (roof towards the car's right is positive) and its nose dips. A car is thrown out of a turn; on
+   * two wheels one leans into it, and further, and a motorcycle's nose comes up as it pulls away.
+   */
   lean: number;
   dive: number;
+  /** Somebody is at the wheel: without, a bycykel stands on its stand. */
+  ridden: boolean;
   brake: boolean;
   reverse: boolean;
   lights: boolean;

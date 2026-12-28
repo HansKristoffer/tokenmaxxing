@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { CAR_MODELS, carModel, PAINTS, TOWN_CAR } from "@tokenmaxxing/core/cars.ts";
+import { CAR_MODELS, carModel, onTwoWheels, PAINTS, TOWN_CAR } from "@tokenmaxxing/core/cars.ts";
 import * as THREE from "three";
 import { CAR_LINES } from "../src/art/car-lines.ts";
 import { type Car3d, type Car3dOptions, type CarPose, car3d } from "../src/render3d/drive/car3d.ts";
@@ -8,6 +8,8 @@ import { setLook } from "../src/render3d/engine/shade.ts";
 import { toon } from "../src/render3d/kit/kit.ts";
 import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 
+/** What has two wheels is built another way, and has tests of its own (`bike3d.test.ts`). */
+const CARS = CAR_MODELS.filter((m) => !onTwoWheels(m));
 /** Triangles, wheels and all: the most a car has near by, the most they have on average, and the most a lean one has. */
 const FULL = 4000;
 const ON_AVERAGE = 3050;
@@ -57,10 +59,10 @@ const lampsLit = (car: Car3d, p: Partial<CarPose>): THREE.Mesh[] => {
 beforeAll(installHeadlessGlobals);
 
 test("every car in the catalogue is drawn up, and nothing else is", () => {
-  expect(Object.keys(CAR_LINES).sort()).toEqual(CAR_MODELS.map((m) => m.id).sort());
+  expect(Object.keys(CAR_LINES).sort()).toEqual(CARS.map((m) => m.id).sort());
 });
 
-describe.each(CAR_MODELS.map((m) => [m.id, m] as const))("%s", (id, model) => {
+describe.each(CARS.map((m) => [m.id, m] as const))("%s", (id, model) => {
   test("is the size the catalogue says, on its wheels, and as much the same shape when it is lean", () => {
     const [full, lean] = [build(id, { lean: false }), build(id, { lean: true })];
     const [a, b] = [boxOf(full), boxOf(lean)];
@@ -114,7 +116,7 @@ describe.each(CAR_MODELS.map((m) => [m.id, m] as const))("%s", (id, model) => {
 test("the cars keep to their triangles", () => {
   const dress: Car3dOptions = { company: { name: "Pixel Forge", roof: "#4f8fe0", logo: "/logos/1.png" } };
   const count = (lean: boolean) =>
-    CAR_MODELS.map((m) => {
+    CARS.map((m) => {
       const car = build(m.id, { lean, ...(m.company && dress) });
       const n = triangles(car);
       car.dispose();
@@ -206,7 +208,7 @@ test("a car shines on High and Ultra only, and nothing but cars does", () => {
 
 const inside = new THREE.Color(INSIDE);
 test("snow stays out of every car: none on its glass or in its cabin, and all of it on the bonnet and the roof", () => {
-  for (const model of CAR_MODELS)
+  for (const model of CARS)
     for (const lean of [false, true]) {
       const car = car3d(model, "#d8392f", { lean });
       let [indoors, outside] = [0, 0];

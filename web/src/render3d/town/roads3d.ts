@@ -1,10 +1,11 @@
 /**
- * What lies on the roads and the streets: the white paint (lane lines, zebra crossings, bays), and the granite slabs down
- * the middle of the old town's cobbles, for heels and handcarts. All from the lists of `old-town.ts`, in tiles. It is laid
+ * What lies on the roads and the streets: the white paint (lane lines, zebra crossings, bays), the racks the bycykler stand
+ * in, and the granite slabs down the middle of the old town's cobbles, for heels and handcarts. All from the lists of `old-town.ts`, in tiles. It is laid
  * on the ground rather than painted into it, on every tier: from a car's window a painted line would be mush.
  */
-import { BAYS } from "@tokenmaxxing/core/cars.ts";
+import { BAYS, TOWN_CAR, type TownBay } from "@tokenmaxxing/core/cars.ts";
 import {
+  CAR_PARKS,
   CROSSINGS,
   FOOTWAYS,
   isPavement,
@@ -36,6 +37,18 @@ const BARS = 6;
 /** Half the width of a bay, and how long its lines are. */
 const BAY_HALF = 0.9;
 const BAY_LONG = 2.6;
+/** The same for a bycykel: the next one's line is this one's. */
+const PLACE_HALF = 0.4;
+const PLACE_LONG = 1.3;
+/** Where nobody paints lines there is a rail of steel, so far ahead of its middle, with a bar back along either side. */
+const RAIL = 0.63;
+const RAIL_BAR = 0.45;
+const STEEL = 0.045;
+const RAIL_STEEL = "#8d959c";
+/** The bicycle painted by a rack: from its middle to the drawing's, how big a drawing's unit is, and how thick its lines. */
+const SIGN_OFF = 1;
+const SIGN = 0.62;
+const STROKE = 0.055;
 
 /** Everything painted white on the asphalt. */
 export function roadPaint(): Flat[] {
@@ -68,23 +81,136 @@ export function roadPaint(): Flat[] {
       lie(along, (along ? x0 : y0) + long / 2, across, Math.max(1.7, long), step * 0.52);
     }
   }
-  for (const { x, y, a } of BAYS) {
-    const along = Math.abs(Math.cos(a)) > 0.5;
+  for (const bay of BAYS) {
+    const { x, y } = bay;
+    if (!onAsphalt(x, y)) continue;
+    const along = lies(bay);
+    const [half, long] = bay.what === TOWN_CAR ? [BAY_HALF, BAY_LONG] : [PLACE_HALF, PLACE_LONG];
     for (const s of [-1, 1]) {
-      const across = (along ? y : x) + s * BAY_HALF;
+      const across = (along ? y : x) + s * half;
       // A bay at the asphalt's edge needs no line there.
-      if (
-        isRoadway(
-          ...((along ? [Math.floor(x), Math.floor(across)] : [Math.floor(across), Math.floor(y)]) as [
-            number,
-            number,
-          ]),
-        )
-      )
-        lie(along, along ? x : y, across, BAY_LONG, LINE);
+      if (!(along ? onAsphalt(x, across) : onAsphalt(across, y))) continue;
+      const [a, b] = along ? [x, across] : [across, y];
+      const isDrawn = out.some((f) => Math.abs(f.x - a) + Math.abs(f.z - b) < 0.01);
+      if (!isDrawn) lie(along, along ? x : y, across, long, LINE);
     }
   }
   return out;
+}
+
+const onAsphalt = (x: number, y: number): boolean => isRoadway(Math.floor(x), Math.floor(y));
+/** Whether what stands in a bay points along x. */
+const lies = ({ a }: TownBay): boolean => Math.abs(Math.cos(a)) > 0.5;
+
+/** The town's bycykler by the rack: side by side, less than a car's width from one to the next. */
+function racks(): TownBay[][] {
+  const out: TownBay[][] = [];
+  for (const bay of BAYS) {
+    if (bay.what === TOWN_CAR) continue;
+    const last = out.at(-1)?.at(-1);
+    if (last && last.a === bay.a && Math.hypot(last.x - bay.x, last.y - bay.y) < BAY_HALF)
+      out.at(-1)!.push(bay);
+    else out.push([bay]);
+  }
+  return out;
+}
+
+/** The rails on the square and the pavements, a bar between two bycykler serving both. */
+function rails(): Flat[] {
+  const out: Flat[] = [];
+  for (const rack of racks()) {
+    const [first, last] = [rack[0]!, rack.at(-1)!];
+    if (onAsphalt(first.x, first.y)) continue;
+    const [dx, dy] = [Math.cos(first.a), Math.sin(first.a)];
+    const along = lies(first);
+    const lie = (x: number, z: number, long: number, wide: number) =>
+      out.push(along ? { x, z, w: long, d: wide } : { x, z, w: wide, d: long });
+    const wide = Math.hypot(last.x - first.x, last.y - first.y) + PLACE_HALF * 2 + STEEL;
+    lie((first.x + last.x) / 2 + dx * RAIL, (first.y + last.y) / 2 + dy * RAIL, STEEL, wide);
+    for (let i = 0; i <= rack.length; i++) {
+      const t = (i - 0.5) * PLACE_HALF * 2;
+      const back = RAIL - RAIL_BAR / 2;
+      const [x, y] = [first.x + dx * back, first.y + dy * back];
+      if (along) lie(x, y + t, RAIL_BAR, STEEL);
+      else lie(x + t, y, RAIL_BAR, STEEL);
+    }
+  }
+  return out;
+}
+
+/** A bicycle in a dozen strokes, in units of its own: wheels, frame, saddle and bars. */
+const WHEELS = [-0.32, 0.32] as const;
+const WHEEL = 0.19;
+const FRAME = [
+  [-0.32, 0, -0.03, 0],
+  [-0.32, 0, -0.13, 0.31],
+  [-0.03, 0, -0.15, 0.37],
+  [-0.03, 0, 0.21, 0.29],
+  [-0.13, 0.31, 0.21, 0.29],
+  [0.32, 0, 0.19, 0.42],
+  [0.1, 0.42, 0.22, 0.42],
+  [-0.23, 0.38, -0.07, 0.38],
+] as const;
+
+/** One painted by each rack on the asphalt, the right way up for whoever comes to fetch one: triangles, `y` up. */
+function signs(y: number, origin: readonly [number, number]): number[] {
+  const out: number[] = [];
+  for (const rack of racks()) {
+    const [first, last] = [rack[0]!, rack.at(-1)!];
+    const [mx, my] = [(first.x + last.x) / 2, (first.y + last.y) / 2];
+    const [dx, dy] = [Math.cos(first.a), Math.sin(first.a)];
+    // South or east of them, where they don't stand in the way of it from above; else on the other side.
+    const near = dx + dy > 0 ? 1 : -1;
+    const side = [near, -near].find((s) =>
+      CAR_PARKS.some(({ box: [x0, y0, x1, y1] }) => {
+        const [x, z] = [mx + dx * s * (SIGN_OFF + 0.2), my + dy * s * (SIGN_OFF + 0.2)];
+        return x > x0 && x < x1 + 1 && z > y0 && z < y1 + 1;
+      }),
+    );
+    if (!side) continue;
+    const [cx, cz] = [mx + dx * side * SIGN_OFF, my + dy * side * SIGN_OFF];
+    // Up is towards the rack.
+    const [ux, uz] = [-dx * side, -dy * side];
+    const put = (u: number, v: number) =>
+      out.push(
+        cx + (-uz * u + ux * (v - 0.12)) * SIGN + origin[0],
+        y,
+        cz + (ux * u + uz * (v - 0.12)) * SIGN + origin[1],
+      );
+    const quad = (q: readonly (readonly [number, number])[]) => {
+      for (const i of [0, 1, 2, 0, 2, 3]) put(...q[i]!);
+    };
+    for (const [x0, y0, x1, y1] of FRAME) {
+      const long = Math.hypot(x1 - x0, y1 - y0);
+      const [px, py] = [((y0 - y1) / long) * STROKE * 0.5, ((x1 - x0) / long) * STROKE * 0.5];
+      quad([
+        [x0 - px, y0 - py],
+        [x1 - px, y1 - py],
+        [x1 + px, y1 + py],
+        [x0 + px, y0 + py],
+      ]);
+    }
+    const n = 12;
+    for (const hub of WHEELS)
+      for (let k = 0; k < n; k++) {
+        const at = (i: number, d: number) =>
+          [hub + Math.cos((i / n) * Math.PI * 2) * d, Math.sin((i / n) * Math.PI * 2) * d] as const;
+        quad([at(k, WHEEL - STROKE), at(k, WHEEL), at(k + 1, WHEEL), at(k + 1, WHEEL - STROKE)]);
+      }
+  }
+  return out;
+}
+
+/** Triangles on the ground as one mesh. */
+function drawn(flat: readonly number[], paint: THREE.Material): THREE.Mesh {
+  const g = new THREE.BufferGeometry();
+  const n = flat.length / 3;
+  g.setAttribute("position", new THREE.Float32BufferAttribute(flat, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(new Array(n).fill([0, 1, 0]).flat(), 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+  const mesh = new THREE.Mesh(g, paint);
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 const KERB = 0.13;
@@ -181,6 +307,11 @@ export function roadsAndSlabs(origin: readonly [number, number], withKerbs: bool
   const g = new THREE.Group();
   if (withKerbs) g.add(laid(kerbs(), LIES, origin, clad("#d3ccbd", "stone")));
   g.add(laid(roadPaint(), LIES, origin, toon(PAINT)));
+  g.add(drawn(signs(LIES, origin), toon(PAINT)));
+  const steel = new Model();
+  for (const { x, z, w, d } of rails())
+    steel.box([w, STEEL, d], RAIL_STEEL, [x + origin[0], 0, z + origin[1]], 0.006);
+  g.add(steel);
   const slabs = footways();
   GRANITE.forEach((c, i) => {
     const some = slabs.filter((s) => Math.floor(s.tone * GRANITE.length) === i);

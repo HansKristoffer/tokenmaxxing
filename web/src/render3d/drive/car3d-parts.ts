@@ -462,6 +462,8 @@ export interface Seat {
   /** The top of the cushion, in the car's tiles: where a sitting person's own origin goes. */
   at: Vector3;
   size: number;
+  /** Which way they face, radians from straight ahead towards the right; left out, ahead. */
+  facing?: number;
 }
 /** The driver first, then along the rows. */
 export function seatsOf(c: CarSkin, rows: readonly SeatRow[]): Seat[] {

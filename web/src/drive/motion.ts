@@ -1,8 +1,17 @@
 /**
- * The pure sums of the picture of a car: what its body does as it speeds up and turns, a correction eased away, the
- * tiles a parked car covers, and somebody out of the way of one, moving or parked. No state of the game, so it is tested.
+ * The pure sums of the picture of a car: what its body does as it speeds up and turns, how a bycykel or a motorcycle is
+ * leant into it, a correction eased away, the tiles a parked car covers, and somebody out of the way of one, moving or
+ * parked. No state of the game, so it is tested.
  */
-import { type CarReport, STANDS, TILE_SPILL } from "@tokenmaxxing/core/cars.ts";
+import {
+  type CarBuild,
+  type CarModel,
+  type CarReport,
+  onTwoWheels,
+  STANDS,
+  STEP_OUT_SPEED,
+  TILE_SPILL,
+} from "@tokenmaxxing/core/cars.ts";
 import { clamp } from "hanzio";
 import { BODY } from "../game/stroll.ts";
 import { angleDelta, approach } from "../render3d/people/motion.ts";
@@ -19,6 +28,9 @@ export interface Sway {
   dive: number;
   speed: number;
   a: number;
+  /** On two wheels: how fast it is falling over, and its nose coming up, radians a second. */
+  falling?: number;
+  rearing?: number;
 }
 
 /** The body after `dtMs`, from how the speed and heading changed since the last frame. */
@@ -37,6 +49,69 @@ export function sway(was: Sway, speed: number, a: number, dtMs: number): Sway {
     a,
   };
 }
+
+/** How far over one goes at most, radians. A bycykel has somebody's shopping on the back. */
+const OVER: Partial<Record<CarBuild, number>> = { bicycle: 0.36, moped: 0.5, motorcycle: 0.6 };
+/** The gravity leant against, tiles a second every second. The town corners at several times the real one. */
+const GRAVITY = 26;
+/** How hard it corners at full lock (`drive.ts`, near enough for a picture): by its length when slow, its grip when fast. */
+const TIGHT = 0.5;
+const HOLDS = 12;
+const HOLDS_GRIP = 18;
+/** What pulls harder than this (tiles a second, every second) lifts its nose, so much per what is over it, to here. */
+const REARS_FROM = 10;
+const REARS_PER = 0.066;
+const REARS_MOST = 0.35;
+/** How quickly it falls in and picks up again, and its nose up and down, per second. */
+const FALL = 14;
+const REAR = 8;
+
+/** A weight on a spring with no bounce in it, on its way to `goal`: where it is `dtS` on, and how fast it still moves. */
+function settle(at: number, pace: number, goal: number, dtS: number, stiff: number): [number, number] {
+  const off = at - goal;
+  const push = pace + stiff * off;
+  const left = Math.exp(-stiff * dtS);
+  return [goal + (off + push * dtS) * left, (pace - stiff * push * dtS) * left];
+}
+
+/** How hard `model` is pushed to its right in a turn, tiles a second every second. */
+export const cornering = (model: CarModel, speed: number, steer: number): number =>
+  steer * Math.min(speed ** 2 / (TIGHT + model.length * TIGHT), HOLDS + HOLDS_GRIP * model.grip);
+
+/**
+ * The same on two wheels: leant into the turn as far as it asks for, upright at walking pace and backwards, and a
+ * motorcycle's nose up as it is given all of it. By where the handlebars are and not by how the heading changed: that
+ * comes in fits for anybody but me, and it would shake.
+ */
+export function ride(
+  was: Sway,
+  now: Pick<CarReport, "speed" | "steer" | "a">,
+  dtMs: number,
+  model: CarModel,
+): Sway {
+  if (dtMs <= 0) return was;
+  const { speed, steer, a } = now;
+  const dtS = dtMs / 1000;
+  const most = OVER[model.build] ?? 0;
+  const rolling = clamp((speed - STANDS) / (STEP_OUT_SPEED - STANDS), 0, 1);
+  const lean = rolling * most * Math.tanh(cornering(model, speed, steer) / GRAVITY / most);
+  const gain = (speed - was.speed) / dtS;
+  // Reports in fits make a gain no engine has.
+  const over = Math.min(gain, model.pull) - REARS_FROM;
+  const fork = model.build === "bicycle" ? 0 : clamp(-gain * DIVE_PER, 0, DIVE_MOST);
+  const dive = over > 0 ? -Math.min(REARS_MOST, over * REARS_PER) : fork;
+  const [leant, falling] = settle(was.lean, was.falling ?? 0, lean, dtS, FALL);
+  const [nose, rearing] = settle(was.dive, was.rearing ?? 0, dive, dtS, REAR);
+  return { lean: leant, dive: nose, speed, a, falling, rearing };
+}
+
+/** What `model`'s body does, on however many wheels. */
+export const swayOf = (
+  was: Sway,
+  now: Pick<CarReport, "speed" | "steer" | "a">,
+  dtMs: number,
+  model: CarModel,
+): Sway => (onTwoWheels(model) ? ride(was, now, dtMs, model) : sway(was, now.speed, now.a, dtMs));
 
 /** Off by more than this (tiles) is being moved, not being a little wrong: no easing over it. */
 const SNAP = 2.5;
@@ -126,6 +201,10 @@ export const covers = (car: Box, tx: number, ty: number): boolean =>
 const AHEAD_S = 0.35;
 const BESIDE = 0.55;
 const MOST_ASIDE = 1.2;
+/** The same of something no wider than this: one lets a bycykel by with half a step, as it gets there. */
+const SLIM = 0.6;
+const SLIM_AHEAD_S = 0.2;
+const SLIM_BESIDE = 0.3;
 
 /**
  * Where somebody standing at (x, y) goes to be out of the way of `cars`, how far from where they stand: well to the side
@@ -143,8 +222,9 @@ export function asideOf(x: number, y: number, cars: Iterable<Box & { speed: numb
     }
     const { along, across } = inCar(car, x, y);
     const ahead = along * Math.sign(car.speed);
-    const clear = car.width / 2 + BESIDE;
-    if (ahead < -car.length / 2 - 0.2 || ahead > car.length / 2 + speed * AHEAD_S) continue;
+    const [soon, beside] = car.width > SLIM ? [AHEAD_S, BESIDE] : [SLIM_AHEAD_S, SLIM_BESIDE];
+    const clear = car.width / 2 + beside;
+    if (ahead < -car.length / 2 - 0.2 || ahead > car.length / 2 + speed * soon) continue;
     if (Math.abs(across) >= clear) continue;
     const side = across < 0 ? -1 : 1;
     const push = Math.min(MOST_ASIDE, clear - Math.abs(across)) * side;

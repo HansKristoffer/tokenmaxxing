@@ -80,9 +80,20 @@ there is always somebody to play against. Guns, camouflage and a case of gun pai
 of your agents finishes its turn, the game says so. Whoever is only out for a walk can watch, and can't be
 hit.
 
-**🚗 Cars.** Take one of the town's free cars or buy your own at the garage on Coast Road, from a Tokenota
-Corollama to a Debugatti Veyrun, and drive the ring road with whoever gets in. A company buys cars from its
-wallet for everybody who works there.
+**🚗 Cars.** Buy your own at the garage on Coast Road, from a Tokenota Corollama to a Debugatti Veyrun, and drive the
+ring road with whoever gets in. A company buys cars from its wallet for everybody who works there.
+
+**🚲 Bycykler and motorcycles.** Bycykler stand about town, free for anybody, with room for a friend on the luggage
+rack. They go where no car can: through the gates and down the lanes of the old town. The garage has three with an engine,
+from a Batch Maxxi to a YAMLha R1.
+
+**🏁 Street races.** Call a race on one of the town's courses, for coins or just for the time, or draw your own on the
+map: the line goes where a car can, and somebody drives it before you do. Out of ideas? Have it surprise you.
+Everybody lines up on the grid, the lights go out, and the pot goes to whoever is home first; onlookers bet on their
+favourite. Anything on wheels may enter, a bycykel too: on the same tune the driving decides, or everybody goes as they
+were bought. Or practise first: pick a course and you are at its start, alone or with whoever else is at it, on a clock
+of your own and as often as you like. Once the companies have outgrown the ring road there is Town Limits, which goes
+round all of them and gets longer as the town grows.
 
 **🏘️ A town to walk.** The old town has its clock tower, gates, terraces and harbour. Lille By next door is a
 Danish village, and Nusantara Mini a small Indonesia with a gamelan you play together. Ring, hoist, toast and

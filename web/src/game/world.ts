@@ -158,6 +158,8 @@ export function loadSnapshot(s: Snapshot, asked = Number.NEGATIVE_INFINITY): voi
     fps: s.fps,
     royale: s.royale,
     breakout: s.breakout,
+    races: s.races,
+    practices: s.practices,
     agentsRunning: s.agents.running,
     // It was written between my asking and now: a clock that fits is left alone, so a slow line doesn't set it wrong.
     clockSkew: clamp(hud.get().clockSkew, asked - s.now, Date.now() - s.now),

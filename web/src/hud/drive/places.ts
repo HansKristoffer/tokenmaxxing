@@ -2,7 +2,7 @@
  * What the town's maps have on them (`MapPanel.tsx`, `DriveMap.tsx`): where people want to go, the streets' names and
  * where to write them, and what a click on the map is on. Pure, from the lists the town itself is laid out by.
  */
-import { GARAGE_AT } from "@tokenmaxxing/core/cars.ts";
+import { BAYS, GARAGE_AT, TOWN_CAR } from "@tokenmaxxing/core/cars.ts";
 import { DISTRICTS } from "@tokenmaxxing/core/district.ts";
 import {
   type Box,
@@ -11,6 +11,7 @@ import {
   HALL,
   HARBOUR,
   inOldTown,
+  isPavement,
   LIGHT,
   ROADS,
   STREETS,
@@ -208,11 +209,18 @@ export function layLabels(scale: number, roofs: readonly Rect[], pins: readonly 
 
 // MARK: What is where
 
+/** The road a pavement runs along. */
+const roadBeside = (tx: number, ty: number): string | undefined =>
+  isPavement(tx, ty)
+    ? ROADS.find(({ box: [x0, y0, x1, y1] }) => tx >= x0 - 1 && ty >= y0 - 1 && tx <= x1 + 1 && ty <= y1 + 1)
+        ?.name
+    : undefined;
+
 /** What (x, y) is called: the street, else the quarter, else roughly where in town. */
 export function whereabouts(x: number, y: number): string {
   const [tx, ty] = [Math.floor(x), Math.floor(y)];
   const district = DISTRICTS.find(({ box }) => tx >= box[0] && ty >= box[1] && tx <= box[2] && ty <= box[3]);
-  const street = streetAt(tx, ty) ?? district?.name;
+  const street = streetAt(tx, ty) ?? district?.name ?? roadBeside(tx, ty);
   if (street) return street;
   if (Math.hypot(x - WOODS.x, y - WOODS.y) < WOODS.rx) return "the woods";
   if (tx >= SQUARE.x && ty >= SQUARE.y && tx < SQUARE.x + SQUARE.w && ty < SQUARE.y + SQUARE.h)
@@ -311,8 +319,15 @@ export function targetAt(
     name: capital(name),
     x: Math.floor(x) + 0.5,
     y: Math.floor(y) + 0.5,
-    ...(park && { line: "The town's own cars stand here, free to borrow." }),
+    ...(park && { line: freeIn(park.box) }),
   };
+}
+
+/** What the town has standing in a car park, for whoever has clicked on it. */
+function freeIn([x0, y0, x1, y1]: Box): string {
+  const here = BAYS.filter((b) => b.x >= x0 && b.y >= y0 && b.x <= x1 + 1 && b.y <= y1 + 1);
+  if (here.some((b) => b.what === TOWN_CAR)) return "The last Bybil stands here, free to borrow.";
+  return here.length ? "Bycykler stand here, free to borrow." : "";
 }
 
 /** Letters without their marks, so "rad" finds Rådhuspladsen and "hojre" would find Højre. */

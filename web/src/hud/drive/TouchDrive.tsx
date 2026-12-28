@@ -1,7 +1,9 @@
 /**
- * Driving with two thumbs: a wheel that slides under the left one, wherever it lands, and two pedals under the right.
- * They write `touch` (`drive/session.ts`), which the car reads beside the keys. What is seldom pressed is at the top.
+ * Driving with two thumbs: a wheel that slides under the left one, wherever it lands, and two pedals under the right;
+ * on two wheels, handlebars. They write `touch` (`drive/session.ts`), which the car reads beside the keys. What is
+ * seldom pressed is at the top.
  */
+import { onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from "react";
 import { getInOrOut, horn, nextCamera, takeWheel, touch } from "../../drive/session.ts";
 import { useDrive } from "../../drive/store.ts";
@@ -16,6 +18,10 @@ export function TouchDrive({ isDriver }: { isDriver: boolean }) {
   // A thumb on the screen as the car is left, or lent, holds nothing.
   useEffect(() => () => void Object.assign(touch, { gas: 0, steer: 0, handbrake: false }), []);
   const canTake = useDrive((s) => s.driverLeft && s.mayDrive);
+  const build = useDrive((s) => s.build);
+  const isBike = onTwoWheels({ build });
+  const isPedalled = build === "bicycle";
+  const locks = isPedalled ? "Skid" : isBike ? "Rear brake" : "Handbrake";
   return (
     <>
       <div className="touch-top">
@@ -24,17 +30,17 @@ export function TouchDrive({ isDriver }: { isDriver: boolean }) {
           🎥
         </button>
         {isDriver && (
-          <button type="button" aria-label="Horn" onPointerDown={horn}>
-            📣
+          <button type="button" aria-label={isPedalled ? "Bell" : "Horn"} onPointerDown={horn}>
+            {isPedalled ? "🔔" : "📣"}
           </button>
         )}
         {canTake && (
           <button type="button" className="take" onClick={takeWheel}>
-            Take the wheel
+            Take the {isBike ? "handlebars" : "wheel"}
           </button>
         )}
-        <button type="button" aria-label="Get out" onClick={getInOrOut}>
-          🚪
+        <button type="button" aria-label={isBike ? "Get off" : "Get out"} onClick={getInOrOut}>
+          {isBike ? "🚶" : "🚪"}
         </button>
         <button type="button" aria-label="Menu" onClick={() => hud.set({ panel: { kind: "menu" } })}>
           ☰
@@ -43,19 +49,24 @@ export function TouchDrive({ isDriver }: { isDriver: boolean }) {
       <Speed />
       {isDriver && (
         <>
-          <Steer />
-          <Pedal className="touch-hand" label="Handbrake" onHold={(on) => (touch.handbrake = on)}>
-            (P)<small>Handbrake</small>
+          <Steer isBike={isBike} />
+          <Pedal className="touch-hand" label={locks} onHold={(on) => (touch.handbrake = on)}>
+            {isBike ? <Skid /> : "(P)"}
+            <small>{locks}</small>
           </Pedal>
           <Pedal
             className="pedal brake"
-            label="Brake, then reverse"
+            label={isBike ? "Brake, then backwards" : "Brake, then reverse"}
             onHold={(on) => (touch.gas = on ? -1 : 0)}
           >
             <span>Brake</span>
           </Pedal>
-          <Pedal className="pedal gas" label="Gas" onHold={(on) => (touch.gas = on ? 1 : 0)}>
-            <span>Gas</span>
+          <Pedal
+            className="pedal gas"
+            label={isPedalled ? "Pedal" : "Gas"}
+            onHold={(on) => (touch.gas = on ? 1 : 0)}
+          >
+            <span>{isPedalled ? "Pedal" : "Gas"}</span>
           </Pedal>
         </>
       )}
@@ -97,7 +108,14 @@ function Pedal({
   );
 }
 
-function Steer() {
+/** What a locked wheel leaves on the road. */
+const Skid = () => (
+  <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true" className="skid">
+    <path d="M2 11c5-9 9-8 13-4s6 3 9-3" fill="none" stroke="currentColor" strokeWidth="3.4" />
+  </svg>
+);
+
+function Steer({ isBike }: { isBike: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const from = useRef<number | null>(null);
   const turn = (to: number) => {
@@ -127,11 +145,24 @@ function Steer() {
     >
       <div className="touch-wheel">
         <span className="track" />
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <circle cx="32" cy="32" r="25" className="rim" />
-          <path d="M8 30q24-7 48 0M32 34v22" className="spoke" />
-          <circle cx="32" cy="32" r="7" className="hub" />
-        </svg>
+        {isBike ? (
+          <svg viewBox="0 0 64 64" overflow="visible" aria-hidden="true" className="bars">
+            <path d="M32 28v16" className="spoke" />
+            <path
+              d="M-8 40h13l13-13h28l13 13h13"
+              className="rim"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <circle cx="32" cy="27" r="7" className="hub" />
+          </svg>
+        ) : (
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="25" className="rim" />
+            <path d="M8 30q24-7 48 0M32 34v22" className="spoke" />
+            <circle cx="32" cy="32" r="7" className="hub" />
+          </svg>
+        )}
       </div>
     </div>
   );

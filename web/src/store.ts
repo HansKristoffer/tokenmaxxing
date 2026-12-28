@@ -10,7 +10,9 @@ import type { Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Listing, MyMarket, Sale } from "@tokenmaxxing/core/market.ts";
 import type { Outage } from "@tokenmaxxing/core/picnic.ts";
 import type { Card, PokerState } from "@tokenmaxxing/core/poker.ts";
+import type { Practice } from "@tokenmaxxing/core/practice.ts";
 import type { QuestBoard } from "@tokenmaxxing/core/quests.ts";
+import type { Race } from "@tokenmaxxing/core/races.ts";
 import type { RouletteState } from "@tokenmaxxing/core/roulette.ts";
 import type { Item } from "@tokenmaxxing/core/shop.ts";
 import { CALM, type Weather } from "@tokenmaxxing/core/sky.ts";
@@ -90,6 +92,8 @@ export type Panel =
   | { kind: "graphics" }
   /** Cars: mine, the ones for sale and the company's. */
   | { kind: "garage"; tab?: GarageTab }
+  /** Street races (`hud/drive/Races.tsx`): the race with this id, or whichever is on. */
+  | { kind: "races"; race?: number }
   /** The whole island (`hud/drive/MapPanel.tsx`); `at`: something to find on it. */
   | { kind: "map"; at?: { name: string; x: number; y: number } }
   /** In a car this is the driver's own (`hud/drive/DriveMenu.tsx`), unless `isTown`. */
@@ -142,6 +146,10 @@ interface HudState {
   royale: RoyaleNews | null;
   /** The raid coming out into the town, loose in it, or just seen off. */
   breakout: BreakoutNews | null;
+  /** The street races being called, driven and just over. */
+  races: Race[];
+  /** Who practises which course. */
+  practices: Practice[];
   /** Your own agents in the middle of a turn, on every computer of yours. */
   agentsRunning: number;
   companies: CompanyInfo[];
@@ -231,6 +239,8 @@ let state: HudState = {
   fps: 0,
   royale: null,
   breakout: null,
+  races: [],
+  practices: [],
   agentsRunning: 0,
   companies: [],
   chat: [],

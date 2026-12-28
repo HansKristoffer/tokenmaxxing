@@ -496,9 +496,13 @@
   top: 0;
   width: 92px;
   height: 92px;
-  transform: translateX(calc(var(--steer) * var(--slide, 72px))) rotate(calc(var(--steer) * 100deg));
+  transform: translateX(calc(var(--steer) * var(--slide, 72px)))
+    rotate(calc(var(--steer) * var(--lock, 100deg)));
   fill: none;
   filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.4));
+}
+.touch-wheel .bars {
+  --lock: 32deg;
 }
 .touch-wheel :is(.rim, .spoke) {
   stroke: var(--paper);
@@ -627,7 +631,7 @@
 /* MARK: The garage */
 
 .modal.garage {
-  width: min(1180px, calc(100vw - 24px));
+  width: min(1240px, calc(100vw - 24px));
   height: min(772px, calc(100vh - 40px));
   gap: 0;
   padding: 0;
@@ -890,11 +894,13 @@
   color: var(--accent);
 }
 
-/* The range: a shelf of cars, each as long as it is. */
+/* The range: a shelf of cars, each as long as it is, and past a post what has two wheels. Where there is no room for
+   all of them it is pushed along, rather than have them park in each other. */
 .range {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: thin;
   flex-shrink: 0;
   border-top: 2px solid var(--edge, #16121f);
   background: color-mix(in srgb, var(--panel-solid), #000 28%);
@@ -904,18 +910,30 @@
   display: grid;
   justify-items: center;
   align-content: start;
-  padding: 8px 2px 9px;
+  padding: 8px 1px 9px;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
   line-height: 15px;
 }
+.range button {
+  flex: 8 0 78px;
+}
+.range .two {
+  flex: 7 0 70px;
+}
+.modal.garage .range button:focus-visible {
+  outline-offset: -3px;
+}
 .modal.garage .range button:hover {
   background: rgba(251, 247, 239, 0.07);
 }
 .modal.garage .range button + button {
   border-left: 1px solid rgba(251, 247, 239, 0.09);
+}
+.modal.garage .range:not(.mine) button:not(.two) + .two {
+  border-left: 6px solid color-mix(in srgb, var(--panel-solid), #fff 14%);
 }
 .modal.garage .range :is(button[aria-checked="true"], button[aria-checked="true"]:hover) {
   background: color-mix(in srgb, var(--panel-solid), #fff 9%);
@@ -930,6 +948,7 @@
 }
 .range b {
   font-size: 13px;
+  letter-spacing: -0.02em;
 }
 .range .price,
 .range .tag {
@@ -957,6 +976,7 @@
   color: var(--good);
 }
 .range.mine {
+  display: grid;
   grid-template-columns: repeat(auto-fill, 130px);
 }
 .range .empty-bay {
@@ -1035,6 +1055,8 @@
 .garage-empty {
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 16px;
   align-content: center;
   justify-items: center;
   gap: 12px;
@@ -1056,7 +1078,7 @@
 .empty-spot {
   display: grid;
   place-items: center;
-  width: 420px;
+  width: min(420px, 100%);
   height: 170px;
   border: 5px solid #e8e1d2;
   border-bottom: 0;
@@ -1518,6 +1540,8 @@
     padding: 0 0 104px;
     border-radius: 0;
     overflow-y: auto;
+    /* With one, "fixed" below would be to this and not to the screen. */
+    backdrop-filter: none;
   }
   .garage .modal-head {
     flex-wrap: wrap;
@@ -1575,8 +1599,11 @@
     scroll-snap-type: x proximity;
   }
   .range button {
-    flex: 0 0 98px;
+    flex: 0 0 90px;
     scroll-snap-align: center;
+  }
+  .range .two {
+    flex: 0 0 82px;
   }
   .garage-side {
     order: 3;
@@ -1671,13 +1698,14 @@
     padding: 4px 12px;
     font-size: 20px;
   }
-  .range,
   .range.mine {
     display: flex;
-    overflow-x: auto;
   }
   .range button {
-    flex: 0 0 98px;
+    flex: 0 0 90px;
+  }
+  .range .two {
+    flex: 0 0 82px;
   }
 }
 

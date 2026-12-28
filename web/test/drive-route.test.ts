@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { GARAGE_AT, KMH } from "@tokenmaxxing/core/cars.ts";
-import { groundOf } from "@tokenmaxxing/core/drive.ts";
+import { carModel, GARAGE_AT, KMH, TOWN_BIKE } from "@tokenmaxxing/core/cars.ts";
+import { couldBeAt, groundOf, insideSolid } from "@tokenmaxxing/core/drive.ts";
 import { townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import { townMap } from "@tokenmaxxing/core/maps.ts";
 import { CROSSING, inOldTown, ROAD, streetAt } from "@tokenmaxxing/core/old-town.ts";
@@ -52,6 +52,25 @@ test("it leads to the nearest a car gets: the bollards keep it out of the old to
   for (const [x, y] of tiles(way)) if (inOldTown(x, y)) expect([ROAD, CROSSING]).toContain(map.at(x, y));
   const [ex, ey] = way.points.at(-1)!;
   expect(Math.hypot(ex - place("square")[0], ey - place("square")[1])).toBeLessThan(30);
+});
+
+test("on two wheels it goes on through the wall and up to the square", () => {
+  const slim = new Roads(map, ground, true);
+  const way = slim.way(forecourt, place("square"))!;
+  // The fountain is the place, so the line goes the last bit.
+  expect(way.points.at(-1)).toEqual(place("square"));
+  const [ex, ey] = way.points.at(-2)!;
+  expect(Math.hypot(ex - place("square")[0], ey - place("square")[1])).toBeLessThan(2);
+  const bycykel = carModel(TOWN_BIKE.model)!;
+  for (let i = 1; i + 2 < way.points.length; i++) {
+    const [[ax, ay], [bx, by]] = [way.points[i]!, way.points[i + 1]!];
+    for (let k = 0; k <= 1; k += 0.05)
+      expect(insideSolid(ground.solids, ax + (bx - ax) * k, ay + (by - ay) * k)).toBe(false);
+  }
+  expect(couldBeAt(ground, ex, ey, bycykel.width)).toBe(true);
+  // By the lanes it is shorter to the other side of the old town than round it.
+  const [across, round] = [slim, roads].map((net) => net.way([-3, 9.5], [44, 9])!.length);
+  expect(across!).toBeLessThan(round! * 0.75);
 });
 
 test("both quarters are reached by road", () => {

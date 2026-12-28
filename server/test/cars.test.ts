@@ -8,11 +8,14 @@ import {
   HOME_AFTER_MS,
   REACH,
   readCars,
+  TOWN_BIKE,
+  TOWN_CAR,
 } from "@tokenmaxxing/core/cars.ts";
 import { DISTRICTS, type ThingUsed } from "@tokenmaxxing/core/district.ts";
-import { groundOf } from "@tokenmaxxing/core/drive.ts";
+import { groundOf, NARROWEST } from "@tokenmaxxing/core/drive.ts";
 import { townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import { TOWN_SPAWN, townMap } from "@tokenmaxxing/core/maps.ts";
+import { courseOf, type Race, racerIn, slotOf } from "@tokenmaxxing/core/races.ts";
 import { DIRS, route } from "@tokenmaxxing/core/world.ts";
 import {
   alight,
@@ -137,6 +140,53 @@ describe("cars in town", () => {
     );
     await b.conn.dispose();
   });
+
+  test("a bycykel is for whoever comes by, with a friend on the back, over the square, and into a race", async () => {
+    const [ada, bo] = [await rich("bike", 500), await rich("bike", 500)];
+    await expect(ada.town.buy("car.bycykel")).rejects.toMatchObject({ code: "not_found" });
+    const [a, b] = [await inTown(ada), await inTown(bo)];
+    const town = readCars(a.snap.cars).cars.filter((c) => c.kind === "town");
+    expect(town.filter((c) => c.model === TOWN_CAR.model)).toHaveLength(1);
+    // The rack on the square, by where everybody arrives.
+    const near = (c: { x: number; y: number }) => Math.hypot(c.x - TOWN_SPAWN[0], c.y - TOWN_SPAWN[1]);
+    const bikes = town.filter((c) => c.model === TOWN_BIKE.model && c.seats?.[0] === null);
+    const bike = bikes.sort((p, q) => near(p) - near(q))[0]!;
+    const where = { ...bike, model: bike.model!, kind: bike.kind!, owner: 0, paint: 0, seats: [] };
+    const by = (x: number, y: number) => reachOf(where, x + 0.5, y + 0.5) <= REACH - 0.3;
+    await walkWhere(a, by);
+    await walkWhere(b, by);
+    expect(inCar(await a.conn.carEnter(bike.id)).seat).toBe(0);
+    expect(inCar(await b.conn.carEnter(bike.id)).seat).toBe(1);
+    // Up over the paving, where no car is let.
+    await Bun.sleep(150);
+    expect(await a.conn.carReport(onward(bike, 0.5))).toBeNull();
+    await eventually(() =>
+      expect(b.heard.cars.findLast((c) => c.id === bike.id)?.y).toBeCloseTo(onward(bike, 0.5).y, 1),
+    );
+
+    let races: Race[] = [];
+    a.conn.on("races", (now: Race[]) => {
+      races = now;
+    });
+    const mine = () => races.find((r) => r.by === ada.userId);
+    await a.conn.raceCall({ course: "ring", tune: "level", stake: 0, split: "all" });
+    await eventually(() => expect(mine()).toBeDefined());
+    await b.conn.raceEnter(mine()!.id);
+    await a.conn.raceStart(mine()!.id);
+    // Ada on the bycykel itself, brought to the grid; Bo, who sat behind, in a loaner of their own.
+    await eventually(() => {
+      const raced = [ada, bo].map((u) => a.heard.cars.findLast((c) => c.seats?.[0] === u.userId));
+      expect(raced.map((c) => [c?.kind, c?.model])).toEqual([
+        ["town", "bycykel"],
+        ["own", "corollama"],
+      ]);
+      expect(raced[0]).toMatchObject({ id: bike.id, seats: [ada.userId, null] });
+      const slot = slotOf(courseOf("ring")!, racerIn(mine()!, ada.userId)!.slot);
+      expect(raced[0]!.x).toBeCloseTo(slot.x, 1);
+      expect(raced[0]!.y).toBeCloseTo(slot.y, 1);
+    });
+    await Promise.all([a.conn.dispose(), b.conn.dispose()]);
+  }, 30_000);
 
   test("the owner buys a company car from the wallet, and a colleague drives it", async () => {
     const owner = await rich("fleet");
@@ -284,6 +334,13 @@ describe("the town's own people and a car that stands", () => {
     expect(carOn(fleet, 10, 10, 60_000)).toBe(car);
   });
 
+  test("one walks past what has two wheels: left in a gap in the wall it shuts nobody in", () => {
+    const { fleet } = parked();
+    const { car } = takeOut(fleet, 2, "r1", 0, { x: 0.5, y: 0.5, a: 0 }, 0);
+    expect(reachOf(car, 0.5, 0.5)).toBe(0);
+    expect(carOn(fleet, 0, 0, 0)).toBeUndefined();
+  });
+
   test("whoever it stopped on walks out from under it, past what is in the way", () => {
     const { fleet } = parked();
     for (const isOpen of [() => true, (_x: number, y: number) => y >= 10]) {
@@ -319,5 +376,17 @@ describe("where a driver says the car is", () => {
       false,
     );
     expect(report(car, { ...still, x: Number.NaN, y: 36 }, ground, 61_000)).toBe(false);
+  });
+
+  test("on two wheels it is taken as said there too, unless it is raced: then it counts as wide as a car", () => {
+    const fleet = newFleet();
+    const { car } = takeOut(fleet, 1, "r1", 0, { x: -2, y: 9.5, a: 0 }, 0);
+    const there = { ...still, x: TOWN_SPAWN[0] + 0.5, y: TOWN_SPAWN[1] + 0.5 };
+    car.budget = 1_000;
+    expect(report(car, there, ground, 60_000, { top: 1_000, slack: 1, width: NARROWEST })).toBe(false);
+    car.budget = 1_000;
+    expect(report(car, there, ground, 120_000, { top: 1_000, slack: 1, width: 0.46 })).toBe(true);
+    // Not into the middle of a wall, however narrow.
+    expect(report(car, { ...still, x: 3.5, y: -10 }, ground, 180_000)).toBe(false);
   });
 });

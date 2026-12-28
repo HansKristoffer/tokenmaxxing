@@ -3,6 +3,7 @@ import { compact } from "@tokenmaxxing/core/format.ts";
 import { GAMES } from "@tokenmaxxing/core/games/index.ts";
 import type { GameId } from "@tokenmaxxing/core/games/types.ts";
 import { POKER_GAME } from "@tokenmaxxing/core/poker.ts";
+import { RACE_GAME, RACE_GAME_NAME } from "@tokenmaxxing/core/races.ts";
 import { badgeFrame, FRAME_SIZE } from "../art/trophies.ts";
 import { town } from "../net.ts";
 import { hud } from "../store.ts";
@@ -10,6 +11,8 @@ import { dateText } from "./format.ts";
 import { Modal, Pixels, useLoad } from "./ui.tsx";
 
 const SIZE = FRAME_SIZE * 3;
+/** Games won somewhere else than at a table of the arcade's. */
+const NOT_AT_A_TABLE: Record<string, string> = { [POKER_GAME]: "Poker", [RACE_GAME]: RACE_GAME_NAME };
 
 /** A player's name, opening their card. */
 function Who({ userId, name }: { userId: number; name: string }) {
@@ -87,7 +90,7 @@ export function HallOfFame() {
           {hall.winners.length === 0 && <p className="muted">Nobody has won anything yet.</p>}
           <ul className="hall-lines">
             {hall.winners.map((w) => {
-              const gameName = w.game === POKER_GAME ? "Poker" : (GAMES[w.game as GameId]?.name ?? w.game);
+              const gameName = NOT_AT_A_TABLE[w.game ?? ""] ?? GAMES[w.game as GameId]?.name ?? w.game;
               const what = w.kind === "raid" ? "⚔️ Raid, most damage" : `🎮 ${gameName}, most coins won`;
               return (
                 <li key={`${w.kind} ${w.game ?? ""}`}>

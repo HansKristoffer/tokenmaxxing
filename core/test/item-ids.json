@@ -497,7 +497,10 @@
     "car.priors": "Tokenota Priors",
     "car.transit": "Fork Transit",
     "car.transformer": "Volkstoken Transformer",
-    "car.mergecedes": "Mergecedes-Benchmark"
+    "car.mergecedes": "Mergecedes-Benchmark",
+    "car.maxxi": "Batch Maxxi",
+    "car.commando": "Neuron Commando",
+    "car.r1": "YAMLha R1"
   },
   "petVariants": {
     "1": ["mallard", "rubber", "pekin", "swedish", "duckling", "ghost"],

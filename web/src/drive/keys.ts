@@ -2,6 +2,7 @@
  * What drives: the keys and pad buttons of a car in one table, what is held of them, and from that what the car is
  * told. Pure, so letting go and the feel of a keyboard's wheel are tested.
  */
+import { type CarModel, onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import type { CarInput } from "@tokenmaxxing/core/drive.ts";
 import { BUTTON, type Pad } from "../game/gamepad.ts";
 
@@ -18,7 +19,9 @@ export type Action =
   | "help"
   | "lights"
   | "back"
-  | "reset";
+  | "reset"
+  | "race"
+  | "again";
 
 /** The keys, by `KeyboardEvent.code` (where they are on the board, whatever the language types with them). */
 export const KEYS: Record<Action, readonly string[]> = {
@@ -36,6 +39,9 @@ export const KEYS: Record<Action, readonly string[]> = {
   lights: ["KeyL"],
   back: ["KeyQ"],
   reset: ["KeyR"],
+  race: ["KeyT"],
+  /** Practising: from the start once more. */
+  again: ["Backspace"],
 };
 
 /**
@@ -49,6 +55,7 @@ export const PAD = {
   enter: BUTTON.y,
   camera: BUTTON.back,
   back: BUTTON.rb,
+  again: BUTTON.x,
 } as const;
 
 /**
@@ -63,13 +70,14 @@ export const passes = (code: string): boolean => PASSED.has(code) || /^F\d+$/.te
 export type Hint = readonly [key: string, does: string, short?: boolean];
 
 /** What the HUD says when you get in, and again on H: driving, and riding along. */
-export const DRIVER_HINTS: readonly Hint[] = [
+const DRIVER_HINTS: readonly Hint[] = [
   ["W S", "gas, brake", true],
   ["A D", "steer", true],
   ["Space", "handbrake", true],
   ["E", "horn", true],
   ["C", "camera", true],
   ["M", "map", true],
+  ["T", "race", true],
   ["F", "get out", true],
   ["Q", "look back"],
   ["L", "lights"],
@@ -77,14 +85,32 @@ export const DRIVER_HINTS: readonly Hint[] = [
   ["V", "from above"],
   ["H", "these keys"],
 ];
-export const RIDER_HINTS: readonly Hint[] = [
+const RIDER_HINTS: readonly Hint[] = [
   ["F", "get out", true],
   ["C", "camera", true],
   ["M", "map", true],
+  ["T", "races"],
   ["Q", "look back"],
   ["V", "from above"],
   ["H", "these keys"],
 ];
+
+/** The same keys, in the words of what one sits on. */
+const ON_A_MOTORCYCLE: Record<string, string> = { handbrake: "rear brake", "get out": "get off" };
+const ON_A_BYCYKEL: Record<string, string> = {
+  "gas, brake": "pedal, brake",
+  handbrake: "skid",
+  horn: "bell",
+  "get out": "get off",
+};
+
+/** The keys of whoever sits in or on a `model`, at the wheel or not. */
+export function hintsOf(isDriver: boolean, model: Pick<CarModel, "build">): readonly Hint[] {
+  const hints = isDriver ? DRIVER_HINTS : RIDER_HINTS;
+  if (!onTwoWheels(model)) return hints;
+  const words = model.build === "bicycle" ? ON_A_BYCYKEL : ON_A_MOTORCYCLE;
+  return hints.map(([keys, does, isShort]) => [keys, words[does] ?? does, isShort]);
+}
 
 const BY_CODE = new Map(
   (Object.entries(KEYS) as [Action, readonly string[]][]).flatMap(([action, codes]) =>

@@ -9,10 +9,11 @@ import {
   type CarReport,
   carModel,
   HOME_AFTER_MS,
+  iconOf,
   mayDrive,
+  onTwoWheels,
   STANDS,
   TILE_SPILL,
-  TOWN_CAR,
   writeCars,
 } from "@tokenmaxxing/core/cars.ts";
 import {
@@ -72,7 +73,7 @@ export interface Parking {
 
 /** A report this late still counts, seconds; and the faster than its top speed a driver may seem to go. */
 const JITTER_S = 0.8;
-const SLACK = 1.2;
+export const SLACK = 1.2;
 /** No report for this long and the car stands. */
 const SILENT_MS = 1_000;
 /** Moved less than this between two reports, tiles, a car is standing. */
@@ -89,7 +90,7 @@ export function newFleet(): Fleet {
     changed: new Set(),
     gone: [],
   };
-  for (const bay of BAYS) add(fleet, { ...TOWN_CAR, kind: "town", owner: 0 }, bay, bay, 0);
+  for (const { what, ...bay } of BAYS) add(fleet, { ...what, kind: "town", owner: 0 }, bay, bay, 0);
   fleet.changed.clear();
   return fleet;
 }
@@ -189,8 +190,9 @@ export function board(
   let seat = car.seats[0] === null && drives ? 0 : -1;
   if (seat < 0 && (drives || car.seats[0] !== null)) seat = car.seats.indexOf(null, 1);
   if (seat < 0) {
-    if (drives || car.seats[0] !== null) return { notice: "🚗 Every seat is taken." };
-    const short = carModel(car.model)!.name.split(" ")[0];
+    const model = carModel(car.model)!;
+    if (drives || car.seats[0] !== null) return { notice: `${iconOf(model)} Every seat is taken.` };
+    const short = model.name.split(" ").at(onTwoWheels(model) ? -1 : 0);
     return {
       notice: car.kind === "own" ? `🔒 That's ${owner}'s ${short}.` : `🔒 That one belongs to ${owner}.`,
     };
@@ -232,7 +234,7 @@ export function shift(fleet: Fleet, who: Rider, now: number): { car: TownCar } |
   const at = carOf(fleet, who.id);
   if (!at || at.seat === 0) return { notice: "🚗 You're not a passenger." };
   const { car } = at;
-  if (car.seats[0] !== null) return { notice: "🚗 Somebody is driving." };
+  if (car.seats[0] !== null) return { notice: `${iconOf(carModel(car.model)!)} Somebody is driving.` };
   if (!mayDrive(car, who.id, who.companyId)) return { notice: "🔒 That one isn't yours to drive." };
   car.seats[at.seat] = null;
   car.seats[0] = who.id;
@@ -264,22 +266,34 @@ export const ownCar = (fleet: Fleet, userId: number): TownCar | undefined =>
 
 const REPORTED = ["x", "y", "a", "speed", "steer", "flags"] as const;
 
+/** How fast a car may go, tiles a second, how much faster than that its driver may seem to, and how wide it counts. */
+export interface Pace {
+  top: number;
+  slack: number;
+  width: number;
+}
+
 /**
  * Where the driver says the car is now. Taken as said when the model could have got there in the time gone by, it
- * isn't in a wall, and there is a way there for a car at all (so none turns up on the square); refused otherwise
- * (false), and the car stays where it was.
+ * isn't in a wall, and there is a way there for something so wide (so no car turns up on the square, and a bycykel
+ * may); refused otherwise (false), and it stays where it was. `pace` is a race's; left out, it is the model's own.
  */
-export function report(car: TownCar, raw: unknown, ground: DriveGround, now: number): boolean {
+export function report(
+  car: TownCar,
+  raw: unknown,
+  ground: DriveGround,
+  now: number,
+  { top, slack, width }: Pace = { ...carModel(car.model)!, slack: SLACK },
+): boolean {
   const r = raw as Partial<CarReport> | null;
   if (typeof r !== "object" || r === null || !REPORTED.every((k) => Number.isFinite(r[k]))) return false;
   const { x, y, a, speed, steer, flags } = r as CarReport;
-  const top = carModel(car.model)!.top;
   const gone = Math.max(0, now - car.reportedAt) / 1000;
-  const budget = Math.min(top * JITTER_S, car.budget + gone * top * SLACK);
+  const budget = Math.min(top * JITTER_S, car.budget + gone * top * slack);
   car.reportedAt = now;
   car.budget = budget;
   const far = Math.hypot(x - car.x, y - car.y);
-  if (far > budget || insideSolid(ground.solids, x, y) || !couldBeAt(ground, x, y)) return false;
+  if (far > budget || insideSolid(ground.solids, x, y) || !couldBeAt(ground, x, y, width)) return false;
   car.budget = budget - far;
   if (far > STANDING) car.usedAt = now;
   car.x = x;
@@ -295,10 +309,18 @@ export function report(car: TownCar, raw: unknown, ground: DriveGround, now: num
 export const speedNow = (car: TownCar, now: number): number =>
   now - car.reportedAt > SILENT_MS ? 0 : Math.abs(car.speed);
 
-/** The car standing on tile (x, y), if one is, as the players' own games have it (`blocksCar`). */
+/**
+ * The car standing on tile (x, y), if one is, as the players' own games have it (`blocksCar`). One gets past whatever has
+ * two wheels: left in a gap in the wall it would shut the way through.
+ */
 export function carOn(fleet: Fleet, x: number, y: number, now: number): TownCar | undefined {
   for (const car of fleet.cars.values())
-    if (speedNow(car, now) < STANDS && reachOf(car, x + 0.5, y + 0.5) < TILE_SPILL) return car;
+    if (
+      !onTwoWheels(carModel(car.model)!) &&
+      speedNow(car, now) < STANDS &&
+      reachOf(car, x + 0.5, y + 0.5) < TILE_SPILL
+    )
+      return car;
 }
 
 /**
@@ -340,7 +362,7 @@ function parkingFor(fleet: Fleet, model: string, at: Parking, except?: number): 
 }
 
 /** Puts a car down somewhere else, standing. */
-function move(fleet: Fleet, car: TownCar, to: Pose): void {
+export function move(fleet: Fleet, car: TownCar, to: Pose): void {
   Object.assign(car, to);
   stand(car);
   fleet.changed.add(car.id);

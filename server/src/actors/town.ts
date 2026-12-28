@@ -23,6 +23,7 @@ import type { Listing as MarketListing, MyMarket } from "@tokenmaxxing/core/mark
 import { paper as buildPaper, type Paper } from "@tokenmaxxing/core/paper.ts";
 import type { PrestigeBadge, PrestigeView } from "@tokenmaxxing/core/prestige-run.ts";
 import type { QuestBoard } from "@tokenmaxxing/core/quests.ts";
+import type { RaceTime } from "@tokenmaxxing/core/races.ts";
 import { type RaidWeek, raidWeekAt } from "@tokenmaxxing/core/raid.ts";
 import { addDays, clockTime, dayKey, isRangeKey } from "@tokenmaxxing/core/range.ts";
 import type { Regulars } from "@tokenmaxxing/core/regulars.ts";
@@ -208,6 +209,7 @@ import { markPicnic } from "../town/picnic.ts";
 import { type PokerSettle, pokerRelease, pokerSettle, pokerSit } from "../town/poker.ts";
 import { myBadge, prestigeView, takeNextPrestige } from "../town/prestige.ts";
 import { freezeDays, questBoard, questEvent } from "../town/quests.ts";
+import { type RaceSettle, raceTimes, releaseRaces, settleRace } from "../town/races.ts";
 import { keepShots, type Raid, raid, raidHistory, raidStart } from "../town/raid.ts";
 import * as requests from "../town/requests.ts";
 import { type RetroScore, recordRetro, retroBoard } from "../town/retro.ts";
@@ -740,6 +742,24 @@ export const town = actor({
         if (userId === undefined && round === undefined) c.vars.rouletteClosed = 0; // a fresh world counts rounds from 1
         return rouletteRefund(c.db, Date.now(), userId, round);
       });
+    },
+
+    /** From `world`: a race was run. Pays its pot and its bets, keeps the times, and says whose is the course's best. */
+    settleRace: async (c, race: RaceSettle): Promise<{ id: number; ms: number } | null> => {
+      requireInternal(callerOf(c));
+      return c.vars.serial(() => settleRace(c.db, race, Date.now()));
+    },
+
+    /** The world woke without its races: every stake and bet still in one goes back. */
+    releaseRaces: async (c): Promise<number> => {
+      requireInternal(callerOf(c));
+      return c.vars.serial(() => releaseRaces(c.db, Date.now()));
+    },
+
+    /** The best times of these courses, each as it is laid (`layOf`). */
+    raceTimes: (c, lays: unknown): Promise<RaceTime[]> => {
+      requireUser(callerOf(c));
+      return raceTimes(c.db, lays);
     },
 
     /** Every copy past the first of each item of `caseId`, sold. */

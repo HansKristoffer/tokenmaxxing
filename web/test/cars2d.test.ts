@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { CAR_MODELS, carModel } from "@tokenmaxxing/core/cars.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
-import { type CarLook, carLamps, carPixels, carSprite, TURNS } from "../src/art/cars2d.ts";
+import { type CarLook, TURNS } from "../src/art/car-inks.ts";
+import { carLamps, carPixels, carSprite } from "../src/art/cars2d.ts";
 import { recordingDocument } from "./support.ts";
 
 const PAINT = "#d8392f";

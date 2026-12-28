@@ -2,10 +2,11 @@
  * The round map while you drive, or walk behind yourself on a calm HUD: the town from above, turning so that ahead is
  * up, and the street's plate hung from it. The places one goes to stay on its rim when they are further off.
  */
-import { PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
 import { DIRS } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef } from "react";
 import { live, myCar } from "../../drive/live.ts";
+import { myCourse, raceMarks } from "../../drive/race.ts";
 import { metresOf } from "../../drive/route.ts";
 import { useDrive } from "../../drive/store.ts";
 import { viewHooks } from "../../game/camera.ts";
@@ -36,7 +37,7 @@ export function DriveMap({
   const north = useRef<HTMLSpanElement>(null);
   const street = useDrive((s) => s.street);
   const way = useWay();
-  // A car on the grass is on no street: the last plate stays up, as in life. One that started there says so.
+  // On the grass one is on no street: the last plate stays up, as in life. One that started there says so.
   const last = useRef<string | null>(null);
   if (street) last.current = street;
   const isWalking = useDrive((s) => s.mode === "none");
@@ -139,7 +140,10 @@ function paintRound(
   g.translate(-me.x, -me.y);
   g.imageSmoothingQuality = "high";
   g.drawImage(townPicture(map, roofsNow(map), PICTURE), map.x0, map.y0, map.width, map.height);
-  const way = guideNow();
+  // On a course the map is the course's: its line, and the gate one goes for.
+  const mine = myCourse();
+  const way = mine ? null : guideNow();
+  if (mine) paintWay(g, mine.course.line, 0.9);
   if (way) paintWay(g, [[me.x, me.y], ...way.rest.points.slice(1)], 1.25);
   const mates = world.avatars.get(world.selfId)?.info.companyId ?? null;
   for (const a of world.avatars.values()) {
@@ -148,12 +152,16 @@ function paintRound(
     if (isNear(at)) paintPerson(g, at.x + 0.5, at.y + 0.5, mates !== null && a.info.companyId === mates);
   }
   for (const c of live.cars.values())
-    if (!c.mine && isNear(c)) paintCar(g, c.x, c.y, c.a, (PAINTS[c.car.paint] ?? PAINTS[0]).colour);
+    if (!c.mine && isNear(c))
+      paintCar(g, c.x, c.y, c.a, (PAINTS[c.car.paint] ?? PAINTS[0]).colour, 1, onTwoWheels(c.model));
   g.restore();
+  const places = size < 130 ? PLACES.slice(0, 3) : PLACES;
+  const next = mine && raceMarks().find((m) => m.is === "next")?.gate;
+  const shownPlaces = mine ? (next ? [{ icon: "🏁", x: next.x, y: next.y }] : []) : places;
 
   g.textAlign = "center";
   g.textBaseline = "middle";
-  for (const p of size < 130 ? PLACES.slice(0, 3) : PLACES) {
+  for (const p of shownPlaces) {
     const [dx, dy] = [(p.x - me.x) * px, (p.y - me.y) * px];
     const x = dx * Math.cos(turn) - dy * Math.sin(turn);
     const y = dx * Math.sin(turn) + dy * Math.cos(turn);

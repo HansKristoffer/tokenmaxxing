@@ -390,22 +390,31 @@ function houses(g: Pen, roofs: readonly Roof[]): void {
 
 // MARK: On top
 
-/** A car from above, in its own paint, on a map drawn in tiles. */
-export function paintCar(g: Pen, x: number, y: number, a: number, color: string, size = 1): void {
+/** A car from above, in its own paint, on a map drawn in tiles; `isThin`, a bycykel or a motorcycle. */
+export function paintCar(
+  g: Pen,
+  x: number,
+  y: number,
+  a: number,
+  color: string,
+  size = 1,
+  isThin = false,
+): void {
   g.save();
   g.translate(x, y);
   g.rotate(a);
   g.scale(size, size);
+  const [long, wide] = isThin ? [2.2, 1.1] : [2.7, 1.7];
   for (const [w, h, r, fill] of [
-    [2.7, 1.7, 0.5, INK],
-    [2.1, 1.1, 0.3, color],
+    [long, wide, 0.5, INK],
+    [long - 0.6, wide - 0.6, 0.3, color],
   ] as const) {
     g.fillStyle = fill;
     g.beginPath();
     g.roundRect(-w / 2, -h / 2, w, h, r);
     g.fill();
   }
-  rect(g, "rgba(20, 24, 34, 0.75)", 0.12, -0.45, 0.34, 0.9);
+  if (!isThin) rect(g, "rgba(20, 24, 34, 0.75)", 0.12, -0.45, 0.34, 0.9);
   g.restore();
 }
 

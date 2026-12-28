@@ -32,7 +32,9 @@ import {
   withPieces,
 } from "./office.ts";
 import { cleanPetName, MAX_PET_LOOKS, petLooks } from "./pets.ts";
+import type { Practice } from "./practice.ts";
 import type { PrestigeBadge } from "./prestige-run.ts";
+import type { Race } from "./races.ts";
 import { FREE_OUTFITS, itemAt, itemById } from "./shop.ts";
 import { SHOP_DOOR_CHAR, SHOP_IDS, SHOP_ROOM, type ShopId, shopOfRoom } from "./shoprooms.ts";
 import type { Weather } from "./sky.ts";
@@ -558,6 +560,10 @@ export interface Snapshot {
   breakout: BreakoutNews | null;
   /** Only in town: every car (`writeCars`, whole); later changes arrive as the `cars` event. */
   cars: string;
+  /** The street races being called, driven and just over; later news arrives as the `races` event. */
+  races: Race[];
+  /** Who practises which course; later news arrives as the `practices` event. */
+  practices: Practice[];
   /** Only in town: how the things of the quarters that `stays` were left (`district.ts`); later as `thingUsed`. */
   things: Record<string, ThingLeft>;
   /** Your own agents, on every computer of yours; only you are told. Later news arrives as the `agents` event. */

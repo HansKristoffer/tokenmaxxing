@@ -25,13 +25,14 @@ export function walked(map: GameMap): Set<string> {
   return seen;
 }
 
-/** Half the width of the narrowest car, and a little. */
-const CAR = 0.5;
+/** Half the width of the narrowest car, and a little; and of the widest thing on two wheels. */
+export const CAR = 0.5;
+export const BIKE = 0.24;
 /** Points per tile the flood goes by. */
 const FINE = 4;
 
-/** Whether something `CAR` round can get to (x, y) from the north-west corner of the ring road. */
-export function driven(map: GameMap): (x: number, y: number) => boolean {
+/** Whether something `r` round can get to (x, y) from the north-west corner of the ring road. */
+export function driven(map: GameMap, r = CAR): (x: number, y: number) => boolean {
   const solids = townSolids(map, []);
   const key = (i: number, j: number) => (j - map.y0 * FINE) * map.width * FINE + i - map.x0 * FINE;
   const start: [number, number] = [(ROADS[0]!.box[0] + 2) * FINE, (ROADS[0]!.box[1] + 2) * FINE];
@@ -40,7 +41,7 @@ export function driven(map: GameMap): (x: number, y: number) => boolean {
   for (let k = 0; k < queue.length; k++)
     for (const [dx, dy] of AROUND) {
       const [i, j] = [queue[k]![0] + dx, queue[k]![1] + dy];
-      if (seen.has(key(i, j)) || !isClear(i / FINE, j / FINE, solids, CAR)) continue;
+      if (seen.has(key(i, j)) || !isClear(i / FINE, j / FINE, solids, r)) continue;
       seen.add(key(i, j));
       queue.push([i, j]);
     }

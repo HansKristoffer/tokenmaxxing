@@ -97,7 +97,7 @@ Tokenmaxxing.app (Tauri v2, app/desktop)            server (one Railway service,
 | --- | --- | --- |
 | `player` | user id | Raw usage events (its own SQLite, deduplicated), devices, sessions, login and link codes; rolls a synced batch up into world days and reports them |
 | `town` | `main` | Everything cold, joined in SQL: accounts, companies, daily rollups, the bag (`items`), the `ledger`, trades, the market, quests' frozen picks, awards, offices, the admin log |
-| `world` | `main` | Everything live: who is where, rooms, rest spots, drops on floors, chat, the tick, the weather and other feeds, the jukebox, the poker table |
+| `world` | `main` | Everything live: who is where, rooms, rest spots, drops on floors, chat, the tick, the weather and other feeds, the jukebox, the poker table, the cars and the street races |
 | `arcade` | `main` | Mini-game tables, invites, side bets, and settling the pot |
 | `arena` | `main` | The shooter: who fights, the rounds, and the scoreboard's numbers |
 | `match` | match id | One game being played: its rules, clock and each player's view |
@@ -348,7 +348,7 @@ left.
   (`TOWN_HEIGHTS`): move one with the other, or a car stops in thin air.
 - **Cars stay out of the old town** and the quarters because something stands in the way: walls, hedges, houses, posts. There
   is no invisible line. `core/test/old-town.test.ts` floods the map with a circle as wide as the narrowest car and fails on
-  a leak.
+  a leak; and with one as wide as a motorcycle, which must get everywhere.
 
 ### Quarters and things to use
 
@@ -366,9 +366,10 @@ with distance. Your own use shows at once, not when the server's word of it is b
 Everybody drives in the same town as everybody walks in. `core/src/cars.ts` has the models, the seats and the wire format,
 `core/src/drive.ts` how a car handles.
 
-- **Three kinds.** The town's own cars are anybody's; a company's, bought by its owner from the company wallet, are for
-  everybody who works there; your own is yours to drive, and others ride along. Cars are items (`car.<model>`), kept for good
-  like a gun. They stand in `world`'s memory only: a waking world parks the town's and the companies' in their bays again.
+- **Three kinds.** The town's own are anybody's: bycykler in their racks, and one last Bybil (`BAYS`); a company's, bought by
+  its owner from the company wallet, are for everybody who works there; your own is yours to drive, and others ride along.
+  Cars are items (`car.<model>`), kept for good like a gun; the town's bycykel is none, for nobody sells one. They stand in
+  `world`'s memory only: a waking world parks the town's and the companies' in their bays again.
 - **The driver's client drives.** It runs `stepCar` each frame and reports where the car is (`carReport`); the world checks
   that nothing went further than its model can in the time gone by, nor into a wall, and answers with a correction when it
   did. Nothing of value hangs on where a car is, so this is enough, and driving feels the same on a slow line.
@@ -377,10 +378,48 @@ Everybody drives in the same town as everybody walks in. `core/src/cars.ts` has 
 - **Who is in a car is lent to it:** `PlayerState` `drive`, their tile the car's, so that rooms, chat and head counts go on
   working. Nobody is ever hit: whoever stands in the way is drawn stepping aside.
 - **What a car runs into is what a bullet does**, `townSolids`, and the other cars.
+- **What has two wheels is a car too**, by its `build` (`onTwoWheels`): bought, boarded, driven and reported the same way. It
+  differs in being narrow, so `couldBeAt` asks for its own width and it gets through the gaps that stop a car; in being
+  ridden in the open (`render3d/drive/bike3d*.ts`, `art/bikes2d.ts`), leant into its turns (`drive/motion.ts`); and in
+  standing in nobody's way when it is parked, or one left in a gap in the wall would shut it. In a race it counts as wide
+  as a car (`tuned`), which keeps it on the road.
 - **The chase camera** is the one on foot from behind yourself, a second kind of perspective viewpoint beside the
   shooter's, on the same path through the pipeline.
 - **The models** (`render3d/drive/car3d*.ts`) are lofted from a side view in the real car's metres, then set in the
   catalogue's box; `art/car-lines.ts` has the measurements the 2D sprites are drawn from too.
+
+### Street races
+
+A race is called on one of the courses in `core/src/races.ts`, for a stake or for nothing. Whoever enters is put on the
+grid at the wheel, the lights go out, and the first through every gate and home takes the pot; onlookers bet on them.
+
+- **`world` runs them, `town` has the coins.** `server/src/town-races.ts` is the race as plain functions, `actors/world.ts`
+  moves the cars and asks for the money. Stakes and bets are held in the ledger under a ref each (`town/races.ts`), split
+  with the arcade's own maths (`games/payouts.ts`) and handed out in one transaction that pays once however often it is
+  asked. The races are memory: a waking world has `town` give back every coin still in one (`releaseRaces`).
+- **The server counts the gates**, from where each driver says the car is, and takes the time between two reports by how
+  far along the way the line was. A race's cars get less slack than others (`RACE_SLACK`), and none before the lights.
+  The client counts too, so the next gate is there at once (`web/src/drive/race.ts`), and gives way when they differ.
+- **The cars of a race go through one another** and through what is parked in the road: where the others are is a moment
+  old, so a bump would be decided by the line. `level` races drive every car on one tune (`tuned`), on both sides.
+- **A course is a line of corners.** Its gates, grid, map and length all come from that, and `core/test/races.test.ts`
+  drives each one round the real town. The fixed ones go where `ROADS` does.
+- **Town Limits grows with the town** (`core/src/town-limits.ts`): the cheapest way round for a car, where ground is dearer
+  the further in from the outermost houses it lies, so it goes by the last streets on every side. While the town keeps
+  within its roads there is none. `world` works it out when asked and keeps it until the town changes; a race carries its
+  own `Route`, so a house that goes up meanwhile moves nothing under anybody's wheels.
+- **Anybody can draw one** (`core/src/race-draw.ts`, `hud/drive/DrawCourse.tsx`): what goes over the line is where they
+  pointed, and the server works the way out again from its own walls. Between two points it is the cheapest way for a car
+  (`race-ways.ts`, which Town Limits goes by too), dead ends cut short, with gates close enough together that nobody
+  leaves out a loop. In a street the grid stands in single file along the line. `surprise` thinks up winding ones, and
+  offers only what `RaceDriver` got round.
+- **Times are of a course as it was laid** (`layOf`, `course_times`): one that has grown or been moved since starts a new
+  page in the book.
+- **Practising is no race** (`core/src/practice.ts`, `server/src/town-practice.ts`, `web/src/drive/practice.ts`): no call, no
+  coins, no lights and nothing in the book. Those at one course in one tune are in one practice, each on a clock of their
+  own that starts as they pull away. `practise` and `practiseAgain` put the car at the start and answer where that is and
+  which go it is (`SetOut`), so late news of the last go is known for what it is. One may practise while a race one has
+  entered is still open; the grid ends it.
 
 ## The shooter
 
@@ -555,6 +594,7 @@ Deliberate, and marked `ponytail:` where they live:
 - rate limits, the badge sweep's dirty set and the Tavern's unflushed minutes are in memory, so a deploy resets or
   delays them;
 - usage is reported by each user's machine: capped and flagged, but it can't be proven;
+- a race takes its drivers' word for where they are, within the car's top speed and the gates, and stakes are capped;
 - wallets are recomputed on every request; leaderboards are kept until something on them changes;
 - a late sync can knock someone off a past podium after they spent the bonus;
 - the logo download checks DNS before fetching, so DNS rebinding in between isn't caught.
