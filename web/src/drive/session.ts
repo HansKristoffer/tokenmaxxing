@@ -478,7 +478,7 @@ function toHud(now: number): void {
     mode: seat.at === 0 ? "driver" : "passenger",
     car: car.model.name,
     build: car.model.build,
-    kmh: kmhOf(speed, car.model.dial),
+    kmh: kmhOf(speed, asItGoes(car.model).dial),
     gear: gearOf(car),
     street: streetAt(Math.floor(car.x), Math.floor(car.y)),
     seats: car.car.seats.map((id) =>

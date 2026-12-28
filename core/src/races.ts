@@ -10,7 +10,7 @@
  * The cars of a race go through one another, and through whatever is parked in the road. Where the others are is a
  * moment old by the time one sees it, so a bump would be decided by the line and not by the driving.
  */
-import type { CarModel } from "./cars.ts";
+import { type CarModel, KMH } from "./cars.ts";
 import { NARROWEST } from "./drive.ts";
 import {
   MAX_SIDE_BET,
@@ -391,11 +391,14 @@ function behind({ line, laps, gatesAt }: Course, back: number): Gate {
 
 // MARK: Cars
 
-/** `level`: every car goes the same, whatever it is. `open`: as it was bought. */
+/** Anything on wheels may race. `level`: it all goes the same, whatever it is. `open`: as it was bought. */
 export type Tune = "level" | "open";
 export const TUNES: Record<Tune, { name: string; says: string }> = {
-  level: { name: "Same tune", says: "Every car goes the same. The driving decides." },
-  open: { name: "As bought", says: "Every car goes as it was bought. A Veyrun is a Veyrun." },
+  level: { name: "Same tune", says: "Everything goes the same, a bycykel too. The driving decides." },
+  open: {
+    name: "As bought",
+    says: "Everything goes as it was bought. A Veyrun is a Veyrun, and a bycykel is a bycykel.",
+  },
 };
 /** What every car of a `level` race is made to do: about what a good sports car does. */
 const LEVEL = { top: 12.6, pull: 8.4, grip: 0.86, rough: 0.42 } as const;
@@ -403,15 +406,18 @@ const LEVEL = { top: 12.6, pull: 8.4, grip: 0.86, rough: 0.42 } as const;
 /** Over the grass every car has tyres for it: at least this much of its top speed is left there. */
 const RALLY = 0.78;
 
-/** Whether it may be raced: anything with an engine. Whoever comes on a bycykel gets a loaner. */
-export const mayRace = (model: CarModel): boolean => model.build !== "bicycle";
-
 /**
- * `model` as it goes in a race on `course`. A motorcycle is held to a car's width there: what keeps the cars on the
- * road keeps it there too, or it would cut every corner through the old town.
+ * `model` as it goes in a race on `course`. What has two wheels is held to a car's width there: what keeps the cars on
+ * the road keeps it there too, or it would cut every corner through the old town. And everybody's speed is told on
+ * one scale: side by side, a bycykel and a car read the same.
  */
 export function tuned(model: CarModel, tune: Tune, course: Course): CarModel {
-  const goes = { ...model, ...(tune === "level" && LEVEL), width: Math.max(model.width, NARROWEST) };
+  const goes = {
+    ...model,
+    ...(tune === "level" && LEVEL),
+    width: Math.max(model.width, NARROWEST),
+    dial: KMH,
+  };
   return course.gatesAt ? { ...goes, rough: Math.max(goes.rough, RALLY) } : goes;
 }
 

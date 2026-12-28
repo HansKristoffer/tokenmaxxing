@@ -143,7 +143,6 @@ import {
   LIMITS,
   LOANER,
   layOf,
-  mayRace,
   type Race,
   type Route,
   slotOf,
@@ -3740,7 +3739,7 @@ function lineUp(c: Ctx, race: LiveRace, now: number): void {
   }
 }
 
-/** What `p` races in, them at its wheel: what they drive if it may race, else their own that is out, else a loaner. */
+/** What `p` races in, them at its wheel: what they drive, a bycykel too, else their own that is out, else a loaner. */
 function carToRace(
   c: Ctx,
   p: WorldPlayer,
@@ -3750,7 +3749,7 @@ function carToRace(
 ) {
   const { fleet } = c.vars;
   const seat = carOf(fleet, p.id);
-  if (seat?.seat === 0 && mayRace(carModel(seat.car.model)!)) return seat.car;
+  if (seat?.seat === 0) return seat.car;
   if (seat) getOut(c.vars, p);
   // Only its owner drives it, so its wheel is free.
   let car = ownCar(fleet, p.id);

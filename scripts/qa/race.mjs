@@ -1,7 +1,7 @@
 // bun scripts/qa/race.mjs [course]: a street race between two players, one on Medium and one on Low, with a third who
 // bets on it: called and entered in the panel, the grid and its lights, driven to the flag by the driver that tries surprises out, the
 // winnings and the book. `limits` is the course that grows with the town: companies move in first, once per server.
-// `draw` draws one with the mouse, then races on a surprise.
+// `draw` draws one with the mouse, then races on a surprise. `--bycykel`: the host turns up on one, and races it.
 // Screenshots into `.data/qa/race`. Needs a local server and Playwright (see lib.mjs).
 import { courseOf, gatesIn, lengthOf } from "../../core/src/races.ts";
 import {
@@ -15,10 +15,12 @@ import {
   outDir,
   ready,
   toTown,
+  walkTile,
 } from "./lib.mjs";
 import { qaAdminToken } from "./server.mjs";
 
-const wanted = process.argv[2] ?? "drag";
+const isOnBike = process.argv.includes("--bycykel");
+const wanted = process.argv.slice(2).find((w) => !w.startsWith("--")) ?? "drag";
 const out = outDir("race");
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
 
@@ -90,6 +92,21 @@ const until = (page, phase, ms) =>
   );
 const press = (page, name) => page.getByRole("button", { name }).first().click();
 
+if (isOnBike) {
+  const free = await a.evaluate(() => {
+    const me = window.__tm.self();
+    const far = (c) => Math.hypot(c.x - me.x, c.y - me.y);
+    const all = [...window.__drive.live.cars.values()].filter(
+      (c) => c.model.id === "bycykel" && c.car.seats.every((s) => s === null),
+    );
+    const { x, y } = all.sort((p, q) => far(p) - far(q))[0];
+    return [Math.floor(x), Math.floor(y)];
+  });
+  await walkTile(a, ...free);
+  await a.keyboard.press("f");
+  await a.waitForFunction(() => window.__drive.hud.get().mode === "driver", null, { timeout: 8_000 });
+}
+
 // Called in the panel.
 await a.evaluate(() => window.__tm.hud.set({ panel: { kind: "races" } }));
 await a.waitForTimeout(700);
@@ -155,6 +172,14 @@ await shot(a, "4-entered");
 await press(a, "To the grid");
 await until(a, "grid", 5_000);
 await Promise.all([a, b].map((p) => p.waitForFunction(() => window.__drive.hud.get().mode === "driver")));
+const drives = (page) =>
+  page.evaluate(() => window.__drive.live.cars.get(window.__drive.live.mine)?.model.id);
+const [own, lent] = [await drives(a), await drives(b)];
+check(
+  "one races what one came on, and in a loaner without",
+  own === (isOnBike ? "bycykel" : "corollama") && lent === "corollama",
+  `${own}, ${lent}`,
+);
 await a.waitForTimeout(2_500);
 await Promise.all([shot(a, "5-grid"), shot(b, "5-grid-low")]);
 await a.waitForFunction(() => window.__drive.race().lamps === 2, null, { polling: 30, timeout: 15_000 });

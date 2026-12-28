@@ -57,7 +57,9 @@ export function RaceBox() {
         ))}
       </ul>
       {mine?.phase === "open" && (
-        <p className="small">You're in. Be out in town when it goes; the car is seen to.</p>
+        <p className="small">
+          You're in. Be out in town when it goes, in whatever you like; without, there is a loaner.
+        </p>
       )}
       {!mine && (
         <button type="button" className="row" onClick={() => hud.set({ panel: { kind: "races" } })}>

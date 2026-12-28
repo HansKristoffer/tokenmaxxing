@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { sumBy } from "hanzio";
 import { CAR_MODELS, type CarModel, carModel } from "../src/cars.ts";
-import { type CarBody, carFree, couldBeAt, groundOf, NARROWEST, stepCar } from "../src/drive.ts";
+import { type CarBody, carFree, couldBeAt, groundOf, kmhOf, NARROWEST, stepCar } from "../src/drive.ts";
 import { townSolids } from "../src/fps/solids.ts";
 import { townMap } from "../src/maps.ts";
 import { RaceDriver } from "../src/race-driver.ts";
@@ -21,7 +21,6 @@ import {
   lengthOf,
   limitOf,
   MAX_RACERS,
-  mayRace,
   nextGate,
   type Race,
   type Racer,
@@ -94,21 +93,23 @@ describe("the courses", () => {
 });
 
 describe("on two wheels", () => {
-  test("a bycykel is no race car, and everything with an engine is", () => {
-    expect(CAR_MODELS.filter((m) => !mayRace(m)).map((m) => m.id)).toEqual(["bycykel"]);
-  });
-
-  test("a motorcycle races as wide as a car: it gets round, and never through the old town", () => {
-    for (const id of ["maxxi", "r1"])
-      for (const course of COURSES) {
-        const model = tuned(carModel(id)!, "level", course);
-        expect(model.width).toBe(NARROWEST);
-        expect({ course: course.id, id, passed: drive(course, model).passed }).toEqual({
-          course: course.id,
-          id,
-          passed: gatesIn(course),
-        });
-      }
+  test("one races as wide as a car: a bycykel gets round in time too, and nothing goes through the old town", () => {
+    for (const id of ["bycykel", "maxxi", "r1"])
+      for (const tune of ["level", "open"] as const)
+        for (const course of COURSES) {
+          const model = tuned(carModel(id)!, tune, course);
+          expect(model.width).toBe(NARROWEST);
+          // One scale for everybody's speed.
+          expect(kmhOf(5, model.dial)).toBe(kmhOf(5));
+          const { passed, ms } = drive(course, model);
+          expect({ course: course.id, id, tune, passed }).toEqual({
+            course: course.id,
+            id,
+            tune,
+            passed: gatesIn(course),
+          });
+          expect(ms).toBeLessThan(limitOf(course) * 0.6);
+        }
     // The square's middle: open to it, and shut while it races.
     const [x, y] = [9.5, 11.5];
     const r1 = carModel("r1")!;

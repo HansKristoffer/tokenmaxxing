@@ -79,7 +79,7 @@ bun scripts/qa/breakout.mjs [tier]     # the raid let out, gun paint, and an age
 bun scripts/qa/fps-bots.mjs            # one browser against the bots; needs FPS_BOTS=on bun run qa:serve
 bun scripts/qa/drive.mjs [dir] [road|owned]   # two players and the cars: the ring road; their own and a company's
 bun scripts/qa/bikes.mjs [bycykel|motor]      # two on a bycykel through the old town; the garage's motorcycles
-bun scripts/qa/race.mjs [course]              # a street race for coins, on 3D and 2D, with a bet on it
+bun scripts/qa/race.mjs [course] [--bycykel]  # a street race for coins, on 3D and 2D, with a bet on it
 bun scripts/qa/things.mjs [quarter]    # uses everything in town one can use, with somebody watching
 bun scripts/qa/behind.mjs [tier]       # free walking, strafing, mouse look and a picture of each kind of room
 bun scripts/qa/look.mjs                # looking about with the mouse from behind, without a click

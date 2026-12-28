@@ -328,7 +328,7 @@ function CallSlip({
           />
         )}
         <Choice
-          label="The cars"
+          label="The tune"
           value={tune}
           options={TUNE_CHOICES}
           onChange={(v) => onChange({ tune: v })}
@@ -495,8 +495,8 @@ function RaceSlip({
       </div>
       {race.phase === "open" && me && (
         <p className="muted small">
-          Be out in town when it goes. You race what you drive, or your own if it is out; else there is a
-          loaner. A bycykel stays out of it.
+          Be out in town when it goes. You race what you're in or on, a bycykel too, or your own if it is out;
+          else there is a loaner.
         </p>
       )}
     </>

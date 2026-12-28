@@ -381,8 +381,8 @@ Everybody drives in the same town as everybody walks in. `core/src/cars.ts` has 
 - **What has two wheels is a car too**, by its `build` (`onTwoWheels`): bought, boarded, driven and reported the same way. It
   differs in being narrow, so `couldBeAt` asks for its own width and it gets through the gaps that stop a car; in being
   ridden in the open (`render3d/drive/bike3d*.ts`, `art/bikes2d.ts`), leant into its turns (`drive/motion.ts`); and in
-  standing in nobody's way when it is parked, or one left in a gap in the wall would shut it. In a race a motorcycle counts
-  as wide as a car (`tuned`), which keeps it on the road, and a bycykel is not let in (`mayRace`).
+  standing in nobody's way when it is parked, or one left in a gap in the wall would shut it. In a race it counts as wide
+  as a car (`tuned`), which keeps it on the road.
 - **The chase camera** is the one on foot from behind yourself, a second kind of perspective viewpoint beside the
   shooter's, on the same path through the pipeline.
 - **The models** (`render3d/drive/car3d*.ts`) are lofted from a side view in the real car's metres, then set in the

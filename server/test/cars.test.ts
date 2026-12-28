@@ -15,7 +15,7 @@ import { DISTRICTS, type ThingUsed } from "@tokenmaxxing/core/district.ts";
 import { groundOf, NARROWEST } from "@tokenmaxxing/core/drive.ts";
 import { townSolids } from "@tokenmaxxing/core/fps/solids.ts";
 import { TOWN_SPAWN, townMap } from "@tokenmaxxing/core/maps.ts";
-import type { Race } from "@tokenmaxxing/core/races.ts";
+import { courseOf, type Race, racerIn, slotOf } from "@tokenmaxxing/core/races.ts";
 import { DIRS, route } from "@tokenmaxxing/core/world.ts";
 import {
   alight,
@@ -141,7 +141,7 @@ describe("cars in town", () => {
     await b.conn.dispose();
   });
 
-  test("a bycykel is for whoever comes by, with a friend on the back, over the square; and no race is ridden on one", async () => {
+  test("a bycykel is for whoever comes by, with a friend on the back, over the square, and into a race", async () => {
     const [ada, bo] = [await rich("bike", 500), await rich("bike", 500)];
     await expect(ada.town.buy("car.bycykel")).rejects.toMatchObject({ code: "not_found" });
     const [a, b] = [await inTown(ada), await inTown(bo)];
@@ -173,12 +173,18 @@ describe("cars in town", () => {
     await eventually(() => expect(mine()).toBeDefined());
     await b.conn.raceEnter(mine()!.id);
     await a.conn.raceStart(mine()!.id);
+    // Ada on the bycykel itself, brought to the grid; Bo, who sat behind, in a loaner of their own.
     await eventually(() => {
-      const cars = [ada, bo].map((u) => a.heard.cars.findLast((c) => c.seats?.[0] === u.userId));
-      expect(cars.map((c) => c?.kind === "own" && c.model)).toEqual(["corollama", "corollama"]);
+      const raced = [ada, bo].map((u) => a.heard.cars.findLast((c) => c.seats?.[0] === u.userId));
+      expect(raced.map((c) => [c?.kind, c?.model])).toEqual([
+        ["town", "bycykel"],
+        ["own", "corollama"],
+      ]);
+      expect(raced[0]).toMatchObject({ id: bike.id, seats: [ada.userId, null] });
+      const slot = slotOf(courseOf("ring")!, racerIn(mine()!, ada.userId)!.slot);
+      expect(raced[0]!.x).toBeCloseTo(slot.x, 1);
+      expect(raced[0]!.y).toBeCloseTo(slot.y, 1);
     });
-    const left = a.heard.cars.findLast((c) => c.id === bike.id && c.seats)!;
-    expect(left.seats).toEqual([null, null]);
     await Promise.all([a.conn.dispose(), b.conn.dispose()]);
   }, 30_000);
 
