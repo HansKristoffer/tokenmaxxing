@@ -202,6 +202,7 @@ export function courseOf(id: unknown, route: Route | null = null): Course | unde
 }
 const routed = new WeakMap<Route, Course>();
 
+/** The course of a race, or of a practice (`practice.ts`). */
 export const courseIn = (race: Pick<Race, "course" | "route">): Course => courseOf(race.course, race.route)!;
 
 export const isCourseId = (id: unknown): id is CourseId =>

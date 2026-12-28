@@ -3,11 +3,10 @@
  * up, and the street's plate hung from it. The places one goes to stay on its rim when they are further off.
  */
 import { onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
-import { courseIn } from "@tokenmaxxing/core/races.ts";
 import { DIRS } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef } from "react";
 import { live, myCar } from "../../drive/live.ts";
-import { myRace, raceMarks } from "../../drive/race.ts";
+import { myCourse, raceMarks } from "../../drive/race.ts";
 import { metresOf } from "../../drive/route.ts";
 import { useDrive } from "../../drive/store.ts";
 import { viewHooks } from "../../game/camera.ts";
@@ -141,10 +140,10 @@ function paintRound(
   g.translate(-me.x, -me.y);
   g.imageSmoothingQuality = "high";
   g.drawImage(townPicture(map, roofsNow(map), PICTURE), map.x0, map.y0, map.width, map.height);
-  // In a race the map is the race's: its course, and the gate one goes for.
-  const race = myRace();
-  const way = race ? null : guideNow();
-  if (race) paintWay(g, courseIn(race).line, 0.9);
+  // On a course the map is the course's: its line, and the gate one goes for.
+  const mine = myCourse();
+  const way = mine ? null : guideNow();
+  if (mine) paintWay(g, mine.course.line, 0.9);
   if (way) paintWay(g, [[me.x, me.y], ...way.rest.points.slice(1)], 1.25);
   const mates = world.avatars.get(world.selfId)?.info.companyId ?? null;
   for (const a of world.avatars.values()) {
@@ -157,8 +156,8 @@ function paintRound(
       paintCar(g, c.x, c.y, c.a, (PAINTS[c.car.paint] ?? PAINTS[0]).colour, 1, onTwoWheels(c.model));
   g.restore();
   const places = size < 130 ? PLACES.slice(0, 3) : PLACES;
-  const next = race && raceMarks().find((m) => m.is === "next")?.gate;
-  const shownPlaces = race ? (next ? [{ icon: "🏁", x: next.x, y: next.y }] : []) : places;
+  const next = mine && raceMarks().find((m) => m.is === "next")?.gate;
+  const shownPlaces = mine ? (next ? [{ icon: "🏁", x: next.x, y: next.y }] : []) : places;
 
   g.textAlign = "center";
   g.textBaseline = "middle";

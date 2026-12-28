@@ -95,6 +95,52 @@
   font-size: 12px;
 }
 
+/* Practising: what one is up against, and the way back to the start. */
+.race-tower dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1px 10px;
+  margin: 0;
+  padding: 5px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.race-tower dt {
+  overflow: hidden;
+  color: #d6cfdd;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.race-tower dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#hud > .drive-hud .race-tower button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--paper);
+  font-size: 13px;
+  text-align: left;
+  pointer-events: auto;
+}
+#hud > .drive-hud .race-tower button:hover {
+  background: rgba(251, 247, 239, 0.1);
+}
+.race-tower kbd {
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .race-place {
   display: flex;
   align-items: baseline;
@@ -242,7 +288,7 @@
   transform: none;
 }
 /* The meter, for whoever has it on, was in that corner first. */
-.drive-hud:has(~ .fps-meter) .race-tower {
+.drive-hud:not(.touch):has(~ .fps-meter) .race-tower {
   top: 48px;
 }
 
@@ -742,8 +788,12 @@
   font-size: 21px;
   line-height: 25px;
 }
-.touch .race-tower :is(footer, li small) {
+.touch .race-tower :is(footer, li small, dl, kbd) {
   display: none;
+}
+#hud > .drive-hud.touch .race-tower button {
+  min-height: 40px;
+  padding: 7px 8px;
 }
 .touch .race-tower li {
   grid-template-columns: 12px 22px minmax(0, 1fr);

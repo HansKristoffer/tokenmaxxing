@@ -32,6 +32,7 @@ import {
   withPieces,
 } from "./office.ts";
 import { cleanPetName, MAX_PET_LOOKS, petLooks } from "./pets.ts";
+import type { Practice } from "./practice.ts";
 import type { PrestigeBadge } from "./prestige-run.ts";
 import type { Race } from "./races.ts";
 import { FREE_OUTFITS, itemAt, itemById } from "./shop.ts";
@@ -561,6 +562,8 @@ export interface Snapshot {
   cars: string;
   /** The street races being called, driven and just over; later news arrives as the `races` event. */
   races: Race[];
+  /** Who practises which course; later news arrives as the `practices` event. */
+  practices: Practice[];
   /** Only in town: how the things of the quarters that `stays` were left (`district.ts`); later as `thingUsed`. */
   things: Record<string, ThingLeft>;
   /** Your own agents, on every computer of yours; only you are told. Later news arrives as the `agents` event. */

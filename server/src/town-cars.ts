@@ -73,7 +73,7 @@ export interface Parking {
 
 /** A report this late still counts, seconds; and the faster than its top speed a driver may seem to go. */
 const JITTER_S = 0.8;
-const SLACK = 1.2;
+export const SLACK = 1.2;
 /** No report for this long and the car stands. */
 const SILENT_MS = 1_000;
 /** Moved less than this between two reports, tiles, a car is standing. */

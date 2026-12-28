@@ -129,6 +129,7 @@ import {
   sitDown,
   tick,
 } from "@tokenmaxxing/core/poker.ts";
+import { type SetOut, startOf } from "@tokenmaxxing/core/practice.ts";
 import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
 import { checkDrawing, drawnRoute, drawWays } from "@tokenmaxxing/core/race-draw.ts";
 import type { Ways } from "@tokenmaxxing/core/race-ways.ts";
@@ -283,6 +284,7 @@ import {
   repark,
   report,
   riders,
+  SLACK,
   setCompanyCars,
   shift,
   shown,
@@ -293,11 +295,24 @@ import {
   takeOut,
 } from "../town-cars.ts";
 import {
+  allPractices,
+  beatPractices,
+  type LivePractice,
+  newPractices,
+  practiceOf,
+  practiceWith,
+  practised,
+  setOut,
+  stopPractice,
+  takePractices,
+} from "../town-practice.ts";
+import {
   allRaces,
   beatRace,
   endRace,
   enterRace,
   entryRefused,
+  isOnGrid,
   isRacing,
   type LiveRace,
   newRaces,
@@ -436,7 +451,7 @@ const ROULETTE_PER_MIN = 120;
 const TAKES_PER_MIN = 12;
 const HORNS_PER_MIN = 40;
 const RACE_ACTS_PER_MIN = 40;
-/** Races called: the whole town hears of each. */
+/** Races called, which the whole town hears of; and courses drawn to practise, which take a moment to work out. */
 const RACE_CALLS_PER_MIN = 8;
 /**
  * In a race a car may seem to go this much faster than it can, over time: there is money on it.
@@ -666,6 +681,8 @@ async function makeVars(d: TxSql) {
     horns: new RateLimiter(HORNS_PER_MIN, 60_000),
     /** The street races (`town-races.ts`). In memory only: `town` holds the coins, and gives them back on a wake. */
     races: newRaces(),
+    /** Who practises what (`town-practice.ts`). In memory only, and nothing hangs on it. */
+    practices: newPractices(),
     raceActs: new RateLimiter(RACE_ACTS_PER_MIN, 60_000),
     raceCalls: new RateLimiter(RACE_CALLS_PER_MIN, 60_000),
     /** The course that grows with the town, worked out when first asked for since the town last changed. */
@@ -798,6 +815,7 @@ export const world = actor({
         pokerBeat(ctx, now);
         rouletteBeat(ctx, now);
         raceBeat(ctx, now);
+        practiceBeat(ctx);
         flush(ctx);
         if (n % SAVE_EVERY === 0)
           void v.kept.save().catch((err) => console.warn(`[world] save: ${String(err)}`));
@@ -2294,14 +2312,20 @@ export const world = actor({
       const now = Date.now();
       v.lastInput.set(userId, now);
       const race = raceIn(v, userId, car);
+      const practice = race ? undefined : practiceIn(v, userId, car);
       const was = { x: car.x, y: car.y, at: car.reportedAt };
-      if (!report(car, raw, townGround(v), now, race && paceIn(race, car, now))) {
+      const pace = race ? paceIn(race, car, now) : practice && practicePace(practice, car);
+      if (!report(car, raw, townGround(v), now, pace)) {
         const { x, y, a, steer, flags } = car;
         return { x, y, a, speed: 0, steer, flags };
       }
       v.fleet.moved.add(car.id);
       carry(v, car);
       if (race) raced(v.races, race, userId, was, car, was.at, now);
+      if (practice) {
+        const { pull } = tuned(carModel(car.model)!, practice.tune, courseIn(practice));
+        practised(v.practices, practice, userId, was, car, was.at, now, pull);
+      }
       return null;
     },
 
@@ -2392,6 +2416,42 @@ export const world = actor({
       race!.betting.delete(p.id);
       race!.bets.push(bet);
       races.isStale = true;
+    },
+
+    /**
+     * To the start of a course, to practise it: `raw` says which and in what tune (a `Call`, its coins aside). Whoever is
+     * at the same already is there too.
+     */
+    practise: (c, raw: unknown): SetOut => {
+      const p = atRaces(c);
+      const call = checkCall({ ...(raw as Call | null), stake: 0, split: "all" });
+      if ("refused" in call) throw new UserError(call.refused, { code: "bad_race" });
+      // Working out a drawing takes a moment, whatever it is for.
+      if (call.course === DRAWN.id && !c.vars.raceCalls.take(String(p.id), Date.now()))
+        throw new UserError("You've drawn a few already. Give it a minute.", { code: "rate_limited" });
+      const route = routeFor(c.vars, call, raw, p.name);
+      const course = courseOf(call.course, route);
+      if (!course) throw new UserError("The town keeps within its roads for now.", { code: "bad_race" });
+      return toStart(c, p, () =>
+        practiceOf(c.vars.practices, { course: call.course, tune: call.tune, route }, course),
+      );
+    },
+
+    /** Beside whoever is at practice `id`, on the same course. */
+    practiseWith: (c, id: unknown): SetOut => {
+      const p = atRaces(c);
+      return toStart(c, p, () => c.vars.practices.list.find((q) => q.id === id));
+    },
+
+    /** Back to the start for another go. */
+    practiseAgain: (c): SetOut => {
+      const p = atRaces(c);
+      return toStart(c, p, () => practiceWith(c.vars.practices, p.id));
+    },
+
+    /** Enough: one drives on from where one is, as one's car always goes. */
+    practiseStop: (c): void => {
+      stopPractice(c.vars.practices, atRaces(c).id);
     },
 
     /** Out beside the car, once it has all but stopped. */
@@ -3629,6 +3689,44 @@ function paceIn(race: Race, car: TownCar, now: number): Pace {
   return { top: now < race.goAt! ? 0 : top, slack: RACE_SLACK, width };
 }
 
+/** The practice `userId` drives `car` in. */
+function practiceIn(v: Pick<Vars, "practices">, userId: number, car: TownCar): LivePractice | undefined {
+  const practice = practiceWith(v.practices, userId);
+  return practice?.goes.get(userId)?.car === car.id ? practice : undefined;
+}
+
+/** Tuned as in a race, and with a car's ordinary slack: nothing hangs on it. */
+function practicePace(practice: LivePractice, car: TownCar): Pace {
+  const { top, width } = tuned(carModel(car.model)!, practice.tune, courseIn(practice));
+  return { top, slack: SLACK, width };
+}
+
+/** `p` to the start of `find`'s practice, in what they would race in. */
+function toStart(c: Ctx, p: WorldPlayer, find: () => LivePractice | undefined): SetOut {
+  const v = c.vars;
+  if (isOnGrid(v.races, p.id)) throw new UserError("You're in a race.", { code: "racing" });
+  if (!canLineUp(v, p.id)) throw new UserError("Be out in town first.", { code: "not_in_town" });
+  const practice = find();
+  if (!practice) throw new UserError("They have stopped. Pick the course to go alone.", { code: "gone" });
+  const now = Date.now();
+  const others = [...practice.goes].flatMap(([id, go]) =>
+    id === p.id ? [] : (v.fleet.cars.get(go.car) ?? []),
+  );
+  const at = startOf(courseIn(practice), others);
+  const car = carToRace(c, p, at, practice.runners.length, now);
+  putAt(v, car, at);
+  const { run } = setOut(v.practices, practice, p, car, at);
+  return { x: at.x, y: at.y, a: at.a, practice: practice.id, run };
+}
+
+/** A car somewhere else at once, standing; it is no further than that until its driver says so. */
+function putAt(v: Vars, car: TownCar, at: { x: number; y: number; a: number }): void {
+  moveCar(v.fleet, car, { x: at.x, y: at.y, a: at.a });
+  car.budget = 0;
+  car.reportedAt = Date.now();
+  carry(v, car);
+}
+
 /** `p` into `race`, once their stake is in the pot. */
 async function putStake(c: Ctx, race: LiveRace, p: WorldPlayer): Promise<void> {
   race.entering.add(p.id);
@@ -3705,6 +3803,14 @@ function raceBeat(c: Broadcaster, now: number): void {
   if (news) c.broadcast("races", news);
 }
 
+/** Each tick: who has got out has stopped practising, and everybody told when anything has changed. */
+function practiceBeat(c: Broadcaster): void {
+  const { practices, fleet } = c.vars;
+  beatPractices(practices, (id, car) => fleet.cars.get(car)?.seats[0] === id);
+  const news = takePractices(practices);
+  if (news) c.broadcast("practices", news);
+}
+
 /** Whether `id` can be put in a car: online, out in town, and with nothing else on their hands. */
 function canLineUp(v: Vars, id: number): boolean {
   const p = v.state.players[id];
@@ -3730,10 +3836,10 @@ function lineUp(c: Ctx, race: LiveRace, now: number): void {
     const p = v.state.players[r.id]!;
     const at = slotOf(course, r.slot);
     touch(c, p, now);
+    // It was for this that they practised.
+    stopPractice(v.practices, r.id);
     const car = carToRace(c, p, at, r.slot, now);
-    moveCar(v.fleet, car, at);
-    car.budget = 0;
-    carry(v, car);
+    putAt(v, car, at);
     r.car = car.model;
     race.cars.set(r.id, car.id);
   }
@@ -3926,6 +4032,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     drops: dropsIn(room),
     cars: room === "town" ? allCars(v.fleet) : "",
     races: allRaces(v.races),
+    practices: allPractices(v.practices),
     things: room === "town" ? { ...v.things } : {},
     fps: inFps(s, online),
     royale: v.royale,

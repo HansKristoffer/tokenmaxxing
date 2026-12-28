@@ -214,6 +214,38 @@ export const driving = (page) =>
     return { hud: d.hud.get(), car: c && { x: c.x, y: c.y, a: c.a, speed: c.speed, lean: c.lean } };
   });
 
+let pilot = null;
+/**
+ * Has `RaceDriver` (`core/src/race-driver.ts`) drive what `page` is in round `course`, at `share` of the gas, until
+ * `letGo`: it reads the page's own car, so one put back at the start is driven round again.
+ */
+export async function autopilot(page, course, share = 1) {
+  pilot ??= Bun.build({
+    entrypoints: [new URL("../../core/src/race-driver.ts", import.meta.url).pathname],
+    target: "browser",
+  }).then(async ({ outputs }) =>
+    (await outputs[0].text()).replace(/export\s*\{[^}]*\};?\s*$/, "window.RaceDriver = RaceDriver;"),
+  );
+  await page.evaluate(
+    ([code, course, share]) => {
+      new Function(code)();
+      const driver = new window.RaceDriver(course);
+      window.__racing = setInterval(() => {
+        const body = window.__drive.body();
+        if (!body) return;
+        const { gas, steer } = driver.steer(body);
+        Object.assign(window.__drive.touch, { gas: gas * share, steer: steer || 1e-6 });
+      }, 15);
+    },
+    [await pilot, course, share],
+  );
+}
+export const letGo = (page) =>
+  page.evaluate(() => {
+    clearInterval(window.__racing);
+    Object.assign(window.__drive.touch, { gas: 0, steer: 0, handbrake: false });
+  });
+
 /** Somebody at the wheel of whatever `page` is driving, by its keys. */
 export function atTheWheel(page) {
   const down = new Set();

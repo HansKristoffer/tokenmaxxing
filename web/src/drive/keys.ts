@@ -20,7 +20,8 @@ export type Action =
   | "lights"
   | "back"
   | "reset"
-  | "race";
+  | "race"
+  | "again";
 
 /** The keys, by `KeyboardEvent.code` (where they are on the board, whatever the language types with them). */
 export const KEYS: Record<Action, readonly string[]> = {
@@ -39,6 +40,8 @@ export const KEYS: Record<Action, readonly string[]> = {
   back: ["KeyQ"],
   reset: ["KeyR"],
   race: ["KeyT"],
+  /** Practising: from the start once more. */
+  again: ["Backspace"],
 };
 
 /**
@@ -52,6 +55,7 @@ export const PAD = {
   enter: BUTTON.y,
   camera: BUTTON.back,
   back: BUTTON.rb,
+  again: BUTTON.x,
 } as const;
 
 /**

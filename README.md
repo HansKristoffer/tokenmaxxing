@@ -91,7 +91,9 @@ from a Batch Maxxi to a YAMLha R1.
 map: the line goes where a car can, and somebody drives it before you do. Out of ideas? Have it surprise you.
 Everybody lines up on the grid, the lights go out, and the pot goes to whoever is home first; onlookers bet on their
 favourite. Anything on wheels may enter, a bycykel too: on the same tune the driving decides, or everybody goes as they
-were bought. Once the companies have outgrown the ring road there is Town Limits, which goes round all of them and gets longer as the town grows.
+were bought. Or practise first: pick a course and you are at its start, alone or with whoever else is at it, on a clock
+of your own and as often as you like. Once the companies have outgrown the ring road there is Town Limits, which goes
+round all of them and gets longer as the town grows.
 
 **🏘️ A town to walk.** The old town has its clock tower, gates, terraces and harbour. Lille By next door is a
 Danish village, and Nusantara Mini a small Indonesia with a gamelan you play together. Ring, hoist, toast and

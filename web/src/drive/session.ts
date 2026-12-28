@@ -22,6 +22,7 @@ import {
 } from "@tokenmaxxing/core/cars.ts";
 import { type CarBody, type CarEvents, clearSpot, kmhOf, stepCar } from "@tokenmaxxing/core/drive.ts";
 import { streetAt } from "@tokenmaxxing/core/old-town.ts";
+import type { SetOut } from "@tokenmaxxing/core/practice.ts";
 import { courseIn, tuned } from "@tokenmaxxing/core/races.ts";
 import { errorText } from "../errors.ts";
 import { live as shooter } from "../fps/live.ts";
@@ -42,6 +43,7 @@ import { townGround } from "./ground.ts";
 import { actionOf, Held, inputOf, KEYS, keySide, keyWheel, PAD, passes, type Touch } from "./keys.ts";
 import { type DriveView, live, myCar, type ShownCar } from "./live.ts";
 import { covers, fadeSlip, outOf, reachTo, type Slip, type Sway, slipOf, swayOf } from "./motion.ts";
+import { myPractice, practiceFrame, practiceNow, practised, setOut } from "./practice.ts";
 import {
   footOffer,
   mayTakeWheel,
@@ -112,6 +114,8 @@ let slip: Slip = { x: 0, y: 0, a: 0 };
 let lights: boolean | null = null;
 let reportedAt = 0;
 let inFlight = 0;
+/** How often the world has put my car somewhere else at my asking: what it says of before that is no news. */
+let moves = 0;
 /** F was pressed at speed: brake, and get out when slow enough. */
 let stopping = false;
 /** Waiting for the server's answer to getting in, out or over. */
@@ -324,11 +328,11 @@ function sendReport(now: number): void {
   if (!body || busy || inFlight >= IN_FLIGHT || now - reportedAt < REPORT_MS) return;
   reportedAt = now;
   inFlight++;
-  const from = seat;
+  const [from, before] = [seat, moves];
   conn
     .carReport(report(body))
     .then((truth) => {
-      if (!truth || !body || seat !== from) return;
+      if (!truth || !body || seat !== from || moves !== before) return;
       slip = slipOf(slip, body, truth);
       const far = Math.hypot(truth.x - body.x, truth.y - body.y);
       Object.assign(body, { x: truth.x, y: truth.y, a: truth.a });
@@ -339,14 +343,40 @@ function sendReport(now: number): void {
     .finally(() => inFlight--);
 }
 
-/** The cars mine drives into, in no race: in one they all go through one another. By the seat: `mine` is of the last frame, and just in, one was shoved aside by oneself. */
-const others = (): Near[] =>
-  myRace() ? [] : [...live.cars.values()].filter((c) => c.car.id !== seat?.id).map(boxOf);
+/** What I'm driving round a course for, if I am: a race, from the grid on, or practice. */
+const onCourse = () => myRace() ?? myPractice();
 
-/** `model` as it goes right now: in a race it is tuned, and a motorcycle as wide as a car. */
+/** The cars mine drives into, on no course: on one they all go through one another. By the seat: `mine` is of the last frame, and just in, one was shoved aside by oneself. */
+const others = (): Near[] =>
+  onCourse() ? [] : [...live.cars.values()].filter((c) => c.car.id !== seat?.id).map(boxOf);
+
+/** `model` as it goes right now: on a course it is tuned, and a motorcycle as wide as a car. */
 function asItGoes(model: CarModel): CarModel {
-  const race = myRace();
-  return race ? tuned(model, race.tune, courseIn(race)) : model;
+  const on = onCourse();
+  return on ? tuned(model, on.tune, courseIn(on)) : model;
+}
+
+/** To the start of a course, to practise it, in whatever the world has me go in; `request` says which. */
+export async function toStart(request: () => Promise<SetOut>): Promise<void> {
+  if (busy) return;
+  busy = true;
+  try {
+    const at = await request();
+    moves++;
+    setOut(at);
+    stopping = false;
+    slip = { x: 0, y: 0, a: 0 };
+    // On foot, or beside somebody, the car I'm given is on its way.
+    if (body) Object.assign(body, { x: at.x, y: at.y, a: at.a, vx: 0, vy: 0, steer: 0, loose: 0 });
+  } finally {
+    busy = false;
+  }
+}
+
+/** Backspace: practising, back to the start for another go. */
+export function startAgain(): void {
+  if (seat?.at === 0 && myPractice())
+    void toStart(() => conn.practiseAgain()).catch((e: unknown) => say(errorText(e)));
 }
 
 /** R: onto the nearest clear spot, when stuck. */
@@ -385,7 +415,9 @@ function step(now: number, dtMs: number, pad: Pad | null): void {
   }
   const from = { x: body.x, y: body.y };
   events = stepCar(body, input, dtMs / 1000, asItGoes(model), { ...townGround(), others: others() });
+  const practice = race ? null : myPractice();
   if (race) drove(race, from, body, now);
+  else if (practice) practised(practice, from, body);
   if (events.hit > BUMP && now - bumpedAt > 250) {
     bumpedAt = now;
     carSounds.bump(events.hit);
@@ -498,6 +530,7 @@ function padButtons(pad: Pad, dtMs: number): void {
   if (pad.justPressed(PAD.wheel)) takeWheel();
   if (pad.justPressed(PAD.horn) && seat?.at === 0) horn();
   if (pad.justPressed(PAD.camera)) nextCamera();
+  if (pad.justPressed(PAD.again)) startAgain();
   if (pad.look[0] || pad.look[1])
     viewHooks.look?.((pad.look[0] * dtMs * PAD_LOOK) / 1000, (pad.look[1] * dtMs * PAD_LOOK) / 1000);
 }
@@ -528,6 +561,7 @@ export function driveFrame(now: number): void {
   shown(now, dtMs);
   sendReport(now);
   raceFrame(now, body);
+  practiceFrame(now, body);
   const ear = myCar() ?? self() ?? null;
   carSounds.run(live.cars.values(), body && gas, ear);
   horns();
@@ -687,6 +721,7 @@ export function bindDrive(host: HTMLElement): void {
       else if (action === "help") showKeys();
       else if (action === "lights") lights = !lightsOn();
       else if (action === "reset") unstick();
+      else if (action === "again") startAgain();
       // Not while racing: a panel takes one's hands off the wheel.
       else if (action === "race" && !myRace()) hud.set({ panel: { kind: "races" } });
       // Driving asks for the mouse as walking does, in whichever view the key has just left it.
@@ -737,7 +772,16 @@ export function bindDrive(host: HTMLElement): void {
   // The QA scripts read what is driven here (`scripts/qa/drive.mjs`).
   if (storage.getItem("tokenmaxxing.qa"))
     Object.assign(window, {
-      __drive: { live, hud: drive, body: () => body, takeCar, setCamera, touch, race: raceNow },
+      __drive: {
+        live,
+        hud: drive,
+        body: () => body,
+        takeCar,
+        setCamera,
+        touch,
+        race: raceNow,
+        practice: practiceNow,
+      },
     });
 }
 

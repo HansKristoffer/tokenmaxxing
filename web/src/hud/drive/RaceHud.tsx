@@ -6,12 +6,14 @@ import { onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import { courseIn, type Race, racerIn, raceTime } from "@tokenmaxxing/core/races.ts";
 import { useEffect, useRef } from "react";
 import { myCar } from "../../drive/live.ts";
+import { usePractice } from "../../drive/practice.ts";
 import { clockOf, raceNow, useRace } from "../../drive/race.ts";
 import { serverNow, world } from "../../game/world.ts";
 import { hud, useHud } from "../../store.ts";
 import { coins } from "../format.ts";
 import { useTicker } from "../ui.tsx";
 import { Face } from "./Face.tsx";
+import { PracticeHud } from "./PracticeHud.tsx";
 import { doneSays, ordinal, potOf, secondsTo, takenBy, verdictOf } from "./races.ts";
 
 /** The race I'm driving in, or just did. */
@@ -22,6 +24,15 @@ function useDriven(): Race | null {
 
 export function RaceHud() {
   const race = useDriven();
+  const practising = usePractice((s) => s.id);
+  // Somebody calling a race is worth knowing, practising or not.
+  if (practising !== null)
+    return (
+      <>
+        <PracticeHud />
+        <Call />
+      </>
+    );
   if (!race) return <Call />;
   return (
     <>

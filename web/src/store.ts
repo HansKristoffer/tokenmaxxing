@@ -10,6 +10,7 @@ import type { Keynote } from "@tokenmaxxing/core/keynote.ts";
 import type { Listing, MyMarket, Sale } from "@tokenmaxxing/core/market.ts";
 import type { Outage } from "@tokenmaxxing/core/picnic.ts";
 import type { Card, PokerState } from "@tokenmaxxing/core/poker.ts";
+import type { Practice } from "@tokenmaxxing/core/practice.ts";
 import type { QuestBoard } from "@tokenmaxxing/core/quests.ts";
 import type { Race } from "@tokenmaxxing/core/races.ts";
 import type { RouletteState } from "@tokenmaxxing/core/roulette.ts";
@@ -147,6 +148,8 @@ interface HudState {
   breakout: BreakoutNews | null;
   /** The street races being called, driven and just over. */
   races: Race[];
+  /** Who practises which course. */
+  practices: Practice[];
   /** Your own agents in the middle of a turn, on every computer of yours. */
   agentsRunning: number;
   companies: CompanyInfo[];
@@ -237,6 +240,7 @@ let state: HudState = {
   royale: null,
   breakout: null,
   races: [],
+  practices: [],
   agentsRunning: 0,
   companies: [],
   chat: [],

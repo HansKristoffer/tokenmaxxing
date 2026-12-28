@@ -1,15 +1,19 @@
-/** At the side, over the games: the races being called and driven, and the way in. */
+/** At the side, over the games: the races being called and driven, who practises what, and the way in. */
+import { runnerIn } from "@tokenmaxxing/core/practice.ts";
 import { courseIn, type Race, racerIn, takesBets } from "@tokenmaxxing/core/races.ts";
+import { toStart } from "../../drive/session.ts";
 import { serverNow, world } from "../../game/world.ts";
 import { conn, refreshWallet } from "../../net.ts";
 import { hud, useHud } from "../../store.ts";
 import { CornerCard } from "../CornerCard.tsx";
 import { coins } from "../format.ts";
 import { useRun, useTicker } from "../ui.tsx";
-import { ordinal, placeOf, stageOf, takenBy } from "./races.ts";
+import { ordinal, placeOf, stageOf, takenBy, whoSays } from "./races.ts";
 
 export function RaceBox() {
   const races = useHud((s) => s.races);
+  const practices = useHud((s) => s.practices);
+  const isOut = useHud((s) => s.room === "town");
   const { error, busy, run } = useRun();
   const now = serverNow();
   useTicker(500, races.length > 0);
@@ -21,11 +25,13 @@ export function RaceBox() {
       className={isCalling ? "games-box race-box calling" : "games-box race-box"}
       label="Street races"
       title="🏁 Races"
-      note={<small>{races.length === 0 ? "nobody yet" : isCalling ? "calling" : "on now"}</small>}
+      note={<small>{noteOf(races, isCalling, practices.length > 0)}</small>}
       page={{ name: "Courses and times", panel: { kind: "races" } }}
       live={isCalling}
     >
-      {races.length === 0 && <p className="muted small">Pick a course, name a stake, and see who comes.</p>}
+      {races.length + practices.length === 0 && (
+        <p className="muted small">Pick a course, name a stake, and see who comes.</p>
+      )}
       <ul>
         {races.map((race) => (
           <li key={race.id}>
@@ -55,6 +61,24 @@ export function RaceBox() {
             )}
           </li>
         ))}
+        {practices.map((p) => (
+          <li key={`practice ${p.id}`}>
+            <strong>{courseIn(p).name}</strong>
+            <small className="muted">
+              practice · {whoSays(p.runners.map((r) => (r.id === world.selfId ? "you" : r.name)))}
+            </small>
+            {isOut && !runnerIn(p, world.selfId) && (
+              <button
+                type="button"
+                className="wide"
+                disabled={busy}
+                onClick={run(() => toStart(() => conn.practiseWith(p.id)))}
+              >
+                Practise too
+              </button>
+            )}
+          </li>
+        ))}
       </ul>
       {mine?.phase === "open" && (
         <p className="small">
@@ -63,13 +87,19 @@ export function RaceBox() {
       )}
       {!mine && (
         <button type="button" className="row" onClick={() => hud.set({ panel: { kind: "races" } })}>
-          ＋ Call a race
+          ＋ Race or practise
         </button>
       )}
       {error && <p className="error small">{error}</p>}
     </CornerCard>
   );
 }
+
+const noteOf = (races: readonly Race[], isCalling: boolean, isPractised: boolean): string => {
+  if (isCalling) return "calling";
+  if (races.length > 0) return "on now";
+  return isPractised ? "practising" : "nobody yet";
+};
 
 /** What there is to say of a race in one line. */
 function lineOf(race: Race, now: number): string {

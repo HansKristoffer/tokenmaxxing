@@ -5,12 +5,14 @@
 // Screenshots into `.data/qa/race`. Needs a local server and Playwright (see lib.mjs).
 import { courseOf, gatesIn, lengthOf } from "../../core/src/races.ts";
 import {
+  autopilot,
   check,
   checkErrors,
   client,
   clientAt,
   end,
   launch,
+  letGo,
   openGame,
   outDir,
   ready,
@@ -23,16 +25,6 @@ const isOnBike = process.argv.includes("--bycykel");
 const wanted = process.argv.slice(2).find((w) => !w.startsWith("--")) ?? "drag";
 const out = outDir("race");
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
-
-/** `RaceDriver`, as a page can run it. */
-const built = await Bun.build({
-  entrypoints: [new URL("../../core/src/race-driver.ts", import.meta.url).pathname],
-  target: "browser",
-});
-const DRIVER = (await built.outputs[0].text()).replace(
-  /export\s*\{[^}]*\};?\s*$/,
-  "window.RaceDriver = RaceDriver;",
-);
 
 const admin = client.town.getOrCreate(["main"], { params: { admin: qaAdminToken() } });
 /** Players without a token used: nothing but the race pays them. */
@@ -190,23 +182,8 @@ if (wanted === "draw") {
   console.log(`${course.name}: ${Math.round(lengthOf(course))} tiles, ${gatesIn(course)} gates`);
 }
 // Driven: the host well, the rival only up the road.
-await Promise.all(
-  [a, b].map((page, i) =>
-    page.evaluate(
-      ([code, course, slow]) => {
-        new Function(code)();
-        const driver = new window.RaceDriver(course);
-        window.__racing = setInterval(() => {
-          const body = window.__drive.body();
-          if (!body) return;
-          const { gas, steer } = driver.steer(body);
-          Object.assign(window.__drive.touch, { gas: gas * slow, steer: steer || 1e-6 });
-        }, 15);
-      },
-      [DRIVER, course, i === 0 ? 1 : ["limits", "draw"].includes(wanted) ? 0.9 : 0.55],
-    ),
-  ),
-);
+await autopilot(a, course);
+await autopilot(b, course, ["limits", "draw"].includes(wanted) ? 0.9 : 0.55);
 await until(a, "racing", 15_000);
 await a.waitForTimeout(700);
 await shot(a, "7-off");
@@ -252,7 +229,7 @@ check(
 const [won, back] = [await coinsOf(host), await coinsOf(backer)];
 check("the pot is the winner's", won === 1_100, won);
 check("the bet nobody was against comes back whole", back === 1_000, back);
-for (const page of [a, b]) await page.evaluate(() => clearInterval(window.__racing));
+await Promise.all([a, b].map(letGo));
 await a.keyboard.press("t");
 await a.waitForTimeout(700);
 await shot(a, "11-over");

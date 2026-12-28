@@ -57,6 +57,12 @@ export function nextRaceId(races: Races, now: number): number {
 export const raceWith = (races: Races, id: number): LiveRace | undefined =>
   races.list.find((r) => isTakenBy(r, id));
 
+/** Whether they are on the grid of one, or driving in it: from there one doesn't go and practise. */
+export const isOnGrid = (races: Races, id: number): boolean => {
+  const race = raceWith(races, id);
+  return race !== undefined && race.goAt !== null;
+};
+
 /** The race on a course, as it is laid: one at a time, so nobody meets another race on their own line. */
 export const raceOn = (races: Races, course: Course): LiveRace | undefined =>
   races.list.find((r) => r.phase !== "over" && layOf(courseIn(r)) === layOf(course));

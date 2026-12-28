@@ -15,6 +15,7 @@ import { parsePhoneCode } from "@tokenmaxxing/core/pairing.ts";
 import type { PetAct } from "@tokenmaxxing/core/pets.ts";
 import type { Outage } from "@tokenmaxxing/core/picnic.ts";
 import type { Card, PokerState } from "@tokenmaxxing/core/poker.ts";
+import type { Practice } from "@tokenmaxxing/core/practice.ts";
 import type { PrestigeView } from "@tokenmaxxing/core/prestige-run.ts";
 import type { Race } from "@tokenmaxxing/core/races.ts";
 import type { RouletteState } from "@tokenmaxxing/core/roulette.ts";
@@ -38,6 +39,7 @@ import {
 import type { Raid, registry } from "@tokenmaxxing/server/registry";
 import { createClient } from "rivetkit/client";
 import { applyCars, applyHorn, loadCars } from "./drive/fleet.ts";
+import { hearPractices } from "./drive/practice.ts";
 import { hearRaces } from "./drive/race.ts";
 import { errorCode } from "./errors.ts";
 import { heardOfAgents } from "./fps/agents.ts";
@@ -198,6 +200,7 @@ export function connect(token: string): void {
   conn.on("races", (races: Race[]) => {
     if (hearRaces(races)) void refreshWallet();
   });
+  conn.on("practices", (practices: Practice[]) => hearPractices(practices));
   conn.on("thingUsed", (u: ThingUsed) => applyThing(u));
   conn.on("raiders", (r: Raiders) => setRaiders(r));
   conn.on("moves", (m: string) => applyMoves(readMoves(m)));

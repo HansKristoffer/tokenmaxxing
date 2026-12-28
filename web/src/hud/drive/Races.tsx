@@ -1,9 +1,11 @@
 /**
  * Street races: the courses on the map of the town, and beside it the slip: what one races for, who is in, and the bets on
- * them. Calling, entering and betting are all done here; the driving is `RaceHud.tsx`. T opens it from a car.
+ * them. Calling, entering, betting and going to practise are all done here; the driving is `RaceHud.tsx`. T opens it
+ * from a car.
  */
 import { carModel } from "@tokenmaxxing/core/cars.ts";
 import { MAX_SIDE_BET, SPLITS, type Split } from "@tokenmaxxing/core/games/payouts.ts";
+import { isPracticeOf, type Practice, runnerIn } from "@tokenmaxxing/core/practice.ts";
 import { DRAWN_LAPS, type Drawing } from "@tokenmaxxing/core/race-draw.ts";
 import {
   type Call,
@@ -28,32 +30,41 @@ import {
 } from "@tokenmaxxing/core/races.ts";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { live } from "../../drive/live.ts";
+import { toStart } from "../../drive/session.ts";
 import { serverNow, world } from "../../game/world.ts";
 import { conn, refreshWallet, town } from "../../net.ts";
-import { useHud } from "../../store.ts";
+import { hud, useHud } from "../../store.ts";
 import { coins } from "../format.ts";
 import { Balance, Modal, useLoad, useRun, useTicker } from "../ui.tsx";
 import { CourseMap, lineOf, sheetOf } from "./CourseMap.tsx";
 import { courseFrom, DrawCourse } from "./DrawCourse.tsx";
 import { keepDrawing, savedDrawing } from "./drawing.ts";
 import { Face } from "./Face.tsx";
-import { doneSays, factsOf, oddsOf, placeOf, potOf, stageOf, takenBy } from "./races.ts";
+import { doneSays, factsOf, oddsOf, placeOf, potOf, stageOf, takenBy, whoSays } from "./races.ts";
 
 const BETS = [10, 25, 50, 100, MAX_SIDE_BET] as const;
 const BOOK_ROWS = 5;
 
-/** What is looked at: a course by its id, a drawn one by the race on it (`race:<id>`), or the drawing board. */
+/**
+ * What is looked at: a course by its id, a drawn one by the race on it (`race:<id>`) or who practises it
+ * (`practice:<id>`), or the drawing board.
+ */
 type Picked = string;
 const BOARD = "draw";
 const keyOf = (race: Race): Picked => (race.course === DRAWN.id ? `race:${race.id}` : race.course);
+const keyOfPractice = (p: Practice): Picked => (p.course === DRAWN.id ? `practice:${p.id}` : p.course);
 
 export function Races({ race: first }: { race?: number }) {
   const races = useHud((s) => s.races);
   const wallet = useHud((s) => s.wallet);
+  const practices = useHud((s) => s.practices);
   const mine = races.find((r) => r.phase !== "over" && racerIn(r, world.selfId));
   const [picked, setPicked] = useState<Picked>(() => {
-    const at = races.find((r) => r.id === first) ?? mine ?? races[0];
-    return at ? keyOf(at) : "ring";
+    const at = races.find((r) => r.id === first) ?? mine;
+    const practised = practices.find((p) => runnerIn(p, world.selfId));
+    if (!at && practised) return keyOfPractice(practised);
+    const on = at ?? races[0];
+    return on ? keyOf(on) : "ring";
   });
   const [call, setCall] = useState<Omit<Call, "course">>({ stake: 0, split: "all", tune: "level" });
   const [drawing, setDrawing] = useState(savedDrawing);
@@ -69,6 +80,10 @@ export function Races({ race: first }: { race?: number }) {
   const shelf: Shelved[] = [
     ...[...COURSES, ...(limits ? [limits] : [])].map((course) => ({ key: course.id, course })),
     ...drawn.map((race) => ({ key: keyOf(race), course: courseIn(race) })),
+    // Raced on as well, it is there already.
+    ...practices
+      .filter((p) => p.course === DRAWN.id && !drawn.some((r) => layOf(courseIn(r)) === layOf(courseIn(p))))
+      .map((p) => ({ key: keyOfPractice(p), course: courseIn(p) })),
   ];
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the town grows with its companies
@@ -104,9 +119,13 @@ export function Races({ race: first }: { race?: number }) {
     });
   const again = (terms: Omit<Call, "course">, on: Drawing | null) =>
     act(() => conn.raceCall({ ...terms, ...(on && { drawing: on }), course: (course ?? DRAWN).id }));
-  /** What was drawn for a race, to race on it again or draw on from there. */
-  const drawingOf = (r: Race): Drawing | null =>
+  /** What was drawn for a race, or by somebody practising, to race on it again or draw on from there. */
+  const drawingOf = (r: Pick<Race, "route">): Drawing | null =>
     r.route?.points ? { points: r.route.points, laps: r.route.laps ?? null } : null;
+  const practised = practices.find((p) => p.course === DRAWN.id && keyOfPractice(p) === picked);
+  /** The points of what is looked at, if it was drawn. */
+  const points = isDrawing ? drawing : drawingOf(race ?? practised ?? { route: null });
+  const tune = race?.tune ?? call.tune;
   return (
     <Modal
       title="🏁 Street races"
@@ -162,14 +181,39 @@ export function Races({ race: first }: { race?: number }) {
               busy={busy}
               isTaken={mine !== undefined}
               isReady={course !== null}
-              onCall={again(call, isDrawing ? drawing : null)}
+              onCall={again(call, points)}
+            />
+          )}
+          {course && (!race || race.phase === "open") && (
+            <Practise
+              course={course}
+              tune={tune}
+              busy={busy}
+              onGo={run(async () => {
+                await toStart(() =>
+                  conn.practise({ course: course.id, tune, ...(points && { drawing: points }) }),
+                );
+                hud.set({ panel: null });
+              })}
+              onStop={run(() => conn.practiseStop())}
             />
           )}
           {error && <p className="error">{error}</p>}
-          {course && <Book times={times} lay={layOf(course)} tune={race?.tune ?? call.tune} />}
+          {course && <Book times={times} lay={layOf(course)} tune={tune} />}
         </div>
       </div>
-      <Shelf shelf={shelf} races={races} own={ownCourse} picked={picked} onPick={setPicked} />
+      <Shelf
+        shelf={shelf}
+        races={races}
+        own={ownCourse}
+        picked={picked}
+        onPick={(key) => {
+          setPicked(key);
+          // Beside them is in their tune.
+          const at = practices.find((p) => keyOfPractice(p) === key && p.course === DRAWN.id);
+          if (at) setCall({ ...call, tune: at.tune });
+        }}
+      />
     </Modal>
   );
 }
@@ -343,6 +387,46 @@ function CallSlip({
         {isTaken ? "You're in another race" : isReady ? "Call the race" : "Draw a course first"}
       </button>
     </>
+  );
+}
+
+/** To the start of it at once: alone, or with whoever is at it already. */
+function Practise({
+  course,
+  tune,
+  busy,
+  onGo,
+  onStop,
+}: {
+  course: Course;
+  tune: Tune;
+  busy: boolean;
+  onGo: () => void;
+  onStop: () => void;
+}) {
+  const here = useHud((s) => s.practices.find((p) => isPracticeOf(p, course, tune)));
+  const isOut = useHud((s) => s.room === "town");
+  const others = here?.runners.filter((r) => r.id !== world.selfId).map((r) => r.name) ?? [];
+  const isAt = here !== undefined && runnerIn(here, world.selfId) !== undefined;
+  const isWithOthers = others.length > 0;
+  return (
+    <div className="slip-do">
+      <button
+        type="button"
+        className="big"
+        disabled={busy || !(isAt || isOut)}
+        onClick={isAt ? onStop : onGo}
+      >
+        {isAt ? "Stop practising" : isWithOthers ? `Practise with ${whoSays(others)}` : "Practise"}
+      </button>
+      <p className="muted small">
+        {isAt
+          ? `You're at it now${isWithOthers ? `, with ${whoSays(others)}` : ""}. Anybody may join you.`
+          : isOut
+            ? "Straight to the start, on a clock of your own, as often as you like. No coins, and nobody waits."
+            : "Go out into the town first: it is a drive."}
+      </p>
+    </div>
   );
 }
 

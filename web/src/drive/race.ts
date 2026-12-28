@@ -6,6 +6,7 @@
 import type { CarBody } from "@tokenmaxxing/core/drive.ts";
 import {
   advance,
+  type Course,
   courseIn,
   type Gate,
   gatesIn,
@@ -24,6 +25,7 @@ import { useSyncExternalStore } from "react";
 import { serverNow, world } from "../game/world.ts";
 import { hud, toast } from "../store.ts";
 import { live } from "./live.ts";
+import { gatesBehind, LOST, myPractice } from "./practice.ts";
 import { carSounds } from "./sound.ts";
 
 type Point = Readonly<{ x: number; y: number }>;
@@ -137,8 +139,6 @@ let aheadSince: number | null = null;
 let nearest = Number.POSITIVE_INFINITY;
 /** The server has had this long to see me go through a gate; then it didn't. */
 const BELIEVED_MS = 2_000;
-/** This much further off the next gate than I have been, tiles, I'm going the wrong way. */
-const LOST = 9;
 
 /** I went from `from` to `to`. */
 export function drove(race: Race, from: Point, to: Point, now: number): void {
@@ -260,25 +260,36 @@ const BY_ROAD = 2.75;
 const BY_HOUSES = 1.7;
 const IN_STREET = 2.1;
 
-/** What stands on the road now: the lines of every race, and the gates of mine. */
+/** What I'm driven round by: my race's course, or the one I practise; and the gates of it behind me. */
+export function myCourse(): { course: Course; passed: number } | null {
+  const race = myRace();
+  if (race) return { course: courseIn(race), passed: passedIn(race) };
+  const practice = myPractice();
+  return practice && { course: courseIn(practice), passed: gatesBehind() };
+}
+
+/** What stands on the road now: the lines of every race, and those and the gates of what I drive round myself. */
 export function raceMarks(): RaceMark[] {
   const out: RaceMark[] = [];
   const add = (mark: RaceMark) => {
     // One race just over and the next already called share their line.
     if (!out.some((m) => m.key === mark.key)) out.push(mark);
   };
-  const mine = myRace();
-  for (const race of hud.get().races) {
-    if (race.result?.calledOff) continue;
-    const course = courseIn(race);
-    const { id, name, laps } = course;
+  const mine = myCourse();
+  const raced = hud
+    .get()
+    .races.filter((r) => !r.result?.calledOff)
+    .map(courseIn);
+  for (const course of new Set(mine ? [mine.course, ...raced] : raced)) {
+    const { name, laps } = course;
     const all = gatesOf(course);
     const [first, last] = [all[0]!, all.at(-1)!];
     const line = { name, isUnderGantry: false, half: course.grid === "file" ? IN_STREET : BY_ROAD };
-    add({ ...line, key: `${id}.start`, gate: first, is: laps === null ? "start" : "finish" });
-    if (laps === null) add({ ...line, key: `${id}.finish`, gate: last, is: "finish" });
-    if (race !== mine) continue;
-    const at = passedIn(race);
+    const keyed = (what: string, { x, y, a }: Gate) => `${what}.${x}.${y}.${a}`;
+    add({ ...line, key: keyed("start", first), gate: first, is: laps === null ? "start" : "finish" });
+    if (laps === null) add({ ...line, key: keyed("finish", last), gate: last, is: "finish" });
+    if (course !== mine?.course) continue;
+    const at = mine.passed;
     for (const [k, is] of [
       [0, "next"],
       [1, "then"],

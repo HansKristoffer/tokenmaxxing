@@ -6,6 +6,7 @@ import {
   lengthOf,
   type Race,
   type Racer,
+  type RaceTime,
   racerIn,
   raceTime,
   turnsOf,
@@ -63,6 +64,35 @@ export function placeOf(race: Race, id: number): number | null {
 /** What is said of a racer at the end of their line: their time, or that they are out. */
 export const doneSays = (r: Racer, isOver: boolean): string | null =>
   r.ms !== null ? raceTime(r.ms) : r.isOut ? "out" : isOver && isRunning(r) ? "not home" : null;
+
+/**
+ * How a go of mine went that took `ms`: against the best I had before it, and the best in the book, which is somebody's
+ * race and not to be beaten here.
+ */
+export function goSays(
+  ms: number,
+  before: number | null,
+  book: Pick<RaceTime, "ms" | "name"> | null,
+): string {
+  const off = (n: number) => `${(Math.abs(n) / 1000).toFixed(2)} s`;
+  const mine =
+    before === null
+      ? "Your first time round"
+      : ms < before
+        ? `${off(before - ms)} better than your best`
+        : `${off(ms - before)} off your best`;
+  if (!book) return mine;
+  const theirs =
+    ms < book.ms ? "faster than anybody has raced it" : `${off(ms - book.ms)} off ${book.name}'s race`;
+  return `${mine} · ${theirs}`;
+}
+
+/** "Ada", "Ada and Bo", "Ada and 2 more". */
+export function whoSays(names: readonly string[]): string {
+  const [first, second] = names;
+  if (names.length < 3) return second ? `${first} and ${second}` : (first ?? "");
+  return `${first} and ${names.length - 1} more`;
+}
 
 /** How my race went, for the middle of the screen: null until I'm home or it is over. */
 export function verdictOf(race: Race, me: number): { title: string; line: string } | null {

@@ -415,6 +415,11 @@ grid at the wheel, the lights go out, and the first through every gate and home 
   offers only what `RaceDriver` got round.
 - **Times are of a course as it was laid** (`layOf`, `course_times`): one that has grown or been moved since starts a new
   page in the book.
+- **Practising is no race** (`core/src/practice.ts`, `server/src/town-practice.ts`, `web/src/drive/practice.ts`): no call, no
+  coins, no lights and nothing in the book. Those at one course in one tune are in one practice, each on a clock of their
+  own that starts as they pull away. `practise` and `practiseAgain` put the car at the start and answer where that is and
+  which go it is (`SetOut`), so late news of the last go is known for what it is. One may practise while a race one has
+  entered is still open; the grid ends it.
 
 ## The shooter
 
