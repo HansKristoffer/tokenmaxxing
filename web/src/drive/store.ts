@@ -3,14 +3,19 @@
  * once a frame by `session.ts`. Where the car is and which way it points, for a map, is `myCar()` in `live.ts` (tiles,
  * radians, `cars.ts`).
  */
+import type { CarBuild } from "@tokenmaxxing/core/cars.ts";
 import { useSyncExternalStore } from "react";
 
 export interface DriveState {
   mode: "none" | "driver" | "passenger";
   /** The model's name. */
   car: string;
+  /** And what kind of thing it is: one gets in a car, and on a bycykel. */
+  build: CarBuild;
+  /** As its own speedometer has it. */
   kmh: number;
-  gear: "P" | "R" | "D";
+  /** Null for what has none to show. */
+  gear: "P" | "R" | "D" | null;
   /** The street, road or place the car is on. */
   street: string | null;
   /** Who sits where, the driver first ("You" for me); null for an empty seat. */
@@ -27,6 +32,7 @@ export interface DriveState {
 let state: DriveState = {
   mode: "none",
   car: "",
+  build: "sedan",
   kmh: 0,
   gear: "P",
   street: null,

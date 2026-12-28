@@ -1,3 +1,4 @@
+import { onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import { thingAt } from "@tokenmaxxing/core/district.ts";
 import { STALL_CHAR } from "@tokenmaxxing/core/julemarked.ts";
 import { SHOP_STALL_IDS, STALL_TABS } from "@tokenmaxxing/core/julemarked-shop.ts";
@@ -34,6 +35,7 @@ import {
   WALK_STEP_MS,
   type Way,
 } from "@tokenmaxxing/core/world.ts";
+import { myCar } from "../drive/live.ts";
 import { blocksCar, clearOfCars } from "../drive/session.ts";
 import { live } from "../fps/live.ts";
 import { conn, refreshWallet } from "../net.ts";
@@ -452,10 +454,12 @@ export function goToShopDoor(shop: ShopId): boolean {
   return true;
 }
 
-/** A panel's "go there" from a car: get out first. */
+/** A panel's "go there" from a car, or from a bycykel: get out first, or off. */
 function refusedInCar(): boolean {
   if (!isDriving()) return false;
-  hud.set({ panel: null, dialog: "Get out of the car first." });
+  const car = myCar();
+  const dialog = car && onTwoWheels(car.model) ? "Get off it first." : "Get out of the car first.";
+  hud.set({ panel: null, dialog });
   return true;
 }
 

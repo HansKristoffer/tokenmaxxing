@@ -79,6 +79,11 @@ test("a click finds the person, then the pin, then the house, then the street un
 
 test("everywhere has a name, and the town's own cars stand somewhere that has one", () => {
   for (const b of BAYS) expect(whereabouts(b.x, b.y)).not.toBe("the grass");
+  // Each car park says what one may borrow there; the last Bybil is at the garage.
+  for (const { name, box } of CAR_PARKS) {
+    const { line } = targetAt(box[0] + 0.5, box[1] + 0.5, { people: [], houses: [] });
+    expect(line, name).toStartWith(name.startsWith("Garage") ? "The last Bybil" : "Bycykler");
+  }
   expect(whereabouts(9.5, 11)).toBe("the square");
   expect(whereabouts(60, -8)).toBe("Lille By");
   expect(whereabouts(-30, -40)).toBe("the grass");

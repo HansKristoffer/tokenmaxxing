@@ -1,4 +1,5 @@
 /** The way somebody asked for on the big map, kept while they drive it: told anew when they turn off it, gone when they are there. */
+import { onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import { useSyncExternalStore } from "react";
 import { townGround } from "../../drive/ground.ts";
 import { myCar } from "../../drive/live.ts";
@@ -17,22 +18,30 @@ export interface Guide {
 }
 
 let guide: (Guide & { way: Way }) | null = null;
-let roads: { of: ReturnType<typeof townGround>; roads: Roads } | null = null;
+/** The roads, and the ways for two wheels, each worked out the first time somebody asks. */
+let nets: { of: ReturnType<typeof townGround>; road?: Roads; slim?: Roads } | null = null;
 const listeners = new Set<() => void>();
 const change = (next: typeof guide): void => {
   guide = next;
   for (const l of listeners) l();
 };
 
-function roadsNow(): Roads {
+function roadsNow(isBike: boolean): Roads {
   const ground = townGround();
-  if (roads?.of !== ground) roads = { of: ground, roads: new Roads(world.map, { ...ground, others: [] }) };
-  return roads.roads;
+  if (nets?.of !== ground) nets = { of: ground };
+  const net = isBike ? "slim" : "road";
+  nets[net] ??= new Roads(world.map, { ...ground, others: [] }, isBike);
+  return nets[net];
 }
 
-/** The way by road between two points of the town, as it stands now. */
+/** The way between two points of the town as it stands now, for what I'm in: by road, and on two wheels by the lanes too. */
 export const wayBetween = (from: Point, to: Point): Way | null =>
-  world.room === "town" ? roadsNow().way(from, to) : null;
+  world.room === "town" ? roadsNow(isOnBike()).way(from, to) : null;
+
+function isOnBike(): boolean {
+  const car = myCar();
+  return car !== null && onTwoWheels(car.model);
+}
 
 /** Shows the way to `to` from the car I'm in; false when no road goes there. */
 export function showWay(to: Place): boolean {

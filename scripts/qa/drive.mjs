@@ -1,9 +1,20 @@
-// bun scripts/qa/drive.mjs [dir]: two players. One gets into a town car by the East Gate, the other watches it pull
+// bun scripts/qa/drive.mjs [dir]: two players. One has a car brought to the East Gate, the other watches it pull
 // away, walks up and rides along; they drive the ring road, turn, handbrake, honk, look from above and get out.
 // Then their own cars, a company's, and the night. `road` or `owned` after `dir` runs only that half.
 // Screenshots into `dir` (`.data/qa/drive`). Medium tier. Needs a local server and Playwright (see lib.mjs).
 import { mkdirSync } from "node:fs";
-import { launch, ORIGIN, openGame, ready, reopen, signUp, toTown, walkTile } from "./lib.mjs";
+import {
+  atTheWheel,
+  driving,
+  launch,
+  ORIGIN,
+  openGame,
+  ready,
+  reopen,
+  signUp,
+  toTown,
+  walkTile,
+} from "./lib.mjs";
 import { qaAdminToken } from "./server.mjs";
 
 const { createClient } = await import(
@@ -31,12 +42,7 @@ const driver = await openGame(browser, a, "medium", view);
 const rider = await openGame(browser, b, "medium", view);
 const shot = (page, name) => page.screenshot({ path: `${out}/${name}.png` });
 const prompts = (page) => page.evaluate(() => window.__tm.hud.get().prompts.map((p) => `${p.key} ${p.text}`));
-const drive = (page) =>
-  page.evaluate(() => {
-    const d = window.__drive;
-    const c = d.live.mine === null ? null : d.live.cars.get(d.live.mine);
-    return { hud: d.hud.get(), car: c && { x: c.x, y: c.y, a: c.a, speed: c.speed } };
-  });
+const drive = driving;
 const carById = (page, id) =>
   page.evaluate((id) => {
     const c = window.__drive.live.cars.get(id);
@@ -256,11 +262,20 @@ async function owned() {
   await shot(again, "26-night-van-bonnet");
 }
 
-/** One of the town's cars, round the ring road, with somebody beside the driver. */
+/** A plain car round the ring road, with somebody beside the driver. */
 async function road() {
-  // Both walk over: the driver to the car's door, the rider to watch from behind.
-  await walkTile(driver, 40, 11, 60_000);
+  const client = createClient({ endpoint: `${ORIGIN}/api/rivet` }).town;
+  const admin = client.getOrCreate(["main"], { params: { admin: qaAdminToken() } });
+  await admin.adminSetCoins(a.userId, 1_000);
+  await walkTile(driver, ...GARAGE, 60_000);
+  await client.getOrCreate(["main"], { params: { token: a.token } }).buy("car.corollama");
+  // Both walk over: the driver has the car brought and gets out of it, the rider watches from behind.
+  await walkTile(driver, 41, 11, 60_000);
   await walkTile(rider, 40, 13, 60_000);
+  await driver.evaluate(() => window.__drive.takeCar("corollama", 8));
+  await until(driver, "driver");
+  await driver.keyboard.press("f");
+  await until(driver, "none");
   await driver.waitForTimeout(1500);
   const offer = await prompts(driver);
   check(
@@ -275,57 +290,7 @@ async function road() {
   await driver.waitForTimeout(1500);
   await shot(driver, "2-in");
 
-  /** Holds exactly these keys. */
-  const down = new Set();
-  const hold = async (...keys) => {
-    for (const k of [...down])
-      if (!keys.includes(k)) {
-        await driver.keyboard.up(k);
-        down.delete(k);
-      }
-    for (const k of keys)
-      if (!down.has(k)) {
-        await driver.keyboard.down(k);
-        down.add(k);
-      }
-  };
-  /** Steers at each point in turn, at no more than `most` tiles a second. */
-  const goTo = async (points, most, ms = 30_000, near = 2.5) => {
-    const end = Date.now() + ms;
-    let still = 0;
-    for (const [x, y] of points) {
-      for (;;) {
-        const { car } = await drive(driver);
-        if (!car || Date.now() > end) return false;
-        if (Math.hypot(x - car.x, y - car.y) < near) break;
-        const off = Math.atan2(y - car.y, x - car.x) - car.a;
-        const turn = Math.atan2(Math.sin(off), Math.cos(off));
-        const keys = [];
-        if (car.speed < most && (Math.abs(turn) < 0.9 || car.speed < 5)) keys.push("w");
-        else if (car.speed > most + 2) keys.push("s");
-        if (turn > 0.1) keys.push("d");
-        else if (turn < -0.1) keys.push("a");
-        await hold(...keys);
-        still = Math.abs(car.speed) < 0.2 ? still + 1 : 0;
-        if (still > 25) {
-          await hold();
-          await driver.keyboard.press("r");
-          still = 0;
-        }
-        await driver.waitForTimeout(40);
-      }
-    }
-    return true;
-  };
-  const stop = async () => {
-    for (let i = 0; i < 80; i++) {
-      const { car } = await drive(driver);
-      if (!car || Math.abs(car.speed) < 0.6) break;
-      await hold(car.speed > 0 ? "s" : "w");
-      await driver.waitForTimeout(30);
-    }
-    await hold();
-  };
+  const { hold, goTo, stop } = atTheWheel(driver);
 
   // Pull out, and the other sees it go.
   const before = await carById(rider, id);
@@ -342,7 +307,7 @@ async function road() {
   );
   await shot(rider, "3-seen-by-the-other");
 
-  // From the road side: the other car of the lay-by is within reach on the near one.
+  // From the road side: the bycykler of the lay-by are within reach on the near one.
   await walkTile(rider, Math.floor(mine.x) + 2, Math.floor(mine.y), 20_000);
   await rider.waitForTimeout(800);
   const ride = await prompts(rider);

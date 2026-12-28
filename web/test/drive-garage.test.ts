@@ -1,13 +1,22 @@
 import { expect, test } from "bun:test";
-import { CAR_MODELS, type Car, COMPANY_CARS, carItem, carModel } from "@tokenmaxxing/core/cars.ts";
+import {
+  CAR_MODELS,
+  type Car,
+  COMPANY_CARS,
+  carItem,
+  carModel,
+  onTwoWheels,
+} from "@tokenmaxxing/core/cars.ts";
 import {
   baysOf,
   dealFor,
+  dearestOf,
   FLEET,
   namesOf,
   ownedCars,
   RANGE,
   type Standing,
+  seatsSay,
   secondsToHundred,
   shortOf,
   specsOf,
@@ -25,21 +34,37 @@ const me: Standing = {
 };
 
 test("every car has a badge and a name that make its whole name", () => {
-  for (const m of CAR_MODELS) {
+  for (const m of [...RANGE, ...FLEET]) {
     const [badge, name] = namesOf(m);
     expect(badge.length && name.length, m.name).toBeTruthy();
     expect([`${badge} ${name}`, `${badge}-${name}`]).toContain(m.name);
   }
   expect(namesOf(carModel("defuser")!)).toEqual(["Llama Rover", "Defuser"]);
   expect(namesOf(carModel("mergecedes")!)).toEqual(["Mergecedes", "Benchmark"]);
+  expect(namesOf(carModel("maxxi")!)).toEqual(["Batch", "Maxxi"]);
 });
 
-test("the range goes from the cheapest to the dearest, and a company's cars are apart", () => {
-  expect(RANGE.map((m) => m.price)).toEqual(RANGE.map((m) => m.price).toSorted((a, b) => a - b));
-  expect(RANGE.length + FLEET.length).toBe(CAR_MODELS.length);
+test("the cars go from the cheapest to the dearest, and the motorcycles after them; a company's are apart", () => {
+  const two = RANGE.findIndex(onTwoWheels);
+  for (const shelf of [RANGE.slice(0, two), RANGE.slice(two)]) {
+    expect(shelf.length).toBeGreaterThan(1);
+    expect(shelf.map((m) => m.price)).toEqual(shelf.map((m) => m.price).toSorted((a, b) => a - b));
+  }
+  expect(RANGE.slice(two).every(onTwoWheels)).toBe(true);
+  // The showroom opens on a car.
+  expect(onTwoWheels(RANGE[0]!)).toBe(false);
+  // Everything there is can be had, but for what is only ever the town's.
+  expect(RANGE.length + FLEET.length).toBe(CAR_MODELS.filter((m) => !m.town).length);
+  expect(RANGE.some((m) => m.town)).toBe(false);
   expect(
     ownedCars(["hat.1", carItem("mustang"), carItem("gpti"), carItem("priors")]).map((m) => m.id),
   ).toEqual(["gpti", "mustang"]);
+});
+
+test("a motorcycle is not a car with fewer doors", () => {
+  expect(seatsSay(carModel("maxxi")!)).toBe("one behind you");
+  expect(seatsSay(carModel("prompsche")!)).toBe("you and one more");
+  expect(seatsSay(carModel("vollmo")!)).toBe("you and 4 more");
 });
 
 test("the sticker says what the car does: every bar from nothing, none past the end", () => {
@@ -57,9 +82,12 @@ test("the sticker says what the car does: every bar from nothing, none past the 
 });
 
 test("a hundred is timed on the same handling that drives it", () => {
-  for (const m of CAR_MODELS) expect(secondsToHundred(m), m.name).toBeLessThan(4);
+  for (const m of [...RANGE, ...FLEET]) expect(secondsToHundred(m), m.name).toBeLessThan(4);
   expect(secondsToHundred(carModel("veyrun")!)).toBeLessThan(secondsToHundred(mustang));
   expect(secondsToHundred(mustang)).toBeLessThan(secondsToHundred(carModel("corollama")!));
+  // Nothing in town pulls away harder, as it says on it.
+  for (const m of RANGE)
+    if (m.id !== "r1") expect(secondsToHundred(carModel("r1")!), m.name).toBeLessThan(secondsToHundred(m));
 });
 
 test("a car is held up against the one that is out, else the dearest of yours, else the town's", () => {
@@ -67,6 +95,11 @@ test("a car is held up against the one that is out, else the dearest of yours, e
   expect(versusOf(mine, "corollama")).toMatchObject({ model: { id: "corollama" }, isMine: true });
   expect(versusOf(mine, null)).toMatchObject({ model: { id: "vollmo" }, isMine: true });
   expect(versusOf([], null)).toMatchObject({ model: { id: "corollama" }, isMine: false });
+  // The dearest, not the last on the shelf.
+  const both = ownedCars([carItem("maxxi"), carItem("mustang")]);
+  expect(both.map((m) => m.id)).toEqual(["mustang", "maxxi"]);
+  expect(dearestOf(both)?.id).toBe("mustang");
+  expect(versusOf(both, null)).toMatchObject({ model: { id: "mustang" }, isMine: true });
 });
 
 test("how far off a price is", () => {

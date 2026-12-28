@@ -1,4 +1,4 @@
-import { BAYS } from "@tokenmaxxing/core/cars.ts";
+import { BAYS, TOWN_CAR, type TownBay } from "@tokenmaxxing/core/cars.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import {
   type Box,
@@ -118,8 +118,14 @@ const DASH_EVERY = 2.4;
 /** Half a bay's width and its lines' length, in tiles. */
 const BAY_HALF = 0.9;
 const BAY_LONG = 2.4;
+/** And of a place in a rack of bycykler: the next one's line is this one's. */
+const RACK_HALF = 0.4;
+const RACK_LONG = 1.1;
+/** A rack's rail, ahead of the bycykel's middle, and how far its bars come back along it. */
+const RAIL = 0.62;
+const BAR = 0.5;
 
-/** Everything laid over the streets of the town: slabs, lane lines, crossings, give-way teeth and bays. */
+/** Everything laid over the streets of the town: slabs, lane lines, crossings, give-way teeth, bays and racks. */
 export function paintStreets(p: Pen, map: GameMap): void {
   const at: At = (x, y) => [Math.round((x - map.x0) * TILE), Math.round((y - map.y0) * TILE)];
   const mark: Mark = (x, y, w, h) => {
@@ -137,20 +143,40 @@ export function paintStreets(p: Pen, map: GameMap): void {
     if (x1 - x0 < y1 - y0) for (let j = 3; j < h - 2; j += STRIPE * 2) mark(left + 1, top + j, w - 2, STRIPE);
     else for (let i = 3; i < w - 2; i += STRIPE * 2) mark(left + i, top + 1, STRIPE, h - 2);
   }
-  for (const { x, y, a } of BAYS) {
+  for (const bay of BAYS) {
+    const { x, y, a } = bay;
+    const onAsphalt = isRoad(map, Math.floor(x), Math.floor(y));
+    if (bay.what !== TOWN_CAR && !onAsphalt) {
+      rack(p, at, bay);
+      continue;
+    }
     const lying = Math.abs(Math.cos(a)) > 0.5;
+    const [half, deep] = bay.what === TOWN_CAR ? [BAY_HALF, BAY_LONG] : [RACK_HALF, RACK_LONG];
     for (const s of [-1, 1]) {
-      const [px, py] = lying
-        ? at(x - BAY_LONG / 2, y + s * BAY_HALF)
-        : at(x + s * BAY_HALF, y - BAY_LONG / 2);
-      const long = Math.round(BAY_LONG * TILE);
+      const [px, py] = lying ? at(x - deep / 2, y + s * half) : at(x + s * half, y - deep / 2);
+      const long = Math.round(deep * TILE);
       // The line on the kerb's side of a lay-by would lie on the pavement.
-      const [mx, my] = lying ? [x, y + s * BAY_HALF] : [x + s * BAY_HALF, y];
+      const [mx, my] = lying ? [x, y + s * half] : [x + s * half, y];
       if (!isRoad(map, Math.floor(mx), Math.floor(my))) continue;
       if (lying) mark(px, py, long, 1);
       else mark(px, py, 1, long);
     }
   }
+}
+
+/** Where nobody paints lines, a rail of steel across the front wheels, and a bar from it either side of the bycykel. */
+function rack(p: Pen, at: At, { x, y, a }: TownBay): void {
+  const [dx, dy] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))];
+  const steel = (x0: number, y0: number, x1: number, y1: number) => {
+    const [ax, ay] = at(Math.min(x0, x1), Math.min(y0, y1));
+    const [bx, by] = at(Math.max(x0, x1), Math.max(y0, y1));
+    p.rect(ax + 1, ay + 1, bx - ax + 1, by - ay + 1, C.shadow);
+    p.rect(ax, ay, bx - ax + 1, by - ay + 1, C.metal);
+  };
+  const [fx, fy] = [x + dx * RAIL, y + dy * RAIL];
+  steel(fx - dy * RACK_HALF, fy - dx * RACK_HALF, fx + dy * RACK_HALF, fy + dx * RACK_HALF);
+  for (const s of [-RACK_HALF, RACK_HALF])
+    steel(fx + dy * s, fy + dx * s, fx + dy * s - dx * BAR, fy + dx * s - dy * BAR);
 }
 
 const near = ([x0, y0, x1, y1]: Box, x: number, y: number, room: number) =>

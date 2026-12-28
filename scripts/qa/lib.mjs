@@ -206,6 +206,73 @@ export async function walkTile(page, x, y, ms = 20_000) {
   return arrived;
 }
 
+/** What `page` drives or rides, as it shows it, and its dashboard: `{ hud, car }`. */
+export const driving = (page) =>
+  page.evaluate(() => {
+    const d = window.__drive;
+    const c = d.live.mine === null ? null : d.live.cars.get(d.live.mine);
+    return { hud: d.hud.get(), car: c && { x: c.x, y: c.y, a: c.a, speed: c.speed, lean: c.lean } };
+  });
+
+/** Somebody at the wheel of whatever `page` is driving, by its keys. */
+export function atTheWheel(page) {
+  const down = new Set();
+  /** Holds exactly these keys. */
+  const hold = async (...keys) => {
+    for (const k of [...down])
+      if (!keys.includes(k)) {
+        await page.keyboard.up(k);
+        down.delete(k);
+      }
+    for (const k of keys)
+      if (!down.has(k)) {
+        await page.keyboard.down(k);
+        down.add(k);
+      }
+  };
+  /** Steers at each point in turn, at no more than `most` tiles a second; false when it didn't get there. */
+  const goTo = async (points, most, ms = 30_000, near = 2.5) => {
+    const until = Date.now() + ms;
+    let still = 0;
+    for (const [x, y] of points) {
+      for (;;) {
+        const { car } = await driving(page);
+        if (!car || Date.now() > until) {
+          await hold();
+          return false;
+        }
+        if (Math.hypot(x - car.x, y - car.y) < near) break;
+        const off = Math.atan2(y - car.y, x - car.x) - car.a;
+        const turn = Math.atan2(Math.sin(off), Math.cos(off));
+        const keys = [];
+        if (car.speed < most && (Math.abs(turn) < 0.9 || car.speed < 5)) keys.push("w");
+        else if (car.speed > most + 2) keys.push("s");
+        if (turn > 0.1) keys.push("d");
+        else if (turn < -0.1) keys.push("a");
+        await hold(...keys);
+        still = Math.abs(car.speed) < 0.2 ? still + 1 : 0;
+        if (still > 25) {
+          await hold();
+          await page.keyboard.press("r");
+          still = 0;
+        }
+        await page.waitForTimeout(40);
+      }
+    }
+    return true;
+  };
+  const stop = async () => {
+    for (let i = 0; i < 80; i++) {
+      const { car } = await driving(page);
+      if (!car || Math.abs(car.speed) < 0.6) break;
+      await hold(car.speed > 0 ? "s" : "w");
+      await page.waitForTimeout(30);
+    }
+    await hold();
+  };
+  return { hold, goTo, stop };
+}
+
 /** Every portal tile of the current room: [{ ch, x, y }]. */
 export const portals = (page) =>
   page.evaluate(() => {

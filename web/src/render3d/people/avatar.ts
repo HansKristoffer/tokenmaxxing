@@ -10,6 +10,7 @@ import { Freezer, TINY_PX, view } from "../perf/freeze.ts";
 import { dancePose, newDancePose } from "./dances.ts";
 import { type Expression, type Face, faceTexture } from "./faces.ts";
 import { type Gait, gaitSettled, newGait, stepGait, walkPose } from "./motion.ts";
+import { type Ride, rideOn } from "./ride.ts";
 import { newStance, type Stance, standArmed } from "./stance.ts";
 import { type Look, type Rig, voxel } from "./voxel.ts";
 
@@ -22,7 +23,7 @@ export function personLook(
   return { age: "adult", top: "tee", beard: 0, glasses: false, ...base };
 }
 
-export type Pose = "stand" | "walk" | "sit" | "type" | "sleep" | "wave" | "dance" | "dj" | "armed";
+export type Pose = "stand" | "walk" | "sit" | "type" | "sleep" | "wave" | "dance" | "dj" | "armed" | "ride";
 
 export class Avatar {
   readonly root = liveModel();
@@ -47,6 +48,8 @@ export class Avatar {
   crouch = 0;
   /** In the shooter (the "armed" pose): how they stand, and what the gun hangs on. Null for everybody else. */
   armed: { stance: Stance; mount: THREE.Group } | null = null;
+  /** On two wheels (the "ride" pose): where their hands and feet are. Null for everybody else. */
+  ride: Ride | null = null;
   private readonly moves = newDancePose();
   /** Where they are in their stride: driven by the ground covered (`update`'s `moved`), not by the clock. */
   readonly gait: Gait = newGait(Math.random());
@@ -84,8 +87,14 @@ export class Avatar {
   private frozenKey(): string | null {
     // Whoever may shoot at you is worth the draw calls, however far off.
     if (this.pose === "armed") return null;
+    // Round with the pedals, or into a turn, is no pose to hold still; along a straight and at a stop are.
+    if (this.pose === "ride") {
+      const still = this.ride?.still ?? null;
+      if (this.isTiny()) return `tiny.${still}`;
+      return this.freezable ? still : null;
+    }
     const low = this.crouch === 1 ? "low" : "";
-    if (this.height * view.pxPerUnit < TINY_PX || this.root.userData.lod) return `tiny${low}`;
+    if (this.isTiny()) return `tiny${low}`;
     // Half way down is not a pose to hold still.
     if (!this.freezable || !gaitSettled(this.gait) || (this.crouch !== 0 && !low)) return null;
 
@@ -93,6 +102,18 @@ export class Avatar {
     const restingPose =
       this.pose === "stand" || this.pose === "sit" || this.pose === "sleep" || this.pose === "type";
     return restingPose ? `${this.pose}${low}` : null;
+  }
+
+  private isTiny(): boolean {
+    return this.height * view.pxPerUnit < TINY_PX || !!this.root.userData.lod;
+  }
+
+  /** Puts them on a bycykel or a motorcycle. Before the first frame: what moves is found then. */
+  mount(ride: Ride): void {
+    this.ride = ride;
+    this.pose = "ride";
+    // It leans over the bars, and turns with them: batched on its own.
+    this.arms[0].parent!.userData.rigid = true;
   }
 
   /** Makes room for a gun in their hands. Before the first frame: what moves is found then. */
@@ -258,6 +279,13 @@ export class Avatar {
         );
         break;
       }
+      case "ride":
+        if (this.ride)
+          rideOn(
+            { body: b, head: this.head, arms: this.arms, legs: this.legs, knees: this.knees },
+            this.ride,
+          );
+        break;
       case "dj":
         armL.rotation.x = -1.3 + Math.sin(t * 7) * 0.1;
         armR.rotation.x = -0.9;

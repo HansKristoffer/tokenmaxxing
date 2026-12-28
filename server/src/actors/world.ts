@@ -7,6 +7,8 @@ import {
   type CarAnswer,
   carModel,
   FORECOURT,
+  iconOf,
+  onTwoWheels,
   PAINTS,
   REACH,
   STEP_OUT_SPEED,
@@ -141,6 +143,7 @@ import {
   LIMITS,
   LOANER,
   layOf,
+  mayRace,
   type Race,
   type Route,
   slotOf,
@@ -2236,8 +2239,9 @@ export const world = actor({
       const now = Date.now();
       touch(c, p, now);
       if (p.room !== "town" || (p.state !== "idle" && p.state !== "sit")) return { notice: "Not now." };
-      if (reachOf(car, p.x + 0.5, p.y + 0.5) > REACH) return { notice: "🚗 Walk up to it first." };
-      if (speedNow(car, now) >= STEP_OUT_SPEED) return { notice: "🚗 Wait for it to stop." };
+      const icon = iconOf(carModel(car.model)!);
+      if (reachOf(car, p.x + 0.5, p.y + 0.5) > REACH) return { notice: `${icon} Walk up to it first.` };
+      if (speedNow(car, now) >= STEP_OUT_SPEED) return { notice: `${icon} Wait for it to stop.` };
       const owner =
         car.kind === "company" ? v.state.companies[car.owner]?.name : v.state.players[car.owner]?.name;
       const got = board(v.fleet, car, p, owner ?? "someone else", now);
@@ -2259,7 +2263,7 @@ export const world = actor({
       if (!v.takes.take(String(userId), Date.now()))
         throw new UserError("Slow down a little.", { code: "rate_limited" });
       const owned = await main(c.client()).town.carsOf(userId);
-      if (!owned.includes(m.id)) return { notice: `🚗 You don't own a ${m.name}.` };
+      if (!owned.includes(m.id)) return { notice: `${iconOf(m)} You don't own a ${m.name}.` };
       // Asked now: they may have walked off, or got into something, while `town` answered.
       const p = v.state.players[userId];
       if (p?.room !== "town" || (p.state !== "idle" && p.state !== "sit"))
@@ -2399,7 +2403,8 @@ export const world = actor({
       if (!p || !at) return null;
       const now = Date.now();
       touch(c, p, now);
-      if (speedNow(at.car, now) >= STEP_OUT_SPEED) return { notice: "🚗 Stop first." };
+      if (speedNow(at.car, now) >= STEP_OUT_SPEED)
+        return { notice: `${iconOf(carModel(at.car.model)!)} Stop first.` };
       getOut(v, p);
       return correction(p);
     },
@@ -3524,7 +3529,9 @@ function emptyCar(c: Sender & { vars: Vars }, car: TownCar): void {
     const p = c.vars.state.players[id];
     if (p) getOut(c.vars, p);
     sendToUser(c, id, "notice", {
-      text: "🚗 You sat in it so long that Bybil wants it back.",
+      text: onTwoWheels(carModel(car.model)!)
+        ? "🚲 You sat on it so long that somebody else would like a go."
+        : "🚗 You sat in it so long that Bybil wants it back. It is their last one.",
     } satisfies Notice);
   }
 }
@@ -3618,10 +3625,10 @@ function raceIn(v: Pick<Vars, "races">, userId: number, car: TownCar): LiveRace 
 }
 
 /** How fast a car goes in a race: not at all until the lights go out. */
-const paceIn = (race: Race, car: TownCar, now: number): Pace => ({
-  top: now < race.goAt! ? 0 : tuned(carModel(car.model)!, race.tune, courseIn(race)).top,
-  slack: RACE_SLACK,
-});
+function paceIn(race: Race, car: TownCar, now: number): Pace {
+  const { top, width } = tuned(carModel(car.model)!, race.tune, courseIn(race));
+  return { top: now < race.goAt! ? 0 : top, slack: RACE_SLACK, width };
+}
 
 /** `p` into `race`, once their stake is in the pot. */
 async function putStake(c: Ctx, race: LiveRace, p: WorldPlayer): Promise<void> {
@@ -3733,7 +3740,7 @@ function lineUp(c: Ctx, race: LiveRace, now: number): void {
   }
 }
 
-/** What `p` races in, them at its wheel: the car they drive, else their own that is out, else a loaner. */
+/** What `p` races in, them at its wheel: what they drive if it may race, else their own that is out, else a loaner. */
 function carToRace(
   c: Ctx,
   p: WorldPlayer,
@@ -3743,7 +3750,7 @@ function carToRace(
 ) {
   const { fleet } = c.vars;
   const seat = carOf(fleet, p.id);
-  if (seat?.seat === 0) return seat.car;
+  if (seat?.seat === 0 && mayRace(carModel(seat.car.model)!)) return seat.car;
   if (seat) getOut(c.vars, p);
   // Only its owner drives it, so its wheel is free.
   let car = ownCar(fleet, p.id);

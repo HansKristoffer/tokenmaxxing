@@ -26,9 +26,13 @@ import {
   raceNow,
 } from "../src/drive/race.ts";
 import { world } from "../src/game/world.ts";
-import { bones, withStroke } from "../src/hud/drive/drawing.ts";
 import { factsOf, ordinal, stageOf, takenBy, verdictOf } from "../src/hud/drive/races.ts";
+import { installHeadlessGlobals } from "../src/render3d/perf/stubs.ts";
 import { hud } from "../src/store.ts";
+
+// What one draws on is the town as it is today, which asks the page what day that is.
+installHeadlessGlobals();
+const { bones, withStroke } = await import("../src/hud/drive/drawing.ts");
 
 const ME = 1;
 const drag = courseOf("drag")!;

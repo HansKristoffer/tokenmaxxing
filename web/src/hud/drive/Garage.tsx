@@ -1,6 +1,6 @@
 /**
- * The garage: a car on a turntable, what it is good for on its window sticker, and the whole range along the foot. E
- * at its door opens it on the showroom, T in town on your own cars. What there is to do about a car is worked out in
+ * The garage: a car or a motorcycle on a turntable, what it is good for on its window sticker, and the whole range along
+ * the foot. E at its door opens it on the showroom, T in town on your own. What there is to do about a car is worked out in
  * `garage.ts`; the company's side is `CompanyCars.tsx`.
  */
 import {
@@ -9,8 +9,10 @@ import {
   carItem,
   carModel,
   GARAGE_AT,
+  onTwoWheels,
   PAINTS,
   TAKE_REACH,
+  TOWN_CAR,
 } from "@tokenmaxxing/core/cars.ts";
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { fleet } from "../../drive/fleet.ts";
@@ -28,6 +30,7 @@ import { CompanyCars } from "./CompanyCars.tsx";
 import {
   type Deal,
   dealFor,
+  dearestOf,
   namesOf,
   ownedCars,
   RANGE,
@@ -97,7 +100,7 @@ export function Garage({ tab: first = "mine" }: { tab?: GarageTab }) {
     <Pills
       value={tab}
       options={[
-        ["mine", mine.length > 0 ? `My cars · ${mine.length}` : "My cars"],
+        ["mine", mine.length > 0 ? `Mine · ${mine.length}` : "Mine"],
         ["showroom", "Showroom"],
         ["company", "🏢 Company"],
       ]}
@@ -128,7 +131,7 @@ export function Garage({ tab: first = "mine" }: { tab?: GarageTab }) {
       <Balance balance={wallet.balance} />
     );
   const cars = tab === "mine" ? mine : RANGE;
-  const model = cars.find((m) => m.id === picks[tab]) ?? (tab === "mine" ? mine.at(-1) : RANGE[0]);
+  const model = cars.find((m) => m.id === picks[tab]) ?? (tab === "mine" ? dearestOf(mine) : RANGE[0]);
   const pick = (id: string) => {
     setPicks({ ...picks, [tab]: id });
     setBought(null);
@@ -200,13 +203,13 @@ export function Garage({ tab: first = "mine" }: { tab?: GarageTab }) {
             )}
             {!isNew && <PaintRow value={paintOf(model.id, paints)} onChange={(p) => paint(model.id, p)} />}
             {isNew && bought.isShown && (
-              <Yours road={standing.road} onTake={take} onLeave={() => setBought(null)} />
+              <Yours model={model} road={standing.road} onTake={take} onLeave={() => setBought(null)} />
             )}
           </div>
           {!isNew && (
             <aside className="garage-side">
               <Sticker model={model} mine={mine} standing={standing} />
-              <Do deal={dealFor(model, standing)} isBusy={busy} onBuy={buy} onTake={take} />
+              <Do model={model} deal={dealFor(model, standing)} isBusy={busy} onBuy={buy} onTake={take} />
               {error && <p className="error">{error}</p>}
             </aside>
           )}
@@ -310,7 +313,7 @@ function Sticker({
       <p className="sticker-key">
         {versus.model.id !== model.id && (
           <>
-            <i /> {versus.isMine ? `your ${namesOf(versus.model)[1]}` : "the town's own Corollama"}
+            <i /> {versus.isMine ? `your ${namesOf(versus.model)[1]}` : "the last Corollama the town has"}
           </>
         )}
       </p>
@@ -331,22 +334,27 @@ function Sticker({
   );
 }
 
+/** Where you are when it comes. */
+const aboard = (m: CarModel): string => (onTwoWheels(m) ? "with you on it" : "with you in it");
+
 const WAIT: Record<Extract<Deal, { does: "wait" }>["why"], string> = {
-  indoors: "Cars don't do stairs. Go out into the town first.",
-  driving: "Get out of this one first.",
+  indoors: "Nothing with wheels does stairs. Go out into the town first.",
+  driving: "Park this one first.",
   noRoad: "No road near you. Try out in the street, or at the garage.",
 };
 
 const SOLD_AT =
-  "Cars don't do stairs. They are sold at the garage's door on Coast Road: go out into the town first.";
+  "Nothing with wheels does stairs. It is sold at the garage's door on Coast Road: go out into the town first.";
 
 /** The one thing to do about it, and what comes of it. */
 function Do({
+  model,
   deal,
   isBusy,
   onBuy,
   onTake,
 }: {
+  model: CarModel;
   deal: Deal;
   isBusy: boolean;
   onBuy: () => void;
@@ -374,7 +382,7 @@ function Do({
             walkTo(...GARAGE_AT);
           })}
           {note(
-            "You can afford it. Cars are sold at the garage's door on Coast Road, so that somebody can wave.",
+            "You can afford it. It is sold at the garage's door on Coast Road, so that somebody can wave.",
           )}
         </div>
       );
@@ -384,7 +392,7 @@ function Do({
           <p className="to-go" style={{ "--fill": `${deal.share * 100}%` } as CSSProperties}>
             <strong>{deal.coins.toLocaleString()}</strong> coins to go
           </p>
-          {note("Quests pay every day, and so do tokens. Until then, the town's own cars are free.")}
+          {note("Quests pay every day, and so do tokens. Until then, the town's bycykler are free.")}
         </div>
       );
     case "take":
@@ -392,7 +400,7 @@ function Do({
         <div className="garage-do">
           {big("Take it out", onTake)}
           {note(
-            `It comes to ${deal.road}, with you in it.${deal.home ? ` The ${namesOf(carModel(deal.home)!)[1]} goes home.` : ""}`,
+            `It comes to ${deal.road}, ${aboard(model)}.${deal.home ? ` The ${namesOf(carModel(deal.home)!)[1]} goes home.` : ""}`,
           )}
         </div>
       );
@@ -402,8 +410,8 @@ function Do({
           {big("Bring it here", onTake)}
           {note(
             deal.riders.length > 0
-              ? `${deal.riders.join(" and ")} will have to get out.`
-              : `It comes to ${deal.road}, with you in it.`,
+              ? `${deal.riders.join(" and ")} will have to get ${onTwoWheels(model) ? "off" : "out"}.`
+              : `It comes to ${deal.road}, ${aboard(model)}.`,
           )}
           <button
             type="button"
@@ -430,7 +438,17 @@ function Do({
 }
 
 /** The sheet is off: its name, bits of the sticker in the air, and one thing to do next. */
-function Yours({ road, onTake, onLeave }: { road: string | null; onTake: () => void; onLeave: () => void }) {
+function Yours({
+  model,
+  road,
+  onTake,
+  onLeave,
+}: {
+  model: CarModel;
+  road: string | null;
+  onTake: () => void;
+  onLeave: () => void;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
@@ -442,7 +460,7 @@ function Yours({ road, onTake, onLeave }: { road: string | null; onTake: () => v
         <button type="button" onClick={onLeave}>
           Leave it in the garage
         </button>
-        <p className="small">{road ? `It comes to ${road}, with you in it.` : WAIT.noRoad}</p>
+        <p className="small">{road ? `It comes to ${road}, ${aboard(model)}.` : WAIT.noRoad}</p>
       </div>
       <div className="garage-bits" aria-hidden="true">
         {Array.from({ length: 34 }, (_, i) => (
@@ -465,7 +483,7 @@ function Yours({ road, onTake, onLeave }: { road: string | null; onTake: () => v
   );
 }
 
-/** Every car on the shelf, the cheapest first, each as big as it is beside the others. */
+/** The shelf: the cars and then the motorcycles, the cheapest first, each as big as it is beside the others. */
 function Shelf({
   cars,
   picked,
@@ -501,7 +519,7 @@ function Shelf({
       ref={ref}
       className={isMine ? "range mine" : "range"}
       role="radiogroup"
-      aria-label={isMine ? "My cars" : "The range"}
+      aria-label={isMine ? "Mine" : "The range"}
       onKeyDown={arrows}
     >
       {cars.map((m, i) => {
@@ -509,6 +527,8 @@ function Shelf({
         const isOwned = mine.includes(m);
         const isOn = m.id === id;
         const short = shortOf(m.price, balance);
+        const isThin = onTwoWheels(m);
+        const isFar = short.coins > 0 && !isOwned;
         return (
           // biome-ignore lint/a11y/useSemanticElements: a car on the shelf is a button that is one of many
           <button
@@ -517,10 +537,10 @@ function Shelf({
             role="radio"
             aria-checked={isOn}
             tabIndex={isOn || (id === undefined && i === 0) ? 0 : -1}
-            className={short.coins > 0 && !isOwned ? "far" : undefined}
+            className={[isThin && "two", isFar && "far"].filter(Boolean).join(" ") || undefined}
             onClick={() => onPick(m.id)}
           >
-            <CarPicture model={m} paint={paintOf(m.id, paints)} width={94} height={58} />
+            <CarPicture model={m} paint={paintOf(m.id, paints)} width={isThin ? 60 : 76} height={58} />
             <small>{badge}</small>
             <b>{name}</b>
             {isOwned ? (
@@ -550,7 +570,8 @@ function NothingYet({ onLook }: { onLook: () => void }) {
     const free = [...fleet.values()].filter((c) => c.kind === "town" && c.seats.every((s) => s === null));
     const far = (c: { x: number; y: number }) => Math.hypot(c.x - (me?.x ?? 0), c.y - (me?.y ?? 0));
     const car = free.sort((a, b) => far(a) - far(b))[0];
-    hud.set({ panel: { kind: "map", ...(car && { at: { name: "A town car", x: car.x, y: car.y } }) } });
+    const name = car?.model === TOWN_CAR.model ? "The last Bybil" : "A bycykel";
+    hud.set({ panel: { kind: "map", ...(car && { at: { name, x: car.x, y: car.y } }) } });
   };
   return (
     <div className="garage-empty">
@@ -559,8 +580,9 @@ function NothingYet({ onLook }: { onLook: () => void }) {
       </div>
       <h3>An empty bay, with your name nearly on it</h3>
       <p>
-        Until then the town has Corollamas standing about, free for anybody. They are all in Light mode. We're
-        sorry about that.
+        Until then there are bycykler about, free for anybody: on the square, by the gates and at the harbour.
+        The town had ten Corollamas once. The one that is left is on the forecourt, in Light mode. We're sorry
+        about that.
       </p>
       <div className="row">
         <button type="button" className="primary big" onClick={onLook}>

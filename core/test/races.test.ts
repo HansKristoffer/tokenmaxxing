@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { sumBy } from "hanzio";
 import { CAR_MODELS, type CarModel, carModel } from "../src/cars.ts";
-import { type CarBody, carFree, groundOf, stepCar } from "../src/drive.ts";
+import { type CarBody, carFree, couldBeAt, groundOf, NARROWEST, stepCar } from "../src/drive.ts";
 import { townSolids } from "../src/fps/solids.ts";
 import { townMap } from "../src/maps.ts";
 import { RaceDriver } from "../src/race-driver.ts";
@@ -21,6 +21,7 @@ import {
   lengthOf,
   limitOf,
   MAX_RACERS,
+  mayRace,
   nextGate,
   type Race,
   type Racer,
@@ -89,6 +90,30 @@ describe("the courses", () => {
     const time = (id: string, tune: "level" | "open") => drive(course, tuned(carModel(id)!, tune, course)).ms;
     expect(Math.abs(time("corollama", "level") - time("veyrun", "level"))).toBeLessThan(150);
     expect(time("corollama", "open") - time("veyrun", "open")).toBeGreaterThan(2_000);
+  });
+});
+
+describe("on two wheels", () => {
+  test("a bycykel is no race car, and everything with an engine is", () => {
+    expect(CAR_MODELS.filter((m) => !mayRace(m)).map((m) => m.id)).toEqual(["bycykel"]);
+  });
+
+  test("a motorcycle races as wide as a car: it gets round, and never through the old town", () => {
+    for (const id of ["maxxi", "r1"])
+      for (const course of COURSES) {
+        const model = tuned(carModel(id)!, "level", course);
+        expect(model.width).toBe(NARROWEST);
+        expect({ course: course.id, id, passed: drive(course, model).passed }).toEqual({
+          course: course.id,
+          id,
+          passed: gatesIn(course),
+        });
+      }
+    // The square's middle: open to it, and shut while it races.
+    const [x, y] = [9.5, 11.5];
+    const r1 = carModel("r1")!;
+    expect(couldBeAt(ground, x, y, r1.width)).toBe(true);
+    expect(couldBeAt(ground, x, y, tuned(r1, "open", COURSES[0]!).width)).toBe(false);
   });
 });
 

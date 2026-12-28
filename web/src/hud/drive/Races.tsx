@@ -495,8 +495,8 @@ function RaceSlip({
       </div>
       {race.phase === "open" && me && (
         <p className="muted small">
-          Be out in town when it goes. You race what you drive, or your own car if it is out; else there is a
-          loaner.
+          Be out in town when it goes. You race what you drive, or your own if it is out; else there is a
+          loaner. A bycykel stays out of it.
         </p>
       )}
     </>

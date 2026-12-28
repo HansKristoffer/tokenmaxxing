@@ -2,7 +2,7 @@
  * The round map while you drive, or walk behind yourself on a calm HUD: the town from above, turning so that ahead is
  * up, and the street's plate hung from it. The places one goes to stay on its rim when they are further off.
  */
-import { PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
 import { courseIn } from "@tokenmaxxing/core/races.ts";
 import { DIRS } from "@tokenmaxxing/core/world.ts";
 import { useEffect, useRef } from "react";
@@ -38,7 +38,7 @@ export function DriveMap({
   const north = useRef<HTMLSpanElement>(null);
   const street = useDrive((s) => s.street);
   const way = useWay();
-  // A car on the grass is on no street: the last plate stays up, as in life. One that started there says so.
+  // On the grass one is on no street: the last plate stays up, as in life. One that started there says so.
   const last = useRef<string | null>(null);
   if (street) last.current = street;
   const isWalking = useDrive((s) => s.mode === "none");
@@ -153,7 +153,8 @@ function paintRound(
     if (isNear(at)) paintPerson(g, at.x + 0.5, at.y + 0.5, mates !== null && a.info.companyId === mates);
   }
   for (const c of live.cars.values())
-    if (!c.mine && isNear(c)) paintCar(g, c.x, c.y, c.a, (PAINTS[c.car.paint] ?? PAINTS[0]).colour);
+    if (!c.mine && isNear(c))
+      paintCar(g, c.x, c.y, c.a, (PAINTS[c.car.paint] ?? PAINTS[0]).colour, 1, onTwoWheels(c.model));
   g.restore();
   const places = size < 130 ? PLACES.slice(0, 3) : PLACES;
   const next = race && raceMarks().find((m) => m.is === "next")?.gate;

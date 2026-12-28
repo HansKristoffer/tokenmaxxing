@@ -10,14 +10,18 @@ import {
   COMPANY_CARS,
   KMH,
   modelOfItem,
+  onTwoWheels,
   TOWN_CAR,
 } from "@tokenmaxxing/core/cars.ts";
 import { type CarBody, kmhOf, stepCar } from "@tokenmaxxing/core/drive.ts";
 import { Solids } from "@tokenmaxxing/core/fps/solids.ts";
 import { whereabouts } from "./places.ts";
 
-/** What one buys, the cheapest first, and what a company does. */
-export const RANGE: readonly CarModel[] = CAR_MODELS.filter((m) => !m.company);
+const byPrice = (a: CarModel, b: CarModel): number => a.price - b.price;
+/** What one buys: the cars, the cheapest first, and after them what has two wheels, likewise. And what a company does. */
+export const RANGE: readonly CarModel[] = CAR_MODELS.filter((m) => !m.company && !m.town).toSorted(
+  (a, b) => Number(onTwoWheels(a)) - Number(onTwoWheels(b)) || byPrice(a, b),
+);
 export const FLEET: readonly CarModel[] = CAR_MODELS.filter((m) => m.company);
 
 /** "Fork Mustang" on two lines: the badge, and what everybody calls it. */
@@ -39,7 +43,7 @@ export function secondsToHundred(m: CarModel): number {
   if (t !== undefined) return t;
   const body: CarBody = { x: 0, y: 0, a: 0, vx: 0, vy: 0, steer: 0 };
   const dt = 1 / 120;
-  for (t = 0; t < 30 && body.vx * KMH < 100; t += dt)
+  for (t = 0; t < 30 && body.vx * (m.dial ?? KMH) < 100; t += dt)
     stepCar(body, { gas: 1, steer: 0, handbrake: false }, dt, m, FLAT);
   hundreds.set(m.id, t);
   return t;
@@ -64,13 +68,13 @@ const most = (of: (m: CarModel) => number): number => Math.max(...CAR_MODELS.map
 const TOP = most((m) => m.top);
 const PULL = most((m) => m.pull);
 const SPECS: readonly { name: string; share(m: CarModel): number; says(m: CarModel): string }[] = [
-  { name: "Speed", share: (m) => m.top / TOP, says: (m) => `${kmhOf(m.top)} km/h` },
+  { name: "Speed", share: (m) => m.top / TOP, says: (m) => `${kmhOf(m.top, m.dial)} km/h` },
   { name: "Pull", share: (m) => m.pull / PULL, says: (m) => `0–100 in ${secondsToHundred(m).toFixed(1)} s` },
   { name: "Grip", share: (m) => m.grip, says: (m) => gripSays(m.grip) },
   {
     name: "Off the road",
     share: (m) => (m.top * m.rough) / TOP,
-    says: (m) => `${kmhOf(m.top * m.rough)} km/h`,
+    says: (m) => `${kmhOf(m.top * m.rough, m.dial)} km/h`,
   },
 ];
 
@@ -83,21 +87,26 @@ export const specsOf = (m: CarModel, versus: CarModel | null): Spec[] =>
     versus: versus && versus.id !== m.id ? s.share(versus) : null,
   }));
 
-export const seatsSay = (m: CarModel): string =>
-  m.seats === 2 ? "you and one more" : `you and ${m.seats - 1} more`;
+export function seatsSay(m: CarModel): string {
+  if (onTwoWheels(m)) return "one behind you";
+  return m.seats === 2 ? "you and one more" : `you and ${m.seats - 1} more`;
+}
 
-/** The cars in a bag, cheapest first. */
+/** What of the range is in a bag, in its order. */
 export function ownedCars(owned: readonly string[]): CarModel[] {
   const mine = new Set(owned.map((item) => modelOfItem(item)?.id));
   return RANGE.filter((m) => mine.has(m.id));
 }
 
-/** What a car is held up against: the one you have out, else the dearest you own, else the one the town lends. */
+/** The one somebody is proudest of. */
+export const dearestOf = (mine: readonly CarModel[]): CarModel | undefined => mine.toSorted(byPrice).at(-1);
+
+/** What a car is held up against: the one you have out, else the dearest you own, else the one car the town lends. */
 export function versusOf(
   mine: readonly CarModel[],
   out: string | null,
 ): { model: CarModel; isMine: boolean } {
-  const model = mine.find((m) => m.id === out) ?? mine.at(-1);
+  const model = mine.find((m) => m.id === out) ?? dearestOf(mine);
   return model
     ? { model, isMine: true }
     : { model: CAR_MODELS.find((m) => m.id === TOWN_CAR.model)!, isMine: false };

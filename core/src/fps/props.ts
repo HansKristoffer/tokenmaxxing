@@ -1,6 +1,7 @@
 /**
  * What the holidays put on the square, as things to run into: the tiles nobody walks through today, each a post. The
- * town's own rules say which (every holiday module has its own); the shooter only has to ask them all.
+ * town's own rules say which (every holiday module has its own); the shooter and whoever rides a bycykel over the
+ * square only have to ask them all.
  */
 import { isBlocked as isAgustusan } from "../agustusan.ts";
 import { isBefrielsenSolid } from "../befrielsen.ts";

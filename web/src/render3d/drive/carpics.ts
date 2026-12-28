@@ -5,7 +5,7 @@
  *
  * Loaded on demand by `hud/drive/CarPicture.tsx`, so neither the HUD nor the 2D tier pays for three.
  */
-import { type CarModel, carModel, PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { type CarModel, carModel, onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
 import * as THREE from "three";
 import { graphics } from "../../settings/graphics.ts";
 import { IconQueue, LruCache } from "../icon-queue.ts";
@@ -59,6 +59,11 @@ export interface CarShot {
   perTile?: number;
 }
 
+/** How far off a motorcycle is looked at, on the shelf and on the turntable, to a car. */
+const NEARER = 0.64;
+/** And how big a table it gets, with room for the sheet beside it. */
+const SMALL_TABLE = 0.7;
+
 let shelf: (ReturnType<typeof studio> & { floor: THREE.Mesh; eye: THREE.PerspectiveCamera }) | null = null;
 let above: (ReturnType<typeof studio> & { floor: THREE.Mesh; eye: THREE.OrthographicCamera }) | null = null;
 
@@ -84,9 +89,10 @@ function draw(key: string): HTMLCanvasElement {
   } else {
     shelf ??= { ...studio(false), floor: floorShadow(), eye: new THREE.PerspectiveCamera(13.5, 1, 0.1, 60) };
     shelf.eye.aspect = w / h;
-    // One distance for all of them, so a small car looks small beside a big one.
-    shelf.eye.position.set(0, 2.75, 8.4);
-    shelf.eye.lookAt(0, 0.44, 0);
+    // One distance for all of them, so a small car looks small beside a big one; what has two wheels would be lost.
+    const near = onTwoWheels(m) ? NEARER : 1;
+    shelf.eye.position.set(0, 2.75 * near, 8.4 * near);
+    shelf.eye.lookAt(0, 0.44 - (1 - near) * 0.16, 0);
     shelf.eye.updateProjectionMatrix();
     shelf.spin.rotation.y = SHOWN;
     [set, eye] = [shelf, shelf.eye];
@@ -175,6 +181,8 @@ export class CarStage {
   private readonly table = turntable();
   private car: ReturnType<typeof built> | null = null;
   private size = { length: 2, width: 1 };
+  /** How far off it is looked at, to a car. */
+  private near = 1;
   private shown = "";
   private sheet: DustSheet | null = null;
   private coveredAt = 0;
@@ -198,6 +206,8 @@ export class CarStage {
     this.car?.dispose();
     this.car = built(m, paint);
     this.size = m;
+    this.near = onTwoWheels(m) ? NEARER : 1;
+    this.table.scale.setScalar(onTwoWheels(m) ? SMALL_TABLE : 1);
     this.set.spin.add(this.car.root);
   }
 
@@ -245,10 +255,10 @@ export class CarStage {
     this.set.sun.castShadow = iconsVoxel();
     // The table fills the picture whichever way it is longer.
     const wide = Math.min(w / h, 1.62);
-    const far = 10.6 / wide;
+    const far = (10.6 / wide) * this.near;
     this.eye.aspect = w / h;
     this.eye.position.set(0, far * 0.24 + 0.3, far);
-    this.eye.lookAt(0, 0.4, 0);
+    this.eye.lookAt(0, 0.4 - (1 - this.near) * 0.16, 0);
     this.eye.updateProjectionMatrix();
     return drawScene(this.set.scene, this.eye, w, h, this.out);
   }

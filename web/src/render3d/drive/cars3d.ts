@@ -1,8 +1,9 @@
 /**
  * The cars in the town's scene: a model for each, put where `drive/live.ts` has it this frame, with the people in it
- * on their seats, their names and words over it, and the dust, smoke and rubber a slide leaves behind.
+ * on their seats, their names and words over it, and the dust, smoke and rubber a slide leaves behind. Bycykler and
+ * motorcycles are among them: whoever rides one is in the open, so their name is over their own head.
  */
-import { type CarModel, PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { type CarModel, onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
 import * as THREE from "three";
 import { live, type ShownCar } from "../../drive/live.ts";
 import { BURST_MS } from "../../game/emoji.ts";
@@ -20,6 +21,7 @@ import type { RoomView } from "../rooms/rooms.ts";
 import { ROOFED } from "../town/snow3d.ts";
 import { type Car3d, type Car3dOptions, car3d } from "./car3d.ts";
 import { Races3D } from "./race3d.ts";
+import { carry, seatIn } from "./seat3d.ts";
 
 /**
  * A car is built light (`lean`) further than a street's length from the eye, or, seen from above, when a tile is under
@@ -34,6 +36,16 @@ const DUST_MS = 650;
 const MARKS = 400;
 const MARK_MS = 9000;
 const MARK_EVERY = 0.22;
+/** Gathering way faster than this (tiles a second, every second) shows at the pipe of what has two wheels. */
+const SMOKES = 2.5;
+/** How wide a mark two wheels leave, to a car's. */
+const THIN = { bicycle: 0.32, moped: 0.42, motorcycle: 0.85 } as Partial<Record<CarModel["build"], number>>;
+/** A name floats this far over a head or a roof, tiles; and that is how high a head is over the seat, for somebody of full size. */
+const OVERHEAD = 0.3;
+const OVER_ROOF = 0.45;
+const SITS_TALL = 0.78;
+/** How far off a thin thing one may click and still mean it, tiles. */
+const NEAR_ENOUGH = 0.16;
 
 interface Rider {
   id: number;
@@ -53,8 +65,12 @@ function shelter(root: THREE.Object3D): void {
   });
 }
 
+/** I'm in it, and see it from its own bonnet or from the saddle. */
+const isInside = (s: ShownCar): boolean => s.mine && live.view === "behind" && live.distance === 2;
+
 interface Rig {
   car: Car3d;
+  model: CarModel;
   key: string;
   far: boolean;
   riders: (Rider | null)[];
@@ -63,8 +79,12 @@ interface Rig {
   bubble: HTMLDivElement;
   burst: Burst | null;
   /** Where the rear wheels last left a mark, in world units. */
-  marked: [THREE.Vector2, THREE.Vector2] | null;
+  marked: THREE.Vector2[] | null;
   puffedAt: number;
+  /** On two wheels, whether somebody held it up when it was last posed. */
+  ridden: boolean;
+  /** Tiles a second, a frame ago. */
+  speed: number;
 }
 
 /** A ring of little flat things that fade: tyre marks, or puffs. */
@@ -144,6 +164,9 @@ export class Cars3D {
   private readonly turn = new THREE.Quaternion();
   private readonly scale = new THREE.Vector3();
   private readonly ray = new THREE.Raycaster();
+  private readonly local = new THREE.Ray();
+  private readonly inverse = new THREE.Matrix4();
+  private readonly room = new THREE.Box3();
   /**
    * Cars built and never shown, by what they are: a model is made once and shared while somebody holds it, so these
    * keep it made. The first build of a kind takes long enough to be felt, and is done in an idle moment.
@@ -164,10 +187,24 @@ export class Cars3D {
     let near = Infinity;
     for (const [id, rig] of this.rigs) {
       if (!rig.car.root.visible) continue;
-      const hit = this.ray.intersectObject(rig.car.root, true)[0];
-      if (hit && hit.distance < near) [best, near] = [id, hit.distance];
+      const distance = rig.car.riders
+        ? this.throughRoom(rig, ray)
+        : this.ray.intersectObject(rig.car.root, true)[0]?.distance;
+      if (distance !== undefined && distance < near) [best, near] = [id, distance];
     }
     return best;
+  }
+
+  /** How far along the ray the room round something on two wheels begins, if it gets there: one looks right through the thing itself. */
+  private throughRoom({ car, model, riders }: Rig, ray: THREE.Ray): number | undefined {
+    const { root } = car;
+    root.updateWorldMatrix(true, false);
+    this.local.copy(ray).applyMatrix4(this.inverse.copy(root.matrixWorld).invert());
+    const top = model.height + (riders.some(Boolean) ? NEAR_ENOUGH * 3 : 0);
+    this.room.min.set(-model.length / 2 - NEAR_ENOUGH, 0, -model.width / 2 - NEAR_ENOUGH);
+    this.room.max.set(model.length / 2 + NEAR_ENOUGH, top + NEAR_ENOUGH, model.width / 2 + NEAR_ENOUGH);
+    const at = this.local.intersectBox(this.room, this.v);
+    return at ? at.distanceTo(this.local.origin) : undefined;
   }
 
   /** How this car is put together; `lean` left out is what the graphics tier asks for. */
@@ -219,7 +256,21 @@ export class Cars3D {
     name.className = "r3-pill";
     bubble.style.display = name.style.display = "none";
     tag.append(bubble, name);
-    return { car, key, far, riders: [], tag, name, bubble, burst: null, marked: null, puffedAt: 0 };
+    return {
+      car,
+      model: s.model,
+      key,
+      far,
+      riders: [],
+      tag,
+      name,
+      bubble,
+      burst: null,
+      marked: null,
+      puffedAt: 0,
+      ridden: false,
+      speed: s.speed,
+    };
   }
 
   private dropRider(r: Rider): void {
@@ -239,8 +290,9 @@ export class Cars3D {
     this.rigs.delete(id);
   }
 
-  /** Who is in the seats, each as they are dressed. */
-  private seat(rig: Rig, s: ShownCar): void {
+  /** Who is in the seats, each as they are dressed: whether that is somebody new. */
+  private seat(rig: Rig, s: ShownCar): boolean {
+    let isNew = false;
     for (let i = 0; i < rig.car.seats.length; i++) {
       const id = s.car.seats[i] ?? null;
       const info = id === null ? undefined : world.avatars.get(id)?.info;
@@ -248,19 +300,32 @@ export class Cars3D {
       if (was && was.id === info?.id && was.look === info.look) continue;
       if (was) this.dropRider(was);
       rig.riders[i] = null;
+      isNew = true;
       if (!info) continue;
       const avatar = new Avatar(lookFrom2D(info.look, { level: info.level }));
       // No blob of shadow of their own on the seat: the car's covers them.
       avatar.root.userData.noBlob = true;
-      const { at, size } = rig.car.seats[i]!;
-      avatar.pose = "sit";
-      avatar.root.position.copy(at);
-      avatar.root.rotation.y = Math.PI / 2;
-      avatar.root.scale.setScalar(size);
-      // In the body, so they lean and dive with it.
-      rig.car.body.add(avatar.root);
+      seatIn(rig.car, i, avatar);
       rig.riders[i] = { id: info.id, look: info.look, avatar, dryAt: -1 };
     }
+    return isNew;
+  }
+
+  /** Where the words go, into `v`: over the roof, or over the head of whoever rides (the driver's, with a friend behind). */
+  private overhead(rig: Rig, s: ShownCar, x: number, z: number, by: number): void {
+    const { riders, seats, body } = rig.car;
+    const i = s.car.seats.findIndex((id) => id !== null);
+    const seat = riders && seats[i];
+    if (!seat) {
+      this.v.set(x, s.model.height + by, z);
+      return;
+    }
+    this.v.copy(seat.at);
+    this.v.x += Math.sin(riders[i]!.lean) * SITS_TALL * seat.size * 0.6;
+    this.v.y += Math.cos(riders[i]!.lean * 0.5) * SITS_TALL * seat.size;
+    this.v.applyQuaternion(body.quaternion).add(body.position);
+    const { x: along, y: up, z: across } = this.v;
+    this.point(rig, along, up + by - (OVER_ROOF - OVERHEAD), across);
   }
 
   private labels(rig: Rig, s: ShownCar, x: number, z: number, camera: Lens, now: number): void {
@@ -270,8 +335,7 @@ export class Cars3D {
     });
     const names = people.filter((a) => a.info.id !== world.selfId).map((a) => a.info.name);
     // Seen from its own bonnet, my riders' names would hang in the sky ahead.
-    const inside = s.mine && live.view === "behind" && live.distance === 2;
-    rig.name.style.display = names.length && !inside ? "" : "none";
+    rig.name.style.display = names.length && !isInside(s) ? "" : "none";
     const line = names.join(" · ");
     if (rig.name.textContent !== line) rig.name.textContent = line;
 
@@ -283,7 +347,7 @@ export class Cars3D {
       const shown = said.length > 120 ? `${said.slice(0, 119)}…` : said;
       if (rig.bubble.textContent !== shown) rig.bubble.textContent = shown;
     }
-    this.v.set(x, s.model.height + 0.45, z);
+    this.overhead(rig, s, x, z, OVER_ROOF);
     this.overlay.place(rig.tag, this.v, camera);
 
     const loud = people.find((a) => a.burst && now - a.burst.at < BURST_MS)?.burst;
@@ -292,7 +356,8 @@ export class Cars3D {
       rig.burst = new Burst(this.overlay, loud.emojis, loud.at);
     }
     if (!rig.burst) return;
-    const [sx, sy] = this.overlay.project(this.v.set(x, s.model.height + 0.2, z), camera);
+    this.overhead(rig, s, x, z, 0.2);
+    const [sx, sy] = this.overlay.project(this.v, camera);
     if (!loud || !rig.burst.step(now, sx, sy)) {
       rig.burst.dispose();
       rig.burst = null;
@@ -313,31 +378,36 @@ export class Cars3D {
   }
 
   /** Rubber and smoke off the back wheels while sliding, a little from the pipe when pulling away. */
-  private trail(rig: Rig, s: ShownCar, model: CarModel, now: number, calm: boolean): void {
+  private trail(rig: Rig, s: ShownCar, model: CarModel, now: number, dt: number, calm: boolean): void {
+    // A car's squat tells; a moped has none to speak of.
+    const isPulling = rig.car.riders ? (s.speed - rig.speed) * 1000 > SMOKES * dt : s.dive < -0.025;
+    rig.speed = s.speed;
     if (!s.sliding || Math.abs(s.speed) < 2) {
       rig.marked = null;
-      if (!calm && s.dive < -0.025 && s.speed > 0 && s.speed < 7 && now - rig.puffedAt > 90) {
+      if (!calm && isPulling && s.speed > 0 && s.speed < 7 && now - rig.puffedAt > 90) {
         rig.puffedAt = now;
-        for (const e of rig.car.exhaust) this.puff(this.point(rig, e.x - 0.1, e.y, e.z), 0.45, now);
+        for (const e of rig.car.exhaust)
+          this.puff(this.point(rig, e.x - 0.1, e.y, e.z), rig.car.riders ? 0.3 : 0.45, now);
       }
       return;
     }
-    const wheels = [-1, 1].map((side) => {
+    const wide = THIN[model.build] ?? 1;
+    const wheels = (onTwoWheels(model) ? [0] : [-1, 1]).map((side) => {
       const p = this.point(rig, -model.length * 0.32, 0, side * model.width * 0.4);
       return new THREE.Vector2(p.x, p.z);
-    }) as [THREE.Vector2, THREE.Vector2];
+    });
     const was = rig.marked;
-    if (was && was[0].distanceTo(wheels[0]) < MARK_EVERY) return;
+    if (was && was[0]!.distanceTo(wheels[0]!) < MARK_EVERY) return;
     if (was)
-      for (let i = 0; i < 2; i++) {
-        const [a, b] = [was[i]!, wheels[i]!];
+      for (const [i, b] of wheels.entries()) {
+        const a = was[i]!;
         const length = a.distanceTo(b);
         if (length > 2) continue;
         this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, -Math.atan2(b.y - a.y, b.x - a.x));
         this.matrix.compose(
           this.v.set((a.x + b.x) / 2, 0.02, (a.y + b.y) / 2),
           this.turn,
-          this.scale.set(length + 0.05, 1, 1),
+          this.scale.set(length + 0.05, 1, wide),
         );
         this.marks.add(this.matrix, now);
       }
@@ -383,19 +453,30 @@ export class Cars3D {
         continue;
       }
       rig.tag.style.display = "";
-      this.seat(rig, s);
-      for (const r of rig.riders)
+      const isNew = this.seat(rig, s);
+      // In the open one is snowed on.
+      for (const r of rig.car.riders ? [] : rig.riders)
         if (r && r.dryAt !== sceneEpoch()) {
           r.dryAt = sceneEpoch();
           shelter(r.avatar.root);
         }
       // A car far off that isn't going anywhere holds the pose it has.
-      if (!far || moved) {
+      if (!far || moved || isNew || rig.ridden !== s.ridden) {
+        rig.ridden = s.ridden;
         rig.car.pose(s);
-        for (const r of rig.riders) r?.avatar.update(dt / 1000, now / 1000, 0);
+        rig.riders.forEach((r, i) => {
+          if (!r) return;
+          carry(rig.car, i, r.avatar);
+          r.avatar.update(dt / 1000, now / 1000, 0);
+        });
       }
+      // Out of the driver's eyes one sees the handlebars, and neither oneself nor who sits behind; out of theirs, the driver.
+      const eyes = rig.car.riders && isInside(s) ? s.car.seats.indexOf(world.selfId) : -1;
+      rig.riders.forEach((r, i) => {
+        if (r) r.avatar.root.visible = eyes !== 0 && eyes !== i;
+      });
       this.labels(rig, s, x, z, camera, now);
-      this.trail(rig, s, s.model, now, calm);
+      this.trail(rig, s, s.model, now, dt, calm);
     }
     this.marks.update(now);
     this.dust.update(now);

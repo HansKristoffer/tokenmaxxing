@@ -348,7 +348,7 @@ left.
   (`TOWN_HEIGHTS`): move one with the other, or a car stops in thin air.
 - **Cars stay out of the old town** and the quarters because something stands in the way: walls, hedges, houses, posts. There
   is no invisible line. `core/test/old-town.test.ts` floods the map with a circle as wide as the narrowest car and fails on
-  a leak.
+  a leak; and with one as wide as a motorcycle, which must get everywhere.
 
 ### Quarters and things to use
 
@@ -366,9 +366,10 @@ with distance. Your own use shows at once, not when the server's word of it is b
 Everybody drives in the same town as everybody walks in. `core/src/cars.ts` has the models, the seats and the wire format,
 `core/src/drive.ts` how a car handles.
 
-- **Three kinds.** The town's own cars are anybody's; a company's, bought by its owner from the company wallet, are for
-  everybody who works there; your own is yours to drive, and others ride along. Cars are items (`car.<model>`), kept for good
-  like a gun. They stand in `world`'s memory only: a waking world parks the town's and the companies' in their bays again.
+- **Three kinds.** The town's own are anybody's: bycykler in their racks, and one last Bybil (`BAYS`); a company's, bought by
+  its owner from the company wallet, are for everybody who works there; your own is yours to drive, and others ride along.
+  Cars are items (`car.<model>`), kept for good like a gun; the town's bycykel is none, for nobody sells one. They stand in
+  `world`'s memory only: a waking world parks the town's and the companies' in their bays again.
 - **The driver's client drives.** It runs `stepCar` each frame and reports where the car is (`carReport`); the world checks
   that nothing went further than its model can in the time gone by, nor into a wall, and answers with a correction when it
   did. Nothing of value hangs on where a car is, so this is enough, and driving feels the same on a slow line.
@@ -377,6 +378,11 @@ Everybody drives in the same town as everybody walks in. `core/src/cars.ts` has 
 - **Who is in a car is lent to it:** `PlayerState` `drive`, their tile the car's, so that rooms, chat and head counts go on
   working. Nobody is ever hit: whoever stands in the way is drawn stepping aside.
 - **What a car runs into is what a bullet does**, `townSolids`, and the other cars.
+- **What has two wheels is a car too**, by its `build` (`onTwoWheels`): bought, boarded, driven and reported the same way. It
+  differs in being narrow, so `couldBeAt` asks for its own width and it gets through the gaps that stop a car; in being
+  ridden in the open (`render3d/drive/bike3d*.ts`, `art/bikes2d.ts`), leant into its turns (`drive/motion.ts`); and in
+  standing in nobody's way when it is parked, or one left in a gap in the wall would shut it. In a race a motorcycle counts
+  as wide as a car (`tuned`), which keeps it on the road, and a bycykel is not let in (`mayRace`).
 - **The chase camera** is the one on foot from behind yourself, a second kind of perspective viewpoint beside the
   shooter's, on the same path through the pipeline.
 - **The models** (`render3d/drive/car3d*.ts`) are lofted from a side view in the real car's metres, then set in the

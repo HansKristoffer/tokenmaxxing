@@ -6,7 +6,7 @@
  * strong and pause at standstill before they become reverse, a wall is slid along, and the handbrake breaks the rear
  * loose so it can be held sideways and caught again. Coordinates are tiles and radians as `cars.ts` has them.
  */
-import { CAR_MODELS, type CarModel, KMH } from "./cars.ts";
+import { CAR_MODELS, type CarModel, KMH, onTwoWheels } from "./cars.ts";
 import type { Solids } from "./fps/solids.ts";
 import type { GameMap } from "./maps.ts";
 import { COBBLE, CROSSING, isPavement, isRoadway, PLANKS, ROAD } from "./old-town.ts";
@@ -80,8 +80,8 @@ export const groundOf = (map: GameMap, solids: Solids): DriveGround => ({
   others: [],
 });
 
-/** The speedometer's number for `speed` tiles a second. */
-export const kmhOf = (speed: number): number => Math.round(Math.abs(speed) * KMH);
+/** The speedometer's number for `speed` tiles a second; `dial` is what its own makes of one (`CarModel.dial`). */
+export const kmhOf = (speed: number, dial = KMH): number => Math.round(Math.abs(speed) * dial);
 
 /** The longest step of the sums, seconds; and the most time one call may bring (a tab that slept). */
 const SUBSTEP = 1 / 120;
@@ -403,14 +403,17 @@ function collide(
 
 // MARK: Somewhere to put a car
 
-/** The grid `DriveMap` floods, tiles. */
+/** The grid `DriveMap` floods, tiles; and for what is no wider than `SLIM` either side, to find the gaps it fits. */
 const CELL = 0.5;
+const FINE_CELL = 0.25;
+const SLIM = 0.3;
 /** How far `clearSpot` looks, tiles, unless asked for more. */
 const CLEAR_REACH = 6;
 
 /** Where a car this wide can get to from the roads, on a grid: worked out once per town and width. */
 export class DriveMap {
   private readonly cells: Uint8Array;
+  private readonly cell: number;
   private readonly cols: number;
   private readonly rows: number;
   private readonly x0: number;
@@ -418,16 +421,18 @@ export class DriveMap {
 
   constructor(ground: DriveGround, r: number) {
     const { x0, z0, x1, z1 } = ground.solids.ground;
+    const cell = r > SLIM ? CELL : FINE_CELL;
+    this.cell = cell;
     this.x0 = x0;
     this.y0 = z0;
-    this.cols = Math.ceil((x1 - x0) / CELL);
-    this.rows = Math.ceil((z1 - z0) / CELL);
+    this.cols = Math.ceil((x1 - x0) / cell);
+    this.rows = Math.ceil((z1 - z0) / cell);
     this.cells = new Uint8Array(this.cols * this.rows);
     const queue: number[] = [];
     const visit = (i: number, j: number) => {
       if (i < 0 || j < 0 || i >= this.cols || j >= this.rows || this.cells[j * this.cols + i]) return;
-      const x = x0 + (i + 0.5) * CELL;
-      const y = z0 + (j + 0.5) * CELL;
+      const x = x0 + (i + 0.5) * cell;
+      const y = z0 + (j + 0.5) * cell;
       if (circleContact(ground.solids, x, y, r)) return;
       this.cells[j * this.cols + i] = 1;
       queue.push(j * this.cols + i);
@@ -435,7 +440,7 @@ export class DriveMap {
     const setsOut = ground.isRoadway ?? ground.isRoad;
     for (let j = 0; j < this.rows; j++)
       for (let i = 0; i < this.cols; i++)
-        if (setsOut(x0 + (i + 0.5) * CELL, z0 + (j + 0.5) * CELL)) visit(i, j);
+        if (setsOut(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell)) visit(i, j);
     for (let head = 0; head < queue.length; head++) {
       const i = queue[head]! % this.cols;
       const j = Math.floor(queue[head]! / this.cols);
@@ -447,8 +452,8 @@ export class DriveMap {
   }
 
   reaches(x: number, y: number): boolean {
-    const i = Math.floor((x - this.x0) / CELL);
-    const j = Math.floor((y - this.y0) / CELL);
+    const i = Math.floor((x - this.x0) / this.cell);
+    const j = Math.floor((y - this.y0) / this.cell);
     return i >= 0 && j >= 0 && i < this.cols && j < this.rows && this.cells[j * this.cols + i] === 1;
   }
 }
@@ -469,14 +474,16 @@ function driveMapOf(ground: DriveGround, halfWidth: number): DriveMap {
   return map;
 }
 
-const NARROWEST = Math.min(...CAR_MODELS.map((m) => m.width)) / 2;
+/** The narrowest thing on four wheels, tiles across: the gaps in the old town's walls are made for it not to fit. */
+export const NARROWEST = Math.min(...CAR_MODELS.filter((m) => !onTwoWheels(m)).map((m) => m.width));
 
 /**
- * Whether any car could be at (x, y) at all, having driven there from a road. A cell off counts too: a car along a
- * wall has its middle nearer it than a cell's middle can be.
+ * Whether something `width` tiles across could be at (x, y) at all, having driven there from a road. Every car is
+ * asked for as the narrowest is, so left out it is that one's. A cell off counts too: a car along a wall has its middle
+ * nearer it than a cell's middle can be.
  */
-export function couldBeAt(ground: DriveGround, x: number, y: number): boolean {
-  const map = driveMapOf(ground, NARROWEST);
+export function couldBeAt(ground: DriveGround, x: number, y: number, width = NARROWEST): boolean {
+  const map = driveMapOf(ground, Math.min(width, NARROWEST) / 2);
   for (const dy of [0, -CELL, CELL])
     for (const dx of [0, -CELL, CELL]) if (map.reaches(x + dx, y + dy)) return true;
   return false;

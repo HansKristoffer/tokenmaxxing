@@ -8,10 +8,13 @@ import {
   type Car,
   type CarAnswer,
   type CarBuild,
+  type CarModel,
   type CarReport,
   carModel,
+  iconOf,
   KMH,
   mayDrive,
+  onTwoWheels,
   REACH,
   REPORT_MS,
   STANDS,
@@ -36,21 +39,9 @@ import { storage } from "../storage.ts";
 import { hud } from "../store.ts";
 import { fleet, honked, JUMPED, place, shownAt, takeCarNews } from "./fleet.ts";
 import { townGround } from "./ground.ts";
-import {
-  actionOf,
-  DRIVER_HINTS,
-  Held,
-  inputOf,
-  KEYS,
-  keySide,
-  keyWheel,
-  PAD,
-  passes,
-  RIDER_HINTS,
-  type Touch,
-} from "./keys.ts";
+import { actionOf, Held, inputOf, KEYS, keySide, keyWheel, PAD, passes, type Touch } from "./keys.ts";
 import { type DriveView, live, myCar, type ShownCar } from "./live.ts";
-import { covers, fadeSlip, outOf, reachTo, type Slip, type Sway, slipOf, sway } from "./motion.ts";
+import { covers, fadeSlip, outOf, reachTo, type Slip, type Sway, slipOf, swayOf } from "./motion.ts";
 import {
   footOffer,
   mayTakeWheel,
@@ -63,9 +54,7 @@ import {
 } from "./prompts.ts";
 import { drove, heldAt, meansToQuit, myRace, raceFrame, raceNow } from "./race.ts";
 import { carSounds } from "./sound.ts";
-import { drive } from "./store.ts";
-
-export { DRIVER_HINTS, RIDER_HINTS };
+import { type DriveState, drive } from "./store.ts";
 
 /** For a screen's own wheel, pedals and handbrake (a phone's): write them, and let go with zeros. */
 export const touch: Touch = { gas: 0, steer: 0, handbrake: false };
@@ -89,7 +78,17 @@ const BONNET: Record<CarBuild, [screen: number, high: number]> = {
   wedge: [0.2, 0.9],
   van: [0.47, 0.66],
   limo: [0.26, 0.82],
+  // The rider's own eyes, over the handlebars.
+  bicycle: [-0.2, 1.3],
+  moped: [-0.2, 1.3],
+  motorcycle: [-0.16, 1.14],
 };
+/** The shoulders of somebody on two wheels, tiles up: what is followed there, a bycykel being mostly its rider. */
+const SHOULDERS = 0.94;
+/** Whoever sits behind the driver sees the road from this high, over a hat. */
+const OVER_A_SHOULDER = 1.42;
+/** So far under the rider's eyes is what they look at, a tile ahead: enough to have the handlebars in the picture. */
+const LOOKS_DOWN = 0.14;
 /** A knock softer than this (tiles a second lost) is not heard. */
 const BUMP = 1.5;
 /** Reports on their way at once, at most: a line that stalls is not filled with them. */
@@ -138,12 +137,15 @@ const inTown = (): boolean => world.room === "town" && shooter.mode === "off";
 export const carsBusy = (): boolean =>
   world.room === "town" && (seat !== null || [...live.cars.values()].some((c) => c.car.seats[0] !== null));
 
+/** One walks past whatever has two wheels: left in a gap in the wall it would shut the way through. */
+const inTheWay = (c: ShownCar): boolean => Math.abs(c.speed) < STANDS && !onTwoWheels(c.model);
+
 /** A car standing on tile (x, y) that one walking there would walk into. Off one that one stands in, there is a way: out. */
 export function blocksCar(x: number, y: number): boolean {
   if (world.room !== "town") return false;
   const me = self();
   for (const c of live.cars.values()) {
-    if (Math.abs(c.speed) >= STANDS) continue;
+    if (!inTheWay(c)) continue;
     const box = boxOf(c);
     if (!covers(box, x, y)) continue;
     const from = (tx: number, ty: number) => Math.hypot(tx + 0.5 - c.x, ty + 0.5 - c.y);
@@ -157,7 +159,7 @@ export function blocksCar(x: number, y: number): boolean {
 export function clearOfCars(x: number, y: number, body: number): [number, number] {
   let at: [number, number] = [x + 0.5, y + 0.5];
   if (world.room === "town")
-    for (const c of live.cars.values()) if (Math.abs(c.speed) < STANDS) at = outOf(boxOf(c), ...at, body);
+    for (const c of live.cars.values()) if (inTheWay(c)) at = outOf(boxOf(c), ...at, body);
   return [at[0] - 0.5, at[1] - 0.5];
 }
 
@@ -204,7 +206,7 @@ async function ask(request: () => Promise<CarAnswer>): Promise<void> {
     if ("notice" in r) say(r.notice);
     else {
       takeCarNews(r.car);
-      carSounds.door();
+      carSounds.door(carModel(r.car.model)!);
     }
   } catch (e) {
     say(errorText(e));
@@ -260,7 +262,7 @@ async function leave(): Promise<void> {
   const speed = body ? speedOf(body) : car.speed;
   if (Math.abs(speed) >= STEP_OUT_SPEED) {
     if (body) stopping = true;
-    else say(`🚗 Not at ${kmhOf(speed)} km/h. Wait for it to stop.`);
+    else say(`${iconOf(car.model)} Not at ${kmhOf(speed, car.model.dial)} km/h. Wait for it to stop.`);
     return;
   }
   busy = true;
@@ -273,7 +275,7 @@ async function leave(): Promise<void> {
     car.car.seats[mine.at] = null;
     if (at) place(mine.id, at);
     out();
-    carSounds.door();
+    carSounds.door(car.model);
     send(Promise.resolve(r));
   } catch (e) {
     say(errorText(e));
@@ -341,11 +343,17 @@ function sendReport(now: number): void {
 const others = (): Near[] =>
   myRace() ? [] : [...live.cars.values()].filter((c) => c.car.id !== seat?.id).map(boxOf);
 
+/** `model` as it goes right now: in a race it is tuned, and a motorcycle as wide as a car. */
+function asItGoes(model: CarModel): CarModel {
+  const race = myRace();
+  return race ? tuned(model, race.tune, courseIn(race)) : model;
+}
+
 /** R: onto the nearest clear spot, when stuck. */
 export function unstick(): void {
   const car = myCar();
   if (!body || !car || Math.abs(speedOf(body)) >= STEP_OUT_SPEED) return;
-  const spot = clearSpot({ ...townGround(), others: others() }, body.x, body.y, car.model);
+  const spot = clearSpot({ ...townGround(), others: others() }, body.x, body.y, asItGoes(car.model));
   if (spot) Object.assign(body, spot, { vx: 0, vy: 0 });
 }
 
@@ -376,8 +384,7 @@ function step(now: number, dtMs: number, pad: Pad | null): void {
     return;
   }
   const from = { x: body.x, y: body.y };
-  const goes = race ? tuned(model, race.tune, courseIn(race)) : model;
-  events = stepCar(body, input, dtMs / 1000, goes, { ...townGround(), others: others() });
+  events = stepCar(body, input, dtMs / 1000, asItGoes(model), { ...townGround(), others: others() });
   if (race) drove(race, from, body, now);
   if (events.hit > BUMP && now - bumpedAt > 250) {
     bumpedAt = now;
@@ -420,9 +427,7 @@ function shown(now: number, dtMs: number): void {
       x: pose.x,
       y: pose.y,
       rolled: (was?.rolled ?? 0) + along,
-      body: put
-        ? { lean: 0, dive: 0, speed: pose.speed, a: pose.a }
-        : sway(was.body, pose.speed, pose.a, dtMs),
+      body: put ? { lean: 0, dive: 0, speed: pose.speed, a: pose.a } : swayOf(was.body, pose, dtMs, model),
     };
     seen.set(car.id, next);
     const driving = car.seats[0] !== null;
@@ -434,6 +439,7 @@ function shown(now: number, dtMs: number): void {
       rolled: next.rolled,
       lean: next.body.lean,
       dive: next.body.dive,
+      ridden: driving,
       brake: (pose.flags & CAR_FLAG.brake) !== 0,
       reverse: pose.speed < -0.2,
       lights: driving && (pose.flags & CAR_FLAG.lights) !== 0,
@@ -450,8 +456,15 @@ function horns(): void {
     const c = live.cars.get(id);
     const me = myCar() ?? self();
     if (!c || !me || (c.mine && performance.now() - hornedAt < 1000)) continue;
-    carSounds.horn(c.model, Math.hypot(c.x - me.x, c.y - me.y));
+    carSounds.horn(c.model, id, Math.hypot(c.x - me.x, c.y - me.y));
   }
+}
+
+/** What the lever is in. On two wheels there is none: backwards is on foot. */
+function gearOf({ model, speed }: ShownCar): DriveState["gear"] {
+  if (onTwoWheels(model)) return null;
+  if (speed < -0.2) return "R";
+  return Math.abs(speed) * KMH < 1 && gas <= 0 ? "P" : "D";
 }
 
 function toHud(now: number): void {
@@ -464,8 +477,9 @@ function toHud(now: number): void {
   drive.set({
     mode: seat.at === 0 ? "driver" : "passenger",
     car: car.model.name,
-    kmh: kmhOf(speed),
-    gear: speed < -0.2 ? "R" : Math.abs(speed) * KMH < 1 && gas <= 0 ? "P" : "D",
+    build: car.model.build,
+    kmh: kmhOf(speed, car.model.dial),
+    gear: gearOf(car),
     street: streetAt(Math.floor(car.x), Math.floor(car.y)),
     seats: car.car.seats.map((id) =>
       id === null ? null : id === world.selfId ? "You" : (names.person(id) ?? "Somebody"),
@@ -515,7 +529,7 @@ export function driveFrame(now: number): void {
   sendReport(now);
   raceFrame(now, body);
   const ear = myCar() ?? self() ?? null;
-  carSounds.run(live.cars.values(), gas, ear);
+  carSounds.run(live.cars.values(), body && gas, ear);
   horns();
   toHud(now);
 }
@@ -526,40 +540,73 @@ export function driveFrame(now: number): void {
 function chaseTarget(): ChaseTarget | null {
   const car = myCar();
   if (!car || live.view !== "behind") return null;
+  const isBike = onTwoWheels(car.model);
+  if (live.distance === 2) return isBike ? fromTheSaddle(car) : fromTheBonnet(car);
   const { length, height } = car.model;
   const speed = Math.abs(car.speed);
-  // It looks a little into the turn, going forwards.
-  const a = car.a + (car.speed > 0 ? car.steer * 0.2 * Math.min(1, speed / 8) : 0);
-  const base = { id: car.car.id, speed, followMs: 35 };
-  if (live.distance === 2) {
-    // Just ahead of the windscreen, low over the bonnet. Looking back it is from behind the tail, not through the car.
-    const [screen, high] = BONNET[car.model.build];
-    const ahead = follow.lookBack ? -(length / 2 + 0.1) : length * screen + 0.08;
-    return {
-      ...base,
-      x: car.x + Math.cos(car.a) * ahead,
-      z: car.y + Math.sin(car.a) * ahead,
-      a: car.a,
-      eye: height * high,
-      distance: 0.06,
-      rise: 0.01,
-      lead: 4,
-      // Stuck to the car: any lag would put it back among the people in it.
-      followMs: 1,
-      locked: true,
-    };
-  }
   const far = live.distance === 1;
-  return {
-    ...base,
+  const base = {
+    id: car.car.id,
     x: car.x,
     z: car.y,
-    a,
+    // It looks a little into the turn, going forwards.
+    a: car.a + (car.speed > 0 ? car.steer * 0.2 * Math.min(1, speed / 8) : 0),
+    speed,
+    lead: far ? 2 : 1.4,
+    followMs: 35,
+  };
+  if (isBike) return { ...base, eye: SHOULDERS, distance: far ? 4.5 : 3.1, rise: far ? 1.7 : 0.9 };
+  return {
+    ...base,
     eye: height * 0.8 + 0.3,
     distance: far ? 3.8 + length * 1.3 : 2.4 + length,
     rise: far ? 1.9 + height * 0.6 : 0.9 + height * 0.4,
-    lead: far ? 2 : 1.4,
   };
+}
+
+/** From a point of the car, `ahead` of its middle and to the `right` of it, where it points. */
+function lookFrom(car: ShownCar, ahead: number, right: number, eye: number): ChaseTarget {
+  const [cos, sin] = [Math.cos(car.a), Math.sin(car.a)];
+  return {
+    id: car.car.id,
+    x: car.x + cos * ahead - sin * right,
+    z: car.y + sin * ahead + cos * right,
+    a: car.a,
+    speed: Math.abs(car.speed),
+    eye,
+    distance: 0.06,
+    rise: 0.01,
+    lead: 4,
+    // Stuck to the car: any lag would put it back among the people in it.
+    followMs: 1,
+    locked: true,
+  };
+}
+
+/** Just ahead of the windscreen, low over the bonnet. Looking back it is from behind the tail, not through the car. */
+function fromTheBonnet(car: ShownCar): ChaseTarget {
+  const { build, length, height } = car.model;
+  const [screen, high] = BONNET[build];
+  return lookFrom(car, follow.lookBack ? -(length / 2 + 0.1) : length * screen + 0.08, 0, height * high);
+}
+
+/**
+ * The rider's eyes, a little down on the handlebars. The head goes over with the bike in a turn, and up and back with
+ * its nose, but is held level, as one does. From behind the driver one looks over them.
+ */
+function fromTheSaddle(car: ShownCar): ChaseTarget {
+  const { build, length, height } = car.model;
+  const [screen, high] = BONNET[build];
+  if (follow.lookBack) return lookFrom(car, -(length / 2 + 0.1), 0, height * high);
+  const isPassenger = car.car.seats[0] !== null && car.car.seats[0] !== world.selfId;
+  const eye = isPassenger ? OVER_A_SHOULDER : height * high;
+  // It rears about where the back wheel stands.
+  const back = -length / 3;
+  const [reach, up] = [length * screen - back, Math.max(0, -car.dive)];
+  const tall = eye * Math.cos(up) + reach * Math.sin(up);
+  const ahead = back + reach * Math.cos(up) - eye * Math.sin(up);
+  const at = lookFrom(car, ahead, tall * Math.sin(car.lean), tall * Math.cos(car.lean) - LOOKS_DOWN);
+  return { ...at, rise: LOOKS_DOWN, lead: 1 };
 }
 
 /** The camera as chosen, kept for the next drive: behind or from above, and how far (near, far, bonnet). */
@@ -579,7 +626,7 @@ export function horn(): void {
   const car = myCar();
   if (!car) return;
   hornedAt = performance.now();
-  carSounds.horn(car.model);
+  carSounds.horn(car.model, car.car.id);
   void conn.carHorn().catch(() => {});
 }
 

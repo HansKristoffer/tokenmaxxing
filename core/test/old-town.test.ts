@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { OLD_TOWN_THINGS } from "../src/district.ts";
+import { couldBeAt, groundOf, insideSolid } from "../src/drive.ts";
 import { fishingWater } from "../src/fishing.ts";
 import { TOWN_HEIGHTS, townSolids } from "../src/fps/solids.ts";
 import { LEGEND, lotOf, townMap } from "../src/maps.ts";
 import * as old from "../src/old-town.ts";
 import { fixedLots } from "../src/town-plan.ts";
-import { AROUND, driven, walked } from "./ground.ts";
+import { AROUND, BIKE, driven, walked } from "./ground.ts";
 
 const towns = [0, 8, 30].map((n) => ({ n, map: townMap(Array.from({ length: n }, (_, i) => i)) }));
 
@@ -80,6 +81,21 @@ describe("the old town", () => {
         for (let x = 3.75; x < 38; x += 0.25) expect(reached(x, y), `${x},${y}`).toBe(false);
       for (let y = -1; y < 19; y += 0.25)
         for (let x = 0.75; x < 3.75; x += 0.25) expect(reached(x, y), `${x},${y}`).toBe(false);
+    });
+
+    test(`${n} companies: on two wheels one gets through every gate and gap, down every lane and over the square`, () => {
+      const reached = driven(map, BIKE);
+      const ground = groundOf(map, townSolids(map, []));
+      const near = (x: number, y: number) =>
+        [-0.25, 0, 0.25].some((dy) => [-0.25, 0, 0.25].some((dx) => reached(x + dx, y + dy)));
+      for (const [x, y] of [...map.find(old.COBBLE), ...map.find(":"), ...old.WALL_GAPS]) {
+        // A sign or a bench fills its tile.
+        if (insideSolid(ground.solids, x + 0.5, y + 0.5)) continue;
+        expect(near(x + 0.5, y + 0.5), `${x},${y}`).toBe(true);
+        expect(couldBeAt(ground, x + 0.5, y + 0.5, 2 * BIKE), `the server's word on ${x},${y}`).toBe(true);
+        if (map.at(x, y) === ":")
+          expect(couldBeAt(ground, x + 0.5, y + 0.5), `a car at ${x},${y}`).toBe(false);
+      }
     });
   }
 

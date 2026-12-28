@@ -50,6 +50,7 @@ function raise(out: Float32Array, [a, b, c]: readonly THREE.Vector3[], nx: numbe
   if (Math.abs(area) < 1e-9) return;
   const lo = (k: "x" | "z") => Math.max(0, Math.ceil(Math.min(a![k], b![k], c![k])));
   const hi = (k: "x" | "z", n: number) => Math.min(n, Math.floor(Math.max(a![k], b![k], c![k])));
+  let isMissed = true;
   for (let j = lo("z"); j <= hi("z", nz); j++)
     for (let i = lo("x"); i <= hi("x", nx); i++) {
       const u = ((b!.x - i) * (c!.z - j) - (c!.x - i) * (b!.z - j)) / area;
@@ -58,7 +59,14 @@ function raise(out: Float32Array, [a, b, c]: readonly THREE.Vector3[], nx: numbe
       if (u < -1e-6 || v < -1e-6 || w < -1e-6) continue;
       const at = j * (nx + 1) + i;
       out[at] = Math.max(out[at]!, u * a!.y + v * b!.y + w * c!.y);
+      isMissed = false;
     }
+  if (!isMissed) return;
+  // A footrest or a mirror's stalk falls between the threads of the net, and would stick out through the sheet.
+  const mid = (k: "x" | "y" | "z") => (a![k] + b![k] + c![k]) / 3;
+  const [i, j] = [Math.round(mid("x")), Math.round(mid("z"))];
+  if (i < 0 || j < 0 || i > nx || j > nz) return;
+  out[j * (nx + 1) + i] = Math.max(out[j * (nx + 1) + i]!, mid("y"));
 }
 
 /** The car's heights spread a little (it hangs clear of bumpers) and smoothed: cloth never dips far between two rises. */

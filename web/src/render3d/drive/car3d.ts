@@ -8,13 +8,17 @@
  * There are two builds of every model. The full one is for near by. The lean one, about a third of the triangles, is
  * the same outline with lamps, grilles and trim painted on: it is what Medium draws, and on High what a car wants once a
  * tile is smaller than some forty pixels, or from the chase camera beyond a street's length. Nothing moves when they swap.
+ *
+ * What goes on two wheels is asked for here too, and put together in `bike3d.ts`.
  */
-import type { CarModel } from "@tokenmaxxing/core/cars.ts";
+import { type CarModel, onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CAR_LINES, type P2 } from "../../art/car-lines.ts";
 import { lookOn } from "../engine/shade.ts";
 import { geometryDetail } from "../kit/kit.ts";
+import type { Ride } from "../people/ride.ts";
+import { bike3d } from "./bike3d.ts";
 import * as company from "./car3d-company.ts";
 import * as everyday from "./car3d-everyday.ts";
 import * as fast from "./car3d-fast.ts";
@@ -25,6 +29,7 @@ import {
   glassMaterial,
   type Lamp,
   lampMaterial,
+  onRoad,
   shadeMaterial,
 } from "./car3d-paint.ts";
 import { type Design, type Dress, type Rim, rimInk, type Seat, seatsOf } from "./car3d-parts.ts";
@@ -49,6 +54,10 @@ export interface CarPose {
   /** Radians the body rolls (the roof towards the car's right) and its nose dips. */
   lean: number;
   dive: number;
+  /** On two wheels, whether somebody holds it up; left out, it stands on its stand. */
+  ridden?: boolean;
+  /** And how fast it goes, tiles a second: the bars turn less, and at a stop a foot is on the ground. Left out, neither. */
+  speed?: number;
   brake: boolean;
   reverse: boolean;
   lights: boolean;
@@ -59,11 +68,13 @@ export interface Car3d {
   root: THREE.Object3D;
   /** What leans and dives: people sit in this one. */
   body: THREE.Object3D;
-  /** Front left, front right, rear left, rear right. */
+  /** Front left, front right, rear left, rear right; on two of them the front and the rear. */
   wheels: THREE.Object3D[];
   pose(p: CarPose): void;
   /** Where people sit, the driver first: the top of the cushion, in the car's tiles, and how big to draw them. */
   seats: Seat[];
+  /** On two wheels, how each of them sits and holds on: `pose` keeps it. */
+  riders?: readonly Ride[];
   /** The mouths of its pipes; an electric one has none. */
   exhaust: THREE.Vector3[];
   dispose(): void;
@@ -261,23 +272,9 @@ function drop(key: string, kit: Kit): void {
 
 // MARK: a car
 
-let ground: THREE.PlaneGeometry | null = null;
-/** A flat square on the road, for the shade under a car and the light before it. */
-function onRoad(material: THREE.Material, w: number, d: number, x: number, y: number): THREE.Mesh {
-  if (!ground) {
-    ground = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    ground.userData.shared = true;
-  }
-  const m = new THREE.Mesh(ground, material);
-  m.scale.set(w, 1, d);
-  m.position.set(x, y, 0);
-  m.raycast = () => {};
-  m.visible = false;
-  return m;
-}
-
 /** A car of `model` in `paint` (`#rrggbb`). Put `root` in a scene; `dispose` it when it is gone. */
 export function car3d(model: CarModel, paint: string, options: Car3dOptions = {}): Car3d {
+  if (onTwoWheels(model)) return bike3d(model, paint, options);
   const lean = options.lean ?? geometryDetail() === 0;
   const firm = options.company;
   const dress: Dress = {

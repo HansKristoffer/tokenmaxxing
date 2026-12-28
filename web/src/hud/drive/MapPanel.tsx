@@ -3,7 +3,7 @@
  * to wherever you point: walked at once on foot, shown in gold from a car. The list beside it does all of it from the
  * keyboard. What is where, and what a click is on, is `places.ts`.
  */
-import { carModel, PAINTS } from "@tokenmaxxing/core/cars.ts";
+import { carModel, iconOf, onTwoWheels, PAINTS } from "@tokenmaxxing/core/cars.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { CAR_PARKS, HALL, TOWNHOUSES } from "@tokenmaxxing/core/old-town.ts";
 import { mapOf, route, WALK_STEP_MS } from "@tokenmaxxing/core/world.ts";
@@ -58,6 +58,12 @@ function wayIn(map: GameMap, to: Place): [number, number] | null {
   return null;
 }
 
+/** What stands for whatever is parked at a spot somebody asked to be shown. */
+function iconAt(x: number, y: number): string {
+  const model = carModel([...fleet.values()].find((c) => c.x === x && c.y === y)?.model);
+  return model ? iconOf(model) : "🚗";
+}
+
 export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }) {
   const map = mapOf("town");
   const companies = useHud((s) => s.companies);
@@ -65,7 +71,7 @@ export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }
   const isDriving = useDrive((s) => s.mode !== "none");
   const guide = useWay();
   const [picked, setPicked] = useState<Place | null>(
-    at ? { id: "car", icon: "🚗", line: lineAt(at.x, at.y), ...at } : null,
+    at ? { id: "car", icon: iconAt(at.x, at.y), line: lineAt(at.x, at.y), ...at } : null,
   );
   const [asked, setAsked] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -93,6 +99,8 @@ export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }
   const mates = people.filter((p) => mine?.members.some((m) => m.userId === p.id));
   const home = houses.find((h) => h.id === mine?.id);
   const car = [...fleet.values()].find((c) => c.kind === "own" && c.owner === world.selfId);
+  const model = carModel(car?.model);
+  const icon = model ? iconOf(model) : "🚗";
   const me = isDriving ? myCar() : inTown ? self() : undefined;
   const here = me ? { x: me.x + (isDriving ? 0 : 0.5), y: me.y + (isDriving ? 0 : 0.5) } : null;
 
@@ -100,7 +108,12 @@ export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }
     setProblem(null);
     if (isDriving) {
       if (showWay(to)) return hud.set({ panel: null });
-      return setProblem("No road goes there. That one is for feet.");
+      const isThin = onTwoWheels(myCar()?.model ?? { build: "sedan" });
+      return setProblem(
+        isThin
+          ? "No road goes there. You'll fit through the lanes, but you're on your own."
+          : "No road goes there. That one is for feet.",
+      );
     }
     const tile = wayIn(map, to);
     if (!tile) return setProblem("There is no way to walk there.");
@@ -147,11 +160,7 @@ export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }
           people={people}
           mates={mates}
           home={home}
-          car={
-            car && !isDriving
-              ? { x: car.x, y: car.y, paint: car.paint, name: carModel(car.model)?.name ?? "" }
-              : null
-          }
+          car={car && !isDriving ? { x: car.x, y: car.y, paint: car.paint, icon } : null}
           here={here ? { ...here, a: isDriving ? myCar()!.a : null } : null}
           way={isDriving ? (guide?.rest.points ?? []) : []}
           picked={picked}
@@ -212,8 +221,8 @@ export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }
                       !isDriving &&
                       row({
                         id: "car",
-                        icon: "🚗",
-                        name: carModel(car.model)?.name ?? "My car",
+                        icon,
+                        name: model?.name ?? "My car",
                         x: car.x,
                         y: car.y,
                         line: lineAt(car.x, car.y),
@@ -244,7 +253,7 @@ export function MapPanel({ at }: { at?: { name: string; x: number; y: number } }
                   <dt>
                     <i className="p">P</i>
                   </dt>
-                  <dd>the town's own cars</dd>
+                  <dd>room to park</dd>
                 </div>
               </dl>
             </>
@@ -332,7 +341,7 @@ function Sheet({
   people: readonly Somebody[];
   mates: readonly Somebody[];
   home: Lodge | undefined;
-  car: { x: number; y: number; paint: number; name: string } | null;
+  car: { x: number; y: number; paint: number; icon: string } | null;
   here: { x: number; y: number; a: number | null } | null;
   way: readonly (readonly [number, number])[];
   picked: Place | null;
@@ -377,7 +386,8 @@ function Sheet({
     g.translate(-map.x0, -map.y0);
     paintWay(g, way, 0.95);
     for (const o of live.cars.values())
-      if (!o.mine) paintCar(g, o.x, o.y, o.a, (PAINTS[o.car.paint] ?? PAINTS[0]).colour, 0.75);
+      if (!o.mine)
+        paintCar(g, o.x, o.y, o.a, (PAINTS[o.car.paint] ?? PAINTS[0]).colour, 0.75, onTwoWheels(o.model));
     for (const p of people) paintPerson(g, p.x, p.y, false, 0.75);
   });
   const labels = useMemo(() => {
@@ -452,7 +462,8 @@ function Sheet({
               { ...at(car.x, car.y), "--paint": (PAINTS[car.paint] ?? PAINTS[0]).colour } as CSSProperties
             }
           >
-            🚗<small>yours</small>
+            {car.icon}
+            <small>yours</small>
           </span>
         )}
         {mates.map((p) => (

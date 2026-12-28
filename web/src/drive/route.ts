@@ -1,9 +1,10 @@
 /**
  * The way by road from one place in town to another, for the gold line on the driver's maps (`hud/drive/`). It goes
  * over the tiles that are asphalt, cobbles or planks, only where a car gets through (the bollards keep it out of the
- * old town), and stays off the kerbs. Pure over the map and its walls, so it is tested.
+ * old town), and stays off the kerbs. On two wheels it goes by the paths and over the square as well. Pure over the map
+ * and its walls, so it is tested.
  */
-import { CAR_MODELS, KMH } from "@tokenmaxxing/core/cars.ts";
+import { CAR_MODELS, type CarModel, KMH, TOWN_BIKE } from "@tokenmaxxing/core/cars.ts";
 import { carFree, type DriveGround } from "@tokenmaxxing/core/drive.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import { COBBLE, CROSSING, PLANKS, ROAD } from "@tokenmaxxing/core/old-town.ts";
@@ -20,8 +21,11 @@ export interface Way {
 export const metresOf = (tiles: number): number => Math.round((tiles * KMH) / 3.6);
 
 const DRIVEN: readonly string[] = [ROAD, CROSSING, COBBLE, PLANKS];
+/** And where else on two wheels: the paths, and the square. */
+const RIDDEN: readonly string[] = [...DRIVEN, ",", ":"];
 /** What stands in the way is felt for with a short car: turning a long one is the driver's business. */
 const PROBE = { ...CAR_MODELS[0]!, length: 1.2 };
+const SLIM_PROBE = CAR_MODELS.find((m) => m.id === TOWN_BIKE.model)!;
 /** A straight step, a diagonal one, and what a tile by the kerb costs more: tenths of a tile. */
 const STRAIGHT = 10;
 const DIAGONAL = 14;
@@ -44,13 +48,18 @@ export class Roads {
   /** 0 is no road, 1 a road by its kerb, 2 the middle of one. */
   private readonly tiles: Uint8Array;
   private readonly passable = new Map<number, boolean>();
+  private readonly probe: CarModel;
 
+  /** `isBike`: the net of what goes on two wheels. */
   constructor(
     private readonly map: GameMap,
     private readonly ground: DriveGround,
+    isBike = false,
   ) {
+    this.probe = isBike ? SLIM_PROBE : PROBE;
+    const goesOn = isBike ? RIDDEN : DRIVEN;
     const { width, height, x0, y0 } = map;
-    const isRoad = (x: number, y: number) => DRIVEN.includes(map.at(x, y));
+    const isRoad = (x: number, y: number) => goesOn.includes(map.at(x, y));
     this.tiles = new Uint8Array(width * height);
     for (let j = 0; j < height; j++)
       for (let i = 0; i < width; i++) {
@@ -76,7 +85,7 @@ export class Roads {
     let ok = this.passable.get(key);
     if (ok === undefined) {
       const a = Math.atan2(dy, dx);
-      ok = [0.5, 1].every((k) => carFree(this.ground, x + 0.5 + dx * k, y + 0.5 + dy * k, a, PROBE));
+      ok = [0.5, 1].every((k) => carFree(this.ground, x + 0.5 + dx * k, y + 0.5 + dy * k, a, this.probe));
       this.passable.set(key, ok);
     }
     return ok;
@@ -165,7 +174,7 @@ export class Roads {
       const [x, y] = [ax + ((bx - ax) * s) / steps, ay + ((by - ay) * s) / steps];
       const tile = this.at(Math.floor(x), Math.floor(y));
       if (tile === 0 || (tile === 1 && !straight)) return false;
-      if (tile === 1 && !carFree(this.ground, x, y, a, PROBE)) return false;
+      if (tile === 1 && !carFree(this.ground, x, y, a, this.probe)) return false;
     }
     return true;
   }

@@ -11,6 +11,7 @@
  * moment old by the time one sees it, so a bump would be decided by the line and not by the driving.
  */
 import type { CarModel } from "./cars.ts";
+import { NARROWEST } from "./drive.ts";
 import {
   MAX_SIDE_BET,
   MAX_STAKE,
@@ -402,9 +403,15 @@ const LEVEL = { top: 12.6, pull: 8.4, grip: 0.86, rough: 0.42 } as const;
 /** Over the grass every car has tyres for it: at least this much of its top speed is left there. */
 const RALLY = 0.78;
 
-/** `model` as it goes in a race on `course`. */
+/** Whether it may be raced: anything with an engine. Whoever comes on a bycykel gets a loaner. */
+export const mayRace = (model: CarModel): boolean => model.build !== "bicycle";
+
+/**
+ * `model` as it goes in a race on `course`. A motorcycle is held to a car's width there: what keeps the cars on the
+ * road keeps it there too, or it would cut every corner through the old town.
+ */
 export function tuned(model: CarModel, tune: Tune, course: Course): CarModel {
-  const goes = tune === "level" ? { ...model, ...LEVEL } : model;
+  const goes = { ...model, ...(tune === "level" && LEVEL), width: Math.max(model.width, NARROWEST) };
   return course.gatesAt ? { ...goes, rough: Math.max(goes.rough, RALLY) } : goes;
 }
 

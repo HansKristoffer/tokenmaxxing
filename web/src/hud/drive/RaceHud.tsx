@@ -2,8 +2,10 @@
  * A race from behind the wheel: who lies where down the left as on a timing screen, the lights at the start, the gate one
  * has missed, and how it went. In no race, a line about the one somebody calls.
  */
+import { onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import { courseIn, type Race, racerIn, raceTime } from "@tokenmaxxing/core/races.ts";
 import { useEffect, useRef } from "react";
+import { myCar } from "../../drive/live.ts";
 import { clockOf, raceNow, useRace } from "../../drive/race.ts";
 import { serverNow, world } from "../../game/world.ts";
 import { hud, useHud } from "../../store.ts";
@@ -134,10 +136,12 @@ function Warning({ stake }: { stake: number }) {
   const isLost = useRace((s) => s.isLost);
   const isQuitting = useRace((s) => s.isQuitting);
   if (!isLost && !isQuitting) return null;
+  const mine = myCar();
+  const isThin = mine !== null && onTwoWheels(mine.model);
   return (
     <p className="race-lost" role="status">
       {isQuitting
-        ? `Out of the car is out of the race${stake > 0 ? `, and your ${coins(stake)} stays` : ""}. Again to get out.`
+        ? `${isThin ? "Off it" : "Out of the car"} is out of the race${stake > 0 ? `, and your ${coins(stake)} stays` : ""}. Again to get ${isThin ? "off" : "out"}.`
         : "↩ The gate is behind you"}
     </p>
   );

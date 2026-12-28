@@ -1,25 +1,37 @@
 /**
  * The cars on the 2D tier. A car points anywhere, so there is no one sprite to draw: each model is cut into a stack of
  * flat layers a pixel high, from the lines the 3D one is built on (`car-lines.ts`), and a sprite is that stack turned and
- * drawn from the wheels up, every layer a little higher on the picture than the one under it.
+ * drawn from the wheels up, every layer a little higher on the picture than the one under it. What goes on two wheels is
+ * asked for here as well, and comes from `bikes2d.ts`.
  */
-import type { CarModel } from "@tokenmaxxing/core/cars.ts";
+import { type CarModel, onTwoWheels } from "@tokenmaxxing/core/cars.ts";
 import { TILE } from "@tokenmaxxing/core/world.ts";
+import { bikeLamps, bikePixels, bikeSprite } from "./bikes2d.ts";
+import {
+  ABOVE,
+  AWAY,
+  BRAKE,
+  BYBIL,
+  type CarDress,
+  type CarLook,
+  type CarPixels,
+  type CarSprite,
+  CHROME,
+  LAMP,
+  type Lamps,
+  TAIL,
+  TURNS,
+  turnOf,
+} from "./car-inks.ts";
 import { along, at, CAR_LINES, type CarLines, type P2, windowsOf } from "./car-lines.ts";
 import { C, shade } from "./palette.ts";
 import { bake } from "./pixels.ts";
 
-/** How many ways a car can point. */
-export const TURNS = 32;
 /** How far up the picture a pixel of height goes: they are looked down on, more than people are. */
 const RISE = 0.75;
 
 const CREAM = "#f4efe2";
-const CHROME = "#cdd5da";
 const TRIM = "#3a3943";
-const LAMP = "#fff3cf";
-const TAIL = "#a3251f";
-const BRAKE = "#ff4a34";
 const GLASS = "#3f5b70";
 const GLASS_TOP = "#8fb8cf";
 const AMBER = "#ee8d22";
@@ -84,13 +96,6 @@ const TRIMS: Record<string, Trim> = {
   mergecedes: { dye: [...ends("mergecedes", CHROME, [0.42, 0.52], [[0.6, 0.82], [0.38, 0.7]], [[0.62, 0.86], [0.34, 0.9]]), [AMBER, nose, [0.6, 0.82], [0.7, 0.9]], ["#565b66", all, [0.2, 0.5], all], [C.ink, nose, [0.56, 0.86], [0, 0.26]], [CHROME, nose, [0.86, 0.96], [0, 0.32]]] },
 };
 
-export interface CarDress {
-  /** One of the town's own. */
-  town?: boolean;
-  /** The company's colour. */
-  firm?: string;
-}
-const BYBIL = "#2f9a52";
 /** What a dress adds: the town's green band and its sign, a company's stripe. */
 function dressed(id: string, { town, firm }: CarDress): Trim {
   const { H } = CAR_LINES[id]!;
@@ -207,29 +212,9 @@ function stackOf(model: CarModel, dress: CarDress): Stack {
 
 // MARK: the sprite
 
-export interface CarSprite {
-  canvas: HTMLCanvasElement;
-  /** The car's middle on the ground, in the sprite. */
-  x: number;
-  y: number;
-}
-export interface CarLook extends CarDress {
-  brake?: boolean;
-}
-
-/** How much lighter a car is from above, and darker on the side that has the sun behind it. */
-const ABOVE = 0.16;
-const AWAY = -0.2;
-
-const turnOf = (a: number): number => ((Math.round((a / (Math.PI * 2)) * TURNS) % TURNS) + TURNS) % TURNS;
-
 /** The pixels of a car pointing `turn` of `TURNS` round (0 is east, going clockwise), row by row: `""` where it is not. */
-export function carPixels(
-  model: CarModel,
-  paint: string,
-  turn: number,
-  look: CarLook = {},
-): { size: number; rows: string[][]; y: number } {
+export function carPixels(model: CarModel, paint: string, turn: number, look: CarLook = {}): CarPixels {
+  if (onTwoWheels(model)) return bikePixels(model, paint, turn, look);
   const { long, wide, tall, cells, inks } = stackOf(model, look);
   const a = (turn / TURNS) * Math.PI * 2;
   const [cos, sin] = [Math.cos(a), Math.sin(a)];
@@ -276,6 +261,7 @@ const KEPT = 400;
 
 /** A car pointing along `a` (radians, 0 is east and a quarter turn south). Draw it with its `x` and `y` where the car is. */
 export function carSprite(model: CarModel, paint: string, a: number, look: CarLook = {}): CarSprite {
+  if (onTwoWheels(model)) return bikeSprite(model, paint, a, look);
   const turn = turnOf(a);
   const key = `${model.id}.${paint}.${turn}.${look.town ? "town" : (look.firm ?? "")}.${look.brake ? 1 : 0}`;
   let s = sprites.get(key);
@@ -296,7 +282,8 @@ export function carSprite(model: CarModel, paint: string, a: number, look: CarLo
 }
 
 /** Where its lamps are from the car's middle, in world pixels, for the light round them at night: two and two. */
-export function carLamps(model: CarModel, a: number): { head: P2[]; tail: P2[] } {
+export function carLamps(model: CarModel, a: number): Lamps {
+  if (onTwoWheels(model)) return bikeLamps(model, a);
   const turn = (turnOf(a) / TURNS) * Math.PI * 2;
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   const spot = (along: number, across: number): P2 => {

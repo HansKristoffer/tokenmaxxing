@@ -115,25 +115,34 @@ export function lampMaterial(lamp: Lamp): THREE.MeshBasicMaterial {
 
 const flat = (draw: (g: CanvasRenderingContext2D) => void) => shared(canvasTexture(64, 64, draw, true));
 
-let beam: THREE.MeshBasicMaterial | null = null;
-/** The light the headlamps throw on the road: two soft cones, laid flat, their foot at the left edge of the picture. */
-export function beamMaterial(): THREE.MeshBasicMaterial {
-  beam ??= shared(
+const beams = new Map<1 | 2, THREE.MeshBasicMaterial>();
+/**
+ * The light the headlamps throw on the road: a soft cone each, laid flat, their foot at the left edge of the picture. A
+ * car's begin under its bumper; the one of a motorcycle, which hides nothing, comes up out of the dark.
+ */
+export function beamMaterial(cones: 1 | 2 = 2): THREE.MeshBasicMaterial {
+  let beam = beams.get(cones);
+  if (beam) return beam;
+  beam = shared(
     new THREE.MeshBasicMaterial({
       map: flat((g) => {
         g.clearRect(0, 0, 64, 64);
         g.filter = "blur(2.5px)";
-        for (const y of [24, 40]) {
-          const light = g.createRadialGradient(10, y, 1, 22, y, 34);
-          light.addColorStop(0, "rgba(255,255,255,0.5)");
-          light.addColorStop(0.45, "rgba(255,255,255,0.2)");
+        for (const y of cones === 2 ? [24, 40] : [32]) {
+          const from = cones === 2 ? 10 : 24;
+          const light = g.createRadialGradient(from, y, 1, from + 6, y, 34);
+          light.addColorStop(0, `rgba(255,255,255,${cones === 2 ? 0.5 : 0.8})`);
+          light.addColorStop(0.45, `rgba(255,255,255,${cones === 2 ? 0.2 : 0.4})`);
           light.addColorStop(1, "rgba(255,255,255,0)");
           g.fillStyle = light;
           g.beginPath();
-          g.moveTo(0, y - 5);
-          g.lineTo(60, y - 18);
-          g.lineTo(60, y + 18);
-          g.lineTo(0, y + 5);
+          if (cones === 1) g.ellipse(34, y, 26, 17, 0, 0, 7);
+          else {
+            g.moveTo(0, y - 5);
+            g.lineTo(60, y - 18);
+            g.lineTo(60, y + 18);
+            g.lineTo(0, y + 5);
+          }
           g.fill();
         }
         g.filter = "none";
@@ -145,6 +154,7 @@ export function beamMaterial(): THREE.MeshBasicMaterial {
       blending: THREE.AdditiveBlending,
     }),
   );
+  beams.set(cones, beam);
   return beam;
 }
 
@@ -167,4 +177,19 @@ export function shadeMaterial(): THREE.MeshBasicMaterial {
     }),
   );
   return shade;
+}
+
+let ground: THREE.PlaneGeometry | null = null;
+/** A flat square on the road, for the shade under a car and the light before it. */
+export function onRoad(material: THREE.Material, w: number, d: number, x: number, y: number): THREE.Mesh {
+  if (!ground) {
+    ground = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    ground.userData.shared = true;
+  }
+  const m = new THREE.Mesh(ground, material);
+  m.scale.set(w, 1, d);
+  m.position.set(x, y, 0);
+  m.raycast = () => {};
+  m.visible = false;
+  return m;
 }
