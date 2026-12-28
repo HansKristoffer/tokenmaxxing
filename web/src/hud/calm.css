@@ -1,7 +1,7 @@
 /*
- * The calm HUD (`calm.ts`): all of it is there, a line at a time. What is pointed at opens, and what needs somebody
- * (a Battle Royale being called, people asking to join the company) stays up as it is. A small screen folds things its own
- * way (the tray), so none of this is for it. First, the V, which the full HUD has too.
+ * The calm HUD (`calm.ts`): all of it is there, a line at a time. What is pointed at opens, what is pinned stays open, and
+ * what needs somebody (a Battle Royale being called, people asking to join the company) stays up as it is. A small screen
+ * folds things its own way (the tray), so none of this is for it. First, the V, which the full HUD has too.
  */
 .view-key {
   display: inline-flex;
@@ -60,8 +60,31 @@ html:not([data-hud="calm"]) .minimap .view-key span {
     /* The strips at the top: no boxes, and only today, the coins and the menu until they are pointed at. */
     .stats-chip {
       gap: 0;
+      max-width: calc(100vw - 64px);
       border-radius: 4px;
       background: var(--soft);
+    }
+
+    /* Leave room for the help button. The weather yields first and still has its tooltip. */
+    .stats-chip .world {
+      flex-shrink: 1;
+      min-width: 64px;
+    }
+
+    .stats-chip .sky {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 1080px) {
+      #hud > .fps-meter {
+        left: 12px;
+        top: 48px;
+      }
+
+      .stats-chip .bar > :is(button, span) {
+        padding-inline: 6px;
+      }
     }
 
     .stats-chip > .bar.bar {
@@ -97,8 +120,14 @@ html:not([data-hud="calm"]) .minimap .view-key span {
       order: -1;
     }
 
-    .stats-chip:not(:hover, :focus-within, :has(.photo-booth)) .extra {
+    /* Focus counts where the keyboard put it: after a click the strip and the boxes fold as the pointer leaves. */
+    .stats-chip:not(.pinned, :hover, :has(:focus-visible), :has(.photo-booth)) .extra {
       display: none;
+    }
+
+    :is(.stats-chip, .corner) button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
     }
 
     .hints:not(:hover, :focus-within) {
@@ -109,20 +138,30 @@ html:not([data-hud="calm"]) .minimap .view-key span {
       opacity: 0.65;
     }
 
-    /* The boxes on the right: a line each. One opens over those under it, so that they stay where they are. */
+    /*
+     * The boxes on the right: a line each. Pointed at, one opens over those under it, so that they stay where they are.
+     * Pinned, it takes its room and they move down, as far as the map. Past that they scroll, all of them as one.
+     */
     .corner {
       top: 48px;
-      display: grid;
-      grid-auto-rows: 27px;
-      justify-items: end;
+      align-items: flex-end;
       gap: 4px;
+      max-height: calc(100vh - 236px);
+    }
+
+    .corner.crowded {
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
     }
 
     .corner > section:not(.calling, .loose) {
+      flex: none;
       width: 190px;
+      max-width: 100%;
       height: 27px;
       padding: 0;
-      overflow: hidden;
+      overflow: clip;
       border: 0;
       background: var(--soft);
       box-shadow: none;
@@ -131,21 +170,31 @@ html:not([data-hud="calm"]) .minimap .view-key span {
       > .plaque {
         position: static;
         display: flex;
-        justify-content: space-between;
+        flex: none;
+        align-items: center;
         gap: 8px;
         width: 100%;
         max-width: none;
         height: 27px;
         padding: 0 9px;
         border: 0;
+        border-radius: 10px 10px 0 0;
         background: none;
         box-shadow: none;
         color: var(--paper);
         line-height: 27px;
       }
 
+      > .plaque:hover {
+        background: rgba(251, 247, 239, 0.12);
+      }
+
+      /* The note, and the pin after it, at the far end. */
+      > .plaque > :first-child {
+        margin: 0 0 0 auto;
+      }
+
       > .plaque small {
-        margin: 0;
         padding: 0;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -153,19 +202,98 @@ html:not([data-hud="calm"]) .minimap .view-key span {
         color: var(--accent);
         line-height: 27px;
       }
+
+      > .corner-body {
+        position: absolute;
+        top: 27px;
+        left: 0;
+        width: 100%;
+        padding: 4px 8px 8px;
+        border-radius: 0 0 10px 10px;
+        background: var(--panel-solid);
+      }
     }
 
-    .corner > section:not(.calling, .loose):is(:hover, :focus-within) {
+    .corner > section:not(.calling, .loose, .pinned):is(:hover, :has(:focus-visible)) {
       z-index: 2;
       width: 220px;
-      height: max-content;
-      padding: 0 8px 8px;
+      overflow: visible;
+      border-radius: 10px 10px 0 0;
       background: var(--panel-solid);
+    }
 
-      > .plaque {
-        width: calc(100% + 16px);
-        margin: 0 -8px 4px;
+    .corner > section.pinned:not(.calling, .loose) {
+      width: 220px;
+      height: auto;
+      background: var(--panel);
+
+      > .corner-body {
+        position: static;
+        background: none;
       }
+    }
+
+    .corner.crowded > section:not(.pinned, .calling, .loose) {
+      > .corner-body {
+        max-height: var(--preview-height);
+        overflow-y: auto;
+      }
+
+      &[data-above]:is(:hover, :has(:focus-visible)) {
+        border-radius: 0 0 10px 10px;
+
+        > .corner-body {
+          top: auto;
+          bottom: 100%;
+          border-radius: 10px 10px 0 0;
+        }
+      }
+    }
+
+    /* The page a box is the short of, under what it says of it. */
+    .corner .corner-page {
+      display: block;
+      width: 100%;
+      min-height: 24px;
+      padding: 0 4px;
+      font-size: 11px;
+      text-align: left;
+      text-decoration: none;
+    }
+
+    .corner .corner-page:hover {
+      background: none;
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    /* One that calls people together is up whole, its tag clear of the line over it. */
+    .corner > section:is(.calling, .loose) {
+      flex: none;
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    /* A pin: an outline in a preview, gold where it holds. None on a box that is a line. */
+    .hud-pin {
+      display: block;
+      flex: none;
+      width: 12px;
+      height: 12px;
+      fill: var(--muted);
+      shape-rendering: crispEdges;
+    }
+
+    .corner > section:not(.pinned, :hover, :has(:focus-visible)) .hud-pin {
+      display: none;
+    }
+
+    :is(.plaque, .icon):hover > .hud-pin {
+      fill: var(--text);
+    }
+
+    :is(.plaque, .icon)[aria-pressed="true"] > .hud-pin {
+      fill: var(--accent);
     }
 
     /* The map: a picture, with the V on it. */
@@ -232,6 +360,13 @@ html:not([data-hud="calm"]) .minimap .view-key span {
 
     #hud:has(> .drive-hud.walking) .chat-dock:not(.quiet) {
       z-index: 3;
+    }
+
+    /* With the round map on the left the prompt fits below the player, even on a short screen. */
+    @media (max-width: 1150px) {
+      #hud:has(> .drive-hud.walking):not(:has(> .hotbar)) > .key-prompt {
+        bottom: 56px;
+      }
     }
 
     .drive-hud.walking .view-key {

@@ -6,7 +6,8 @@ import { hpLeft, hpShare, hpTone, opensAt } from "../game/raidfx.ts";
 import { travel } from "../game/send.ts";
 import { world } from "../game/world.ts";
 import { conn } from "../net.ts";
-import { hud, toast, useHud } from "../store.ts";
+import { toast, useHud } from "../store.ts";
+import { CornerCard } from "./CornerCard.tsx";
 import { dayText, durationText } from "./format.ts";
 import { LootSection } from "./Loot.tsx";
 import { HowItWorks, Modal, Pills, RankList, useTicker } from "./ui.tsx";
@@ -34,13 +35,18 @@ export function RaidBox() {
   useTicker(60_000, !!raid);
   if (!raid) return null;
   return (
-    <section className="panel raid-box" aria-label="Raid">
-      <button type="button" className="plaque" onClick={() => hud.set({ panel: { kind: "raid" } })}>
-        Raid ›
+    <CornerCard
+      id="raid"
+      className="raid-box"
+      label="Raid"
+      title="Raid"
+      note={
         <small>
           {raid.closed ? `opens ${opensAt(raid)}` : `${durationText(raid.endsAt - Date.now())} left`}
         </small>
-      </button>
+      }
+      page={{ name: "Raid", panel: { kind: "raid" } }}
+    >
       <div className="raid-line">
         <span className="who">
           {raid.boss.emoji} {raid.boss.name}
@@ -51,7 +57,7 @@ export function RaidBox() {
         </small>
       </div>
       <HpBar raid={raid} />
-    </section>
+    </CornerCard>
   );
 }
 

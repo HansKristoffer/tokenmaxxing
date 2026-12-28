@@ -1,5 +1,6 @@
 import { compact } from "@tokenmaxxing/core/format.ts";
-import { hud, useHud } from "../store.ts";
+import { useHud } from "../store.ts";
+import { CornerCard } from "./CornerCard.tsx";
 import { RankList } from "./ui.tsx";
 
 /** Always in the top-right corner: today's top five, and me if I'm further down (the server's `today`). */
@@ -9,10 +10,14 @@ export function MiniBoard() {
   const mine = board.find((r) => r.isMe && r.tokens > 0);
 
   return (
-    <section className="panel miniboard" aria-label="Today's leaderboard">
-      <button type="button" className="plaque" onClick={() => hud.set({ panel: { kind: "leaderboard" } })}>
-        Today ›{mine && <small className="calm-only">#{mine.rank}</small>}
-      </button>
+    <CornerCard
+      id="today"
+      className="miniboard"
+      label="Today's leaderboard"
+      title="Today"
+      note={mine && <small className="calm-only">#{mine.rank}</small>}
+      page={{ name: "Leaderboard", panel: { kind: "leaderboard" } }}
+    >
       {board.length === 0 ? (
         <p className="muted small">Nobody has run an agent yet today.</p>
       ) : (
@@ -28,6 +33,6 @@ export function MiniBoard() {
           }))}
         />
       )}
-    </section>
+    </CornerCard>
   );
 }

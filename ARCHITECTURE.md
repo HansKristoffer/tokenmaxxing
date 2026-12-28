@@ -210,6 +210,9 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   (`game/world.ts`) and the HUD's store (`store.ts`, read with `useSyncExternalStore`). React draws only the HUD;
   game state never passes through React. A panel is one case of the `Panel` union, so the compiler finds every
   place a new one must be handled.
+- **The calm HUD** previews a corner card on hover or keyboard focus. Clicking its heading pins it open and a link
+  inside opens the full page (`hud/CornerCard.tsx`). Each card and the stats strip remember their own pin in
+  `hud/calm.ts`. The full HUD and the small-screen tray always show the contents.
 - **Movement:** a step goes to one of the eight tiles round you; a diagonal costs as much more time as it is longer, and is
   only taken when both tiles beside it are open. Your own steps are predicted and corrected by the server. The server's echo of your position is a
   round trip late, so the tiles you walked off recently (`game/trail.ts`) are your own steps coming back, not the

@@ -13,6 +13,7 @@ import { world } from "../game/world.ts";
 import { arcade, conn, openMatch } from "../net.ts";
 import { hud, useHud } from "../store.ts";
 import { Chat } from "./Chat.tsx";
+import { CornerCard } from "./CornerCard.tsx";
 import { MentionInput } from "./MentionInput.tsx";
 import { Modal, useRun, useTicker } from "./ui.tsx";
 
@@ -192,10 +193,14 @@ export function GamesBox() {
   const matchId = lobby.me.match;
   const openArcade = () => hud.set({ panel: { kind: "arcade" } });
   return (
-    <section className="panel games-box" aria-label="Games">
-      <button type="button" className="plaque" onClick={openArcade}>
-        Games ›{playing.length > 0 && <small>{playing.length} playing</small>}
-      </button>
+    <CornerCard
+      id="games"
+      className="games-box"
+      label="Games"
+      title="Games"
+      note={playing.length > 0 && <small>{playing.length} playing</small>}
+      page={{ name: "Arcade", panel: { kind: "arcade" } }}
+    >
       <ul>
         <PokerRow compact />
         <RouletteRow compact />
@@ -237,7 +242,7 @@ export function GamesBox() {
         </button>
       )}
       {error && <p className="error small">{error}</p>}
-    </section>
+    </CornerCard>
   );
 }
 

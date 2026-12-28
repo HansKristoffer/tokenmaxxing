@@ -4,6 +4,7 @@ import { travel } from "../game/send.ts";
 import { roomName, self, world } from "../game/world.ts";
 import { conn, town } from "../net.ts";
 import { useHud } from "../store.ts";
+import { CornerCard } from "./CornerCard.tsx";
 
 /** Rooms shown before "+N more". */
 const SHOWN = 5;
@@ -29,10 +30,13 @@ export function RoomsBox() {
   };
   const shown = all ? rooms : rooms.slice(0, SHOWN);
   return (
-    <section className="panel games-box rooms-box" aria-label="Where people are">
-      <span className="plaque">
-        Rooms<small>{rooms.reduce((n, [, m]) => n + m, 0)} online</small>
-      </span>
+    <CornerCard
+      id="rooms"
+      className="games-box rooms-box"
+      label="Where people are"
+      title="Rooms"
+      note={<small>{rooms.reduce((n, [, m]) => n + m, 0)} online</small>}
+    >
       <ul>
         {shown.map(([room, n]) => {
           const house = memberRoomOf(room);
@@ -61,7 +65,7 @@ export function RoomsBox() {
           </li>
         )}
       </ul>
-    </section>
+    </CornerCard>
   );
 }
 

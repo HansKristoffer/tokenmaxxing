@@ -29,7 +29,8 @@ import { Collection } from "./Collection.tsx";
 import { CompanyCard } from "./CompanyCard.tsx";
 import { CompanyPanel } from "./CompanyPanel.tsx";
 import { CompanyShop } from "./CompanyShop.tsx";
-import { useRoundMap } from "./calm.ts";
+import { Corner, hudButtons, StripPin } from "./CornerCard.tsx";
+import { pins, useFolds, useRoundMap } from "./calm.ts";
 import { DriveHud } from "./drive/DriveHud.tsx";
 import { DriveMap } from "./drive/DriveMap.tsx";
 import { DriveMenu } from "./drive/DriveMenu.tsx";
@@ -124,14 +125,14 @@ export function Hud() {
                   </button>
                 ))}
               </div>
-              {tray === "info" && <Corner />}
+              {tray === "info" && <Boxes />}
               {tray === "chat" && <Chat />}
               {tray === "map" && <Minimap />}
               <Banners />
             </>
           ) : (
             <>
-              <Corner />
+              <Boxes />
               <Banners />
               {!beside && <Chat />}
               {isRound ? (
@@ -206,15 +207,15 @@ function Banners() {
   );
 }
 
-function Corner() {
+function Boxes() {
   return (
-    <div className="corner">
+    <Corner>
       <MiniBoard />
       <FpsBox />
       <GamesBox />
       <RoomsBox />
       <RaidBox />
-    </div>
+    </Corner>
   );
 }
 
@@ -299,9 +300,11 @@ function Stats() {
   const wallet = useHud((s) => s.wallet);
   const waiting = useHud((s) => s.me?.company?.applicants.length ?? 0);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const folds = useFolds();
+  const isPinned = pins.strip.use() && folds;
   const companyLabel = waiting ? `Company: ${waiting} asking to join` : "Company";
   return (
-    <div className="stats-chip">
+    <div className={isPinned ? "stats-chip pinned" : "stats-chip"} {...hudButtons}>
       <AppUpdate />
       <div className="panel bar world">
         <Sky />
@@ -429,6 +432,7 @@ function Stats() {
         >
           🏢{waiting > 0 && <span className="count">{waiting}</span>}
         </button>
+        {folds && <StripPin isPinned={isPinned} />}
         <button
           type="button"
           className="icon"
