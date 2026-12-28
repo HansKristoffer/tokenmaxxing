@@ -24,6 +24,7 @@ export const pins = {
   games: pin("games"),
   rooms: pin("rooms"),
   raid: pin("raid"),
+  races: pin("races"),
 };
 
 /** Whether the strip and the boxes fold: on a calm HUD, but not on a small screen, which has the tray. */

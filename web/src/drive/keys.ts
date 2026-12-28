@@ -18,7 +18,8 @@ export type Action =
   | "help"
   | "lights"
   | "back"
-  | "reset";
+  | "reset"
+  | "race";
 
 /** The keys, by `KeyboardEvent.code` (where they are on the board, whatever the language types with them). */
 export const KEYS: Record<Action, readonly string[]> = {
@@ -36,6 +37,7 @@ export const KEYS: Record<Action, readonly string[]> = {
   lights: ["KeyL"],
   back: ["KeyQ"],
   reset: ["KeyR"],
+  race: ["KeyT"],
 };
 
 /**
@@ -70,6 +72,7 @@ export const DRIVER_HINTS: readonly Hint[] = [
   ["E", "horn", true],
   ["C", "camera", true],
   ["M", "map", true],
+  ["T", "race", true],
   ["F", "get out", true],
   ["Q", "look back"],
   ["L", "lights"],
@@ -81,6 +84,7 @@ export const RIDER_HINTS: readonly Hint[] = [
   ["F", "get out", true],
   ["C", "camera", true],
   ["M", "map", true],
+  ["T", "races"],
   ["Q", "look back"],
   ["V", "from above"],
   ["H", "these keys"],

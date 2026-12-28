@@ -19,17 +19,20 @@ const wornIn = async (own: (file: string) => boolean): Promise<Set<string>> => {
   return out;
 };
 
-test("the drive's stylesheet has no rule that lands on what is not the drive's", async () => {
-  const worn = await wornIn((f) => f.startsWith("hud/drive/"));
-  const css = (await Bun.file(`${SRC}hud/drive/drive.css`).text()).replace(/\/\*[\s\S]*?\*\//g, "");
-  const leaks: string[] = [];
-  for (const [, selectors] of css.matchAll(/([^{}]+)\{/g))
-    for (const one of selectors!.split(",").map((s) => s.trim())) {
-      if (one.startsWith("@") || one.startsWith(":root")) continue;
-      const names = [...one.matchAll(/\.([a-z][a-z0-9_-]*)/g)].map(([, name]) => name!);
-      // One class of its own anywhere in it keeps a rule at home.
-      const isOwn = names.some((n) => !worn.has(n) || n.startsWith("drive-") || n === "view-key");
-      if (names.length && !isOwn) leaks.push(one);
-    }
-  expect(leaks).toEqual([]);
-});
+test.each(["drive.css", "races.css"])(
+  "%s has no rule that lands on what is not the drive's",
+  async (sheet) => {
+    const worn = await wornIn((f) => f.startsWith("hud/drive/"));
+    const css = (await Bun.file(`${SRC}hud/drive/${sheet}`).text()).replace(/\/\*[\s\S]*?\*\//g, "");
+    const leaks: string[] = [];
+    for (const [, selectors] of css.matchAll(/([^{}]+)\{/g))
+      for (const one of selectors!.split(",").map((s) => s.trim())) {
+        if (one.startsWith("@") || one.startsWith(":root")) continue;
+        const names = [...one.matchAll(/\.([a-z][a-z0-9_-]*)/g)].map(([, name]) => name!);
+        // One class of its own anywhere in it keeps a rule at home.
+        const isOwn = names.some((n) => !worn.has(n) || n.startsWith("drive-") || n === "view-key");
+        if (names.length && !isOwn) leaks.push(one);
+      }
+    expect(leaks).toEqual([]);
+  },
+);

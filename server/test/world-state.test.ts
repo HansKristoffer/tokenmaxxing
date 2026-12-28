@@ -219,6 +219,7 @@ test("a roulette refund the town fails to make is asked for again", async () => 
   const town = {
     seed: async () => seed,
     pokerRelease: async () => 0,
+    releaseRaces: async () => 0,
     rouletteRefund: async (...args: unknown[]) => {
       if (args.length === 0) return 0;
       asked.push(args);

@@ -12,6 +12,7 @@ import type { Ticket } from "@tokenmaxxing/core/cop.ts";
 import { levelFor, levelTitle } from "@tokenmaxxing/core/format.ts";
 import { OFFICE_LEVEL } from "@tokenmaxxing/core/office.ts";
 import type { PrestigeBadge } from "@tokenmaxxing/core/prestige-run.ts";
+import { RACE_GAME } from "@tokenmaxxing/core/races.ts";
 import { addDays, dayKey, type RangeKey, rangeDays } from "@tokenmaxxing/core/range.ts";
 import { type Brand, houseTier, type Look } from "@tokenmaxxing/core/world.ts";
 import { sortBy, sumBy } from "hanzio";
@@ -341,10 +342,12 @@ export async function badgeFactsOf(
     raidKills: kept.raids.reduce((n, w) => n + w.kills.filter((k) => k.raiders.includes(userId)).length, 0),
     lootOwned: await scalar(sql, "SELECT COUNT(DISTINCT item) AS n FROM loot WHERE user_id = ?", userId),
     gamesPlayed: g?.played ?? 0,
+    // The kinds one sits down to: whoever has played them all has the badge, whatever is driven outside.
     gameTypes: await scalar(
       sql,
-      "SELECT COUNT(DISTINCT game) AS n FROM match_players WHERE user_id = ?",
+      "SELECT COUNT(DISTINCT game) AS n FROM match_players WHERE user_id = ? AND game != ?",
       userId,
+      RACE_GAME,
     ),
     // The Tavern's days and the quests cleared: counted here so the card, the log and the sweep agree.
     tavernDays: await tavernDaysOf(sql, userId),

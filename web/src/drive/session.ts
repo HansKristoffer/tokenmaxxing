@@ -19,6 +19,7 @@ import {
 } from "@tokenmaxxing/core/cars.ts";
 import { type CarBody, type CarEvents, clearSpot, kmhOf, stepCar } from "@tokenmaxxing/core/drive.ts";
 import { streetAt } from "@tokenmaxxing/core/old-town.ts";
+import { courseIn, tuned } from "@tokenmaxxing/core/races.ts";
 import { errorText } from "../errors.ts";
 import { live as shooter } from "../fps/live.ts";
 import { viewHooks } from "../game/camera.ts";
@@ -60,6 +61,7 @@ import {
   seatOffer,
   type Who,
 } from "./prompts.ts";
+import { drove, heldAt, meansToQuit, myRace, raceFrame, raceNow } from "./race.ts";
 import { carSounds } from "./sound.ts";
 import { drive } from "./store.ts";
 
@@ -282,7 +284,10 @@ async function leave(): Promise<void> {
 
 /** F (or the pad's Y): out of the car I'm in, else into the one by me. */
 export function getInOrOut(): void {
-  if (seat) return void leave();
+  if (seat) {
+    if (seat.at > 0 || meansToQuit(performance.now())) void leave();
+    return;
+  }
   const offer = offerNow();
   if (offer) void getIn(offer.car);
 }
@@ -332,8 +337,9 @@ function sendReport(now: number): void {
     .finally(() => inFlight--);
 }
 
-/** The cars mine drives into. By the seat: `mine` is of the last frame, and just in, one was shoved aside by oneself. */
-const others = (): Near[] => [...live.cars.values()].filter((c) => c.car.id !== seat?.id).map(boxOf);
+/** The cars mine drives into, in no race: in one they all go through one another. By the seat: `mine` is of the last frame, and just in, one was shoved aside by oneself. */
+const others = (): Near[] =>
+  myRace() ? [] : [...live.cars.values()].filter((c) => c.car.id !== seat?.id).map(boxOf);
 
 /** R: onto the nearest clear spot, when stuck. */
 export function unstick(): void {
@@ -360,7 +366,19 @@ function step(now: number, dtMs: number, pad: Pad | null): void {
     }
   }
   gas = input.gas;
-  events = stepCar(body, input, dtMs / 1000, model, { ...townGround(), others: others() });
+  const race = myRace();
+  const grid = race && heldAt(race);
+  if (grid) {
+    // On the grid: the engine and the wheel are all that move.
+    Object.assign(body, grid, { vx: 0, vy: 0, steer: input.steer, loose: 0 });
+    events = { hit: 0, sliding: false, braking: true };
+    slip = { x: 0, y: 0, a: 0 };
+    return;
+  }
+  const from = { x: body.x, y: body.y };
+  const goes = race ? tuned(model, race.tune, courseIn(race)) : model;
+  events = stepCar(body, input, dtMs / 1000, goes, { ...townGround(), others: others() });
+  if (race) drove(race, from, body, now);
   if (events.hit > BUMP && now - bumpedAt > 250) {
     bumpedAt = now;
     carSounds.bump(events.hit);
@@ -495,6 +513,7 @@ export function driveFrame(now: number): void {
   step(now, dtMs, pad.connected ? pad : null);
   shown(now, dtMs);
   sendReport(now);
+  raceFrame(now, body);
   const ear = myCar() ?? self() ?? null;
   carSounds.run(live.cars.values(), gas, ear);
   horns();
@@ -621,6 +640,8 @@ export function bindDrive(host: HTMLElement): void {
       else if (action === "help") showKeys();
       else if (action === "lights") lights = !lightsOn();
       else if (action === "reset") unstick();
+      // Not while racing: a panel takes one's hands off the wheel.
+      else if (action === "race" && !myRace()) hud.set({ panel: { kind: "races" } });
       // Driving asks for the mouse as walking does, in whichever view the key has just left it.
       walkGesture();
     },
@@ -668,7 +689,9 @@ export function bindDrive(host: HTMLElement): void {
     );
   // The QA scripts read what is driven here (`scripts/qa/drive.mjs`).
   if (storage.getItem("tokenmaxxing.qa"))
-    Object.assign(window, { __drive: { live, hud: drive, body: () => body, takeCar, setCamera } });
+    Object.assign(window, {
+      __drive: { live, hud: drive, body: () => body, takeCar, setCamera, touch, race: raceNow },
+    });
 }
 
 /** The car under a point of the window. */

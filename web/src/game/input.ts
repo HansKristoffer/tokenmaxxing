@@ -258,10 +258,11 @@ export function bindInput(canvas: HTMLElement): void {
       hud.set({ chatFocus: s.chatFocus + 1 });
       return;
     }
-    // The key that opened the map or the garage shuts it.
+    // The key that opened the map, the garage or the races shuts it.
     if (
       !e.repeat &&
-      ((s.panel?.kind === "map" && e.code === "KeyM") || (s.panel?.kind === "garage" && e.code === "KeyT"))
+      ((s.panel?.kind === "map" && e.code === "KeyM") ||
+        ((s.panel?.kind === "garage" || s.panel?.kind === "races") && e.code === "KeyT"))
     )
       return void hud.set({ panel: null });
     if (s.panel) return;

@@ -16,6 +16,7 @@ import { useTicker } from "../ui.tsx";
 import { DriveMap } from "./DriveMap.tsx";
 import { Face } from "./Face.tsx";
 import { standsAt } from "./places.ts";
+import { RaceHud, RacePlace } from "./RaceHud.tsx";
 import { keysAlways } from "./settings.ts";
 import { TouchDrive } from "./TouchDrive.tsx";
 import { clearWay } from "./way.ts";
@@ -42,10 +43,12 @@ export function DriveHud() {
         <TouchDrive isDriver={mode === "driver"} />
       ) : (
         <div className="drive-car">
+          <RacePlace />
           <Riders />
           <Speed />
         </div>
       )}
+      <RaceHud />
       <GotIn />
       <Say />
       <WheelFree />

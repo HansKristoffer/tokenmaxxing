@@ -290,6 +290,7 @@ export async function deleteUser(sql: Sql, userId: number, now: number): Promise
     "halloween_knocks",
     "sugar_kings",
     "roulette_bets",
+    "course_times",
   ])
     await sql.execute(`DELETE FROM ${table} WHERE user_id = ?`, userId);
   await sql.execute("DELETE FROM bio_reports WHERE target = ? OR reporter = ?", userId, userId);

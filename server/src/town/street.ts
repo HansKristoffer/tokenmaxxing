@@ -3,6 +3,7 @@ import { streakOf } from "@tokenmaxxing/core/badges.ts";
 import { gameOf } from "@tokenmaxxing/core/games/index.ts";
 import { random } from "@tokenmaxxing/core/games/random.ts";
 import type { PaperFacts } from "@tokenmaxxing/core/paper.ts";
+import { RACE_GAME, RACE_GAME_NAME } from "@tokenmaxxing/core/races.ts";
 import { dayStart } from "@tokenmaxxing/core/raid.ts";
 import { addDays } from "@tokenmaxxing/core/range.ts";
 import { itemById } from "@tokenmaxxing/core/shop.ts";
@@ -12,6 +13,8 @@ import { lookOf, TOKENS, USER_COLS, type UserRow } from "./users.ts";
 
 /** How many days back the paper looks for streaks and comebacks, and for the month before the month. */
 const LOOKBACK = 59;
+
+const gameNameOf = (id: string): string => (id === RACE_GAME ? RACE_GAME_NAME : (gameOf(id)?.name ?? id));
 
 /** Everything the paper can write about world day `day`, from usage, activity, looks and games. */
 export async function paperFacts(sql: Sql, day: string): Promise<PaperFacts> {
@@ -151,7 +154,7 @@ export async function paperFacts(sql: Sql, day: string): Promise<PaperFacts> {
           place: petPlace,
         }
       : null,
-    game: game ? { name: game.name, game: gameOf(game.game)?.name ?? game.game, won: game.won } : null,
+    game: game ? { name: game.name, game: gameNameOf(game.game), won: game.won } : null,
     trend: {
       prev: town.get(addDays(day, -1)) ?? 0,
       week: span(0, 7),

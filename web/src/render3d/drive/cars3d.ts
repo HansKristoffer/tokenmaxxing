@@ -19,6 +19,7 @@ import { view as screen } from "../perf/freeze.ts";
 import type { RoomView } from "../rooms/rooms.ts";
 import { ROOFED } from "../town/snow3d.ts";
 import { type Car3d, type Car3dOptions, car3d } from "./car3d.ts";
+import { Races3D } from "./race3d.ts";
 
 /**
  * A car is built light (`lean`) further than a street's length from the eye, or, seen from above, when a tile is under
@@ -137,6 +138,7 @@ export class Cars3D {
     0.5,
   );
   private readonly dust = new Fading(new THREE.IcosahedronGeometry(0.2, 0), "#cfc6b8", DUST, DUST_MS, 0.6);
+  private readonly races = new Races3D();
   private readonly v = new THREE.Vector3();
   private readonly matrix = new THREE.Matrix4();
   private readonly turn = new THREE.Quaternion();
@@ -152,7 +154,7 @@ export class Cars3D {
 
   constructor(private readonly overlay: Overlay) {
     this.group.name = "cars";
-    this.group.add(this.marks.mesh, this.dust.mesh);
+    this.group.add(this.marks.mesh, this.dust.mesh, this.races.group);
   }
 
   /** The car the ray hits first, if any. */
@@ -397,6 +399,7 @@ export class Cars3D {
     }
     this.marks.update(now);
     this.dust.update(now);
+    this.races.update(now, [ox, oz], calm);
   }
 
   /** The room changed. */
@@ -404,6 +407,7 @@ export class Cars3D {
     for (const id of [...this.rigs.keys()]) this.remove(id);
     this.marks.clear();
     this.dust.clear();
+    this.races.clear();
   }
 
   dispose(): void {

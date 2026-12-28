@@ -18,6 +18,7 @@ import { migrateOffices } from "./offices.ts";
 import { migratePoker } from "./poker.ts";
 import { migratePrestige } from "./prestige.ts";
 import { migrateQuests } from "./quests.ts";
+import { migrateRaces } from "./races.ts";
 import { migrateRequests } from "./requests.ts";
 import { migrateRoulette } from "./roulette.ts";
 import { migrateTournament } from "./tournament.ts";
@@ -153,6 +154,7 @@ export async function migrate(sql: Sql): Promise<void> {
   await migrateRoulette(sql);
   await migrateTournament(sql);
   await migratePoker(sql);
+  await migrateRaces(sql);
   await migrateRequests(sql);
   await migrateKeynotes(sql);
   await migrateJulekalender(sql);

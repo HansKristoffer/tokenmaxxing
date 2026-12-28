@@ -23,6 +23,7 @@ export const SLOT_NOUN: Record<string, string> = {
 export const MENU = [
   [{ kind: "map" }, "🗺 Map"],
   [{ kind: "garage" }, "🚗 My cars"],
+  [{ kind: "races" }, "🏁 Street races"],
   [{ kind: "shops" }, "🧭 Shops"],
   [{ kind: "bag" }, "🎒 Bag and character"],
   [{ kind: "trades" }, "🔁 Trades"],

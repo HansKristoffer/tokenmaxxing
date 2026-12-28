@@ -29,7 +29,12 @@ export function fakeClient(handles: Partial<Record<Actor, object>>): Client<type
 
 /** The client a waking world calls: `town` seeds it with `seed` and has nothing to release or refund. */
 export function wakingTown(seed: object = { companies: [], players: [], offices: {}, drops: [], cars: [] }) {
-  const town = { seed: async () => seed, pokerRelease: async () => 0, rouletteRefund: async () => 0 };
+  const town = {
+    seed: async () => seed,
+    pokerRelease: async () => 0,
+    rouletteRefund: async () => 0,
+    releaseRaces: async () => 0,
+  };
   return fakeClient({ town, world: town, arcade: town });
 }
 

@@ -178,6 +178,23 @@ export const carSounds = {
     for (const freq of [note, note * 1.26]) blip({ freq, ms: 320, gain, type: "square" });
   },
 
+  /** One more of the start's lamps; and `isGo`, all of them out. */
+  lamp(isGo: boolean): void {
+    blip({ freq: isGo ? 880 : 440, ms: isGo ? 480 : 160, gain: 0.32, type: "square" });
+  },
+
+  /** Through a gate. */
+  gate(): void {
+    blip({ freq: 1180, ms: 70, gain: 0.16, type: "triangle" });
+    blip({ freq: 1570, ms: 90, gain: 0.16, type: "triangle", after: 0.06 });
+  },
+
+  /** Home. */
+  flag(): void {
+    for (const [i, freq] of [523, 659, 784, 1047].entries())
+      blip({ freq, ms: i === 3 ? 420 : 110, gain: 0.26, type: "square", after: i * 0.11 });
+  },
+
   door(): void {
     blip({ freq: 180, fall: 0.5, ms: 70, gain: 0.3, type: "triangle" });
     blip({ freq: 95, fall: 0.6, ms: 110, gain: 0.4, after: 0.08 });

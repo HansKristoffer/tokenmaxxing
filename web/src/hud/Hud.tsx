@@ -36,6 +36,8 @@ import { DriveMap } from "./drive/DriveMap.tsx";
 import { DriveMenu } from "./drive/DriveMenu.tsx";
 import { Garage } from "./drive/Garage.tsx";
 import { MapPanel } from "./drive/MapPanel.tsx";
+import { RaceBox } from "./drive/RaceBox.tsx";
+import { Races } from "./drive/Races.tsx";
 import { FestiveAccent, useFestiveNews } from "./Festive.tsx";
 import { Fishing } from "./Fishing.tsx";
 import { FpsBoardPanel } from "./fps/FpsBoard.tsx";
@@ -212,6 +214,7 @@ function Boxes() {
     <Corner>
       <MiniBoard />
       <FpsBox />
+      <RaceBox />
       <GamesBox />
       <RoomsBox />
       <RaidBox />
@@ -242,7 +245,7 @@ function Hints() {
         <dt>M</dt>
         <dd>Map; move furniture you face</dd>
         <dt>T</dt>
-        <dd>My cars</dd>
+        <dd>My cars; street races, from a car</dd>
         <dt>F</dt>
         <dd>Get in a car; rotate furniture (also while placing)</dd>
         <dt>Ctrl/Cmd Z</dt>
@@ -562,6 +565,7 @@ function panelOf(panel: PanelState | null, inMyOffice: boolean) {
     graphics: () => <GraphicsPanel />,
     // As the market below: a tab asked for while it is open is a new mount.
     garage: (p) => <Garage key={p.tab} tab={p.tab} />,
+    races: (p) => <Races key={p.race} race={p.race} />,
     map: (p) => <MapPanel key={p.at ? `${p.at.x},${p.at.y}` : ""} at={p.at} />,
     paper: () => <PaperPanel />,
     pamphlet: () => <PamphletPanel />,

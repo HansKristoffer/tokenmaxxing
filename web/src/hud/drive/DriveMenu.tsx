@@ -59,6 +59,9 @@ export function DriveMenu() {
         <button type="button" onClick={() => hud.set({ panel: { kind: "map" } })}>
           🗺 Map
         </button>
+        <button type="button" onClick={() => hud.set({ panel: { kind: "races" } })}>
+          🏁 Street races
+        </button>
         <button
           type="button"
           onClick={() => {

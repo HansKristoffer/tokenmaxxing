@@ -264,18 +264,29 @@ export const ownCar = (fleet: Fleet, userId: number): TownCar | undefined =>
 
 const REPORTED = ["x", "y", "a", "speed", "steer", "flags"] as const;
 
+/** How fast a car may go, tiles a second, and how much faster than that its driver may seem to. */
+export interface Pace {
+  top: number;
+  slack: number;
+}
+
 /**
  * Where the driver says the car is now. Taken as said when the model could have got there in the time gone by, it
  * isn't in a wall, and there is a way there for a car at all (so none turns up on the square); refused otherwise
- * (false), and the car stays where it was.
+ * (false), and the car stays where it was. `pace` is a race's; left out, it is the model's own.
  */
-export function report(car: TownCar, raw: unknown, ground: DriveGround, now: number): boolean {
+export function report(
+  car: TownCar,
+  raw: unknown,
+  ground: DriveGround,
+  now: number,
+  { top, slack }: Pace = { top: carModel(car.model)!.top, slack: SLACK },
+): boolean {
   const r = raw as Partial<CarReport> | null;
   if (typeof r !== "object" || r === null || !REPORTED.every((k) => Number.isFinite(r[k]))) return false;
   const { x, y, a, speed, steer, flags } = r as CarReport;
-  const top = carModel(car.model)!.top;
   const gone = Math.max(0, now - car.reportedAt) / 1000;
-  const budget = Math.min(top * JITTER_S, car.budget + gone * top * SLACK);
+  const budget = Math.min(top * JITTER_S, car.budget + gone * top * slack);
   car.reportedAt = now;
   car.budget = budget;
   const far = Math.hypot(x - car.x, y - car.y);
@@ -340,7 +351,7 @@ function parkingFor(fleet: Fleet, model: string, at: Parking, except?: number): 
 }
 
 /** Puts a car down somewhere else, standing. */
-function move(fleet: Fleet, car: TownCar, to: Pose): void {
+export function move(fleet: Fleet, car: TownCar, to: Pose): void {
   Object.assign(car, to);
   stand(car);
   fleet.changed.add(car.id);

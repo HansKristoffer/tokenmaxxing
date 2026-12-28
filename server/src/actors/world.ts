@@ -82,7 +82,7 @@ import {
 import { CROWD, type Keynote, keynoteTalk, liveKeynote, sameKeynotes } from "@tokenmaxxing/core/keynote.ts";
 import { activeLaunches, isStand, type Launch, sameLaunches } from "@tokenmaxxing/core/launch.ts";
 import type { LootNews } from "@tokenmaxxing/core/loot.ts";
-import { doorOf, type GameMap, setTown, stepOf, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
+import { doorOf, type GameMap, lotOf, setTown, stepOf, TOWN_SPAWN } from "@tokenmaxxing/core/maps.ts";
 import { isNytarProp } from "@tokenmaxxing/core/nytar.ts";
 import {
   assignSlots,
@@ -128,6 +128,24 @@ import {
   tick,
 } from "@tokenmaxxing/core/poker.ts";
 import { NO_PRESTIGE } from "@tokenmaxxing/core/prestige-run.ts";
+import { checkDrawing, drawnRoute, drawWays } from "@tokenmaxxing/core/race-draw.ts";
+import type { Ways } from "@tokenmaxxing/core/race-ways.ts";
+import {
+  betRefused,
+  type Call,
+  checkCall,
+  courseIn,
+  courseOf,
+  DRAWN,
+  fewest,
+  LIMITS,
+  LOANER,
+  layOf,
+  type Race,
+  type Route,
+  slotOf,
+  tuned,
+} from "@tokenmaxxing/core/races.ts";
 import { dayKey } from "@tokenmaxxing/core/range.ts";
 import {
   BETTING_MS,
@@ -163,6 +181,7 @@ import {
 } from "@tokenmaxxing/core/statue.ts";
 import { cartOpen, facesCart, hasPolse, isCart, POLSE, stepPace } from "@tokenmaxxing/core/street.ts";
 import { hasSpecial, SPECIAL, serveUntil, specialBuff, specialOn } from "@tokenmaxxing/core/tavern.ts";
+import { townLimits } from "@tokenmaxxing/core/town-limits.ts";
 import {
   baseMap,
   CHAT_HISTORY,
@@ -242,6 +261,7 @@ import { counts, TavernClock } from "../tavern-clock.ts";
 import type { Whack } from "../town/fastelavn.ts";
 import { trickOrTreatOn } from "../town/halloween.ts";
 import type { OpenOffice } from "../town/offices.ts";
+import { raceBetsRef, raceRef } from "../town/races.ts";
 import {
   alight,
   allCars,
@@ -250,9 +270,11 @@ import {
   type CompanyCar,
   carOf,
   carOn,
+  move as moveCar,
   newFleet,
   obstacles,
   ownCar,
+  type Pace,
   type Parking,
   reachOf,
   removeCar,
@@ -268,6 +290,24 @@ import {
   takeNews,
   takeOut,
 } from "../town-cars.ts";
+import {
+  allRaces,
+  beatRace,
+  endRace,
+  enterRace,
+  entryRefused,
+  isRacing,
+  type LiveRace,
+  newRaces,
+  nextRaceId,
+  openRace,
+  raced,
+  raceOn,
+  raceWith,
+  takeRaces,
+  toGrid,
+  withdraw,
+} from "../town-races.ts";
 import { parseChatText } from "../validate.ts";
 import {
   fetchPollen,
@@ -393,6 +433,15 @@ const POKER_PER_MIN = 120;
 const ROULETTE_PER_MIN = 120;
 const TAKES_PER_MIN = 12;
 const HORNS_PER_MIN = 40;
+const RACE_ACTS_PER_MIN = 40;
+/** Races called: the whole town hears of each. */
+const RACE_CALLS_PER_MIN = 8;
+/**
+ * In a race a car may seem to go this much faster than it can, over time: there is money on it.
+ * ponytail: that and the gates are all that is checked; a client that lies could still take its corners flat out. Run
+ * `stepCar` here on what is pressed, as the shooter does, if the stakes (`MAX_STAKE`) ever make that worth somebody's while.
+ */
+const RACE_SLACK = 1.03;
 const keynoteBadge = (title: string) =>
   `📽️ Watch party! You were at the Tavern for ${title}. It's on your card now.`;
 /** The keynote watch party: the schedule is asked of `town` this often (and pushed by it on a change). */
@@ -613,6 +662,14 @@ async function makeVars(d: TxSql) {
     ground: null as DriveGround | null,
     takes: new RateLimiter(TAKES_PER_MIN, 60_000),
     horns: new RateLimiter(HORNS_PER_MIN, 60_000),
+    /** The street races (`town-races.ts`). In memory only: `town` holds the coins, and gives them back on a wake. */
+    races: newRaces(),
+    raceActs: new RateLimiter(RACE_ACTS_PER_MIN, 60_000),
+    raceCalls: new RateLimiter(RACE_CALLS_PER_MIN, 60_000),
+    /** The course that grows with the town, worked out when first asked for since the town last changed. */
+    limits: null as { of: DriveGround; route: Route | null } | null,
+    /** The town as courses are drawn on it, likewise. */
+    drawing: null as { of: DriveGround; ways: Ways } | null,
     /** How the things of the quarters that stay as they are left (`stays`) were left. In memory only. */
     things: {} as Record<string, ThingLeft>,
     uses: new RateLimiter(USES_PER_MIN, 60_000),
@@ -703,6 +760,10 @@ export const world = actor({
     await main(c.client())
       .town.rouletteRefund()
       .catch((err) => console.warn(`[roulette] release: ${String(err)}`));
+    // And the races.
+    await main(c.client())
+      .town.releaseRaces()
+      .catch((err) => console.warn(`[races] release: ${String(err)}`));
     v.loop = background("world", async () => {
       const signal = c.abortSignal;
       let n = 0;
@@ -734,6 +795,7 @@ export const world = actor({
         jukeboxBeat(ctx, now);
         pokerBeat(ctx, now);
         rouletteBeat(ctx, now);
+        raceBeat(ctx, now);
         flush(ctx);
         if (n % SAVE_EVERY === 0)
           void v.kept.save().catch((err) => console.warn(`[world] save: ${String(err)}`));
@@ -2228,13 +2290,105 @@ export const world = actor({
       const { car } = at;
       const now = Date.now();
       v.lastInput.set(userId, now);
-      if (!report(car, raw, townGround(v), now)) {
+      const race = raceIn(v, userId, car);
+      const was = { x: car.x, y: car.y, at: car.reportedAt };
+      if (!report(car, raw, townGround(v), now, race && paceIn(race, car, now))) {
         const { x, y, a, steer, flags } = car;
         return { x, y, a, speed: 0, steer, flags };
       }
       v.fleet.moved.add(car.id);
       carry(v, car);
+      if (race) raced(v.races, race, userId, was, car, was.at, now);
       return null;
+    },
+
+    /** Calls a race: `raw` says where, in what and for how much (`Call`). Whoever calls it is the first in it. */
+    raceCall: async (c, raw: unknown): Promise<void> => {
+      const p = atRaces(c);
+      const call = checkCall(raw);
+      if ("refused" in call) throw new UserError(call.refused, { code: "bad_race" });
+      const { races } = c.vars;
+      if (isRacing(races, p.id)) throw new UserError("You're in a race already.", { code: "racing" });
+      const now = Date.now();
+      if (!c.vars.raceCalls.take(String(p.id), now))
+        throw new UserError("You've called a few already. Give it a minute.", { code: "rate_limited" });
+      const route = routeFor(c.vars, call, raw, p.name);
+      const course = courseOf(call.course, route);
+      if (!course) throw new UserError("The town keeps within its roads for now.", { code: "bad_race" });
+      if (raceOn(races, course))
+        throw new UserError(`${course.name} is taken. Join that one, or race elsewhere.`, {
+          code: "taken",
+        });
+      const race = openRace(races, nextRaceId(races, now), call, p.id, now, route);
+      try {
+        await putStake(c, race, p);
+      } catch (err) {
+        races.list.splice(races.list.indexOf(race), 1);
+        throw err;
+      }
+    },
+
+    /** The way Town Limits goes as the town stands, for its page; null while it would be the roads and nothing else. */
+    raceRoute: (c): Route | null => {
+      requireUser(callerOf(c));
+      return limitsNow(c.vars);
+    },
+
+    /** Into a race somebody has called: its stake goes in the pot. */
+    raceEnter: async (c, raceId: unknown): Promise<void> => {
+      const p = atRaces(c);
+      const race = raceById(c.vars, raceId);
+      const refused = entryRefused(c.vars.races, race, p.id);
+      if (refused !== null) throw new UserError(refused, { code: "no_entry" });
+      await putStake(c, race!, p);
+    },
+
+    /** Out of a race that hasn't gone to the grid, stake and all; from there on one gets out of the car. */
+    raceLeave: async (c, raceId: unknown): Promise<void> => {
+      const p = atRaces(c);
+      const race = raceById(c.vars, raceId);
+      if (race?.phase !== "open" || !race.racers.some((r) => r.id === p.id))
+        throw new UserError("It's too late to pull out.", { code: "too_late" });
+      await pullOut(c, race, p.id);
+    },
+
+    /** From whoever called it: no more waiting. */
+    raceStart: (c, raceId: unknown): void => {
+      const p = atRaces(c);
+      const race = raceById(c.vars, raceId);
+      if (race?.phase !== "open" || race.by !== p.id)
+        throw new UserError("That race isn't yours to start.", { code: "not_yours" });
+      if (race.racers.length < fewest(race))
+        throw new UserError("With coins on it, it takes two.", { code: "too_few" });
+      race.until = Date.now();
+      c.vars.races.isStale = true;
+    },
+
+    /** One bet on one racer, from somebody who only looks on, until the lights go out. */
+    raceBet: async (c, raceId: unknown, on: unknown, amount: unknown): Promise<void> => {
+      const p = atRaces(c);
+      const { races } = c.vars;
+      const race = raceById(c.vars, raceId);
+      const refused = race ? betRefused(race, p.id, on, amount, Date.now()) : "That race has gone.";
+      if (refused !== null) throw new UserError(refused, { code: "bad_bet" });
+      if (race!.entering.has(p.id) || race!.betting.has(p.id))
+        throw new UserError("One moment.", { code: "busy" });
+      const bet = { userId: p.id, on: on as number, amount: amount as number };
+      race!.betting.add(p.id);
+      try {
+        await main(c.client()).town.hold(raceBetsRef(race!.id), "bet", [bet]);
+      } catch (err) {
+        race!.betting.delete(p.id);
+        throw err;
+      }
+      // Whoever they backed pulled out meanwhile, or it is over: their coins come straight back.
+      if (race!.result || !race!.racers.some((r) => r.id === on)) {
+        void giveBack(c, race!, "bet", [p.id]);
+        throw new UserError("Too late: your bet is back.", { code: "too_late" });
+      }
+      race!.betting.delete(p.id);
+      race!.bets.push(bet);
+      races.isStale = true;
     },
 
     /** Out beside the car, once it has all but stopped. */
@@ -3411,6 +3565,233 @@ function putOut(v: Vars, ids: readonly number[], car: TownCar): void {
   }
 }
 
+// MARK: Races
+
+/** Whoever asks something of the races, as often as is let. */
+function atRaces(c: Sender & { vars: Vars; conn: { id: string } }): WorldPlayer {
+  const p = c.vars.state.players[requireUser(callerOf(c))];
+  const now = Date.now();
+  if (!p || !c.vars.raceActs.take(String(p.id), now))
+    throw new UserError("Slow down a little.", { code: "rate_limited" });
+  touch(c, p, now);
+  return p;
+}
+
+/** The way a race goes, on a course that is worked out: drawn by whoever calls it, or round the town. */
+function routeFor(
+  v: Pick<Vars, "limits" | "drawing" | "ground" | "state" | "races">,
+  call: Call,
+  raw: unknown,
+  by: string,
+): Route | null {
+  if (call.course === LIMITS.id) return limitsNow(v);
+  if (call.course !== DRAWN.id) return null;
+  const drawing = checkDrawing((raw as { drawing?: unknown }).drawing);
+  if ("refused" in drawing) throw new UserError(drawing.refused, { code: "bad_race" });
+  const of = townGround(v);
+  if (v.drawing?.of !== of) v.drawing = { of, ways: drawWays(of) };
+  const route = drawnRoute(v.drawing.ways, drawing, `${by}'s course`);
+  if ("refused" in route) throw new UserError(route.refused, { code: "bad_race" });
+  // Raced again by somebody else, it is still called after whoever drew it.
+  const lay = layOf(courseOf(DRAWN.id, route)!);
+  const before = v.races.list.find((r) => r.course === DRAWN.id && layOf(courseIn(r)) === lay);
+  return before?.route ?? route;
+}
+
+/** Town Limits as the town stands now. */
+function limitsNow(v: Pick<Vars, "limits" | "ground" | "state">): Route | null {
+  const of = townGround(v);
+  if (v.limits?.of !== of) {
+    const lots = Object.values(v.state.companies).map((co) => lotOf(co.plot));
+    v.limits = { of, route: townLimits(of, lots) };
+  }
+  return v.limits.route;
+}
+
+const raceById = (v: Pick<Vars, "races">, id: unknown): LiveRace | undefined =>
+  v.races.list.find((r) => r.id === id);
+
+/** The race `userId` drives `car` in, from the grid on. */
+function raceIn(v: Pick<Vars, "races">, userId: number, car: TownCar): LiveRace | undefined {
+  const race = raceWith(v.races, userId);
+  return race && race.goAt !== null && race.cars.get(userId) === car.id ? race : undefined;
+}
+
+/** How fast a car goes in a race: not at all until the lights go out. */
+const paceIn = (race: Race, car: TownCar, now: number): Pace => ({
+  top: now < race.goAt! ? 0 : tuned(carModel(car.model)!, race.tune, courseIn(race)).top,
+  slack: RACE_SLACK,
+});
+
+/** `p` into `race`, once their stake is in the pot. */
+async function putStake(c: Ctx, race: LiveRace, p: WorldPlayer): Promise<void> {
+  race.entering.add(p.id);
+  try {
+    if (race.stake > 0)
+      await main(c.client()).town.hold(raceRef(race.id), "stake", [{ userId: p.id, amount: race.stake }]);
+    enterRace(c.vars.races, race, p.id, p.name);
+  } finally {
+    race.entering.delete(p.id);
+  }
+}
+
+/** How often coins are tried to be given back; what is still in a race when it is settled goes back then. */
+const GIVE_BACK_TRIES = 5;
+
+/**
+ * `ids` get their stakes, or their bets, back. Until they have them they can neither enter nor bet again: the refund
+ * would take that too.
+ */
+async function giveBack(
+  c: Ctx,
+  race: LiveRace,
+  what: "stake" | "bet",
+  ids: readonly number[],
+): Promise<void> {
+  if (ids.length === 0) return;
+  const [ref, busy] =
+    what === "stake" ? [raceRef(race.id), race.entering] : [raceBetsRef(race.id), race.betting];
+  for (const id of ids) busy.add(id);
+  for (let tries = 1; tries <= GIVE_BACK_TRIES; tries++) {
+    try {
+      await main(c.client()).town.refund(ref, [...ids]);
+      break;
+    } catch (err) {
+      console.warn(`[races] refund: ${String(err)}`);
+      await Bun.sleep(TABLE_RETRY_MS);
+    }
+  }
+  for (const id of ids) busy.delete(id);
+}
+
+/** `id` out of a race not yet on the grid: their stake and the bets on them go back. */
+async function pullOut(c: Ctx, race: LiveRace, id: number): Promise<void> {
+  const name = race.racers.find((r) => r.id === id)?.name ?? "They";
+  const backers = withdraw(c.vars.races, race, id);
+  await Promise.all([
+    race.stake > 0 && giveBack(c, race, "stake", [id]),
+    giveBack(c, race, "bet", backers).then(() => {
+      for (const backer of backers)
+        sendToUser(c, backer, "notice", {
+          text: `🏁 ${name} pulled out: your bet is back.`,
+        } satisfies Notice);
+    }),
+  ]);
+}
+
+/** Each tick: every race on to where it should be by now, and everybody told when one has changed. */
+function raceBeat(c: Broadcaster, now: number): void {
+  const { races, fleet } = c.vars;
+  if (races.list.length === 0 && !races.isStale) return;
+  const isAtWheel = (id: number, car: number) => fleet.cars.get(car)?.seats[0] === id;
+  for (const race of [...races.list]) {
+    const next = beatRace(races, race, now, isAtWheel);
+    if (next === "grid") lineUp(c, race, now);
+    else if (next === "gone") {
+      races.list.splice(races.list.indexOf(race), 1);
+      races.isStale = true;
+    }
+    const isSettled = race.entering.size + race.betting.size === 0;
+    if (race.result && !race.isPaid && !race.isPaying && now >= race.payAt && isSettled)
+      void payRace(c, race);
+  }
+  const news = takeRaces(races);
+  if (news) c.broadcast("races", news);
+}
+
+/** Whether `id` can be put in a car: online, out in town, and with nothing else on their hands. */
+function canLineUp(v: Vars, id: number): boolean {
+  const p = v.state.players[id];
+  return !!p && v.online.has(id) && p.room === "town" && ["idle", "sit", "drive"].includes(p.state);
+}
+
+/** Everybody to the grid, in the car they drive, their own that is out, or a loaner. Who isn't in town is left out. */
+function lineUp(c: Ctx, race: LiveRace, now: number): void {
+  const v = c.vars;
+  const course = courseIn(race);
+  for (const { id } of race.racers.filter((r) => !canLineUp(v, r.id))) {
+    void pullOut(c, race, id);
+    sendToUser(c, id, "notice", {
+      text: `🏁 ${course.name} went off without you: one has to be out in town.${race.stake > 0 ? " Your stake is back." : ""}`,
+    } satisfies Notice);
+  }
+  if (race.racers.length < fewest(race)) {
+    endRace(v.races, race, now, "Too few of them were in town.");
+    return;
+  }
+  toGrid(v.races, race, now);
+  for (const r of race.racers) {
+    const p = v.state.players[r.id]!;
+    const at = slotOf(course, r.slot);
+    touch(c, p, now);
+    const car = carToRace(c, p, at, r.slot, now);
+    moveCar(v.fleet, car, at);
+    car.budget = 0;
+    carry(v, car);
+    r.car = car.model;
+    race.cars.set(r.id, car.id);
+  }
+}
+
+/** What `p` races in, them at its wheel: the car they drive, else their own that is out, else a loaner. */
+function carToRace(
+  c: Ctx,
+  p: WorldPlayer,
+  at: { x: number; y: number; a: number },
+  slot: number,
+  now: number,
+) {
+  const { fleet } = c.vars;
+  const seat = carOf(fleet, p.id);
+  if (seat?.seat === 0) return seat.car;
+  if (seat) getOut(c.vars, p);
+  // Only its owner drives it, so its wheel is free.
+  let car = ownCar(fleet, p.id);
+  if (car) board(fleet, car, p, p.name, now);
+  else ({ car } = takeOut(fleet, p.id, LOANER, slot % PAINTS.length, at, now));
+  getIn(c, p, car);
+  return car;
+}
+
+/** Hands out a race's coins, or gives them all back when it was called off; tried again until `town` has done it. */
+async function payRace(c: Ctx, race: LiveRace): Promise<void> {
+  race.isPaying = true;
+  const { town } = main(c.client());
+  const { places, pot, bets: winnings, isBetsBack, calledOff } = race.result!;
+  try {
+    if (calledOff !== null)
+      await Promise.all([town.refund(raceRef(race.id)), town.refund(raceBetsRef(race.id))]);
+    else {
+      const { id, tune, stake, bets } = race;
+      const lay = layOf(courseIn(race));
+      const racers = race.racers.map((r) => ({
+        id: r.id,
+        place: places.findIndex((group) => group.includes(r.id)) + 1,
+        car: r.car!,
+        ms: r.ms,
+      }));
+      race.record = await town.settleRace({
+        id,
+        lay,
+        tune,
+        stake,
+        racers,
+        pot,
+        bets,
+        winnings,
+        isBetsBack,
+      });
+    }
+    race.isPaid = true;
+    c.vars.races.isStale = true;
+  } catch (err) {
+    console.warn(`[races] ${race.id}: ${String(err)}`);
+    race.payAt = Date.now() + TABLE_RETRY_MS;
+  } finally {
+    race.isPaying = false;
+  }
+}
+
 /** The open tile nearest `at` in town, for someone put down from the shooter in a flower bed or on a wall, or a car. */
 function nearestOpen(v: Vars, [x, y]: [number, number]): { x: number; y: number } | null {
   const map = mapOf("town");
@@ -3538,6 +3919,7 @@ async function snapshot(v: Vars, self: WorldPlayer, chat: Promise<ChatLine[]>): 
     doors: companyId === null ? [] : doorsOf(s, companyId),
     drops: dropsIn(room),
     cars: room === "town" ? allCars(v.fleet) : "",
+    races: allRaces(v.races),
     things: room === "town" ? { ...v.things } : {},
     fps: inFps(s, online),
     royale: v.royale,
