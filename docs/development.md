@@ -79,7 +79,7 @@ bun scripts/qa/breakout.mjs [tier]     # the raid let out, gun paint, and an age
 bun scripts/qa/fps-bots.mjs            # one browser against the bots; needs FPS_BOTS=on bun run qa:serve
 bun scripts/qa/drive.mjs [dir] [road|owned]   # two players and the cars: the ring road; their own and a company's
 bun scripts/qa/things.mjs [quarter]    # uses everything in town one can use, with somebody watching
-bun scripts/qa/behind.mjs [tier]       # from behind yourself: free walking, the mouse, a picture of every room
+bun scripts/qa/behind.mjs [tier]       # free walking, strafing, mouse look and a picture of each kind of room
 bun scripts/qa/look.mjs                # looking about with the mouse from behind, without a click
 bun scripts/qa/calm.mjs [tier]         # hover, pinning cards and stats, the tray, chat, V and Everything
 bun scripts/qa/flicker.mjs [tier]      # what flickers in town as the camera moves (--view eye|above, --at x,y)

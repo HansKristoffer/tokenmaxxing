@@ -132,8 +132,9 @@ const INDOORS = {
   close: 1.5,
   lowest: 0.3,
 };
-/** Nearer my own head than this, I am in the camera's way. */
-const TOO_NEAR = 0.8;
+/** Leave a gap between hiding and showing the figure so it doesn't blink as the camera brushes a wall. */
+const HIDE_NEAR = 0.75;
+const SHOW_AGAIN = 0.9;
 /** It swings in behind a walk that goes away from it or across, never one that comes back toward it. */
 const SWING_WITHIN = (Math.PI * 100) / 180;
 
@@ -863,8 +864,14 @@ export class Renderer3D implements Renderer {
       this.chasing = true;
       this.atEyeLevel();
     }
-    const me = this.carSpot(view) ?? this.entities.positionOf(world.selfId) ?? this.spotOf(view);
-    const target = driven ?? this.walkTarget(view, me, calm, entering);
+    // Test the distance to the head at the same position we follow, even on a fast step along a wall.
+    const mine = world.avatars.get(world.selfId);
+    const me =
+      this.carSpot(view) ??
+      (mine?.free
+        ? view.toWorld(mine.free.x, mine.free.y)
+        : (this.entities.positionOf(world.selfId) ?? this.spotOf(view)));
+    const target = driven ?? this.walkTarget(me, calm, entering);
     chase.setAspect(this.w / this.h);
     chase.lookBack(follow.lookBack);
     const town = world.room === "town";
@@ -872,14 +879,14 @@ export class Renderer3D implements Renderer {
     chase.update(dt, target, obstructed, calm);
     const { camera } = chase;
     this.lens = camera;
-    this.entities.hideSelf = !!me && camera.position.distanceTo(this.head.set(me[0], 1, me[1])) < TOO_NEAR;
+    const near = this.entities.hideSelf ? SHOW_AGAIN : HIDE_NEAR;
+    this.entities.hideSelf = !!me && camera.position.distanceTo(this.head.set(me[0], 1, me[1])) < near;
 
     if (this.reveal) overlay.snapFade(1);
     else if (world.portalPending && !calm) overlay.fadeTowards(1, FADE_OUT_MS, now);
     else if (overlay.faded > 0 && !world.portalPending) overlay.fadeTowards(0, calm ? 0 : FADE_IN_MS, now);
     overlay.stepFade(now);
     this.focusLabels(view, me, now);
-    const mine = world.avatars.get(world.selfId);
     if (town && mine && !world.portalPending && now - this.since > WARM_AFTER_MS && this.stats.lastGap < 40)
       warmNearShops(world.map, mine.x, mine.y);
     if (!me || !this.stillAt || Math.hypot(me[0] - this.stillAt[0], me[1] - this.stillAt[1]) > 0.05) {
@@ -972,17 +979,11 @@ export class Renderer3D implements Renderer {
     this.selfAt = null;
   }
 
-  /** The follow view's target on foot: you, and the way you are walking unless that is back toward the camera. */
-  private walkTarget(
-    view: RoomView,
-    me: [number, number] | null,
-    calm: boolean,
-    entering: boolean,
-  ): ChaseTarget {
+  /** A clicked path can steer the view. Keys and sticks already move relative to it, so following them would walk a circle. */
+  private walkTarget(me: [number, number] | null, calm: boolean, entering: boolean): ChaseTarget {
     const a = world.avatars.get(world.selfId);
     const shape = world.room === "town" ? ON_FOOT : INDOORS;
-    // Walking freely the figure is where the controls have it, this very frame.
-    const [x, z] = a?.free ? view.toWorld(a.free.x, a.free.y) : (me ?? [0, 0]);
+    const [x, z] = me ?? [0, 0];
     const yaw = this.chase.yaw;
     // Coming into the view, start behind the way you face.
     if (entering && a) {
@@ -990,10 +991,11 @@ export class Renderer3D implements Renderer {
       return { x, z, a: Math.atan2(fz, fx), speed: 0, wide: 0, ...shape };
     }
     const free = a?.free;
-    const ahead = !calm && !!free && free.speed > 0.5 && Math.abs(angleDelta(yaw, free.a)) < SWING_WITHIN;
+    const ahead =
+      !calm && free?.onPath && free.speed > 0.5 && Math.abs(angleDelta(yaw, free.a)) < SWING_WITHIN;
     // The lens opens a little at a run.
     const wide = free && free.speed > SPEED.walk * 1.2 && !calm ? 0.45 : 0;
-    return { x, z, a: ahead ? free!.a : yaw, speed: ahead ? free!.speed : 0, wide, followMs: 35, ...shape };
+    return { x, z, a: ahead ? free.a : yaw, speed: ahead ? free.speed : 0, wide, followMs: 35, ...shape };
   }
 
   /** The car the camera is to follow (`game/follow.ts`, in tiles), in the room's units. */

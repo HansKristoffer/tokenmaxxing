@@ -1,13 +1,15 @@
 /**
  * The camera behind and above whoever it follows, for walking the town at eye height and for driving. It swings in
- * behind as they go, orbits when dragged, and never goes through a wall or a roof: it pulls in, and when that brings
- * it too close it rises.
+ * behind as they go, orbits when dragged, and never goes through a wall or a roof (`boom.ts`): it steps aside or pulls
+ * in, and when that brings it too close it rises.
  */
-import type { Solids } from "@tokenmaxxing/core/fps/solids.ts";
+import { pushOut, touches } from "@tokenmaxxing/core/fps/body.ts";
+import type { Solid, Solids } from "@tokenmaxxing/core/fps/solids.ts";
 import type { GameMap } from "@tokenmaxxing/core/maps.ts";
 import * as THREE from "three";
 import { angleDelta, approach, turnToward } from "../people/motion.ts";
 import { WALL_H } from "../rooms/walls.ts";
+import { type Arm, along, Boom, CLEARANCE, clear, HIGHEST, LOWEST } from "./boom.ts";
 import type { Bounds } from "./rig.ts";
 import type { Viewpoint } from "./stage3d.ts";
 
@@ -37,14 +39,18 @@ export interface ChaseTarget {
   swingMs?: number;
   /** How much the lens opens, 0 to 1, when that is not the speed's to say. */
   wide?: number;
-  /** Nearer than this it rises; `CLOSE` when not said. */
+  /** Nearer than this it looks for a clearer view; `CLOSE` when not said. */
   close?: number;
   /** As low as it tilts, radians: indoors, so the open top of a room hardly shows. */
   lowest?: number;
 }
 
-/** Whether a ball of radius `r` at (x, y, z) is inside something. */
-export type Obstructed = (x: number, y: number, z: number, r: number) => boolean;
+/** Whether a ball of radius `r` at (x, y, z) is inside something; `big`: something broad enough to hide somebody. */
+export interface Obstructed {
+  (x: number, y: number, z: number, r: number, big?: boolean): boolean;
+  /** Slide the camera's starting point out of a wall that extends past its tile. */
+  clearStart?(arm: Arm): void;
+}
 
 const FOV = 55;
 /** The lens opens this much more, from `WIDEN_FROM` units a second over the next `WIDEN_OVER`. */
@@ -60,9 +66,6 @@ const SWING_SPEED = 0.5;
 const HELD_MS = 1500;
 /** Radians a pixel of drag turns and tilts it. */
 const ORBIT = 0.006;
-/** How far it tilts, radians above level. */
-const LOWEST = 0.02;
-const HIGHEST = 1.35;
 const ZOOM_STEP = 0.85;
 const ZOOM_MIN = 0.55;
 const ZOOM_MAX = 2.2;
@@ -74,20 +77,19 @@ const JUMPED = 6;
 const GLIDE_MS = 500;
 /** As far up as looking past level goes, radians. */
 const LOOK_UP = 0.8;
-/** The size of the camera as walls see it, and how finely the way out to it is felt. */
-const BODY = 0.25;
-const FEEL = 0.2;
-/** Closer than this and it rises for a clear view instead. */
+/** Closer than this and it looks for a clearer view: aside, lower or higher. */
 const CLOSE = 2.4;
-const TILT_STEP = 0.15;
-/** It comes back out slowly, so a post passing behind doesn't pump the view. */
-const OUT_MS = 400;
-const TILT_MS = 160;
+/** Keep looking ahead even with the arm pulled all the way in, so the heading stays defined. */
+const LEAST_LEAD = 0.3;
 /** The turns tried for a clear start, the smallest first. */
 const ASIDE = [0, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5].map((eighths) => (eighths * Math.PI) / 4);
 /** The arm starts at no more than this height: under an arch the eye's own may be in the masonry. */
 const ARM_FROM = 1.15;
 const GROUND = 0.35;
+/** Lamps, trunks and bollards: narrower than this, one is seen past them. */
+const SLIM = 0.5;
+/** Move just past contact so rounding can't make the same face take every pass at a corner. */
+const PUSH_MARGIN = 1e-6;
 /** A narrower window than this sees as much across as this one does. */
 const WIDE_ENOUGH = 1.1;
 
@@ -96,20 +98,30 @@ const WIDE_ENOUGH = 1.1;
  * world's units. Water stops people, not eyes.
  */
 export function obstructedBy(solids: Solids, offset: readonly [number, number]): Obstructed {
-  return (wx, y, wz, r) => {
+  const hit = (wx: number, y: number, wz: number, r: number, big?: boolean): Solid | undefined => {
     const x = wx - offset[0];
     const z = wz - offset[1];
     for (let tz = Math.floor(z - r); tz <= Math.floor(z + r); tz++)
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++)
         for (const s of solids.at(tx, tz)) {
           if (s.stuff === "water" || y < s.y0 - r || y > s.y1 + r) continue;
-          const near = s.r
-            ? Math.hypot(x - (s.x0 + s.x1) / 2, z - (s.z0 + s.z1) / 2) - s.r
-            : Math.hypot(x - Math.max(s.x0, Math.min(s.x1, x)), z - Math.max(s.z0, Math.min(s.z1, z)));
-          if (near < r) return true;
+          if (big && s.x1 - s.x0 < SLIM && s.z1 - s.z0 < SLIM) continue;
+          if (touches(x, z, r, s)) return s;
         }
-    return false;
   };
+  const blocked: Obstructed = (x, y, z, r, big) => !!hit(x, y, z, r, big);
+  blocked.clearStart = (arm) => {
+    // At a corner, clearing one face can bring the arm up against another.
+    for (let pass = 0; pass < 3; pass++) {
+      const s = hit(arm.x, arm.from, arm.z, CLEARANCE, true);
+      if (!s) break;
+      const out = pushOut(arm.x - offset[0], arm.z - offset[1], CLEARANCE + PUSH_MARGIN, s);
+      if (!out) break;
+      arm.x += out[0];
+      arm.z += out[1];
+    }
+  };
+  return blocked;
 }
 
 /** How high what stands on a tile of a room goes: walls to the top, tall pieces to the head, the rest to the waist. */
@@ -196,10 +208,8 @@ export class ChaseCamera implements Viewpoint {
   private fresh = true;
   private followed: number | undefined;
   private readonly at = new THREE.Vector2();
-  private reach = 0;
-  private elevation = 0;
+  private readonly boom = new Boom();
   private widen = 0;
-  private side = 0;
   /** 1 at the start of a glide, to 0; where it glided from. */
   private glide = 0;
   private readonly fromAt = new THREE.Vector3();
@@ -279,76 +289,30 @@ export class ChaseCamera implements Viewpoint {
     const lowest = target.lowest ?? LOWEST;
     const tilt = Math.max(lowest, Math.min(HIGHEST, asked));
     const from = Math.min(target.eye, ARM_FROM);
+    const arm: Arm = { x: this.at.x, z: this.at.y, from, eye: target.eye, length: wanted, obstructed };
+    if (target.side) obstructed.clearStart?.(arm);
     // Out of a door in town there is a house at one's back: start to one side of it, where there is room to see from.
-    if (this.fresh && target.close !== undefined) {
-      const isFree = (yaw: number) => {
-        const [flat, up] = [Math.cos(tilt), Math.sin(tilt)];
-        for (let d = FEEL; d <= wanted; d += FEEL)
-          if (
-            obstructed(
-              target.x - Math.cos(yaw) * flat * d,
-              from + (target.eye - from) * (d / wanted) + up * d,
-              target.z - Math.sin(yaw) * flat * d,
-              BODY,
-            )
-          )
-            return false;
-        return true;
-      };
-      this.heading += ASIDE.find((turn) => isFree(this.heading + turn)) ?? 0;
-    }
+    if (this.fresh && target.close !== undefined)
+      this.heading += ASIDE.find((turn) => clear(arm, this.heading + turn, tilt, 0) === wanted) ?? 0;
     const yaw = this.heading + (this.back ? Math.PI : 0);
+    const { boom, camera } = this;
+    const enough = Math.min(target.close ?? CLOSE, wanted);
+    boom.update(dtMs, arm, yaw, tilt, target.side ?? 0, enough, lowest, still);
+    const p = along(arm, yaw, boom.up, boom.aside, boom.out);
+    camera.position.set(p.x, Math.max(GROUND, p.y), p.z);
+
     const fx = Math.cos(yaw);
     const fz = Math.sin(yaw);
-    // Over the shoulder, unless the shoulder is in a wall.
-    const rx = -fz;
-    const rz = fx;
-    const shoulder = target.side ?? 0;
-    const room = obstructed(this.at.x + rx * shoulder, from, this.at.y + rz * shoulder, BODY) ? 0 : shoulder;
-    this.side = still ? room : approach(this.side, room, dtMs, TILT_MS);
-    const cx = this.at.x + rx * this.side;
-    const cz = this.at.y + rz * this.side;
-
-    /** How far out along the arm at `e` radians of tilt the camera can be before it is in something. */
-    const clear = (e: number): number => {
-      const flat = Math.cos(e);
-      const up = Math.sin(e);
-      for (let d = FEEL; d <= wanted; d += FEEL) {
-        const y = from + (target.eye - from) * (d / wanted) + up * d;
-        if (obstructed(cx - fx * flat * d, y, cz - fz * flat * d, BODY)) return d - FEEL;
-      }
-      return wanted;
-    };
-    let elevation = tilt;
-    let free = clear(tilt);
-    const close = Math.min(target.close ?? CLOSE, wanted);
-    // Too close: the first tilt upwards that sees from far enough, else whichever sees furthest.
-    for (let e = tilt + TILT_STEP; free < close && e <= HIGHEST; e += TILT_STEP) {
-      const d = clear(e);
-      if (d > free) {
-        free = d;
-        elevation = e;
-      }
-    }
-
-    // In at once, out slowly.
-    this.reach = still || free < this.reach ? free : approach(this.reach, free, dtMs, OUT_MS);
-    this.elevation = still ? elevation : approach(this.elevation, elevation, dtMs, TILT_MS);
-
-    const flat = Math.cos(this.elevation);
-    const up = Math.sin(this.elevation);
-    const share = this.reach / wanted;
-    const { camera } = this;
-    camera.position.set(
-      cx - fx * flat * this.reach,
-      Math.max(GROUND, from + (target.eye - from) * share + up * this.reach),
-      cz - fz * flat * this.reach,
-    );
-    // Pulled right in, it looks less far ahead, or the figure would drop out of the picture.
-    const lead = target.lead * share;
+    // Pulled in, it stands less far aside and looks less far ahead, or the figure would drop out of the picture. It
+    // always looks some way ahead: right at the figure there is no other way to tell which way it points.
+    const share = boom.out / wanted;
+    const aside = boom.aside * share;
+    // At a steep angle a full stride of lead puts the figure at the bottom edge. Aim closer as the arm rises.
+    const stride = target.side ? Math.max(0.5, Math.cos(boom.up)) : 1;
+    const lead = target.lead * Math.max(LEAST_LEAD, share) * stride;
     // Past the lowest it can tilt, it looks up instead.
-    const above = Math.tan(Math.min(LOOK_UP, Math.max(0, lowest - asked))) * (this.reach + lead);
-    this.look.set(cx + fx * lead, target.eye + above, cz + fz * lead);
+    const above = Math.tan(Math.min(LOOK_UP, Math.max(0, lowest - asked))) * (boom.out + lead);
+    this.look.set(arm.x - fz * aside + fx * lead, target.eye + above, arm.z + fx * aside + fz * lead);
     if (this.glide > 0) {
       this.glide = jump ? 0 : Math.max(0, this.glide - dtMs / GLIDE_MS);
       const k = this.glide * this.glide * (3 - 2 * this.glide);

@@ -668,7 +668,7 @@ function strollFrame(me: Avatar, now: number, yaw: number, x: number, y: number)
     replan(me);
   }
   if (!s.pull) sendSteps(me, s, moving, now);
-  me.free = { x: s.x, y: s.y, a: s.a, speed };
+  me.free = { x: s.x, y: s.y, a: s.a, speed, onPath: s.points.length > 0 };
   if (world.portalPending) return;
   if (moving) me.facing = cardinalOf(s.a);
   else if (speed === 0 && !s.points.length && !s.pull) {

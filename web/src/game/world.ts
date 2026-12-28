@@ -52,7 +52,7 @@ export interface Avatar {
   /** When their current hop started. */
   jump: number | null;
   /** Mine only, walking freely in the follow view (`stroll.ts`): where the figure is between the tiles. */
-  free?: { x: number; y: number; a: number; speed: number };
+  free?: { x: number; y: number; a: number; speed: number; onPath: boolean };
 }
 
 const BUBBLE_MS = 6000;

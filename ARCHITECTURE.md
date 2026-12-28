@@ -219,11 +219,14 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   server moving you. Turning (`game/turn.ts`) walks only once a key has been held `TURN_DELAY_MS`, so a tap turns.
 - **Two ways to see it.** From above, as it starts, or from behind yourself (V, _How you play_ in the settings); only the
   player switches, and a car, which has its own camera, leaves the choice alone. From behind it is `ChaseCamera`
-  (`render3d/engine/chase.ts`), shared with the cars. From behind you walk freely (`game/stroll.ts`): your own figure has a
-  place between the tiles and slides along what is shut, and the client sends the steps its tiles make, so the server and
-  everybody else stay on tiles. A test runs it at every angle against the server's step budget. The mouse turns the camera
-  and is given back to whatever needs a pointer (`game/mouse.ts`, a small state machine). Indoors the camera steps out
-  through the outer wall at your back, and the room lowers that wall as it does for the view from above (`outOf`).
+  (`render3d/engine/chase.ts`), shared with the cars. Its arm (`engine/boom.ts`) checks the space behind you as you
+  walk and turn, moving sideways, tilting or pulling closer to clear walls and roofs. Walking freely (`game/stroll.ts`),
+  your figure moves between tiles and slides along walls. The client sends the steps between tiles, so the server
+  and everybody else stay on tiles. A test runs it at every angle against the server's step budget. A clicked route can turn
+  the camera behind you (`free.onPath`). Keys and sticks move relative to the camera and leave its heading alone.
+  The mouse turns the camera and is given back to whatever needs a pointer (`game/mouse.ts`, a small state machine).
+  Indoors the camera steps out through the outer wall at your back, and the room lowers that wall as it does for
+  the view from above (`outOf`).
 - **What E does and what the line at the bottom says are one chain** (`act(label, run)` in `game/prompt.ts`): a new thing to
   do goes through it, or it has no prompt.
 - **World events read state, never simulate.** The street, holidays, the weather, the merchant and the like are
