@@ -1,9 +1,27 @@
 import { expect, test } from "bun:test";
+import { Vector3 } from "three";
 import { CameraRig, fitView } from "../src/render3d/engine/rig.ts";
 import { angleDelta } from "../src/render3d/people/motion.ts";
 
 const room = { minX: 0, maxX: 24, minZ: 0, maxZ: 14, height: 2.6 };
 const rig = () => new CameraRig({ getItem: () => null });
+
+test("the widest town view clears the roofs at the bottom and reaches the seabed at the top", () => {
+  const r = rig();
+  const bounds = { minX: -7, maxX: 140, minZ: -7, maxZ: 119, height: 9 };
+  r.frame({ view: 12, bounds });
+  r.setAspect(16 / 9);
+  r.setInsets(0, 40, 180, 110, 1280, 720);
+  r.zoom(-20);
+  for (let turn = 0; turn < 4; turn++) {
+    r.update(16, 110, 80, true);
+    const bottom = new Vector3(0, -1, -1).unproject(r.camera);
+    const top = new Vector3(0, 1, 1).unproject(r.camera);
+    expect(bottom.y).toBeGreaterThan(bounds.height);
+    expect(top.y).toBeLessThan(-8);
+    r.rotate(1);
+  }
+});
 
 test("a bigger room needs a bigger picture, a wider screen needs less", () => {
   const small = { ...room, maxX: 8, maxZ: 8 };

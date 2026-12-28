@@ -23,7 +23,8 @@ const BASE_AZIMUTH = Math.PI / 4;
 const ELEVATION = Math.atan(0.5);
 const SIN_EL = Math.sin(ELEVATION);
 const COS_EL = Math.cos(ELEVATION);
-const DISTANCE = 60;
+export const VIEW_DISTANCE = 60;
+const FAR = 160;
 const ZOOM_STEP = 0.8;
 const ZOOM_EASE_MS = 80;
 /** Maximum change in log magnification per millisecond, and per frame after a stall. */
@@ -82,7 +83,7 @@ export function fitView(b: Bounds, aspect: number, azimuth = BASE_AZIMUTH): numb
  * time, zooms continuously, can be panned off the player for a look round, and never shows past the room.
  */
 export class CameraRig {
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 160);
+  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, FAR);
   /** Quarter turns from the default view; the shown azimuth catches up with it. */
   quarter = 0;
   azimuth = BASE_AZIMUTH;
@@ -304,13 +305,6 @@ export class CameraRig {
   /** Puts the camera where `focus` and the angles say, and sizes the frustum. */
   private aim(): void {
     const c = this.camera;
-    const t = new THREE.Vector3(this.focus.x, 0.5, this.focus.y);
-    c.position.set(
-      t.x + DISTANCE * COS_EL * Math.sin(this.azimuth),
-      t.y + DISTANCE * SIN_EL,
-      t.z + DISTANCE * COS_EL * Math.cos(this.azimuth),
-    );
-    c.lookAt(t);
     const half = this.viewShown / 2;
     // The HUD's free area is not the screen's middle: slide the window so the look-at point lands in its
     // middle.
@@ -320,6 +314,18 @@ export class CameraRig {
     c.right = half * this.aspect + sx;
     c.top = half + sy;
     c.bottom = -half + sy;
+    // At full zoom out the near plane can slice the beach off the bottom of the picture. Back up along
+    // the same line of sight, leaving a room's height above and below ground at the two ends of the view.
+    const edge = Math.max(c.top, -c.bottom);
+    const distance = Math.max(VIEW_DISTANCE, c.near + (edge * COS_EL + this.framing.bounds.height) / SIN_EL);
+    c.far = Math.max(FAR, 2 * distance);
+    const t = new THREE.Vector3(this.focus.x, 0.5, this.focus.y);
+    c.position.set(
+      t.x + distance * COS_EL * Math.sin(this.azimuth),
+      t.y + distance * SIN_EL,
+      t.z + distance * COS_EL * Math.cos(this.azimuth),
+    );
+    c.lookAt(t);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
   }

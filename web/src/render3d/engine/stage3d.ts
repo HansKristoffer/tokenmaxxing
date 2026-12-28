@@ -125,8 +125,7 @@ export class RoomStage {
       tint: 0,
       water: view.water ?? null,
       mist: { color: new THREE.Color(), k: 0, far: 0 },
-      skyHigh: new THREE.Color(ROOM_BACKGROUND),
-      skyLow: new THREE.Color(ROOM_BACKGROUND),
+      backdrop: this.fx?.backdrop ?? null,
       time: 0,
       detail: view.detail?.bind(view),
     };

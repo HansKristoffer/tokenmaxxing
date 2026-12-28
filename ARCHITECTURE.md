@@ -210,17 +210,23 @@ out of rooms, not to be moved) and gets them back on their feet (`fpsLeave`). Se
   (`game/world.ts`) and the HUD's store (`store.ts`, read with `useSyncExternalStore`). React draws only the HUD;
   game state never passes through React. A panel is one case of the `Panel` union, so the compiler finds every
   place a new one must be handled.
+- **The calm HUD** previews a corner card on hover or keyboard focus. Clicking its heading pins it open and a link
+  inside opens the full page (`hud/CornerCard.tsx`). Each card and the stats strip remember their own pin in
+  `hud/calm.ts`. The full HUD and the small-screen tray always show the contents.
 - **Movement:** a step goes to one of the eight tiles round you; a diagonal costs as much more time as it is longer, and is
   only taken when both tiles beside it are open. Your own steps are predicted and corrected by the server. The server's echo of your position is a
   round trip late, so the tiles you walked off recently (`game/trail.ts`) are your own steps coming back, not the
   server moving you. Turning (`game/turn.ts`) walks only once a key has been held `TURN_DELAY_MS`, so a tap turns.
 - **Two ways to see it.** From above, as it starts, or from behind yourself (V, _How you play_ in the settings); only the
   player switches, and a car, which has its own camera, leaves the choice alone. From behind it is `ChaseCamera`
-  (`render3d/engine/chase.ts`), shared with the cars. From behind you walk freely (`game/stroll.ts`): your own figure has a
-  place between the tiles and slides along what is shut, and the client sends the steps its tiles make, so the server and
-  everybody else stay on tiles. A test runs it at every angle against the server's step budget. The mouse turns the camera
-  and is given back to whatever needs a pointer (`game/mouse.ts`, a small state machine). Indoors the camera steps out
-  through the outer wall at your back, and the room lowers that wall as it does for the view from above (`outOf`).
+  (`render3d/engine/chase.ts`), shared with the cars. Its arm (`engine/boom.ts`) checks the space behind you as you
+  walk and turn, moving sideways, tilting or pulling closer to clear walls and roofs. Walking freely (`game/stroll.ts`),
+  your figure moves between tiles and slides along walls. The client sends the steps between tiles, so the server
+  and everybody else stay on tiles. A test runs it at every angle against the server's step budget. A clicked route can turn
+  the camera behind you (`free.onPath`). Keys and sticks move relative to the camera and leave its heading alone.
+  The mouse turns the camera and is given back to whatever needs a pointer (`game/mouse.ts`, a small state machine).
+  Indoors the camera steps out through the outer wall at your back, and the room lowers that wall as it does for
+  the view from above (`outOf`).
 - **What E does and what the line at the bottom says are one chain** (`act(label, run)` in `game/prompt.ts`): a new thing to
   do goes through it, or it has no prompt.
 - **World events read state, never simulate.** The street, holidays, the weather, the merchant and the like are

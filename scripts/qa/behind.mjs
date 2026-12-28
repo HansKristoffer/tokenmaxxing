@@ -57,9 +57,13 @@ try {
   await page.waitForTimeout(700);
   await shot("1-square");
 
+  const yaw = () => page.evaluate(() => window.__tm.viewHooks.freeYaw());
+  const across = await yaw();
+  await hold(["d"], 500);
+  check(Math.abs((await yaw()) - across) < 0.01, "stepping sideways keeps the view steady");
+
   // A curve: walking on while the mouse turns.
   const a = await me();
-  const yaw = () => page.evaluate(() => window.__tm.viewHooks.freeYaw());
   const faced = await yaw();
   await hold(["w"], 200, async () => {
     for (let i = 0; i < 12; i++) {

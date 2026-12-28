@@ -230,7 +230,7 @@ function eachNear(x: number, z: number, r: number, solids: Solids, fn: (s: Solid
     for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) for (const s of solids.at(tx, tz)) fn(s);
 }
 
-function touches(x: number, z: number, r: number, s: Solid): boolean {
+export function touches(x: number, z: number, r: number, s: Solid): boolean {
   if (s.r !== undefined) {
     const [dx, dz] = [x - (s.x0 + s.x1) / 2, z - (s.z0 + s.z1) / 2];
     return dx * dx + dz * dz < (r + s.r) * (r + s.r);
@@ -241,7 +241,7 @@ function touches(x: number, z: number, r: number, s: Solid): boolean {
 }
 
 /** The shortest way out of `s` for a post of radius `r` at (x, z), or null when it isn't in it. */
-function pushOut(x: number, z: number, r: number, s: Solid): [number, number] | null {
+export function pushOut(x: number, z: number, r: number, s: Solid): [number, number] | null {
   if (s.r !== undefined) {
     const [dx, dz] = [x - (s.x0 + s.x1) / 2, z - (s.z0 + s.z1) / 2];
     const d = Math.sqrt(dx * dx + dz * dz);

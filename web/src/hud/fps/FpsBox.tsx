@@ -5,7 +5,8 @@ import { useFps } from "../../fps/store.ts";
 import { serverNow } from "../../game/world.ts";
 import { hasWebGL2 } from "../../settings/detect.ts";
 import { graphics } from "../../settings/graphics.ts";
-import { hud, useHud } from "../../store.ts";
+import { useHud } from "../../store.ts";
+import { CornerCard } from "../CornerCard.tsx";
 import { useTicker } from "../ui.tsx";
 
 export function FpsBox() {
@@ -18,20 +19,18 @@ export function FpsBox() {
   const royale = useHud((s) => s.royale);
   const breakout = useHud((s) => s.breakout);
   const isCalling = royale?.phase === "soon" || breakout?.phase === "soon";
+  const isLoose = breakout?.phase === "on";
   useTicker(500, isCalling);
   return (
-    <section
-      className={`panel games-box fps-box${isCalling ? " calling" : ""}${breakout?.phase === "on" ? " loose" : ""}`}
-      aria-label="Shooter"
+    <CornerCard
+      id="fps"
+      className={`games-box fps-box${isCalling ? " calling" : ""}${isLoose ? " loose" : ""}`}
+      label="Shooter"
+      title="🎯 FPS mode"
+      note={<small>{n === 0 ? "nobody yet" : `${n} playing`}</small>}
+      page={{ name: "Scoreboard", panel: { kind: "fpsBoard" } }}
+      live={isCalling || isLoose}
     >
-      <button
-        type="button"
-        className="plaque"
-        title="The scoreboard"
-        onClick={() => hud.set({ panel: { kind: "fpsBoard" } })}
-      >
-        🎯 FPS mode ›<small>{n === 0 ? "nobody yet" : `${n} playing`}</small>
-      </button>
       <p className="muted small">Tabs against Spaces. Too few of you? Bots fill in.</p>
       <div className="fps-box-buttons">
         {canPlay && (
@@ -52,7 +51,7 @@ export function FpsBox() {
       {can && !canPlay && n === 0 && (
         <p className="muted small">Play it on a computer. Here you can watch.</p>
       )}
-    </section>
+    </CornerCard>
   );
 }
 
